@@ -1,4 +1,4 @@
-import { User, Client, Contract, WorkOrder, InspectionReport, Service } from './types';
+import { User, Client, Contract, WorkOrder, InspectionReport, Service, InspectionSettings } from './types';
 
 export const MOCK_USERS: User[] = [
   { id: '1', name: 'Marco Rossi', email: 'marco.rossi@example.com', role: 'superadmin' },
@@ -115,3 +115,23 @@ export const MOCK_SERVICES: Service[] = [
     subcategory: 'Antincendio'
   }
 ];
+
+export const MOCK_INSPECTION_SETTINGS: InspectionSettings = {
+  tamponi: [
+    { id: 't1', name: 'Carica Batterica Totale (CBT)' },
+    { id: 't2', name: 'Listeria monocytogenes' },
+    { id: 't3', name: 'Salmonella spp.' },
+    { id: 't4', name: 'Enterobatteriacee' },
+  ],
+  acqua: [
+    { id: 'w1', name: 'Potabilità Chimica' },
+    { id: 'w2', name: 'Potabilità Microbiologica' },
+    { id: 'w3', name: 'Legionella pneumophila' },
+  ],
+  alimenti: [
+    { id: 'f1', name: 'Ricerca Salmonella' },
+    { id: 'f2', name: 'Ricerca Listeria' },
+    { id: 'f3', name: 'Escherichia coli' },
+    { id: 'f4', name: 'Stafilococchi coagulasi positivi' },
+  ]
+};

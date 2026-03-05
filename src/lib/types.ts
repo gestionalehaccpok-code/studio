@@ -64,3 +64,14 @@ export interface Service {
   category?: string;
   subcategory?: string;
 }
+
+export interface PredefinedAnalysis {
+  id: string;
+  name: string;
+}
+
+export interface InspectionSettings {
+  tamponi: PredefinedAnalysis[];
+  acqua: PredefinedAnalysis[];
+  alimenti: PredefinedAnalysis[];
+}

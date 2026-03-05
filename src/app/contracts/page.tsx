@@ -41,7 +41,7 @@ import {
   ClipboardCheck
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { MOCK_CONTRACTS, MOCK_CLIENTS, MOCK_SERVICES } from "@/lib/mock-data";
+import { MOCK_CONTRACTS, MOCK_CLIENTS, MOCK_SERVICES, MOCK_INSPECTION_SETTINGS } from "@/lib/mock-data";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { 
   Dialog, 
@@ -63,6 +63,7 @@ import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 type Tampone = { id: string; time: string; description: string };
 type PrelievoAcqua = { id: string; time: string; temperature: string; description: string };
@@ -711,7 +712,16 @@ export default function ContractsPage() {
                               </div>
                               <div className="col-span-8">
                                 <Label className="text-[10px] uppercase mb-1 block">Descrizione Prelievo</Label>
-                                <Input placeholder="Es: Banco carne, Tagliere..." value={t.description} onChange={(e) => updateTampone(t.id, 'description', e.target.value)} className="h-8 text-xs" />
+                                <Select value={t.description} onValueChange={(val) => updateTampone(t.id, 'description', val)}>
+                                  <SelectTrigger className="h-8 text-xs">
+                                    <SelectValue placeholder="Seleziona analisi..." />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {MOCK_INSPECTION_SETTINGS.tamponi.map(opt => (
+                                      <SelectItem key={opt.id} value={opt.name}>{opt.name}</SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
                               </div>
                               <div className="col-span-1 flex items-end">
                                 <Button variant="ghost" size="icon" onClick={() => removeTampone(t.id)} className="h-8 w-8 text-destructive">
@@ -747,7 +757,16 @@ export default function ContractsPage() {
                               </div>
                               <div className="col-span-5">
                                 <Label className="text-[10px] uppercase mb-1 block">Descrizione</Label>
-                                <Input placeholder="Es: Rubinetto cucina..." value={p.description} onChange={(e) => updatePrelievoAcqua(p.id, 'description', e.target.value)} className="h-8 text-xs" />
+                                <Select value={p.description} onValueChange={(val) => updatePrelievoAcqua(p.id, 'description', val)}>
+                                  <SelectTrigger className="h-8 text-xs">
+                                    <SelectValue placeholder="Analisi acqua..." />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {MOCK_INSPECTION_SETTINGS.acqua.map(opt => (
+                                      <SelectItem key={opt.id} value={opt.name}>{opt.name}</SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
                               </div>
                               <div className="col-span-1 flex items-end">
                                 <Button variant="ghost" size="icon" onClick={() => removePrelievoAcqua(p.id)} className="h-8 w-8 text-destructive">
@@ -779,7 +798,16 @@ export default function ContractsPage() {
                               </div>
                               <div className="col-span-8">
                                 <Label className="text-[10px] uppercase mb-1 block">Descrizione Prelievo</Label>
-                                <Input placeholder="Es: Pasta fresca, Formaggio..." value={p.description} onChange={(e) => updatePrelievoAlimenti(p.id, 'description', e.target.value)} className="h-8 text-xs" />
+                                <Select value={p.description} onValueChange={(val) => updatePrelievoAlimenti(p.id, 'description', val)}>
+                                  <SelectTrigger className="h-8 text-xs">
+                                    <SelectValue placeholder="Analisi alimenti..." />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {MOCK_INSPECTION_SETTINGS.alimenti.map(opt => (
+                                      <SelectItem key={opt.id} value={opt.name}>{opt.name}</SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
                               </div>
                               <div className="col-span-1 flex items-end">
                                 <Button variant="ghost" size="icon" onClick={() => removePrelievoAlimenti(p.id)} className="h-8 w-8 text-destructive">
