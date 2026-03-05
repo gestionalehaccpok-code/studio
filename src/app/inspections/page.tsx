@@ -373,8 +373,8 @@ export default function InspectionsPage() {
                     <Card className="border shadow-lg bg-white p-12 min-h-[1000px] flex flex-col">
                       <div className="flex justify-between items-start mb-12">
                         <div className="space-y-1">
-                          <h2 className="text-3xl font-black text-primary tracking-tighter italic">CONTRACTFLOW</h2>
-                          <p className="text-[10px] text-muted-foreground uppercase tracking-widest">Digital Compliance Solutions</p>
+                          <h2 className="text-3xl font-black text-primary tracking-tighter italic">VINSYSTEM 2.0 AI</h2>
+                          <p className="text-[10px] text-muted-foreground uppercase tracking-widest">Chemical SpA Solutions</p>
                         </div>
                         <div className="text-right space-y-1">
                           <p className="font-bold text-lg uppercase tracking-tight">Verbale di Ispezione Tecnica</p>
@@ -387,7 +387,7 @@ export default function InspectionsPage() {
                         <div className="space-y-4">
                           <h4 className="text-xs font-bold uppercase text-muted-foreground border-b pb-1">Ente Ispettore</h4>
                           <div className="text-sm space-y-1">
-                            <p className="font-bold">ContractFlow Pro Srl</p>
+                            <p className="font-bold">Vinsystem 2.0 AI Srl</p>
                             <p>Divisione Sicurezza e Igiene</p>
                             <p>Ispettore incaricato: Marco Rossi</p>
                           </div>
@@ -473,7 +473,7 @@ export default function InspectionsPage() {
                         <div className="space-y-4">
                           <p className="text-[10px] uppercase font-bold text-muted-foreground">Timbro e Firma Ispettore</p>
                           <div className="h-20 flex items-end justify-center">
-                            <Badge className="bg-primary/10 text-primary border-primary/20 px-4 py-2">CERTIFICATO CONTRACTFLOW</Badge>
+                            <Badge className="bg-primary/10 text-primary border-primary/20 px-4 py-2">CERTIFICATO VINSYSTEM 2.0 AI</Badge>
                           </div>
                         </div>
                       </div>

@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -1319,8 +1318,8 @@ export default function LavorazioniPage() {
                     <Card className="border shadow-lg bg-white min-h-[800px] p-12">
                       <div className="flex justify-between items-start mb-12">
                         <div className="space-y-1">
-                          <h2 className="text-3xl font-black text-primary tracking-tighter italic">CONTRACTFLOW</h2>
-                          <p className="text-[10px] text-muted-foreground uppercase tracking-widest">Digital Solutions for Compliance</p>
+                          <h2 className="text-3xl font-black text-primary tracking-tighter italic">VINSYSTEM 2.0 AI</h2>
+                          <p className="text-[10px] text-muted-foreground uppercase tracking-widest">Chemical SpA Solutions</p>
                         </div>
                         <div className="text-right space-y-1">
                           <p className="font-bold">Lavorazione Protocollo: {selectedJobId}</p>
@@ -1332,7 +1331,7 @@ export default function LavorazioniPage() {
                         <div className="space-y-4">
                           <h4 className="text-xs font-bold uppercase text-muted-foreground border-b pb-1">Prestatore</h4>
                           <div className="text-sm space-y-1">
-                            <p className="font-bold">ContractFlow Pro Srl</p>
+                            <p className="font-bold">Vinsystem 2.0 AI Srl</p>
                             <p>Via dell'Innovazione 12</p>
                             <p>20100 Milano (MI)</p>
                             <p>P.IVA: IT0987654321</p>
@@ -1407,7 +1406,7 @@ export default function LavorazioniPage() {
                         <div className="space-y-4">
                           <p className="text-[10px] uppercase font-bold text-muted-foreground">Timbro e Firma Prestatore</p>
                           <div className="h-24 flex items-end justify-center">
-                            <PenTool className="h-12 w-12 text-primary/20" />
+                            <FlaskConical className="h-12 w-12 text-primary/20" />
                           </div>
                         </div>
                       </div>
@@ -1429,8 +1428,8 @@ export default function LavorazioniPage() {
                     <Card className="border shadow-lg bg-white min-h-[1000px] p-12">
                       <div className="flex justify-between items-start mb-12">
                         <div className="space-y-1">
-                          <h2 className="text-3xl font-black text-primary tracking-tighter italic">CONTRACTFLOW</h2>
-                          <p className="text-[10px] text-muted-foreground uppercase tracking-widest">Digital Solutions for Compliance</p>
+                          <h2 className="text-3xl font-black text-primary tracking-tighter italic">VINSYSTEM 2.0 AI</h2>
+                          <p className="text-[10px] text-muted-foreground uppercase tracking-widest">Chemical SpA Solutions</p>
                         </div>
                         <div className="text-right space-y-1">
                           <p className="font-bold text-lg uppercase tracking-tight">Verbale di Ispezione Tecnica</p>
@@ -1443,7 +1442,7 @@ export default function LavorazioniPage() {
                         <div className="space-y-4">
                           <h4 className="text-xs font-bold uppercase text-muted-foreground border-b pb-1">Ente Ispettore</h4>
                           <div className="text-sm space-y-1">
-                            <p className="font-bold">ContractFlow Pro Srl</p>
+                            <p className="font-bold">Vinsystem 2.0 AI Srl</p>
                             <p>Ispettore: Marco Rossi</p>
                           </div>
                         </div>
@@ -1526,7 +1525,7 @@ export default function LavorazioniPage() {
                         <div className="space-y-4">
                           <p className="text-[10px] uppercase font-bold text-muted-foreground">Timbro Ispettore</p>
                           <div className="h-20 flex items-end justify-center">
-                            <Badge className="bg-primary/10 text-primary border-primary/20 px-4 py-2">CERTIFICATO CONTRACTFLOW</Badge>
+                            <Badge className="bg-primary/10 text-primary border-primary/20 px-4 py-2">CERTIFICATO VINSYSTEM 2.0 AI</Badge>
                           </div>
                         </div>
                       </div>

@@ -3,8 +3,8 @@ import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
 
 export const metadata: Metadata = {
-  title: 'ContractFlow Pro - Intelligent Contract Management',
-  description: 'Manage contracts, work orders, and inspection reports with AI assistance.',
+  title: 'Vinsystem 2.0 AI - Chemical SpA Solutions',
+  description: 'Gestione intelligente di lavorazioni, contratti e verbali tecnici per Chemical SpA.',
 };
 
 export default function RootLayout({
@@ -13,7 +13,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="it">
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />

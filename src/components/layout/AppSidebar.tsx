@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   ChevronRight,
   LogOut,
+  FlaskConical,
 } from "lucide-react";
 import {
   Sidebar,
@@ -40,19 +41,18 @@ const navItems = [
 
 export function AppSidebar() {
   const pathname = usePathname();
-  // In a real app, this would come from an Auth Context
   const currentUser = { name: "Marco Rossi", role: "superadmin" };
 
   return (
     <Sidebar variant="inset">
       <SidebarHeader className="p-4">
         <div className="flex items-center gap-3">
-          <div className="bg-primary p-2 rounded-lg">
-            <ShieldCheck className="text-primary-foreground h-6 w-6" />
+          <div className="bg-primary p-2 rounded-lg shadow-sm">
+            <FlaskConical className="text-primary-foreground h-6 w-6" />
           </div>
           <div className="flex flex-col">
-            <span className="font-headline font-bold text-lg leading-tight">ContractFlow</span>
-            <span className="text-xs text-muted-foreground uppercase tracking-widest">Pro Edition</span>
+            <span className="font-headline font-black text-lg leading-tight tracking-tight">Vinsystem 2.0 AI</span>
+            <span className="text-[10px] text-muted-foreground uppercase tracking-[0.2em] font-bold">Chemical SpA</span>
           </div>
         </div>
       </SidebarHeader>
@@ -82,14 +82,14 @@ export function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter className="p-4">
-        <div className="flex items-center gap-3 p-2 bg-sidebar-accent rounded-xl">
+        <div className="flex items-center gap-3 p-2 bg-sidebar-accent rounded-xl border">
           <Avatar className="h-10 w-10 border border-primary/20">
             <AvatarImage src={`https://picsum.photos/seed/${currentUser.name}/100/100`} />
             <AvatarFallback>{currentUser.name[0]}</AvatarFallback>
           </Avatar>
           <div className="flex flex-col min-w-0">
             <span className="text-sm font-bold truncate">{currentUser.name}</span>
-            <span className="text-xs text-muted-foreground capitalize">{currentUser.role}</span>
+            <span className="text-[10px] text-muted-foreground uppercase font-bold">{currentUser.role}</span>
           </div>
           <button className="ml-auto text-muted-foreground hover:text-destructive transition-colors">
             <LogOut className="h-4 w-4" />
