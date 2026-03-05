@@ -39,7 +39,10 @@ import {
   Printer,
   Upload,
   FileUp,
-  X
+  X,
+  Eraser,
+  RefreshCw,
+  CheckCircle2
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { MOCK_CLIENTS, MOCK_SERVICES } from "@/lib/mock-data";
@@ -120,6 +123,18 @@ export default function ContrattiPage() {
   const [numRate, setNumRate] = useState(1);
   const [dataRate, setDataRate] = useState("");
   const [sommaRate, setSommaRate] = useState(0);
+
+  // Firma states
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [isDrawing, setIsDrawing] = useState(false);
+  const [hasSignature, setHasSignature] = useState(false);
+  
+  // OTP states
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpCode, setOtpCode] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState("");
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [isVerified, setIsVerified] = useState(false);
 
   const [chatMessage, setChatMessage] = useState("");
   const [messages, setMessages] = useState([
@@ -217,6 +232,10 @@ export default function ContrattiPage() {
     setNumRate(1);
     setDataRate("");
     setSommaRate(0);
+    setHasSignature(false);
+    setOtpSent(false);
+    setOtpCode("");
+    setIsVerified(false);
   };
 
   const handleCreateJob = () => {
@@ -352,6 +371,78 @@ export default function ContrattiPage() {
     if (!monthsMatch) return "Data non stimabile";
     const months = parseInt(monthsMatch[1]);
     return format(addMonths(new Date(), months), "dd/MM/yyyy");
+  };
+
+  // Signature drawing logic
+  const startDrawing = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const x = ('touches' in e) ? e.touches[0].clientX - rect.left : e.clientX - rect.left;
+    const y = ('touches' in e) ? e.touches[0].clientY - rect.top : e.clientY - rect.top;
+
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    setIsDrawing(true);
+  };
+
+  const draw = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
+    if (!isDrawing) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const x = ('touches' in e) ? e.touches[0].clientX - rect.left : e.clientX - rect.left;
+    const y = ('touches' in e) ? e.touches[0].clientY - rect.top : e.clientY - rect.top;
+
+    ctx.lineTo(x, y);
+    ctx.stroke();
+    setHasSignature(true);
+  };
+
+  const stopDrawing = () => {
+    setIsDrawing(false);
+  };
+
+  const clearSignature = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    setHasSignature(false);
+  };
+
+  // OTP Logic Simulation
+  const handleSendOtp = () => {
+    if (!phoneNumber) {
+      toast({ title: "Attenzione", description: "Inserisci un numero di cellulare.", variant: "destructive" });
+      return;
+    }
+    setOtpSent(true);
+    toast({ 
+      title: "WhatsApp Inviato", 
+      description: "Codice OTP simulato: 123456", 
+      duration: 5000 
+    });
+  };
+
+  const handleVerifyOtp = () => {
+    if (otpCode === "123456") {
+      setIsVerifying(true);
+      setTimeout(() => {
+        setIsVerifying(false);
+        setIsVerified(true);
+        toast({ title: "Firma Verificata", description: "Identità confermata tramite OTP." });
+      }, 1000);
+    } else {
+      toast({ title: "Codice Errato", description: "Il codice inserito non è valido.", variant: "destructive" });
+    }
   };
 
   const maxSteps = 5;
@@ -746,19 +837,48 @@ export default function ContrattiPage() {
                           <Receipt className="h-5 w-5 text-primary" />
                           <h3 className="font-bold text-lg">Riepilogo Economico</h3>
                         </div>
-                        <div className="bg-muted/30 p-4 rounded-xl space-y-3 border shadow-sm">
-                          <div className="flex justify-between text-sm">
-                            <span className="text-muted-foreground font-medium">Imponibile Servizi</span>
-                            <span className="font-bold">€{subtotalValue.toLocaleString()}</span>
-                          </div>
-                          <div className="flex justify-between text-sm">
-                            <span className="text-muted-foreground font-medium">Totale IVA</span>
-                            <span className="font-bold">€{totalTaxValue.toLocaleString()}</span>
-                          </div>
-                          <Separator className="bg-primary/10" />
-                          <div className="flex justify-between items-center pt-1">
-                            <span className="text-base font-black uppercase tracking-tight text-primary">Totale Contratto</span>
-                            <span className="text-2xl font-black text-primary">€{totalValue.toLocaleString()}</span>
+                        
+                        <div className="border rounded-xl bg-card overflow-hidden">
+                          <Table>
+                            <TableHeader className="bg-muted/50">
+                              <TableRow>
+                                <TableHead className="h-9 text-[10px] uppercase">Servizio</TableHead>
+                                <TableHead className="h-9 text-[10px] uppercase text-center">Qtà</TableHead>
+                                <TableHead className="h-9 text-[10px] uppercase text-right">Tot. Parziale</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {selectedServiceIds.map(id => {
+                                const service = MOCK_SERVICES.find(s => s.id === id);
+                                const config = serviceConfigs[id];
+                                if (!service || !config) return null;
+                                return (
+                                  <TableRow key={id} className="h-10">
+                                    <TableCell className="text-xs font-medium py-2">{service.name}</TableCell>
+                                    <TableCell className="text-xs text-center py-2">{config.qty}</TableCell>
+                                    <TableCell className="text-xs text-right py-2 font-bold">
+                                      €{(config.price * config.qty).toLocaleString()}
+                                    </TableCell>
+                                  </TableRow>
+                                );
+                              })}
+                            </TableBody>
+                          </Table>
+                          
+                          <div className="bg-primary/5 p-4 space-y-3 border-t">
+                            <div className="flex justify-between text-sm">
+                              <span className="text-muted-foreground font-medium">Imponibile Totale</span>
+                              <span className="font-bold">€{subtotalValue.toLocaleString()}</span>
+                            </div>
+                            <div className="flex justify-between text-sm">
+                              <span className="text-muted-foreground font-medium">IVA Totale (media)</span>
+                              <span className="font-bold">€{totalTaxValue.toLocaleString()}</span>
+                            </div>
+                            <Separator className="bg-primary/10" />
+                            <div className="flex justify-between items-center pt-1">
+                              <span className="text-base font-black uppercase tracking-tight text-primary">Totale Contratto</span>
+                              <span className="text-2xl font-black text-primary">€{totalValue.toLocaleString()}</span>
+                            </div>
                           </div>
                         </div>
                       </section>
@@ -766,8 +886,9 @@ export default function ContrattiPage() {
                       <section className="space-y-4">
                         <div className="flex items-center gap-2 border-b pb-2">
                           <PenTool className="h-5 w-5 text-primary" />
-                          <h3 className="font-bold text-lg">Opzioni di Firma</h3>
+                          <h3 className="font-bold text-lg">Sottoscrizione Digitale</h3>
                         </div>
+                        
                         <RadioGroup 
                           defaultValue={signatureMethod} 
                           onValueChange={setSignatureMethod}
@@ -777,23 +898,127 @@ export default function ContrattiPage() {
                             <RadioGroupItem value="grafica" id="sig-grafica" className="peer sr-only" />
                             <Label 
                               htmlFor="sig-grafica" 
-                              className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary cursor-pointer"
+                              className="flex flex-col items-center justify-between rounded-xl border-2 border-muted bg-popover p-4 hover:bg-accent/5 hover:border-primary/50 peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/5 cursor-pointer transition-all h-full"
                             >
-                              <PenTool className="mb-2 h-6 w-6" />
-                              <span className="text-sm font-bold">Firma Grafica</span>
+                              <PenTool className={`mb-2 h-6 w-6 ${signatureMethod === 'grafica' ? 'text-primary' : 'text-muted-foreground'}`} />
+                              <span className="text-sm font-bold">Firma a Schermo</span>
+                              <p className="text-[10px] text-muted-foreground text-center mt-1">Apponi la firma grafometrica</p>
                             </Label>
                           </div>
                           <div>
                             <RadioGroupItem value="otp" id="sig-otp" className="peer sr-only" />
                             <Label 
                               htmlFor="sig-otp" 
-                              className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary cursor-pointer"
+                              className="flex flex-col items-center justify-between rounded-xl border-2 border-muted bg-popover p-4 hover:bg-accent/5 hover:border-primary/50 peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/5 cursor-pointer transition-all h-full"
                             >
-                              <Smartphone className="mb-2 h-6 w-6" />
+                              <Smartphone className={`mb-2 h-6 w-6 ${signatureMethod === 'otp' ? 'text-primary' : 'text-muted-foreground'}`} />
                               <span className="text-sm font-bold">OTP WhatsApp</span>
+                              <p className="text-[10px] text-muted-foreground text-center mt-1">Convalida con codice via messaggio</p>
                             </Label>
                           </div>
                         </RadioGroup>
+
+                        <div className="mt-4 p-4 border rounded-xl bg-muted/20 min-h-[220px]">
+                          {signatureMethod === 'grafica' ? (
+                            <div className="space-y-4 flex flex-col items-center">
+                              <div className="flex items-center justify-between w-full mb-1">
+                                <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+                                  <PenTool className="h-3 w-3" /> Area di Firma
+                                </span>
+                                <Button 
+                                  variant="ghost" 
+                                  size="sm" 
+                                  className="h-7 text-[10px] gap-1 text-destructive"
+                                  onClick={clearSignature}
+                                >
+                                  <Eraser className="h-3 w-3" /> Pulisci
+                                </Button>
+                              </div>
+                              <canvas 
+                                ref={canvasRef}
+                                width={500}
+                                height={150}
+                                className="bg-white border-2 border-dashed border-primary/20 rounded-lg cursor-crosshair touch-none shadow-inner"
+                                onMouseDown={startDrawing}
+                                onMouseMove={draw}
+                                onMouseUp={stopDrawing}
+                                onMouseLeave={stopDrawing}
+                                onTouchStart={startDrawing}
+                                onTouchMove={draw}
+                                onTouchEnd={stopDrawing}
+                              />
+                              <p className="text-[10px] text-muted-foreground italic">La firma apposta ha valore legale ai sensi del regolamento EIDAS per le firme elettroniche semplici.</p>
+                            </div>
+                          ) : (
+                            <div className="space-y-6">
+                              <div className="space-y-4">
+                                <Label className="text-xs uppercase font-bold text-muted-foreground">Verifica Identità via Cellulare</Label>
+                                <div className="flex gap-2">
+                                  <div className="relative flex-1">
+                                    <Smartphone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                    <Input 
+                                      placeholder="+39 3XX XXXXXXX" 
+                                      className="pl-9 h-11"
+                                      value={phoneNumber}
+                                      onChange={(e) => setPhoneNumber(e.target.value)}
+                                      disabled={otpSent || isVerified}
+                                    />
+                                  </div>
+                                  {!otpSent && (
+                                    <Button 
+                                      className="h-11 px-6 gap-2" 
+                                      onClick={handleSendOtp}
+                                      disabled={!phoneNumber}
+                                    >
+                                      <Send className="h-4 w-4" /> Invia Codice
+                                    </Button>
+                                  )}
+                                  {otpSent && !isVerified && (
+                                    <Button 
+                                      variant="outline" 
+                                      className="h-11 gap-2" 
+                                      onClick={() => setOtpSent(false)}
+                                    >
+                                      <RefreshCw className="h-4 w-4" /> Reinvia
+                                    </Button>
+                                  )}
+                                </div>
+                              </div>
+
+                              {otpSent && !isVerified && (
+                                <div className="space-y-4 animate-in zoom-in-95 duration-300">
+                                  <Label className="text-xs uppercase font-bold text-muted-foreground">Inserisci il Codice di 6 cifre</Label>
+                                  <div className="flex gap-4">
+                                    <Input 
+                                      placeholder="000000" 
+                                      className="h-11 text-center text-lg font-black tracking-[0.5em]" 
+                                      maxLength={6}
+                                      value={otpCode}
+                                      onChange={(e) => setOtpCode(e.target.value)}
+                                    />
+                                    <Button 
+                                      className="h-11 px-8 font-bold" 
+                                      onClick={handleVerifyOtp}
+                                      disabled={otpCode.length !== 6 || isVerifying}
+                                    >
+                                      {isVerifying ? <Loader2 className="h-4 w-4 animate-spin" /> : "Verifica e Firma"}
+                                    </Button>
+                                  </div>
+                                </div>
+                              )}
+
+                              {isVerified && (
+                                <div className="flex flex-col items-center justify-center py-6 animate-in fade-in zoom-in-95">
+                                  <div className="bg-green-100 p-3 rounded-full mb-3">
+                                    <CheckCircle2 className="h-8 w-8 text-green-600" />
+                                  </div>
+                                  <h4 className="font-bold text-green-800">Identità Verificata</h4>
+                                  <p className="text-xs text-green-600">Il contratto è stato firmato digitalmente con successo.</p>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
                       </section>
                     </div>
                   )}
@@ -815,7 +1040,7 @@ export default function ContrattiPage() {
                       </Button>
                     ) : (
                       <Button 
-                        disabled={selectedServiceIds.length === 0}
+                        disabled={selectedServiceIds.length === 0 || (signatureMethod === 'grafica' && !hasSignature) || (signatureMethod === 'otp' && !isVerified)}
                         onClick={handleCreateJob}
                         className="font-bold bg-primary px-8"
                       >
