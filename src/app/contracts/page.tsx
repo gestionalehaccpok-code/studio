@@ -29,7 +29,8 @@ import {
   Building2,
   User,
   History,
-  Briefcase
+  Briefcase,
+  UserCheck
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { MOCK_SERVICES, MOCK_USERS } from "@/lib/mock-data";
@@ -293,7 +294,8 @@ export default function ContrattiPage() {
         name: s?.name || "Servizio",
         qty: c.qty,
         price: c.price,
-        taxRate: c.taxRate
+        taxRate: c.taxRate,
+        status: 'pending'
       };
     });
 
@@ -405,6 +407,24 @@ export default function ContrattiPage() {
     setNewPaymentNote("");
   };
 
+  const handleUpdateItemAssignment = (serviceId: string, userId: string) => {
+    if (!selectedJob) return;
+    const updatedItems = selectedJob.items?.map(item => 
+      item.serviceId === serviceId ? { ...item, assignedTo: userId, status: item.status || 'in_progress' } : item
+    );
+    updateJob(selectedJob.id, { items: updatedItems });
+    toast({ title: "Assegnazione Aggiornata", description: "Lavorazione assegnata correttamente." });
+  };
+
+  const handleUpdateItemStatus = (serviceId: string, status: ContractLineItem['status']) => {
+    if (!selectedJob) return;
+    const updatedItems = selectedJob.items?.map(item => 
+      item.serviceId === serviceId ? { ...item, status } : item
+    );
+    updateJob(selectedJob.id, { items: updatedItems });
+    toast({ title: "Stato Aggiornato", description: "Lo stato della lavorazione è stato modificato." });
+  };
+
   const startDrawing = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -498,6 +518,8 @@ export default function ContrattiPage() {
   const formatEuro = (val: number) => {
     return val.toLocaleString('it-IT', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2 });
   };
+
+  const officeUsers = MOCK_USERS.filter(u => u.role === 'ufficio' || u.role === 'superadmin');
 
   return (
     <DashboardLayout>
@@ -1202,17 +1224,102 @@ export default function ContrattiPage() {
                       </Dialog>
                     </TabsContent>
 
-                    <TabsContent value="lavorazioni" className="m-0 w-full max-w-[850px]">
-                      <Card className="bg-white shadow-sm border-none">
+                    <TabsContent value="lavorazioni" className="m-0 w-full max-w-[850px] space-y-6">
+                      <Card className="bg-white shadow-sm border-none overflow-hidden">
                         <CardHeader>
-                          <CardTitle className="text-lg">Stato Operativo</CardTitle>
-                          <CardDescription>Attività e verifiche ispettive pianificate.</CardDescription>
+                          <CardTitle className="text-lg">Dettaglio Servizi e Assegnazioni</CardTitle>
+                          <CardDescription>Gestisci le lavorazioni operative del contratto.</CardDescription>
                         </CardHeader>
-                        <CardContent>
-                          <div className="h-48 flex flex-col items-center justify-center text-muted-foreground border-2 border-dashed rounded-xl">
-                            <Briefcase className="h-10 w-10 opacity-20 mb-2" />
-                            <p className="text-sm italic">Nessuna lavorazione operativa avviata per questa commessa.</p>
-                          </div>
+                        <CardContent className="p-0">
+                          <Table>
+                            <TableHeader className="bg-muted/30">
+                              <TableRow>
+                                <TableHead className="text-[10px] font-bold">SERVIZIO</TableHead>
+                                <TableHead className="text-[10px] font-bold">QTÀ</TableHead>
+                                <TableHead className="text-[10px] font-bold">ASSEGNATO A</TableHead>
+                                <TableHead className="text-[10px] font-bold">STATO</TableHead>
+                                {(currentUser.role === 'superadmin' || currentUser.role === 'ufficio') && (
+                                  <TableHead className="text-right text-[10px] font-bold">AZIONI</TableHead>
+                                )}
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {selectedJob?.items?.map((item, idx) => {
+                                const assignedUser = MOCK_USERS.find(u => u.id === item.assignedTo);
+                                return (
+                                  <TableRow key={idx}>
+                                    <TableCell className="text-sm font-bold">{item.name}</TableCell>
+                                    <TableCell className="text-sm">{item.qty}</TableCell>
+                                    <TableCell>
+                                      {assignedUser ? (
+                                        <div className="flex items-center gap-2">
+                                          <Avatar className="h-6 w-6">
+                                            <AvatarImage src={`https://picsum.photos/seed/${assignedUser.name}/50/50`} />
+                                            <AvatarFallback>{assignedUser.name[0]}</AvatarFallback>
+                                          </Avatar>
+                                          <span className="text-xs font-medium">{assignedUser.name}</span>
+                                        </div>
+                                      ) : (
+                                        <span className="text-xs text-muted-foreground italic">Non assegnato</span>
+                                      )}
+                                    </TableCell>
+                                    <TableCell>
+                                      <Badge variant={
+                                        item.status === 'completed' ? 'default' :
+                                        item.status === 'in_progress' ? 'secondary' : 'outline'
+                                      } className="text-[9px] uppercase">
+                                        {item.status === 'completed' ? 'Completato' : 
+                                         item.status === 'in_progress' ? 'In Lavorazione' : 'Pendente'}
+                                      </Badge>
+                                    </TableCell>
+                                    {(currentUser.role === 'superadmin' || currentUser.role === 'ufficio') && (
+                                      <TableCell className="text-right">
+                                        <div className="flex justify-end gap-2">
+                                          <Select 
+                                            value={item.assignedTo || ""} 
+                                            onValueChange={(val) => handleUpdateItemAssignment(item.serviceId, val)}
+                                          >
+                                            <SelectTrigger className="w-[150px] h-8 text-[10px]">
+                                              <UserCheck className="h-3 w-3 mr-2" />
+                                              <SelectValue placeholder="Assegna..." />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                              {officeUsers.map(user => (
+                                                <SelectItem key={user.id} value={user.id} className="text-xs">
+                                                  {user.name} ({user.role})
+                                                </SelectItem>
+                                              ))}
+                                            </SelectContent>
+                                          </Select>
+                                          
+                                          <Select 
+                                            value={item.status || "pending"} 
+                                            onValueChange={(val) => handleUpdateItemStatus(item.serviceId, val as any)}
+                                          >
+                                            <SelectTrigger className="w-[120px] h-8 text-[10px]">
+                                              <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                              <SelectItem value="pending" className="text-xs">Pendente</SelectItem>
+                                              <SelectItem value="in_progress" className="text-xs">In Corso</SelectItem>
+                                              <SelectItem value="completed" className="text-xs">Completato</SelectItem>
+                                            </SelectContent>
+                                          </Select>
+                                        </div>
+                                      </TableCell>
+                                    )}
+                                  </TableRow>
+                                );
+                              })}
+                              {(!selectedJob?.items || selectedJob.items.length === 0) && (
+                                <TableRow>
+                                  <TableCell colSpan={5} className="h-32 text-center text-muted-foreground italic">
+                                    Nessun servizio presente in questo contratto.
+                                  </TableCell>
+                                </TableRow>
+                              )}
+                            </TableBody>
+                          </Table>
                         </CardContent>
                       </Card>
                     </TabsContent>

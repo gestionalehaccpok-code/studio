@@ -55,6 +55,8 @@ export interface ContractLineItem {
   qty: number;
   price: number;
   taxRate: number;
+  assignedTo?: string; // ID dell'utente assegnato
+  status?: 'pending' | 'in_progress' | 'completed'; // Stato della lavorazione
 }
 
 export interface Contract {
