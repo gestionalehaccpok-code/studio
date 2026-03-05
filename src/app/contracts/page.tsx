@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -41,11 +42,14 @@ import {
   ClipboardCheck,
   Clock,
   Map,
-  Printer
+  Printer,
+  Upload,
+  FileUp,
+  X
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { MOCK_CONTRACTS, MOCK_CLIENTS, MOCK_SERVICES, MOCK_INSPECTION_SETTINGS } from "@/lib/mock-data";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { 
   Dialog, 
   DialogContent, 
@@ -122,7 +126,12 @@ export default function LavorazioniPage() {
   const [prelieviAcqua, setPrelieviAcqua] = useState<PrelievoAcqua[]>([]);
   const [prelieviAlimenti, setPrelieviAlimenti] = useState<PrelievoAlimenti[]>([]);
 
-  // Step 5 (Summary & Payment) State
+  // Step 5 (Files & Communications) State
+  const [officeNotes, setOfficeNotes] = useState("");
+  const [attachments, setAttachments] = useState<Array<{ name: string, size: string }>>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Step 6 (Summary & Payment) State
   const [signatureMethod, setSignatureMethod] = useState("grafica");
   const [paymentMethod, setPaymentMethod] = useState("bonifico");
   const [acconto, setAcconto] = useState(0);
@@ -221,6 +230,8 @@ export default function LavorazioniPage() {
     setTamponi([]);
     setPrelieviAcqua([]);
     setPrelieviAlimenti([]);
+    setOfficeNotes("");
+    setAttachments([]);
     setSignatureMethod("grafica");
     setPaymentMethod("bonifico");
     setAcconto(0);
@@ -375,21 +386,41 @@ export default function LavorazioniPage() {
 
   const hasContractType = selectedJobTypes.includes('nuovo') || selectedJobTypes.includes('rinnovo');
   const hasVisita = selectedJobTypes.includes('visita');
-  const maxSteps = 2 + (hasContractType ? 1 : 0) + (hasVisita ? 1 : 0) + 1;
+  
+  // Base steps: 1(Client) + 2(Type) + N(Services/Inspection) + 1(Comm/Files) + 1(Summary)
+  const maxSteps = 2 + (hasContractType ? 1 : 0) + (hasVisita ? 1 : 0) + 2;
 
   const getStepLabel = (currentStep: number) => {
     if (currentStep === 1) return "Selezione Cliente";
     if (currentStep === 2) return "Tipologia Lavorazione";
-    if (currentStep === 3) {
-      if (hasContractType) return "Configurazione Servizi";
-      if (hasVisita) return "Composizione Verbale";
+    
+    let currentPos = 3;
+    if (hasContractType) {
+      if (currentStep === currentPos) return "Configurazione Servizi";
+      currentPos++;
     }
-    if (currentStep === 4) {
-      if (hasContractType && hasVisita) return "Composizione Verbale";
-      return "Riepilogo e Firma";
+    if (hasVisita) {
+      if (currentStep === currentPos) return "Composizione Verbale";
+      currentPos++;
     }
-    if (currentStep === 5) return "Riepilogo e Firma";
+    
+    if (currentStep === maxSteps - 1) return "Allegati e Note Ufficio";
+    if (currentStep === maxSteps) return "Riepilogo e Firma";
     return "";
+  };
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) {
+      const newFiles = Array.from(e.target.files).map(f => ({
+        name: f.name,
+        size: (f.size / 1024).toFixed(1) + ' KB'
+      }));
+      setAttachments([...attachments, ...newFiles]);
+    }
+  };
+
+  const removeAttachment = (index: number) => {
+    setAttachments(attachments.filter((_, i) => i !== index));
   };
 
   const addTampone = () => setTamponi([...tamponi, { id: Date.now().toString(), time: "", description: "", pointDescription: "" }]);
@@ -890,6 +921,69 @@ export default function LavorazioniPage() {
                     </div>
                   )}
 
+                  {step === maxSteps - 1 && (
+                    <div className="space-y-6 py-4 animate-in fade-in slide-in-from-right-4">
+                      <div className="space-y-4">
+                        <Label className="text-base flex items-center gap-2">
+                          <Paperclip className="h-5 w-5 text-primary" /> Allegati Lavorazione
+                        </Label>
+                        <div 
+                          className="border-2 border-dashed border-muted-foreground/25 rounded-xl p-8 flex flex-col items-center justify-center bg-muted/5 hover:bg-muted/10 transition-colors cursor-pointer group"
+                          onClick={() => fileInputRef.current?.click()}
+                        >
+                          <input 
+                            type="file" 
+                            multiple 
+                            className="hidden" 
+                            ref={fileInputRef}
+                            onChange={handleFileUpload}
+                          />
+                          <div className="bg-primary/10 p-3 rounded-full mb-4 group-hover:scale-110 transition-transform">
+                            <Upload className="h-6 w-6 text-primary" />
+                          </div>
+                          <p className="text-sm font-medium">Trascina qui i file o clicca per caricare</p>
+                          <p className="text-xs text-muted-foreground mt-1">PDF, JPG, PNG (Max 10MB)</p>
+                        </div>
+
+                        {attachments.length > 0 && (
+                          <div className="space-y-2 mt-4">
+                            {attachments.map((file, i) => (
+                              <div key={i} className="flex items-center justify-between p-3 bg-card border rounded-lg shadow-sm">
+                                <div className="flex items-center gap-3">
+                                  <div className="bg-muted p-2 rounded">
+                                    <FileUp className="h-4 w-4 text-muted-foreground" />
+                                  </div>
+                                  <div className="flex flex-col">
+                                    <span className="text-xs font-medium truncate max-w-[200px]">{file.name}</span>
+                                    <span className="text-[10px] text-muted-foreground">{file.size}</span>
+                                  </div>
+                                </div>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => removeAttachment(i)}>
+                                  <X className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="space-y-4">
+                        <Label className="text-base flex items-center gap-2">
+                          <MessageSquare className="h-5 w-5 text-primary" /> Comunicazioni per l'Ufficio
+                        </Label>
+                        <div className="bg-muted/10 p-4 border rounded-xl space-y-3">
+                          <p className="text-xs text-muted-foreground italic">Inserisci qui eventuali note amministrative, richieste di priorità o informazioni aggiuntive per lo staff.</p>
+                          <Textarea 
+                            placeholder="Scrivi qui le tue comunicazioni..."
+                            value={officeNotes}
+                            onChange={(e) => setOfficeNotes(e.target.value)}
+                            className="min-h-[150px] bg-white border-muted-foreground/20 focus-visible:ring-primary/30"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
                   {step === maxSteps && (
                     <div className="space-y-8 py-4 animate-in fade-in slide-in-from-bottom-4">
                       {/* Riepilogo Economico */}
@@ -914,6 +1008,33 @@ export default function LavorazioniPage() {
                           </div>
                         </div>
                       </section>
+
+                      {/* Riepilogo Note e Allegati */}
+                      {(officeNotes || attachments.length > 0) && (
+                        <section className="space-y-4">
+                          <div className="flex items-center gap-2 border-b pb-2">
+                            <MessageSquare className="h-5 w-5 text-primary" />
+                            <h3 className="font-bold text-lg">Note e Allegati</h3>
+                          </div>
+                          <div className="space-y-3">
+                            {officeNotes && (
+                              <div className="p-3 border rounded-lg bg-muted/20 text-xs">
+                                <p className="font-bold mb-1 uppercase text-[10px] text-muted-foreground">Comunicazioni Ufficio:</p>
+                                <p>{officeNotes}</p>
+                              </div>
+                            )}
+                            {attachments.length > 0 && (
+                              <div className="flex flex-wrap gap-2">
+                                {attachments.map((file, i) => (
+                                  <Badge key={i} variant="outline" className="bg-white gap-1.5">
+                                    <FileUp className="h-3 w-3" /> {file.name}
+                                  </Badge>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </section>
+                      )}
 
                       {/* Riepilogo Formazione */}
                       {Object.values(serviceCorsisti).some(list => list.length > 0) && (
