@@ -436,7 +436,7 @@ export default function SettingsPage() {
                     <CardDescription>Visualizza e modifica i permessi degli utenti aziendali.</CardDescription>
                   </div>
                   <Button className="gap-2">
-                    <UserPlus className="h-4 w-4" /> Invita Utente
+                    <UserPlus className="h-4 w-4" /> Aggiungi Utente
                   </Button>
                 </CardHeader>
                 <CardContent>
