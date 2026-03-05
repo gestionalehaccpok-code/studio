@@ -26,7 +26,9 @@ import {
   FileText,
   Mail,
   Loader2,
-  Share2
+  Share2,
+  Archive,
+  History
 } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -39,6 +41,16 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { 
+  AlertDialog, 
+  AlertDialogAction, 
+  AlertDialogCancel, 
+  AlertDialogContent, 
+  AlertDialogDescription, 
+  AlertDialogFooter, 
+  AlertDialogHeader, 
+  AlertDialogTitle 
+} from "@/components/ui/alert-dialog";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useLab } from "@/lib/contexts/LabContext";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -51,7 +63,7 @@ import { downloadPdf, sharePdf } from "@/lib/pdf-export";
 export default function LaboratoryPage() {
   const { jobs: allJobs } = useJobs();
   const { clients: allClients } = useClients();
-  const { shipmentLists, addShipmentList, updateShipmentList, addSamplesToList } = useLab();
+  const { shipmentLists, addShipmentList, updateShipmentList, deleteShipmentList, addSamplesToList } = useLab();
   const { toast } = useToast();
   
   const [reports, setReports] = useState<InspectionReport[]>([]);
@@ -59,6 +71,8 @@ export default function LaboratoryPage() {
   const [isMounted, setIsMounted] = useState(false);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteOpen] = useState(false);
+  const [listToDelete, setListToDelete] = useState<string | null>(null);
   const [selectedList, setSelectedList] = useState<ShipmentList | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeAnalysisTab, setActiveAnalysisTab] = useState<AnalysisType>('tampone');
@@ -152,6 +166,14 @@ export default function LaboratoryPage() {
     );
   }, [allSamples, shipmentLists, searchQuery]);
 
+  const activeShipmentLists = useMemo(() => {
+    return shipmentLists.filter(l => l.status !== 'archiviata');
+  }, [shipmentLists]);
+
+  const archivedShipmentLists = useMemo(() => {
+    return shipmentLists.filter(l => l.status === 'archiviata');
+  }, [shipmentLists]);
+
   const openListsOfCurrentType = useMemo(() => {
     return shipmentLists.filter(l => l.type === activeAnalysisTab && l.status === 'aperta');
   }, [shipmentLists, activeAnalysisTab]);
@@ -209,6 +231,25 @@ export default function LaboratoryPage() {
     toast({ title: "Stato Aggiornato", description: `La lista è ora in stato: ${newStatus.replace('_', ' ')}` });
   };
 
+  const handleArchiveList = (id: string) => {
+    updateShipmentList(id, { status: 'archiviata' });
+    toast({ title: "Lista Archiviata", description: "La lista è stata spostata nello storico." });
+  };
+
+  const handleDeleteListRequest = (id: string) => {
+    setListToDelete(id);
+    setIsDeleteOpen(true);
+  };
+
+  const confirmDeleteList = () => {
+    if (listToDelete) {
+      deleteShipmentList(listToDelete);
+      toast({ title: "Lista Eliminata", description: "La lista è stata rimossa permanentemente." });
+      setListToDelete(null);
+      setIsDeleteOpen(false);
+    }
+  };
+
   const handleExportListAction = async () => {
     if (!selectedList) return;
     setIsExporting(true);
@@ -241,6 +282,7 @@ export default function LaboratoryPage() {
       case 'inviata': return <Badge className="bg-blue-600 text-white border-blue-700">INVIATA</Badge>;
       case 'ricezione_verbali': return <Badge className="bg-purple-600 text-white border-purple-700">RICEZIONE VERBALI</Badge>;
       case 'completata': return <Badge className="bg-green-600 text-white border-green-700">COMPLETATA</Badge>;
+      case 'archiviata': return <Badge variant="outline" className="text-slate-500 border-slate-300">ARCHIVIATA</Badge>;
     }
   };
 
@@ -275,7 +317,7 @@ export default function LaboratoryPage() {
             </TabsTrigger>
             <TabsTrigger value="shipments" className="gap-2">
               <ListChecks className="h-4 w-4" /> Archivio Liste di Invio
-              <Badge variant="secondary" className="ml-1 h-5 px-1.5">{shipmentLists.length}</Badge>
+              <Badge variant="secondary" className="ml-1 h-5 px-1.5">{activeShipmentLists.length}</Badge>
             </TabsTrigger>
           </TabsList>
 
@@ -409,11 +451,11 @@ export default function LaboratoryPage() {
             </Tabs>
           </TabsContent>
 
-          <TabsContent value="shipments">
+          <TabsContent value="shipments" className="space-y-8">
             <Card className="border-none shadow-sm overflow-hidden bg-white">
               <CardHeader className="border-b bg-muted/10">
-                <CardTitle className="text-lg">Archivio Liste di Invio</CardTitle>
-                <CardDescription>Storico delle spedizioni campioni effettuate verso il laboratorio.</CardDescription>
+                <CardTitle className="text-lg">Liste Operative</CardTitle>
+                <CardDescription>Spedizioni campioni correnti e in attesa di esiti.</CardDescription>
               </CardHeader>
               <CardContent className="p-0">
                 <Table>
@@ -428,7 +470,7 @@ export default function LaboratoryPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {shipmentLists.map((list) => (
+                    {activeShipmentLists.map((list) => (
                       <TableRow key={list.id} className="hover:bg-muted/30">
                         <TableCell className="font-mono text-xs font-bold text-primary">{list.id}</TableCell>
                         <TableCell>
@@ -446,27 +488,109 @@ export default function LaboratoryPage() {
                           {getStatusBadge(list.status)}
                         </TableCell>
                         <TableCell className="text-right">
-                          <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            className="h-8 gap-2"
-                            onClick={() => {
-                              setSelectedList(list);
-                              setIsDetailsOpen(true);
-                            }}
-                          >
-                            <Eye className="h-4 w-4" /> Dettagli
-                          </Button>
+                          <div className="flex justify-end gap-1">
+                            <Button 
+                              variant="ghost" 
+                              size="sm" 
+                              className="h-8 gap-2"
+                              onClick={() => {
+                                setSelectedList(list);
+                                setIsDetailsOpen(true);
+                              }}
+                            >
+                              <Eye className="h-4 w-4" /> Dettagli
+                            </Button>
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="h-8 w-8 text-blue-600 hover:bg-blue-50"
+                              onClick={() => handleArchiveList(list.id)}
+                              title="Archivia lista"
+                            >
+                              <Archive className="h-4 w-4" />
+                            </Button>
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                              onClick={() => handleDeleteListRequest(list.id)}
+                              title="Elimina lista"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))}
-                    {shipmentLists.length === 0 && (
+                    {activeShipmentLists.length === 0 && (
                       <TableRow>
-                        <TableCell colSpan={6} className="h-48 text-center text-muted-foreground">
-                          <div className="flex flex-col items-center gap-2">
-                            <ClipboardList className="h-8 w-8 opacity-20" />
-                            <p className="text-sm italic font-medium">Nessuna lista di invio generata.</p>
+                        <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
+                          <p className="text-sm italic">Nessuna lista operativa presente.</p>
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+
+            <Card className="border-none shadow-sm overflow-hidden bg-slate-50 border-t-2 border-slate-200">
+              <CardHeader className="border-b bg-slate-100/50">
+                <div className="flex items-center gap-2">
+                  <History className="h-5 w-5 text-slate-600" />
+                  <CardTitle className="text-lg text-slate-700">Storico Liste Archiviate</CardTitle>
+                </div>
+                <CardDescription>Registro delle spedizioni campioni concluse e archiviate.</CardDescription>
+              </CardHeader>
+              <CardContent className="p-0">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="font-bold">Codice Lista</TableHead>
+                      <TableHead className="font-bold">Tipologia</TableHead>
+                      <TableHead className="font-bold">Data Archiviazione</TableHead>
+                      <TableHead className="font-bold">N. Campioni</TableHead>
+                      <TableHead className="text-right font-bold">Azioni</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {archivedShipmentLists.map((list) => (
+                      <TableRow key={list.id} className="opacity-70 grayscale-[0.3]">
+                        <TableCell className="font-mono text-xs font-bold">{list.id}</TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className="uppercase text-[9px] font-bold">{list.type}</Badge>
+                        </TableCell>
+                        <TableCell className="text-xs">{list.date}</TableCell>
+                        <TableCell className="font-bold text-xs">{list.samples.length}</TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-1">
+                            <Button 
+                              variant="ghost" 
+                              size="sm" 
+                              className="h-8"
+                              onClick={() => {
+                                setSelectedList(list);
+                                setIsDetailsOpen(true);
+                              }}
+                            >
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                              onClick={() => handleDeleteListRequest(list.id)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
                           </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                    {archivedShipmentLists.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={5} className="h-24 text-center text-muted-foreground italic text-xs">
+                          L'archivio storico è vuoto.
                         </TableCell>
                       </TableRow>
                     )}
@@ -567,6 +691,7 @@ export default function LaboratoryPage() {
                       <SelectItem value="inviata">Inviata al Lab</SelectItem>
                       <SelectItem value="ricezione_verbali">Ricezione Verbali</SelectItem>
                       <SelectItem value="completata">Completata</SelectItem>
+                      <SelectItem value="archiviata">Archiviata</SelectItem>
                     </SelectContent>
                   </Select>
                   <Badge className="bg-primary/10 text-primary border-primary/20 uppercase font-black px-4 py-1 text-xs">
@@ -678,6 +803,26 @@ export default function LaboratoryPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        {/* AlertDialog per Eliminazione Lista */}
+        <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle className="text-destructive flex items-center gap-2">
+                <Trash2 className="h-5 w-5" /> Conferma Eliminazione
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                Sei sicuro di voler eliminare definitivamente questa lista di invio? I campioni associati torneranno disponibili nella coda di spedizione. Questa operazione non può essere annullata.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel onClick={() => setListToDelete(null)}>Annulla</AlertDialogCancel>
+              <AlertDialogAction onClick={confirmDeleteList} className="bg-destructive hover:bg-destructive/90">
+                Elimina Permanentemente
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </DashboardLayout>
   );

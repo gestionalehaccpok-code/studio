@@ -159,7 +159,7 @@ export interface InspectionSettings {
 }
 
 export type AnalysisType = 'tampone' | 'acqua' | 'alimento';
-export type ListStatus = 'aperta' | 'inviata' | 'ricezione_verbali' | 'completata';
+export type ListStatus = 'aperta' | 'inviata' | 'ricezione_verbali' | 'completata' | 'archiviata';
 
 export interface LabSample {
   id: string;

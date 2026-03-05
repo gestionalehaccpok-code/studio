@@ -7,6 +7,7 @@ interface LabContextType {
   shipmentLists: ShipmentList[];
   addShipmentList: (list: ShipmentList) => void;
   updateShipmentList: (id: string, updates: Partial<ShipmentList>) => void;
+  deleteShipmentList: (id: string) => void;
   addSamplesToList: (listId: string, samples: LabSample[]) => void;
 }
 
@@ -42,6 +43,10 @@ export function LabProvider({ children }: { children: React.ReactNode }) {
     setShipmentLists(prev => prev.map(l => l.id === id ? { ...l, ...updates } : l));
   };
 
+  const deleteShipmentList = (id: string) => {
+    setShipmentLists(prev => prev.filter(l => l.id !== id));
+  };
+
   const addSamplesToList = (listId: string, samples: LabSample[]) => {
     setShipmentLists(prev => prev.map(l => {
       if (l.id === listId) {
@@ -52,7 +57,7 @@ export function LabProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <LabContext.Provider value={{ shipmentLists, addShipmentList, updateShipmentList, addSamplesToList }}>
+    <LabContext.Provider value={{ shipmentLists, addShipmentList, updateShipmentList, deleteShipmentList, addSamplesToList }}>
       {children}
     </LabContext.Provider>
   );
