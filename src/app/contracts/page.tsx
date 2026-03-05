@@ -32,7 +32,8 @@ import {
   Archive,
   ArchiveRestore,
   Loader2,
-  FileDown
+  FileDown,
+  FileText
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { 
@@ -160,6 +161,11 @@ export default function ContrattiPage() {
   const [newPaymentAmount, setNewPaymentAmount] = useState(0);
   const [newPaymentMethod, setNewPaymentMethod] = useState("bonifico");
   const [newPaymentNote, setNewPaymentNote] = useState("");
+
+  // Invoice states
+  const [isInvoicePromptOpen, setIsInvoicePromptOpen] = useState(false);
+  const [invoiceNumber, setInvoiceNumber] = useState("");
+  const [invoiceDate, setInvoiceDate] = useState(format(new Date(), 'yyyy-MM-dd'));
 
   const [signatureMethod, setSignatureMethod] = useState("grafica");
   const [hasSignature, setHasSignature] = useState(false);
@@ -452,7 +458,10 @@ export default function ContrattiPage() {
     const newTotalPaid = (selectedJob.initialPayment || 0) + updatedPayments.reduce((acc, p) => acc + p.amount, 0);
 
     let newStatus: PaymentStatus = 'parziale';
-    if (newTotalPaid >= selectedJob.value) newStatus = 'saldato';
+    if (newTotalPaid >= selectedJob.value) {
+      newStatus = 'saldato';
+      setIsInvoicePromptOpen(true); // Trigger invoice prompt when fully paid
+    }
 
     updateJob(selectedJob.id, {
       payments: updatedPayments,
@@ -463,6 +472,21 @@ export default function ContrattiPage() {
     setIsRegisterPaymentOpen(false);
     setNewPaymentAmount(0);
     setNewPaymentNote("");
+  };
+
+  const handleFinalizeInvoice = () => {
+    if (!selectedJob || !invoiceNumber) return;
+
+    updateJob(selectedJob.id, {
+      invoiceInfo: {
+        number: invoiceNumber,
+        date: invoiceDate
+      }
+    });
+
+    toast({ title: "Fattura Registrata", description: `Fattura n. ${invoiceNumber} associata al contratto.` });
+    setIsInvoicePromptOpen(false);
+    setInvoiceNumber("");
   };
 
   const handleUpdateItemAssignment = (serviceId: string, userId: string) => {
@@ -1437,6 +1461,21 @@ export default function ContrattiPage() {
                         </Card>
                       </div>
 
+                      {selectedJob?.invoiceInfo && (
+                        <div className="bg-green-50 border border-green-200 rounded-xl p-4 flex items-center justify-between">
+                          <div className="flex items-center gap-3">
+                            <div className="p-2 bg-green-100 rounded-lg">
+                              <FileText className="h-5 w-5 text-green-600" />
+                            </div>
+                            <div>
+                              <p className="text-[10px] uppercase font-black text-green-700 tracking-widest">Fattura Emessa</p>
+                              <p className="text-sm font-bold">N. {selectedJob.invoiceInfo.number} del {selectedJob.invoiceInfo.date}</p>
+                            </div>
+                          </div>
+                          <Badge className="bg-green-600">SALDATO</Badge>
+                        </div>
+                      )}
+
                       <Card className="bg-white shadow-sm border-none overflow-hidden">
                         <CardHeader className="flex flex-row items-center justify-between">
                           <div>
@@ -1512,6 +1551,36 @@ export default function ContrattiPage() {
                           <DialogFooter>
                             <Button variant="ghost" onClick={() => setIsRegisterPaymentOpen(false)}>Annulla</Button>
                             <Button onClick={handleRegisterPayment} disabled={newPaymentAmount <= 0}>Conferma</Button>
+                          </DialogFooter>
+                        </DialogContent>
+                      </Dialog>
+
+                      {/* Invoice Prompt Modal */}
+                      <Dialog open={isInvoicePromptOpen} onOpenChange={setIsInvoicePromptOpen}>
+                        <DialogContent className="sm:max-w-[450px]">
+                          <DialogHeader>
+                            <DialogTitle className="flex items-center gap-2">
+                              <Receipt className="h-5 w-5 text-primary" /> Contratto Saldato
+                            </DialogTitle>
+                            <DialogDescription>
+                              Il cliente ha saldato l'intero importo. Desideri emettere la fattura adesso?
+                            </DialogDescription>
+                          </DialogHeader>
+                          <div className="space-y-4 py-4">
+                            <div className="grid grid-cols-2 gap-4">
+                              <div className="space-y-2">
+                                <Label>N. Fattura</Label>
+                                <Input placeholder="es. 2025/001" value={invoiceNumber} onChange={e => setInvoiceNumber(e.target.value)} />
+                              </div>
+                              <div className="space-y-2">
+                                <Label>Data Fattura</Label>
+                                <Input type="date" value={invoiceDate} onChange={e => setInvoiceDate(e.target.value)} />
+                              </div>
+                            </div>
+                          </div>
+                          <DialogFooter className="flex flex-col sm:flex-row gap-2">
+                            <Button variant="ghost" className="sm:flex-1" onClick={() => setIsInvoicePromptOpen(false)}>Emetti in seguito</Button>
+                            <Button className="sm:flex-1" onClick={handleFinalizeInvoice} disabled={!invoiceNumber}>Finalizza Fattura</Button>
                           </DialogFooter>
                         </DialogContent>
                       </Dialog>

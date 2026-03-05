@@ -98,6 +98,10 @@ export interface Contract {
       timestamp: string;
     };
   };
+  invoiceInfo?: {
+    number: string;
+    date: string;
+  };
 }
 
 export interface WorkOrder {
