@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
@@ -9,6 +10,7 @@ interface JobsContextType {
   addJob: (job: Contract) => void;
   updateJob: (id: string, updates: Partial<Contract>) => void;
   deleteJob: (id: string) => void;
+  deleteJobs: (ids: string[]) => void;
 }
 
 const JobsContext = createContext<JobsContextType | undefined>(undefined);
@@ -50,8 +52,12 @@ export function JobsProvider({ children }: { children: React.ReactNode }) {
     setJobs(prev => prev.filter(j => j.id !== id));
   };
 
+  const deleteJobs = (ids: string[]) => {
+    setJobs(prev => prev.filter(j => !ids.includes(j.id)));
+  };
+
   return (
-    <JobsContext.Provider value={{ jobs, addJob, updateJob, deleteJob }}>
+    <JobsContext.Provider value={{ jobs, addJob, updateJob, deleteJob, deleteJobs }}>
       {children}
     </JobsContext.Provider>
   );

@@ -25,7 +25,7 @@ import { Contract, ContractLineItem } from "@/lib/types";
 import { Separator } from "@/components/ui/separator";
 
 export default function ScadenzarioPage() {
-  const { jobs, addJob, deleteJob } = useJobs();
+  const { jobs, addJob, deleteJob, deleteJobs } = useJobs();
   const { clients } = useClients();
   const { services: catalogServices } = useServices();
   const { toast } = useToast();
@@ -165,16 +165,18 @@ export default function ScadenzarioPage() {
 
   const handleDeleteFuture = () => {
     if (itemToDelete && itemToDelete.groupId) {
+      // Trova tutti i job nello stesso gruppo con data uguale o successiva
       const jobsToDelete = jobs.filter(j => 
         j.groupId === itemToDelete.groupId && 
         (j.endDate === itemToDelete.endDate || isAfter(parseISO(j.endDate), parseISO(itemToDelete.endDate)))
       );
       
-      jobsToDelete.forEach(j => deleteJob(j.id));
+      const idsToRemove = jobsToDelete.map(j => j.id);
+      deleteJobs(idsToRemove);
       
       toast({ 
         title: "Movimenti eliminati", 
-        description: `Rimosse ${jobsToDelete.length} scadenze collegate (corrente e future).` 
+        description: `Rimosse ${idsToRemove.length} scadenze collegate (corrente e future).` 
       });
       setDeleteModalOpen(false);
       setItemToDelete(null);
@@ -663,7 +665,7 @@ export default function ScadenzarioPage() {
               <AlertDialogTitle className="flex items-center gap-2 text-destructive">
                 <AlertTriangle className="h-5 w-5" /> Gestione Eliminazione Scadenze
               </AlertDialogTitle>
-              <AlertDialogDescription className="space-y-4 pt-2">
+              <AlertDialogDescription className="space-y-4 pt-2 text-slate-700">
                 <p>Hai selezionato una scadenza programmata. Scegli come desideri procedere con l'eliminazione:</p>
                 {itemToDelete?.groupId && (
                   <div className="bg-amber-50 p-3 rounded-lg border border-amber-200 text-[11px] text-amber-800 leading-relaxed">
