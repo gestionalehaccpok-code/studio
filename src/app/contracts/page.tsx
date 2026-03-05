@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -146,8 +145,9 @@ export default function ContrattiPage() {
   const { previewSubtotal, previewTax } = useMemo(() => {
     if (!selectedJob || !selectedJob.items) return { previewSubtotal: 0, previewTax: 0 };
     return selectedJob.items.reduce((acc, item) => {
-      acc.previewSubtotal += (item.price * item.qty);
-      acc.previewTax += (item.price * item.qty * (item.taxRate / 100));
+      const lineSubtotal = item.price * item.qty;
+      acc.previewSubtotal += lineSubtotal;
+      acc.previewTax += (lineSubtotal * (item.taxRate / 100));
       return acc;
     }, { previewSubtotal: 0, previewTax: 0 });
   }, [selectedJob]);
@@ -176,7 +176,7 @@ export default function ContrattiPage() {
     if (!aiContext) return;
     setIsSuggesting(true);
     try {
-      const result = await suggestContractClauses({
+      await suggestContractClauses({
         contractType: "Service Agreement",
         context: aiContext,
       });
@@ -1046,7 +1046,7 @@ export default function ContrattiPage() {
                           </div>
                           {selectedJob?.initialPayment && selectedJob.initialPayment > 0 ? (
                             <div className="flex justify-between items-center text-xs pt-2 border-t border-dashed">
-                              <span className="italic">Acconto versato alla stipula</span>
+                              <span className="italic uppercase">Acconto versato alla stipula ({selectedJob.paymentMethod})</span>
                               <span className="font-bold">{formatEuro(selectedJob.initialPayment)}</span>
                             </div>
                           ) : null}
@@ -1323,7 +1323,7 @@ export default function ContrattiPage() {
             </div>
             {selectedJob?.initialPayment && selectedJob.initialPayment > 0 ? (
               <div className="flex justify-between items-center text-sm pt-4 border-t border-dashed border-slate-400">
-                <span className="italic">Acconto versato alla stipula</span>
+                <span className="italic uppercase">Acconto versato alla stipula ({selectedJob.paymentMethod})</span>
                 <span className="font-bold">{formatEuro(selectedJob.initialPayment)}</span>
               </div>
             ) : null}
