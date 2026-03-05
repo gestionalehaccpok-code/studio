@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -92,6 +91,7 @@ export default function ContrattiPage() {
   const [clientFilter, setClientFilter] = useState("");
   const [paymentFilter, setPaymentFilter] = useState<string>("all");
   const [workFilter, setWorkFilter] = useState<string>("all");
+  const [userFilter, setUserFilter] = useState<string>("all");
 
   const [isNewJobOpen, setIsNewJobOpen] = useState(false);
   const [step, setStep] = useState(1);
@@ -551,6 +551,7 @@ export default function ContrattiPage() {
       const matchesProtocol = job.id.toLowerCase().includes(protocolFilter.toLowerCase());
       const matchesClient = client?.name.toLowerCase().includes(clientFilter.toLowerCase());
       const matchesPayment = paymentFilter === "all" || job.paymentStatus === paymentFilter;
+      const matchesUser = userFilter === "all" || job.createdBy === userFilter;
       
       const progress = calculateJobProgress(job.items);
 
@@ -559,15 +560,16 @@ export default function ContrattiPage() {
       else if (workFilter === "in_progress") matchesWork = progress > 0 && progress < 100;
       else if (workFilter === "pending") matchesWork = progress === 0;
 
-      return matchesProtocol && matchesClient && matchesPayment && matchesWork;
+      return matchesProtocol && matchesClient && matchesPayment && matchesWork && matchesUser;
     });
-  }, [allJobs, allClients, protocolFilter, clientFilter, paymentFilter, workFilter]);
+  }, [allJobs, allClients, protocolFilter, clientFilter, paymentFilter, workFilter, userFilter]);
 
   const resetFilters = () => {
     setProtocolFilter("");
     setClientFilter("");
     setPaymentFilter("all");
     setWorkFilter("all");
+    setUserFilter("all");
   };
 
   return (
@@ -974,7 +976,7 @@ export default function ContrattiPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
               <div className="space-y-1">
                 <Label className="text-[10px] uppercase font-bold text-muted-foreground">Protocollo</Label>
                 <div className="relative">
@@ -998,6 +1000,20 @@ export default function ContrattiPage() {
                     onChange={e => setClientFilter(e.target.value)}
                   />
                 </div>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[10px] uppercase font-bold text-muted-foreground">Utente Submittente</Label>
+                <Select value={userFilter} onValueChange={setUserFilter}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Tutti" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tutti</SelectItem>
+                    {MOCK_USERS.map(user => (
+                      <SelectItem key={user.id} value={user.id}>{user.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <div className="space-y-1">
                 <Label className="text-[10px] uppercase font-bold text-muted-foreground">Stato Pagamento</Label>
