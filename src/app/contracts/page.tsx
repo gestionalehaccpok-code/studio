@@ -70,8 +70,9 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Contract, InspectionData } from "@/lib/types";
+import { Contract, InspectionData, ListStatus } from "@/lib/types";
 import { useJobs } from "@/lib/contexts/JobsContext";
+import { useLab } from "@/lib/contexts/LabContext";
 
 type Tampone = { id: string; time: string; description: string; pointDescription: string };
 type PrelievoAcqua = { id: string; time: string; temperature: string; description: string; pointDescription: string };
@@ -91,13 +92,13 @@ type Corsista = {
 
 export default function LavorazioniPage() {
   const { jobs: allJobs, addJob } = useJobs();
+  const { shipmentLists } = useLab();
   const [isSuggesting, setIsSuggesting] = useState(false);
   const [aiContext, setAiContext] = useState("");
   const [suggestedClauses, setSuggestedClauses] = useState<string[]>([]);
   const [isMounted, setIsMounted] = useState(false);
   const { toast } = useToast();
 
-  // New Job Modal State
   const [isNewJobOpen, setIsNewJobOpen] = useState(false);
   const [step, setStep] = useState(1);
   const [clientSearch, setClientSearch] = useState("");
@@ -106,32 +107,26 @@ export default function LavorazioniPage() {
   const [newClientName, setNewClientName] = useState("");
   const [selectedJobTypes, setSelectedJobTypes] = useState<string[]>([]);
   
-  // Details Modal State
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   
-  // Step 3 (Contract Services) State
   const [serviceSearch, setServiceSearch] = useState("");
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const [serviceConfigs, setServiceConfigs] = useState<Record<string, { qty: number, price: number, taxRate: number }>>({});
   const [serviceCorsisti, setServiceCorsisti] = useState<Record<string, Corsista[]>>({});
 
-  // Corsista Modal State
   const [isCorsistaModalOpen, setIsCorsistaModalOpen] = useState(false);
   const [currentServiceIdForCorsista, setCurrentServiceIdForCorsista] = useState<string | null>(null);
   const [editingCorsista, setEditingCorsista] = useState<Corsista | null>(null);
 
-  // Step 4 (Inspection Details) State
   const [tamponi, setTamponi] = useState<Tampone[]>([]);
   const [prelieviAcqua, setPrelieviAcqua] = useState<PrelievoAcqua[]>([]);
   const [prelieviAlimenti, setPrelieviAlimenti] = useState<PrelievoAlimenti[]>([]);
 
-  // Step 5 (Files & Communications) State
   const [officeNotes, setOfficeNotes] = useState("");
   const [attachments, setAttachments] = useState<Array<{ name: string, size: string }>>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Step 6 (Summary & Payment) State
   const [signatureMethod, setSignatureMethod] = useState("grafica");
   const [paymentMethod, setPaymentMethod] = useState("bonifico");
   const [acconto, setAcconto] = useState(0);
@@ -141,7 +136,6 @@ export default function LavorazioniPage() {
   const [dataRate, setDataRate] = useState("");
   const [sommaRate, setSommaRate] = useState(0);
 
-  // Chat State
   const [chatMessage, setChatMessage] = useState("");
   const [messages, setMessages] = useState([
     { id: 1, sender: "Marco Rossi", text: "Buongiorno, ho inserito la nuova lavorazione per Tech Solutions.", time: "10:30" },
@@ -387,7 +381,6 @@ export default function LavorazioniPage() {
   const hasContractType = selectedJobTypes.includes('nuovo') || selectedJobTypes.includes('rinnovo');
   const hasVisita = selectedJobTypes.includes('visita');
   
-  // Base steps: 1(Client) + 2(Type) + N(Services/Inspection) + 1(Comm/Files) + 1(Summary)
   const maxSteps = 2 + (hasContractType ? 1 : 0) + (hasVisita ? 1 : 0) + 2;
 
   const getStepLabel = (currentStep: number) => {
@@ -447,6 +440,42 @@ export default function LavorazioniPage() {
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) 
     }]);
     setChatMessage("");
+  };
+
+  const getLabStatusForContract = (contractId: string) => {
+    const relevantLists = shipmentLists.filter(list => 
+      list.samples.some(s => s.contractId === contractId)
+    );
+    
+    if (relevantLists.length === 0) return null;
+
+    const statuses: ListStatus[] = ['completata', 'ricezione_verbali', 'inviata', 'aperta'];
+    for (const status of statuses) {
+      if (relevantLists.some(l => l.status === status)) {
+        return status;
+      }
+    }
+    return 'aperta';
+  };
+
+  const getStatusBadge = (status: string | null, type: string) => {
+    const isInspection = type.toLowerCase().includes('visita') || type.toLowerCase().includes('ispezione');
+    
+    if (isInspection && status) {
+      switch (status) {
+        case 'aperta': return <Badge variant="secondary" className="bg-yellow-100 text-yellow-700 border-yellow-200">LAB: APERTA</Badge>;
+        case 'inviata': return <Badge className="bg-blue-600 text-white border-blue-700">LAB: INVIATA</Badge>;
+        case 'ricezione_verbali': return <Badge className="bg-purple-600 text-white border-purple-700">LAB: RICEZIONE</Badge>;
+        case 'completata': return <Badge className="bg-green-600 text-white border-green-700">LAB: COMPLETATA</Badge>;
+        default: return <Badge variant="default">In Corso</Badge>;
+      }
+    }
+
+    return (
+      <Badge variant={status === 'active' || status === 'saldato' ? 'default' : 'secondary'} className="capitalize">
+        {status === 'active' ? 'In Corso' : status === 'draft' ? 'Bozza' : 'Pianificata'}
+      </Badge>
+    );
   };
 
   return (
@@ -986,7 +1015,6 @@ export default function LavorazioniPage() {
 
                   {step === maxSteps && (
                     <div className="space-y-8 py-4 animate-in fade-in slide-in-from-bottom-4">
-                      {/* Riepilogo Economico */}
                       <section className="space-y-4">
                         <div className="flex items-center gap-2 border-b pb-2">
                           <Receipt className="h-5 w-5 text-primary" />
@@ -1009,7 +1037,6 @@ export default function LavorazioniPage() {
                         </div>
                       </section>
 
-                      {/* Riepilogo Note e Allegati */}
                       {(officeNotes || attachments.length > 0) && (
                         <section className="space-y-4">
                           <div className="flex items-center gap-2 border-b pb-2">
@@ -1036,7 +1063,6 @@ export default function LavorazioniPage() {
                         </section>
                       )}
 
-                      {/* Riepilogo Formazione */}
                       {Object.values(serviceCorsisti).some(list => list.length > 0) && (
                         <section className="space-y-4">
                           <div className="flex items-center gap-2 border-b pb-2">
@@ -1065,7 +1091,6 @@ export default function LavorazioniPage() {
                         </section>
                       )}
 
-                      {/* Modalità di Firma */}
                       <section className="space-y-4">
                         <div className="flex items-center gap-2 border-b pb-2">
                           <PenTool className="h-5 w-5 text-primary" />
@@ -1099,7 +1124,6 @@ export default function LavorazioniPage() {
                         </RadioGroup>
                       </section>
 
-                      {/* Pagamento */}
                       <section className="space-y-6">
                         <div className="flex items-center gap-2 border-b pb-2">
                           <Wallet className="h-5 w-5 text-primary" />
@@ -1265,7 +1289,6 @@ export default function LavorazioniPage() {
           </div>
         </div>
 
-        {/* Details Modal */}
         <Dialog open={isDetailsOpen} onOpenChange={setIsDetailsOpen}>
           <DialogContent className="sm:max-w-[1000px] h-[90vh] flex flex-col p-0 overflow-hidden">
             <DialogHeader className="p-6 border-b">
@@ -1783,7 +1806,6 @@ export default function LavorazioniPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Corsista Details Modal */}
         <Dialog open={isCorsistaModalOpen} onOpenChange={setIsCorsistaModalOpen}>
           <DialogContent className="sm:max-w-[600px]">
             <DialogHeader>
@@ -1889,6 +1911,8 @@ export default function LavorazioniPage() {
               <TableBody>
                 {allJobs.map((contract) => {
                   const client = MOCK_CLIENTS.find(c => c.id === contract.clientId);
+                  const labStatus = getLabStatusForContract(contract.id);
+                  
                   return (
                     <TableRow key={contract.id}>
                       <TableCell className="font-mono text-xs font-bold">{contract.id}</TableCell>
@@ -1910,9 +1934,7 @@ export default function LavorazioniPage() {
                         )}
                       </TableCell>
                       <TableCell>
-                        <Badge variant={contract.status === 'active' ? 'default' : 'secondary'} className="capitalize">
-                          {contract.status === 'active' ? 'In Corso' : 'Pianificata'}
-                        </Badge>
+                        {getStatusBadge(labStatus || contract.status, contract.type)}
                       </TableCell>
                       <TableCell className="text-right font-bold">
                         {isMounted ? `€${contract.value.toLocaleString()}` : "..."}

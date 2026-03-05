@@ -36,36 +36,15 @@ import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { useJobs } from "@/lib/contexts/JobsContext";
+import { useLab } from "@/lib/contexts/LabContext";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-
-type AnalysisType = 'tampone' | 'acqua' | 'alimento';
-type ListStatus = 'aperta' | 'inviata' | 'ricezione_verbali' | 'completata';
-
-interface LabSample {
-  id: string;
-  contractId: string;
-  clientName: string;
-  date: string;
-  time: string;
-  type: AnalysisType;
-  analysis: string;
-  point: string;
-  temp?: string;
-}
-
-interface ShipmentList {
-  id: string;
-  type: AnalysisType;
-  date: string;
-  samples: LabSample[];
-  status: ListStatus;
-}
+import { LabSample, ShipmentList, AnalysisType, ListStatus } from "@/lib/types";
 
 export default function LaboratoryPage() {
   const { jobs: allJobs } = useJobs();
+  const { shipmentLists, addShipmentList, updateShipmentList, addSamplesToList } = useLab();
   const { toast } = useToast();
   const [selectedSamples, setSelectedSamples] = useState<string[]>([]);
-  const [shipmentLists, setShipmentLists] = useState<ShipmentList[]>([]);
   const [isMounted, setIsMounted] = useState(false);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
@@ -73,34 +52,17 @@ export default function LaboratoryPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [activeAnalysisTab, setActiveAnalysisTab] = useState<AnalysisType>('tampone');
   
-  // Per l'aggiunta a liste esistenti
   const [targetListId, setTargetListId] = useState<string>("new");
 
   useEffect(() => {
     setIsMounted(true);
-    const savedLists = localStorage.getItem('vinsystem_lab_lists');
-    if (savedLists) {
-      try {
-        setShipmentLists(JSON.parse(savedLists));
-      } catch (e) {
-        console.error("Errore caricamento liste lab", e);
-      }
-    }
   }, []);
 
-  useEffect(() => {
-    if (isMounted) {
-      localStorage.setItem('vinsystem_lab_lists', JSON.stringify(shipmentLists));
-    }
-  }, [shipmentLists, isMounted]);
-
-  // Aggrega tutti i campioni dalle lavorazioni acquisite
   const allSamples = useMemo(() => {
     const samples: LabSample[] = [];
     allJobs.forEach(contract => {
       const client = MOCK_CLIENTS.find(c => c.id === contract.clientId);
       if (contract.inspectionData) {
-        // Tamponi
         contract.inspectionData.tamponi.forEach(t => {
           samples.push({
             id: t.id,
@@ -113,7 +75,6 @@ export default function LaboratoryPage() {
             point: t.pointDescription
           });
         });
-        // Acqua
         contract.inspectionData.prelieviAcqua.forEach(w => {
           samples.push({
             id: w.id,
@@ -127,7 +88,6 @@ export default function LaboratoryPage() {
             temp: w.temperature
           });
         });
-        // Alimenti
         contract.inspectionData.prelieviAlimenti.forEach(a => {
           samples.push({
             id: a.id,
@@ -145,7 +105,6 @@ export default function LaboratoryPage() {
     return samples;
   }, [allJobs]);
 
-  // Filtra i campioni non ancora inclusi in una lista
   const pendingSamples = useMemo(() => {
     const shippedIds = shipmentLists.flatMap(list => list.samples.map(s => s.id));
     const filtered = allSamples.filter(s => !shippedIds.includes(s.id));
@@ -197,15 +156,10 @@ export default function LaboratoryPage() {
         samples: samplesToShip,
         status: 'aperta'
       };
-      setShipmentLists([newList, ...shipmentLists]);
+      addShipmentList(newList);
       toast({ title: "Lista Creata", description: `Generata nuova lista ${newList.id}.` });
     } else {
-      setShipmentLists(prev => prev.map(l => {
-        if (l.id === targetListId) {
-          return { ...l, samples: [...l.samples, ...samplesToShip] };
-        }
-        return l;
-      }));
+      addSamplesToList(targetListId, samplesToShip);
       toast({ title: "Lista Aggiornata", description: `Aggiunti ${samplesToShip.length} campioni alla lista ${targetListId}.` });
     }
 
@@ -213,8 +167,8 @@ export default function LaboratoryPage() {
     setIsConfirmModalOpen(false);
   };
 
-  const updateListStatus = (id: string, newStatus: ListStatus) => {
-    setShipmentLists(prev => prev.map(l => l.id === id ? { ...l, status: newStatus } : l));
+  const updateStatus = (id: string, newStatus: ListStatus) => {
+    updateShipmentList(id, { status: newStatus });
     if (selectedList && selectedList.id === id) {
       setSelectedList({ ...selectedList, status: newStatus });
     }
@@ -509,7 +463,7 @@ export default function LaboratoryPage() {
                 <div className="flex items-center gap-2">
                   <Select 
                     value={selectedList?.status} 
-                    onValueChange={(val) => selectedList && updateListStatus(selectedList.id, val as ListStatus)}
+                    onValueChange={(val) => selectedList && updateStatus(selectedList.id, val as ListStatus)}
                   >
                     <SelectTrigger className="w-[180px] h-8 text-xs">
                       <SelectValue placeholder="Cambia stato..." />

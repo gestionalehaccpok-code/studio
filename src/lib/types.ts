@@ -82,3 +82,26 @@ export interface InspectionSettings {
   acqua: PredefinedAnalysis[];
   alimenti: PredefinedAnalysis[];
 }
+
+export type AnalysisType = 'tampone' | 'acqua' | 'alimento';
+export type ListStatus = 'aperta' | 'inviata' | 'ricezione_verbali' | 'completata';
+
+export interface LabSample {
+  id: string;
+  contractId: string;
+  clientName: string;
+  date: string;
+  time: string;
+  type: AnalysisType;
+  analysis: string;
+  point: string;
+  temp?: string;
+}
+
+export interface ShipmentList {
+  id: string;
+  type: AnalysisType;
+  date: string;
+  samples: LabSample[];
+  status: ListStatus;
+}
