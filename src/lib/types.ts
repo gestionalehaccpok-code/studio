@@ -1,0 +1,50 @@
+export type UserRole = 'superadmin' | 'capo area' | 'consulente' | 'ufficio';
+
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  avatar?: string;
+}
+
+export interface Client {
+  id: string;
+  name: string;
+  vatNumber: string;
+  address: string;
+  email: string;
+  phone: string;
+  contractIds: string[];
+}
+
+export interface Contract {
+  id: string;
+  clientId: string;
+  title: string;
+  status: 'draft' | 'active' | 'expired' | 'terminated';
+  type: string;
+  startDate: string;
+  endDate: string;
+  value: number;
+  clauses: string[];
+}
+
+export interface WorkOrder {
+  id: string;
+  contractId: string;
+  title: string;
+  status: 'pending' | 'in_progress' | 'completed';
+  assignedTo: string;
+  dueDate: string;
+}
+
+export interface InspectionReport {
+  id: string;
+  contractId: string;
+  workOrderId?: string;
+  date: string;
+  inspectorId: string;
+  content: string;
+  status: 'draft' | 'finalized';
+}

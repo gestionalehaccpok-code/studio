@@ -1,3 +1,7 @@
+import { redirect } from 'next/navigation';
+
 export default function Home() {
-  return <></>;
+  // Simple redirect to dashboard as initial entry point
+  redirect('/dashboard');
+  return null;
 }
