@@ -38,11 +38,12 @@ import {
   Download,
   Share2,
   Paperclip,
-  ClipboardCheck
+  ClipboardCheck,
+  Clock
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { MOCK_CONTRACTS, MOCK_CLIENTS, MOCK_SERVICES, MOCK_INSPECTION_SETTINGS } from "@/lib/mock-data";
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { 
   Dialog, 
   DialogContent, 
@@ -705,13 +706,13 @@ export default function ContractsPage() {
                         </div>
                         <div className="space-y-3">
                           {tamponi.map((t) => (
-                            <div key={t.id} className="grid grid-cols-12 gap-3 p-3 border rounded-lg bg-muted/10 relative">
+                            <div key={t.id} className="grid grid-cols-12 gap-3 p-3 border rounded-lg bg-muted/10 relative items-end">
                               <div className="col-span-3">
                                 <Label className="text-[10px] uppercase mb-1 block">Orario</Label>
                                 <Input type="time" value={t.time} onChange={(e) => updateTampone(t.id, 'time', e.target.value)} className="h-8 text-xs" />
                               </div>
                               <div className="col-span-8">
-                                <Label className="text-[10px] uppercase mb-1 block">Descrizione Prelievo</Label>
+                                <Label className="text-[10px] uppercase mb-1 block">Servizio / Analisi</Label>
                                 <Select value={t.description} onValueChange={(val) => updateTampone(t.id, 'description', val)}>
                                   <SelectTrigger className="h-8 text-xs">
                                     <SelectValue placeholder="Seleziona analisi..." />
@@ -723,7 +724,7 @@ export default function ContractsPage() {
                                   </SelectContent>
                                 </Select>
                               </div>
-                              <div className="col-span-1 flex items-end">
+                              <div className="col-span-1">
                                 <Button variant="ghost" size="icon" onClick={() => removeTampone(t.id)} className="h-8 w-8 text-destructive">
                                   <Trash2 className="h-4 w-4" />
                                 </Button>
@@ -746,20 +747,20 @@ export default function ContractsPage() {
                         </div>
                         <div className="space-y-3">
                           {prelieviAcqua.map((p) => (
-                            <div key={p.id} className="grid grid-cols-12 gap-3 p-3 border rounded-lg bg-muted/10 relative">
-                              <div className="col-span-3">
+                            <div key={p.id} className="grid grid-cols-12 gap-3 p-3 border rounded-lg bg-muted/10 relative items-end">
+                              <div className="col-span-2">
                                 <Label className="text-[10px] uppercase mb-1 block">Orario</Label>
                                 <Input type="time" value={p.time} onChange={(e) => updatePrelievoAcqua(p.id, 'time', e.target.value)} className="h-8 text-xs" />
                               </div>
-                              <div className="col-span-3">
+                              <div className="col-span-2">
                                 <Label className="text-[10px] uppercase mb-1 block">Temp. (°C)</Label>
                                 <Input type="number" step="0.1" value={p.temperature} onChange={(e) => updatePrelievoAcqua(p.id, 'temperature', e.target.value)} className="h-8 text-xs" />
                               </div>
-                              <div className="col-span-5">
-                                <Label className="text-[10px] uppercase mb-1 block">Descrizione</Label>
+                              <div className="col-span-7">
+                                <Label className="text-[10px] uppercase mb-1 block">Servizio / Analisi</Label>
                                 <Select value={p.description} onValueChange={(val) => updatePrelievoAcqua(p.id, 'description', val)}>
                                   <SelectTrigger className="h-8 text-xs">
-                                    <SelectValue placeholder="Analisi acqua..." />
+                                    <SelectValue placeholder="Seleziona analisi..." />
                                   </SelectTrigger>
                                   <SelectContent>
                                     {MOCK_INSPECTION_SETTINGS.acqua.map(opt => (
@@ -768,7 +769,7 @@ export default function ContractsPage() {
                                   </SelectContent>
                                 </Select>
                               </div>
-                              <div className="col-span-1 flex items-end">
+                              <div className="col-span-1">
                                 <Button variant="ghost" size="icon" onClick={() => removePrelievoAcqua(p.id)} className="h-8 w-8 text-destructive">
                                   <Trash2 className="h-4 w-4" />
                                 </Button>
@@ -791,16 +792,16 @@ export default function ContractsPage() {
                         </div>
                         <div className="space-y-3">
                           {prelieviAlimenti.map((p) => (
-                            <div key={p.id} className="grid grid-cols-12 gap-3 p-3 border rounded-lg bg-muted/10 relative">
+                            <div key={p.id} className="grid grid-cols-12 gap-3 p-3 border rounded-lg bg-muted/10 relative items-end">
                               <div className="col-span-3">
                                 <Label className="text-[10px] uppercase mb-1 block">Orario</Label>
                                 <Input type="time" value={p.time} onChange={(e) => updatePrelievoAlimenti(p.id, 'time', e.target.value)} className="h-8 text-xs" />
                               </div>
                               <div className="col-span-8">
-                                <Label className="text-[10px] uppercase mb-1 block">Descrizione Prelievo</Label>
+                                <Label className="text-[10px] uppercase mb-1 block">Servizio / Analisi</Label>
                                 <Select value={p.description} onValueChange={(val) => updatePrelievoAlimenti(p.id, 'description', val)}>
                                   <SelectTrigger className="h-8 text-xs">
-                                    <SelectValue placeholder="Analisi alimenti..." />
+                                    <SelectValue placeholder="Seleziona analisi..." />
                                   </SelectTrigger>
                                   <SelectContent>
                                     {MOCK_INSPECTION_SETTINGS.alimenti.map(opt => (
@@ -809,7 +810,7 @@ export default function ContractsPage() {
                                   </SelectContent>
                                 </Select>
                               </div>
-                              <div className="col-span-1 flex items-end">
+                              <div className="col-span-1">
                                 <Button variant="ghost" size="icon" onClick={() => removePrelievoAlimenti(p.id)} className="h-8 w-8 text-destructive">
                                   <Trash2 className="h-4 w-4" />
                                 </Button>
