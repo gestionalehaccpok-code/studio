@@ -39,6 +39,8 @@ import { useJobs } from "@/lib/contexts/JobsContext";
 import { useLab } from "@/lib/contexts/LabContext";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { LabSample, ShipmentList, AnalysisType, ListStatus } from "@/lib/types";
+import Image from "next/image";
+import { PlaceHolderImages } from "@/lib/placeholder-images";
 
 export default function LaboratoryPage() {
   const { jobs: allJobs } = useJobs();
@@ -53,6 +55,7 @@ export default function LaboratoryPage() {
   const [activeAnalysisTab, setActiveAnalysisTab] = useState<AnalysisType>('tampone');
   
   const [targetListId, setTargetListId] = useState<string>("new");
+  const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
 
   useEffect(() => {
     setIsMounted(true);
@@ -456,10 +459,22 @@ export default function LaboratoryPage() {
           <DialogContent className="sm:max-w-[850px] max-h-[90vh] flex flex-col p-0 overflow-hidden">
             <DialogHeader className="p-6 border-b bg-card">
               <div className="flex items-center justify-between">
-                <DialogTitle className="flex items-center gap-3 text-2xl font-black tracking-tight">
-                  <ClipboardList className="h-7 w-7 text-primary" /> 
-                  Dettaglio Lista {selectedList?.id}
-                </DialogTitle>
+                <div className="flex flex-col gap-2">
+                  {logo && (
+                    <Image 
+                      src={logo.imageUrl} 
+                      alt={logo.description} 
+                      width={120} 
+                      height={40} 
+                      className="object-contain" 
+                      data-ai-hint={logo.imageHint}
+                    />
+                  )}
+                  <DialogTitle className="flex items-center gap-3 text-2xl font-black tracking-tight">
+                    <ClipboardList className="h-7 w-7 text-primary" /> 
+                    Dettaglio Lista {selectedList?.id}
+                  </DialogTitle>
+                </div>
                 <div className="flex items-center gap-2">
                   <Select 
                     value={selectedList?.status} 

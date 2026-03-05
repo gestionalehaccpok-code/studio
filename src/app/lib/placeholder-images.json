@@ -1,0 +1,22 @@
+{
+  "placeholderImages": [
+    {
+      "id": "hero-bg",
+      "description": "Professional business documents and office setting",
+      "imageUrl": "https://picsum.photos/seed/contract1/1200/600",
+      "imageHint": "business documents"
+    },
+    {
+      "id": "avatar-1",
+      "description": "User profile avatar",
+      "imageUrl": "https://picsum.photos/seed/user1/100/100",
+      "imageHint": "profile face"
+    },
+    {
+      "id": "chemichal-logo",
+      "description": "Chemichal S.p.A. Company Logo",
+      "imageUrl": "https://picsum.photos/seed/chemichal-logo/300/150",
+      "imageHint": "company logo"
+    }
+  ]
+}

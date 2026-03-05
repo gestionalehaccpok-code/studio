@@ -62,11 +62,12 @@ import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Contract, Client, PaymentStatus, Installment, PaymentEntry, ContractLineItem } from "@/lib/types";
 import { useJobs } from "@/lib/contexts/JobsContext";
-import { useClients } from "@/lib/clients-context"; // Assuming the context file was named like this based on user instruction logic or current state
 import { useClients as useClientsV2 } from "@/lib/contexts/ClientsContext";
 import ClientForm from "@/components/clients/ClientForm";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import Image from "next/image";
+import { PlaceHolderImages } from "@/lib/placeholder-images";
 
 export default function ContrattiPage() {
   const { jobs: allJobs, addJob, updateJob } = useJobs();
@@ -77,6 +78,7 @@ export default function ContrattiPage() {
   const { toast } = useToast();
 
   const currentUser = { id: "1", name: "Marco Rossi", role: "superadmin" as const };
+  const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
 
   const [isNewJobOpen, setIsNewJobOpen] = useState(false);
   const [step, setStep] = useState(1);
@@ -124,7 +126,6 @@ export default function ContrattiPage() {
   const [phoneNumber, setPhoneNumber] = useState("");
   const [isVerified, setIsVerified] = useState(false);
 
-  // Step 6 Payment States
   const [discount, setDiscount] = useState<number>(0);
   const [paymentMethod, setPaymentMethod] = useState<string>("bonifico");
   const [initialPayment, setInitialPayment] = useState<number>(0);
@@ -132,7 +133,6 @@ export default function ContrattiPage() {
   const [isInstallmentPlan, setIsInstallmentPlan] = useState<boolean>(false);
   const [installments, setInstallments] = useState<Installment[]>([]);
 
-  // Registration Payment State in Detail Modal
   const [isRegisterPaymentOpen, setIsRegisterPaymentOpen] = useState(false);
   const [newPaymentAmount, setNewPaymentAmount] = useState(0);
   const [newPaymentMethod, setNewPaymentMethod] = useState("bonifico");
@@ -377,7 +377,6 @@ export default function ContrattiPage() {
     setNewPaymentNote("");
   };
 
-  // Signature logic
   const startDrawing = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -953,6 +952,16 @@ export default function ContrattiPage() {
                       <Card className="bg-white shadow-xl border rounded-none p-12 min-h-[1100px] flex flex-col text-slate-800">
                         <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-8">
                           <div className="space-y-1">
+                            {logo && (
+                              <Image 
+                                src={logo.imageUrl} 
+                                alt={logo.description} 
+                                width={180} 
+                                height={60} 
+                                className="mb-2 object-contain" 
+                                data-ai-hint={logo.imageHint}
+                              />
+                            )}
                             <h2 className="text-2xl font-black text-primary uppercase">Chemichal S.p.A.</h2>
                             <p className="text-[10px] leading-relaxed">
                               Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
@@ -1226,6 +1235,16 @@ export default function ContrattiPage() {
         <div className="p-12 min-h-screen flex flex-col">
           <div className="flex justify-between items-start border-b-4 border-slate-900 pb-8 mb-12">
             <div className="space-y-2">
+              {logo && (
+                <Image 
+                  src={logo.imageUrl} 
+                  alt={logo.description} 
+                  width={200} 
+                  height={70} 
+                  className="mb-4 object-contain" 
+                  data-ai-hint={logo.imageHint}
+                />
+              )}
               <h2 className="text-4xl font-black text-slate-900 uppercase">Chemichal S.p.A.</h2>
               <div className="text-sm leading-relaxed">
                 Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
