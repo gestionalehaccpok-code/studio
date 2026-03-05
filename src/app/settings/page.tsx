@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Settings2, BookOpen, Trash2, Edit2 } from "lucide-react";
+import { Plus, Settings2, BookOpen, Trash2, Edit2, Tag } from "lucide-react";
 import { MOCK_SERVICES } from "@/lib/mock-data";
 import { useState, useEffect } from "react";
 import { Service, ServiceType } from "@/lib/types";
@@ -21,12 +21,23 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { Badge } from "@/components/ui/badge";
 
 const DURATION_OPTIONS = [
   "Una tantum",
   "1 mese", "2 mesi", "3 mesi", "6 mesi", "12 mesi (1 anno)", 
   "18 mesi", "24 mesi (2 anni)", "36 mesi (3 anni)", 
   "48 mesi (4 anni)", "60 mesi (5 anni)"
+];
+
+const CATEGORY_OPTIONS = [
+  "Sicurezza sul Lavoro",
+  "Igiene Alimentare (HACCP)",
+  "Privacy & GDPR",
+  "Ambiente & Rifiuti",
+  "Medicina del Lavoro",
+  "Formazione Specialistica",
+  "Consulenza Gestionale"
 ];
 
 export default function SettingsPage() {
@@ -47,7 +58,9 @@ export default function SettingsPage() {
     price: 0,
     taxRate: 22,
     duration: "",
-    type: "visita ispettiva"
+    type: "visita ispettiva",
+    category: "",
+    subcategory: ""
   });
 
   const handleAddService = () => {
@@ -62,12 +75,14 @@ export default function SettingsPage() {
       price: Number(newService.price) || 0,
       taxRate: Number(newService.taxRate) || 22,
       duration: newService.duration || "",
-      type: (newService.type as ServiceType) || "visita ispettiva"
+      type: (newService.type as ServiceType) || "visita ispettiva",
+      category: newService.category || "",
+      subcategory: newService.subcategory || ""
     };
 
     setServices([...services, service]);
     setIsAddOpen(false);
-    setNewService({ name: "", price: 0, taxRate: 22, duration: "", type: "visita ispettiva" });
+    setNewService({ name: "", price: 0, taxRate: 22, duration: "", type: "visita ispettiva", category: "", subcategory: "" });
     toast({ title: "Servizio Creato", description: "Il nuovo servizio è stato aggiunto al catalogo." });
   };
 
@@ -151,7 +166,7 @@ export default function SettingsPage() {
                       <Plus className="h-4 w-4" /> Aggiungi Servizio
                     </Button>
                   </DialogTrigger>
-                  <DialogContent className="sm:max-w-[425px]">
+                  <DialogContent className="sm:max-w-[500px]">
                     <DialogHeader>
                       <DialogTitle>Nuovo Servizio</DialogTitle>
                     </DialogHeader>
@@ -165,6 +180,34 @@ export default function SettingsPage() {
                           onChange={(e) => setNewService({...newService, name: e.target.value})}
                         />
                       </div>
+                      
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="grid gap-2">
+                          <Label>Categoria</Label>
+                          <Select 
+                            value={newService.category} 
+                            onValueChange={(val) => setNewService({...newService, category: val})}
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder="Scegli categoria" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {CATEGORY_OPTIONS.map(cat => (
+                                <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="grid gap-2">
+                          <Label>Sottocategoria</Label>
+                          <Input 
+                            placeholder="es. Audit" 
+                            value={newService.subcategory}
+                            onChange={(e) => setNewService({...newService, subcategory: e.target.value})}
+                          />
+                        </div>
+                      </div>
+
                       <div className="grid grid-cols-2 gap-4">
                         <div className="grid gap-2">
                           <Label htmlFor="price">Prezzo (€)</Label>
@@ -185,37 +228,39 @@ export default function SettingsPage() {
                           />
                         </div>
                       </div>
-                      <div className="grid gap-2">
-                        <Label htmlFor="duration">Durata</Label>
-                        <Select 
-                          value={newService.duration} 
-                          onValueChange={(value) => setNewService({...newService, duration: value})}
-                        >
-                          <SelectTrigger id="duration">
-                            <SelectValue placeholder="Scegli durata" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {DURATION_OPTIONS.map((opt) => (
-                              <SelectItem key={opt} value={opt}>{opt}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="grid gap-2">
-                        <Label htmlFor="type">Tipologia</Label>
-                        <Select 
-                          value={newService.type} 
-                          onValueChange={(value) => setNewService({...newService, type: value as ServiceType})}
-                        >
-                          <SelectTrigger id="type">
-                            <SelectValue placeholder="Scegli tipologia" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="visita ispettiva">Visita Ispettiva</SelectItem>
-                            <SelectItem value="formazione">Formazione</SelectItem>
-                            <SelectItem value="servizio standard">Servizio Standard</SelectItem>
-                          </SelectContent>
-                        </Select>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="grid gap-2">
+                          <Label htmlFor="duration">Durata</Label>
+                          <Select 
+                            value={newService.duration} 
+                            onValueChange={(value) => setNewService({...newService, duration: value})}
+                          >
+                            <SelectTrigger id="duration">
+                              <SelectValue placeholder="Scegli durata" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {DURATION_OPTIONS.map((opt) => (
+                                <SelectItem key={opt} value={opt}>{opt}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="grid gap-2">
+                          <Label htmlFor="type">Tipologia</Label>
+                          <Select 
+                            value={newService.type} 
+                            onValueChange={(value) => setNewService({...newService, type: value as ServiceType})}
+                          >
+                            <SelectTrigger id="type">
+                              <SelectValue placeholder="Scegli tipologia" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="visita ispettiva">Visita Ispettiva</SelectItem>
+                              <SelectItem value="formazione">Formazione</SelectItem>
+                              <SelectItem value="servizio standard">Servizio Standard</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
                       </div>
                     </div>
                     <DialogFooter>
@@ -229,10 +274,10 @@ export default function SettingsPage() {
                   <TableHeader>
                     <TableRow>
                       <TableHead>Nome</TableHead>
+                      <TableHead>Categoria / Sotto.</TableHead>
                       <TableHead>Tipo</TableHead>
                       <TableHead>Durata</TableHead>
                       <TableHead>Prezzo Base</TableHead>
-                      <TableHead>IVA</TableHead>
                       <TableHead className="text-right">Azioni</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -240,12 +285,19 @@ export default function SettingsPage() {
                     {services.map((service) => (
                       <TableRow key={service.id}>
                         <TableCell className="font-medium">{service.name}</TableCell>
-                        <TableCell className="capitalize">{service.type}</TableCell>
-                        <TableCell>{service.duration}</TableCell>
                         <TableCell>
+                          <div className="flex flex-col gap-1">
+                            <span className="text-xs font-semibold text-primary">{service.category || 'N/A'}</span>
+                            <span className="text-[10px] text-muted-foreground uppercase">{service.subcategory || '-'}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="capitalize">
+                          <Badge variant="outline" className="text-[10px] h-5">{service.type}</Badge>
+                        </TableCell>
+                        <TableCell className="text-sm">{service.duration}</TableCell>
+                        <TableCell className="text-sm font-bold">
                           {isMounted ? `€${service.price.toLocaleString()}` : "..."}
                         </TableCell>
-                        <TableCell>{service.taxRate}%</TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-2">
                             <Button 
@@ -284,7 +336,7 @@ export default function SettingsPage() {
 
         {/* Edit Dialog */}
         <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
-          <DialogContent className="sm:max-w-[425px]">
+          <DialogContent className="sm:max-w-[500px]">
             <DialogHeader>
               <DialogTitle>Modifica Servizio</DialogTitle>
             </DialogHeader>
@@ -298,6 +350,34 @@ export default function SettingsPage() {
                     onChange={(e) => setEditingService({...editingService, name: e.target.value})}
                   />
                 </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="grid gap-2">
+                    <Label>Categoria</Label>
+                    <Select 
+                      value={editingService.category} 
+                      onValueChange={(val) => setEditingService({...editingService, category: val})}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Scegli categoria" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {CATEGORY_OPTIONS.map(cat => (
+                          <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="grid gap-2">
+                    <Label>Sottocategoria</Label>
+                    <Input 
+                      placeholder="es. Audit" 
+                      value={editingService.subcategory}
+                      onChange={(e) => setEditingService({...editingService, subcategory: e.target.value})}
+                    />
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-2 gap-4">
                   <div className="grid gap-2">
                     <Label htmlFor="edit-price">Prezzo (€)</Label>
@@ -318,37 +398,39 @@ export default function SettingsPage() {
                     />
                   </div>
                 </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="edit-duration">Durata</Label>
-                  <Select 
-                    value={editingService.duration} 
-                    onValueChange={(value) => setEditingService({...editingService, duration: value})}
-                  >
-                    <SelectTrigger id="edit-duration">
-                      <SelectValue placeholder="Scegli durata" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {DURATION_OPTIONS.map((opt) => (
-                        <SelectItem key={opt} value={opt}>{opt}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="edit-type">Tipologia</Label>
-                  <Select 
-                    value={editingService.type} 
-                    onValueChange={(value) => setEditingService({...editingService, type: value as ServiceType})}
-                  >
-                    <SelectTrigger id="edit-type">
-                      <SelectValue placeholder="Scegli tipologia" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="visita ispettiva">Visita Ispettiva</SelectItem>
-                      <SelectItem value="formazione">Formazione</SelectItem>
-                      <SelectItem value="servizio standard">Servizio Standard</SelectItem>
-                    </SelectContent>
-                  </Select>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="grid gap-2">
+                    <Label htmlFor="edit-duration">Durata</Label>
+                    <Select 
+                      value={editingService.duration} 
+                      onValueChange={(value) => setEditingService({...editingService, duration: value})}
+                    >
+                      <SelectTrigger id="edit-duration">
+                        <SelectValue placeholder="Scegli durata" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {DURATION_OPTIONS.map((opt) => (
+                          <SelectItem key={opt} value={opt}>{opt}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="edit-type">Tipologia</Label>
+                    <Select 
+                      value={editingService.type} 
+                      onValueChange={(value) => setEditingService({...editingService, type: value as ServiceType})}
+                    >
+                      <SelectTrigger id="edit-type">
+                        <SelectValue placeholder="Scegli tipologia" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="visita ispettiva">Visita Ispettiva</SelectItem>
+                        <SelectItem value="formazione">Formazione</SelectItem>
+                        <SelectItem value="servizio standard">Servizio Standard</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
               </div>
             )}

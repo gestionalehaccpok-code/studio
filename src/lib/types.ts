@@ -61,4 +61,6 @@ export interface Service {
   taxRate: number; // IVA
   duration: string;
   type: ServiceType;
+  category?: string;
+  subcategory?: string;
 }

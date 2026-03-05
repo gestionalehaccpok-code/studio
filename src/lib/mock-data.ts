@@ -100,7 +100,9 @@ export const MOCK_SERVICES: Service[] = [
     price: 500,
     taxRate: 22,
     duration: '4 ore',
-    type: 'visita ispettiva'
+    type: 'visita ispettiva',
+    category: 'Sicurezza sul Lavoro',
+    subcategory: 'Audit'
   },
   {
     id: 's2',
@@ -108,6 +110,8 @@ export const MOCK_SERVICES: Service[] = [
     price: 1200,
     taxRate: 22,
     duration: '8 ore',
-    type: 'formazione'
+    type: 'formazione',
+    category: 'Sicurezza sul Lavoro',
+    subcategory: 'Antincendio'
   }
 ];
