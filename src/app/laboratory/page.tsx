@@ -42,6 +42,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { LabSample, ShipmentList, AnalysisType, ListStatus, InspectionReport } from "@/lib/types";
 import Image from "next/image";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 export default function LaboratoryPage() {
   const { jobs: allJobs } = useJobs();
