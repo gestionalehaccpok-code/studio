@@ -143,6 +143,15 @@ export default function ContrattiPage() {
     return allJobs.find(j => j.id === selectedJobId) || null;
   }, [selectedJobId, allJobs]);
 
+  const { previewSubtotal, previewTax } = useMemo(() => {
+    if (!selectedJob || !selectedJob.items) return { previewSubtotal: 0, previewTax: 0 };
+    return selectedJob.items.reduce((acc, item) => {
+      acc.previewSubtotal += (item.price * item.qty);
+      acc.previewTax += (item.price * item.qty * (item.taxRate / 100));
+      return acc;
+    }, { previewSubtotal: 0, previewTax: 0 });
+  }, [selectedJob]);
+
   const selectedClient = useMemo(() => {
     return allClients.find(c => c.id === selectedJob?.clientId) || null;
   }, [selectedJob, allClients]);
@@ -1011,33 +1020,36 @@ export default function ContrattiPage() {
                                   <TableCell className="text-xs text-right font-black">{formatEuro(item.price * item.qty * (1 + item.taxRate / 100))}</TableCell>
                                 </TableRow>
                               ))}
-                              {(!selectedJob?.items || selectedJob.items.length === 0) && (
-                                <TableRow>
-                                  <TableCell className="text-xs font-bold py-4">Pacchetto Consulenza Multi-servizio</TableCell>
-                                  <TableCell className="text-xs text-center">1</TableCell>
-                                  <TableCell className="text-xs text-right">{formatEuro(selectedJob?.originalValue || 0)}</TableCell>
-                                  <TableCell className="text-xs text-center">22%</TableCell>
-                                  <TableCell className="text-xs text-right font-black">{formatEuro(selectedJob?.originalValue || 0)}</TableCell>
-                                </TableRow>
-                              )}
                             </TableBody>
                           </Table>
                         </div>
 
                         <div className="mt-12 space-y-4 bg-slate-50 p-6 border-t-2">
                           <div className="flex justify-between items-center text-xs">
-                            <span className="font-bold">Valore Totale Servizi (lordo)</span>
-                            <span>{formatEuro(selectedJob?.originalValue || 0)}</span>
+                            <span className="font-bold">Totale Imponibile</span>
+                            <span>{isMounted ? formatEuro(previewSubtotal) : "..."}</span>
                           </div>
-                          <div className="flex justify-between items-center text-xs text-red-600 font-bold">
-                            <span>Sconto Applicato</span>
-                            <span>- {formatEuro(selectedJob?.discount || 0)}</span>
+                          <div className="flex justify-between items-center text-xs">
+                            <span className="font-bold">Totale IVA</span>
+                            <span>{isMounted ? formatEuro(previewTax) : "..."}</span>
                           </div>
+                          {selectedJob?.discount ? (
+                            <div className="flex justify-between items-center text-xs text-red-600 font-bold">
+                              <span>Sconto Applicato</span>
+                              <span>- {formatEuro(selectedJob.discount)}</span>
+                            </div>
+                          ) : null}
                           <Separator />
                           <div className="flex justify-between items-center">
-                            <span className="text-sm font-black uppercase">Totale Netto Contrattuale</span>
-                            <span className="text-2xl font-black text-primary">{formatEuro(selectedJob?.value || 0)}</span>
+                            <span className="text-sm font-black uppercase">Totale Contratto</span>
+                            <span className="text-2xl font-black text-primary">{isMounted ? formatEuro(selectedJob?.value || 0) : "..."}</span>
                           </div>
+                          {selectedJob?.initialPayment && selectedJob.initialPayment > 0 ? (
+                            <div className="flex justify-between items-center text-xs pt-2 border-t border-dashed">
+                              <span className="italic">Acconto versato alla stipula</span>
+                              <span className="font-bold">{formatEuro(selectedJob.initialPayment)}</span>
+                            </div>
+                          ) : null}
                         </div>
 
                         <div className="mt-12 grid grid-cols-2 gap-12 pt-12 border-t">
@@ -1057,15 +1069,15 @@ export default function ContrattiPage() {
                       <div className="grid grid-cols-3 gap-4">
                         <Card className="p-4 bg-white border-none shadow-sm flex flex-col items-center justify-center">
                           <span className="text-[10px] uppercase font-black text-muted-foreground mb-1">Totale Contratto</span>
-                          <span className="text-xl font-black">{formatEuro(selectedJob?.value || 0)}</span>
+                          <span className="text-xl font-black">{isMounted ? formatEuro(selectedJob?.value || 0) : "..."}</span>
                         </Card>
                         <Card className="p-4 bg-white border-none shadow-sm flex flex-col items-center justify-center">
                           <span className="text-[10px] uppercase font-black text-muted-foreground mb-1">Incassato Totale</span>
-                          <span className="text-xl font-black text-green-600">{formatEuro(totalPaid)}</span>
+                          <span className="text-xl font-black text-green-600">{isMounted ? formatEuro(totalPaid) : "..."}</span>
                         </Card>
                         <Card className="p-4 bg-white border-none shadow-sm flex flex-col items-center justify-center">
                           <span className="text-[10px] uppercase font-black text-muted-foreground mb-1">Residuo da Incassare</span>
-                          <span className="text-xl font-black text-red-600">{formatEuro(balanceDue)}</span>
+                          <span className="text-xl font-black text-red-600">{isMounted ? formatEuro(balanceDue) : "..."}</span>
                         </Card>
                       </div>
 
@@ -1120,7 +1132,6 @@ export default function ContrattiPage() {
                         </CardContent>
                       </Card>
 
-                      {/* MODALE REGISTRAZIONE PAGAMENTO */}
                       <Dialog open={isRegisterPaymentOpen} onOpenChange={setIsRegisterPaymentOpen}>
                         <DialogContent className="sm:max-w-[400px]">
                           <DialogHeader>
@@ -1131,7 +1142,7 @@ export default function ContrattiPage() {
                             <div className="space-y-2">
                               <Label>Somma Incassata (€)</Label>
                               <Input type="number" value={newPaymentAmount} onChange={e => setNewPaymentAmount(parseFloat(e.target.value) || 0)} max={balanceDue} />
-                              <p className="text-[10px] text-muted-foreground">Residuo massimo incassabile: {formatEuro(balanceDue)}</p>
+                              <p className="text-[10px] text-muted-foreground">Residuo massimo incassabile: {isMounted ? formatEuro(balanceDue) : "..."}</p>
                             </div>
                             <div className="space-y-2">
                               <Label>Metodo</Label>
@@ -1224,7 +1235,6 @@ export default function ContrattiPage() {
         </Dialog>
       </div>
 
-      {/* STAMPA A4 OTTIMIZZATA */}
       <div className="hidden print:block bg-white text-black p-0 m-0">
         <div className="p-12 min-h-screen flex flex-col">
           <div className="flex justify-between items-start border-b-4 border-slate-900 pb-8 mb-12">
@@ -1287,29 +1297,36 @@ export default function ContrattiPage() {
                     <td className="py-6 text-sm text-right font-black">{formatEuro(item.price * item.qty * (1 + item.taxRate / 100))}</td>
                   </tr>
                 ))}
-                {(!selectedJob?.items || selectedJob.items.length === 0) && (
-                  <tr className="border-b">
-                    <td className="py-6 text-sm font-bold">Pacchetto Consulenza Integrata e Formazione</td>
-                    <td className="py-6 text-sm text-center">1</td>
-                    <td className="py-6 text-sm text-right">{formatEuro(selectedJob?.originalValue || 0)}</td>
-                    <td className="py-6 text-sm text-center">22%</td>
-                    <td className="py-6 text-sm text-right font-black">{formatEuro(selectedJob?.originalValue || 0)}</td>
-                  </tr>
-                )}
               </tbody>
             </table>
           </div>
 
-          <div className="mt-16 bg-slate-100 p-8 rounded-2xl">
-            <div className="flex justify-between items-center mb-4">
-              <span className="text-lg font-black uppercase">Importo Netto a Pagare</span>
+          <div className="mt-16 bg-slate-100 p-8 rounded-2xl space-y-4">
+            <div className="flex justify-between items-center text-sm">
+              <span className="font-bold">Totale Imponibile</span>
+              <span>{formatEuro(previewSubtotal)}</span>
+            </div>
+            <div className="flex justify-between items-center text-sm">
+              <span className="font-bold">Totale IVA</span>
+              <span>{formatEuro(previewTax)}</span>
+            </div>
+            {selectedJob?.discount ? (
+              <div className="flex justify-between items-center text-sm text-red-600 font-bold">
+                <span>Sconto Applicato</span>
+                <span>- {formatEuro(selectedJob.discount)}</span>
+              </div>
+            ) : null}
+            <Separator className="bg-slate-300" />
+            <div className="flex justify-between items-center">
+              <span className="text-lg font-black uppercase">Totale Contratto</span>
               <span className="text-4xl font-black text-slate-900">{formatEuro(selectedJob?.value || 0)}</span>
             </div>
-            <Separator className="bg-slate-300" />
-            <div className="grid grid-cols-2 gap-8 mt-6">
-              <p className="text-xs italic text-slate-600">Note: Contratto soggetto alle clausole generali di Chemichal S.p.A.</p>
-              <p className="text-xs text-right font-bold">Acconto versato: {formatEuro(totalPaid)}</p>
-            </div>
+            {selectedJob?.initialPayment && selectedJob.initialPayment > 0 ? (
+              <div className="flex justify-between items-center text-sm pt-4 border-t border-dashed border-slate-400">
+                <span className="italic">Acconto versato alla stipula</span>
+                <span className="font-bold">{formatEuro(selectedJob.initialPayment)}</span>
+              </div>
+            ) : null}
           </div>
 
           <div className="mt-24 grid grid-cols-2 gap-24">
