@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -41,7 +40,8 @@ import {
   Paperclip,
   ClipboardCheck,
   Clock,
-  Map
+  Map,
+  Printer
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { MOCK_CONTRACTS, MOCK_CLIENTS, MOCK_SERVICES, MOCK_INSPECTION_SETTINGS } from "@/lib/mock-data";
@@ -67,7 +67,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Contract } from "@/lib/types";
+import { Contract, InspectionData } from "@/lib/types";
 
 type Tampone = { id: string; time: string; description: string; pointDescription: string };
 type PrelievoAcqua = { id: string; time: string; temperature: string; description: string; pointDescription: string };
@@ -234,6 +234,12 @@ export default function LavorazioniPage() {
   const handleCreateJob = () => {
     const clientName = isAddingNewClient ? newClientName : MOCK_CLIENTS.find(c => c.id === selectedClientId)?.name;
     
+    const inspectionData: InspectionData = {
+      tamponi,
+      prelieviAcqua,
+      prelieviAlimenti
+    };
+
     const newJob: Contract = {
       id: `PRT-${format(new Date(), 'yyyy')}-${(allJobs.length + 1).toString().padStart(3, '0')}`,
       clientId: selectedClientId || 'new-client',
@@ -245,6 +251,7 @@ export default function LavorazioniPage() {
       value: totalValue,
       clauses: [],
       paymentStatus: paymentStatus as any,
+      inspectionData: selectedJobTypes.includes('visita') ? inspectionData : undefined,
     };
 
     setAllJobs([newJob, ...allJobs]);
@@ -1159,6 +1166,11 @@ export default function LavorazioniPage() {
                   <TabsTrigger value="preview" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2">
                     <FileText className="h-4 w-4" /> Anteprima Contratto
                   </TabsTrigger>
+                  {selectedJob?.inspectionData && (
+                    <TabsTrigger value="preview-verbale" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2">
+                      <ClipboardCheck className="h-4 w-4" /> Anteprima Verbale
+                    </TabsTrigger>
+                  )}
                   <TabsTrigger value="pagamenti" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2">
                     <Wallet className="h-4 w-4" /> Pagamenti
                   </TabsTrigger>
@@ -1275,6 +1287,125 @@ export default function LavorazioniPage() {
                           <p className="text-[10px] uppercase font-bold text-muted-foreground">Timbro e Firma Prestatore</p>
                           <div className="h-24 flex items-end justify-center">
                             <PenTool className="h-12 w-12 text-primary/20" />
+                          </div>
+                        </div>
+                      </div>
+                    </Card>
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="preview-verbale" className="h-full m-0 p-6 bg-slate-100/50 overflow-y-auto">
+                  <div className="max-w-[800px] mx-auto space-y-6">
+                    <div className="flex justify-end gap-2 mb-4">
+                      <Button size="sm" variant="outline" className="gap-2 bg-white" onClick={() => window.print()}>
+                        <Printer className="h-4 w-4" /> Stampa
+                      </Button>
+                      <Button size="sm" className="gap-2 bg-green-600 hover:bg-green-700">
+                        <Share2 className="h-4 w-4" /> Invia WhatsApp
+                      </Button>
+                    </div>
+
+                    <Card className="border shadow-lg bg-white min-h-[1000px] p-12">
+                      <div className="flex justify-between items-start mb-12">
+                        <div className="space-y-1">
+                          <h2 className="text-3xl font-black text-primary tracking-tighter italic">CONTRACTFLOW</h2>
+                          <p className="text-[10px] text-muted-foreground uppercase tracking-widest">Digital Solutions for Compliance</p>
+                        </div>
+                        <div className="text-right space-y-1">
+                          <p className="font-bold text-lg uppercase tracking-tight">Verbale di Ispezione Tecnica</p>
+                          <p className="text-sm text-muted-foreground">Protocollo: {selectedJobId}</p>
+                          <p className="text-sm text-muted-foreground">Data: {selectedJob?.startDate}</p>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-12 mb-12">
+                        <div className="space-y-4">
+                          <h4 className="text-xs font-bold uppercase text-muted-foreground border-b pb-1">Ente Ispettore</h4>
+                          <div className="text-sm space-y-1">
+                            <p className="font-bold">ContractFlow Pro Srl</p>
+                            <p>Ispettore: Marco Rossi</p>
+                          </div>
+                        </div>
+                        <div className="space-y-4">
+                          <h4 className="text-xs font-bold uppercase text-muted-foreground border-b pb-1">Sito Ispezionato</h4>
+                          <div className="text-sm space-y-1">
+                            <p className="font-bold">{selectedJobClient?.name}</p>
+                            <p>{selectedJobClient?.address}</p>
+                            <p>P.IVA: {selectedJobClient?.vatNumber}</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-8 mb-12">
+                        <h4 className="text-xs font-bold uppercase text-primary border-b-2 border-primary/20 pb-1">Riepilogo Campionamenti</h4>
+                        
+                        {selectedJob?.inspectionData?.tamponi && selectedJob.inspectionData.tamponi.length > 0 && (
+                          <div className="space-y-2">
+                            <p className="text-xs font-bold text-purple-700 uppercase">Tamponi Superfici</p>
+                            <Table className="border text-xs">
+                              <TableHeader className="bg-muted/30">
+                                <TableRow>
+                                  <TableHead className="h-8">Orario</TableHead>
+                                  <TableHead className="h-8">Punto Prelievo</TableHead>
+                                  <TableHead className="h-8">Analisi</TableHead>
+                                </TableRow>
+                              </TableHeader>
+                              <TableBody>
+                                {selectedJob.inspectionData.tamponi.map((t) => (
+                                  <TableRow key={t.id}>
+                                    <TableCell>{t.time}</TableCell>
+                                    <TableCell className="font-medium">{t.pointDescription}</TableCell>
+                                    <TableCell>{t.description}</TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          </div>
+                        )}
+
+                        {selectedJob?.inspectionData?.prelieviAcqua && selectedJob.inspectionData.prelieviAcqua.length > 0 && (
+                          <div className="space-y-2">
+                            <p className="text-xs font-bold text-blue-700 uppercase">Prelievi Acqua</p>
+                            <Table className="border text-xs">
+                              <TableHeader className="bg-muted/30">
+                                <TableRow>
+                                  <TableHead className="h-8">Orario</TableHead>
+                                  <TableHead className="h-8">Punto Prelievo</TableHead>
+                                  <TableHead className="h-8 text-right">Temp.</TableHead>
+                                </TableRow>
+                              </TableHeader>
+                              <TableBody>
+                                {selectedJob.inspectionData.prelieviAcqua.map((p) => (
+                                  <TableRow key={p.id}>
+                                    <TableCell>{p.time}</TableCell>
+                                    <TableCell className="font-medium">{p.pointDescription}</TableCell>
+                                    <TableCell className="text-right">{p.temperature}°C</TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          </div>
+                        )}
+
+                        <div className="space-y-4">
+                          <h4 className="text-xs font-bold uppercase text-primary border-b-2 border-primary/20 pb-1">Note Ispettore</h4>
+                          <div className="p-4 bg-muted/20 border rounded-md text-sm text-muted-foreground min-h-[80px]">
+                            Al momento dell'ispezione non si evidenziano criticità. Campioni prelevati secondo protocollo e inviati al laboratorio.
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="mt-auto pt-12 grid grid-cols-2 gap-12 border-t">
+                        <div className="space-y-4">
+                          <p className="text-[10px] uppercase font-bold text-muted-foreground">Firma Committente</p>
+                          <div className="h-20 border-b border-dashed border-primary/30 flex items-end px-4">
+                            <span className="text-xs text-muted-foreground italic mb-2">Firmato digitalmente</span>
+                          </div>
+                        </div>
+                        <div className="space-y-4">
+                          <p className="text-[10px] uppercase font-bold text-muted-foreground">Timbro Ispettore</p>
+                          <div className="h-20 flex items-end justify-center">
+                            <Badge className="bg-primary/10 text-primary border-primary/20 px-4 py-2">CERTIFICATO CONTRACTFLOW</Badge>
                           </div>
                         </div>
                       </div>
@@ -1419,49 +1550,70 @@ export default function LavorazioniPage() {
                       </CardContent>
                     </Card>
 
-                    <Card className="shadow-none border">
-                      <CardHeader className="pb-3 border-b">
-                        <CardTitle className="text-lg flex items-center gap-2">
-                          <ClipboardCheck className="h-5 w-5 text-purple-600" /> Dettagli Ispezione / Verbale
-                        </CardTitle>
-                      </CardHeader>
-                      <CardContent className="pt-6 space-y-6">
-                        <div className="grid md:grid-cols-3 gap-6">
-                          <div className="space-y-3">
-                            <h5 className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-2">
-                              <FlaskConical className="h-3.5 w-3.5 text-purple-500" /> Tamponi (3)
-                            </h5>
-                            <div className="space-y-2">
-                              {["Banco carne", "Affettatrice", "Tagliere"].map((item, i) => (
-                                <div key={i} className="text-xs p-2 bg-muted/30 rounded border">
-                                  <span className="text-muted-foreground mr-2">10:4{i}</span> {item}
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                          <div className="space-y-3">
-                            <h5 className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-2">
-                              <Droplets className="h-3.5 w-3.5 text-blue-500" /> Prelievi Acqua (1)
-                            </h5>
-                            <div className="text-xs p-2 bg-muted/30 rounded border">
-                              <div className="flex justify-between mb-1">
-                                <span className="text-muted-foreground">09:30</span>
-                                <span className="font-bold text-blue-600">18.5°C</span>
+                    {selectedJob?.inspectionData && (
+                      <Card className="shadow-none border">
+                        <CardHeader className="pb-3 border-b">
+                          <CardTitle className="text-lg flex items-center gap-2">
+                            <ClipboardCheck className="h-5 w-5 text-purple-600" /> Dettagli Ispezione / Verbale
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent className="pt-6 space-y-6">
+                          <div className="grid md:grid-cols-3 gap-6">
+                            <div className="space-y-3">
+                              <h5 className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-2">
+                                <FlaskConical className="h-3.5 w-3.5 text-purple-500" /> Tamponi ({selectedJob.inspectionData.tamponi.length})
+                              </h5>
+                              <div className="space-y-2">
+                                {selectedJob.inspectionData.tamponi.map((item, i) => (
+                                  <div key={i} className="text-xs p-2 bg-muted/30 rounded border">
+                                    <div className="flex justify-between font-bold mb-1">
+                                      <span>{item.description}</span>
+                                      <span className="text-muted-foreground">{item.time}</span>
+                                    </div>
+                                    <div className="text-[10px] text-muted-foreground italic">{item.pointDescription}</div>
+                                  </div>
+                                ))}
+                                {selectedJob.inspectionData.tamponi.length === 0 && <p className="text-[10px] italic text-muted-foreground">Nessun tampone</p>}
                               </div>
-                              Rubinetto cucina centrale
+                            </div>
+                            <div className="space-y-3">
+                              <h5 className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-2">
+                                <Droplets className="h-3.5 w-3.5 text-blue-500" /> Prelievi Acqua ({selectedJob.inspectionData.prelieviAcqua.length})
+                              </h5>
+                              <div className="space-y-2">
+                                {selectedJob.inspectionData.prelieviAcqua.map((p, i) => (
+                                  <div key={i} className="text-xs p-2 bg-muted/30 rounded border">
+                                    <div className="flex justify-between font-bold mb-1">
+                                      <span>{p.description}</span>
+                                      <span className="text-blue-600">{p.temperature}°C</span>
+                                    </div>
+                                    <div className="text-[10px] text-muted-foreground italic">{p.pointDescription}</div>
+                                  </div>
+                                ))}
+                                {selectedJob.inspectionData.prelieviAcqua.length === 0 && <p className="text-[10px] italic text-muted-foreground">Nessun prelievo acqua</p>}
+                              </div>
+                            </div>
+                            <div className="space-y-3">
+                              <h5 className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-2">
+                                <Pizza className="h-3.5 w-3.5 text-orange-500" /> Alimenti ({selectedJob.inspectionData.prelieviAlimenti.length})
+                              </h5>
+                              <div className="space-y-2">
+                                {selectedJob.inspectionData.prelieviAlimenti.map((p, i) => (
+                                  <div key={i} className="text-xs p-2 bg-muted/30 rounded border">
+                                    <div className="flex justify-between font-bold mb-1">
+                                      <span>{p.description}</span>
+                                      <span className="text-muted-foreground">{p.time}</span>
+                                    </div>
+                                    <div className="text-[10px] text-muted-foreground italic">{p.pointDescription}</div>
+                                  </div>
+                                ))}
+                                {selectedJob.inspectionData.prelieviAlimenti.length === 0 && <p className="text-[10px] italic text-muted-foreground">Nessun prelievo alimenti</p>}
+                              </div>
                             </div>
                           </div>
-                          <div className="space-y-3">
-                            <h5 className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-2">
-                              <Pizza className="h-3.5 w-3.5 text-orange-500" /> Alimenti (1)
-                            </h5>
-                            <div className="text-xs p-2 bg-muted/30 rounded border">
-                              <span className="text-muted-foreground mr-2">11:15</span> Pasta fresca all'uovo
-                            </div>
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
+                        </CardContent>
+                      </Card>
+                    )}
                   </div>
                 </TabsContent>
 

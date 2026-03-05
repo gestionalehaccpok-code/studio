@@ -20,6 +20,12 @@ export interface Client {
 
 export type PaymentStatus = 'saldato' | 'parziale' | 'non_saldato';
 
+export interface InspectionData {
+  tamponi: Array<{ id: string; time: string; description: string; pointDescription: string }>;
+  prelieviAcqua: Array<{ id: string; time: string; temperature: string; description: string; pointDescription: string }>;
+  prelieviAlimenti: Array<{ id: string; time: string; description: string; pointDescription: string }>;
+}
+
 export interface Contract {
   id: string;
   clientId: string;
@@ -31,6 +37,7 @@ export interface Contract {
   value: number;
   clauses: string[];
   paymentStatus?: PaymentStatus;
+  inspectionData?: InspectionData;
 }
 
 export interface WorkOrder {
