@@ -30,7 +30,9 @@ import {
   Filter,
   X,
   Archive,
-  ArchiveRestore
+  ArchiveRestore,
+  Loader2,
+  FileDown
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useState, useEffect, useMemo, useRef } from "react";
@@ -80,6 +82,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import Image from "next/image";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
+import { downloadPdf } from "@/lib/pdf-export";
 
 export default function ContrattiPage() {
   const { jobs: allJobs, addJob, updateJob } = useJobs();
@@ -89,6 +92,7 @@ export default function ContrattiPage() {
   const [isSuggesting, setIsSuggesting] = useState(false);
   const [aiContext, setAiContext] = useState("");
   const [isMounted, setIsMounted] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const { toast } = useToast();
 
   const currentUser = { id: "1", name: "Marco Rossi", role: "superadmin" as const };
@@ -555,12 +559,12 @@ export default function ContrattiPage() {
     window.open(url, '_blank');
   };
 
-  const handlePrint = () => {
-    window.print();
+  const handleDownloadPdfAction = async () => {
+    if (!selectedJob) return;
+    setIsExporting(true);
+    await downloadPdf('contract-preview-content', `Contratto_${selectedJob.id}.pdf`);
+    setIsExporting(false);
   };
-
-  const isSignatureValid = signatureMethod === 'grafica' ? hasSignature : isVerified;
-  const maxSteps = 6;
 
   const formatEuro = (val: number) => {
     return val.toLocaleString('it-IT', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2 });
@@ -876,8 +880,8 @@ export default function ContrattiPage() {
                         </h3>
                         <div className="border rounded-2xl bg-white overflow-hidden shadow-sm">
                           <Table>
-                            <TableHeader className="bg-muted/30">
-                              <TableRow>
+                            <TableHeader>
+                              <TableRow className="bg-muted/30">
                                 <TableHead className="text-[10px] font-bold">SERVIZIO</TableHead>
                                 <TableHead className="text-[10px] font-bold text-center">QTÀ</TableHead>
                                 <TableHead className="text-[10px] font-bold text-right">TOTALE</TableHead>
@@ -1218,8 +1222,15 @@ export default function ContrattiPage() {
               <div className="flex items-center justify-between">
                 <DialogTitle className="text-2xl font-black">Dettaglio Contratto {selectedJob?.id}</DialogTitle>
                 <div className="flex gap-2">
-                  <Button variant="outline" size="sm" className="gap-2" onClick={handlePrint}>
-                    <Printer className="h-4 w-4" /> Stampa
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    className="gap-2" 
+                    onClick={handleDownloadPdfAction}
+                    disabled={isExporting}
+                  >
+                    {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
+                    Scarica PDF
                   </Button>
                   <Button variant="outline" size="sm" className="gap-2 text-green-600 border-green-200 hover:bg-green-50" onClick={handleShareWhatsApp}>
                     <MessageSquare className="h-4 w-4" /> WhatsApp
@@ -1250,7 +1261,7 @@ export default function ContrattiPage() {
                 <ScrollArea className="h-full">
                   <div className="p-8 flex justify-center">
                     <TabsContent value="preview" className="m-0 w-full max-w-[800px]">
-                      <Card className="bg-white shadow-xl border rounded-none p-12 min-h-[1100px] flex flex-col text-slate-800">
+                      <Card id="contract-preview-content" className="bg-white shadow-xl border rounded-none p-12 min-h-[1100px] flex flex-col text-slate-800">
                         <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-8">
                           <div className="space-y-1">
                             {logo && (
@@ -1563,7 +1574,7 @@ export default function ContrattiPage() {
         </AlertDialog>
       </div>
 
-      {/* PRINT VERSION */}
+      {/* PRINT VERSION (Legacy, useful for standard browser printing) */}
       <div className="hidden print:block bg-white text-black p-0 m-0">
         <div className="p-12 min-h-screen flex flex-col">
           <div className="flex justify-between items-start border-b-4 border-slate-900 pb-8 mb-12">
@@ -1621,7 +1632,7 @@ export default function ContrattiPage() {
             </div>
             <div className="flex justify-between items-center text-sm">
               <span className="font-bold uppercase">Totale IVA</span>
-              <span>{formatEuro(previewTax)}</span>
+              <span>{formatEuro(previewTax) || "..."}</span>
             </div>
             <Separator className="bg-slate-300" />
             <div className="flex justify-between items-center">

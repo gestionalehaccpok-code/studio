@@ -4,7 +4,7 @@ import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, FlaskConical, Droplets, Pizza, Calendar, Thermometer, Printer } from "lucide-react";
+import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, FlaskConical, Droplets, Pizza, Calendar, Thermometer, Printer, FileDown, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useState, useMemo, useEffect } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -21,6 +21,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import Image from "next/image";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
+import { downloadPdf } from "@/lib/pdf-export";
 
 export default function ClientsPage() {
   const { clients, addClient, updateClient } = useClients();
@@ -35,6 +36,7 @@ export default function ClientsPage() {
   const [reports, setReports] = useState<InspectionReport[]>([]);
   const [viewingReport, setViewingReport] = useState<InspectionReport | null>(null);
   const [viewingContract, setViewingContract] = useState<Contract | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
 
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
 
@@ -161,6 +163,20 @@ export default function ClientsPage() {
       return acc;
     }, { subtotal: 0, tax: 0 });
   }, [viewingContract]);
+
+  const handleDownloadReportPdf = async () => {
+    if (!viewingReport) return;
+    setIsExporting(true);
+    await downloadPdf('client-report-preview', `Verbale_${viewingReport.id}.pdf`);
+    setIsExporting(false);
+  };
+
+  const handleDownloadContractPdf = async () => {
+    if (!viewingContract) return;
+    setIsExporting(true);
+    await downloadPdf('client-contract-preview', `Contratto_${viewingContract.id}.pdf`);
+    setIsExporting(false);
+  };
 
   return (
     <DashboardLayout>
@@ -425,13 +441,20 @@ export default function ClientsPage() {
             <DialogHeader className="p-6 border-b bg-card">
               <div className="flex items-center justify-between">
                 <DialogTitle className="text-2xl font-black">Verbale {viewingReport?.id}</DialogTitle>
-                <Button variant="outline" size="sm" className="gap-2" onClick={() => window.print()}>
-                  <Printer className="h-4 w-4" /> Stampa PDF
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  className="gap-2" 
+                  onClick={handleDownloadReportPdf}
+                  disabled={isExporting}
+                >
+                  {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
+                  Scarica PDF
                 </Button>
               </div>
             </DialogHeader>
             <div className="flex-1 overflow-y-auto p-10 bg-slate-100/50">
-              <div className="bg-white shadow-xl p-12 min-h-[1000px] border max-w-[700px] mx-auto text-slate-800">
+              <div id="client-report-preview" className="bg-white shadow-xl p-12 min-h-[1000px] border max-w-[700px] mx-auto text-slate-800">
                 <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-8">
                   <div className="space-y-1">
                     <h2 className="text-2xl font-black text-primary uppercase">Chemichal S.p.A.</h2>
@@ -462,7 +485,6 @@ export default function ClientsPage() {
                     </div>
                   </div>
 
-                  {/* CHECKLIST NELLA VISUALIZZAZIONE (CLIENTI) */}
                   {viewingReport?.inspectionData?.checklist && (
                     <div className="space-y-4">
                       <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b pb-1">Esito Ispezione</h3>
@@ -565,14 +587,21 @@ export default function ClientsPage() {
                 <DialogTitle className="text-2xl font-black">Contratto {viewingContract?.id}</DialogTitle>
                 <div className="flex gap-2">
                   <Badge variant={viewingContract?.status === 'active' ? 'default' : 'secondary'}>{viewingContract?.status?.toUpperCase()}</Badge>
-                  <Button variant="outline" size="sm" className="h-8 gap-2" onClick={() => window.print()}>
-                    <Printer className="h-4 w-4" /> Stampa
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    className="h-8 gap-2" 
+                    onClick={handleDownloadContractPdf}
+                    disabled={isExporting}
+                  >
+                    {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
+                    Scarica PDF
                   </Button>
                 </div>
               </div>
             </DialogHeader>
             <div className="flex-1 overflow-y-auto p-10 bg-slate-100/50">
-               <div className="bg-white shadow-xl p-12 min-h-[1000px] border max-w-[700px] mx-auto text-slate-800 flex flex-col">
+               <div id="client-contract-preview" className="bg-white shadow-xl p-12 min-h-[1000px] border max-w-[700px] mx-auto text-slate-800 flex flex-col">
                   <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-8">
                     <div className="space-y-1">
                       {logo && (

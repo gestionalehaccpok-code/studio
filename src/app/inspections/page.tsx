@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -31,7 +30,9 @@ import {
   AlertCircle,
   XCircle,
   MinusCircle,
-  Beaker
+  Beaker,
+  Loader2,
+  FileDown
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useState, useMemo, useEffect, useRef } from "react";
@@ -58,6 +59,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
+import { downloadPdf } from "@/lib/pdf-export";
 
 const DEFAULT_CHECKLIST: ChecklistItem[] = [
   { label: "Rispetto delle procedure di autocontrollo e di sanificazione di attrezzature e locali", status: 'conforme', notes: "" },
@@ -81,6 +83,7 @@ export default function InspectionsPage() {
   const [isNewReportOpen, setIsNewReportOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [isMounted, setIsMounted] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
 
   // Wizard state
   const [step, setStep] = useState(1);
@@ -301,6 +304,13 @@ export default function InspectionsPage() {
 
   const [viewingReport, setViewingReport] = useState<InspectionReport | null>(null);
 
+  const handleDownloadPdf = async () => {
+    if (!viewingReport) return;
+    setIsExporting(true);
+    await downloadPdf('report-preview-content', `Verbale_${viewingReport.id}.pdf`);
+    setIsExporting(false);
+  };
+
   return (
     <DashboardLayout>
       <div className="space-y-8">
@@ -447,9 +457,7 @@ export default function InspectionsPage() {
                       <h3 className="text-xl font-bold">Campionamenti e Prelievi</h3>
                     </div>
                     
-                    {/* SEZIONI CAMPIONAMENTI VERTICALI */}
                     <div className="grid grid-cols-1 gap-6">
-                      {/* TAMPONI */}
                       <Card className="border-none shadow-sm overflow-hidden bg-white flex flex-col h-full">
                         <CardHeader className="p-4 bg-purple-50 flex flex-row items-center justify-between border-b">
                           <div className="flex items-center gap-2">
@@ -485,7 +493,6 @@ export default function InspectionsPage() {
                         </CardContent>
                       </Card>
 
-                      {/* ACQUA */}
                       <Card className="border-none shadow-sm overflow-hidden bg-white flex flex-col h-full">
                         <CardHeader className="p-4 bg-blue-50 flex flex-row items-center justify-between border-b">
                           <div className="flex items-center gap-2">
@@ -522,7 +529,6 @@ export default function InspectionsPage() {
                         </CardContent>
                       </Card>
 
-                      {/* ALIMENTI */}
                       <Card className="border-none shadow-sm overflow-hidden bg-white flex flex-col h-full">
                         <CardHeader className="p-4 bg-orange-50 flex flex-row items-center justify-between border-b">
                           <div className="flex items-center gap-2">
@@ -731,13 +737,20 @@ export default function InspectionsPage() {
             <DialogHeader className="p-6 border-b bg-card">
               <div className="flex items-center justify-between">
                 <DialogTitle className="text-2xl font-black">Verbale {viewingReport?.id}</DialogTitle>
-                <Button variant="outline" size="sm" className="gap-2" onClick={() => window.print()}>
-                  <Printer className="h-4 w-4" /> Stampa PDF
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  className="gap-2" 
+                  onClick={handleDownloadPdf}
+                  disabled={isExporting}
+                >
+                  {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
+                  Scarica PDF
                 </Button>
               </div>
             </DialogHeader>
             <div className="flex-1 overflow-y-auto p-10 bg-slate-100/50">
-              <div className="bg-white shadow-xl p-12 min-h-[1000px] border max-w-[700px] mx-auto text-slate-800">
+              <div id="report-preview-content" className="bg-white shadow-xl p-12 min-h-[1000px] border max-w-[700px] mx-auto text-slate-800">
                 <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-8">
                   <div className="space-y-1">
                     <h2 className="text-2xl font-black text-primary uppercase">Chemichal S.p.A.</h2>
@@ -768,7 +781,6 @@ export default function InspectionsPage() {
                     </div>
                   </div>
 
-                  {/* CHECKLIST NELLA VISUALIZZAZIONE */}
                   {viewingReport?.inspectionData?.checklist && (
                     <div className="space-y-4">
                       <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b pb-1">Esito Ispezione</h3>
@@ -796,7 +808,6 @@ export default function InspectionsPage() {
                     </div>
                   )}
 
-                  {/* SEZIONE DATI TECNICI VISITE ISPETTIVE */}
                   {viewingReport?.inspectionData && (
                     <div className="space-y-6">
                       {(viewingReport.inspectionData.tamponi?.length > 0) && (
