@@ -49,7 +49,7 @@ export interface InspectionReport {
   status: 'draft' | 'finalized';
 }
 
-export type ServiceType = 'visita ispettiva' | 'formazione';
+export type ServiceType = 'visita ispettiva' | 'formazione' | 'servizio standard';
 
 export interface Service {
   id: string;

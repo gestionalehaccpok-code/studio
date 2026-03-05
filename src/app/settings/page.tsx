@@ -180,6 +180,7 @@ export default function SettingsPage() {
                           <SelectContent>
                             <SelectItem value="visita ispettiva">Visita Ispettiva</SelectItem>
                             <SelectItem value="formazione">Formazione</SelectItem>
+                            <SelectItem value="servizio standard">Servizio Standard</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
