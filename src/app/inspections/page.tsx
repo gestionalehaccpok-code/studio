@@ -26,7 +26,10 @@ import {
   Trash2,
   PlusCircle,
   Thermometer,
-  MapPin
+  MapPin,
+  AlertCircle,
+  XCircle,
+  MinusCircle
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useState, useMemo, useEffect, useRef } from "react";
@@ -47,11 +50,23 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
-import { InspectionReport, InspectionData } from "@/lib/types";
+import { InspectionReport, InspectionData, ChecklistItem } from "@/lib/types";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { cn } from "@/lib/utils";
+
+const DEFAULT_CHECKLIST: ChecklistItem[] = [
+  { label: "Rispetto delle procedure di autocontrollo e di sanificazione di attrezzature e locali", status: 'conforme', notes: "" },
+  { label: "Rispetto delle condizioni igieniche degli operatori compreso il vestiario e della presenza di presidi di detergenza per le mani", status: 'conforme', notes: "" },
+  { label: "Ordine e pulizia di spogliatoi, armadietti, servizi igienici", status: 'conforme', notes: "" },
+  { label: "Comportamenti inerenti con i cicli produttivi, compresa presenza di attrezzature e/o materiale non utilizzato", status: 'conforme', notes: "" },
+  { label: "Corretta disposizione e conservazione degli alimenti all'interno di frigoriferi, congelatori celle, pedane", status: 'conforme', notes: "" },
+  { label: "Verifica della corretta tenuta della documentazione aziendale", status: 'conforme', notes: "" },
+  { label: "Attestati di formazione aggiornati e presenti presso l'attività", status: 'conforme', notes: "" },
+  { label: "Verifica azioni di monitoraggio contro agenti infestanti (stiscianti, roditori)", status: 'conforme', notes: "" },
+];
 
 export default function InspectionsPage() {
   const { jobs: allContracts } = useJobs();
@@ -75,7 +90,8 @@ export default function InspectionsPage() {
   const [inspectionData, setInspectionData] = useState<InspectionData>({
     tamponi: [],
     prelieviAcqua: [],
-    prelieviAlimenti: []
+    prelieviAlimenti: [],
+    checklist: DEFAULT_CHECKLIST
   });
 
   // Current Input States
@@ -130,6 +146,12 @@ export default function InspectionsPage() {
     });
   }, [reports, allContracts, allClients, searchQuery]);
 
+  const updateChecklistItem = (index: number, field: keyof ChecklistItem, value: any) => {
+    const newList = [...inspectionData.checklist];
+    newList[index] = { ...newList[index], [field]: value };
+    setInspectionData(prev => ({ ...prev, checklist: newList }));
+  };
+
   const addTampone = () => {
     if (!currentTampone.analysisId) return;
     const analysis = inspectionSettings.tamponi.find(a => a.id === currentTampone.analysisId);
@@ -168,7 +190,7 @@ export default function InspectionsPage() {
   };
 
   const handleSaveReport = () => {
-    if (!selectedClientId || !reportNotes) return;
+    if (!selectedClientId) return;
 
     const contract = allContracts.find(c => c.clientId === selectedClientId && c.status === 'active');
     const contractId = contract ? contract.id : `PRT-GEN-${Date.now()}`;
@@ -217,7 +239,12 @@ export default function InspectionsPage() {
     setIsVerified(false);
     setPhoneNumber("");
     setOtpCode("");
-    setInspectionData({ tamponi: [], prelieviAcqua: [], prelieviAlimenti: [] });
+    setInspectionData({
+      tamponi: [],
+      prelieviAcqua: [],
+      prelieviAlimenti: [],
+      checklist: DEFAULT_CHECKLIST
+    });
   };
 
   const startDrawing = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
@@ -327,153 +354,190 @@ export default function InspectionsPage() {
 
                 {step === 2 && (
                   <div className="space-y-8">
-                    {/* SEZIONE TAMPONI */}
+                    {/* CHECKLIST ISPEZIONE */}
                     <Card className="border-none shadow-sm overflow-hidden bg-white">
-                      <CardHeader className="p-4 bg-purple-50 flex flex-row items-center justify-between">
+                      <CardHeader className="p-4 bg-primary/5 border-b flex flex-row items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <FlaskConical className="h-5 w-5 text-purple-600" />
-                          <CardTitle className="text-sm font-black uppercase text-purple-700">Campionamenti Tamponi</CardTitle>
+                          <ClipboardCheck className="h-5 w-5 text-primary" />
+                          <CardTitle className="text-sm font-black uppercase text-primary">Checklist Ispezione Tecnica</CardTitle>
                         </div>
-                        <Badge variant="secondary" className="bg-purple-100 text-purple-700">{inspectionData.tamponi.length}</Badge>
                       </CardHeader>
-                      <CardContent className="p-4 space-y-4">
-                        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end bg-slate-50 p-3 rounded-lg border border-dashed border-purple-200">
-                          <div className="space-y-1.5">
-                            <Label className="text-[10px] uppercase font-bold">Analisi</Label>
+                      <CardContent className="p-0">
+                        <div className="divide-y">
+                          {inspectionData.checklist.map((item, idx) => (
+                            <div key={idx} className="p-4 space-y-3 bg-white hover:bg-slate-50 transition-colors">
+                              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                                <Label className="text-sm font-semibold text-slate-700 leading-tight flex-1">
+                                  {idx + 1}. {item.label}
+                                </Label>
+                                <RadioGroup 
+                                  value={item.status} 
+                                  onValueChange={(val: any) => updateChecklistItem(idx, 'status', val)}
+                                  className="flex bg-slate-100 p-1 rounded-lg shrink-0"
+                                >
+                                  <div className="flex items-center">
+                                    <RadioGroupItem value="conforme" id={`conf-${idx}`} className="sr-only" />
+                                    <Label 
+                                      htmlFor={`conf-${idx}`} 
+                                      className={cn(
+                                        "px-3 py-1 rounded-md text-[10px] font-black cursor-pointer transition-all uppercase",
+                                        item.status === 'conforme' ? "bg-green-600 text-white shadow-sm" : "text-slate-500 hover:text-slate-700"
+                                      )}
+                                    >
+                                      Conforme
+                                    </Label>
+                                  </div>
+                                  <div className="flex items-center">
+                                    <RadioGroupItem value="non_conforme" id={`nconf-${idx}`} className="sr-only" />
+                                    <Label 
+                                      htmlFor={`nconf-${idx}`} 
+                                      className={cn(
+                                        "px-3 py-1 rounded-md text-[10px] font-black cursor-pointer transition-all uppercase",
+                                        item.status === 'non_conforme' ? "bg-red-600 text-white shadow-sm" : "text-slate-500 hover:text-slate-700"
+                                      )}
+                                    >
+                                      N.C.
+                                    </Label>
+                                  </div>
+                                  <div className="flex items-center">
+                                    <RadioGroupItem value="na" id={`na-${idx}`} className="sr-only" />
+                                    <Label 
+                                      htmlFor={`na-${idx}`} 
+                                      className={cn(
+                                        "px-3 py-1 rounded-md text-[10px] font-black cursor-pointer transition-all uppercase",
+                                        item.status === 'na' ? "bg-slate-400 text-white shadow-sm" : "text-slate-500 hover:text-slate-700"
+                                      )}
+                                    >
+                                      N/A
+                                    </Label>
+                                  </div>
+                                </RadioGroup>
+                              </div>
+                              <Input 
+                                placeholder="Note o prescrizioni specifiche..." 
+                                className="h-8 text-xs bg-slate-50 border-none italic"
+                                value={item.notes}
+                                onChange={(e) => updateChecklistItem(idx, 'notes', e.target.value)}
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      </CardContent>
+                    </Card>
+
+                    {/* SEZIONI CAMPIONAMENTI */}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                      {/* TAMPONI */}
+                      <Card className="border-none shadow-sm overflow-hidden bg-white">
+                        <CardHeader className="p-4 bg-purple-50 flex flex-row items-center justify-between border-b">
+                          <div className="flex items-center gap-2">
+                            <FlaskConical className="h-4 w-4 text-purple-600" />
+                            <CardTitle className="text-xs font-black uppercase text-purple-700">Tamponi</CardTitle>
+                          </div>
+                          <Badge variant="secondary" className="bg-purple-100 text-purple-700 h-5 px-1.5">{inspectionData.tamponi.length}</Badge>
+                        </CardHeader>
+                        <CardContent className="p-4 space-y-4">
+                          <div className="space-y-3 bg-slate-50 p-3 rounded-lg border border-dashed border-purple-200">
                             <Select value={currentTampone.analysisId} onValueChange={(v) => setCurrentTampone({...currentTampone, analysisId: v})}>
-                              <SelectTrigger className="h-8 text-xs bg-white"><SelectValue placeholder="Scegli..." /></SelectTrigger>
+                              <SelectTrigger className="h-8 text-xs bg-white"><SelectValue placeholder="Analisi..." /></SelectTrigger>
                               <SelectContent>
                                 {inspectionSettings.tamponi.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
                               </SelectContent>
                             </Select>
-                          </div>
-                          <div className="space-y-1.5">
-                            <Label className="text-[10px] uppercase font-bold">Orario</Label>
-                            <Input type="time" className="h-8 text-xs bg-white" value={currentTampone.time} onChange={e => setCurrentTampone({...currentTampone, time: e.target.value})} />
-                          </div>
-                          <div className="space-y-1.5">
-                            <Label className="text-[10px] uppercase font-bold">Punto di Prelievo</Label>
-                            <Input placeholder="es. Bancone" className="h-8 text-xs bg-white" value={currentTampone.pointDescription} onChange={e => setCurrentTampone({...currentTampone, pointDescription: e.target.value})} />
-                          </div>
-                          <Button size="sm" className="h-8 bg-purple-600 hover:bg-purple-700 font-bold gap-2" onClick={addTampone} disabled={!currentTampone.analysisId}>
-                            <PlusCircle className="h-3 w-3" /> Aggiungi
-                          </Button>
-                        </div>
-                        {inspectionData.tamponi.map(t => (
-                          <div key={t.id} className="flex items-center justify-between p-2 bg-white border rounded text-xs">
-                            <div className="flex gap-4 items-center">
-                              <span className="font-bold text-purple-700 uppercase">{t.analysisName}</span>
-                              <span className="text-muted-foreground flex items-center gap-1"><Clock className="h-3 w-3" /> {t.time}</span>
-                              <span className="font-medium italic">{t.pointDescription}</span>
+                            <Input placeholder="Punto prelievo" className="h-8 text-xs bg-white" value={currentTampone.pointDescription} onChange={e => setCurrentTampone({...currentTampone, pointDescription: e.target.value})} />
+                            <div className="flex gap-2">
+                              <Input type="time" className="h-8 text-xs bg-white flex-1" value={currentTampone.time} onChange={e => setCurrentTampone({...currentTampone, time: e.target.value})} />
+                              <Button size="sm" className="h-8 bg-purple-600 font-bold" onClick={addTampone} disabled={!currentTampone.analysisId}>+</Button>
                             </div>
-                            <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => removeSample('tamponi', t.id)}><Trash2 className="h-3 w-3" /></Button>
                           </div>
-                        ))}
-                      </CardContent>
-                    </Card>
+                          <div className="space-y-2">
+                            {inspectionData.tamponi.map(t => (
+                              <div key={t.id} className="flex items-center justify-between p-2 bg-slate-50 rounded text-[10px] border">
+                                <span className="font-bold truncate max-w-[100px]">{t.analysisName}</span>
+                                <Button variant="ghost" size="icon" className="h-5 w-5 text-destructive" onClick={() => removeSample('tamponi', t.id)}><Trash2 className="h-3 w-3" /></Button>
+                              </div>
+                            ))}
+                          </div>
+                        </CardContent>
+                      </Card>
 
-                    {/* SEZIONE ACQUA */}
-                    <Card className="border-none shadow-sm overflow-hidden bg-white">
-                      <CardHeader className="p-4 bg-blue-50 flex flex-row items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <Droplets className="h-5 w-5 text-blue-600" />
-                          <CardTitle className="text-sm font-black uppercase text-blue-700">Campionamenti Acqua</CardTitle>
-                        </div>
-                        <Badge variant="secondary" className="bg-blue-100 text-blue-700">{inspectionData.prelieviAcqua.length}</Badge>
-                      </CardHeader>
-                      <CardContent className="p-4 space-y-4">
-                        <div className="grid grid-cols-1 md:grid-cols-5 gap-3 items-end bg-slate-50 p-3 rounded-lg border border-dashed border-blue-200">
-                          <div className="space-y-1.5">
-                            <Label className="text-[10px] uppercase font-bold">Tipologia</Label>
+                      {/* ACQUA */}
+                      <Card className="border-none shadow-sm overflow-hidden bg-white">
+                        <CardHeader className="p-4 bg-blue-50 flex flex-row items-center justify-between border-b">
+                          <div className="flex items-center gap-2">
+                            <Droplets className="h-4 w-4 text-blue-600" />
+                            <CardTitle className="text-xs font-black uppercase text-blue-700">Acqua</CardTitle>
+                          </div>
+                          <Badge variant="secondary" className="bg-blue-100 text-blue-700 h-5 px-1.5">{inspectionData.prelieviAcqua.length}</Badge>
+                        </CardHeader>
+                        <CardContent className="p-4 space-y-4">
+                          <div className="space-y-3 bg-slate-50 p-3 rounded-lg border border-dashed border-blue-200">
                             <Select value={currentAcqua.analysisId} onValueChange={(v) => setCurrentAcqua({...currentAcqua, analysisId: v})}>
-                              <SelectTrigger className="h-8 text-xs bg-white"><SelectValue placeholder="Scegli..." /></SelectTrigger>
+                              <SelectTrigger className="h-8 text-xs bg-white"><SelectValue placeholder="Tipologia..." /></SelectTrigger>
                               <SelectContent>
                                 {inspectionSettings.acqua.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
                               </SelectContent>
                             </Select>
-                          </div>
-                          <div className="space-y-1.5">
-                            <Label className="text-[10px] uppercase font-bold">Orario</Label>
-                            <Input type="time" className="h-8 text-xs bg-white" value={currentAcqua.time} onChange={e => setCurrentAcqua({...currentAcqua, time: e.target.value})} />
-                          </div>
-                          <div className="space-y-1.5">
-                            <Label className="text-[10px] uppercase font-bold">Temp. (°C)</Label>
-                            <Input type="number" placeholder="12.5" className="h-8 text-xs bg-white" value={currentAcqua.temperature} onChange={e => setCurrentAcqua({...currentAcqua, temperature: e.target.value})} />
-                          </div>
-                          <div className="space-y-1.5">
-                            <Label className="text-[10px] uppercase font-bold">Punto Prelievo</Label>
-                            <Input placeholder="Rubinetto cucina" className="h-8 text-xs bg-white" value={currentAcqua.pointDescription} onChange={e => setCurrentAcqua({...currentAcqua, pointDescription: e.target.value})} />
-                          </div>
-                          <Button size="sm" className="h-8 bg-blue-600 hover:bg-blue-700 font-bold gap-2" onClick={addAcqua} disabled={!currentAcqua.analysisId}>
-                            <PlusCircle className="h-3 w-3" /> Aggiungi
-                          </Button>
-                        </div>
-                        {inspectionData.prelieviAcqua.map(a => (
-                          <div key={a.id} className="flex items-center justify-between p-2 bg-white border rounded text-xs">
-                            <div className="flex gap-4 items-center">
-                              <span className="font-bold text-blue-700 uppercase">{a.analysisName}</span>
-                              <span className="text-muted-foreground flex items-center gap-1"><Clock className="h-3 w-3" /> {a.time}</span>
-                              <span className="font-bold text-blue-600 flex items-center gap-1"><Thermometer className="h-3 w-3" /> {a.temperature}°C</span>
-                              <span className="italic">{a.pointDescription}</span>
+                            <Input placeholder="Punto prelievo" className="h-8 text-xs bg-white" value={currentAcqua.pointDescription} onChange={e => setCurrentAcqua({...currentAcqua, pointDescription: e.target.value})} />
+                            <div className="flex gap-2">
+                              <Input type="number" placeholder="°C" className="h-8 text-xs bg-white w-16" value={currentAcqua.temperature} onChange={e => setCurrentAcqua({...currentAcqua, temperature: e.target.value})} />
+                              <Input type="time" className="h-8 text-xs bg-white flex-1" value={currentAcqua.time} onChange={e => setCurrentAcqua({...currentAcqua, time: e.target.value})} />
+                              <Button size="sm" className="h-8 bg-blue-600 font-bold" onClick={addAcqua} disabled={!currentAcqua.analysisId}>+</Button>
                             </div>
-                            <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => removeSample('prelieviAcqua', a.id)}><Trash2 className="h-3 w-3" /></Button>
                           </div>
-                        ))}
-                      </CardContent>
-                    </Card>
+                          <div className="space-y-2">
+                            {inspectionData.prelieviAcqua.map(a => (
+                              <div key={a.id} className="flex items-center justify-between p-2 bg-slate-50 rounded text-[10px] border">
+                                <span className="font-bold truncate max-w-[100px]">{a.analysisName}</span>
+                                <Button variant="ghost" size="icon" className="h-5 w-5 text-destructive" onClick={() => removeSample('prelieviAcqua', a.id)}><Trash2 className="h-3 w-3" /></Button>
+                              </div>
+                            ))}
+                          </div>
+                        </CardContent>
+                      </Card>
 
-                    {/* SEZIONE ALIMENTI */}
-                    <Card className="border-none shadow-sm overflow-hidden bg-white">
-                      <CardHeader className="p-4 bg-orange-50 flex flex-row items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <Pizza className="h-5 w-5 text-orange-600" />
-                          <CardTitle className="text-sm font-black uppercase text-orange-700">Campionamenti Alimenti</CardTitle>
-                        </div>
-                        <Badge variant="secondary" className="bg-orange-100 text-orange-700">{inspectionData.prelieviAlimenti.length}</Badge>
-                      </CardHeader>
-                      <CardContent className="p-4 space-y-4">
-                        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end bg-slate-50 p-3 rounded-lg border border-dashed border-orange-200">
-                          <div className="space-y-1.5">
-                            <Label className="text-[10px] uppercase font-bold">Analisi</Label>
+                      {/* ALIMENTI */}
+                      <Card className="border-none shadow-sm overflow-hidden bg-white">
+                        <CardHeader className="p-4 bg-orange-50 flex flex-row items-center justify-between border-b">
+                          <div className="flex items-center gap-2">
+                            <Pizza className="h-4 w-4 text-orange-600" />
+                            <CardTitle className="text-xs font-black uppercase text-orange-700">Alimenti</CardTitle>
+                          </div>
+                          <Badge variant="secondary" className="bg-orange-100 text-orange-700 h-5 px-1.5">{inspectionData.prelieviAlimenti.length}</Badge>
+                        </CardHeader>
+                        <CardContent className="p-4 space-y-4">
+                          <div className="space-y-3 bg-slate-50 p-3 rounded-lg border border-dashed border-orange-200">
                             <Select value={currentAlimento.analysisId} onValueChange={(v) => setCurrentAlimento({...currentAlimento, analysisId: v})}>
-                              <SelectTrigger className="h-8 text-xs bg-white"><SelectValue placeholder="Scegli..." /></SelectTrigger>
+                              <SelectTrigger className="h-8 text-xs bg-white"><SelectValue placeholder="Analisi..." /></SelectTrigger>
                               <SelectContent>
                                 {inspectionSettings.alimenti.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
                               </SelectContent>
                             </Select>
-                          </div>
-                          <div className="space-y-1.5">
-                            <Label className="text-[10px] uppercase font-bold">Orario</Label>
-                            <Input type="time" className="h-8 text-xs bg-white" value={currentAlimento.time} onChange={e => setCurrentAlimento({...currentAlimento, time: e.target.value})} />
-                          </div>
-                          <div className="space-y-1.5">
-                            <Label className="text-[10px] uppercase font-bold">Punto di Prelievo</Label>
-                            <Input placeholder="es. Frigo Carni" className="h-8 text-xs bg-white" value={currentAlimento.pointDescription} onChange={e => setCurrentAlimento({...currentAlimento, pointDescription: e.target.value})} />
-                          </div>
-                          <Button size="sm" className="h-8 bg-orange-600 hover:bg-orange-700 font-bold gap-2" onClick={addAlimento} disabled={!currentAlimento.analysisId}>
-                            <PlusCircle className="h-3 w-3" /> Aggiungi
-                          </Button>
-                        </div>
-                        {inspectionData.prelieviAlimenti.map(a => (
-                          <div key={a.id} className="flex items-center justify-between p-2 bg-white border rounded text-xs">
-                            <div className="flex gap-4 items-center">
-                              <span className="font-bold text-orange-700 uppercase">{a.analysisName}</span>
-                              <span className="text-muted-foreground flex items-center gap-1"><Clock className="h-3 w-3" /> {a.time}</span>
-                              <span className="font-medium italic">{a.pointDescription}</span>
+                            <Input placeholder="Punto prelievo" className="h-8 text-xs bg-white" value={currentAlimento.pointDescription} onChange={e => setCurrentAlimento({...currentAlimento, pointDescription: e.target.value})} />
+                            <div className="flex gap-2">
+                              <Input type="time" className="h-8 text-xs bg-white flex-1" value={currentAlimento.time} onChange={e => setCurrentAlimento({...currentAlimento, time: e.target.value})} />
+                              <Button size="sm" className="h-8 bg-orange-600 font-bold" onClick={addAlimento} disabled={!currentAlimento.analysisId}>+</Button>
                             </div>
-                            <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => removeSample('prelieviAlimenti', a.id)}><Trash2 className="h-3 w-3" /></Button>
                           </div>
-                        ))}
-                      </CardContent>
-                    </Card>
+                          <div className="space-y-2">
+                            {inspectionData.prelieviAlimenti.map(a => (
+                              <div key={a.id} className="flex items-center justify-between p-2 bg-slate-50 rounded text-[10px] border">
+                                <span className="font-bold truncate max-w-[100px]">{a.analysisName}</span>
+                                <Button variant="ghost" size="icon" className="h-5 w-5 text-destructive" onClick={() => removeSample('prelieviAlimenti', a.id)}><Trash2 className="h-3 w-3" /></Button>
+                              </div>
+                            ))}
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </div>
 
                     <Separator />
 
                     <div className="space-y-4">
-                      <Label className="text-base font-bold uppercase tracking-wider">Osservazioni e Note Generali</Label>
+                      <Label className="text-base font-bold uppercase tracking-wider">Altre Osservazioni e Note Generali</Label>
                       <Textarea 
-                        placeholder="Redigi qui il contenuto del verbale tecnico..."
-                        className="min-h-[300px] bg-white shadow-inner font-mono text-sm leading-relaxed"
+                        placeholder="Annota qui eventuali osservazioni non incluse nella checklist..."
+                        className="min-h-[150px] bg-white shadow-inner font-mono text-sm leading-relaxed"
                         value={reportNotes}
                         onChange={(e) => setReportNotes(e.target.value)}
                       />
@@ -565,7 +629,6 @@ export default function InspectionsPage() {
                     onClick={step < 3 ? () => setStep(step + 1) : handleSaveReport}
                     disabled={
                       (step === 1 && !selectedClientId) ||
-                      (step === 2 && !reportNotes) ||
                       (step === 3 && (signatureMethod === 'grafica' ? !hasSignature : !isVerified))
                     }
                   >
@@ -689,6 +752,34 @@ export default function InspectionsPage() {
                     </div>
                   </div>
 
+                  {/* CHECKLIST NELLA VISUALIZZAZIONE */}
+                  {viewingReport?.inspectionData?.checklist && (
+                    <div className="space-y-4">
+                      <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b pb-1">Esito Ispezione</h3>
+                      <div className="space-y-3">
+                        {viewingReport.inspectionData.checklist.map((item, idx) => (
+                          <div key={idx} className="text-[10px] space-y-1">
+                            <div className="flex items-start justify-between gap-4">
+                              <span className="font-medium text-slate-700 leading-tight">
+                                {idx + 1}. {item.label}
+                              </span>
+                              <div className="flex items-center gap-1 shrink-0">
+                                {item.status === 'conforme' ? (
+                                  <Badge className="bg-green-100 text-green-700 hover:bg-green-100 border-green-200 text-[8px] px-1.5 h-4">CONFORME</Badge>
+                                ) : item.status === 'non_conforme' ? (
+                                  <Badge className="bg-red-100 text-red-700 hover:bg-red-100 border-red-200 text-[8px] px-1.5 h-4">NON CONFORME</Badge>
+                                ) : (
+                                  <Badge className="bg-slate-100 text-slate-600 hover:bg-slate-100 border-slate-200 text-[8px] px-1.5 h-4">N/A</Badge>
+                                )}
+                              </div>
+                            </div>
+                            {item.notes && <p className="italic text-slate-500 pl-4 border-l-2 border-slate-100">{item.notes}</p>}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   {/* SEZIONE DATI TECNICI VISITE ISPETTIVE */}
                   {viewingReport?.inspectionData && (
                     <div className="space-y-6">
@@ -774,19 +865,21 @@ export default function InspectionsPage() {
                     </div>
                   )}
 
-                  <div className="space-y-2">
-                    <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b">Osservazioni e Note Tecniche</h3>
-                    <div className="whitespace-pre-wrap text-[11px] leading-relaxed font-body text-slate-700">
-                      {viewingReport?.content}
+                  {viewingReport?.content && (
+                    <div className="space-y-2">
+                      <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b">Note Integrative</h3>
+                      <div className="whitespace-pre-wrap text-[11px] leading-relaxed font-body text-slate-700">
+                        {viewingReport.content}
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </div>
 
                 <div className="mt-24 grid grid-cols-2 gap-12 pt-12 border-t">
                   <div className="text-center">
                     <p className="text-[8px] uppercase font-bold text-muted-foreground mb-4">L'Ispettore Tecnico</p>
                     <div className="border-b border-dashed border-slate-300 h-16 flex items-center justify-center">
-                       <span className="text-[10px] font-bold">Marco Rossi</span>
+                       <span className="text-[10px] font-bold">Incaricato Chemichal</span>
                     </div>
                   </div>
                   <div className="text-center">

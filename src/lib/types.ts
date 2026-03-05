@@ -31,10 +31,17 @@ export interface Client {
 
 export type PaymentStatus = 'saldato' | 'parziale' | 'non_saldato' | 'pagamento_rateale';
 
+export interface ChecklistItem {
+  label: string;
+  status: 'conforme' | 'non_conforme' | 'na';
+  notes?: string;
+}
+
 export interface InspectionData {
   tamponi: Array<{ id: string; analysisId: string; analysisName: string; time: string; description: string; pointDescription: string }>;
   prelieviAcqua: Array<{ id: string; analysisId: string; analysisName: string; time: string; temperature: string; description: string; pointDescription: string }>;
   prelieviAlimenti: Array<{ id: string; analysisId: string; analysisName: string; time: string; description: string; pointDescription: string }>;
+  checklist: ChecklistItem[];
 }
 
 export interface Installment {

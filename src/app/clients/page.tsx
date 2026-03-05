@@ -112,7 +112,7 @@ export default function ClientsPage() {
     } else {
       addClient(clientData);
       toast({ title: "Cliente Registrato", description: `L'anagrafica di ${clientData.name} è stata salvata con successo.` });
-      setIsAddOpen(false);
+      setIsAddModalOpen(false);
     }
     
     setFormData({
@@ -462,6 +462,34 @@ export default function ClientsPage() {
                     </div>
                   </div>
 
+                  {/* CHECKLIST NELLA VISUALIZZAZIONE (CLIENTI) */}
+                  {viewingReport?.inspectionData?.checklist && (
+                    <div className="space-y-4">
+                      <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b pb-1">Esito Ispezione</h3>
+                      <div className="space-y-3">
+                        {viewingReport.inspectionData.checklist.map((item, idx) => (
+                          <div key={idx} className="text-[10px] space-y-1">
+                            <div className="flex items-start justify-between gap-4">
+                              <span className="font-medium text-slate-700 leading-tight">
+                                {idx + 1}. {item.label}
+                              </span>
+                              <div className="flex items-center gap-1 shrink-0">
+                                {item.status === 'conforme' ? (
+                                  <Badge className="bg-green-100 text-green-700 hover:bg-green-100 border-green-200 text-[8px] px-1.5 h-4">CONFORME</Badge>
+                                ) : item.status === 'non_conforme' ? (
+                                  <Badge className="bg-red-100 text-red-700 hover:bg-red-100 border-red-200 text-[8px] px-1.5 h-4">NON CONFORME</Badge>
+                                ) : (
+                                  <Badge className="bg-slate-100 text-slate-600 hover:bg-slate-100 border-slate-200 text-[8px] px-1.5 h-4">N/A</Badge>
+                                )}
+                              </div>
+                            </div>
+                            {item.notes && <p className="italic text-slate-500 pl-4 border-l-2 border-slate-100">{item.notes}</p>}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   {viewingReport?.inspectionData && (
                     <div className="space-y-6">
                       {(viewingReport.inspectionData.tamponi?.length > 0) && (
@@ -502,10 +530,12 @@ export default function ClientsPage() {
                     </div>
                   )}
 
-                  <div className="space-y-2">
-                    <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b">Osservazioni e Note Tecniche</h3>
-                    <div className="whitespace-pre-wrap text-[11px] leading-relaxed font-body text-slate-700">{viewingReport?.content}</div>
-                  </div>
+                  {viewingReport?.content && (
+                    <div className="space-y-2">
+                      <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b">Note Tecniche</h3>
+                      <div className="whitespace-pre-wrap text-[11px] leading-relaxed font-body text-slate-700">{viewingReport.content}</div>
+                    </div>
+                  )}
                 </div>
 
                 <div className="mt-24 grid grid-cols-2 gap-12 pt-12 border-t">
