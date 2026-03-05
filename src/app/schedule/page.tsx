@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -12,7 +13,7 @@ import { useServices } from "@/lib/contexts/ServicesContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useMemo, useState, useEffect } from "react";
 import { format, isAfter, isBefore, addDays, parseISO, addMonths } from "date-fns";
-import { CalendarDays, Wallet, Briefcase, FileWarning, Clock, User, Plus, Search, Check, Info, FileText, MousePointer2, ArrowLeft, Layers, Trash2, AlertTriangle } from "lucide-react";
+import { CalendarDays, Wallet, Briefcase, FileWarning, Clock, User, Plus, Search, Check, Info, FileText, MousePointer2, ArrowLeft, Layers, Trash2, AlertTriangle, Building2, Tag } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
@@ -34,6 +35,7 @@ export default function ScadenzarioPage() {
   // New Deadline State
   const [isNewDeadlineOpen, setIsNewDeadlineOpen] = useState(false);
   const [clientSearch, setClientSearch] = useState("");
+  const [serviceSearch, setServiceSearch] = useState("");
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
   const [deadlineDate, setDeadlineDate] = useState(format(new Date(), 'yyyy-MM-dd'));
@@ -57,6 +59,13 @@ export default function ScadenzarioPage() {
       c.vatNumber.includes(clientSearch)
     );
   }, [clients, clientSearch]);
+
+  const filteredCatalogServices = useMemo(() => {
+    return catalogServices.filter(s => 
+      s.name.toLowerCase().includes(serviceSearch.toLowerCase()) ||
+      s.category?.toLowerCase().includes(serviceSearch.toLowerCase())
+    );
+  }, [catalogServices, serviceSearch]);
 
   const clientContracts = useMemo(() => {
     if (!selectedClientId) return [];
@@ -148,6 +157,7 @@ export default function ScadenzarioPage() {
     setSelectedClientId(null);
     setSelectedServiceId(null);
     setClientSearch("");
+    setServiceSearch("");
     setDeadlineDate(format(new Date(), 'yyyy-MM-dd'));
     setCreationMode(null);
     setSelectedContractId(null);
@@ -165,7 +175,6 @@ export default function ScadenzarioPage() {
 
   const handleDeleteFuture = () => {
     if (itemToDelete && itemToDelete.groupId) {
-      // Trova tutti i job nello stesso gruppo con data uguale o successiva
       const jobsToDelete = jobs.filter(j => 
         j.groupId === itemToDelete.groupId && 
         (j.endDate === itemToDelete.endDate || isAfter(parseISO(j.endDate), parseISO(itemToDelete.endDate)))
@@ -286,110 +295,129 @@ export default function ScadenzarioPage() {
                   <DialogTitle className="flex items-center gap-2">
                     <CalendarDays className="h-5 w-5 text-primary" /> Nuova Scadenza Programmata
                   </DialogTitle>
-                  <DialogDescription>Associa un cliente e definisci l'attività da monitorare.</DialogDescription>
+                  <DialogDescription>Configura l'attività periodica o singola per un cliente.</DialogDescription>
                 </DialogHeader>
                 
                 <div className="flex-1 overflow-y-auto p-6 bg-slate-50/50">
                   {!selectedClientId ? (
-                    <div className="space-y-4">
-                      <Label className="font-bold">1. Seleziona Cliente</Label>
+                    <div className="space-y-4 animate-in fade-in slide-in-from-top-2">
+                      <div className="flex items-center gap-2 mb-2">
+                        <div className="p-2 bg-primary/10 rounded-lg">
+                          <Building2 className="h-4 w-4 text-primary" />
+                        </div>
+                        <Label className="font-black text-lg">Associa Cliente</Label>
+                      </div>
                       <div className="relative">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                         <Input 
-                          placeholder="Cerca per ragione sociale..." 
-                          className="pl-9 bg-white"
+                          placeholder="Cerca cliente per ragione sociale o P.IVA..." 
+                          className="pl-9 bg-white h-11 shadow-sm"
                           value={clientSearch}
                           onChange={(e) => setClientSearch(e.target.value)}
                         />
                       </div>
-                      <ScrollArea className="h-[300px] border rounded-xl p-2 bg-white shadow-sm">
+                      <ScrollArea className="h-[350px] border rounded-xl p-2 bg-white shadow-sm">
                         <div className="space-y-1">
                           {filteredClients.map(client => (
                             <button 
                               key={client.id} 
                               onClick={() => setSelectedClientId(client.id)}
-                              className="w-full flex items-center justify-between p-3 text-sm rounded-lg hover:bg-primary/5 hover:text-primary transition-all text-left"
+                              className="w-full flex items-center justify-between p-4 text-sm rounded-lg hover:bg-primary/5 hover:text-primary transition-all text-left border border-transparent hover:border-primary/20"
                             >
                               <div className="flex flex-col">
-                                <span className="font-bold">{client.name}</span>
-                                <span className="text-[10px] text-muted-foreground uppercase">{client.vatNumber}</span>
+                                <span className="font-bold text-base">{client.name}</span>
+                                <span className="text-[10px] text-muted-foreground uppercase tracking-widest font-bold">{client.vatNumber}</span>
                               </div>
-                              <Check className="h-4 w-4 opacity-0 group-hover:opacity-100" />
+                              <Check className="h-5 w-5 opacity-0 group-hover:opacity-100" />
                             </button>
                           ))}
+                          {filteredClients.length === 0 && (
+                            <p className="text-center py-10 text-muted-foreground italic text-sm">Nessun cliente trovato.</p>
+                          )}
                         </div>
                       </ScrollArea>
                     </div>
                   ) : !creationMode ? (
-                    <div className="space-y-6">
+                    <div className="space-y-6 animate-in fade-in slide-in-from-top-2">
                       <div className="flex items-center justify-between">
-                        <Label className="font-bold">2. Modalità di Inserimento</Label>
-                        <Button variant="ghost" size="sm" onClick={() => setSelectedClientId(null)} className="h-7 text-[10px] uppercase font-bold">
+                        <Label className="font-bold text-lg">Modalità di Inserimento</Label>
+                        <Button variant="ghost" size="sm" onClick={() => setSelectedClientId(null)} className="h-7 text-[10px] uppercase font-bold hover:bg-primary/10 hover:text-primary">
                           <ArrowLeft className="h-3 w-3 mr-1" /> Cambia Cliente
                         </Button>
                       </div>
-                      <div className="bg-white p-4 rounded-xl border border-primary/10 shadow-sm mb-4">
-                        <p className="text-xs text-muted-foreground">Cliente Selezionato:</p>
-                        <p className="font-bold text-primary">{clients.find(c => c.id === selectedClientId)?.name}</p>
+                      <div className="bg-white p-5 rounded-2xl border border-primary/10 shadow-sm mb-4">
+                        <div className="flex items-center gap-3">
+                          <div className="p-2 bg-primary/5 rounded-full">
+                            <Building2 className="h-5 w-5 text-primary" />
+                          </div>
+                          <div>
+                            <p className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Cliente Selezionato</p>
+                            <p className="font-black text-primary text-lg">{clients.find(c => c.id === selectedClientId)?.name}</p>
+                          </div>
+                        </div>
                       </div>
                       <div className="grid grid-cols-2 gap-4">
                         <button 
                           onClick={() => setCreationMode('manual')}
-                          className="p-6 border-2 border-dashed rounded-2xl flex flex-col items-center gap-3 hover:border-primary hover:bg-primary/5 transition-all group"
+                          className="p-8 border-2 border-dashed rounded-3xl flex flex-col items-center gap-4 hover:border-primary hover:bg-primary/5 transition-all group bg-white shadow-sm"
                         >
-                          <div className="p-3 bg-slate-100 rounded-full group-hover:bg-primary/20 group-hover:text-primary">
-                            <MousePointer2 className="h-6 w-6" />
+                          <div className="p-4 bg-slate-100 rounded-2xl group-hover:bg-primary/20 group-hover:text-primary transition-colors">
+                            <MousePointer2 className="h-8 w-8" />
                           </div>
-                          <span className="font-bold">Inserimento Manuale</span>
-                          <span className="text-[10px] text-muted-foreground text-center">Scegli un servizio dal catalogo generale</span>
+                          <div className="text-center">
+                            <span className="font-black block text-base">Inserimento Manuale</span>
+                            <span className="text-[11px] text-muted-foreground">Scegli un servizio dal catalogo generale</span>
+                          </div>
                         </button>
                         <button 
                           onClick={() => setCreationMode('import')}
-                          className="p-6 border-2 border-dashed rounded-2xl flex flex-col items-center gap-3 hover:border-primary hover:bg-primary/5 transition-all group"
+                          className="p-8 border-2 border-dashed rounded-3xl flex flex-col items-center gap-4 hover:border-primary hover:bg-primary/5 transition-all group bg-white shadow-sm"
                         >
-                          <div className="p-3 bg-slate-100 rounded-full group-hover:bg-primary/20 group-hover:text-primary">
-                            <FileText className="h-6 w-6" />
+                          <div className="p-4 bg-slate-100 rounded-2xl group-hover:bg-primary/20 group-hover:text-primary transition-colors">
+                            <FileText className="h-8 w-8" />
                           </div>
-                          <span className="font-bold">Importa da Contratti</span>
-                          <span className="text-[10px] text-muted-foreground text-center">Recupera servizi da contratti acquisiti</span>
+                          <div className="text-center">
+                            <span className="font-black block text-base">Importa da Contratti</span>
+                            <span className="text-[11px] text-muted-foreground">Recupera dati da lavori esistenti</span>
+                          </div>
                         </button>
                       </div>
                     </div>
                   ) : (
-                    <div className="space-y-6">
+                    <div className="space-y-6 animate-in fade-in slide-in-from-top-2">
                       <div className="flex items-center justify-between">
-                        <Label className="font-bold">3. Dettagli Scadenza</Label>
-                        <Button variant="ghost" size="sm" onClick={() => { setCreationMode(null); setSelectedContractId(null); setSelectedServiceId(null); }} className="h-7 text-[10px] uppercase font-bold">
+                        <Label className="font-black text-lg">Dettagli Scadenza</Label>
+                        <Button variant="ghost" size="sm" onClick={() => { setCreationMode(null); setSelectedContractId(null); setSelectedServiceId(null); setServiceSearch(""); }} className="h-7 text-[10px] uppercase font-bold hover:bg-primary/10 hover:text-primary">
                           <ArrowLeft className="h-3 w-3 mr-1" /> Torna alla scelta
                         </Button>
                       </div>
 
                       {creationMode === 'import' ? (
-                        <div className="space-y-4 animate-in fade-in slide-in-from-top-2">
+                        <div className="space-y-4">
                           <div className="space-y-2">
-                            <Label className="text-xs uppercase font-bold text-muted-foreground">Seleziona Contratto Attivo</Label>
+                            <Label className="text-xs uppercase font-bold text-muted-foreground">1. Seleziona Contratto Attivo</Label>
                             <Select value={selectedContractId || ""} onValueChange={setSelectedContractId}>
-                              <SelectTrigger className="bg-white">
+                              <SelectTrigger className="bg-white h-11">
                                 <SelectValue placeholder="Scegli un protocollo..." />
                               </SelectTrigger>
                               <SelectContent>
                                 {clientContracts.map(c => (
                                   <SelectItem key={c.id} value={c.id}>{c.id} - {c.type}</SelectItem>
                                 ))}
-                                {clientContracts.length === 0 && <p className="p-2 text-xs text-muted-foreground">Nessun contratto trovato per questo cliente.</p>}
+                                {clientContracts.length === 0 && <p className="p-2 text-xs text-muted-foreground italic">Nessun contratto attivo trovato.</p>}
                               </SelectContent>
                             </Select>
                           </div>
 
                           {selectedContractId && (
                             <div className="space-y-2 animate-in fade-in">
-                              <Label className="text-xs uppercase font-bold text-muted-foreground">Seleziona Servizio da Importare</Label>
+                              <Label className="text-xs uppercase font-bold text-muted-foreground">2. Servizio da Importare</Label>
                               <Select value={selectedServiceId || ""} onValueChange={(val) => {
                                 setSelectedServiceId(val);
                                 if (selectedContract) setDeadlineDate(selectedContract.endDate);
                               }}>
-                                <SelectTrigger className="bg-white">
-                                  <SelectValue placeholder="Scegli servizio..." />
+                                <SelectTrigger className="bg-white h-11">
+                                  <SelectValue placeholder="Scegli servizio dal contratto..." />
                                 </SelectTrigger>
                                 <SelectContent>
                                   {selectedContract?.items?.map(item => (
@@ -401,68 +429,97 @@ export default function ScadenzarioPage() {
                           )}
                         </div>
                       ) : (
-                        <div className="space-y-4 animate-in fade-in slide-in-from-top-2">
+                        <div className="space-y-4">
+                          <div className="flex items-center gap-2 mb-1">
+                            <div className="p-1.5 bg-primary/10 rounded-md">
+                              <Tag className="h-3.5 w-3.5 text-primary" />
+                            </div>
+                            <Label className="text-xs uppercase font-bold text-muted-foreground">Ricerca Servizio a Catalogo</Label>
+                          </div>
+                          <div className="relative">
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            <Input 
+                              placeholder="Filtra per nome servizio o categoria..." 
+                              className="pl-9 bg-white h-11 shadow-sm"
+                              value={serviceSearch}
+                              onChange={(e) => setServiceSearch(e.target.value)}
+                            />
+                          </div>
+                          <ScrollArea className="h-[250px] border rounded-xl p-2 bg-white shadow-sm">
+                            <div className="space-y-1">
+                              {filteredCatalogServices.map(service => (
+                                <button 
+                                  key={service.id} 
+                                  onClick={() => setSelectedServiceId(service.id)}
+                                  className={`w-full flex items-center justify-between p-3 text-sm rounded-lg transition-all text-left border ${selectedServiceId === service.id ? 'bg-primary/10 text-primary border-primary' : 'hover:bg-muted border-transparent'}`}
+                                >
+                                  <div className="flex flex-col">
+                                    <span className="font-bold text-sm">{service.name}</span>
+                                    <div className="flex items-center gap-2 mt-0.5">
+                                      <span className="text-[9px] text-muted-foreground uppercase font-black">{service.category}</span>
+                                      <span className="text-[9px] text-primary font-bold">Val: {service.duration}</span>
+                                    </div>
+                                  </div>
+                                  {selectedServiceId === service.id && <Check className="h-4 w-4" />}
+                                </button>
+                              ))}
+                              {filteredCatalogServices.length === 0 && (
+                                <p className="text-center py-6 text-muted-foreground italic text-xs">Nessun servizio corrispondente.</p>
+                              )}
+                            </div>
+                          </ScrollArea>
+                        </div>
+                      )}
+
+                      {selectedServiceId && (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 animate-in slide-in-from-bottom-2">
                           <div className="space-y-2">
-                            <Label className="text-xs uppercase font-bold text-muted-foreground">Servizio (Catalogo)</Label>
-                            <Select value={selectedServiceId || ""} onValueChange={setSelectedServiceId}>
-                              <SelectTrigger className="bg-white">
-                                <SelectValue placeholder="Scegli servizio..." />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {catalogServices.map(s => (
-                                  <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
+                            <Label className="text-xs uppercase font-bold text-muted-foreground">Data Scadenza (Inizio)</Label>
+                            <input type="date" value={deadlineDate} onChange={(e) => setDeadlineDate(e.target.value)} className="flex h-11 w-full rounded-xl border border-input bg-white px-3 py-2 text-sm font-bold shadow-sm" />
+                          </div>
+                          <div className="space-y-2">
+                            <Label className="text-xs uppercase font-bold text-muted-foreground">Validità Servizio</Label>
+                            <div className="h-11 px-4 py-2 bg-muted/50 rounded-xl border text-sm flex items-center gap-2 font-black text-primary">
+                              <Clock className="h-4 w-4" />
+                              {selectedServiceDuration || "N/D"}
+                            </div>
                           </div>
                         </div>
                       )}
 
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <Label className="text-xs uppercase font-bold text-muted-foreground">Prima Scadenza</Label>
-                          <input type="date" value={deadlineDate} onChange={(e) => setDeadlineDate(e.target.value)} className="flex h-10 w-full rounded-md border border-input bg-white px-3 py-2 text-sm" />
-                        </div>
-                        <div className="space-y-2">
-                          <Label className="text-xs uppercase font-bold text-muted-foreground">Validità Servizio</Label>
-                          <div className="h-10 px-3 py-2 bg-muted/50 rounded-md border text-sm flex items-center gap-2 font-medium">
-                            <Clock className="h-3 w-3 text-primary" />
-                            {selectedServiceDuration || "Seleziona un servizio"}
+                      {selectedServiceId && (
+                        <div className="space-y-3 p-5 bg-primary/5 rounded-2xl border border-primary/10 shadow-inner">
+                          <div className="flex items-center justify-between">
+                            <Label className="text-xs uppercase font-black text-primary flex items-center gap-2">
+                              <Layers className="h-4 w-4" /> Numero di Ripetizioni
+                            </Label>
+                            <Badge className="bg-primary text-white font-black">{repetitions} record</Badge>
                           </div>
+                          <Input 
+                            type="number" 
+                            min="1" 
+                            max="24"
+                            value={repetitions} 
+                            onChange={e => setRepetitions(parseInt(e.target.value) || 1)} 
+                            className="bg-white h-11 text-lg font-black text-center" 
+                          />
+                          <p className="text-[10px] text-muted-foreground italic leading-tight">
+                            Il sistema genererà automaticamente {repetitions} movimenti futuri basati sulla validità del servizio ({selectedServiceDuration}).
+                          </p>
                         </div>
-                      </div>
-
-                      <div className="space-y-2 p-4 bg-primary/5 rounded-xl border border-primary/10">
-                        <div className="flex items-center justify-between mb-2">
-                          <Label className="text-xs uppercase font-bold text-primary flex items-center gap-2">
-                            <Layers className="h-3 w-3" /> Numero di Ripetizioni
-                          </Label>
-                          <Badge variant="outline" className="bg-white">{repetitions} movimenti</Badge>
-                        </div>
-                        <Input 
-                          type="number" 
-                          min="1" 
-                          max="24"
-                          value={repetitions} 
-                          onChange={e => setRepetitions(parseInt(e.target.value) || 1)} 
-                          className="bg-white" 
-                        />
-                        <p className="text-[10px] text-muted-foreground mt-1">
-                          Verranno creati {repetitions} record automatici basati sulla validità del servizio.
-                        </p>
-                      </div>
+                      )}
                     </div>
                   )}
                 </div>
 
                 <DialogFooter className="p-6 border-t bg-white">
-                  <Button variant="ghost" onClick={() => setIsNewDeadlineOpen(false)}>Annulla</Button>
+                  <Button variant="ghost" onClick={() => setIsNewDeadlineOpen(false)} className="font-bold">Annulla</Button>
                   <Button 
-                    className="px-10 font-bold" 
+                    className="px-12 font-black text-base shadow-lg" 
                     onClick={handleCreateDeadline} 
                     disabled={!selectedClientId || !selectedServiceId || !deadlineDate}
                   >
-                    Crea Scadenza
+                    Genera Scadenza
                   </Button>
                 </DialogFooter>
               </DialogContent>
@@ -475,13 +532,13 @@ export default function ScadenzarioPage() {
 
         <Tabs defaultValue="operativo" className="space-y-6">
           <TabsList className="bg-white border p-1 h-12 shadow-sm gap-2">
-            <TabsTrigger value="operativo" className="gap-2 px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
+            <TabsTrigger value="operativo" className="gap-2 px-6 data-[state=active]:bg-primary data-[state=active]:text-white font-bold">
               <Briefcase className="h-4 w-4" /> Scadenze Servizi
             </TabsTrigger>
-            <TabsTrigger value="pagamenti" className="gap-2 px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
+            <TabsTrigger value="pagamenti" className="gap-2 px-6 data-[state=active]:bg-primary data-[state=active]:text-white font-bold">
               <Wallet className="h-4 w-4" /> Scadenzario Incassi
             </TabsTrigger>
-            <TabsTrigger value="contratti" className="gap-2 px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
+            <TabsTrigger value="contratti" className="gap-2 px-6 data-[state=active]:bg-primary data-[state=active]:text-white font-bold">
               <FileWarning className="h-4 w-4" /> Fine Rapporti
             </TabsTrigger>
           </TabsList>
@@ -489,7 +546,7 @@ export default function ScadenzarioPage() {
           <TabsContent value="operativo">
             <Card className="border-none shadow-sm overflow-hidden bg-white">
               <CardHeader className="bg-blue-50/30 border-b">
-                <CardTitle className="text-lg flex items-center gap-2">
+                <CardTitle className="text-lg flex items-center gap-2 font-black">
                   <Clock className="h-5 w-5 text-blue-600" /> Pipeline Servizi e Lavorazioni
                 </CardTitle>
                 <CardDescription>Visualizzazione dei servizi in attesa di completamento ordinati per priorità di scadenza.</CardDescription>
@@ -498,13 +555,13 @@ export default function ScadenzarioPage() {
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-slate-50/50">
-                      <TableHead className="font-bold">Scadenza Servizio</TableHead>
-                      <TableHead className="font-bold">Descrizione Servizio</TableHead>
-                      <TableHead className="font-bold">Cliente</TableHead>
-                      <TableHead className="font-bold">Assegnato A</TableHead>
-                      <TableHead className="font-bold">Protocollo</TableHead>
-                      <TableHead className="font-bold text-center">Stato</TableHead>
-                      <TableHead className="text-right font-bold">Azioni</TableHead>
+                      <TableHead className="font-bold h-12">Scadenza</TableHead>
+                      <TableHead className="font-bold h-12">Descrizione Servizio</TableHead>
+                      <TableHead className="font-bold h-12">Cliente</TableHead>
+                      <TableHead className="font-bold h-12">Assegnato A</TableHead>
+                      <TableHead className="font-bold h-12">Protocollo</TableHead>
+                      <TableHead className="font-bold h-12 text-center">Stato</TableHead>
+                      <TableHead className="text-right font-bold h-12">Azioni</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -513,21 +570,21 @@ export default function ScadenzarioPage() {
                       const isExpired = isBefore(parseISO(item.deadline), new Date());
                       
                       return (
-                        <TableRow key={idx} className="hover:bg-slate-50/30">
-                          <TableCell className={`font-bold text-sm ${isExpired ? 'text-destructive' : ''}`}>
+                        <TableRow key={idx} className="hover:bg-slate-50/30 group">
+                          <TableCell className={`font-black text-sm ${isExpired ? 'text-destructive' : 'text-primary'}`}>
                             {format(parseISO(item.deadline), 'dd/MM/yyyy')}
                           </TableCell>
-                          <TableCell className="font-medium text-sm">{item.name}</TableCell>
-                          <TableCell className="text-xs">{item.client}</TableCell>
+                          <TableCell className="font-bold text-sm">{item.name}</TableCell>
+                          <TableCell className="text-xs font-medium">{item.client}</TableCell>
                           <TableCell>
                             <div className="flex items-center gap-2 text-[11px]">
                               <User className="h-3 w-3 text-muted-foreground" />
-                              {assignee?.name || <span className="italic text-muted-foreground">Non assegnato</span>}
+                              <span className="font-bold text-slate-700">{assignee?.name || <span className="italic text-muted-foreground font-normal">Non assegnato</span>}</span>
                             </div>
                           </TableCell>
-                          <TableCell className="font-mono text-[10px] text-muted-foreground">{item.contractId}</TableCell>
+                          <TableCell className="font-mono text-[10px] text-muted-foreground font-bold">{item.contractId}</TableCell>
                           <TableCell className="text-center">
-                            <Badge variant={item.status === 'in_progress' ? 'default' : 'outline'} className="uppercase text-[9px] font-black">
+                            <Badge variant={item.status === 'in_progress' ? 'default' : 'outline'} className="uppercase text-[9px] font-black tracking-tighter">
                               {item.status.replace('_', ' ')}
                             </Badge>
                           </TableCell>
@@ -535,7 +592,7 @@ export default function ScadenzarioPage() {
                             <Button 
                               variant="ghost" 
                               size="icon" 
-                              className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                              className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity hover:bg-destructive/10"
                               onClick={() => {
                                 setItemToDelete({ id: item.id, groupId: item.groupId, endDate: item.deadline });
                                 setDeleteModalOpen(true);
@@ -566,7 +623,7 @@ export default function ScadenzarioPage() {
           <TabsContent value="pagamenti">
             <Card className="border-none shadow-sm overflow-hidden bg-white">
               <CardHeader className="bg-slate-50/50 border-b">
-                <CardTitle className="text-lg flex items-center gap-2">
+                <CardTitle className="text-lg flex items-center gap-2 font-black">
                   <Wallet className="h-5 w-5 text-green-600" /> Prossime Rate in Incasso
                 </CardTitle>
                 <CardDescription>Pianificazione dei pagamenti rateali attivi e monitoraggio dei ritardi.</CardDescription>
@@ -575,22 +632,22 @@ export default function ScadenzarioPage() {
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-slate-50/50">
-                      <TableHead className="font-bold">Data Scadenza</TableHead>
-                      <TableHead className="font-bold">Cliente</TableHead>
-                      <TableHead className="font-bold text-right">Importo Rata</TableHead>
-                      <TableHead className="font-bold">Protocollo Rif.</TableHead>
-                      <TableHead className="text-right font-bold">Stato</TableHead>
+                      <TableHead className="font-bold h-12">Data Scadenza</TableHead>
+                      <TableHead className="font-bold h-12">Cliente</TableHead>
+                      <TableHead className="font-bold h-12 text-right">Importo Rata</TableHead>
+                      <TableHead className="font-bold h-12">Protocollo Rif.</TableHead>
+                      <TableHead className="text-right font-bold h-12">Stato</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {paymentDeadlines.map((p, idx) => (
                       <TableRow key={idx} className="hover:bg-slate-50/30">
-                        <TableCell className={`font-bold ${p.status === 'overdue' ? 'text-destructive' : ''}`}>
+                        <TableCell className={`font-black ${p.status === 'overdue' ? 'text-destructive' : 'text-slate-700'}`}>
                           {format(parseISO(p.date), 'dd/MM/yyyy')}
                         </TableCell>
-                        <TableCell className="text-sm font-medium">{p.client}</TableCell>
-                        <TableCell className="text-right font-black text-primary">€{p.amount.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</TableCell>
-                        <TableCell className="font-mono text-[10px] text-muted-foreground">{p.contractId}</TableCell>
+                        <TableCell className="text-sm font-bold">{p.client}</TableCell>
+                        <TableCell className="text-right font-black text-primary text-base">€{p.amount.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</TableCell>
+                        <TableCell className="font-mono text-[10px] text-muted-foreground font-bold">{p.contractId}</TableCell>
                         <TableCell className="text-right">
                           <Badge variant={p.status === 'overdue' ? 'destructive' : 'secondary'} className="uppercase text-[9px] font-black">
                             {p.status === 'overdue' ? 'Scaduta' : 'In Arrivo'}
@@ -614,7 +671,7 @@ export default function ScadenzarioPage() {
           <TabsContent value="contratti">
             <Card className="border-none shadow-sm overflow-hidden bg-white">
               <CardHeader className="bg-orange-50/30 border-b">
-                <CardTitle className="text-lg flex items-center gap-2">
+                <CardTitle className="text-lg flex items-center gap-2 font-black">
                   <FileWarning className="h-5 w-5 text-orange-600" /> Fine Validità Contrattuale
                 </CardTitle>
                 <CardDescription>Monitoraggio dei contratti prossimi alla scadenza per la pianificazione dei rinnovi.</CardDescription>
@@ -623,23 +680,23 @@ export default function ScadenzarioPage() {
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-slate-50/50">
-                      <TableHead className="font-bold">Fine Rapporto</TableHead>
-                      <TableHead className="font-bold">Cliente</TableHead>
-                      <TableHead className="font-bold">Protocollo</TableHead>
-                      <TableHead className="text-right font-bold">Urgenza</TableHead>
+                      <TableHead className="font-bold h-12">Fine Rapporto</TableHead>
+                      <TableHead className="font-bold h-12">Cliente</TableHead>
+                      <TableHead className="font-bold h-12">Protocollo</TableHead>
+                      <TableHead className="text-right font-bold h-12">Urgenza</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {contractExpirations.map((exp) => (
                       <TableRow key={exp.id} className="hover:bg-slate-50/30">
-                        <TableCell className="font-bold text-orange-600">{format(parseISO(exp.endDate), 'dd/MM/yyyy')}</TableCell>
-                        <TableCell className="text-sm font-medium">{exp.client}</TableCell>
-                        <TableCell className="font-mono text-[11px] text-muted-foreground">{exp.id}</TableCell>
+                        <TableCell className="font-black text-orange-600">{format(parseISO(exp.endDate), 'dd/MM/yyyy')}</TableCell>
+                        <TableCell className="text-sm font-bold">{exp.client}</TableCell>
+                        <TableCell className="font-mono text-[11px] text-muted-foreground font-black">{exp.id}</TableCell>
                         <TableCell className="text-right">
                           {exp.isUrgent ? (
                             <Badge className="bg-orange-600 text-white animate-pulse font-black text-[9px]">RINNOVO URGENTE</Badge>
                           ) : (
-                            <Badge variant="outline" className="font-black text-[9px]">STANDARD</Badge>
+                            <Badge variant="outline" className="font-black text-[9px] border-orange-200 text-orange-700 bg-orange-50">STANDARD</Badge>
                           )}
                         </TableCell>
                       </TableRow>
@@ -662,15 +719,15 @@ export default function ScadenzarioPage() {
         <AlertDialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
           <AlertDialogContent className="sm:max-w-[500px]">
             <AlertDialogHeader>
-              <AlertDialogTitle className="flex items-center gap-2 text-destructive">
+              <AlertDialogTitle className="flex items-center gap-2 text-destructive font-black">
                 <AlertTriangle className="h-5 w-5" /> Gestione Eliminazione Scadenze
               </AlertDialogTitle>
               <AlertDialogDescription asChild>
                 <div className="space-y-4 pt-2 text-slate-700 text-sm">
                   <p>Hai selezionato una scadenza programmata. Scegli come desideri procedere con l'eliminazione:</p>
                   {itemToDelete?.groupId && (
-                    <div className="bg-amber-50 p-3 rounded-lg border border-amber-200 text-[11px] text-amber-800 leading-relaxed">
-                      <strong>Informazione:</strong> Questo movimento fa parte di una serie di ripetizioni generate automaticamente.
+                    <div className="bg-amber-50 p-4 rounded-xl border border-amber-200 text-[11px] text-amber-800 leading-relaxed shadow-sm">
+                      <strong>Nota Informativa:</strong> Questo movimento fa parte di una serie di ripetizioni generate automaticamente. L'eliminazione a catena pulirà lo scadenzario futuro per questo servizio.
                     </div>
                   )}
                 </div>
@@ -680,27 +737,27 @@ export default function ScadenzarioPage() {
             <div className="grid grid-cols-1 gap-3 mt-4">
               <Button 
                 variant="outline" 
-                className="justify-start h-auto py-3 px-4 flex flex-col items-start gap-1"
+                className="justify-start h-auto py-4 px-5 flex flex-col items-start gap-1 rounded-xl hover:bg-slate-50 transition-all"
                 onClick={handleDeleteSingle}
               >
-                <span className="font-bold">Elimina Solo Questo Movimento</span>
-                <span className="text-[10px] text-muted-foreground">Rimuove esclusivamente la data selezionata.</span>
+                <span className="font-black text-sm">Elimina Solo Questo Movimento</span>
+                <span className="text-[10px] text-muted-foreground">Rimuove esclusivamente la data selezionata dello scadenzario.</span>
               </Button>
 
               {itemToDelete?.groupId && (
                 <Button 
                   variant="destructive" 
-                  className="justify-start h-auto py-3 px-4 flex flex-col items-start gap-1"
+                  className="justify-start h-auto py-4 px-5 flex flex-col items-start gap-1 rounded-xl shadow-md transition-all"
                   onClick={handleDeleteFuture}
                 >
-                  <span className="font-bold">Elimina Questo e Tutti i Futuri</span>
+                  <span className="font-black text-sm">Elimina Questo e Tutti i Futuri</span>
                   <span className="text-[10px] text-white/80">Rimuove l'intera catena di scadenze a partire da questa data.</span>
                 </Button>
               )}
             </div>
 
             <AlertDialogFooter className="mt-6 border-t pt-4">
-              <AlertDialogCancel onClick={() => setDeleteModalOpen(false)}>Annulla Operazione</AlertDialogCancel>
+              <AlertDialogCancel onClick={() => setDeleteModalOpen(false)} className="font-bold">Annulla Operazione</AlertDialogCancel>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
