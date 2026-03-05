@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -22,10 +21,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { suggestContractClauses } from "@/ai/flows/ai-contract-clause-suggester";
 import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { Service } from "@/lib/types";
 
 export default function ContractsPage() {
   const [isSuggesting, setIsSuggesting] = useState(false);
@@ -41,7 +38,7 @@ export default function ContractsPage() {
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [isAddingNewClient, setIsAddingNewClient] = useState(false);
   const [newClientName, setNewClientName] = useState("");
-  const [jobType, setJobType] = useState<string>("");
+  const [selectedJobTypes, setSelectedJobTypes] = useState<string[]>([]);
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
 
   useEffect(() => {
@@ -85,7 +82,7 @@ export default function ContractsPage() {
     setSelectedClientId(null);
     setIsAddingNewClient(false);
     setNewClientName("");
-    setJobType("");
+    setSelectedJobTypes([]);
     setSelectedServiceIds([]);
   };
 
@@ -103,6 +100,26 @@ export default function ContractsPage() {
       prev.includes(id) ? prev.filter(sId => sId !== id) : [...prev, id]
     );
   };
+
+  const toggleJobType = (type: string) => {
+    setSelectedJobTypes(prev => {
+      if (prev.includes(type)) {
+        return prev.filter(t => t !== type);
+      } else {
+        // Logica di esclusione: Nuovo e Rinnovo non possono stare insieme
+        let newTypes = [...prev, type];
+        if (type === 'nuovo') {
+          newTypes = newTypes.filter(t => t !== 'rinnovo');
+        } else if (type === 'rinnovo') {
+          newTypes = newTypes.filter(t => t !== 'nuovo');
+        }
+        return newTypes;
+      }
+    });
+  };
+
+  const hasContractType = selectedJobTypes.includes('nuovo') || selectedJobTypes.includes('rinnovo');
+  const maxSteps = hasContractType ? 3 : 2;
 
   return (
     <DashboardLayout>
@@ -169,7 +186,7 @@ export default function ContractsPage() {
               </DialogTrigger>
               <DialogContent className="sm:max-w-[550px]">
                 <DialogHeader>
-                  <DialogTitle>Nuova Lavorazione - Passo {step} di {jobType === 'visita' || !jobType ? 2 : 3}</DialogTitle>
+                  <DialogTitle>Nuova Lavorazione - Passo {step} di {maxSteps}</DialogTitle>
                 </DialogHeader>
                 
                 {step === 1 && (
@@ -236,30 +253,45 @@ export default function ContractsPage() {
 
                 {step === 2 && (
                   <div className="space-y-6 py-4">
-                    <div className="space-y-2">
-                      <Label className="text-base">Tipologia di Lavorazione</Label>
-                      <Select value={jobType} onValueChange={setJobType}>
-                        <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Scegli il tipo di attività" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="nuovo">Nuovo Contratto</SelectItem>
-                          <SelectItem value="rinnovo">Rinnovo Contratto</SelectItem>
-                          <SelectItem value="visita">Visita Ispettiva</SelectItem>
-                        </SelectContent>
-                      </Select>
+                    <div className="space-y-4">
+                      <Label className="text-base">Tipologie di Lavorazione (anche multiple)</Label>
+                      <div className="grid gap-3 p-4 border rounded-lg bg-muted/20">
+                        <div className="flex items-center space-x-3">
+                          <Checkbox 
+                            id="type-nuovo" 
+                            checked={selectedJobTypes.includes('nuovo')}
+                            onCheckedChange={() => toggleJobType('nuovo')}
+                          />
+                          <Label htmlFor="type-nuovo" className="cursor-pointer font-medium">Nuovo Contratto</Label>
+                        </div>
+                        <div className="flex items-center space-x-3">
+                          <Checkbox 
+                            id="type-rinnovo" 
+                            checked={selectedJobTypes.includes('rinnovo')}
+                            onCheckedChange={() => toggleJobType('rinnovo')}
+                          />
+                          <Label htmlFor="type-rinnovo" className="cursor-pointer font-medium">Rinnovo Contratto</Label>
+                        </div>
+                        <div className="flex items-center space-x-3 border-t pt-3">
+                          <Checkbox 
+                            id="type-visita" 
+                            checked={selectedJobTypes.includes('visita')}
+                            onCheckedChange={() => toggleJobType('visita')}
+                          />
+                          <Label htmlFor="type-visita" className="cursor-pointer font-medium">Visita Ispettiva</Label>
+                        </div>
+                      </div>
                     </div>
 
-                    <div className="p-4 bg-muted/50 rounded-lg border border-dashed text-sm text-muted-foreground">
-                      {jobType === 'nuovo' && "Verrà creato un nuovo contratto da configurare con i servizi a catalogo."}
-                      {jobType === 'rinnovo' && "Verrà generato un rinnovo basato sui servizi selezionati."}
-                      {jobType === 'visita' && "Verrà creata una singola attività di ispezione senza contratto a lungo termine."}
-                      {!jobType && "Seleziona una tipologia per visualizzare i dettagli."}
+                    <div className="p-4 bg-primary/5 rounded-lg border border-dashed text-xs text-muted-foreground space-y-1">
+                      <p className="font-semibold text-primary/80">Nota:</p>
+                      <p>• "Nuovo Contratto" e "Rinnovo Contratto" sono alternativi tra loro.</p>
+                      <p>• La "Visita Ispettiva" può essere aggiunta a qualsiasi altra selezione.</p>
                     </div>
                   </div>
                 )}
 
-                {step === 3 && (jobType === 'nuovo' || jobType === 'rinnovo') && (
+                {step === 3 && hasContractType && (
                   <div className="space-y-4 py-4">
                     <Label className="text-base">Configura Servizi a Catalogo</Label>
                     <ScrollArea className="h-[250px] border rounded-md p-4">
@@ -300,16 +332,16 @@ export default function ContractsPage() {
                     </Button>
                   )}
                   <div className="flex gap-2 ml-auto">
-                    {step < (jobType === 'visita' || !jobType ? 2 : 3) ? (
+                    {step < maxSteps ? (
                       <Button 
-                        disabled={(step === 1 && !selectedClientId && !newClientName) || (step === 2 && !jobType)}
+                        disabled={(step === 1 && !selectedClientId && !newClientName) || (step === 2 && selectedJobTypes.length === 0)}
                         onClick={() => setStep(step + 1)}
                       >
                         Avanti <ChevronRight className="ml-2 h-4 w-4" />
                       </Button>
                     ) : (
                       <Button 
-                        disabled={jobType !== 'visita' && selectedServiceIds.length === 0}
+                        disabled={hasContractType && selectedServiceIds.length === 0}
                         onClick={handleCreateJob}
                       >
                         Concludi e Salva
