@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -436,13 +437,9 @@ export default function ContrattiPage() {
     setInstallments(newList);
   };
 
-  const removeInstallment = (index: number) => {
-    setInstallments(installments.filter((_, i) => i !== index));
-  };
-
   const handleShareWhatsApp = () => {
     if (!selectedClient || !selectedJob) return;
-    const text = `Gentile ${selectedClient.name}, le inviamo in allegato il contratto ${selectedJob.id} per i servizi richiesti. Restiamo a disposizione per ogni chiarimento.`;
+    const text = `Gentile Vincenzo, le inviamo in allegato il contratto ${selectedJob.id} per i servizi richiesti. Restiamo a disposizione per ogni chiarimento. Saluti Chemichal SpA`;
     const url = `https://wa.me/${selectedClient.phone.replace(/\s+/g, '')}?text=${encodeURIComponent(text)}`;
     window.open(url, '_blank');
   };
@@ -614,7 +611,7 @@ export default function ContrattiPage() {
                       <section className="space-y-4">
                         <Label className="text-base font-bold">Documentazione e Allegati</Label>
                         <div 
-                          className="border-2 border-dashed rounded-2xl p-10 bg-white flex flex-col items-center justify-center cursor-pointer hover:bg-muted/30 transition-colors border-muted-foreground/20"
+                          className="border-2 border-dashed rounded-2xl p-10 bg-white flex flex-col items-center justify-center cursor-center cursor-pointer hover:bg-muted/30 transition-colors border-muted-foreground/20"
                           onClick={() => fileInputRef.current?.click()}
                         >
                           <input type="file" multiple className="hidden" ref={fileInputRef} onChange={handleFileUpload} />
@@ -935,9 +932,12 @@ export default function ContrattiPage() {
                       <Card className="bg-white shadow-xl border rounded-none p-12 min-h-[1100px] flex flex-col text-slate-800">
                         <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-8">
                           <div className="space-y-1">
-                            <h2 className="text-2xl font-black text-primary">CHEMICAL SPA</h2>
-                            <p className="text-xs">Sede Legale: Via Roma 1, 20121 Milano (MI)</p>
-                            <p className="text-xs">P.IVA: 01234567890 | Tel: +39 02 1234567</p>
+                            <h2 className="text-2xl font-black text-primary uppercase">Chemichal S.p.A.</h2>
+                            <p className="text-[10px] leading-relaxed">
+                              Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
+                              Numero Verde 800980404 - chemichal.net - info@chemichal.net<br />
+                              P.IVA 01787260767
+                            </p>
                           </div>
                           <div className="text-right">
                             <h1 className="text-3xl font-black tracking-tighter uppercase">Contratto</h1>
@@ -1001,8 +1001,7 @@ export default function ContrattiPage() {
 
                         <div className="mt-12 grid grid-cols-2 gap-12 pt-12 border-t">
                           <div className="space-y-2">
-                            <p className="text-[8px] uppercase font-bold text-muted-foreground">Firma Chemical SpA</p>
-                            <div className="h-12 border-b border-dashed"></div>
+                            {/* Empty space for branding or logo if needed */}
                           </div>
                           <div className="space-y-2">
                             <p className="text-[8px] uppercase font-bold text-muted-foreground">Firma Committente</p>
@@ -1185,14 +1184,17 @@ export default function ContrattiPage() {
         </Dialog>
       </div>
 
-      {/* STAMPA A4 NASCOSTA (Solo per stampa browser) */}
+      {/* STAMPA A4 OTTIMIZZATA */}
       <div className="hidden print:block bg-white text-black p-0 m-0">
         <div className="p-12 min-h-screen flex flex-col">
-          <div className="flex justify-between items-start border-b-4 border-blue-800 pb-8 mb-12">
+          <div className="flex justify-between items-start border-b-4 border-slate-900 pb-8 mb-12">
             <div className="space-y-2">
-              <h2 className="text-4xl font-black text-blue-900">CHEMICAL SPA</h2>
-              <p className="text-sm">Sede Legale: Via Roma 1, 20121 Milano (MI)</p>
-              <p className="text-sm">P.IVA: 01234567890 | Tel: +39 02 1234567</p>
+              <h2 className="text-4xl font-black text-slate-900 uppercase">Chemichal S.p.A.</h2>
+              <div className="text-sm leading-relaxed">
+                Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
+                Numero Verde 800980404 - chemichal.net - info@chemichal.net<br />
+                P.IVA 01787260767
+              </div>
             </div>
             <div className="text-right">
               <h1 className="text-5xl font-black tracking-tighter uppercase mb-2">Contratto</h1>
@@ -1203,7 +1205,7 @@ export default function ContrattiPage() {
 
           <div className="grid grid-cols-2 gap-16 mb-16">
             <div className="space-y-4">
-              <h3 className="text-sm font-black uppercase tracking-widest text-blue-800 border-b-2">Dati Committente</h3>
+              <h3 className="text-sm font-black uppercase tracking-widest text-slate-800 border-b-2">Dati Committente</h3>
               <div className="space-y-2">
                 <p className="text-xl font-black">{selectedClient?.name}</p>
                 <p className="text-sm">{selectedClient?.address}</p>
@@ -1212,7 +1214,7 @@ export default function ContrattiPage() {
               </div>
             </div>
             <div className="space-y-4">
-              <h3 className="text-sm font-black uppercase tracking-widest text-blue-800 border-b-2">Specifiche Contrattuali</h3>
+              <h3 className="text-sm font-black uppercase tracking-widest text-slate-800 border-b-2">Specifiche Contrattuali</h3>
               <div className="space-y-2">
                 <p className="text-sm font-bold">Tipologia: {selectedJob?.type}</p>
                 <p className="text-sm">Decorrenza: dal {selectedJob?.startDate} al {selectedJob?.endDate}</p>
@@ -1222,7 +1224,7 @@ export default function ContrattiPage() {
           </div>
 
           <div className="flex-1">
-            <h3 className="text-sm font-black uppercase tracking-widest text-blue-800 mb-6">Dettaglio Prestazioni Professionali</h3>
+            <h3 className="text-sm font-black uppercase tracking-widest text-slate-800 mb-6">Dettaglio Prestazioni Professionali</h3>
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b-4 border-slate-900">
@@ -1242,23 +1244,25 @@ export default function ContrattiPage() {
           <div className="mt-16 bg-slate-100 p-8 rounded-2xl">
             <div className="flex justify-between items-center mb-4">
               <span className="text-lg font-black uppercase">Importo Netto a Pagare</span>
-              <span className="text-4xl font-black text-blue-900">€{selectedJob?.value.toLocaleString()}</span>
+              <span className="text-4xl font-black text-slate-900">€{selectedJob?.value.toLocaleString()}</span>
             </div>
             <Separator className="bg-slate-300" />
             <div className="grid grid-cols-2 gap-8 mt-6">
-              <p className="text-xs italic text-slate-600">Note: Contratto soggetto alle clausole generali di Chemical SpA.</p>
+              <p className="text-xs italic text-slate-600">Note: Contratto soggetto alle clausole generali di Chemichal S.p.A.</p>
               <p className="text-xs text-right font-bold">Acconto versato: €{totalPaid.toLocaleString()}</p>
             </div>
           </div>
 
           <div className="mt-24 grid grid-cols-2 gap-24">
             <div className="text-center">
-              <p className="text-[10px] font-black uppercase mb-12">CHEMICAL SPA (Timbro e Firma)</p>
-              <div className="border-b-2 border-black w-48 mx-auto"></div>
+              {/* Employer signature area removed as requested */}
             </div>
             <div className="text-center">
               <p className="text-[10px] font-black uppercase mb-12">IL COMMITTENTE (Firma leggibile)</p>
               <div className="border-b-2 border-black w-48 mx-auto"></div>
+              {selectedJob?.initialPayment && selectedJob.initialPayment > 0 && (
+                <p className="text-[8px] mt-2 italic">Firmato digitalmente</p>
+              )}
             </div>
           </div>
         </div>
