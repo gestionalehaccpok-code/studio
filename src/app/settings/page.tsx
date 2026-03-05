@@ -42,6 +42,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
@@ -105,6 +106,7 @@ export default function SettingsPage() {
   // New Service State
   const [newService, setNewService] = useState<Partial<Service>>({
     name: "",
+    description: "",
     price: 0,
     taxRate: 22,
     duration: "",
@@ -136,6 +138,7 @@ export default function SettingsPage() {
     const service: Service = {
       id: Math.random().toString(36).substr(2, 9),
       name: newService.name || "",
+      description: newService.description || "",
       price: Number(newService.price) || 0,
       taxRate: Number(newService.taxRate) || 22,
       duration: newService.duration || "",
@@ -146,7 +149,7 @@ export default function SettingsPage() {
 
     addService(service);
     setIsAddOpen(false);
-    setNewService({ name: "", price: 0, taxRate: 22, duration: "", type: "visita ispettiva", category: "", subcategory: "" });
+    setNewService({ name: "", description: "", price: 0, taxRate: 22, duration: "", type: "visita ispettiva", category: "", subcategory: "" });
     toast({ title: "Servizio Creato", description: "Il nuovo servizio è stato aggiunto al catalogo." });
   };
 
@@ -237,7 +240,7 @@ export default function SettingsPage() {
     const newAnalysis: PredefinedAnalysis = { id: Date.now().toString(), name: tempAnalysis.trim() };
     setInspectionSettings({
       ...inspectionSettings,
-      [type]: [...inspectionSettings[section.type], newAnalysis]
+      [type]: [...inspectionSettings[type], newAnalysis]
     });
     setTempAnalysis("");
     toast({ title: "Analisi Aggiunta", description: "La nuova tipologia di analisi è stata salvata." });
@@ -687,7 +690,7 @@ export default function SettingsPage() {
           )}
         </Tabs>
 
-        {/* Altri Dialogs esistenti (Service, Category) */}
+        {/* Modal Nuovo Servizio */}
         <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
           <DialogContent className="sm:max-w-[500px]">
             <DialogHeader><DialogTitle>Nuovo Servizio</DialogTitle></DialogHeader>
@@ -695,6 +698,16 @@ export default function SettingsPage() {
               <div className="grid gap-2">
                 <Label htmlFor="name">Nome Servizio</Label>
                 <Input id="name" placeholder="es. Visita Ispettiva Sicurezza" value={newService.name} onChange={(e) => setNewService({...newService, name: e.target.value})} />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="description">Descrizione Servizio</Label>
+                <Textarea 
+                  id="description" 
+                  placeholder="Descrizione dettagliata delle attività incluse..." 
+                  value={newService.description} 
+                  onChange={(e) => setNewService({...newService, description: e.target.value})} 
+                  className="min-h-[100px]"
+                />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="grid gap-2">
@@ -747,6 +760,7 @@ export default function SettingsPage() {
           </DialogContent>
         </Dialog>
 
+        {/* Modal Modifica Servizio */}
         <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
           <DialogContent className="sm:max-w-[500px]">
             <DialogHeader><DialogTitle>Modifica Servizio</DialogTitle></DialogHeader>
@@ -755,6 +769,15 @@ export default function SettingsPage() {
                 <div className="grid gap-2">
                   <Label htmlFor="edit-name">Nome Servizio</Label>
                   <Input id="edit-name" value={editingService.name} onChange={(e) => setEditingService({...editingService, name: e.target.value})} />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="edit-description">Descrizione Servizio</Label>
+                  <Textarea 
+                    id="edit-description" 
+                    value={editingService.description} 
+                    onChange={(e) => setEditingService({...editingService, description: e.target.value})} 
+                    className="min-h-[100px]"
+                  />
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="grid gap-2">

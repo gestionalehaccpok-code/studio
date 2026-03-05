@@ -138,6 +138,7 @@ export type ServiceType = 'visita ispettiva' | 'formazione' | 'servizio standard
 export interface Service {
   id: string;
   name: string;
+  description?: string;
   price: number;
   taxRate: number; // IVA
   duration: string;
@@ -164,6 +165,7 @@ export interface LabSample {
   id: string;
   contractId: string;
   clientName: string;
+  clientAddress: string;
   date: string;
   time: string;
   type: AnalysisType;
