@@ -12,7 +12,7 @@ import { useClients } from "@/lib/contexts/ClientsContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useMemo, useState, useEffect } from "react";
 import { format, isAfter, isBefore, addDays, parseISO } from "date-fns";
-import { CalendarDays, Wallet, Briefcase, FileWarning, Clock, User, Plus, Search, Check, Info } from "lucide-react";
+import { CalendarDays, Wallet, Briefcase, FileWarning, Clock, User, Plus, Search, Check, Info, FileText, MousePointer2, ArrowLeft } from "lucide-react";
 import { MOCK_USERS } from "@/lib/mock-data";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -20,7 +20,8 @@ import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Contract } from "@/lib/types";
+import { Contract, ContractLineItem } from "@/lib/types";
+import { Separator } from "@/components/ui/separator";
 
 export default function ScadenzarioPage() {
   const { jobs, addJob } = useJobs();
@@ -35,6 +36,10 @@ export default function ScadenzarioPage() {
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
   const [deadlineDate, setDeadlineDate] = useState(format(new Date(), 'yyyy-MM-dd'));
+  
+  // Import Flow State
+  const [creationMode, setCreationMode] = useState<'manual' | 'import' | null>(null);
+  const [selectedContractId, setSelectedContractId] = useState<string | null>(null);
 
   useEffect(() => {
     setIsMounted(true);
@@ -47,6 +52,15 @@ export default function ScadenzarioPage() {
     );
   }, [clients, clientSearch]);
 
+  const clientContracts = useMemo(() => {
+    if (!selectedClientId) return [];
+    return jobs.filter(j => j.clientId === selectedClientId && j.status === 'active');
+  }, [selectedClientId, jobs]);
+
+  const selectedContract = useMemo(() => {
+    return jobs.find(j => j.id === selectedContractId);
+  }, [selectedContractId, jobs]);
+
   const handleCreateDeadline = () => {
     if (!selectedClientId || !selectedServiceId || !deadlineDate) {
       toast({ title: "Attenzione", description: "Compila tutti i campi obbligatori.", variant: "destructive" });
@@ -54,23 +68,39 @@ export default function ScadenzarioPage() {
     }
 
     const client = clients.find(c => c.id === selectedClientId);
-    const service = catalogServices.find(s => s.id === selectedServiceId);
+    
+    // Find service name from catalog or contract
+    let serviceName = "";
+    let servicePrice = 0;
+    let serviceTax = 22;
+
+    if (creationMode === 'manual') {
+      const service = catalogServices.find(s => s.id === selectedServiceId);
+      serviceName = service?.name || "Servizio";
+      servicePrice = service?.price || 0;
+      serviceTax = service?.taxRate || 22;
+    } else {
+      const item = selectedContract?.items?.find(i => i.serviceId === selectedServiceId);
+      serviceName = item?.name || "Servizio";
+      servicePrice = item?.price || 0;
+      serviceTax = item?.taxRate || 22;
+    }
 
     const newJob: Contract = {
       id: `SCH-${Date.now()}`,
       clientId: selectedClientId,
-      title: `Scadenza: ${service?.name}`,
+      title: `Scadenza: ${serviceName}`,
       status: 'active',
       type: 'manutenzione/scadenza',
       startDate: format(new Date(), 'yyyy-MM-dd'),
       endDate: deadlineDate,
-      value: service?.price || 0,
+      value: servicePrice,
       items: [{
         serviceId: selectedServiceId,
-        name: service?.name || "Servizio",
+        name: serviceName,
         qty: 1,
-        price: service?.price || 0,
-        taxRate: service?.taxRate || 22,
+        price: servicePrice,
+        taxRate: serviceTax,
         status: 'pending'
       }],
       clauses: [],
@@ -89,6 +119,8 @@ export default function ScadenzarioPage() {
     setSelectedServiceId(null);
     setClientSearch("");
     setDeadlineDate(format(new Date(), 'yyyy-MM-dd'));
+    setCreationMode(null);
+    setSelectedContractId(null);
   };
 
   // 1. Scadenze Rate Pagamenti
@@ -182,70 +214,165 @@ export default function ScadenzarioPage() {
             <p className="text-muted-foreground">Monitoraggio integrato di servizi, contratti e flussi finanziari.</p>
           </div>
           <div className="flex items-center gap-2">
-            <Dialog open={isNewDeadlineOpen} onOpenChange={setIsNewDeadlineOpen}>
+            <Dialog open={isNewDeadlineOpen} onOpenChange={(open) => { setIsNewDeadlineOpen(open); if(!open) resetModal(); }}>
               <DialogTrigger asChild>
                 <Button className="gap-2 bg-primary font-bold shadow-lg">
                   <Plus className="h-4 w-4" /> Crea Scadenza
                 </Button>
               </DialogTrigger>
-              <DialogContent className="sm:max-w-[600px]">
-                <DialogHeader>
+              <DialogContent className="sm:max-w-[650px] max-h-[90vh] flex flex-col p-0 overflow-hidden">
+                <DialogHeader className="p-6 border-b">
                   <DialogTitle className="flex items-center gap-2">
                     <CalendarDays className="h-5 w-5 text-primary" /> Nuova Scadenza Programmata
                   </DialogTitle>
-                  <DialogDescription>Associa un cliente e un servizio per creare un promemoria operativo.</DialogDescription>
+                  <DialogDescription>Associa un cliente e definisci l'attività da monitorare.</DialogDescription>
                 </DialogHeader>
-                <div className="space-y-6 py-4">
-                  <div className="space-y-2">
-                    <Label className="font-bold">1. Seleziona Cliente</Label>
-                    <div className="relative">
-                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      <Input 
-                        placeholder="Cerca per ragione sociale..." 
-                        className="pl-9"
-                        value={clientSearch}
-                        onChange={(e) => setClientSearch(e.target.value)}
-                      />
-                    </div>
-                    <ScrollArea className="h-[150px] border rounded-md mt-2 p-2 bg-slate-50/50">
-                      <div className="space-y-1">
-                        {filteredClients.map(client => (
-                          <button 
-                            key={client.id} 
-                            onClick={() => setSelectedClientId(client.id)}
-                            className={`w-full flex items-center justify-between p-2 text-xs rounded transition-colors ${selectedClientId === client.id ? 'bg-primary text-white' : 'hover:bg-muted text-slate-700'}`}
-                          >
-                            <span className="font-medium">{client.name}</span>
-                            {selectedClientId === client.id && <Check className="h-3 w-3" />}
-                          </button>
-                        ))}
+                
+                <div className="flex-1 overflow-y-auto p-6 bg-slate-50/50">
+                  {!selectedClientId ? (
+                    <div className="space-y-4">
+                      <Label className="font-bold">1. Seleziona Cliente</Label>
+                      <div className="relative">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input 
+                          placeholder="Cerca per ragione sociale..." 
+                          className="pl-9 bg-white"
+                          value={clientSearch}
+                          onChange={(e) => setClientSearch(e.target.value)}
+                        />
                       </div>
-                    </ScrollArea>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label className="font-bold">2. Servizio</Label>
-                      <Select value={selectedServiceId || ""} onValueChange={setSelectedServiceId}>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Scegli servizio..." />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {catalogServices.map(s => (
-                            <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                      <ScrollArea className="h-[300px] border rounded-xl p-2 bg-white shadow-sm">
+                        <div className="space-y-1">
+                          {filteredClients.map(client => (
+                            <button 
+                              key={client.id} 
+                              onClick={() => setSelectedClientId(client.id)}
+                              className="w-full flex items-center justify-between p-3 text-sm rounded-lg hover:bg-primary/5 hover:text-primary transition-all text-left"
+                            >
+                              <div className="flex flex-col">
+                                <span className="font-bold">{client.name}</span>
+                                <span className="text-[10px] text-muted-foreground uppercase">{client.vatNumber}</span>
+                              </div>
+                              <Check className="h-4 w-4 opacity-0 group-hover:opacity-100" />
+                            </button>
                           ))}
-                        </SelectContent>
-                      </Select>
+                        </div>
+                      </ScrollArea>
                     </div>
-                    <div className="space-y-2">
-                      <Label className="font-bold">3. Data Scadenza</Label>
-                      <Input type="date" value={deadlineDate} onChange={(e) => setDeadlineDate(e.target.value)} />
+                  ) : !creationMode ? (
+                    <div className="space-y-6">
+                      <div className="flex items-center justify-between">
+                        <Label className="font-bold">2. Modalità di Inserimento</Label>
+                        <Button variant="ghost" size="sm" onClick={() => setSelectedClientId(null)} className="h-7 text-[10px] uppercase font-bold">
+                          <ArrowLeft className="h-3 w-3 mr-1" /> Cambia Cliente
+                        </Button>
+                      </div>
+                      <div className="bg-white p-4 rounded-xl border border-primary/10 shadow-sm mb-4">
+                        <p className="text-xs text-muted-foreground">Cliente Selezionato:</p>
+                        <p className="font-bold text-primary">{clients.find(c => c.id === selectedClientId)?.name}</p>
+                      </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <button 
+                          onClick={() => setCreationMode('manual')}
+                          className="p-6 border-2 border-dashed rounded-2xl flex flex-col items-center gap-3 hover:border-primary hover:bg-primary/5 transition-all group"
+                        >
+                          <div className="p-3 bg-slate-100 rounded-full group-hover:bg-primary/20 group-hover:text-primary">
+                            <MousePointer2 className="h-6 w-6" />
+                          </div>
+                          <span className="font-bold">Inserimento Manuale</span>
+                          <span className="text-[10px] text-muted-foreground text-center">Scegli un servizio dal catalogo generale</span>
+                        </button>
+                        <button 
+                          onClick={() => setCreationMode('import')}
+                          className="p-6 border-2 border-dashed rounded-2xl flex flex-col items-center gap-3 hover:border-primary hover:bg-primary/5 transition-all group"
+                        >
+                          <div className="p-3 bg-slate-100 rounded-full group-hover:bg-primary/20 group-hover:text-primary">
+                            <FileText className="h-6 w-6" />
+                          </div>
+                          <span className="font-bold">Importa da Contratti</span>
+                          <span className="text-[10px] text-muted-foreground text-center">Recupera servizi da contratti acquisiti</span>
+                        </button>
+                      </div>
                     </div>
-                  </div>
+                  ) : (
+                    <div className="space-y-6">
+                      <div className="flex items-center justify-between">
+                        <Label className="font-bold">3. Dettagli Scadenza</Label>
+                        <Button variant="ghost" size="sm" onClick={() => { setCreationMode(null); setSelectedContractId(null); setSelectedServiceId(null); }} className="h-7 text-[10px] uppercase font-bold">
+                          <ArrowLeft className="h-3 w-3 mr-1" /> Torna alla scelta
+                        </Button>
+                      </div>
+
+                      {creationMode === 'import' ? (
+                        <div className="space-y-4 animate-in fade-in slide-in-from-top-2">
+                          <div className="space-y-2">
+                            <Label className="text-xs uppercase font-bold text-muted-foreground">Seleziona Contratto Attivo</Label>
+                            <Select value={selectedContractId || ""} onValueChange={setSelectedContractId}>
+                              <SelectTrigger className="bg-white">
+                                <SelectValue placeholder="Scegli un protocollo..." />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {clientContracts.map(c => (
+                                  <SelectItem key={c.id} value={c.id}>{c.id} - {c.type}</SelectItem>
+                                ))}
+                                {clientContracts.length === 0 && <p className="p-2 text-xs text-muted-foreground">Nessun contratto trovato per questo cliente.</p>}
+                              </SelectContent>
+                            </Select>
+                          </div>
+
+                          {selectedContractId && (
+                            <div className="space-y-2 animate-in fade-in">
+                              <Label className="text-xs uppercase font-bold text-muted-foreground">Seleziona Servizio da Importare</Label>
+                              <Select value={selectedServiceId || ""} onValueChange={(val) => {
+                                setSelectedServiceId(val);
+                                // Auto-set date to contract end date
+                                if (selectedContract) setDeadlineDate(selectedContract.endDate);
+                              }}>
+                                <SelectTrigger className="bg-white">
+                                  <SelectValue placeholder="Scegli servizio..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {selectedContract?.items?.map(item => (
+                                    <SelectItem key={item.serviceId} value={item.serviceId}>{item.name}</SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="space-y-4 animate-in fade-in slide-in-from-top-2">
+                          <div className="space-y-2">
+                            <Label className="text-xs uppercase font-bold text-muted-foreground">Servizio (Catalogo)</Label>
+                            <Select value={selectedServiceId || ""} onValueChange={setSelectedServiceId}>
+                              <SelectTrigger className="bg-white">
+                                <SelectValue placeholder="Scegli servizio..." />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {catalogServices.map(s => (
+                                  <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="space-y-2">
+                        <Label className="text-xs uppercase font-bold text-muted-foreground">Data Scadenza Programmata</Label>
+                        <Input type="date" value={deadlineDate} onChange={(e) => setDeadlineDate(e.target.value)} className="bg-white" />
+                      </div>
+                    </div>
+                  )}
                 </div>
-                <DialogFooter className="bg-slate-50 -mx-6 -mb-6 p-6">
+
+                <DialogFooter className="p-6 border-t bg-white">
                   <Button variant="ghost" onClick={() => setIsNewDeadlineOpen(false)}>Annulla</Button>
-                  <Button className="px-8 font-bold" onClick={handleCreateDeadline} disabled={!selectedClientId || !selectedServiceId}>
+                  <Button 
+                    className="px-10 font-bold" 
+                    onClick={handleCreateDeadline} 
+                    disabled={!selectedClientId || !selectedServiceId || !deadlineDate}
+                  >
                     Crea Scadenza
                   </Button>
                 </DialogFooter>
