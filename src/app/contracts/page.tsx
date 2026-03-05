@@ -28,7 +28,8 @@ import {
   Wallet,
   CreditCard,
   Banknote,
-  Receipt
+  Receipt,
+  User
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { MOCK_CONTRACTS, MOCK_CLIENTS, MOCK_SERVICES } from "@/lib/mock-data";
@@ -55,6 +56,7 @@ import { Switch } from "@/components/ui/switch";
 type Tampone = { id: string; time: string; description: string };
 type PrelievoAcqua = { id: string; time: string; temperature: string; description: string };
 type PrelievoAlimenti = { id: string; time: string; description: string };
+type Corsista = { id: string; nome: string; cognome: string; codiceFiscale: string };
 
 export default function ContractsPage() {
   const [isSuggesting, setIsSuggesting] = useState(false);
@@ -76,6 +78,7 @@ export default function ContractsPage() {
   const [serviceSearch, setServiceSearch] = useState("");
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const [serviceConfigs, setServiceConfigs] = useState<Record<string, { qty: number, price: number, taxRate: number }>>({});
+  const [serviceCorsisti, setServiceCorsisti] = useState<Record<string, Corsista[]>>({});
 
   // Step 4 (Inspection Details) State
   const [tamponi, setTamponi] = useState<Tampone[]>([]);
@@ -159,6 +162,7 @@ export default function ContractsPage() {
     setSelectedJobTypes([]);
     setSelectedServiceIds([]);
     setServiceConfigs({});
+    setServiceCorsisti({});
     setServiceSearch("");
     setTamponi([]);
     setPrelieviAcqua([]);
@@ -189,6 +193,9 @@ export default function ContractsPage() {
       const newConfigs = { ...serviceConfigs };
       delete newConfigs[id];
       setServiceConfigs(newConfigs);
+      const newCorsisti = { ...serviceCorsisti };
+      delete newCorsisti[id];
+      setServiceCorsisti(newCorsisti);
     } else {
       const service = MOCK_SERVICES.find(s => s.id === id);
       setSelectedServiceIds(prev => [...prev, id]);
@@ -196,6 +203,12 @@ export default function ContractsPage() {
         ...prev,
         [id]: { qty: 1, price: service?.price || 0, taxRate: service?.taxRate || 22 }
       }));
+      if (service?.type === 'formazione') {
+        setServiceCorsisti(prev => ({
+          ...prev,
+          [id]: [{ id: Date.now().toString(), nome: "", cognome: "", codiceFiscale: "" }]
+        }));
+      }
     }
   };
 
@@ -203,6 +216,30 @@ export default function ContractsPage() {
     setServiceConfigs(prev => ({
       ...prev,
       [id]: { ...prev[id], [field]: value }
+    }));
+  };
+
+  const addCorsista = (serviceId: string) => {
+    setServiceCorsisti(prev => ({
+      ...prev,
+      [serviceId]: [
+        ...(prev[serviceId] || []),
+        { id: Date.now().toString(), nome: "", cognome: "", codiceFiscale: "" }
+      ]
+    }));
+  };
+
+  const removeCorsista = (serviceId: string, corsistaId: string) => {
+    setServiceCorsisti(prev => ({
+      ...prev,
+      [serviceId]: (prev[serviceId] || []).filter(c => c.id !== corsistaId)
+    }));
+  };
+
+  const updateCorsista = (serviceId: string, corsistaId: string, field: keyof Corsista, value: string) => {
+    setServiceCorsisti(prev => ({
+      ...prev,
+      [serviceId]: (prev[serviceId] || []).map(c => c.id === corsistaId ? { ...c, [field]: value } : c)
     }));
   };
 
@@ -452,11 +489,12 @@ export default function ContractsPage() {
                         </div>
                       </div>
                       
-                      <ScrollArea className="h-[350px] border rounded-md p-4">
+                      <ScrollArea className="h-[450px] border rounded-md p-4">
                         <div className="space-y-6">
                           {filteredServices.map(service => {
                             const isSelected = selectedServiceIds.includes(service.id);
                             const config = serviceConfigs[service.id];
+                            const corsisti = serviceCorsisti[service.id] || [];
                             
                             return (
                               <div key={service.id} className={`flex flex-col gap-3 p-3 rounded-lg border transition-colors ${isSelected ? 'bg-primary/5 border-primary/30' : 'hover:bg-accent/50'}`}>
@@ -467,12 +505,17 @@ export default function ContractsPage() {
                                     onCheckedChange={() => toggleService(service.id)}
                                   />
                                   <div className="flex-1 grid gap-1">
-                                    <label
-                                      htmlFor={service.id}
-                                      className="text-sm font-bold leading-none cursor-pointer"
-                                    >
-                                      {service.name}
-                                    </label>
+                                    <div className="flex items-center gap-2">
+                                      <label
+                                        htmlFor={service.id}
+                                        className="text-sm font-bold leading-none cursor-pointer"
+                                      >
+                                        {service.name}
+                                      </label>
+                                      {service.type === 'formazione' && (
+                                        <Badge variant="outline" className="text-[10px] h-4 bg-blue-50 text-blue-700 border-blue-200">FORMAZIONE</Badge>
+                                      )}
+                                    </div>
                                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
                                       <Calendar className="h-3 w-3" />
                                       Scadenza stimata: <span className="font-medium text-foreground">{getEstimatedExpiry(service.duration)}</span>
@@ -481,26 +524,87 @@ export default function ContractsPage() {
                                 </div>
 
                                 {isSelected && (
-                                  <div className="grid grid-cols-2 gap-4 pl-7 animate-in fade-in slide-in-from-top-1">
-                                    <div className="space-y-1.5">
-                                      <Label className="text-[10px] uppercase text-muted-foreground">Quantità</Label>
-                                      <Input 
-                                        type="number" 
-                                        min="1"
-                                        value={config?.qty}
-                                        onChange={(e) => updateServiceConfig(service.id, 'qty', parseInt(e.target.value) || 1)}
-                                        className="h-8 text-xs"
-                                      />
+                                  <div className="space-y-4 pl-7 animate-in fade-in slide-in-from-top-1">
+                                    <div className="grid grid-cols-2 gap-4">
+                                      <div className="space-y-1.5">
+                                        <Label className="text-[10px] uppercase text-muted-foreground">Quantità</Label>
+                                        <Input 
+                                          type="number" 
+                                          min="1"
+                                          value={config?.qty}
+                                          onChange={(e) => updateServiceConfig(service.id, 'qty', parseInt(e.target.value) || 1)}
+                                          className="h-8 text-xs"
+                                        />
+                                      </div>
+                                      <div className="space-y-1.5">
+                                        <Label className="text-[10px] uppercase text-muted-foreground">Prezzo Unit. (€)</Label>
+                                        <Input 
+                                          type="number" 
+                                          value={config?.price}
+                                          onChange={(e) => updateServiceConfig(service.id, 'price', parseFloat(e.target.value) || 0)}
+                                          className="h-8 text-xs"
+                                        />
+                                      </div>
                                     </div>
-                                    <div className="space-y-1.5">
-                                      <Label className="text-[10px] uppercase text-muted-foreground">Prezzo Unit. (€)</Label>
-                                      <Input 
-                                        type="number" 
-                                        value={config?.price}
-                                        onChange={(e) => updateServiceConfig(service.id, 'price', parseFloat(e.target.value) || 0)}
-                                        className="h-8 text-xs"
-                                      />
-                                    </div>
+
+                                    {service.type === 'formazione' && (
+                                      <div className="space-y-3 bg-white p-3 rounded border border-dashed border-blue-200">
+                                        <div className="flex items-center justify-between border-b border-blue-100 pb-2">
+                                          <div className="flex items-center gap-1.5 text-xs font-bold text-blue-800 uppercase tracking-tight">
+                                            <User className="h-3.5 w-3.5" /> Dati Corsisti
+                                          </div>
+                                          <Button 
+                                            variant="ghost" 
+                                            size="sm" 
+                                            onClick={() => addCorsista(service.id)}
+                                            className="h-6 text-[10px] gap-1 hover:bg-blue-50"
+                                          >
+                                            <Plus className="h-3 w-3" /> Aggiungi
+                                          </Button>
+                                        </div>
+                                        <div className="space-y-3">
+                                          {corsisti.map((c, idx) => (
+                                            <div key={c.id} className="grid grid-cols-12 gap-2 items-end">
+                                              <div className="col-span-3">
+                                                <Label className="text-[9px] uppercase">Nome</Label>
+                                                <Input 
+                                                  value={c.nome} 
+                                                  onChange={(e) => updateCorsista(service.id, c.id, 'nome', e.target.value)}
+                                                  className="h-7 text-[11px]" 
+                                                />
+                                              </div>
+                                              <div className="col-span-3">
+                                                <Label className="text-[9px] uppercase">Cognome</Label>
+                                                <Input 
+                                                  value={c.cognome} 
+                                                  onChange={(e) => updateCorsista(service.id, c.id, 'cognome', e.target.value)}
+                                                  className="h-7 text-[11px]" 
+                                                />
+                                              </div>
+                                              <div className="col-span-5">
+                                                <Label className="text-[9px] uppercase">Cod. Fiscale / Email</Label>
+                                                <Input 
+                                                  value={c.codiceFiscale} 
+                                                  onChange={(e) => updateCorsista(service.id, c.id, 'codiceFiscale', e.target.value)}
+                                                  className="h-7 text-[11px]" 
+                                                />
+                                              </div>
+                                              <div className="col-span-1">
+                                                <Button 
+                                                  variant="ghost" 
+                                                  size="icon" 
+                                                  onClick={() => removeCorsista(service.id, c.id)}
+                                                  className="h-7 w-7 text-destructive/60 hover:text-destructive"
+                                                  disabled={corsisti.length === 1 && idx === 0}
+                                                >
+                                                  <Trash2 className="h-3.5 w-3.5" />
+                                                </Button>
+                                              </div>
+                                            </div>
+                                          ))}
+                                        </div>
+                                      </div>
+                                    )}
                                   </div>
                                 )}
                               </div>
@@ -639,6 +743,35 @@ export default function ContractsPage() {
                           </div>
                         </div>
                       </section>
+
+                      {/* Riepilogo Formazione se presente */}
+                      {Object.keys(serviceCorsisti).length > 0 && (
+                        <section className="space-y-4">
+                          <div className="flex items-center gap-2 border-b pb-2">
+                            <User className="h-5 w-5 text-blue-600" />
+                            <h3 className="font-bold text-lg">Riepilogo Corsisti</h3>
+                          </div>
+                          <div className="space-y-3">
+                            {Object.entries(serviceCorsisti).map(([serviceId, corsisti]) => {
+                              const service = MOCK_SERVICES.find(s => s.id === serviceId);
+                              if (corsisti.length === 0) return null;
+                              return (
+                                <div key={serviceId} className="p-3 border rounded-lg bg-blue-50/30">
+                                  <p className="text-xs font-bold text-blue-800 mb-2 uppercase">{service?.name}</p>
+                                  <div className="grid gap-1">
+                                    {corsisti.map(c => (
+                                      <div key={c.id} className="text-xs flex justify-between">
+                                        <span className="font-medium">{c.nome} {c.cognome}</span>
+                                        <span className="text-muted-foreground font-mono">{c.codiceFiscale}</span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </section>
+                      )}
 
                       {/* Modalità di Firma */}
                       <section className="space-y-4">
