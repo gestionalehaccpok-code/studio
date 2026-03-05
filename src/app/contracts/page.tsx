@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -5,10 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Search, Wand2, Loader2, FileText } from "lucide-react";
+import { Plus, Search, Wand2, Loader2, FileText, ChevronRight, Check, UserPlus, Building2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { MOCK_CONTRACTS, MOCK_CLIENTS } from "@/lib/mock-data";
-import { useState, useEffect } from "react";
+import { MOCK_CONTRACTS, MOCK_CLIENTS, MOCK_SERVICES } from "@/lib/mock-data";
+import { useState, useEffect, useMemo } from "react";
 import { 
   Dialog, 
   DialogContent, 
@@ -20,6 +21,11 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { suggestContractClauses } from "@/ai/flows/ai-contract-clause-suggester";
 import { useToast } from "@/hooks/use-toast";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { Service } from "@/lib/types";
 
 export default function ContractsPage() {
   const [isSuggesting, setIsSuggesting] = useState(false);
@@ -27,6 +33,16 @@ export default function ContractsPage() {
   const [suggestedClauses, setSuggestedClauses] = useState<string[]>([]);
   const [isMounted, setIsMounted] = useState(false);
   const { toast } = useToast();
+
+  // New Job Modal State
+  const [isNewJobOpen, setIsNewJobOpen] = useState(false);
+  const [step, setStep] = useState(1);
+  const [clientSearch, setClientSearch] = useState("");
+  const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
+  const [isAddingNewClient, setIsAddingNewClient] = useState(false);
+  const [newClientName, setNewClientName] = useState("");
+  const [jobType, setJobType] = useState<string>("");
+  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
 
   useEffect(() => {
     setIsMounted(true);
@@ -47,6 +63,45 @@ export default function ContractsPage() {
     } finally {
       setIsSuggesting(false);
     }
+  };
+
+  const filteredClients = useMemo(() => {
+    return MOCK_CLIENTS.filter(c => 
+      c.name.toLowerCase().includes(clientSearch.toLowerCase()) ||
+      c.vatNumber.includes(clientSearch)
+    );
+  }, [clientSearch]);
+
+  const totalValue = useMemo(() => {
+    return selectedServiceIds.reduce((acc, id) => {
+      const service = MOCK_SERVICES.find(s => s.id === id);
+      return acc + (service?.price || 0);
+    }, 0);
+  }, [selectedServiceIds]);
+
+  const resetJobModal = () => {
+    setStep(1);
+    setClientSearch("");
+    setSelectedClientId(null);
+    setIsAddingNewClient(false);
+    setNewClientName("");
+    setJobType("");
+    setSelectedServiceIds([]);
+  };
+
+  const handleCreateJob = () => {
+    toast({ 
+      title: "Lavorazione Creata", 
+      description: `La pratica per ${isAddingNewClient ? newClientName : MOCK_CLIENTS.find(c => c.id === selectedClientId)?.name} è stata avviata.` 
+    });
+    setIsNewJobOpen(false);
+    resetJobModal();
+  };
+
+  const toggleService = (id: string) => {
+    setSelectedServiceIds(prev => 
+      prev.includes(id) ? prev.filter(sId => sId !== id) : [...prev, id]
+    );
   };
 
   return (
@@ -102,9 +157,168 @@ export default function ContractsPage() {
                 </DialogFooter>
               </DialogContent>
             </Dialog>
-            <Button className="gap-2">
-              <Plus className="h-4 w-4" /> Nuovo Contratto
-            </Button>
+
+            <Dialog open={isNewJobOpen} onOpenChange={(open) => {
+              setIsNewJobOpen(open);
+              if (!open) resetJobModal();
+            }}>
+              <DialogTrigger asChild>
+                <Button className="gap-2">
+                  <Plus className="h-4 w-4" /> Nuova Lavorazione
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-[550px]">
+                <DialogHeader>
+                  <DialogTitle>Nuova Lavorazione - Passo {step} di {jobType === 'visita' || !jobType ? 2 : 3}</DialogTitle>
+                </DialogHeader>
+                
+                {step === 1 && (
+                  <div className="space-y-4 py-4">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-base">Seleziona Cliente</Label>
+                      <Button 
+                        variant="ghost" 
+                        size="sm" 
+                        className="text-primary gap-1"
+                        onClick={() => setIsAddingNewClient(!isAddingNewClient)}
+                      >
+                        {isAddingNewClient ? <><Search className="h-3 w-3" /> Cerca Esistente</> : <><UserPlus className="h-3 w-3" /> Nuovo Cliente</>}
+                      </Button>
+                    </div>
+
+                    {!isAddingNewClient ? (
+                      <div className="space-y-3">
+                        <div className="relative">
+                          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                          <Input 
+                            placeholder="Cerca per nome o P.IVA..." 
+                            className="pl-9"
+                            value={clientSearch}
+                            onChange={(e) => setClientSearch(e.target.value)}
+                          />
+                        </div>
+                        <ScrollArea className="h-[200px] border rounded-md p-2">
+                          <div className="space-y-1">
+                            {filteredClients.map(client => (
+                              <button
+                                key={client.id}
+                                className={`w-full flex items-center justify-between p-2 text-sm rounded-sm hover:bg-accent transition-colors ${selectedClientId === client.id ? 'bg-accent text-accent-foreground' : ''}`}
+                                onClick={() => setSelectedClientId(client.id)}
+                              >
+                                <div className="flex flex-col items-start">
+                                  <span className="font-medium">{client.name}</span>
+                                  <span className="text-xs text-muted-foreground">{client.vatNumber}</span>
+                                </div>
+                                {selectedClientId === client.id && <Check className="h-4 w-4 text-primary" />}
+                              </button>
+                            ))}
+                          </div>
+                        </ScrollArea>
+                      </div>
+                    ) : (
+                      <div className="space-y-4 animate-in fade-in slide-in-from-top-2">
+                        <div className="space-y-2">
+                          <Label>Nome Azienda / Cliente</Label>
+                          <Input 
+                            placeholder="Inserisci ragione sociale" 
+                            value={newClientName}
+                            onChange={(e) => setNewClientName(e.target.value)}
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>Partita IVA</Label>
+                          <Input placeholder="Es: IT00000000000" />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {step === 2 && (
+                  <div className="space-y-6 py-4">
+                    <div className="space-y-2">
+                      <Label className="text-base">Tipologia di Lavorazione</Label>
+                      <Select value={jobType} onValueChange={setJobType}>
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder="Scegli il tipo di attività" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="nuovo">Nuovo Contratto</SelectItem>
+                          <SelectItem value="rinnovo">Rinnovo Contratto</SelectItem>
+                          <SelectItem value="visita">Visita Ispettiva</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="p-4 bg-muted/50 rounded-lg border border-dashed text-sm text-muted-foreground">
+                      {jobType === 'nuovo' && "Verrà creato un nuovo contratto da configurare con i servizi a catalogo."}
+                      {jobType === 'rinnovo' && "Verrà generato un rinnovo basato sui servizi selezionati."}
+                      {jobType === 'visita' && "Verrà creata una singola attività di ispezione senza contratto a lungo termine."}
+                      {!jobType && "Seleziona una tipologia per visualizzare i dettagli."}
+                    </div>
+                  </div>
+                )}
+
+                {step === 3 && (jobType === 'nuovo' || jobType === 'rinnovo') && (
+                  <div className="space-y-4 py-4">
+                    <Label className="text-base">Configura Servizi a Catalogo</Label>
+                    <ScrollArea className="h-[250px] border rounded-md p-4">
+                      <div className="space-y-4">
+                        {MOCK_SERVICES.map(service => (
+                          <div key={service.id} className="flex items-start space-x-3 space-y-0 p-2 rounded-lg hover:bg-accent/50 transition-colors">
+                            <Checkbox 
+                              id={service.id} 
+                              checked={selectedServiceIds.includes(service.id)}
+                              onCheckedChange={() => toggleService(service.id)}
+                            />
+                            <div className="grid gap-1.5 leading-none">
+                              <label
+                                htmlFor={service.id}
+                                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
+                              >
+                                {service.name}
+                              </label>
+                              <p className="text-xs text-muted-foreground">
+                                €{isMounted ? service.price.toLocaleString() : "..."} • {service.duration}
+                              </p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </ScrollArea>
+                    <div className="flex justify-between items-center p-3 bg-primary/5 rounded-lg border border-primary/20">
+                      <span className="font-semibold text-sm">Valore Totale Stimato:</span>
+                      <span className="text-lg font-bold text-primary">€{isMounted ? totalValue.toLocaleString() : "..."}</span>
+                    </div>
+                  </div>
+                )}
+
+                <DialogFooter className="flex flex-row justify-between sm:justify-between w-full">
+                  {step > 1 && (
+                    <Button variant="outline" onClick={() => setStep(step - 1)}>
+                      Indietro
+                    </Button>
+                  )}
+                  <div className="flex gap-2 ml-auto">
+                    {step < (jobType === 'visita' || !jobType ? 2 : 3) ? (
+                      <Button 
+                        disabled={(step === 1 && !selectedClientId && !newClientName) || (step === 2 && !jobType)}
+                        onClick={() => setStep(step + 1)}
+                      >
+                        Avanti <ChevronRight className="ml-2 h-4 w-4" />
+                      </Button>
+                    ) : (
+                      <Button 
+                        disabled={jobType !== 'visita' && selectedServiceIds.length === 0}
+                        onClick={handleCreateJob}
+                      >
+                        Concludi e Salva
+                      </Button>
+                    )}
+                  </div>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
           </div>
         </div>
 
