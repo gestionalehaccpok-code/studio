@@ -39,7 +39,11 @@ import {
   Eraser,
   RefreshCw,
   CheckCircle2,
-  PlusCircle
+  PlusCircle,
+  CreditCard,
+  Banknote,
+  MinusCircle,
+  CalendarDays
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { MOCK_SERVICES } from "@/lib/mock-data";
@@ -63,7 +67,8 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Contract, Client, PaymentStatus } from "@/lib/types";
+import { Switch } from "@/components/ui/switch";
+import { Contract, Client, PaymentStatus, Installment } from "@/lib/types";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import ClientForm from "@/components/clients/ClientForm";
@@ -80,14 +85,6 @@ type Corsista = {
   telefono: string;
 };
 
-type PaymentRecord = {
-  id: string;
-  date: string;
-  amount: number;
-  method: string;
-  note: string;
-};
-
 export default function ContrattiPage() {
   const { jobs: allJobs, addJob, updateJob } = useJobs();
   const { clients: allClients, addClient } = useClients();
@@ -97,7 +94,6 @@ export default function ContrattiPage() {
   const [isMounted, setIsMounted] = useState(false);
   const { toast } = useToast();
 
-  // Mock currentUser
   const currentUser = { id: "1", name: "Marco Rossi", role: "superadmin" };
   const canManagePayments = currentUser.role === 'superadmin' || currentUser.role === 'ufficio';
 
@@ -134,19 +130,26 @@ export default function ContrattiPage() {
   const [serviceConfigs, setServiceConfigs] = useState<Record<string, { qty: number, price: number, taxRate: number }>>({});
   const [serviceCorsisti, setServiceCorsisti] = useState<Record<string, Corsista[]>>({});
 
-  const [isCorsistaModalOpen, setIsCorsistaModalOpen] = useState(false);
-  const [currentServiceIdForCorsista, setCurrentServiceIdForCorsista] = useState<string | null>(null);
-  const [editingCorsista, setEditingCorsista] = useState<Corsista | null>(null);
-
   const [officeNotes, setOfficeNotes] = useState("");
   const [attachments, setAttachments] = useState<Array<{ name: string, size: string }>>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [signatureMethod, setSignatureMethod] = useState("grafica");
-  const [paymentMethod, setPaymentMethod] = useState("bonifico");
-  const [acconto, setAcconto] = useState(0);
+  const [hasSignature, setHasSignature] = useState(false);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [isDrawing, setIsDrawing] = useState(false);
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpCode, setOtpCode] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState("");
+  const [isVerified, setIsVerified] = useState(false);
 
-  // Pagamenti
+  // Step 6 Payment States
+  const [discount, setDiscount] = useState<number>(0);
+  const [paymentMethod, setPaymentMethod] = useState<string>("bonifico");
+  const [isInstallmentPlan, setIsInstallmentPlan] = useState<boolean>(false);
+  const [installments, setInstallments] = useState<Installment[]>([]);
+
+  // Pagamenti modal
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
   const [newPayment, setNewPayment] = useState({
     amount: "",
@@ -154,17 +157,6 @@ export default function ContrattiPage() {
     method: "bonifico",
     note: ""
   });
-
-  // Firma states
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [isDrawing, setIsDrawing] = useState(false);
-  const [hasSignature, setHasSignature] = useState(false);
-  
-  const [otpSent, setOtpSent] = useState(false);
-  const [otpCode, setOtpCode] = useState("");
-  const [phoneNumber, setPhoneNumber] = useState("");
-  const [isVerifying, setIsVerifying] = useState(false);
-  const [isVerified, setIsVerified] = useState(false);
 
   useEffect(() => {
     setIsMounted(true);
@@ -217,7 +209,8 @@ export default function ContrattiPage() {
     }, 0);
   }, [selectedServiceIds, serviceConfigs]);
 
-  const totalValue = subtotalValue + totalTaxValue;
+  const baseTotalValue = subtotalValue + totalTaxValue;
+  const finalTotalValue = Math.max(0, baseTotalValue - discount);
 
   const selectedJob = useMemo(() => {
     if (!selectedJobId) return null;
@@ -229,10 +222,8 @@ export default function ContrattiPage() {
     return allClients.find(c => c.id === selectedJob.clientId);
   }, [selectedJob, allClients]);
 
-  // Mocked payments list (in a real app this would be in the contract object)
   const jobPayments = useMemo(() => {
     if (!selectedJob) return [];
-    // Simulo che ogni contratto abbia almeno l'acconto se non è 'non_saldato'
     if (selectedJob.paymentStatus === 'non_saldato') return [];
     return [
       { id: 'pay-1', date: '2024-05-15', amount: 500, method: 'bonifico', note: 'Acconto stipula' }
@@ -245,34 +236,20 @@ export default function ContrattiPage() {
 
   const handleRegisterPayment = () => {
     if (!selectedJobId || !newPayment.amount) return;
-
     const amount = parseFloat(newPayment.amount);
     if (isNaN(amount)) return;
 
-    // In a real app, we would add a payment record to a subcollection
-    // Here we just update the contract status based on the new total
     const currentTotalPaid = totalPaid + amount;
-    const finalTotalValue = selectedJob?.value || 0;
+    const contractTotal = selectedJob?.value || 0;
 
     let newStatus: PaymentStatus = 'parziale';
-    if (currentTotalPaid >= finalTotalValue) {
+    if (currentTotalPaid >= contractTotal) {
       newStatus = 'saldato';
     }
 
     updateJob(selectedJobId, { paymentStatus: newStatus });
-    
-    toast({
-      title: "Pagamento Registrato",
-      description: `Incasso di €${amount.toLocaleString()} registrato per il contratto ${selectedJobId}.`
-    });
-
+    toast({ title: "Pagamento Registrato", description: `Incasso di €${amount.toLocaleString()} registrato.` });
     setIsPaymentDialogOpen(false);
-    setNewPayment({
-      amount: "",
-      date: format(new Date(), 'yyyy-MM-dd'),
-      method: "bonifico",
-      note: ""
-    });
   };
 
   const resetJobModal = () => {
@@ -280,37 +257,20 @@ export default function ContrattiPage() {
     setClientSearch("");
     setSelectedClientId(null);
     setIsAddingNewClient(false);
-    setNewClientData({
-      name: "",
-      legalRepresentative: "",
-      vatNumber: "",
-      address: "",
-      city: "",
-      province: "",
-      isLegalSameAsOperating: true,
-      legalAddress: "",
-      legalCity: "",
-      legalProvince: "",
-      pec: "",
-      sdi: "",
-      email: "",
-      phone: "",
-      assignedUserIds: [],
-    });
     setSelectedJobTypes([]);
     setSelectedServiceIds([]);
     setServiceConfigs({});
     setServiceCorsisti({});
-    setServiceSearch("");
     setOfficeNotes("");
     setAttachments([]);
     setSignatureMethod("grafica");
-    setPaymentMethod("bonifico");
-    setAcconto(0);
     setHasSignature(false);
     setOtpSent(false);
-    setOtpCode("");
     setIsVerified(false);
+    setDiscount(0);
+    setPaymentMethod("bonifico");
+    setIsInstallmentPlan(false);
+    setInstallments([]);
   };
 
   const handleCreateJob = () => {
@@ -318,17 +278,8 @@ export default function ContrattiPage() {
     let clientName = "";
 
     if (isAddingNewClient) {
-      if (!newClientData.name || !newClientData.vatNumber || !newClientData.email) {
-        toast({ title: "Attenzione", description: "Compila i dati obbligatori del nuovo cliente.", variant: "destructive" });
-        return;
-      }
-
       const newClientId = `CLI-${Date.now()}`;
-      const assignedIds = [...(newClientData.assignedUserIds || [])];
-      if ((currentUser.role === 'consulente' || currentUser.role === 'capo area') && !assignedIds.includes(currentUser.id)) {
-        assignedIds.push(currentUser.id);
-      }
-
+      const assignedIds = (currentUser.role === 'consulente' || currentUser.role === 'capo area') ? [currentUser.id] : [];
       const clientToRegister: Client = {
         id: newClientId,
         name: newClientData.name!,
@@ -348,7 +299,6 @@ export default function ContrattiPage() {
         contractIds: [],
         assignedUserIds: assignedIds,
       };
-
       addClient(clientToRegister);
       finalClientId = newClientId;
       clientName = clientToRegister.name;
@@ -364,17 +314,17 @@ export default function ContrattiPage() {
       type: selectedJobTypes.join(' + '),
       startDate: format(new Date(), 'yyyy-MM-dd'),
       endDate: format(addMonths(new Date(), 12), 'yyyy-MM-dd'),
-      value: totalValue,
+      value: finalTotalValue,
+      originalValue: baseTotalValue,
+      discount: discount,
+      paymentMethod: paymentMethod,
+      installments: isInstallmentPlan ? installments : [],
       clauses: [],
-      paymentStatus: 'non_saldato',
+      paymentStatus: isInstallmentPlan ? 'pagamento_rateale' : 'non_saldato',
     };
 
     addJob(newJob);
-
-    toast({ 
-      title: "Contratto Creato", 
-      description: `Il contratto per ${clientName} è stato attivato correttamente.` 
-    });
+    toast({ title: "Contratto Creato", description: `Il contratto per ${clientName} è stato attivato.` });
     setIsNewJobOpen(false);
     resetJobModal();
   };
@@ -386,9 +336,6 @@ export default function ContrattiPage() {
       const newConfigs = { ...serviceConfigs };
       delete newConfigs[id];
       setServiceConfigs(newConfigs);
-      const newCorsisti = { ...serviceCorsisti };
-      delete newCorsisti[id];
-      setServiceCorsisti(newCorsisti);
     } else {
       const service = MOCK_SERVICES.find(s => s.id === id);
       setSelectedServiceIds(prev => [...prev, id]);
@@ -396,12 +343,6 @@ export default function ContrattiPage() {
         ...prev,
         [id]: { qty: 1, price: service?.price || 0, taxRate: service?.taxRate || 22 }
       }));
-      if (service?.type === 'formazione') {
-        setServiceCorsisti(prev => ({
-          ...prev,
-          [id]: []
-        }));
-      }
     }
   };
 
@@ -412,80 +353,14 @@ export default function ContrattiPage() {
     }));
   };
 
-  const openCorsistaModal = (serviceId: string, corsista?: Corsista) => {
-    setCurrentServiceIdForCorsista(serviceId);
-    if (corsista) {
-      setEditingCorsista({ ...corsista });
-    } else {
-      setEditingCorsista({
-        id: Date.now().toString(),
-        nome: "",
-        cognome: "",
-        luogoNascita: "",
-        dataNascita: "",
-        mansione: "",
-        dataAssunzione: "",
-        email: "",
-        telefono: ""
-      });
-    }
-    setIsCorsistaModalOpen(true);
-  };
-
-  const handleSaveCorsista = () => {
-    if (!currentServiceIdForCorsista || !editingCorsista) return;
-
-    const existing = serviceCorsisti[currentServiceIdForCorsista] || [];
-    const index = existing.findIndex(c => c.id === editingCorsista.id);
-    
-    let newList: Corsista[];
-    if (index > -1) {
-      newList = existing.map(c => c.id === editingCorsista.id ? editingCorsista : c);
-    } else {
-      newList = [...existing, editingCorsista];
-    }
-
-    setServiceCorsisti(prev => ({
-      ...prev,
-      [currentServiceIdForCorsista]: newList
-    }));
-
-    updateServiceConfig(currentServiceIdForCorsista, 'qty', newList.length);
-    setIsCorsistaModalOpen(false);
-    setEditingCorsista(null);
-  };
-
-  const removeCorsista = (serviceId: string, corsistaId: string) => {
-    const newList = (serviceCorsisti[serviceId] || []).filter(c => c.id !== corsistaId);
-    setServiceCorsisti(prev => ({
-      ...prev,
-      [serviceId]: newList
-    }));
-    updateServiceConfig(serviceId, 'qty', Math.max(1, newList.length));
-  };
-
   const toggleJobType = (type: string) => {
     setSelectedJobTypes(prev => {
-      if (prev.includes(type)) {
-        return prev.filter(t => t !== type);
-      } else {
-        let newTypes = [...prev, type];
-        if (type === 'nuovo') {
-          newTypes = newTypes.filter(t => t !== 'rinnovo');
-        } else if (type === 'rinnovo') {
-          newTypes = newTypes.filter(t => t !== 'nuovo');
-        }
-        return newTypes;
-      }
+      if (prev.includes(type)) return prev.filter(t => t !== type);
+      let newTypes = [...prev, type];
+      if (type === 'nuovo') newTypes = newTypes.filter(t => t !== 'rinnovo');
+      else if (type === 'rinnovo') newTypes = newTypes.filter(t => t !== 'nuovo');
+      return newTypes;
     });
-  };
-
-  const getEstimatedExpiry = (duration: string) => {
-    if (duration === "Una tantum") return "Senza scadenza";
-    const monthsMatch = duration.match(/(\d+)/);
-    if (!monthsMatch) return "Data non stimabile";
-    const months = parseInt(monthsMatch[1]);
-    return format(addMonths(new Date(), months), "dd/MM/yyyy");
   };
 
   const startDrawing = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
@@ -496,9 +371,7 @@ export default function ContrattiPage() {
     const rect = canvas.getBoundingClientRect();
     const x = ('touches' in e) ? e.touches[0].clientX - rect.left : e.clientX - rect.left;
     const y = ('touches' in e) ? e.touches[0].clientY - rect.top : e.clientY - rect.top;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    setIsDrawing(true);
+    ctx.beginPath(); ctx.moveTo(x, y); setIsDrawing(true);
   };
 
   const draw = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
@@ -510,41 +383,28 @@ export default function ContrattiPage() {
     const rect = canvas.getBoundingClientRect();
     const x = ('touches' in e) ? e.touches[0].clientX - rect.left : e.clientX - rect.left;
     const y = ('touches' in e) ? e.touches[0].clientY - rect.top : e.clientY - rect.top;
-    ctx.lineTo(x, y);
-    ctx.stroke();
-    setHasSignature(true);
+    ctx.lineTo(x, y); ctx.stroke(); setHasSignature(true);
   };
 
   const stopDrawing = () => setIsDrawing(false);
-
   const clearSignature = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
     setHasSignature(false);
   };
 
   const handleSendOtp = () => {
-    if (!phoneNumber) {
-      toast({ title: "Attenzione", description: "Inserisci un numero di cellulare.", variant: "destructive" });
-      return;
-    }
+    if (!phoneNumber) return;
     setOtpSent(true);
-    toast({ title: "WhatsApp Inviato", description: "Codice OTP simulato: 123456", duration: 5000 });
+    toast({ title: "WhatsApp Inviato", description: "Codice OTP: 123456" });
   };
 
   const handleVerifyOtp = () => {
     if (otpCode === "123456") {
-      setIsVerifying(true);
-      setTimeout(() => {
-        setIsVerifying(false);
-        setIsVerified(true);
-        toast({ title: "Firma Verificata", description: "Identità confermata tramite OTP." });
-      }, 1000);
-    } else {
-      toast({ title: "Codice Errato", description: "Il codice inserito non è valido.", variant: "destructive" });
+      setIsVerified(true);
+      toast({ title: "Verificato" });
     }
   };
 
@@ -558,11 +418,22 @@ export default function ContrattiPage() {
     }
   };
 
-  const removeAttachment = (index: number) => {
-    setAttachments(attachments.filter((_, i) => i !== index));
+  const addInstallment = () => {
+    setInstallments([...installments, { date: format(new Date(), 'yyyy-MM-dd'), amount: 0 }]);
   };
 
-  const maxSteps = 5;
+  const updateInstallment = (index: number, field: keyof Installment, value: any) => {
+    const newList = [...installments];
+    newList[index] = { ...newList[index], [field]: value };
+    setInstallments(newList);
+  };
+
+  const removeInstallment = (index: number) => {
+    setInstallments(installments.filter((_, i) => i !== index));
+  };
+
+  const isSignatureValid = signatureMethod === 'grafica' ? hasSignature : isVerified;
+  const maxSteps = 6;
 
   return (
     <DashboardLayout>
@@ -589,26 +460,16 @@ export default function ContrattiPage() {
                   <div className="space-y-2">
                     <label className="text-sm font-medium">Descrivi il contesto del contratto</label>
                     <Textarea 
-                      placeholder="Esempio: Accordo per fornitura servizi IT con clausole di penale per ritardo e riservatezza dati sensibili..."
+                      placeholder="Esempio: Accordo per fornitura servizi IT..."
                       value={aiContext}
                       onChange={(e) => setAiContext(e.target.value)}
                       className="min-h-[120px]"
                     />
                   </div>
-                  {suggestedClauses.length > 0 && (
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium">Clausole Suggerite</label>
-                      <div className="max-h-[250px] overflow-y-auto space-y-2 p-3 bg-muted rounded-md text-sm">
-                        {suggestedClauses.map((c, i) => (
-                          <div key={i} className="p-2 bg-card rounded border shadow-sm">{c}</div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
                 </div>
                 <DialogFooter>
                   <Button onClick={handleAiSuggest} disabled={isSuggesting || !aiContext} className="w-full">
-                    {isSuggesting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Generando...</> : "Genera Suggerimenti"}
+                    {isSuggesting ? "Generando..." : "Genera Suggerimenti"}
                   </Button>
                 </DialogFooter>
               </DialogContent>
@@ -630,50 +491,37 @@ export default function ContrattiPage() {
                     <div className="space-y-4 py-4">
                       <div className="flex items-center justify-between">
                         <Label className="text-base">Seleziona Cliente</Label>
-                        <Button variant="ghost" size="sm" className="text-primary gap-1" onClick={() => setIsAddingNewClient(!isAddingNewClient)}>
-                          {isAddingNewClient ? <><Search className="h-3 w-3" /> Cerca Esistente</> : <><UserPlus className="h-3 w-3" /> Nuovo Cliente</>}
+                        <Button variant="ghost" size="sm" onClick={() => setIsAddingNewClient(!isAddingNewClient)}>
+                          {isAddingNewClient ? "Cerca Esistente" : "Nuovo Cliente"}
                         </Button>
                       </div>
-
                       {!isAddingNewClient ? (
                         <div className="space-y-3">
-                          <div className="relative">
-                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                            <Input placeholder="Cerca per nome o P.IVA..." className="pl-9" value={clientSearch} onChange={(e) => setClientSearch(e.target.value)} />
-                          </div>
+                          <Input placeholder="Cerca..." value={clientSearch} onChange={(e) => setClientSearch(e.target.value)} />
                           <ScrollArea className="h-[250px] border rounded-md p-2">
-                            <div className="space-y-1">
-                              {filteredClients.map(client => (
-                                <button key={client.id} className={`w-full flex items-center justify-between p-2 text-sm rounded-sm hover:bg-accent transition-colors ${selectedClientId === client.id ? 'bg-accent text-accent-foreground' : ''}`} onClick={() => setSelectedClientId(client.id)}>
-                                  <div className="flex flex-col items-start">
-                                    <span className="font-medium">{client.name}</span>
-                                    <span className="text-xs text-muted-foreground">{client.vatNumber}</span>
-                                  </div>
-                                  {selectedClientId === client.id && <Check className="h-4 w-4 text-primary" />}
-                                </button>
-                              ))}
-                            </div>
+                            {filteredClients.map(client => (
+                              <button key={client.id} className={`w-full flex items-center justify-between p-2 rounded-sm ${selectedClientId === client.id ? 'bg-accent' : ''}`} onClick={() => setSelectedClientId(client.id)}>
+                                <span>{client.name}</span>
+                                {selectedClientId === client.id && <Check className="h-4 w-4" />}
+                              </button>
+                            ))}
                           </ScrollArea>
                         </div>
-                      ) : (
-                        <div className="space-y-4 animate-in fade-in slide-in-from-top-2">
-                          <ClientForm formData={newClientData} setFormData={setNewClientData} />
-                        </div>
-                      )}
+                      ) : <ClientForm formData={newClientData} setFormData={setNewClientData} />}
                     </div>
                   )}
 
                   {step === 2 && (
                     <div className="space-y-6 py-4">
-                      <Label className="text-base">Tipologia di Contratto</Label>
-                      <div className="grid gap-3 p-4 border rounded-lg bg-muted/20">
+                      <Label>Tipologia</Label>
+                      <div className="grid gap-3 p-4 border rounded-lg">
                         <div className="flex items-center space-x-3">
                           <Checkbox id="type-nuovo" checked={selectedJobTypes.includes('nuovo')} onCheckedChange={() => toggleJobType('nuovo')} />
-                          <Label htmlFor="type-nuovo" className="cursor-pointer font-medium">Nuovo Contratto</Label>
+                          <Label htmlFor="type-nuovo">Nuovo Contratto</Label>
                         </div>
                         <div className="flex items-center space-x-3">
                           <Checkbox id="type-rinnovo" checked={selectedJobTypes.includes('rinnovo')} onCheckedChange={() => toggleJobType('rinnovo')} />
-                          <Label htmlFor="type-rinnovo" className="cursor-pointer font-medium">Rinnovo Contratto</Label>
+                          <Label htmlFor="type-rinnovo">Rinnovo Contratto</Label>
                         </div>
                       </div>
                     </div>
@@ -681,45 +529,26 @@ export default function ContrattiPage() {
 
                   {step === 3 && (
                     <div className="space-y-4 py-4">
-                      <div className="relative">
-                        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                        <Input placeholder="Cerca servizio..." className="pl-9" value={serviceSearch} onChange={(e) => setServiceSearch(e.target.value)} />
-                      </div>
-                      
+                      <Input placeholder="Cerca servizio..." value={serviceSearch} onChange={(e) => setServiceSearch(e.target.value)} />
                       <ScrollArea className="h-[400px] border rounded-md p-4">
-                        <div className="space-y-6">
-                          {filteredServices.map(service => {
-                            const isSelected = selectedServiceIds.includes(service.id);
-                            const config = serviceConfigs[service.id];
-                            const corsisti = serviceCorsisti[service.id] || [];
-                            return (
-                              <div key={service.id} className={`flex flex-col gap-3 p-3 rounded-lg border transition-colors ${isSelected ? 'bg-primary/5 border-primary/30' : 'hover:bg-accent/50'}`}>
-                                <div className="flex items-start space-x-3">
-                                  <Checkbox id={service.id} checked={isSelected} onCheckedChange={() => toggleService(service.id)} />
-                                  <div className="flex-1">
-                                    <div className="flex items-center gap-2">
-                                      <Label htmlFor={service.id} className="text-sm font-bold cursor-pointer">{service.name}</Label>
-                                      {service.type === 'formazione' && <Badge variant="outline" className="text-[10px] h-4 bg-blue-50 text-blue-700">FORMAZIONE</Badge>}
-                                    </div>
-                                    <p className="text-xs text-muted-foreground mt-1">Scadenza stimata: {getEstimatedExpiry(service.duration)}</p>
-                                  </div>
-                                </div>
-                                {isSelected && (
-                                  <div className="grid grid-cols-2 gap-4 pl-7">
-                                    <div className="space-y-1.5">
-                                      <Label className="text-[10px] uppercase">Quantità</Label>
-                                      <Input type="number" min="1" value={config?.qty} onChange={(e) => updateServiceConfig(service.id, 'qty', parseInt(e.target.value) || 1)} className="h-8" />
-                                    </div>
-                                    <div className="space-y-1.5">
-                                      <Label className="text-[10px] uppercase">Prezzo Unit. (€)</Label>
-                                      <Input type="number" value={config?.price} onChange={(e) => updateServiceConfig(service.id, 'price', parseFloat(e.target.value) || 0)} className="h-8" />
-                                    </div>
-                                  </div>
-                                )}
+                        {filteredServices.map(service => {
+                          const isSelected = selectedServiceIds.includes(service.id);
+                          const config = serviceConfigs[service.id];
+                          return (
+                            <div key={service.id} className="p-3 rounded-lg border mb-2">
+                              <div className="flex items-center gap-3">
+                                <Checkbox checked={isSelected} onCheckedChange={() => toggleService(service.id)} />
+                                <Label className="text-sm font-bold">{service.name}</Label>
                               </div>
-                            );
-                          })}
-                        </div>
+                              {isSelected && (
+                                <div className="grid grid-cols-2 gap-4 mt-2 pl-7">
+                                  <Input type="number" min="1" value={config?.qty} onChange={(e) => updateServiceConfig(service.id, 'qty', parseInt(e.target.value) || 1)} />
+                                  <Input type="number" value={config?.price} onChange={(e) => updateServiceConfig(service.id, 'price', parseFloat(e.target.value) || 0)} />
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
                       </ScrollArea>
                     </div>
                   )}
@@ -727,22 +556,17 @@ export default function ContrattiPage() {
                   {step === 4 && (
                     <div className="space-y-8 py-4">
                       <section className="space-y-4">
-                        <Label className="text-base flex items-center gap-2"><Paperclip className="h-5 w-5" /> Allegati e Documentazione</Label>
-                        <div className="border-2 border-dashed rounded-xl p-8 flex flex-col items-center justify-center bg-muted/5 cursor-pointer" onClick={() => fileInputRef.current?.click()}>
+                        <Label>Allegati</Label>
+                        <div className="border-2 border-dashed rounded-xl p-8 flex flex-col items-center cursor-pointer" onClick={() => fileInputRef.current?.click()}>
                           <input type="file" multiple className="hidden" ref={fileInputRef} onChange={handleFileUpload} />
-                          <Upload className="h-6 w-6 text-primary mb-2" />
-                          <p className="text-sm font-medium">Clicca per caricare documenti</p>
+                          <Upload className="h-6 w-6 mb-2" />
+                          <p>Carica documenti</p>
                         </div>
-                        {attachments.map((f, i) => (
-                          <div key={i} className="flex items-center justify-between p-2 bg-white rounded border text-xs">
-                            <span className="font-medium">{f.name}</span>
-                            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => removeAttachment(i)}><X className="h-3 w-3" /></Button>
-                          </div>
-                        ))}
+                        {attachments.map((f, i) => <div key={i} className="flex justify-between p-2 border text-xs"><span>{f.name}</span></div>)}
                       </section>
                       <section className="space-y-4">
-                        <Label className="text-base flex items-center gap-2"><FileText className="h-5 w-5" /> Note Interne Ufficio</Label>
-                        <Textarea placeholder="..." value={officeNotes} onChange={(e) => setOfficeNotes(e.target.value)} className="min-h-[120px]" />
+                        <Label>Note Interne Ufficio</Label>
+                        <Textarea placeholder="..." value={officeNotes} onChange={(e) => setOfficeNotes(e.target.value)} />
                       </section>
                     </div>
                   )}
@@ -750,14 +574,56 @@ export default function ContrattiPage() {
                   {step === 5 && (
                     <div className="space-y-8 py-4">
                       <section className="space-y-4">
-                        <h3 className="font-bold text-lg flex items-center gap-2"><Receipt className="h-5 w-5" /> Riepilogo Economico</h3>
-                        <div className="border rounded-xl overflow-hidden bg-card">
+                        <h3 className="font-bold text-lg flex items-center gap-2"><PenTool className="h-5 w-5" /> Sottoscrizione Digitale</h3>
+                        <RadioGroup defaultValue={signatureMethod} onValueChange={setSignatureMethod} className="grid grid-cols-2 gap-4">
+                          <Label htmlFor="sig-grafica" className="flex flex-col items-center p-4 border rounded-xl cursor-pointer">
+                            <RadioGroupItem value="grafica" id="sig-grafica" className="sr-only" />
+                            <PenTool className="mb-2 h-6 w-6" />
+                            <span className="text-sm font-bold">Firma a Schermo</span>
+                          </Label>
+                          <Label htmlFor="sig-otp" className="flex flex-col items-center p-4 border rounded-xl cursor-pointer">
+                            <RadioGroupItem value="otp" id="sig-otp" className="sr-only" />
+                            <Smartphone className="mb-2 h-6 w-6" />
+                            <span className="text-sm font-bold">OTP WhatsApp</span>
+                          </Label>
+                        </RadioGroup>
+                        <div className="mt-4 p-4 border rounded-xl bg-muted/20 min-h-[200px]">
+                          {signatureMethod === 'grafica' ? (
+                            <div className="flex flex-col items-center">
+                              <canvas ref={canvasRef} width={500} height={120} className="bg-white border cursor-crosshair" onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={stopDrawing} />
+                              <Button variant="ghost" size="sm" onClick={clearSignature}>Pulisci firma</Button>
+                            </div>
+                          ) : (
+                            <div className="space-y-4">
+                              <div className="flex gap-2">
+                                <Input placeholder="+39..." value={phoneNumber} onChange={e => setPhoneNumber(e.target.value)} disabled={otpSent || isVerified} />
+                                {!otpSent && <Button onClick={handleSendOtp}>Invia Codice</Button>}
+                              </div>
+                              {otpSent && !isVerified && (
+                                <div className="flex gap-2">
+                                  <Input placeholder="Codice" value={otpCode} onChange={e => setOtpCode(e.target.value)} />
+                                  <Button onClick={handleVerifyOtp}>Verifica</Button>
+                                </div>
+                              )}
+                              {isVerified && <div className="text-center text-green-600 font-bold">Verificato</div>}
+                            </div>
+                          )}
+                        </div>
+                      </section>
+                    </div>
+                  )}
+
+                  {step === 6 && (
+                    <div className="space-y-8 py-4">
+                      <section className="space-y-4">
+                        <h3 className="font-bold text-lg flex items-center gap-2"><Receipt className="h-5 w-5" /> Riepilogo e Pagamenti</h3>
+                        <div className="border rounded-xl bg-card overflow-hidden">
                           <Table>
                             <TableHeader className="bg-muted/50">
                               <TableRow>
-                                <TableHead className="text-[10px] uppercase">Servizio</TableHead>
-                                <TableHead className="text-[10px] uppercase text-center">Qtà</TableHead>
-                                <TableHead className="text-[10px] uppercase text-right">Tot. Parziale</TableHead>
+                                <TableHead>Servizio</TableHead>
+                                <TableHead className="text-center">Qtà</TableHead>
+                                <TableHead className="text-right">Prezzo</TableHead>
                               </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -775,57 +641,73 @@ export default function ContrattiPage() {
                               })}
                             </TableBody>
                           </Table>
-                          <div className="bg-primary/5 p-4 space-y-2 border-t">
-                            <div className="flex justify-between text-sm">
-                              <span className="text-muted-foreground">Imponibile</span>
+                          <div className="bg-primary/5 p-4 space-y-4 border-t">
+                            <div className="flex justify-between items-center">
+                              <Label className="text-muted-foreground">Imponibile Lordo</Label>
                               <span className="font-bold">€{subtotalValue.toLocaleString()}</span>
                             </div>
+                            <div className="flex items-center justify-between gap-4">
+                              <Label>Sconto (€)</Label>
+                              <Input type="number" value={discount} onChange={e => setDiscount(parseFloat(e.target.value) || 0)} className="w-32" />
+                            </div>
                             <Separator />
-                            <div className="flex justify-between items-center pt-1">
-                              <span className="text-base font-black text-primary">TOTALE CONTRATTO</span>
-                              <span className="text-2xl font-black text-primary">€{totalValue.toLocaleString()}</span>
+                            <div className="flex justify-between items-center">
+                              <span className="text-lg font-black text-primary uppercase">TOTALE NETTO</span>
+                              <span className="text-2xl font-black text-primary">€{isMounted ? finalTotalValue.toLocaleString() : "..."}</span>
                             </div>
                           </div>
                         </div>
                       </section>
 
                       <section className="space-y-4">
-                        <h3 className="font-bold text-lg flex items-center gap-2"><PenTool className="h-5 w-5" /> Sottoscrizione Digitale</h3>
-                        <RadioGroup defaultValue={signatureMethod} onValueChange={setSignatureMethod} className="grid grid-cols-2 gap-4">
-                          <Label htmlFor="sig-grafica" className="flex flex-col items-center p-4 border rounded-xl cursor-pointer hover:bg-accent/5">
-                            <RadioGroupItem value="grafica" id="sig-grafica" className="sr-only" />
-                            <PenTool className="mb-2 h-6 w-6" />
-                            <span className="text-sm font-bold">Firma a Schermo</span>
+                        <h3 className="font-bold text-lg flex items-center gap-2"><Wallet className="h-5 w-5" /> Modalità di Pagamento</h3>
+                        <RadioGroup value={paymentMethod} onValueChange={setPaymentMethod} className="grid grid-cols-2 gap-4">
+                          <Label htmlFor="pay-contanti" className={`flex flex-col items-center p-4 border rounded-xl cursor-pointer ${paymentMethod === 'contanti' ? 'border-primary bg-primary/5' : ''}`}>
+                            <RadioGroupItem value="contanti" id="pay-contanti" className="sr-only" />
+                            <Banknote className="mb-2 h-6 w-6" />
+                            <span className="text-sm font-bold">Contanti</span>
                           </Label>
-                          <Label htmlFor="sig-otp" className="flex flex-col items-center p-4 border rounded-xl cursor-pointer hover:bg-accent/5">
-                            <RadioGroupItem value="otp" id="sig-otp" className="sr-only" />
-                            <Smartphone className="mb-2 h-6 w-6" />
-                            <span className="text-sm font-bold">OTP WhatsApp</span>
+                          <Label htmlFor="pay-bonifico" className={`flex flex-col items-center p-4 border rounded-xl cursor-pointer ${paymentMethod === 'bonifico' ? 'border-primary bg-primary/5' : ''}`}>
+                            <RadioGroupItem value="bonifico" id="pay-bonifico" className="sr-only" />
+                            <CreditCard className="mb-2 h-6 w-6" />
+                            <span className="text-sm font-bold">Bonifico</span>
                           </Label>
                         </RadioGroup>
 
-                        <div className="mt-4 p-4 border rounded-xl bg-muted/20 min-h-[200px]">
-                          {signatureMethod === 'grafica' ? (
-                            <div className="flex flex-col items-center">
-                              <canvas ref={canvasRef} width={500} height={120} className="bg-white border rounded shadow-inner cursor-crosshair" onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={stopDrawing} onMouseLeave={stopDrawing} />
-                              <Button variant="ghost" size="sm" className="mt-2 text-xs" onClick={clearSignature}>Pulisci firma</Button>
-                            </div>
-                          ) : (
-                            <div className="space-y-4">
-                              <div className="flex gap-2">
-                                <Input placeholder="+39 3XX XXXXXXX" value={phoneNumber} onChange={e => setPhoneNumber(e.target.value)} disabled={otpSent || isVerified} />
-                                {!otpSent && <Button onClick={handleSendOtp}>Invia Codice</Button>}
-                              </div>
-                              {otpSent && !isVerified && (
-                                <div className="flex gap-2 animate-in zoom-in-95">
-                                  <Input placeholder="Codice 123456" value={otpCode} onChange={e => setOtpCode(e.target.value)} />
-                                  <Button onClick={handleVerifyOtp} disabled={otpCode.length !== 6}>Verifica</Button>
-                                </div>
-                              )}
-                              {isVerified && <div className="text-center text-green-600 font-bold">Identità Verificata</div>}
-                            </div>
-                          )}
+                        <div className="flex items-center justify-between p-4 bg-muted/20 rounded-xl">
+                          <div className="space-y-0.5">
+                            <Label className="text-base">Richiedi piano rateale</Label>
+                            <p className="text-xs text-muted-foreground">Predisposizione piano da ufficio amministrativo</p>
+                          </div>
+                          <Switch checked={isInstallmentPlan} onCheckedChange={setIsInstallmentPlan} />
                         </div>
+
+                        {isInstallmentPlan && (
+                          <div className="space-y-4 p-4 border rounded-xl animate-in fade-in">
+                            <div className="flex items-center justify-between">
+                              <Label className="font-bold">Dettaglio Rate</Label>
+                              <Button variant="outline" size="sm" onClick={addInstallment} className="h-8 gap-2">
+                                <PlusCircle className="h-4 w-4" /> Aggiungi Rata
+                              </Button>
+                            </div>
+                            <div className="space-y-2">
+                              {installments.map((inst, idx) => (
+                                <div key={idx} className="flex gap-2 items-center">
+                                  <div className="relative flex-1">
+                                    <CalendarDays className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                                    <Input type="date" value={inst.date} onChange={e => updateInstallment(idx, 'date', e.target.value)} className="pl-9" />
+                                  </div>
+                                  <div className="relative flex-1">
+                                    <Euro className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                                    <Input type="number" placeholder="Importo" value={inst.amount} onChange={e => updateInstallment(idx, 'amount', parseFloat(e.target.value) || 0)} className="pl-9" />
+                                  </div>
+                                  <Button variant="ghost" size="icon" onClick={() => removeInstallment(idx)}><Trash2 className="h-4 w-4" /></Button>
+                                </div>
+                              ))}
+                              {installments.length === 0 && <p className="text-center text-xs text-muted-foreground py-4">Nessuna rata aggiunta.</p>}
+                            </div>
+                          </div>
+                        )}
                       </section>
                     </div>
                   )}
@@ -835,7 +717,10 @@ export default function ContrattiPage() {
                   {step > 1 && <Button variant="outline" onClick={() => setStep(step - 1)}>Indietro</Button>}
                   <div className="ml-auto">
                     {step < maxSteps ? (
-                      <Button onClick={() => setStep(step + 1)} disabled={(step === 1 && !selectedClientId && !newClientData.name)}>Avanti</Button>
+                      <Button onClick={() => setStep(step + 1)} disabled={
+                        (step === 1 && !selectedClientId && !newClientData.name) ||
+                        (step === 5 && !isSignatureValid)
+                      }>Avanti</Button>
                     ) : (
                       <Button onClick={handleCreateJob} disabled={selectedServiceIds.length === 0}>Salva Contratto</Button>
                     )}
@@ -846,186 +731,7 @@ export default function ContrattiPage() {
           </div>
         </div>
 
-        <Dialog open={isDetailsOpen} onOpenChange={setIsDetailsOpen}>
-          <DialogContent className="sm:max-w-[1000px] h-[90vh] flex flex-col p-0 overflow-hidden">
-            <DialogHeader className="p-6 border-b">
-              <div className="flex items-center justify-between">
-                <DialogTitle className="flex items-center gap-2 text-2xl">
-                  <Briefcase className="h-6 w-6 text-primary" /> 
-                  Dettagli Contratto {selectedJobId}
-                </DialogTitle>
-                <div className="flex items-center gap-2">
-                  <Badge className="bg-green-100 text-green-700">IN CORSO</Badge>
-                  <Badge variant="outline" className="uppercase">{selectedJob?.type}</Badge>
-                </div>
-              </div>
-            </DialogHeader>
-
-            <Tabs defaultValue="preview" className="flex-1 flex flex-col min-h-0">
-              <div className="px-6 border-b bg-muted/20">
-                <TabsList className="bg-transparent border-none h-12 gap-6">
-                  <TabsTrigger value="preview" className="data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2">
-                    <FileText className="h-4 w-4" /> Anteprima
-                  </TabsTrigger>
-                  <TabsTrigger value="pagamenti" className="data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2">
-                    <Wallet className="h-4 w-4" /> Pagamenti
-                  </TabsTrigger>
-                  <TabsTrigger value="lavorazioni" className="data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2">
-                    <Briefcase className="h-4 w-4" /> Lavorazioni
-                  </TabsTrigger>
-                </TabsList>
-              </div>
-
-              <div className="flex-1 overflow-hidden">
-                <TabsContent value="preview" className="h-full m-0 p-6 bg-slate-100/50 overflow-y-auto">
-                  <div className="max-w-[800px] mx-auto">
-                    <Card className="p-12 min-h-[800px] bg-white shadow-lg">
-                      <div className="flex justify-between items-start mb-12">
-                        <div className="space-y-1">
-                          <h2 className="text-3xl font-black text-primary italic">VINSYSTEM 2.0 AI</h2>
-                          <p className="text-[10px] text-muted-foreground uppercase">Chemical SpA Solutions</p>
-                        </div>
-                        <div className="text-right text-sm">
-                          <p className="font-bold">Protocollo: {selectedJobId}</p>
-                          <p>Data: {isMounted ? format(new Date(), 'dd/MM/yyyy') : '...'}</p>
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-2 gap-12 mb-12 text-sm">
-                        <div className="space-y-1">
-                          <p className="font-bold border-b mb-2 uppercase text-[10px] text-muted-foreground">Prestatore</p>
-                          <p className="font-bold">Vinsystem 2.0 AI Srl</p>
-                          <p>Via dell'Innovazione 12, Milano</p>
-                        </div>
-                        <div className="space-y-1">
-                          <p className="font-bold border-b mb-2 uppercase text-[10px] text-muted-foreground">Committente</p>
-                          <p className="font-bold">{selectedJobClient?.name}</p>
-                          <p>{selectedJobClient?.address}, {selectedJobClient?.city}</p>
-                        </div>
-                      </div>
-                    </Card>
-                  </div>
-                </TabsContent>
-
-                <TabsContent value="pagamenti" className="h-full m-0 p-6 overflow-y-auto">
-                  <div className="grid md:grid-cols-3 gap-6">
-                    <Card className="col-span-2 shadow-none border">
-                      <CardHeader className="flex flex-row items-center justify-between">
-                        <div>
-                          <CardTitle className="text-lg">Storico Incassi</CardTitle>
-                          <CardDescription>Pagamenti registrati per questa commessa.</CardDescription>
-                        </div>
-                        {canManagePayments && (
-                          <Button size="sm" className="gap-2" onClick={() => setIsPaymentDialogOpen(true)}>
-                            <PlusCircle className="h-4 w-4" /> Registra Pagamento
-                          </Button>
-                        )}
-                      </CardHeader>
-                      <CardContent>
-                        <Table>
-                          <TableHeader>
-                            <TableRow>
-                              <TableHead>Data</TableHead>
-                              <TableHead>Metodo</TableHead>
-                              <TableHead className="text-right">Importo</TableHead>
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            {jobPayments.map(p => (
-                              <TableRow key={p.id}>
-                                <TableCell className="text-sm">{p.date}</TableCell>
-                                <TableCell className="text-sm capitalize">{p.method}</TableCell>
-                                <TableCell className="text-sm text-right font-bold">€{p.amount.toLocaleString()}</TableCell>
-                              </TableRow>
-                            ))}
-                            {jobPayments.length === 0 && (
-                              <TableRow>
-                                <TableCell colSpan={3} className="text-center italic py-4 text-muted-foreground">Nessun pagamento registrato</TableCell>
-                              </TableRow>
-                            )}
-                          </TableBody>
-                        </Table>
-                      </CardContent>
-                    </Card>
-                    <div className="space-y-6">
-                      <Card className="bg-primary/5 shadow-none border">
-                        <CardHeader><CardTitle className="text-base">Stato Contabile</CardTitle></CardHeader>
-                        <CardContent className="space-y-4">
-                          <div className="flex justify-between text-sm">
-                            <span className="text-muted-foreground">Valore Totale</span>
-                            <span className="font-bold">€{selectedJob?.value.toLocaleString()}</span>
-                          </div>
-                          <div className="flex justify-between text-sm">
-                            <span className="text-muted-foreground">Incassato</span>
-                            <span className="font-bold text-green-600">€{totalPaid.toLocaleString()}</span>
-                          </div>
-                          <Separator />
-                          <div className="flex justify-between text-sm">
-                            <span className="font-bold">Residuo</span>
-                            <span className="font-bold text-destructive">€{(selectedJob ? (selectedJob.value - totalPaid) : 0).toLocaleString()}</span>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    </div>
-                  </div>
-                </TabsContent>
-
-                <TabsContent value="lavorazioni" className="h-full m-0 p-6 overflow-y-auto">
-                  <div className="border rounded-xl bg-white overflow-hidden">
-                    <Table>
-                      <TableHeader className="bg-muted/50">
-                        <TableRow>
-                          <TableHead>Servizio</TableHead>
-                          <TableHead>Tipo</TableHead>
-                          <TableHead className="text-right">Azioni</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        <TableRow>
-                          <TableCell className="font-medium">Audit Sicurezza Livello 1</TableCell>
-                          <TableCell><Badge variant="outline">Ispezione</Badge></TableCell>
-                          <TableCell className="text-right"><Button variant="ghost" size="sm">Verbale</Button></TableCell>
-                        </TableRow>
-                      </TableBody>
-                    </Table>
-                  </div>
-                </TabsContent>
-              </div>
-            </Tabs>
-          </DialogContent>
-        </Dialog>
-
-        <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
-          <DialogContent className="sm:max-w-[400px]">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2"><Euro className="h-5 w-5" /> Registra Pagamento</DialogTitle>
-            </DialogHeader>
-            <div className="space-y-4 py-4">
-              <div className="space-y-1.5">
-                <Label>Importo Incassato (€)</Label>
-                <Input type="number" placeholder="0.00" value={newPayment.amount} onChange={e => setNewPayment({...newPayment, amount: e.target.value})} />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Metodo</Label>
-                <Select value={newPayment.method} onValueChange={v => setNewPayment({...newPayment, method: v})}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="bonifico">Bonifico</SelectItem>
-                    <SelectItem value="assegno">Assegno</SelectItem>
-                    <SelectItem value="contanti">Contanti</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label>Note</Label>
-                <Textarea value={newPayment.note} onChange={e => setNewPayment({...newPayment, note: e.target.value})} />
-              </div>
-            </div>
-            <DialogFooter>
-              <Button onClick={handleRegisterPayment} className="w-full">Conferma Pagamento</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-
+        {/* Elenco Contratti Table */}
         <Card className="shadow-sm border-none">
           <CardHeader className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div>
@@ -1034,7 +740,7 @@ export default function ContrattiPage() {
             </div>
             <div className="relative w-full md:w-72">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input className="pl-10" placeholder="Cerca protocollo o cliente..." />
+              <Input className="pl-10" placeholder="Cerca..." />
             </div>
           </CardHeader>
           <CardContent>
@@ -1056,18 +762,19 @@ export default function ContrattiPage() {
                       <TableCell className="font-mono text-xs font-bold">{contract.id}</TableCell>
                       <TableCell>
                         <div className="flex flex-col">
-                          <span className="font-semibold">{client?.name || 'Cliente Nuovo'}</span>
+                          <span className="font-semibold">{client?.name || 'Cliente'}</span>
                           <span className="text-[10px] text-muted-foreground uppercase">{contract.type}</span>
                         </div>
                       </TableCell>
                       <TableCell>
-                        {contract.paymentStatus === 'saldato' && <Badge className="bg-green-100 text-green-700 hover:bg-green-100 border-green-200">SALDATO</Badge>}
-                        {contract.paymentStatus === 'parziale' && <Badge variant="outline" className="text-orange-600 bg-orange-50 border-orange-200">PARZIALE</Badge>}
-                        {contract.paymentStatus === 'non_saldato' && <Badge variant="destructive" className="bg-red-50 text-red-700 border-red-200 hover:bg-red-50">NON SALDATO</Badge>}
+                        {contract.paymentStatus === 'saldato' && <Badge className="bg-green-100 text-green-700">SALDATO</Badge>}
+                        {contract.paymentStatus === 'parziale' && <Badge variant="outline" className="text-orange-600 bg-orange-50">PARZIALE</Badge>}
+                        {contract.paymentStatus === 'pagamento_rateale' && <Badge className="bg-blue-100 text-blue-700">RATEALE</Badge>}
+                        {contract.paymentStatus === 'non_saldato' && <Badge variant="destructive" className="bg-red-50 text-red-700">NON SALDATO</Badge>}
                       </TableCell>
                       <TableCell className="text-right font-bold">{isMounted ? `€${contract.value.toLocaleString()}` : "..."}</TableCell>
                       <TableCell className="text-right">
-                        <Button variant="ghost" size="sm" className="gap-2 h-8" onClick={() => { setSelectedJobId(contract.id); setIsDetailsOpen(true); }}>
+                        <Button variant="ghost" size="sm" onClick={() => { setSelectedJobId(contract.id); setIsDetailsOpen(true); }}>
                           <Eye className="h-4 w-4" /> Dettagli
                         </Button>
                       </TableCell>
