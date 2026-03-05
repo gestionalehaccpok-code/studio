@@ -1,4 +1,4 @@
-import { User, Client, Contract, WorkOrder, InspectionReport } from './types';
+import { User, Client, Contract, WorkOrder, InspectionReport, Service } from './types';
 
 export const MOCK_USERS: User[] = [
   { id: '1', name: 'Marco Rossi', email: 'marco.rossi@example.com', role: 'superadmin' },
@@ -77,4 +77,23 @@ export const MOCK_REPORTS: InspectionReport[] = [
     content: 'All systems operational. Minor bugs identified in the navigation module.',
     status: 'finalized',
   },
+];
+
+export const MOCK_SERVICES: Service[] = [
+  {
+    id: 's1',
+    name: 'Audit Sicurezza Livello 1',
+    price: 500,
+    taxRate: 22,
+    duration: '4 ore',
+    type: 'visita ispettiva'
+  },
+  {
+    id: 's2',
+    name: 'Corso Antincendio Rischio Medio',
+    price: 1200,
+    taxRate: 22,
+    duration: '8 ore',
+    type: 'formazione'
+  }
 ];

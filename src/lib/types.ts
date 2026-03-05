@@ -48,3 +48,14 @@ export interface InspectionReport {
   content: string;
   status: 'draft' | 'finalized';
 }
+
+export type ServiceType = 'visita ispettiva' | 'formazione';
+
+export interface Service {
+  id: string;
+  name: string;
+  price: number;
+  taxRate: number; // IVA
+  duration: string;
+  type: ServiceType;
+}
