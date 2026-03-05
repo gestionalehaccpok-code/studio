@@ -23,7 +23,9 @@ import {
   Thermometer,
   AlertCircle,
   Layers,
-  FileText
+  FileText,
+  Mail,
+  Loader2
 } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -43,6 +45,7 @@ import { LabSample, ShipmentList, AnalysisType, ListStatus, InspectionReport } f
 import Image from "next/image";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { downloadPdf } from "@/lib/pdf-export";
 
 export default function LaboratoryPage() {
   const { jobs: allJobs } = useJobs();
@@ -58,6 +61,7 @@ export default function LaboratoryPage() {
   const [selectedList, setSelectedList] = useState<ShipmentList | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeAnalysisTab, setActiveAnalysisTab] = useState<AnalysisType>('tampone');
+  const [isExporting, setIsExporting] = useState(false);
   
   const [targetListId, setTargetListId] = useState<string>("new");
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
@@ -204,6 +208,25 @@ export default function LaboratoryPage() {
       setSelectedList({ ...selectedList, status: newStatus });
     }
     toast({ title: "Stato Aggiornato", description: `La lista è ora in stato: ${newStatus.replace('_', ' ')}` });
+  };
+
+  const handleExportListEmail = async () => {
+    if (!selectedList) return;
+    setIsExporting(true);
+    
+    // 1. Genera e scarica il PDF
+    await downloadPdf('shipment-list-capture', `Lista_Spedizione_${selectedList.id}.pdf`);
+    setIsExporting(false);
+
+    // 2. Apre l'app email con mailto
+    const subject = encodeURIComponent(`Invio Lista Spedizione ${selectedList.id} - ${selectedList.type.toUpperCase()}`);
+    const body = encodeURIComponent(`Gentile laboratorio,\nin allegato trasmettiamo la lista di spedizione campioni ${selectedList.id} per le analisi di tipo ${selectedList.type.toUpperCase()}.\n\nRestiamo in attesa del rapporto di prova.\n\nSaluti,\nChemichal SpA`);
+    window.location.href = `mailto:?subject=${subject}&body=${body}`;
+    
+    toast({ 
+      title: "PDF Pronto", 
+      description: "Il file è stato scaricato. Allegalo ora al messaggio email che è stato appena aperto." 
+    });
   };
 
   const getStatusBadge = (status: ListStatus) => {
@@ -544,61 +567,96 @@ export default function LaboratoryPage() {
               </div>
             </DialogHeader>
 
-            <div className="flex-1 overflow-y-auto p-6 space-y-8 bg-slate-50/50">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <Card className="p-4 flex flex-col gap-1 border-none shadow-sm bg-white">
-                  <span className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Data Creazione</span>
-                  <span className="text-sm font-bold">{selectedList?.date}</span>
-                </Card>
-                <Card className="p-4 flex flex-col gap-1 border-none shadow-sm bg-white">
-                  <span className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Totale Campioni</span>
-                  <span className="text-sm font-bold">{selectedList?.samples.length} unità</span>
-                </Card>
-                <Card className="p-4 flex flex-col gap-1 border-none shadow-sm bg-white">
-                  <span className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Stato Spedizione</span>
-                  <div className="mt-1">{selectedList && getStatusBadge(selectedList.status)}</div>
-                </Card>
-              </div>
+            <div className="flex-1 overflow-y-auto bg-slate-100/50">
+              <div id="shipment-list-capture" className="p-8 space-y-8 bg-white m-6 rounded-xl border shadow-xl min-h-[800px]">
+                <div className="flex justify-between items-start border-b-2 border-primary pb-6">
+                  <div className="space-y-1">
+                    <h2 className="text-xl font-black text-primary uppercase">Chemichal S.p.A.</h2>
+                    <p className="text-[9px] leading-relaxed text-muted-foreground uppercase font-bold tracking-widest">
+                      Laboratorio Analisi & Controllo Qualità
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <h3 className="text-lg font-black uppercase tracking-tighter">Lista Spedizione Campioni</h3>
+                    <p className="text-xs font-bold text-muted-foreground">ID: {selectedList?.id}</p>
+                    <p className="text-[10px]">Data: {selectedList?.date}</p>
+                  </div>
+                </div>
 
-              <div className="space-y-4">
-                <h4 className="text-xs font-black uppercase tracking-widest text-primary flex items-center gap-2">
-                  <Beaker className="h-4 w-4" /> Campioni Inclusi nella Spedizione
-                </h4>
-                <div className="border rounded-xl bg-white overflow-hidden shadow-sm">
-                  <Table>
-                    <TableHeader>
-                      <TableRow className="bg-slate-50/50">
-                        <TableHead className="text-[10px] font-bold h-9">VERBALE RIF.</TableHead>
-                        <TableHead className="text-[10px] font-bold h-9">CLIENTE</TableHead>
-                        <TableHead className="text-[10px] font-bold h-9">PUNTO DI PRELIEVO</TableHead>
-                        <TableHead className="text-[10px] font-bold h-9">ANALISI</TableHead>
-                        {selectedList?.type === 'acqua' && <TableHead className="text-[10px] font-bold h-9 text-right">TEMP.</TableHead>}
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {selectedList?.samples.map((sample) => (
-                        <TableRow key={sample.id}>
-                          <TableCell className="text-[10px] font-mono font-bold text-primary">{sample.contractId}</TableCell>
-                          <TableCell className="text-xs font-black">{sample.clientName}</TableCell>
-                          <TableCell className="text-xs italic">{sample.point}</TableCell>
-                          <TableCell>
-                            <Badge variant="secondary" className="text-[9px] uppercase font-black">{sample.analysis}</Badge>
-                          </TableCell>
-                          {selectedList?.type === 'acqua' && (
-                            <TableCell className="text-right text-xs font-black text-blue-600">{sample.temp}°C</TableCell>
-                          )}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                  <Card className="p-4 flex flex-col gap-1 border-none shadow-sm bg-slate-50">
+                    <span className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Data Creazione</span>
+                    <span className="text-sm font-bold">{selectedList?.date}</span>
+                  </Card>
+                  <Card className="p-4 flex flex-col gap-1 border-none shadow-sm bg-slate-50">
+                    <span className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Totale Campioni</span>
+                    <span className="text-sm font-bold">{selectedList?.samples.length} unità</span>
+                  </Card>
+                  <Card className="p-4 flex flex-col gap-1 border-none shadow-sm bg-slate-50">
+                    <span className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Stato Spedizione</span>
+                    <div className="mt-1">{selectedList && getStatusBadge(selectedList.status)}</div>
+                  </Card>
+                </div>
+
+                <div className="space-y-4">
+                  <h4 className="text-xs font-black uppercase tracking-widest text-primary flex items-center gap-2 border-b pb-2">
+                    <Beaker className="h-4 w-4" /> Campioni Inclusi nella Spedizione
+                  </h4>
+                  <div className="border rounded-xl bg-white overflow-hidden shadow-sm">
+                    <Table>
+                      <TableHeader>
+                        <TableRow className="bg-slate-50/50">
+                          <TableHead className="text-[10px] font-bold h-9">VERBALE RIF.</TableHead>
+                          <TableHead className="text-[10px] font-bold h-9">CLIENTE</TableHead>
+                          <TableHead className="text-[10px] font-bold h-9">PUNTO DI PRELIEVO</TableHead>
+                          <TableHead className="text-[10px] font-bold h-9">ANALISI</TableHead>
+                          {selectedList?.type === 'acqua' && <TableHead className="text-[10px] font-bold h-9 text-right">TEMP.</TableHead>}
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+                      </TableHeader>
+                      <TableBody>
+                        {selectedList?.samples.map((sample) => (
+                          <TableRow key={sample.id}>
+                            <TableCell className="text-[10px] font-mono font-bold text-primary">{sample.contractId}</TableCell>
+                            <TableCell className="text-xs font-black">{sample.clientName}</TableCell>
+                            <TableCell className="text-xs italic">{sample.point}</TableCell>
+                            <TableCell>
+                              <Badge variant="secondary" className="text-[9px] uppercase font-black">{sample.analysis}</Badge>
+                            </TableCell>
+                            {selectedList?.type === 'acqua' && (
+                              <TableCell className="text-right text-xs font-black text-blue-600">{sample.temp}°C</TableCell>
+                            )}
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </div>
+
+                <div className="mt-12 pt-12 border-t grid grid-cols-2 gap-12">
+                  <div className="text-center">
+                    <p className="text-[8px] uppercase font-black text-muted-foreground mb-8">Responsabile Qualità In loco</p>
+                    <div className="border-b border-dashed border-slate-300 h-12 flex items-center justify-center">
+                      <span className="text-[10px] italic">Firma incaricato</span>
+                    </div>
+                  </div>
+                  <div className="text-center">
+                    <p className="text-[8px] uppercase font-black text-muted-foreground mb-8">Accettazione Laboratorio</p>
+                    <div className="border-b border-dashed border-slate-300 h-12"></div>
+                  </div>
                 </div>
               </div>
             </div>
 
             <DialogFooter className="p-6 border-t bg-card">
               <Button variant="ghost" onClick={() => setIsDetailsOpen(false)}>Chiudi</Button>
-              <Button variant="outline" className="gap-2 font-bold" onClick={() => window.print()}>
-                <ClipboardList className="h-4 w-4" /> Stampa Lista Invio
+              <Button 
+                variant="outline" 
+                className="gap-2 font-bold text-blue-600 border-blue-200 hover:bg-blue-50" 
+                onClick={handleExportListEmail}
+                disabled={isExporting}
+              >
+                {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}
+                Genera PDF & Invia Email
               </Button>
               <Button className="gap-2 font-bold bg-primary px-8 shadow-sm" onClick={() => setIsDetailsOpen(false)}>
                 <Save className="h-4 w-4" /> Salva Modifiche
