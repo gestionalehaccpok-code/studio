@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { populateInspectionReport } from "@/ai/flows/ai-inspection-report-populator";
 import { useToast } from "@/hooks/use-toast";
 import { MOCK_REPORTS } from "@/lib/mock-data";
+import { Badge } from "@/components/ui/badge";
 
 export default function InspectionsPage() {
   const [isPopulating, setIsPopulating] = useState(false);
