@@ -1,4 +1,3 @@
-
 import type {Metadata} from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
@@ -6,6 +5,7 @@ import { JobsProvider } from "@/lib/contexts/JobsContext";
 import { LabProvider } from "@/lib/contexts/LabContext";
 import { ClientsProvider } from "@/lib/contexts/ClientsContext";
 import { ServicesProvider } from "@/lib/contexts/ServicesContext";
+import { FirebaseClientProvider } from '@/firebase/client-provider';
 
 export const metadata: Metadata = {
   title: 'Vinsystem 2.0 AI - Chemical SpA Solutions',
@@ -25,16 +25,18 @@ export default function RootLayout({
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=PT+Sans:wght@400;700&display=swap" rel="stylesheet" />
       </head>
       <body className="font-body antialiased">
-        <ClientsProvider>
-          <ServicesProvider>
-            <JobsProvider>
-              <LabProvider>
-                {children}
-                <Toaster />
-              </LabProvider>
-            </JobsProvider>
-          </ServicesProvider>
-        </ClientsProvider>
+        <FirebaseClientProvider>
+          <ClientsProvider>
+            <ServicesProvider>
+              <JobsProvider>
+                <LabProvider>
+                  {children}
+                  <Toaster />
+                </LabProvider>
+              </JobsProvider>
+            </ServicesProvider>
+          </ClientsProvider>
+        </FirebaseClientProvider>
       </body>
     </html>
   );

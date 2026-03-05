@@ -28,8 +28,10 @@ import {
   SidebarSeparator,
 } from "@/components/ui/sidebar";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useAuth, useUser } from "@/firebase";
+import { signOut } from "firebase/auth";
 
 const navItems = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
@@ -38,13 +40,25 @@ const navItems = [
   { name: "Verbali Ispezione", href: "/inspections", icon: ClipboardCheck },
   { name: "Scadenzario", href: "/schedule", icon: CalendarDays },
   { name: "Laboratorio", href: "/laboratory", icon: Beaker },
-  { name: "Utenti", href: "/users", icon: ShieldCheck, roles: ["superadmin"] },
   { name: "Impostazioni", href: "/settings", icon: Settings },
 ];
 
 export function AppSidebar() {
   const pathname = usePathname();
-  const currentUser = { name: "Marco Rossi", role: "superadmin" };
+  const { user } = useUser();
+  const { auth } = useAuth();
+  const router = useRouter();
+
+  // Mocking role for UI demo purpose, should come from firestore User doc in real app
+  const currentUser = { 
+    name: user?.displayName || user?.email?.split('@')[0] || "Utente", 
+    role: "superadmin" 
+  };
+
+  const handleLogout = async () => {
+    await signOut(auth);
+    router.push("/login");
+  };
 
   return (
     <Sidebar variant="inset">
@@ -66,7 +80,6 @@ export function AppSidebar() {
           <SidebarGroupContent>
             <SidebarMenu>
               {navItems.map((item) => {
-                if (item.roles && !item.roles.includes(currentUser.role)) return null;
                 const isActive = pathname.startsWith(item.href);
                 return (
                   <SidebarMenuItem key={item.name}>
@@ -94,7 +107,10 @@ export function AppSidebar() {
             <span className="text-sm font-bold truncate">{currentUser.name}</span>
             <span className="text-[10px] text-muted-foreground uppercase font-bold">{currentUser.role}</span>
           </div>
-          <button className="ml-auto text-muted-foreground hover:text-destructive transition-colors">
+          <button 
+            className="ml-auto text-muted-foreground hover:text-destructive transition-colors"
+            onClick={handleLogout}
+          >
             <LogOut className="h-4 w-4" />
           </button>
         </div>
