@@ -260,32 +260,37 @@ export default function ContractsPage() {
   const handleSaveCorsista = () => {
     if (!currentServiceIdForCorsista || !editingCorsista) return;
 
-    setServiceCorsisti(prev => {
-      const existing = prev[currentServiceIdForCorsista] || [];
-      const index = existing.findIndex(c => c.id === editingCorsista.id);
-      
-      let newList;
-      if (index > -1) {
-        newList = existing.map(c => c.id === editingCorsista.id ? editingCorsista : c);
-      } else {
-        newList = [...existing, editingCorsista];
-      }
+    const existing = serviceCorsisti[currentServiceIdForCorsista] || [];
+    const index = existing.findIndex(c => c.id === editingCorsista.id);
+    
+    let newList: Corsista[];
+    if (index > -1) {
+      newList = existing.map(c => c.id === editingCorsista.id ? editingCorsista : c);
+    } else {
+      newList = [...existing, editingCorsista];
+    }
 
-      return {
-        ...prev,
-        [currentServiceIdForCorsista]: newList
-      };
-    });
+    setServiceCorsisti(prev => ({
+      ...prev,
+      [currentServiceIdForCorsista]: newList
+    }));
+
+    // Update quantity automatically based on corsisti count
+    updateServiceConfig(currentServiceIdForCorsista, 'qty', newList.length);
 
     setIsCorsistaModalOpen(false);
     setEditingCorsista(null);
   };
 
   const removeCorsista = (serviceId: string, corsistaId: string) => {
+    const newList = (serviceCorsisti[serviceId] || []).filter(c => c.id !== corsistaId);
     setServiceCorsisti(prev => ({
       ...prev,
-      [serviceId]: (prev[serviceId] || []).filter(c => c.id !== corsistaId)
+      [serviceId]: newList
     }));
+    
+    // Update quantity automatically (minimum 1 if selected, or match count)
+    updateServiceConfig(serviceId, 'qty', Math.max(1, newList.length));
   };
 
   const toggleJobType = (type: string) => {
