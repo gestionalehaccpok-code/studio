@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -25,12 +26,17 @@ import {
   PenTool,
   MessageSquare,
   ChevronRight,
-  ChevronLeft
+  ChevronLeft,
+  FlaskConical,
+  Droplets,
+  Pizza,
+  Layers
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
+import { useServices } from "@/lib/contexts/ServicesContext";
 import { 
   Dialog, 
   DialogContent, 
@@ -49,10 +55,13 @@ import { InspectionReport, Contract, Client } from "@/lib/types";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Separator } from "@/components/ui/separator";
 
 export default function InspectionsPage() {
   const { jobs: allContracts } = useJobs();
   const { clients: allClients } = useClients();
+  const { inspectionSettings } = useServices();
   const { toast } = useToast();
   
   const [reports, setReports] = useState<InspectionReport[]>([]);
@@ -67,6 +76,13 @@ export default function InspectionsPage() {
   const [clientSearch, setClientSearch] = useState("");
   const [reportNotes, setReportNotes] = useState("");
   const [aiResult, setAiResult] = useState("");
+  
+  // Predefined analysis selection state
+  const [selectedAnalyses, setSelectedAnalyses] = useState<Record<string, string[]>>({
+    tamponi: [],
+    acqua: [],
+    alimenti: []
+  });
 
   // Signature state
   const [signatureMethod, setSignatureMethod] = useState<"grafica" | "otp">("grafica");
@@ -115,14 +131,33 @@ export default function InspectionsPage() {
     });
   }, [reports, allContracts, allClients, searchQuery]);
 
+  const toggleAnalysis = (type: string, name: string) => {
+    setSelectedAnalyses(prev => {
+      const current = prev[type] || [];
+      const updated = current.includes(name) 
+        ? current.filter(n => n !== name) 
+        : [...current, name];
+      return { ...prev, [type]: updated };
+    });
+  };
+
   const handleGenerateAiReport = async () => {
-    if (!reportNotes) {
-      toast({ title: "Note mancanti", description: "Inserisci dei dettagli per generare il verbale.", variant: "destructive" });
+    // Combine notes with selected analyses for better AI context
+    const analysesSummary = Object.entries(selectedAnalyses)
+      .filter(([_, list]) => list.length > 0)
+      .map(([type, list]) => `${type.toUpperCase()}: ${list.join(', ')}`)
+      .join('\n');
+
+    const fullDetails = `ANALISI EFFETTUATE:\n${analysesSummary}\n\nOSSERVAZIONI:\n${reportNotes}`;
+
+    if (!reportNotes && !analysesSummary) {
+      toast({ title: "Dati mancanti", description: "Inserisci dei dettagli o seleziona delle analisi per generare il verbale.", variant: "destructive" });
       return;
     }
+
     setIsAiLoading(true);
     try {
-      const result = await populateInspectionReport({ reportDetails: reportNotes });
+      const result = await populateInspectionReport({ reportDetails: fullDetails });
       setAiResult(result.populatedReport);
       toast({ title: "Verbale Generato", description: "L'AI ha strutturato il verbale correttamente." });
     } catch (err) {
@@ -135,7 +170,6 @@ export default function InspectionsPage() {
   const handleSaveReport = () => {
     if (!selectedClientId || !aiResult) return;
 
-    // Se non c'è una selezione esplicita, cerchiamo il primo contratto attivo per il cliente
     const contract = allContracts.find(c => c.clientId === selectedClientId && c.status === 'active');
     const contractId = contract ? contract.id : `PRT-GEN-${Date.now()}`;
 
@@ -160,7 +194,7 @@ export default function InspectionsPage() {
       id: `VRB-${format(new Date(), 'yyyy')}-${(reports.length + 1).toString().padStart(3, '0')}`,
       contractId: contractId,
       date: format(new Date(), 'dd/MM/yyyy'),
-      inspectorId: "1", // Marco Rossi (superadmin)
+      inspectorId: "1",
       content: aiResult,
       status: 'finalized',
       signature: signatureData
@@ -183,9 +217,9 @@ export default function InspectionsPage() {
     setIsVerified(false);
     setPhoneNumber("");
     setOtpCode("");
+    setSelectedAnalyses({ tamponi: [], acqua: [], alimenti: [] });
   };
 
-  // Signature Canvas Helpers
   const startDrawing = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -253,7 +287,7 @@ export default function InspectionsPage() {
                 <Plus className="h-4 w-4" /> Nuovo Verbale
               </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[850px] max-h-[90vh] flex flex-col p-0 overflow-hidden">
+            <DialogContent className="sm:max-w-[900px] max-h-[90vh] flex flex-col p-0 overflow-hidden">
               <DialogHeader className="p-6 border-b">
                 <DialogTitle className="flex items-center gap-2">
                   <ClipboardCheck className="h-5 w-5 text-primary" /> Redazione Nuovo Verbale Tecnico - Step {step} di 3
@@ -292,34 +326,115 @@ export default function InspectionsPage() {
                 )}
 
                 {step === 2 && (
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <Label className="text-base font-bold uppercase tracking-wider">Dettagli Osservazioni Ispettive</Label>
-                      <Button 
-                        variant="outline" 
-                        size="sm" 
-                        className="gap-2 border-primary/30 text-primary hover:bg-primary/5 bg-white"
-                        onClick={handleGenerateAiReport}
-                        disabled={isAiLoading || !reportNotes}
-                      >
-                        {isAiLoading ? <Clock className="h-3 w-3 animate-spin" /> : <Wand2 className="h-3 w-3" />}
-                        Genera con AI
-                      </Button>
-                    </div>
-                    <Textarea 
-                      placeholder="Descrivi quanto rilevato durante l'ispezione..."
-                      className="min-h-[150px] bg-white"
-                      value={reportNotes}
-                      onChange={(e) => setReportNotes(e.target.value)}
-                    />
-                    {aiResult && (
-                      <div className="space-y-2 pt-4 border-t">
-                        <Label className="text-xs font-bold text-muted-foreground uppercase">Risultato AI Strutturato</Label>
-                        <div className="bg-white border rounded-lg p-6 font-mono text-xs whitespace-pre-wrap leading-relaxed shadow-sm h-[300px] overflow-y-auto">
-                          {aiResult}
-                        </div>
+                  <div className="space-y-6">
+                    <div className="space-y-4">
+                      <Label className="text-base font-bold uppercase tracking-wider flex items-center gap-2">
+                        <Layers className="h-4 w-4 text-primary" /> Verifiche Ispettive
+                      </Label>
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        {/* Sezione Tamponi */}
+                        <Card className="bg-white border-none shadow-sm overflow-hidden">
+                          <CardHeader className="p-3 bg-purple-50 flex flex-row items-center gap-2">
+                            <FlaskConical className="h-4 w-4 text-purple-600" />
+                            <CardTitle className="text-xs font-black uppercase text-purple-700">Tamponi</CardTitle>
+                          </CardHeader>
+                          <CardContent className="p-3 space-y-2">
+                            {inspectionSettings.tamponi.map(analysis => (
+                              <div key={analysis.id} className="flex items-center space-x-2">
+                                <Checkbox 
+                                  id={`analysis-${analysis.id}`} 
+                                  checked={selectedAnalyses.tamponi.includes(analysis.name)}
+                                  onCheckedChange={() => toggleAnalysis('tamponi', analysis.name)}
+                                />
+                                <Label htmlFor={`analysis-${analysis.id}`} className="text-xs font-medium leading-none cursor-pointer">
+                                  {analysis.name}
+                                </Label>
+                              </div>
+                            ))}
+                            {inspectionSettings.tamponi.length === 0 && <p className="text-[10px] italic text-muted-foreground">Nessuna analisi configurata.</p>}
+                          </CardContent>
+                        </Card>
+
+                        {/* Sezione Acqua */}
+                        <Card className="bg-white border-none shadow-sm overflow-hidden">
+                          <CardHeader className="p-3 bg-blue-50 flex flex-row items-center gap-2">
+                            <Droplets className="h-4 w-4 text-blue-600" />
+                            <CardTitle className="text-xs font-black uppercase text-blue-700">Acqua</CardTitle>
+                          </CardHeader>
+                          <CardContent className="p-3 space-y-2">
+                            {inspectionSettings.acqua.map(analysis => (
+                              <div key={analysis.id} className="flex items-center space-x-2">
+                                <Checkbox 
+                                  id={`analysis-${analysis.id}`} 
+                                  checked={selectedAnalyses.acqua.includes(analysis.name)}
+                                  onCheckedChange={() => toggleAnalysis('acqua', analysis.name)}
+                                />
+                                <Label htmlFor={`analysis-${analysis.id}`} className="text-xs font-medium leading-none cursor-pointer">
+                                  {analysis.name}
+                                </Label>
+                              </div>
+                            ))}
+                            {inspectionSettings.acqua.length === 0 && <p className="text-[10px] italic text-muted-foreground">Nessuna analisi configurata.</p>}
+                          </CardContent>
+                        </Card>
+
+                        {/* Sezione Alimenti */}
+                        <Card className="bg-white border-none shadow-sm overflow-hidden">
+                          <CardHeader className="p-3 bg-orange-50 flex flex-row items-center gap-2">
+                            <Pizza className="h-4 w-4 text-orange-600" />
+                            <CardTitle className="text-xs font-black uppercase text-orange-700">Alimenti</CardTitle>
+                          </CardHeader>
+                          <CardContent className="p-3 space-y-2">
+                            {inspectionSettings.alimenti.map(analysis => (
+                              <div key={analysis.id} className="flex items-center space-x-2">
+                                <Checkbox 
+                                  id={`analysis-${analysis.id}`} 
+                                  checked={selectedAnalyses.alimenti.includes(analysis.name)}
+                                  onCheckedChange={() => toggleAnalysis('alimenti', analysis.name)}
+                                />
+                                <Label htmlFor={`analysis-${analysis.id}`} className="text-xs font-medium leading-none cursor-pointer">
+                                  {analysis.name}
+                                </Label>
+                              </div>
+                            ))}
+                            {inspectionSettings.alimenti.length === 0 && <p className="text-[10px] italic text-muted-foreground">Nessuna analisi configurata.</p>}
+                          </CardContent>
+                        </Card>
                       </div>
-                    )}
+                    </div>
+
+                    <Separator />
+
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-base font-bold uppercase tracking-wider">Osservazioni e Note</Label>
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          className="gap-2 border-primary/30 text-primary hover:bg-primary/5 bg-white"
+                          onClick={handleGenerateAiReport}
+                          disabled={isAiLoading || (!reportNotes && Object.values(selectedAnalyses).flat().length === 0)}
+                        >
+                          {isAiLoading ? <Clock className="h-3 w-3 animate-spin" /> : <Wand2 className="h-3 w-3" />}
+                          Genera Verbale con AI
+                        </Button>
+                      </div>
+                      <Textarea 
+                        placeholder="Inserisci ulteriori osservazioni rilevate in loco..."
+                        className="min-h-[120px] bg-white shadow-inner"
+                        value={reportNotes}
+                        onChange={(e) => setReportNotes(e.target.value)}
+                      />
+                      
+                      {aiResult && (
+                        <div className="space-y-2 pt-4 border-t animate-in fade-in zoom-in-95 duration-300">
+                          <Label className="text-[10px] font-black text-primary uppercase tracking-widest">Verbale Strutturato Generato</Label>
+                          <div className="bg-white border-2 border-primary/10 rounded-xl p-6 font-mono text-xs whitespace-pre-wrap leading-relaxed shadow-lg h-[300px] overflow-y-auto ring-1 ring-primary/5">
+                            {aiResult}
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 )}
 
