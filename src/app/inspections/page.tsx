@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -8,28 +9,21 @@ import { Badge } from "@/components/ui/badge";
 import { 
   Plus, 
   Search, 
-  Wand2, 
   FileText, 
   Eye, 
   Printer, 
   Calendar, 
-  User, 
   Building2, 
-  CheckCircle2, 
   Clock,
   History,
-  AlertCircle,
   ClipboardCheck,
   Check,
-  RotateCcw,
   PenTool,
-  MessageSquare,
   ChevronRight,
   ChevronLeft,
   FlaskConical,
   Droplets,
   Pizza,
-  Layers,
   Trash2,
   PlusCircle,
   Thermometer,
@@ -52,13 +46,11 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { populateInspectionReport } from "@/ai/flows/ai-inspection-report-populator";
 import { format } from "date-fns";
-import { InspectionReport, Contract, Client, InspectionData } from "@/lib/types";
+import { InspectionReport, InspectionData } from "@/lib/types";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Separator } from "@/components/ui/separator";
 
 export default function InspectionsPage() {
@@ -69,7 +61,6 @@ export default function InspectionsPage() {
   
   const [reports, setReports] = useState<InspectionReport[]>([]);
   const [isNewReportOpen, setIsNewReportOpen] = useState(false);
-  const [isAiLoading, setIsAiLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [isMounted, setIsMounted] = useState(false);
 
@@ -78,7 +69,6 @@ export default function InspectionsPage() {
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [clientSearch, setClientSearch] = useState("");
   const [reportNotes, setReportNotes] = useState("");
-  const [aiResult, setAiResult] = useState("");
   
   // Structured Inspection Data
   const [inspectionData, setInspectionData] = useState<InspectionData>({
@@ -176,32 +166,8 @@ export default function InspectionsPage() {
     }));
   };
 
-  const handleGenerateAiReport = async () => {
-    const tamponiStr = inspectionData.tamponi.map(t => `- TAMPONE: ${t.analysisName} alle ore ${t.time}. Punto: ${t.pointDescription}. Note: ${t.description}`).join('\n');
-    const acquaStr = inspectionData.prelieviAcqua.map(a => `- ACQUA: ${a.analysisName} alle ore ${a.time}. Temp: ${a.temperature}°C. Punto: ${a.pointDescription}. Note: ${a.description}`).join('\n');
-    const alimentiStr = inspectionData.prelieviAlimenti.map(a => `- ALIMENTO: ${a.analysisName} alle ore ${a.time}. Punto: ${a.pointDescription}. Note: ${a.description}`).join('\n');
-
-    const fullDetails = `ANALISI EFFETTUATE:\n${tamponiStr}\n${acquaStr}\n${alimentiStr}\n\nOSSERVAZIONI GENERALI:\n${reportNotes}`;
-
-    if (!reportNotes && !tamponiStr && !acquaStr && !alimentiStr) {
-      toast({ title: "Dati mancanti", description: "Inserisci dei dettagli o dei campionamenti per generare il verbale.", variant: "destructive" });
-      return;
-    }
-
-    setIsAiLoading(true);
-    try {
-      const result = await populateInspectionReport({ reportDetails: fullDetails });
-      setAiResult(result.populatedReport);
-      toast({ title: "Verbale Generato", description: "L'AI ha strutturato il verbale correttamente." });
-    } catch (err) {
-      toast({ title: "Errore AI", description: "Impossibile generare il verbale automaticamente.", variant: "destructive" });
-    } finally {
-      setIsAiLoading(false);
-    }
-  };
-
   const handleSaveReport = () => {
-    if (!selectedClientId || !aiResult) return;
+    if (!selectedClientId || !reportNotes) return;
 
     const contract = allContracts.find(c => c.clientId === selectedClientId && c.status === 'active');
     const contractId = contract ? contract.id : `PRT-GEN-${Date.now()}`;
@@ -228,7 +194,7 @@ export default function InspectionsPage() {
       contractId: contractId,
       date: format(new Date(), 'dd/MM/yyyy'),
       inspectorId: "1",
-      content: aiResult,
+      content: reportNotes,
       status: 'finalized',
       inspectionData: inspectionData,
       signature: signatureData
@@ -244,7 +210,6 @@ export default function InspectionsPage() {
     setStep(1);
     setSelectedClientId(null);
     setReportNotes("");
-    setAiResult("");
     setSignatureMethod("grafica");
     setHasSignature(false);
     setOtpSent(false);
@@ -504,34 +469,13 @@ export default function InspectionsPage() {
                     <Separator />
 
                     <div className="space-y-4">
-                      <div className="flex items-center justify-between">
-                        <Label className="text-base font-bold uppercase tracking-wider">Osservazioni e Note Generali</Label>
-                        <Button 
-                          variant="outline" 
-                          size="sm" 
-                          className="gap-2 border-primary/30 text-primary hover:bg-primary/5 bg-white shadow-sm"
-                          onClick={handleGenerateAiReport}
-                          disabled={isAiLoading}
-                        >
-                          {isAiLoading ? <Clock className="h-3 w-3 animate-spin" /> : <Wand2 className="h-3 w-3" />}
-                          Genera Verbale con AI
-                        </Button>
-                      </div>
+                      <Label className="text-base font-bold uppercase tracking-wider">Osservazioni e Note Generali</Label>
                       <Textarea 
-                        placeholder="Inserisci ulteriori osservazioni rilevate durante l'ispezione..."
-                        className="min-h-[120px] bg-white shadow-inner"
+                        placeholder="Redigi qui il contenuto del verbale tecnico..."
+                        className="min-h-[300px] bg-white shadow-inner font-mono text-sm leading-relaxed"
                         value={reportNotes}
                         onChange={(e) => setReportNotes(e.target.value)}
                       />
-                      
-                      {aiResult && (
-                        <div className="space-y-2 pt-4 border-t animate-in fade-in zoom-in-95 duration-300">
-                          <Label className="text-[10px] font-black text-primary uppercase tracking-widest">Verbale Tecnico Generato</Label>
-                          <div className="bg-white border-2 border-primary/10 rounded-xl p-6 font-mono text-xs whitespace-pre-wrap leading-relaxed shadow-lg h-[300px] overflow-y-auto ring-1 ring-primary/5">
-                            {aiResult}
-                          </div>
-                        </div>
-                      )}
                     </div>
                   </div>
                 )}
@@ -620,7 +564,7 @@ export default function InspectionsPage() {
                     onClick={step < 3 ? () => setStep(step + 1) : handleSaveReport}
                     disabled={
                       (step === 1 && !selectedClientId) ||
-                      (step === 2 && !aiResult) ||
+                      (step === 2 && !reportNotes) ||
                       (step === 3 && (signatureMethod === 'grafica' ? !hasSignature : !isVerified))
                     }
                   >
