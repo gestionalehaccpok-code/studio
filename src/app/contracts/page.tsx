@@ -47,7 +47,7 @@ import {
   X
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { MOCK_CONTRACTS, MOCK_CLIENTS, MOCK_SERVICES, MOCK_INSPECTION_SETTINGS } from "@/lib/mock-data";
+import { MOCK_CLIENTS, MOCK_SERVICES, MOCK_INSPECTION_SETTINGS } from "@/lib/mock-data";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { 
   Dialog, 
@@ -71,6 +71,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Contract, InspectionData } from "@/lib/types";
+import { useJobs } from "@/lib/contexts/JobsContext";
 
 type Tampone = { id: string; time: string; description: string; pointDescription: string };
 type PrelievoAcqua = { id: string; time: string; temperature: string; description: string; pointDescription: string };
@@ -89,7 +90,7 @@ type Corsista = {
 };
 
 export default function LavorazioniPage() {
-  const [allJobs, setAllJobs] = useState<Contract[]>(MOCK_CONTRACTS);
+  const { jobs: allJobs, addJob } = useJobs();
   const [isSuggesting, setIsSuggesting] = useState(false);
   const [aiContext, setAiContext] = useState("");
   const [suggestedClauses, setSuggestedClauses] = useState<string[]>([]);
@@ -261,10 +262,10 @@ export default function LavorazioniPage() {
       value: totalValue,
       clauses: [],
       paymentStatus: paymentStatus as any,
-      inspectionData: selectedJobTypes.includes('visita') ? inspectionData : undefined,
+      inspectionData: selectedJobTypes.includes('visita') || hasVisita ? inspectionData : undefined,
     };
 
-    setAllJobs([newJob, ...allJobs]);
+    addJob(newJob);
 
     toast({ 
       title: "Lavorazione Creata", 

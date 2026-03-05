@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -24,7 +23,7 @@ import {
   Thermometer
 } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
-import { MOCK_CONTRACTS, MOCK_CLIENTS } from "@/lib/mock-data";
+import { MOCK_CLIENTS } from "@/lib/mock-data";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
@@ -33,6 +32,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { useJobs } from "@/lib/contexts/JobsContext";
 
 type AnalysisType = 'tampone' | 'acqua' | 'alimento';
 
@@ -57,6 +57,7 @@ interface ShipmentList {
 }
 
 export default function LaboratoryPage() {
+  const { jobs: allJobs } = useJobs();
   const { toast } = useToast();
   const [selectedSamples, setSelectedSamples] = useState<string[]>([]);
   const [shipmentLists, setShipmentLists] = useState<ShipmentList[]>([]);
@@ -72,7 +73,7 @@ export default function LaboratoryPage() {
   // Aggrega tutti i campioni dalle lavorazioni acquisite (anche quelle che hanno dati di ispezione)
   const allSamples = useMemo(() => {
     const samples: LabSample[] = [];
-    MOCK_CONTRACTS.forEach(contract => {
+    allJobs.forEach(contract => {
       const client = MOCK_CLIENTS.find(c => c.id === contract.clientId);
       if (contract.inspectionData) {
         // Tamponi
@@ -118,7 +119,7 @@ export default function LaboratoryPage() {
       }
     });
     return samples;
-  }, []);
+  }, [allJobs]);
 
   // Filtra i campioni non ancora inclusi in una lista
   const pendingSamples = useMemo(() => {
