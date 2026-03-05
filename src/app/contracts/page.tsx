@@ -157,7 +157,8 @@ export default function ContrattiPage() {
 
   const filteredServices = useMemo(() => {
     return MOCK_SERVICES.filter(s => 
-      s.name.toLowerCase().includes(serviceSearch.toLowerCase())
+      s.name.toLowerCase().includes(serviceSearch.toLowerCase()) &&
+      s.type !== 'visita ispettiva'
     );
   }, [serviceSearch]);
 
@@ -353,13 +354,14 @@ export default function ContrattiPage() {
     return format(addMonths(new Date(), months), "dd/MM/yyyy");
   };
 
-  const maxSteps = 4; // 1: Cliente, 2: Tipo, 3: Servizi, 4: Note/Riepilogo
+  const maxSteps = 5;
 
   const getStepLabel = (currentStep: number) => {
     if (currentStep === 1) return "Selezione Cliente";
     if (currentStep === 2) return "Tipologia Contratto";
     if (currentStep === 3) return "Configurazione Servizi";
-    if (currentStep === 4) return "Allegati e Riepilogo";
+    if (currentStep === 4) return "Allegati e Note";
+    if (currentStep === 5) return "Riepilogo e Firma";
     return "";
   };
 
@@ -685,7 +687,7 @@ export default function ContrattiPage() {
                     <div className="space-y-8 py-4 animate-in fade-in slide-in-from-bottom-4">
                       <section className="space-y-4">
                         <Label className="text-base flex items-center gap-2">
-                          <Paperclip className="h-5 w-5 text-primary" /> Allegati e Note
+                          <Paperclip className="h-5 w-5 text-primary" /> Allegati e Documentazione
                         </Label>
                         <div 
                           className="border-2 border-dashed border-muted-foreground/25 rounded-xl p-8 flex flex-col items-center justify-center bg-muted/5 hover:bg-muted/10 transition-colors cursor-pointer group"
@@ -702,14 +704,43 @@ export default function ContrattiPage() {
                             <Upload className="h-6 w-6 text-primary" />
                           </div>
                           <p className="text-sm font-medium">Trascina qui i file o clicca per caricare</p>
+                          <p className="text-xs text-muted-foreground mt-1">PDF, JPG, PNG (max 10MB per file)</p>
                         </div>
-                        <Textarea 
-                          placeholder="Note interne per l'ufficio..."
-                          value={officeNotes}
-                          onChange={(e) => setOfficeNotes(e.target.value)}
-                        />
+
+                        {attachments.length > 0 && (
+                          <div className="space-y-2">
+                            {attachments.map((file, idx) => (
+                              <div key={idx} className="flex items-center justify-between p-2 bg-white rounded border text-xs">
+                                <div className="flex items-center gap-2">
+                                  <FileUp className="h-3 w-3 text-primary" />
+                                  <span className="font-medium">{file.name}</span>
+                                  <span className="text-muted-foreground">({file.size})</span>
+                                </div>
+                                <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => removeAttachment(idx)}>
+                                  <X className="h-3 w-3" />
+                                </Button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </section>
 
+                      <section className="space-y-4">
+                        <Label className="text-base flex items-center gap-2">
+                          <FileText className="h-5 w-5 text-primary" /> Note Interne Ufficio
+                        </Label>
+                        <Textarea 
+                          placeholder="Inserisci eventuali indicazioni per l'amministrazione o l'ufficio tecnico..."
+                          value={officeNotes}
+                          onChange={(e) => setOfficeNotes(e.target.value)}
+                          className="min-h-[120px]"
+                        />
+                      </section>
+                    </div>
+                  )}
+
+                  {step === 5 && (
+                    <div className="space-y-8 py-4 animate-in fade-in slide-in-from-bottom-4">
                       <section className="space-y-4">
                         <div className="flex items-center gap-2 border-b pb-2">
                           <Receipt className="h-5 w-5 text-primary" />
