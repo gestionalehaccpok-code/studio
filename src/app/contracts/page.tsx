@@ -1475,7 +1475,9 @@ export default function ContrattiPage() {
                             <div className="space-y-2">
                               <Label>Metodo</Label>
                               <Select value={newPaymentMethod} onValueChange={setNewPaymentMethod}>
-                                <SelectTrigger><SelectValue /></SelectValue>
+                                <SelectTrigger>
+                                  <SelectValue />
+                                </SelectTrigger>
                                 <SelectContent>
                                   <SelectItem value="bonifico">Bonifico</SelectItem>
                                   <SelectItem value="contanti">Contanti</SelectItem>
