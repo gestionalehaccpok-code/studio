@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -315,10 +316,10 @@ export default function InspectionsPage() {
                 <Plus className="h-4 w-4" /> Nuovo Verbale
               </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[950px] max-h-[90vh] flex flex-col p-0 overflow-hidden">
+            <DialogContent className="sm:max-w-[1000px] max-h-[95vh] flex flex-col p-0 overflow-hidden">
               <DialogHeader className="p-6 border-b">
                 <DialogTitle className="flex items-center gap-2">
-                  <ClipboardCheck className="h-5 w-5 text-primary" /> Redazione Nuovo Verbale Tecnico - Step {step} di 4
+                  <ClipboardCheck className="h-5 w-5 text-primary" /> Redazione Nuovo Verbale Tecnico - Step {step} di 5
                 </DialogTitle>
               </DialogHeader>
               
@@ -332,7 +333,7 @@ export default function InspectionsPage() {
                         value={clientSearch} 
                         onChange={(e) => setClientSearch(e.target.value)} 
                       />
-                      <ScrollArea className="h-[300px] border rounded-md p-2">
+                      <ScrollArea className="h-[350px] border rounded-md p-2">
                         <div className="space-y-1">
                           {filteredClients.map(client => (
                             <button 
@@ -341,10 +342,10 @@ export default function InspectionsPage() {
                               onClick={() => setSelectedClientId(client.id)}
                             >
                               <div className="flex flex-col items-start">
-                                <span className="font-bold">{client.name}</span>
-                                <span className="text-[10px] text-muted-foreground">{client.vatNumber}</span>
+                                <span className="font-bold text-base">{client.name}</span>
+                                <span className="text-[10px] text-muted-foreground uppercase tracking-widest font-bold">{client.vatNumber}</span>
                               </div>
-                              {selectedClientId === client.id && <Check className="h-4 w-4" />}
+                              {selectedClientId === client.id && <Check className="h-5 w-5" />}
                             </button>
                           ))}
                         </div>
@@ -354,8 +355,7 @@ export default function InspectionsPage() {
                 )}
 
                 {step === 2 && (
-                  <div className="space-y-8">
-                    {/* CHECKLIST ISPEZIONE */}
+                  <div className="space-y-6">
                     <Card className="border-none shadow-sm overflow-hidden bg-white">
                       <CardHeader className="p-4 bg-primary/5 border-b flex flex-row items-center justify-between">
                         <div className="flex items-center gap-2">
@@ -425,38 +425,40 @@ export default function InspectionsPage() {
                         </div>
                       </CardContent>
                     </Card>
-
-                    <div className="space-y-4">
-                      <Label className="text-base font-bold uppercase tracking-wider">Altre Osservazioni e Note Generali</Label>
-                      <Textarea 
-                        placeholder="Annota qui eventuali osservazioni non incluse nella checklist..."
-                        className="min-h-[150px] bg-white shadow-inner font-mono text-sm leading-relaxed"
-                        value={reportNotes}
-                        onChange={(e) => setReportNotes(e.target.value)}
-                      />
-                    </div>
                   </div>
                 )}
 
                 {step === 3 && (
+                  <div className="space-y-4">
+                    <Label className="text-base font-bold uppercase tracking-wider">Note Integrative e Osservazioni Generali</Label>
+                    <Textarea 
+                      placeholder="Annota qui eventuali osservazioni non incluse nella checklist o dettagli aggiuntivi riscontrati..."
+                      className="min-h-[250px] bg-white shadow-inner font-mono text-sm leading-relaxed"
+                      value={reportNotes}
+                      onChange={(e) => setReportNotes(e.target.value)}
+                    />
+                  </div>
+                )}
+
+                {step === 4 && (
                   <div className="space-y-8 animate-in fade-in">
                     <div className="flex items-center gap-2 mb-2">
                       <Beaker className="h-6 w-6 text-primary" />
                       <h3 className="text-xl font-bold">Campionamenti e Prelievi</h3>
                     </div>
                     
-                    {/* SEZIONI CAMPIONAMENTI */}
+                    {/* SEZIONI CAMPIONAMENTI ORIZZONTALI */}
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                       {/* TAMPONI */}
-                      <Card className="border-none shadow-sm overflow-hidden bg-white">
+                      <Card className="border-none shadow-sm overflow-hidden bg-white flex flex-col h-full">
                         <CardHeader className="p-4 bg-purple-50 flex flex-row items-center justify-between border-b">
                           <div className="flex items-center gap-2">
                             <FlaskConical className="h-4 w-4 text-purple-600" />
-                            <CardTitle className="text-xs font-black uppercase text-purple-700">Tamponi</CardTitle>
+                            <CardTitle className="text-xs font-black uppercase text-purple-700">Tamponi Superfici</CardTitle>
                           </div>
                           <Badge variant="secondary" className="bg-purple-100 text-purple-700 h-5 px-1.5">{inspectionData.tamponi.length}</Badge>
                         </CardHeader>
-                        <CardContent className="p-4 space-y-4">
+                        <CardContent className="p-4 flex-1 flex flex-col space-y-4">
                           <div className="space-y-3 bg-slate-50 p-3 rounded-lg border border-dashed border-purple-200">
                             <Select value={currentTampone.analysisId} onValueChange={(v) => setCurrentTampone({...currentTampone, analysisId: v})}>
                               <SelectTrigger className="h-8 text-xs bg-white"><SelectValue placeholder="Analisi..." /></SelectTrigger>
@@ -470,27 +472,29 @@ export default function InspectionsPage() {
                               <Button size="sm" className="h-8 bg-purple-600 font-bold" onClick={addTampone} disabled={!currentTampone.analysisId}>+</Button>
                             </div>
                           </div>
-                          <div className="space-y-2">
-                            {inspectionData.tamponi.map(t => (
-                              <div key={t.id} className="flex items-center justify-between p-2 bg-slate-50 rounded text-[10px] border">
-                                <span className="font-bold truncate max-w-[100px]">{t.analysisName}</span>
-                                <Button variant="ghost" size="icon" className="h-5 w-5 text-destructive" onClick={() => removeSample('tamponi', t.id)}><Trash2 className="h-3 w-3" /></Button>
-                              </div>
-                            ))}
-                          </div>
+                          <ScrollArea className="h-[150px]">
+                            <div className="space-y-2 pr-2">
+                              {inspectionData.tamponi.map(t => (
+                                <div key={t.id} className="flex items-center justify-between p-2 bg-slate-50 rounded text-[10px] border">
+                                  <span className="font-bold truncate max-w-[120px]">{t.analysisName}</span>
+                                  <Button variant="ghost" size="icon" className="h-5 w-5 text-destructive" onClick={() => removeSample('tamponi', t.id)}><Trash2 className="h-3 w-3" /></Button>
+                                </div>
+                              ))}
+                            </div>
+                          </ScrollArea>
                         </CardContent>
                       </Card>
 
                       {/* ACQUA */}
-                      <Card className="border-none shadow-sm overflow-hidden bg-white">
+                      <Card className="border-none shadow-sm overflow-hidden bg-white flex flex-col h-full">
                         <CardHeader className="p-4 bg-blue-50 flex flex-row items-center justify-between border-b">
                           <div className="flex items-center gap-2">
                             <Droplets className="h-4 w-4 text-blue-600" />
-                            <CardTitle className="text-xs font-black uppercase text-blue-700">Acqua</CardTitle>
+                            <CardTitle className="text-xs font-black uppercase text-blue-700">Analisi Acqua</CardTitle>
                           </div>
                           <Badge variant="secondary" className="bg-blue-100 text-blue-700 h-5 px-1.5">{inspectionData.prelieviAcqua.length}</Badge>
                         </CardHeader>
-                        <CardContent className="p-4 space-y-4">
+                        <CardContent className="p-4 flex-1 flex flex-col space-y-4">
                           <div className="space-y-3 bg-slate-50 p-3 rounded-lg border border-dashed border-blue-200">
                             <Select value={currentAcqua.analysisId} onValueChange={(v) => setCurrentAcqua({...currentAcqua, analysisId: v})}>
                               <SelectTrigger className="h-8 text-xs bg-white"><SelectValue placeholder="Tipologia..." /></SelectTrigger>
@@ -505,27 +509,29 @@ export default function InspectionsPage() {
                               <Button size="sm" className="h-8 bg-blue-600 font-bold" onClick={addAcqua} disabled={!currentAcqua.analysisId}>+</Button>
                             </div>
                           </div>
-                          <div className="space-y-2">
-                            {inspectionData.prelieviAcqua.map(a => (
-                              <div key={a.id} className="flex items-center justify-between p-2 bg-slate-50 rounded text-[10px] border">
-                                <span className="font-bold truncate max-w-[100px]">{a.analysisName}</span>
-                                <Button variant="ghost" size="icon" className="h-5 w-5 text-destructive" onClick={() => removeSample('prelieviAcqua', a.id)}><Trash2 className="h-3 w-3" /></Button>
-                              </div>
-                            ))}
-                          </div>
+                          <ScrollArea className="h-[150px]">
+                            <div className="space-y-2 pr-2">
+                              {inspectionData.prelieviAcqua.map(a => (
+                                <div key={a.id} className="flex items-center justify-between p-2 bg-slate-50 rounded text-[10px] border">
+                                  <span className="font-bold truncate max-w-[120px]">{a.analysisName}</span>
+                                  <Button variant="ghost" size="icon" className="h-5 w-5 text-destructive" onClick={() => removeSample('prelieviAcqua', a.id)}><Trash2 className="h-3 w-3" /></Button>
+                                </div>
+                              ))}
+                            </div>
+                          </ScrollArea>
                         </CardContent>
                       </Card>
 
                       {/* ALIMENTI */}
-                      <Card className="border-none shadow-sm overflow-hidden bg-white">
+                      <Card className="border-none shadow-sm overflow-hidden bg-white flex flex-col h-full">
                         <CardHeader className="p-4 bg-orange-50 flex flex-row items-center justify-between border-b">
                           <div className="flex items-center gap-2">
                             <Pizza className="h-4 w-4 text-orange-600" />
-                            <CardTitle className="text-xs font-black uppercase text-orange-700">Alimenti</CardTitle>
+                            <CardTitle className="text-xs font-black uppercase text-orange-700">Analisi Alimenti</CardTitle>
                           </div>
                           <Badge variant="secondary" className="bg-orange-100 text-orange-700 h-5 px-1.5">{inspectionData.prelieviAlimenti.length}</Badge>
                         </CardHeader>
-                        <CardContent className="p-4 space-y-4">
+                        <CardContent className="p-4 flex-1 flex flex-col space-y-4">
                           <div className="space-y-3 bg-slate-50 p-3 rounded-lg border border-dashed border-orange-200">
                             <Select value={currentAlimento.analysisId} onValueChange={(v) => setCurrentAlimento({...currentAlimento, analysisId: v})}>
                               <SelectTrigger className="h-8 text-xs bg-white"><SelectValue placeholder="Analisi..." /></SelectTrigger>
@@ -539,21 +545,23 @@ export default function InspectionsPage() {
                               <Button size="sm" className="h-8 bg-orange-600 font-bold" onClick={addAlimento} disabled={!currentAlimento.analysisId}>+</Button>
                             </div>
                           </div>
-                          <div className="space-y-2">
-                            {inspectionData.prelieviAlimenti.map(a => (
-                              <div key={a.id} className="flex items-center justify-between p-2 bg-slate-50 rounded text-[10px] border">
-                                <span className="font-bold truncate max-w-[100px]">{a.analysisName}</span>
-                                <Button variant="ghost" size="icon" className="h-5 w-5 text-destructive" onClick={() => removeSample('prelieviAlimenti', a.id)}><Trash2 className="h-3 w-3" /></Button>
-                              </div>
-                            ))}
-                          </div>
+                          <ScrollArea className="h-[150px]">
+                            <div className="space-y-2 pr-2">
+                              {inspectionData.prelieviAlimenti.map(a => (
+                                <div key={a.id} className="flex items-center justify-between p-2 bg-slate-50 rounded text-[10px] border">
+                                  <span className="font-bold truncate max-w-[120px]">{a.analysisName}</span>
+                                  <Button variant="ghost" size="icon" className="h-5 w-5 text-destructive" onClick={() => removeSample('prelieviAlimenti', a.id)}><Trash2 className="h-3 w-3" /></Button>
+                                </div>
+                              ))}
+                            </div>
+                          </ScrollArea>
                         </CardContent>
                       </Card>
                     </div>
                   </div>
                 )}
 
-                {step === 4 && (
+                {step === 5 && (
                   <div className="space-y-6">
                     <h3 className="font-bold text-xl flex items-center gap-2 text-primary">
                       <PenTool className="h-6 w-6" /> Sottoscrizione Verbale
@@ -634,13 +642,13 @@ export default function InspectionsPage() {
                   </div>
                   <Button 
                     className="px-10 font-bold" 
-                    onClick={step < 4 ? () => setStep(step + 1) : handleSaveReport}
+                    onClick={step < 5 ? () => setStep(step + 1) : handleSaveReport}
                     disabled={
                       (step === 1 && !selectedClientId) ||
-                      (step === 4 && (signatureMethod === 'grafica' ? !hasSignature : !isVerified))
+                      (step === 5 && (signatureMethod === 'grafica' ? !hasSignature : !isVerified))
                     }
                   >
-                    {step < 4 ? (
+                    {step < 5 ? (
                       <>Avanti <ChevronRight className="h-4 w-4 ml-2" /></>
                     ) : "Finalizza Verbale"}
                   </Button>
