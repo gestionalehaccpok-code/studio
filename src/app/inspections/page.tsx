@@ -327,6 +327,12 @@ export default function InspectionsPage() {
 
   const [viewingReport, setViewingReport] = useState<InspectionReport | null>(null);
 
+  const viewingClient = useMemo(() => {
+    if (!viewingReport) return null;
+    const contract = allContracts.find(c => c.id === viewingReport.contractId);
+    return allClients.find(cl => cl.id === contract?.clientId);
+  }, [viewingReport, allContracts, allClients]);
+
   const handleDownloadPdf = async () => {
     if (!viewingReport) return;
     setIsExporting(true);
@@ -335,17 +341,14 @@ export default function InspectionsPage() {
   };
 
   const handleShareWhatsApp = async () => {
-    if (!viewingReport) return;
-    const contract = allContracts.find(c => c.id === viewingReport.contractId);
-    const client = allClients.find(cl => cl.id === contract?.clientId);
-    if (!client) return;
+    if (!viewingReport || !viewingClient) return;
 
     setIsExporting(true);
     await downloadPdf('report-preview-content', `Verbale_${viewingReport.id}.pdf`);
     setIsExporting(false);
 
     const text = `Gentile cliente, le inviamo il verbale tecnico ${viewingReport.id} relativo all'ispezione del ${viewingReport.date}. Saluti Chemichal SpA`;
-    const url = `https://wa.me/${client.phone.replace(/\s+/g, '')}?text=${encodeURIComponent(text)}`;
+    const url = `https://wa.me/${viewingClient.phone.replace(/\s+/g, '')}?text=${encodeURIComponent(text)}`;
     window.open(url, '_blank');
     toast({ title: "Invio avviato", description: "Il PDF è stato scaricato. Allegalo ora nella chat WhatsApp." });
   };
@@ -826,7 +829,11 @@ export default function InspectionsPage() {
                     <div className="grid grid-cols-2 gap-4 text-xs">
                       <div>
                         <p className="text-muted-foreground uppercase text-[8px] font-bold">Cliente</p>
-                        <p className="font-bold">{allClients.find(c => c.id === allContracts.find(j => j.id === viewingReport?.contractId)?.clientId)?.name}</p>
+                        <p className="font-bold">{viewingClient?.name}</p>
+                        <p className="text-[9px] text-muted-foreground leading-tight">
+                          {viewingClient?.address}<br />
+                          {viewingClient?.city} ({viewingClient?.province})
+                        </p>
                       </div>
                       <div>
                         <p className="text-muted-foreground uppercase text-[8px] font-bold">Protocollo</p>

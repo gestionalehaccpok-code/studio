@@ -86,6 +86,7 @@ export default function LaboratoryPage() {
       const contract = allJobs.find(j => j.id === report.contractId);
       const client = allClients.find(c => c.id === contract?.clientId);
       const clientName = client?.name || "Cliente Sconosciuto";
+      const clientAddress = client ? `${client.address}, ${client.city} (${client.province})` : "N/D";
 
       if (report.inspectionData) {
         report.inspectionData.tamponi?.forEach(t => {
@@ -93,6 +94,7 @@ export default function LaboratoryPage() {
             id: t.id,
             contractId: report.id,
             clientName: clientName,
+            clientAddress: clientAddress,
             date: report.date,
             time: t.time,
             type: 'tampone',
@@ -106,6 +108,7 @@ export default function LaboratoryPage() {
             id: w.id,
             contractId: report.id,
             clientName: clientName,
+            clientAddress: clientAddress,
             date: report.date,
             time: w.time,
             type: 'acqua',
@@ -120,6 +123,7 @@ export default function LaboratoryPage() {
             id: a.id,
             contractId: report.id,
             clientName: clientName,
+            clientAddress: clientAddress,
             date: report.date,
             time: a.time,
             type: 'alimento',
@@ -213,11 +217,9 @@ export default function LaboratoryPage() {
     const title = `Invio Lista Spedizione ${selectedList.id}`;
     const text = `Gentile laboratorio, in allegato trasmettiamo la lista di spedizione campioni ${selectedList.id}.`;
 
-    // Tenta la condivisione nativa (con allegato)
     const shared = await sharePdf('shipment-list-capture', filename, title, text);
 
     if (!shared) {
-      // Fallback: Download + Mailto
       await downloadPdf('shipment-list-capture', filename);
       const subject = encodeURIComponent(title);
       const body = encodeURIComponent(`${text}\n\nRestiamo in attesa del rapporto di prova.\n\nSaluti,\nChemichal SpA`);
@@ -345,7 +347,10 @@ export default function LaboratoryPage() {
                                 {sample.contractId}
                               </TableCell>
                               <TableCell>
-                                <span className="font-bold text-sm">{sample.clientName}</span>
+                                <div className="flex flex-col">
+                                  <span className="font-bold text-sm">{sample.clientName}</span>
+                                  <span className="text-[10px] text-muted-foreground truncate max-w-[180px]">{sample.clientAddress}</span>
+                                </div>
                               </TableCell>
                               <TableCell>
                                 <div className="flex items-center gap-1.5 text-xs">
@@ -611,7 +616,7 @@ export default function LaboratoryPage() {
                       <TableHeader>
                         <TableRow className="bg-slate-50/50">
                           <TableHead className="text-[10px] font-bold h-9">VERBALE RIF.</TableHead>
-                          <TableHead className="text-[10px] font-bold h-9">CLIENTE</TableHead>
+                          <TableHead className="text-[10px] font-bold h-9">CLIENTE / SEDE OPERATIVA</TableHead>
                           <TableHead className="text-[10px] font-bold h-9">PUNTO DI PRELIEVO</TableHead>
                           <TableHead className="text-[10px] font-bold h-9">ANALISI</TableHead>
                           {selectedList?.type === 'acqua' && <TableHead className="text-[10px] font-bold h-9 text-right">TEMP.</TableHead>}
@@ -621,7 +626,12 @@ export default function LaboratoryPage() {
                         {selectedList?.samples.map((sample) => (
                           <TableRow key={sample.id}>
                             <TableCell className="text-[10px] font-mono font-bold text-primary">{sample.contractId}</TableCell>
-                            <TableCell className="text-xs font-black">{sample.clientName}</TableCell>
+                            <TableCell>
+                              <div className="flex flex-col">
+                                <span className="text-xs font-black">{sample.clientName}</span>
+                                <span className="text-[9px] text-muted-foreground italic leading-tight">{sample.clientAddress}</span>
+                              </div>
+                            </TableCell>
                             <TableCell className="text-xs italic">{sample.point}</TableCell>
                             <TableCell>
                               <Badge variant="secondary" className="text-[9px] uppercase font-black">{sample.analysis}</Badge>
