@@ -22,6 +22,12 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 
+const DURATION_OPTIONS = [
+  "1 mese", "2 mesi", "3 mesi", "6 mesi", "12 mesi (1 anno)", 
+  "18 mesi", "24 mesi (2 anni)", "36 mesi (3 anni)", 
+  "48 mesi (4 anni)", "60 mesi (5 anni)"
+];
+
 export default function SettingsPage() {
   const [services, setServices] = useState<Service[]>(MOCK_SERVICES);
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -161,12 +167,19 @@ export default function SettingsPage() {
                       </div>
                       <div className="grid gap-2">
                         <Label htmlFor="duration">Durata</Label>
-                        <Input 
-                          id="duration" 
-                          placeholder="es. 4 ore / 2 giorni" 
-                          value={newService.duration}
-                          onChange={(e) => setNewService({...newService, duration: e.target.value})}
-                        />
+                        <Select 
+                          value={newService.duration} 
+                          onValueChange={(value) => setNewService({...newService, duration: value})}
+                        >
+                          <SelectTrigger id="duration">
+                            <SelectValue placeholder="Scegli durata" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {DURATION_OPTIONS.map((opt) => (
+                              <SelectItem key={opt} value={opt}>{opt}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </div>
                       <div className="grid gap-2">
                         <Label htmlFor="type">Tipologia</Label>
@@ -174,7 +187,7 @@ export default function SettingsPage() {
                           value={newService.type} 
                           onValueChange={(value) => setNewService({...newService, type: value as ServiceType})}
                         >
-                          <SelectTrigger>
+                          <SelectTrigger id="type">
                             <SelectValue placeholder="Scegli tipologia" />
                           </SelectTrigger>
                           <SelectContent>
