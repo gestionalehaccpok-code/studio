@@ -21,9 +21,10 @@ import {
   Calendar,
   Clock,
   User,
-  CheckCircle2
+  CheckCircle2,
+  Receipt
 } from "lucide-react";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { 
   Dialog, 
   DialogContent, 
@@ -40,9 +41,8 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { format } from "date-fns";
 
 export default function InspectionsPage() {
   const [isPopulating, setIsPopulating] = useState(false);
@@ -51,8 +51,13 @@ export default function InspectionsPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedInspectionId, setSelectedInspectionId] = useState<string | null>(null);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+  const [isMounted, setIsMounted] = useState(false);
   
   const { toast } = useToast();
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   // Filtriamo le lavorazioni che includono una "Visita Ispettiva"
   const inspectionWorkOrders = useMemo(() => {
@@ -90,9 +95,7 @@ export default function InspectionsPage() {
     }
   };
 
-  const handlePrint = () => {
-    window.print();
-  };
+  if (!isMounted) return null;
 
   return (
     <DashboardLayout>
@@ -100,13 +103,13 @@ export default function InspectionsPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold tracking-tight mb-2">Verbali di Visita</h1>
-            <p className="text-muted-foreground">Monitora le ispezioni e genera verbali professionali.</p>
+            <p className="text-muted-foreground">Gestione dei verbali tecnici e delle ispezioni Chemical SpA.</p>
           </div>
           <div className="flex items-center gap-2">
             <Dialog>
               <DialogTrigger asChild>
                 <Button variant="outline" className="gap-2 bg-accent/10 border-accent/20 text-primary">
-                  <Wand2 className="h-4 w-4" /> AI Report Populator
+                  <Wand2 className="h-4 w-4" /> Assistente AI Report
                 </Button>
               </DialogTrigger>
               <DialogContent className="sm:max-w-[700px] max-h-[90vh] flex flex-col">
@@ -143,7 +146,7 @@ export default function InspectionsPage() {
               </DialogContent>
             </Dialog>
             <Button className="gap-2">
-              <Plus className="h-4 w-4" /> Nuovo Verbale Manuale
+              <Plus className="h-4 w-4" /> Nuovo Verbale
             </Button>
           </div>
         </div>
@@ -151,8 +154,8 @@ export default function InspectionsPage() {
         <Card className="shadow-sm border-none">
           <CardHeader className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div>
-              <CardTitle>Ispezioni e Lavorazioni Tecniche</CardTitle>
-              <CardDescription>Elenco delle visite ispettive acquisite dal sistema.</CardDescription>
+              <CardTitle>Ispezioni Acquisite</CardTitle>
+              <CardDescription>Elenco dei verbali ispettivi generati dal sistema.</CardDescription>
             </div>
             <div className="relative w-full md:w-72">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -171,8 +174,8 @@ export default function InspectionsPage() {
                   <TableHead>Protocollo</TableHead>
                   <TableHead>Cliente</TableHead>
                   <TableHead>Data Ispezione</TableHead>
-                  <TableHead>Tipo</TableHead>
-                  <TableHead>Stato</TableHead>
+                  <TableHead>Tipo Lavorazione</TableHead>
+                  <TableHead>Stato Verbale</TableHead>
                   <TableHead className="text-right">Azioni</TableHead>
                 </TableRow>
               </TableHeader>
@@ -190,24 +193,24 @@ export default function InspectionsPage() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <Badge variant="outline" className="text-[10px] uppercase">{wo.type}</Badge>
+                        <Badge variant="outline" className="text-[10px] uppercase font-bold text-primary border-primary/20">{wo.type}</Badge>
                       </TableCell>
                       <TableCell>
-                        <Badge className={wo.status === 'active' ? 'bg-green-500' : 'bg-slate-500'}>
-                          {wo.status === 'active' ? 'Completata' : 'In attesa'}
+                        <Badge className={wo.status === 'active' ? 'bg-green-500 hover:bg-green-600' : 'bg-slate-500'}>
+                          {wo.status === 'active' ? 'Completato' : 'In attesa'}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">
                         <Button 
                           variant="ghost" 
                           size="sm" 
-                          className="gap-2"
+                          className="gap-2 h-8"
                           onClick={() => {
                             setSelectedInspectionId(wo.id);
                             setIsDetailsOpen(true);
                           }}
                         >
-                          <Eye className="h-4 w-4" /> Dettagli Verbale
+                          <Eye className="h-4 w-4" /> Dettagli
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -215,8 +218,11 @@ export default function InspectionsPage() {
                 })}
                 {inspectionWorkOrders.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
-                      Nessun verbale trovato.
+                    <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
+                      <div className="flex flex-col items-center justify-center gap-2">
+                        <ClipboardCheck className="h-8 w-8 opacity-20" />
+                        <p>Nessuna ispezione acquisita trovata.</p>
+                      </div>
                     </TableCell>
                   </TableRow>
                 )}
@@ -225,132 +231,118 @@ export default function InspectionsPage() {
           </CardContent>
         </Card>
 
-        {/* Modal Dettagli Ispezione */}
+        {/* Modal Dettagli Verbale */}
         <Dialog open={isDetailsOpen} onOpenChange={setIsDetailsOpen}>
           <DialogContent className="sm:max-w-[950px] h-[90vh] flex flex-col p-0 overflow-hidden">
             <DialogHeader className="p-6 border-b bg-card">
               <div className="flex items-center justify-between">
                 <DialogTitle className="flex items-center gap-2 text-2xl">
                   <ClipboardCheck className="h-6 w-6 text-primary" /> 
-                  Verbale di Ispezione {selectedInspectionId}
+                  Dettagli Verbale {selectedInspectionId}
                 </DialogTitle>
                 <div className="flex items-center gap-2">
-                  <Badge variant="outline" className="border-primary/20 text-primary uppercase">VISITA ISPETTIVA</Badge>
+                  <Badge variant="outline" className="border-primary/20 text-primary uppercase font-bold tracking-tight">DOCUMENTO TECNICO</Badge>
                 </div>
               </div>
             </DialogHeader>
 
-            <Tabs defaultValue="detalils" className="flex-1 flex flex-col min-h-0">
+            <Tabs defaultValue="details" className="flex-1 flex flex-col min-h-0">
               <div className="px-6 border-b bg-muted/20">
                 <TabsList className="bg-transparent border-none p-0 h-12 gap-6">
-                  <TabsTrigger value="detalils" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2">
-                    <FileText className="h-4 w-4" /> Dettagli Tecnici
+                  <TabsTrigger value="details" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2 font-bold text-xs uppercase tracking-tight">
+                    <FileText className="h-4 w-4" /> Dati Ispezione
                   </TabsTrigger>
-                  <TabsTrigger value="pdf" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2">
+                  <TabsTrigger value="pdf" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2 font-bold text-xs uppercase tracking-tight">
                     <Printer className="h-4 w-4" /> Anteprima PDF
                   </TabsTrigger>
                 </TabsList>
               </div>
 
               <div className="flex-1 overflow-hidden">
-                <TabsContent value="detalils" className="h-full m-0 p-6 overflow-y-auto">
+                <TabsContent value="details" className="h-full m-0 p-6 overflow-y-auto">
                   <div className="grid md:grid-cols-3 gap-6">
-                    {/* Info Cliente */}
+                    {/* Header Info */}
                     <Card className="col-span-3 shadow-none border bg-primary/5">
                       <CardContent className="p-4 grid grid-cols-2 md:grid-cols-4 gap-4">
                         <div className="space-y-1">
-                          <Label className="text-[10px] uppercase text-muted-foreground font-bold">Cliente</Label>
+                          <Label className="text-[10px] uppercase text-muted-foreground font-black">Cliente</Label>
                           <p className="text-sm font-bold">{selectedClient?.name}</p>
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-[10px] uppercase text-muted-foreground font-bold">Data Visita</Label>
-                          <p className="text-sm">{selectedInspection?.startDate}</p>
+                          <Label className="text-[10px] uppercase text-muted-foreground font-black">Data Ispezione</Label>
+                          <p className="text-sm font-medium">{selectedInspection?.startDate}</p>
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-[10px] uppercase text-muted-foreground font-bold">Ispettore</Label>
-                          <p className="text-sm">Marco Rossi (AI Assistant)</p>
+                          <Label className="text-[10px] uppercase text-muted-foreground font-black">Ispettore</Label>
+                          <p className="text-sm font-medium">Marco Rossi (Vinsystem AI)</p>
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-[10px] uppercase text-muted-foreground font-bold">Stato</Label>
-                          <div className="flex items-center gap-1.5 text-green-600 font-bold text-sm">
-                            <CheckCircle2 className="h-4 w-4" /> Finalizzato
+                          <Label className="text-[10px] uppercase text-muted-foreground font-black">Status</Label>
+                          <div className="flex items-center gap-1.5 text-green-600 font-bold text-sm uppercase">
+                            <CheckCircle2 className="h-4 w-4" /> Acquisito
                           </div>
                         </div>
                       </CardContent>
                     </Card>
 
-                    {/* Tamponi */}
-                    <Card className="shadow-none border">
+                    {/* Dettagli Tecnici */}
+                    <Card className="shadow-none border h-fit">
                       <CardHeader className="pb-3 border-b bg-purple-50/50">
-                        <CardTitle className="text-sm font-bold flex items-center gap-2 text-purple-800">
+                        <CardTitle className="text-xs font-black uppercase flex items-center gap-2 text-purple-800">
                           <FlaskConical className="h-4 w-4" /> Tamponi Superfici
                         </CardTitle>
                       </CardHeader>
-                      <CardContent className="pt-4">
-                        <div className="space-y-3">
-                          {[
-                            { time: "10:30", loc: "Tagliere Cucina" },
-                            { time: "10:45", loc: "Piano Lavoro Carne" },
-                            { time: "11:00", loc: "Affettatrice Salumi" }
-                          ].map((t, i) => (
-                            <div key={i} className="flex items-center justify-between p-2 rounded-lg bg-muted/30 text-xs border">
-                              <span className="font-bold">{t.loc}</span>
-                              <span className="text-muted-foreground flex items-center gap-1">
-                                <Clock className="h-3 w-3" /> {t.time}
-                              </span>
+                      <CardContent className="pt-4 space-y-3">
+                        {selectedInspection?.inspectionData?.tamponi?.map((t, i) => (
+                          <div key={i} className="text-xs p-3 rounded-lg bg-muted/30 border space-y-1">
+                            <div className="flex justify-between font-bold">
+                              <span>{t.description}</span>
+                              <span className="text-muted-foreground">{t.time}</span>
                             </div>
-                          ))}
-                        </div>
+                            <p className="text-[10px] text-muted-foreground italic">{t.pointDescription}</p>
+                          </div>
+                        )) || <p className="text-xs italic text-muted-foreground text-center py-4">Nessun tampone registrato</p>}
                       </CardContent>
                     </Card>
 
-                    {/* Acqua */}
-                    <Card className="shadow-none border">
+                    <Card className="shadow-none border h-fit">
                       <CardHeader className="pb-3 border-b bg-blue-50/50">
-                        <CardTitle className="text-sm font-bold flex items-center gap-2 text-blue-800">
-                          <Droplets className="h-4 w-4" /> Prelievi Acqua
+                        <CardTitle className="text-xs font-black uppercase flex items-center gap-2 text-blue-800">
+                          <Droplets className="h-4 w-4" /> Analisi Acqua
                         </CardTitle>
                       </CardHeader>
-                      <CardContent className="pt-4">
-                        <div className="space-y-3">
-                          {[
-                            { time: "09:15", loc: "Rubinetto Principale", temp: "18.5°C" },
-                            { time: "12:30", loc: "Pozzetto Esterno", temp: "14.2°C" }
-                          ].map((w, i) => (
-                            <div key={i} className="space-y-1 p-2 rounded-lg bg-muted/30 text-xs border">
-                              <div className="flex justify-between items-center">
-                                <span className="font-bold">{w.loc}</span>
-                                <Badge className="bg-blue-100 text-blue-700 h-5 text-[10px]">{w.temp}</Badge>
-                              </div>
-                              <span className="text-muted-foreground flex items-center gap-1">
-                                <Clock className="h-3 w-3" /> {w.time}
-                              </span>
+                      <CardContent className="pt-4 space-y-3">
+                        {selectedInspection?.inspectionData?.prelieviAcqua?.map((w, i) => (
+                          <div key={i} className="text-xs p-3 rounded-lg bg-muted/30 border space-y-1">
+                            <div className="flex justify-between font-bold">
+                              <span>{w.description}</span>
+                              <Badge className="bg-blue-100 text-blue-700 h-5 text-[10px]">{w.temperature}°C</Badge>
                             </div>
-                          ))}
-                        </div>
+                            <div className="flex justify-between text-[10px] text-muted-foreground">
+                              <span className="italic">{w.pointDescription}</span>
+                              <span>{w.time}</span>
+                            </div>
+                          </div>
+                        )) || <p className="text-xs italic text-muted-foreground text-center py-4">Nessuna analisi acqua</p>}
                       </CardContent>
                     </Card>
 
-                    {/* Alimenti */}
-                    <Card className="shadow-none border">
+                    <Card className="shadow-none border h-fit">
                       <CardHeader className="pb-3 border-b bg-orange-50/50">
-                        <CardTitle className="text-sm font-bold flex items-center gap-2 text-orange-800">
-                          <Pizza className="h-4 w-4" /> Prelievi Alimenti
+                        <CardTitle className="text-xs font-black uppercase flex items-center gap-2 text-orange-800">
+                          <Pizza className="h-4 w-4" /> Analisi Alimenti
                         </CardTitle>
                       </CardHeader>
-                      <CardContent className="pt-4">
-                        <div className="space-y-3">
-                          {[
-                            { time: "11:30", loc: "Pasta Fresca (Uovo)" }
-                          ].map((f, i) => (
-                            <div key={i} className="flex items-center justify-between p-2 rounded-lg bg-muted/30 text-xs border">
-                              <span className="font-bold">{f.loc}</span>
-                              <span className="text-muted-foreground flex items-center gap-1">
-                                <Clock className="h-3 w-3" /> {f.time}
-                              </span>
+                      <CardContent className="pt-4 space-y-3">
+                        {selectedInspection?.inspectionData?.prelieviAlimenti?.map((f, i) => (
+                          <div key={i} className="text-xs p-3 rounded-lg bg-muted/30 border space-y-1">
+                            <div className="flex justify-between font-bold">
+                              <span>{f.description}</span>
+                              <span className="text-muted-foreground">{f.time}</span>
                             </div>
-                          ))}
-                        </div>
+                            <p className="text-[10px] text-muted-foreground italic">{f.pointDescription}</p>
+                          </div>
+                        )) || <p className="text-xs italic text-muted-foreground text-center py-4">Nessun prelievo alimenti</p>}
                       </CardContent>
                     </Card>
                   </div>
@@ -359,7 +351,7 @@ export default function InspectionsPage() {
                 <TabsContent value="pdf" className="h-full m-0 p-6 bg-slate-100/50 overflow-y-auto">
                   <div className="max-w-[800px] mx-auto space-y-6">
                     <div className="flex justify-end gap-2 mb-4">
-                      <Button size="sm" variant="outline" className="gap-2 bg-white" onClick={handlePrint}>
+                      <Button size="sm" variant="outline" className="gap-2 bg-white" onClick={() => window.print()}>
                         <Printer className="h-4 w-4" /> Stampa Verbale
                       </Button>
                       <Button size="sm" className="gap-2 bg-green-600 hover:bg-green-700">
@@ -374,106 +366,116 @@ export default function InspectionsPage() {
                       <div className="flex justify-between items-start mb-12">
                         <div className="space-y-1">
                           <h2 className="text-3xl font-black text-primary tracking-tighter italic">VINSYSTEM 2.0 AI</h2>
-                          <p className="text-[10px] text-muted-foreground uppercase tracking-widest">Chemical SpA Solutions</p>
+                          <p className="text-[10px] text-muted-foreground uppercase tracking-widest font-bold">Chemical SpA Solutions</p>
                         </div>
                         <div className="text-right space-y-1">
-                          <p className="font-bold text-lg uppercase tracking-tight">Verbale di Ispezione Tecnica</p>
-                          <p className="text-sm text-muted-foreground">Protocollo: {selectedInspectionId}</p>
-                          <p className="text-sm text-muted-foreground">Data Ispezione: {selectedInspection?.startDate}</p>
+                          <p className="font-black text-lg uppercase tracking-tight border-b-2 border-primary/20 pb-1">Verbale di Ispezione Tecnica</p>
+                          <p className="text-xs font-bold text-muted-foreground mt-2">Protocollo: {selectedInspectionId}</p>
+                          <p className="text-xs font-bold text-muted-foreground">Data Ispezione: {selectedInspection?.startDate}</p>
                         </div>
                       </div>
 
                       <div className="grid grid-cols-2 gap-12 mb-12">
                         <div className="space-y-4">
-                          <h4 className="text-xs font-bold uppercase text-muted-foreground border-b pb-1">Ente Ispettore</h4>
+                          <h4 className="text-[10px] font-black uppercase text-muted-foreground border-b pb-1">Ente Ispettore</h4>
                           <div className="text-sm space-y-1">
                             <p className="font-bold">Vinsystem 2.0 AI Srl</p>
                             <p>Divisione Sicurezza e Igiene</p>
-                            <p>Ispettore incaricato: Marco Rossi</p>
+                            <p className="text-xs pt-1">Ispettore: <span className="font-bold">Marco Rossi</span></p>
                           </div>
                         </div>
                         <div className="space-y-4">
-                          <h4 className="text-xs font-bold uppercase text-muted-foreground border-b pb-1">Sito Ispezionato</h4>
+                          <h4 className="text-[10px] font-black uppercase text-muted-foreground border-b pb-1">Sito Ispezionato</h4>
                           <div className="text-sm space-y-1">
                             <p className="font-bold">{selectedClient?.name}</p>
-                            <p>{selectedClient?.address}</p>
-                            <p>P.IVA: {selectedClient?.vatNumber}</p>
+                            <p className="text-xs">{selectedClient?.address}</p>
+                            <p className="text-[10px] pt-1">P.IVA: {selectedClient?.vatNumber}</p>
                           </div>
                         </div>
                       </div>
 
                       <div className="space-y-8 mb-12">
                         <div className="space-y-4">
-                          <h4 className="text-xs font-bold uppercase text-primary border-b-2 border-primary/20 pb-1">1. Riepilogo Campionamenti</h4>
-                          <p className="text-sm italic">In data odierna si è proceduto ai seguenti campionamenti tecnici presso la sede del committente sopra indicata.</p>
+                          <h4 className="text-xs font-black uppercase text-primary border-b-2 border-primary/20 pb-1 flex items-center gap-2">
+                            <ClipboardCheck className="h-4 w-4" /> 1. Dettaglio Campionamenti Effettuati
+                          </h4>
                           
                           <div className="grid gap-6">
-                            <div className="space-y-2">
-                              <p className="text-xs font-bold text-purple-700">A. TAMPONI SUPERFICI (MICROBIOLOGIA)</p>
-                              <Table className="border text-xs">
-                                <TableHeader className="bg-muted/50">
-                                  <TableRow>
-                                    <TableHead className="h-8">ORARIO</TableHead>
-                                    <TableHead className="h-8">PUNTO DI PRELIEVO</TableHead>
-                                    <TableHead className="h-8">DESCRIZIONE</TableHead>
-                                  </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                  <TableRow>
-                                    <TableCell>10:30</TableCell>
-                                    <TableCell className="font-medium">Tagliere Cucina</TableCell>
-                                    <TableCell>Analisi carica batterica totale</TableCell>
-                                  </TableRow>
-                                  <TableRow>
-                                    <TableCell>10:45</TableCell>
-                                    <TableCell className="font-medium">Piano Lavoro Carne</TableCell>
-                                    <TableCell>Ricerca Salmonella / Listeria</TableCell>
-                                  </TableRow>
-                                </TableBody>
-                              </Table>
-                            </div>
+                            {selectedInspection?.inspectionData?.tamponi && selectedInspection.inspectionData.tamponi.length > 0 && (
+                              <div className="space-y-2">
+                                <p className="text-[10px] font-black text-purple-700 uppercase tracking-tight">A. TAMPONI SUPERFICI (MICROBIOLOGIA)</p>
+                                <Table className="border text-[10px]">
+                                  <TableHeader className="bg-muted/50">
+                                    <TableRow>
+                                      <TableHead className="h-7 uppercase font-black">ORARIO</TableHead>
+                                      <TableHead className="h-7 uppercase font-black">PUNTO DI PRELIEVO</TableHead>
+                                      <TableHead className="h-7 uppercase font-black">ANALISI RICHIESTA</TableHead>
+                                    </TableRow>
+                                  </TableHeader>
+                                  <TableBody>
+                                    {selectedInspection.inspectionData.tamponi.map((t, idx) => (
+                                      <TableRow key={idx}>
+                                        <TableCell className="py-2">{t.time}</TableCell>
+                                        <TableCell className="py-2 font-bold">{t.pointDescription}</TableCell>
+                                        <TableCell className="py-2">{t.description}</TableCell>
+                                      </TableRow>
+                                    ))}
+                                  </TableBody>
+                                </Table>
+                              </div>
+                            )}
 
-                            <div className="space-y-2">
-                              <p className="text-xs font-bold text-blue-700">B. CAMPIONI ACQUA (POTABILITÀ)</p>
-                              <Table className="border text-xs">
-                                <TableHeader className="bg-muted/50">
-                                  <TableRow>
-                                    <TableHead className="h-8">ORARIO</TableHead>
-                                    <TableHead className="h-8">PUNTO DI PRELIEVO</TableHead>
-                                    <TableHead className="h-8 text-right">TEMP.</TableHead>
-                                  </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                  <TableRow>
-                                    <TableCell>09:15</TableCell>
-                                    <TableCell className="font-medium">Rubinetto Principale</TableCell>
-                                    <TableCell className="text-right">18.5°C</TableCell>
-                                  </TableRow>
-                                </TableBody>
-                              </Table>
-                            </div>
+                            {selectedInspection?.inspectionData?.prelieviAcqua && selectedInspection.inspectionData.prelieviAcqua.length > 0 && (
+                              <div className="space-y-2">
+                                <p className="text-[10px] font-black text-blue-700 uppercase tracking-tight">B. CAMPIONI ACQUA (POTABILITÀ)</p>
+                                <Table className="border text-[10px]">
+                                  <TableHeader className="bg-muted/50">
+                                    <TableRow>
+                                      <TableHead className="h-7 uppercase font-black">ORARIO</TableHead>
+                                      <TableHead className="h-7 uppercase font-black">PUNTO DI PRELIEVO</TableHead>
+                                      <TableHead className="h-7 uppercase font-black text-right">TEMP.</TableHead>
+                                    </TableRow>
+                                  </TableHeader>
+                                  <TableBody>
+                                    {selectedInspection.inspectionData.prelieviAcqua.map((w, idx) => (
+                                      <TableRow key={idx}>
+                                        <TableCell className="py-2">{w.time}</TableCell>
+                                        <TableCell className="py-2 font-bold">{w.pointDescription}</TableCell>
+                                        <TableCell className="py-2 text-right">{w.temperature}°C</TableCell>
+                                      </TableRow>
+                                    ))}
+                                  </TableBody>
+                                </Table>
+                              </div>
+                            )}
                           </div>
                         </div>
 
                         <div className="space-y-4">
-                          <h4 className="text-xs font-bold uppercase text-primary border-b-2 border-primary/20 pb-1">2. Osservazioni dell'Ispettore</h4>
-                          <div className="p-4 bg-muted/20 border rounded-md text-sm text-muted-foreground min-h-[100px]">
-                            Al momento dell'ispezione i locali risultano in buone condizioni igienico-sanitarie. Le temperature rilevate sono conformi ai limiti di legge. Non si evidenziano criticità immediate. I campioni verranno inviati al laboratorio certificato per le analisi microbiologiche.
+                          <h4 className="text-xs font-black uppercase text-primary border-b-2 border-primary/20 pb-1 flex items-center gap-2">
+                            <Receipt className="h-4 w-4" /> 2. Note e Conclusioni Ispettive
+                          </h4>
+                          <div className="p-4 bg-muted/10 border border-dashed rounded-md text-sm text-muted-foreground min-h-[120px] leading-relaxed">
+                            {selectedInspection?.clauses?.[0] || "In data odierna si è proceduto alla visita ispettiva programmata. I locali sono stati trovati in condizioni di igiene e manutenzione conformi ai protocolli aziendali. Tutti i campioni sono stati prelevati in sterilità e trasportati a temperatura controllata presso il laboratorio convenzionato per le analisi microbiologiche di rito."}
                           </div>
                         </div>
                       </div>
 
                       <div className="mt-auto pt-12 grid grid-cols-2 gap-12 border-t">
-                        <div className="space-y-4">
-                          <p className="text-[10px] uppercase font-bold text-muted-foreground">Firma Rappresentante Aziendale</p>
-                          <div className="h-20 border-b border-dashed border-primary/30 flex items-end px-4">
-                            <span className="text-xs text-muted-foreground italic mb-2">Firmato digitalmente tramite OTP</span>
+                        <div className="space-y-6">
+                          <p className="text-[10px] uppercase font-black text-muted-foreground">Il Legale Rappresentante (o delegato)</p>
+                          <div className="h-16 border-b border-dashed border-primary/30 flex items-end px-4">
+                            <span className="text-[10px] text-primary/60 font-bold italic mb-2">Firma acquisita tramite OTP</span>
                           </div>
                         </div>
-                        <div className="space-y-4">
-                          <p className="text-[10px] uppercase font-bold text-muted-foreground">Timbro e Firma Ispettore</p>
-                          <div className="h-20 flex items-end justify-center">
-                            <Badge className="bg-primary/10 text-primary border-primary/20 px-4 py-2">CERTIFICATO VINSYSTEM 2.0 AI</Badge>
+                        <div className="space-y-6">
+                          <p className="text-[10px] uppercase font-black text-muted-foreground text-center">Timbro e Firma Ispettore</p>
+                          <div className="h-16 flex items-center justify-center">
+                            <div className="border-4 border-double border-primary/30 rounded-full h-20 w-40 flex flex-col items-center justify-center rotate-[-5deg]">
+                              <span className="text-[8px] font-black text-primary uppercase">CERTIFICATO</span>
+                              <span className="text-[10px] font-black text-primary tracking-tighter">VINSYSTEM 2.0 AI</span>
+                              <span className="text-[8px] font-bold text-muted-foreground">ID ISP: 099827</span>
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -487,9 +489,4 @@ export default function InspectionsPage() {
       </div>
     </DashboardLayout>
   );
-}
-
-// Helper components for layout
-function Label({ children, className }: { children: React.ReactNode, className?: string }) {
-  return <span className={`text-xs font-medium leading-none ${className}`}>{children}</span>;
 }
