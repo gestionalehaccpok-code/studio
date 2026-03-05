@@ -32,11 +32,16 @@ import {
   MapPin,
   Mail,
   Phone,
-  Eye
+  Eye,
+  MessageSquare,
+  Send,
+  Download,
+  Share2,
+  Paperclip
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { MOCK_CONTRACTS, MOCK_CLIENTS, MOCK_SERVICES } from "@/lib/mock-data";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { 
   Dialog, 
   DialogContent, 
@@ -55,6 +60,8 @@ import { addMonths, format } from "date-fns";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 type Tampone = { id: string; time: string; description: string };
 type PrelievoAcqua = { id: string; time: string; temperature: string; description: string };
@@ -88,6 +95,10 @@ export default function ContractsPage() {
   const [newClientName, setNewClientName] = useState("");
   const [selectedJobTypes, setSelectedJobTypes] = useState<string[]>([]);
   
+  // Details Modal State
+  const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+  const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+  
   // Step 3 (Contract Services) State
   const [serviceSearch, setServiceSearch] = useState("");
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
@@ -113,6 +124,13 @@ export default function ContractsPage() {
   const [numRate, setNumRate] = useState(1);
   const [dataRate, setDataRate] = useState("");
   const [sommaRate, setSommaRate] = useState(0);
+
+  // Chat State
+  const [chatMessage, setChatMessage] = useState("");
+  const [messages, setMessages] = useState([
+    { id: 1, sender: "Marco Rossi", text: "Buongiorno, ho inserito la nuova lavorazione per Tech Solutions.", time: "10:30" },
+    { id: 2, sender: "Sistema", text: "Lavorazione PRT-2024-001 creata correttamente.", time: "10:31" },
+  ]);
 
   useEffect(() => {
     setIsMounted(true);
@@ -171,6 +189,16 @@ export default function ContractsPage() {
     if (acconto >= totalValue) return "saldato";
     return "parziale";
   }, [acconto, totalValue]);
+
+  const selectedJob = useMemo(() => {
+    if (!selectedJobId) return null;
+    return MOCK_CONTRACTS.find(c => c.id === selectedJobId);
+  }, [selectedJobId]);
+
+  const selectedJobClient = useMemo(() => {
+    if (!selectedJob) return null;
+    return MOCK_CLIENTS.find(c => c.id === selectedJob.clientId);
+  }, [selectedJob]);
 
   const resetJobModal = () => {
     setStep(1);
@@ -276,9 +304,7 @@ export default function ContractsPage() {
       [currentServiceIdForCorsista]: newList
     }));
 
-    // Update quantity automatically based on corsisti count
     updateServiceConfig(currentServiceIdForCorsista, 'qty', newList.length);
-
     setIsCorsistaModalOpen(false);
     setEditingCorsista(null);
   };
@@ -289,8 +315,6 @@ export default function ContractsPage() {
       ...prev,
       [serviceId]: newList
     }));
-    
-    // Update quantity automatically (minimum 1 if selected, or match count)
     updateServiceConfig(serviceId, 'qty', Math.max(1, newList.length));
   };
 
@@ -337,7 +361,6 @@ export default function ContractsPage() {
     return "";
   };
 
-  // Inspection Handlers
   const addTampone = () => setTamponi([...tamponi, { id: Date.now().toString(), time: "", description: "" }]);
   const removeTampone = (id: string) => setTamponi(tamponi.filter(t => t.id !== id));
   const updateTampone = (id: string, field: keyof Tampone, value: string) => 
@@ -352,6 +375,17 @@ export default function ContractsPage() {
   const removePrelievoAlimenti = (id: string) => setPrelieviAlimenti(prelieviAlimenti.filter(p => p.id !== id));
   const updatePrelievoAlimenti = (id: string, field: keyof PrelievoAlimenti, value: string) => 
     setPrelieviAlimenti(prelieviAlimenti.map(p => p.id === id ? { ...p, [field]: value } : p));
+
+  const handleSendMessage = () => {
+    if (!chatMessage.trim()) return;
+    setMessages([...messages, { 
+      id: messages.length + 1, 
+      sender: "Tu", 
+      text: chatMessage, 
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) 
+    }]);
+    setChatMessage("");
+  };
 
   return (
     <DashboardLayout>
@@ -905,7 +939,6 @@ export default function ContractsPage() {
                           </div>
                         )}
 
-                        {/* Rateizzazione */}
                         <div className="space-y-4 pt-2">
                           <div className="flex items-center justify-between p-4 border rounded-xl bg-muted/20">
                             <div className="space-y-0.5">
@@ -1013,6 +1046,379 @@ export default function ContractsPage() {
             </Dialog>
           </div>
         </div>
+
+        {/* Details Modal */}
+        <Dialog open={isDetailsOpen} onOpenChange={setIsDetailsOpen}>
+          <DialogContent className="sm:max-w-[1000px] h-[90vh] flex flex-col p-0 overflow-hidden">
+            <DialogHeader className="p-6 border-b">
+              <div className="flex items-center justify-between">
+                <DialogTitle className="flex items-center gap-2 text-2xl">
+                  <Briefcase className="h-6 w-6 text-primary" /> 
+                  Dettagli Lavorazione {selectedJobId}
+                </DialogTitle>
+                <div className="flex items-center gap-2">
+                  <Badge className="bg-green-100 text-green-700 border-green-200">IN CORSO</Badge>
+                  <Badge variant="outline" className="border-primary/20 text-primary uppercase">{selectedJob?.type}</Badge>
+                </div>
+              </div>
+            </DialogHeader>
+
+            <Tabs defaultValue="preview" className="flex-1 flex flex-col min-h-0">
+              <div className="px-6 border-b bg-muted/20">
+                <TabsList className="bg-transparent border-none p-0 h-12 gap-6">
+                  <TabsTrigger value="preview" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2">
+                    <FileText className="h-4 w-4" /> Anteprima Contratto
+                  </TabsTrigger>
+                  <TabsTrigger value="pagamenti" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2">
+                    <Wallet className="h-4 w-4" /> Pagamenti
+                  </TabsTrigger>
+                  <TabsTrigger value="lavorazioni" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2">
+                    <Briefcase className="h-4 w-4" /> Lavorazioni
+                  </TabsTrigger>
+                  <TabsTrigger value="chat" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2">
+                    <MessageSquare className="h-4 w-4" /> Chat Team
+                  </TabsTrigger>
+                </TabsList>
+              </div>
+
+              <div className="flex-1 overflow-hidden">
+                <TabsContent value="preview" className="h-full m-0 p-6 bg-slate-100/50 overflow-y-auto">
+                  <div className="max-w-[800px] mx-auto space-y-6">
+                    <div className="flex justify-end gap-2 mb-4">
+                      <Button size="sm" variant="outline" className="gap-2 bg-white">
+                        <Download className="h-4 w-4" /> Scarica PDF
+                      </Button>
+                      <Button size="sm" className="gap-2 bg-green-600 hover:bg-green-700">
+                        <Share2 className="h-4 w-4" /> Invia WhatsApp
+                      </Button>
+                    </div>
+
+                    <Card className="border shadow-lg bg-white min-h-[800px] p-12">
+                      <div className="flex justify-between items-start mb-12">
+                        <div className="space-y-1">
+                          <h2 className="text-3xl font-black text-primary tracking-tighter italic">CONTRACTFLOW</h2>
+                          <p className="text-[10px] text-muted-foreground uppercase tracking-widest">Digital Solutions for Compliance</p>
+                        </div>
+                        <div className="text-right space-y-1">
+                          <p className="font-bold">Lavorazione Protocollo: {selectedJobId}</p>
+                          <p className="text-sm text-muted-foreground">Data: {format(new Date(), 'dd/MM/yyyy')}</p>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-12 mb-12">
+                        <div className="space-y-4">
+                          <h4 className="text-xs font-bold uppercase text-muted-foreground border-b pb-1">Prestatore</h4>
+                          <div className="text-sm space-y-1">
+                            <p className="font-bold">ContractFlow Pro Srl</p>
+                            <p>Via dell'Innovazione 12</p>
+                            <p>20100 Milano (MI)</p>
+                            <p>P.IVA: IT0987654321</p>
+                          </div>
+                        </div>
+                        <div className="space-y-4">
+                          <h4 className="text-xs font-bold uppercase text-muted-foreground border-b pb-1">Committente</h4>
+                          <div className="text-sm space-y-1">
+                            <p className="font-bold">{selectedJobClient?.name}</p>
+                            <p>{selectedJobClient?.address}</p>
+                            <p>P.IVA: {selectedJobClient?.vatNumber}</p>
+                            <p>Email: {selectedJobClient?.email}</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-6 mb-12">
+                        <h4 className="text-xs font-bold uppercase text-muted-foreground border-b pb-1">Oggetto della Lavorazione</h4>
+                        <p className="text-sm">Si conviene l'erogazione dei seguenti servizi specialistici di consulenza e formazione presso le sedi del Committente o in modalità remota secondo disponibilità.</p>
+                        
+                        <Table className="border rounded-md">
+                          <TableHeader className="bg-muted/50">
+                            <TableRow>
+                              <TableHead className="text-xs">DESCRIZIONE SERVIZIO</TableHead>
+                              <TableHead className="text-xs text-center">QTÀ</TableHead>
+                              <TableHead className="text-xs text-right">UNITARIO</TableHead>
+                              <TableHead className="text-xs text-right">TOTALE</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            <TableRow>
+                              <TableCell className="text-xs font-medium">Audit Sicurezza Livello 1</TableCell>
+                              <TableCell className="text-xs text-center">1</TableCell>
+                              <TableCell className="text-xs text-right">€500,00</TableCell>
+                              <TableCell className="text-xs text-right">€500,00</TableCell>
+                            </TableRow>
+                            <TableRow>
+                              <TableCell className="text-xs font-medium">Corso Antincendio Rischio Medio</TableCell>
+                              <TableCell className="text-xs text-center">2</TableCell>
+                              <TableCell className="text-xs text-right">€1.200,00</TableCell>
+                              <TableCell className="text-xs text-right">€2.400,00</TableCell>
+                            </TableRow>
+                          </TableBody>
+                        </Table>
+                      </div>
+
+                      <div className="flex justify-end mb-12">
+                        <div className="w-64 space-y-2">
+                          <div className="flex justify-between text-sm">
+                            <span className="text-muted-foreground">Totale Imponibile:</span>
+                            <span className="font-bold">€2.900,00</span>
+                          </div>
+                          <div className="flex justify-between text-sm">
+                            <span className="text-muted-foreground">IVA (22%):</span>
+                            <span className="font-bold">€638,00</span>
+                          </div>
+                          <Separator />
+                          <div className="flex justify-between text-lg font-black text-primary">
+                            <span>TOTALE:</span>
+                            <span>€3.538,00</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="mt-auto pt-12 grid grid-cols-2 gap-12 border-t">
+                        <div className="space-y-4">
+                          <p className="text-[10px] uppercase font-bold text-muted-foreground">Firma Digitale Committente</p>
+                          <div className="h-24 border-2 border-dashed rounded-lg bg-slate-50 flex items-center justify-center text-xs text-muted-foreground italic">
+                            Firmato digitalmente tramite OTP WhatsApp
+                          </div>
+                        </div>
+                        <div className="space-y-4">
+                          <p className="text-[10px] uppercase font-bold text-muted-foreground">Timbro e Firma Prestatore</p>
+                          <div className="h-24 flex items-end justify-center">
+                            <PenTool className="h-12 w-12 text-primary/20" />
+                          </div>
+                        </div>
+                      </div>
+                    </Card>
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="pagamenti" className="h-full m-0 p-6 overflow-y-auto">
+                  <div className="grid md:grid-cols-3 gap-6">
+                    <Card className="col-span-2 shadow-none border">
+                      <CardHeader>
+                        <CardTitle className="text-lg">Cronologia Transazioni</CardTitle>
+                        <CardDescription>Storico degli acconti e dei saldi registrati.</CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>Data</TableHead>
+                              <TableHead>Descrizione</TableHead>
+                              <TableHead>Metodo</TableHead>
+                              <TableHead className="text-right">Importo</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            <TableRow>
+                              <TableCell className="text-sm">15/05/2024</TableCell>
+                              <TableCell className="text-sm font-medium">Acconto in fase di stipula</TableCell>
+                              <TableCell className="text-sm"><Badge variant="outline">Bonifico</Badge></TableCell>
+                              <TableCell className="text-sm text-right font-bold">€500,00</TableCell>
+                            </TableRow>
+                            {selectedJob?.paymentStatus === 'saldato' && (
+                              <TableRow>
+                                <TableCell className="text-sm">20/05/2024</TableCell>
+                                <TableCell className="text-sm font-medium">Saldo finale</TableCell>
+                                <TableCell className="text-sm"><Badge variant="outline">Stripe / Carta</Badge></TableCell>
+                                <TableCell className="text-sm text-right font-bold">€{((selectedJob.value || 0) - 500).toLocaleString()}</TableCell>
+                              </TableRow>
+                            )}
+                          </TableBody>
+                        </Table>
+                      </CardContent>
+                    </Card>
+
+                    <div className="space-y-6">
+                      <Card className="shadow-none border bg-primary/5">
+                        <CardHeader>
+                          <CardTitle className="text-base">Stato Contabile</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                          <div className="flex justify-between items-center">
+                            <span className="text-sm text-muted-foreground">Totale Lavorazione</span>
+                            <span className="text-lg font-bold">€{selectedJob?.value.toLocaleString()}</span>
+                          </div>
+                          <div className="flex justify-between items-center text-green-600">
+                            <span className="text-sm">Versato</span>
+                            <span className="text-lg font-bold">€{selectedJob?.paymentStatus === 'saldato' ? selectedJob.value.toLocaleString() : "500,00"}</span>
+                          </div>
+                          <Separator />
+                          <div className="flex justify-between items-center text-red-600">
+                            <span className="text-sm font-bold">Rimanenza</span>
+                            <span className="text-xl font-black">€{selectedJob?.paymentStatus === 'saldato' ? "0,00" : (selectedJob?.value ? selectedJob.value - 500 : 0).toLocaleString()}</span>
+                          </div>
+                          <Button className="w-full mt-4 gap-2">
+                            <Euro className="h-4 w-4" /> Registra Pagamento
+                          </Button>
+                        </CardContent>
+                      </Card>
+
+                      {isRateale && (
+                        <Card className="shadow-none border border-orange-200 bg-orange-50/30">
+                          <CardHeader className="pb-2">
+                            <CardTitle className="text-sm flex items-center gap-2">
+                              <Calendar className="h-4 w-4 text-orange-600" /> Piano Rateale Richiesto
+                            </CardTitle>
+                          </CardHeader>
+                          <CardContent className="space-y-2">
+                            <div className="flex justify-between text-xs">
+                              <span className="text-muted-foreground">Numero Rate:</span>
+                              <span className="font-bold">3</span>
+                            </div>
+                            <div className="flex justify-between text-xs">
+                              <span className="text-muted-foreground">Importo Rata:</span>
+                              <span className="font-bold">€1.179,33</span>
+                            </div>
+                            <Badge className="w-full justify-center bg-orange-100 text-orange-700 border-orange-200 mt-2">IN ATTESA APPROVAZIONE</Badge>
+                          </CardContent>
+                        </Card>
+                      )}
+                    </div>
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="lavorazioni" className="h-full m-0 p-6 overflow-y-auto">
+                  <div className="space-y-6">
+                    <Card className="shadow-none border">
+                      <CardHeader className="pb-3 border-b">
+                        <CardTitle className="text-lg flex items-center gap-2">
+                          <Briefcase className="h-5 w-5 text-primary" /> Servizi Contrattualizzati
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="p-0">
+                        <Table>
+                          <TableHeader>
+                            <TableRow className="bg-muted/30">
+                              <TableHead>Servizio</TableHead>
+                              <TableHead>Tipo</TableHead>
+                              <TableHead>Scadenza</TableHead>
+                              <TableHead>Avanzamento</TableHead>
+                              <TableHead className="text-right">Azioni</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            <TableRow>
+                              <TableCell className="font-medium">Audit Sicurezza Livello 1</TableCell>
+                              <TableCell><Badge variant="outline">Consulenza</Badge></TableCell>
+                              <TableCell className="text-sm">31/12/2024</TableCell>
+                              <TableCell>
+                                <div className="w-24 bg-muted rounded-full h-1.5 overflow-hidden">
+                                  <div className="bg-green-500 h-full w-[100%]"></div>
+                                </div>
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <Button variant="ghost" size="sm">Verbale</Button>
+                              </TableCell>
+                            </TableRow>
+                            <TableRow>
+                              <TableCell className="font-medium">Corso Antincendio</TableCell>
+                              <TableCell><Badge variant="outline" className="bg-blue-50">Formazione</Badge></TableCell>
+                              <TableCell className="text-sm">Data non fissata</TableCell>
+                              <TableCell>
+                                <div className="w-24 bg-muted rounded-full h-1.5 overflow-hidden">
+                                  <div className="bg-orange-500 h-full w-[25%]"></div>
+                                </div>
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <Button variant="ghost" size="sm">Pianifica</Button>
+                              </TableCell>
+                            </TableRow>
+                          </TableBody>
+                        </Table>
+                      </CardContent>
+                    </Card>
+
+                    <Card className="shadow-none border">
+                      <CardHeader className="pb-3 border-b">
+                        <CardTitle className="text-lg flex items-center gap-2">
+                          <ClipboardCheck className="h-5 w-5 text-purple-600" /> Dettagli Ispezione / Verbale
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="pt-6 space-y-6">
+                        <div className="grid md:grid-cols-3 gap-6">
+                          <div className="space-y-3">
+                            <h5 className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-2">
+                              <FlaskConical className="h-3.5 w-3.5 text-purple-500" /> Tamponi (3)
+                            </h5>
+                            <div className="space-y-2">
+                              {["Banco carne", "Affettatrice", "Tagliere"].map((item, i) => (
+                                <div key={i} className="text-xs p-2 bg-muted/30 rounded border">
+                                  <span className="text-muted-foreground mr-2">10:4{i}</span> {item}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                          <div className="space-y-3">
+                            <h5 className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-2">
+                              <Droplets className="h-3.5 w-3.5 text-blue-500" /> Prelievi Acqua (1)
+                            </h5>
+                            <div className="text-xs p-2 bg-muted/30 rounded border">
+                              <div className="flex justify-between mb-1">
+                                <span className="text-muted-foreground">09:30</span>
+                                <span className="font-bold text-blue-600">18.5°C</span>
+                              </div>
+                              Rubinetto cucina centrale
+                            </div>
+                          </div>
+                          <div className="space-y-3">
+                            <h5 className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-2">
+                              <Pizza className="h-3.5 w-3.5 text-orange-500" /> Alimenti (1)
+                            </h5>
+                            <div className="text-xs p-2 bg-muted/30 rounded border">
+                              <span className="text-muted-foreground mr-2">11:15</span> Pasta fresca all'uovo
+                            </div>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="chat" className="h-full m-0 flex flex-col bg-slate-50">
+                  <ScrollArea className="flex-1 p-6">
+                    <div className="space-y-6 max-w-[700px] mx-auto">
+                      {messages.map((msg) => (
+                        <div key={msg.id} className={`flex gap-3 ${msg.sender === "Tu" ? "flex-row-reverse" : ""}`}>
+                          <Avatar className="h-8 w-8 border">
+                            <AvatarFallback className={msg.sender === "Sistema" ? "bg-primary text-white" : ""}>{msg.sender[0]}</AvatarFallback>
+                          </Avatar>
+                          <div className={`space-y-1 max-w-[80%] ${msg.sender === "Tu" ? "items-end flex flex-col" : ""}`}>
+                            <div className="flex items-center gap-2 px-1">
+                              <span className="text-[10px] font-bold uppercase tracking-tight">{msg.sender}</span>
+                              <span className="text-[10px] text-muted-foreground">{msg.time}</span>
+                            </div>
+                            <div className={`p-3 rounded-2xl text-sm shadow-sm ${msg.sender === "Tu" ? "bg-primary text-primary-foreground rounded-tr-none" : msg.sender === "Sistema" ? "bg-slate-200 rounded-tl-none font-mono text-[11px]" : "bg-white border rounded-tl-none"}`}>
+                              {msg.text}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </ScrollArea>
+                  
+                  <div className="p-4 bg-white border-t">
+                    <div className="max-w-[700px] mx-auto flex items-center gap-2">
+                      <Button variant="ghost" size="icon" className="text-muted-foreground">
+                        <Paperclip className="h-5 w-5" />
+                      </Button>
+                      <Input 
+                        placeholder="Scrivi un messaggio al team..." 
+                        className="bg-muted/50 border-none focus-visible:ring-1"
+                        value={chatMessage}
+                        onChange={(e) => setChatMessage(e.target.value)}
+                        onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
+                      />
+                      <Button size="icon" className="shrink-0" onClick={handleSendMessage}>
+                        <Send className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                </TabsContent>
+              </div>
+            </Tabs>
+          </DialogContent>
+        </Dialog>
 
         {/* Corsista Details Modal */}
         <Dialog open={isCorsistaModalOpen} onOpenChange={setIsCorsistaModalOpen}>
@@ -1149,7 +1555,15 @@ export default function ContractsPage() {
                         {isMounted ? `€${contract.value.toLocaleString()}` : "..."}
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button variant="ghost" size="sm" className="gap-2 h-8">
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          className="gap-2 h-8"
+                          onClick={() => {
+                            setSelectedJobId(contract.id);
+                            setIsDetailsOpen(true);
+                          }}
+                        >
                           <Eye className="h-4 w-4" /> Dettagli
                         </Button>
                       </TableCell>
