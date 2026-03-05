@@ -317,7 +317,7 @@ export default function InspectionsPage() {
             <DialogContent className="sm:max-w-[950px] max-h-[90vh] flex flex-col p-0 overflow-hidden">
               <DialogHeader className="p-6 border-b">
                 <DialogTitle className="flex items-center gap-2">
-                  <ClipboardCheck className="h-5 w-5 text-primary" /> Redazione Nuovo Verbale Tecnico - Step {step} di 3
+                  <ClipboardCheck className="h-5 w-5 text-primary" /> Redazione Nuovo Verbale Tecnico - Step {step} di 4
                 </DialogTitle>
               </DialogHeader>
               
@@ -425,6 +425,25 @@ export default function InspectionsPage() {
                       </CardContent>
                     </Card>
 
+                    <div className="space-y-4">
+                      <Label className="text-base font-bold uppercase tracking-wider">Altre Osservazioni e Note Generali</Label>
+                      <Textarea 
+                        placeholder="Annota qui eventuali osservazioni non incluse nella checklist..."
+                        className="min-h-[150px] bg-white shadow-inner font-mono text-sm leading-relaxed"
+                        value={reportNotes}
+                        onChange={(e) => setReportNotes(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {step === 3 && (
+                  <div className="space-y-8 animate-in fade-in">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Beaker className="h-6 w-6 text-primary" />
+                      <h3 className="text-xl font-bold">Campionamenti e Prelievi</h3>
+                    </div>
+                    
                     {/* SEZIONI CAMPIONAMENTI */}
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                       {/* TAMPONI */}
@@ -530,22 +549,10 @@ export default function InspectionsPage() {
                         </CardContent>
                       </Card>
                     </div>
-
-                    <Separator />
-
-                    <div className="space-y-4">
-                      <Label className="text-base font-bold uppercase tracking-wider">Altre Osservazioni e Note Generali</Label>
-                      <Textarea 
-                        placeholder="Annota qui eventuali osservazioni non incluse nella checklist..."
-                        className="min-h-[150px] bg-white shadow-inner font-mono text-sm leading-relaxed"
-                        value={reportNotes}
-                        onChange={(e) => setReportNotes(e.target.value)}
-                      />
-                    </div>
                   </div>
                 )}
 
-                {step === 3 && (
+                {step === 4 && (
                   <div className="space-y-6">
                     <h3 className="font-bold text-xl flex items-center gap-2 text-primary">
                       <PenTool className="h-6 w-6" /> Sottoscrizione Verbale
@@ -626,13 +633,13 @@ export default function InspectionsPage() {
                   </div>
                   <Button 
                     className="px-10 font-bold" 
-                    onClick={step < 3 ? () => setStep(step + 1) : handleSaveReport}
+                    onClick={step < 4 ? () => setStep(step + 1) : handleSaveReport}
                     disabled={
                       (step === 1 && !selectedClientId) ||
-                      (step === 3 && (signatureMethod === 'grafica' ? !hasSignature : !isVerified))
+                      (step === 4 && (signatureMethod === 'grafica' ? !hasSignature : !isVerified))
                     }
                   >
-                    {step < 3 ? (
+                    {step < 4 ? (
                       <>Avanti <ChevronRight className="h-4 w-4 ml-2" /></>
                     ) : "Finalizza Verbale"}
                   </Button>
