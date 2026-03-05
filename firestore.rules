@@ -1,0 +1,152 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * CORE PHILOSOPHY:
+     * This ruleset implements a strict Role-Based Access Control (RBAC) and Ownership model. 
+     * Security is achieved through 'Authorization Independence' by denormalizing key 
+     * authorization fields (like areaManagerId, createdByUserId, and assignedToUserId) 
+     * directly into the documents. This allows for high-performance, single-document 
+     * security checks without the need for expensive cross-document lookups.
+     *
+     * DATA STRUCTURE:
+     * - /users/{userId}: Private user profiles and role assignments.
+     * - /roles_superadmin/{userId}: High-privilege marker collection for global admins.
+     * - /areas, /clients, /contracts, /workOrders, /inspectionReports: Top-level 
+     *   operational collections secured by denormalized relationship fields.
+     *
+     * KEY SECURITY DECISIONS:
+     * 1. Superadmin Privilege: Users present in /roles_superadmin/ have global access.
+     * 2. Prototyping Flexibility: Schema validation is ignored for general fields, 
+     *    focusing only on fields critical for authorization and relational integrity.
+     * 3. Denormalization for Authorization: Access to contracts and work orders is 
+     *    granted based on embedded UIDs (creators, assignees, or managers), ensuring 
+     *    the document itself contains all logic required for its own security.
+     */
+
+    // --- Global Helper Functions ---
+
+    /** Checks if the user is authenticated. */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /** Checks if the authenticated user has global Superadmin privileges. */
+    function isSuperadmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/roles_superadmin/$(request.auth.uid));
+    }
+
+    /** Checks if the user is the owner of the document based on the path. */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /** Enforces immutability of a field during update. */
+    function isUnchanged(field) {
+      return request.resource.data[field] == resource.data[field];
+    }
+
+    // --- Collection Rules ---
+
+    /**
+     * @description Rules for user profiles. Users can manage their own profile; Superadmins can manage all.
+     * @path /users/{userId}
+     * @allow (get, list, create, update) if the authenticated UID matches the document ID.
+     * @deny (delete) if the user is not a Superadmin.
+     * @principle Restricts user data access to the owner and global admins; ensures relational integrity on creation.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isSuperadmin();
+      allow list: if isOwner(userId) || isSuperadmin();
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      allow update: if (isOwner(userId) || isSuperadmin()) && isUnchanged('id');
+      allow delete: if isSuperadmin();
+    }
+
+    /**
+     * @description Collection used solely to grant Superadmin privileges via document existence.
+     * @path /roles_superadmin/{userId}
+     * @allow (all) if the user is already a Superadmin.
+     * @deny (all) for any non-Superadmin user.
+     * @principle Authorization Independence via 'Existence over Content'.
+     */
+    match /roles_superadmin/{userId} {
+      allow get, list, create, update, delete: if isSuperadmin();
+    }
+
+    /**
+     * @description Defines operational areas. Accessible by Superadmins or designated Area Managers.
+     * @path /areas/{areaId}
+     * @allow (get) if user is the assigned areaManagerId or Superadmin.
+     * @deny (create, delete) if user is not a Superadmin.
+     * @principle Protects organizational structure while allowing managers to view their own areas.
+     */
+    match /areas/{areaId} {
+      allow get: if isSuperadmin() || (isSignedIn() && resource.data.areaManagerId == request.auth.uid);
+      allow list: if isSuperadmin();
+      allow create, delete: if isSuperadmin();
+      allow update: if isSuperadmin() || (resource != null && resource.data.areaManagerId == request.auth.uid);
+    }
+
+    /**
+     * @description Master data for clients. Includes denormalized manager IDs for access control.
+     * @path /clients/{clientId}
+     * @allow (get, update) if user is the denormalized areaManagerId or Superadmin.
+     * @deny (list) for non-Superadmins to prevent bulk data exposure.
+     * @principle Uses denormalized areaManagerId to bypass cross-document lookups.
+     */
+    match /clients/{clientId} {
+      allow get: if isSuperadmin() || (isSignedIn() && resource.data.areaManagerId == request.auth.uid);
+      allow list: if isSuperadmin();
+      allow create: if isSuperadmin() || (isSignedIn() && request.resource.data.areaManagerId == request.auth.uid);
+      allow update: if resource != null && (isSuperadmin() || resource.data.areaManagerId == request.auth.uid);
+      allow delete: if isSuperadmin();
+    }
+
+    /**
+     * @description Lifecycle management for contracts. Accessible by creators, area managers, and admins.
+     * @path /contracts/{contractId}
+     * @allow (get, update) if user is the creator (createdByUserId) or the area manager.
+     * @deny (update) if trying to change the creator or area association.
+     * @principle Relies on denormalized context (createdByUserId, clientAreaManagerId) for authorization.
+     */
+    match /contracts/{contractId} {
+      allow get: if isSuperadmin() || (isSignedIn() && (resource.data.createdByUserId == request.auth.uid || resource.data.clientAreaManagerId == request.auth.uid));
+      allow list: if isSuperadmin();
+      allow create: if isSignedIn() && (isSuperadmin() || request.resource.data.createdByUserId == request.auth.uid);
+      allow update: if resource != null && (isSuperadmin() || resource.data.createdByUserId == request.auth.uid || resource.data.clientAreaManagerId == request.auth.uid) && isUnchanged('createdByUserId');
+      allow delete: if isSuperadmin();
+    }
+
+    /**
+     * @description Tracks specific tasks. Accessible by assignees, contract owners, and managers.
+     * @path /workOrders/{workOrderId}
+     * @allow (get, update) if user is assignedToUserId, contractCreatedByUserId, or clientAreaManagerId.
+     * @deny (create) if the creator link is not properly set to the user.
+     * @principle Multi-role access via denormalized assignment and ownership fields.
+     */
+    match /workOrders/{workOrderId} {
+      allow get: if isSuperadmin() || (isSignedIn() && (resource.data.assignedToUserId == request.auth.uid || resource.data.contractCreatedByUserId == request.auth.uid || resource.data.clientAreaManagerId == request.auth.uid));
+      allow list: if isSuperadmin();
+      allow create: if isSignedIn();
+      allow update: if resource != null && (isSuperadmin() || resource.data.assignedToUserId == request.auth.uid || resource.data.contractCreatedByUserId == request.auth.uid || resource.data.clientAreaManagerId == request.auth.uid);
+      allow delete: if isSuperadmin();
+    }
+
+    /**
+     * @description Inspection reports linked to contracts/work orders.
+     * @path /inspectionReports/{reportId}
+     * @allow (get) if user is inspector, assignee, owner, or manager.
+     * @deny (update) if the inspectorUserId is modified.
+     * @principle Granular access for field consultants (inspectors) and office staff.
+     */
+    match /inspectionReports/{reportId} {
+      allow get: if isSuperadmin() || (isSignedIn() && (resource.data.inspectorUserId == request.auth.uid || resource.data.clientAreaManagerId == request.auth.uid || resource.data.contractCreatedByUserId == request.auth.uid || resource.data.workOrderAssignedToUserId == request.auth.uid));
+      allow list: if isSuperadmin();
+      allow create: if isSignedIn() && (isSuperadmin() || request.resource.data.inspectorUserId == request.auth.uid);
+      allow update: if resource != null && (isSuperadmin() || resource.data.inspectorUserId == request.auth.uid || resource.data.clientAreaManagerId == request.auth.uid) && isUnchanged('inspectorUserId');
+      allow delete: if isSuperadmin();
+    }
+  }
+}

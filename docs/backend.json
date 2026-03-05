@@ -1,0 +1,488 @@
+{
+  "entities": {
+    "Client": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Client",
+      "type": "object",
+      "description": "Represents a client's master data, including contact information and identifying details, for managing relationships and contracts.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Client entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "The full legal name of the client (e.g., company name or individual's full name)."
+        },
+        "email": {
+          "type": "string",
+          "description": "Primary contact email address for the client.",
+          "format": "email"
+        },
+        "phone": {
+          "type": "string",
+          "description": "Primary contact phone number for the client."
+        },
+        "address": {
+          "type": "string",
+          "description": "The full physical address of the client."
+        },
+        "vatNumber": {
+          "type": "string",
+          "description": "Value Added Tax (VAT) number or equivalent tax identification number for the client."
+        },
+        "contactPerson": {
+          "type": "string",
+          "description": "The name of the primary contact person at the client organization."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the client record was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the client record was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "email",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user's profile within the application, including their assigned role and associated operational areas. This entity is for application-specific user data and does not store authentication credentials (e.g., passwords).",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the User entity."
+        },
+        "firstName": {
+          "type": "string",
+          "description": "The user's first name."
+        },
+        "lastName": {
+          "type": "string",
+          "description": "The user's last name."
+        },
+        "email": {
+          "type": "string",
+          "description": "The user's email address, primarily for contact and identification within the app (not for login authentication).",
+          "format": "email"
+        },
+        "role": {
+          "type": "string",
+          "description": "The assigned role for the user within the system. Possible values are 'Superadmin', 'Area Manager', 'Consultant', 'Office'."
+        },
+        "areaIds": {
+          "type": "array",
+          "description": "References to Areas this user is associated with, works within, or is responsible for. (Relationship: User N:N Area)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the user profile was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the user profile was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "firstName",
+        "lastName",
+        "email",
+        "role",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Area": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Area",
+      "type": "object",
+      "description": "Represents an operational or geographical area within the organization, often managed by a specific Area Manager.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Area entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "The descriptive name of the operational area (e.g., 'Northern Region', 'Sales Department')."
+        },
+        "description": {
+          "type": "string",
+          "description": "A brief description explaining the scope, responsibilities, or characteristics of this area."
+        },
+        "areaManagerId": {
+          "type": "string",
+          "description": "Reference to the User who is the designated Area Manager for this specific area. (Relationship: Area 1:1 User)"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the area record was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the area record was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Contract": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Contract",
+      "type": "object",
+      "description": "Manages the complete lifecycle of a contract, from creation to archiving, including its association with clients and tracking its status.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Contract entity."
+        },
+        "clientId": {
+          "type": "string",
+          "description": "Reference to the Client entity associated with this contract. (Relationship: Client 1:N Contract)"
+        },
+        "contractNumber": {
+          "type": "string",
+          "description": "A unique identifier or reference number for the contract within the organization."
+        },
+        "title": {
+          "type": "string",
+          "description": "A descriptive title or name for the contract."
+        },
+        "description": {
+          "type": "string",
+          "description": "Detailed description of the contract's scope, terms, and conditions."
+        },
+        "startDate": {
+          "type": "string",
+          "description": "The date when the contract officially becomes effective.",
+          "format": "date-time"
+        },
+        "endDate": {
+          "type": "string",
+          "description": "The date when the contract is scheduled to end.",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "description": "Current lifecycle status of the contract (e.g., 'Draft', 'Active', 'Under Review', 'Expired', 'Archived')."
+        },
+        "value": {
+          "type": "number",
+          "description": "The total monetary value of the contract."
+        },
+        "currency": {
+          "type": "string",
+          "description": "The currency unit for the contract's monetary value (e.g., 'EUR', 'USD')."
+        },
+        "createdByUserId": {
+          "type": "string",
+          "description": "Reference to the User who initially created this contract. (Relationship: User 1:N Contract)"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the contract record was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the contract record was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "clientId",
+        "contractNumber",
+        "title",
+        "startDate",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkOrder": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "WorkOrder",
+      "type": "object",
+      "description": "Tracks details of acquired work or specific tasks performed under a contract, including progress, status, and assigned personnel.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the WorkOrder entity."
+        },
+        "contractId": {
+          "type": "string",
+          "description": "Reference to the Contract entity under which this work order is managed. (Relationship: Contract 1:N WorkOrder)"
+        },
+        "title": {
+          "type": "string",
+          "description": "A descriptive title or name for the work order."
+        },
+        "description": {
+          "type": "string",
+          "description": "Detailed description of the specific work or tasks to be performed."
+        },
+        "status": {
+          "type": "string",
+          "description": "Current status of the work order (e.g., 'Planned', 'In Progress', 'Completed', 'On Hold', 'Cancelled')."
+        },
+        "startDate": {
+          "type": "string",
+          "description": "The scheduled start date for the work.",
+          "format": "date-time"
+        },
+        "endDate": {
+          "type": "string",
+          "description": "The expected completion date for the work.",
+          "format": "date-time"
+        },
+        "completionDate": {
+          "type": "string",
+          "description": "The actual date when the work was completed.",
+          "format": "date-time"
+        },
+        "assignedToUserId": {
+          "type": "string",
+          "description": "Reference to the User (e.g., a Consultant) assigned to manage or execute this work order. (Relationship: User 1:N WorkOrder)"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the work order record was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the work order record was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "contractId",
+        "title",
+        "status",
+        "startDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "InspectionReport": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "InspectionReport",
+      "type": "object",
+      "description": "Stores details and references to inspection visit reports, allowing them to be associated with relevant contracts and work orders.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the InspectionReport entity."
+        },
+        "contractId": {
+          "type": "string",
+          "description": "Reference to the Contract entity this inspection report is associated with. (Relationship: Contract 1:N InspectionReport)"
+        },
+        "workOrderId": {
+          "type": "string",
+          "description": "Optional reference to a specific WorkOrder entity if the report pertains to a particular work item. (Relationship: WorkOrder 1:N InspectionReport)"
+        },
+        "reportNumber": {
+          "type": "string",
+          "description": "A unique identifier or reference number for the inspection report."
+        },
+        "title": {
+          "type": "string",
+          "description": "A descriptive title for the inspection report."
+        },
+        "description": {
+          "type": "string",
+          "description": "Summary of the inspection findings, observations, and recommendations."
+        },
+        "inspectionDate": {
+          "type": "string",
+          "description": "The date when the inspection was conducted.",
+          "format": "date-time"
+        },
+        "inspectorUserId": {
+          "type": "string",
+          "description": "Reference to the User (e.g., Consultant, Area Manager) who conducted or authored this inspection report. (Relationship: User 1:N InspectionReport)"
+        },
+        "status": {
+          "type": "string",
+          "description": "Current status of the inspection report (e.g., 'Draft', 'Submitted', 'Approved', 'Rejected')."
+        },
+        "documentUrl": {
+          "type": "string",
+          "description": "URL or path to the external storage location of the inspection report document (e.g., a PDF file).",
+          "format": "uri"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the inspection report record was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the inspection report record was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "contractId",
+        "reportNumber",
+        "title",
+        "inspectionDate",
+        "inspectorUserId",
+        "status",
+        "documentUrl",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores individual user profiles. Each document ID (`{userId}`) corresponds to the Firebase Authentication UID. Used for storing user's first name, last name, email, assigned role, and associated area IDs. Users can read/write their own profile; Superadmins can manage all.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user, corresponding to their Firebase Authentication UID."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/roles_superadmin/{userId}",
+        "definition": {
+          "entityName": "roles_superadmin",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Dedicated collection for Superadmin roles. The mere existence of a document at `/roles_superadmin/$(request.auth.uid)` grants global administrative privileges. This ensures Authorization Independence for global role checks. The document content can be minimal (e.g., an empty object or timestamp) as only its existence matters.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the Superadmin user, corresponding to their Firebase Authentication UID."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/areas/{areaId}",
+        "definition": {
+          "entityName": "Area",
+          "schema": {
+            "$ref": "#/backend/entities/Area"
+          },
+          "description": "Defines operational or geographical areas. Includes `areaManagerId` for linking areas to their designated managers. This field is denormalized into `Client`, `Contract`, `WorkOrder`, and `InspectionReport` documents for authorization independence.",
+          "params": [
+            {
+              "name": "areaId",
+              "description": "The unique identifier for the Area entity."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/clients/{clientId}",
+        "definition": {
+          "entityName": "Client",
+          "schema": {
+            "$ref": "#/backend/entities/Client"
+          },
+          "description": "Stores master data for clients. Includes denormalized 'areaId' (linking to the associated operational area) and 'areaManagerId' (linking to the manager of that area) for authorization independence.",
+          "params": [
+            {
+              "name": "clientId",
+              "description": "The unique identifier for the Client entity."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/contracts/{contractId}",
+        "definition": {
+          "entityName": "Contract",
+          "schema": {
+            "$ref": "#/backend/entities/Contract"
+          },
+          "description": "Manages the complete lifecycle of contracts. Includes denormalized `clientId`, `createdByUserId`, `clientAreaId`, and `clientAreaManagerId` to ensure Authorization Independence and support QAPs for access by client, creator, and area manager.",
+          "params": [
+            {
+              "name": "contractId",
+              "description": "The unique identifier for the Contract entity."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/workOrders/{workOrderId}",
+        "definition": {
+          "entityName": "WorkOrder",
+          "schema": {
+            "$ref": "#/backend/entities/WorkOrder"
+          },
+          "description": "Tracks details of acquired work or specific tasks. Includes denormalized `contractId`, `assignedToUserId`, `clientId`, `contractCreatedByUserId`, `clientAreaId`, and `clientAreaManagerId` to provide full authorization context within the document itself.",
+          "params": [
+            {
+              "name": "workOrderId",
+              "description": "The unique identifier for the WorkOrder entity."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/inspectionReports/{reportId}",
+        "definition": {
+          "entityName": "InspectionReport",
+          "schema": {
+            "$ref": "#/backend/entities/InspectionReport"
+          },
+          "description": "Stores details and references to inspection visit reports. Includes denormalized `contractId`, `inspectorUserId`, `workOrderId` (optional), `clientId`, `contractCreatedByUserId`, `clientAreaId`, `clientAreaManagerId`, and `workOrderAssignedToUserId` (if linked to a work order) for Authorization Independence.",
+          "params": [
+            {
+              "name": "reportId",
+              "description": "The unique identifier for the InspectionReport entity."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure for ContractFlow Pro prioritizes security, scalability, and debuggability by strictly adhering to the core design principles, especially Authorization Independence and Structural Segregation.\n\n**Authorization Independence (CRITICAL) via Denormalization:**\nTo eliminate `get()` calls in security rules and enable atomic operations, key authorization context is denormalized directly into relevant documents. For instance:\n*   The `/clients/{clientId}` documents will include `areaId` and `areaManagerId` (denormalized from the associated `Area` entity, assuming `Client` gains an `areaId` field). This allows Area Managers to directly check if `request.auth.uid == resource.data.areaManagerId` without needing to fetch the `Area` document.\n*   `/contracts/{contractId}` documents will denormalize `clientId`, `createdByUserId`, `clientAreaId`, and `clientAreaManagerId`. This means that rules can evaluate access for creators, specific clients, or Area Managers by only inspecting the `Contract` document itself.\n*   `/workOrders/{workOrderId}` documents will further denormalize `contractId`, `assignedToUserId`, `clientId`, `contractCreatedByUserId`, `clientAreaId`, and `clientAreaManagerId`. This ensures that access rules for Work Orders can be evaluated based on the assigned user, contract details, client details, and area manager context without additional document reads.\n*   `/inspectionReports/{reportId}` documents will denormalize `contractId`, `inspectorUserId`, `workOrderId` (if applicable), `clientId`, `contractCreatedByUserId`, `clientAreaId`, `clientAreaManagerId`, and `workOrderAssignedToUserId` (if linked to a Work Order). This provides all necessary context for assessing access rights for inspectors, contract owners, work order assignees, and area managers.\nThis extensive denormalization means that security rules are self-contained per document, making them robust against race conditions in transactions and significantly simpler to debug.\n\n**Structural Segregation for Homogeneous Security Posture:**\nEach top-level collection (`/users`, `/roles_superadmin`, `/areas`, `/clients`, `/contracts`, `/workOrders`, `/inspectionReports`) holds documents that share a homogeneous security posture. This simplifies security rules by applying consistent access logic across all documents within a given collection. For example, all documents in `/clients` will be accessible/manageable by specific roles, rather than mixing public and private client data in the same collection. This also supports QAPs.\n\n**QAPs (Rules are not Filters) Support:**\nBy embedding all necessary authorization fields (`createdByUserId`, `assignedToUserId`, `inspectorUserId`, `clientAreaId`, `clientAreaManagerId`, etc.) directly within the documents, `list` operations can be performed securely and efficiently. For instance:\n*   An Area Manager can query `/contracts` where `clientAreaManagerId == request.auth.uid`. The security rules will automatically permit this query because the filter directly maps to an authorization field within each document.\n*   A Consultant can query `/workOrders` where `assignedToUserId == request.auth.uid`. \n*   A user can query `/contracts` where `createdByUserId == request.auth.uid`.\nFirestore's security rules will not permit queries that filter on fields not explicitly allowed by the rules, or where the rule relies on data not present in the document being filtered. Our denormalization ensures that these common authorization checks *are* available directly in the `resource.data` object, enabling secure and performant list queries without requiring clients to filter results post-fetch.\n\n**DBAC and Access Modeling:**\n*   `Superadmin` roles are managed via the dedicated `/roles_superadmin/{userId}` collection. The mere existence of a document for `request.auth.uid` in this collection grants global access, adhering to the 'Existence over Content' principle for global roles and maintaining Authorization Independence.\n*   Other roles (`Area Manager`, `Consultant`, `Office`) have their permissions derived from matching `request.auth.uid` against denormalized fields like `areaManagerId`, `assignedToUserId`, `createdByUserId`, or `inspectorUserId` within the target documents. The `/users/{userId}` collection stores user profiles including their explicit `role` and `areaIds`, but these are primarily for application logic and potentially for high-privilege rule checks on the user's *own* profile. Access to other data is driven by the denormalized context.\n\nThis robust structure minimizes rule complexity, maximizes debugging clarity, and ensures scalable authorization logic."
+  }
+}
