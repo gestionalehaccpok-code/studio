@@ -11,8 +11,8 @@ import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useMemo, useState, useEffect } from "react";
-import { format, isAfter, isBefore, addDays, parseISO } from "date-fns";
-import { CalendarDays, Wallet, Briefcase, FileWarning, Clock, User, Plus, Search, Check, Info, FileText, MousePointer2, ArrowLeft } from "lucide-react";
+import { format, isAfter, isBefore, addDays, parseISO, addMonths } from "date-fns";
+import { CalendarDays, Wallet, Briefcase, FileWarning, Clock, User, Plus, Search, Check, Info, FileText, MousePointer2, ArrowLeft, Layers } from "lucide-react";
 import { MOCK_USERS } from "@/lib/mock-data";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -36,6 +36,7 @@ export default function ScadenzarioPage() {
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
   const [deadlineDate, setDeadlineDate] = useState(format(new Date(), 'yyyy-MM-dd'));
+  const [repetitions, setRepetitions] = useState(1);
   
   // Import Flow State
   const [creationMode, setCreationMode] = useState<'manual' | 'import' | null>(null);
@@ -61,6 +62,19 @@ export default function ScadenzarioPage() {
     return jobs.find(j => j.id === selectedContractId);
   }, [selectedContractId, jobs]);
 
+  // Recupera la durata del servizio selezionato
+  const selectedServiceDuration = useMemo(() => {
+    if (!selectedServiceId) return null;
+    const service = catalogServices.find(s => s.id === selectedServiceId);
+    return service?.duration || "N/D";
+  }, [selectedServiceId, catalogServices]);
+
+  const parseDurationToMonths = (duration?: string): number => {
+    if (!duration || duration === "Una tantum") return 0;
+    const match = duration.match(/(\d+)/);
+    return match ? parseInt(match[1]) : 0;
+  };
+
   const handleCreateDeadline = () => {
     if (!selectedClientId || !selectedServiceId || !deadlineDate) {
       toast({ title: "Attenzione", description: "Compila tutti i campi obbligatori.", variant: "destructive" });
@@ -69,47 +83,59 @@ export default function ScadenzarioPage() {
 
     const client = clients.find(c => c.id === selectedClientId);
     
-    // Find service name from catalog or contract
-    let serviceName = "";
-    let servicePrice = 0;
-    let serviceTax = 22;
+    // Find service info from catalog
+    const service = catalogServices.find(s => s.id === selectedServiceId);
+    let serviceName = service?.name || "Servizio";
+    let servicePrice = service?.price || 0;
+    let serviceTax = service?.taxRate || 22;
+    let durationMonths = parseDurationToMonths(service?.duration);
 
-    if (creationMode === 'manual') {
-      const service = catalogServices.find(s => s.id === selectedServiceId);
-      serviceName = service?.name || "Servizio";
-      servicePrice = service?.price || 0;
-      serviceTax = service?.taxRate || 22;
-    } else {
+    if (creationMode === 'import') {
       const item = selectedContract?.items?.find(i => i.serviceId === selectedServiceId);
-      serviceName = item?.name || "Servizio";
-      servicePrice = item?.price || 0;
-      serviceTax = item?.taxRate || 22;
+      if (item) {
+        serviceName = item.name;
+        servicePrice = item.price;
+        serviceTax = item.taxRate;
+      }
     }
 
-    const newJob: Contract = {
-      id: `SCH-${Date.now()}`,
-      clientId: selectedClientId,
-      title: `Scadenza: ${serviceName}`,
-      status: 'active',
-      type: 'manutenzione/scadenza',
-      startDate: format(new Date(), 'yyyy-MM-dd'),
-      endDate: deadlineDate,
-      value: servicePrice,
-      items: [{
-        serviceId: selectedServiceId,
-        name: serviceName,
-        qty: 1,
-        price: servicePrice,
-        taxRate: serviceTax,
-        status: 'pending'
-      }],
-      clauses: [],
-      paymentStatus: 'non_saldato',
-      createdBy: "1" // Marco Rossi
-    };
+    // Creazione scadenze (ripetizioni)
+    const baseDate = parseISO(deadlineDate);
+    
+    for (let i = 0; i < repetitions; i++) {
+      const currentDeadlineDate = durationMonths > 0 
+        ? format(addMonths(baseDate, i * durationMonths), 'yyyy-MM-dd')
+        : deadlineDate;
 
-    addJob(newJob);
-    toast({ title: "Scadenza Creata", description: `Programmata per ${client?.name}` });
+      const newJob: Contract = {
+        id: `SCH-${Date.now()}-${i}`,
+        clientId: selectedClientId,
+        title: `Scadenza: ${serviceName} (${i + 1}/${repetitions})`,
+        status: 'active',
+        type: 'manutenzione/scadenza',
+        startDate: format(new Date(), 'yyyy-MM-dd'),
+        endDate: currentDeadlineDate,
+        value: servicePrice,
+        items: [{
+          serviceId: selectedServiceId,
+          name: serviceName,
+          qty: 1,
+          price: servicePrice,
+          taxRate: serviceTax,
+          status: 'pending'
+        }],
+        clauses: [],
+        paymentStatus: 'non_saldato',
+        createdBy: "1" // Marco Rossi
+      };
+
+      addJob(newJob);
+    }
+
+    toast({ 
+      title: repetitions > 1 ? "Scadenze Create" : "Scadenza Creata", 
+      description: `${repetitions} attività programmate per ${client?.name}` 
+    });
     setIsNewDeadlineOpen(false);
     resetModal();
   };
@@ -121,6 +147,7 @@ export default function ScadenzarioPage() {
     setDeadlineDate(format(new Date(), 'yyyy-MM-dd'));
     setCreationMode(null);
     setSelectedContractId(null);
+    setRepetitions(1);
   };
 
   // 1. Scadenze Rate Pagamenti
@@ -156,7 +183,7 @@ export default function ScadenzarioPage() {
     const threshold = addDays(now, 60);
 
     return jobs
-      .filter(job => job.status === 'active')
+      .filter(job => job.status === 'active' && !job.id.startsWith('SCH-'))
       .map(job => {
         const client = clients.find(c => c.id === job.clientId);
         const endDate = parseISO(job.endDate);
@@ -325,7 +352,6 @@ export default function ScadenzarioPage() {
                               <Label className="text-xs uppercase font-bold text-muted-foreground">Seleziona Servizio da Importare</Label>
                               <Select value={selectedServiceId || ""} onValueChange={(val) => {
                                 setSelectedServiceId(val);
-                                // Auto-set date to contract end date
                                 if (selectedContract) setDeadlineDate(selectedContract.endDate);
                               }}>
                                 <SelectTrigger className="bg-white">
@@ -358,9 +384,38 @@ export default function ScadenzarioPage() {
                         </div>
                       )}
 
-                      <div className="space-y-2">
-                        <Label className="text-xs uppercase font-bold text-muted-foreground">Data Scadenza Programmata</Label>
-                        <Input type="date" value={deadlineDate} onChange={(e) => setDeadlineDate(e.target.value)} className="bg-white" />
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label className="text-xs uppercase font-bold text-muted-foreground">Prima Scadenza</Label>
+                          <Input type="date" value={deadlineDate} onChange={(e) => setDeadlineDate(e.target.value)} className="bg-white" />
+                        </div>
+                        <div className="space-y-2">
+                          <Label className="text-xs uppercase font-bold text-muted-foreground">Validità Servizio</Label>
+                          <div className="h-10 px-3 py-2 bg-muted/50 rounded-md border text-sm flex items-center gap-2 font-medium">
+                            <Clock className="h-3 w-3 text-primary" />
+                            {selectedServiceDuration || "Seleziona un servizio"}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2 p-4 bg-primary/5 rounded-xl border border-primary/10">
+                        <div className="flex items-center justify-between mb-2">
+                          <Label className="text-xs uppercase font-bold text-primary flex items-center gap-2">
+                            <Layers className="h-3 w-3" /> Numero di Ripetizioni
+                          </Label>
+                          <Badge variant="outline" className="bg-white">{repetitions} movimenti</Badge>
+                        </div>
+                        <Input 
+                          type="number" 
+                          min="1" 
+                          max="24"
+                          value={repetitions} 
+                          onChange={e => setRepetitions(parseInt(e.target.value) || 1)} 
+                          className="bg-white" 
+                        />
+                        <p className="text-[10px] text-muted-foreground mt-1">
+                          Verranno creati {repetitions} record automatici basati sulla validità del servizio.
+                        </p>
                       </div>
                     </div>
                   )}
