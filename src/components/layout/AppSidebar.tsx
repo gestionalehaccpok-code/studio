@@ -1,3 +1,4 @@
+
 "use client";
 
 import {
@@ -6,11 +7,11 @@ import {
   Briefcase,
   Users,
   Settings,
-  ClipboardCheck,
   ShieldCheck,
   ChevronRight,
   LogOut,
   FlaskConical,
+  Beaker,
 } from "lucide-react";
 import {
   Sidebar,
@@ -34,7 +35,7 @@ const navItems = [
   { name: "Clienti", href: "/clients", icon: Users },
   { name: "Lavorazioni", href: "/contracts", icon: FileText },
   { name: "Avanzamento", href: "/work-orders", icon: Briefcase },
-  { name: "Verbali", href: "/inspections", icon: ClipboardCheck },
+  { name: "Laboratorio", href: "/laboratory", icon: Beaker },
   { name: "Utenti", href: "/users", icon: ShieldCheck, roles: ["superadmin"] },
   { name: "Impostazioni", href: "/settings", icon: Settings },
 ];
