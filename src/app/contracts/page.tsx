@@ -21,8 +21,6 @@ import {
   PenTool,
   Smartphone,
   Wallet,
-  CreditCard,
-  Banknote,
   Receipt,
   User,
   Edit2,
@@ -37,7 +35,6 @@ import {
   Share2,
   Paperclip,
   Clock,
-  Printer,
   Upload,
   FileUp,
   X,
@@ -46,7 +43,7 @@ import {
   CheckCircle2
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { MOCK_CLIENTS, MOCK_SERVICES } from "@/lib/mock-data";
+import { MOCK_CLIENTS, MOCK_SERVICES, MOCK_USERS } from "@/lib/mock-data";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { 
   Dialog, 
@@ -65,12 +62,13 @@ import { Label } from "@/components/ui/label";
 import { addMonths, format } from "date-fns";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
-import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Contract } from "@/lib/types";
+import { Contract, Client } from "@/lib/types";
 import { useJobs } from "@/lib/contexts/JobsContext";
+import { useClients } from "@/lib/contexts/ClientsContext";
+import ClientForm from "@/components/clients/ClientForm";
 
 type Corsista = { 
   id: string; 
@@ -86,20 +84,42 @@ type Corsista = {
 
 export default function ContrattiPage() {
   const { jobs: allJobs, addJob } = useJobs();
+  const { clients: allClients, addClient } = useClients();
   const [isSuggesting, setIsSuggesting] = useState(false);
   const [aiContext, setAiContext] = useState("");
   const [suggestedClauses, setSuggestedClauses] = useState<string[]>([]);
   const [isMounted, setIsMounted] = useState(false);
   const { toast } = useToast();
 
+  // Mock currentUser (normalmente dal contesto auth)
+  const currentUser = { id: "1", name: "Marco Rossi", role: "superadmin" };
+
   const [isNewJobOpen, setIsNewJobOpen] = useState(false);
   const [step, setStep] = useState(1);
   const [clientSearch, setClientSearch] = useState("");
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [isAddingNewClient, setIsAddingNewClient] = useState(false);
-  const [newClientName, setNewClientName] = useState("");
-  const [selectedJobTypes, setSelectedJobTypes] = useState<string[]>([]);
   
+  // State per il nuovo cliente (se aggiunto durante il contratto)
+  const [newClientData, setNewClientData] = useState<Partial<Client>>({
+    name: "",
+    legalRepresentative: "",
+    vatNumber: "",
+    address: "",
+    city: "",
+    province: "",
+    isLegalSameAsOperating: true,
+    legalAddress: "",
+    legalCity: "",
+    legalProvince: "",
+    pec: "",
+    sdi: "",
+    email: "",
+    phone: "",
+    assignedUserIds: [],
+  });
+
+  const [selectedJobTypes, setSelectedJobTypes] = useState<string[]>([]);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   
@@ -119,11 +139,6 @@ export default function ContrattiPage() {
   const [signatureMethod, setSignatureMethod] = useState("grafica");
   const [paymentMethod, setPaymentMethod] = useState("bonifico");
   const [acconto, setAcconto] = useState(0);
-  const [giustificativo, setGiustificativo] = useState("");
-  const [isRateale, setIsRateale] = useState(false);
-  const [numRate, setNumRate] = useState(1);
-  const [dataRate, setDataRate] = useState("");
-  const [sommaRate, setSommaRate] = useState(0);
 
   // Firma states
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -165,11 +180,11 @@ export default function ContrattiPage() {
   };
 
   const filteredClients = useMemo(() => {
-    return MOCK_CLIENTS.filter(c => 
+    return allClients.filter(c => 
       c.name.toLowerCase().includes(clientSearch.toLowerCase()) ||
       c.vatNumber.includes(clientSearch)
     );
-  }, [clientSearch]);
+  }, [allClients, clientSearch]);
 
   const filteredServices = useMemo(() => {
     return MOCK_SERVICES.filter(s => 
@@ -196,12 +211,6 @@ export default function ContrattiPage() {
 
   const totalValue = subtotalValue + totalTaxValue;
 
-  const paymentStatus = useMemo(() => {
-    if (acconto === 0) return "non_saldato";
-    if (acconto >= totalValue) return "saldato";
-    return "parziale";
-  }, [acconto, totalValue]);
-
   const selectedJob = useMemo(() => {
     if (!selectedJobId) return null;
     return allJobs.find(c => c.id === selectedJobId);
@@ -209,15 +218,31 @@ export default function ContrattiPage() {
 
   const selectedJobClient = useMemo(() => {
     if (!selectedJob) return null;
-    return MOCK_CLIENTS.find(c => c.id === selectedJob.clientId);
-  }, [selectedJob]);
+    return allClients.find(c => c.id === selectedJob.clientId);
+  }, [selectedJob, allClients]);
 
   const resetJobModal = () => {
     setStep(1);
     setClientSearch("");
     setSelectedClientId(null);
     setIsAddingNewClient(false);
-    setNewClientName("");
+    setNewClientData({
+      name: "",
+      legalRepresentative: "",
+      vatNumber: "",
+      address: "",
+      city: "",
+      province: "",
+      isLegalSameAsOperating: true,
+      legalAddress: "",
+      legalCity: "",
+      legalProvince: "",
+      pec: "",
+      sdi: "",
+      email: "",
+      phone: "",
+      assignedUserIds: [],
+    });
     setSelectedJobTypes([]);
     setSelectedServiceIds([]);
     setServiceConfigs({});
@@ -228,11 +253,6 @@ export default function ContrattiPage() {
     setSignatureMethod("grafica");
     setPaymentMethod("bonifico");
     setAcconto(0);
-    setGiustificativo("");
-    setIsRateale(false);
-    setNumRate(1);
-    setDataRate("");
-    setSommaRate(0);
     setHasSignature(false);
     setOtpSent(false);
     setOtpCode("");
@@ -240,11 +260,54 @@ export default function ContrattiPage() {
   };
 
   const handleCreateJob = () => {
-    const clientName = isAddingNewClient ? newClientName : MOCK_CLIENTS.find(c => c.id === selectedClientId)?.name;
+    let finalClientId = selectedClientId;
+    let clientName = "";
+
+    // Se stiamo aggiungendo un nuovo cliente, salviamolo prima nel sistema
+    if (isAddingNewClient) {
+      if (!newClientData.name || !newClientData.vatNumber || !newClientData.email) {
+        toast({ title: "Attenzione", description: "Compila i dati obbligatori del nuovo cliente.", variant: "destructive" });
+        return;
+      }
+
+      const newClientId = `CLI-${Date.now()}`;
+      
+      // Associa automaticamente al consulente/capoarea che inserisce
+      const assignedIds = [...(newClientData.assignedUserIds || [])];
+      if ((currentUser.role === 'consulente' || currentUser.role === 'capo area') && !assignedIds.includes(currentUser.id)) {
+        assignedIds.push(currentUser.id);
+      }
+
+      const clientToRegister: Client = {
+        id: newClientId,
+        name: newClientData.name!,
+        legalRepresentative: newClientData.legalRepresentative || "",
+        vatNumber: newClientData.vatNumber!,
+        address: newClientData.address || "",
+        city: newClientData.city || "",
+        province: newClientData.province || "",
+        isLegalSameAsOperating: newClientData.isLegalSameAsOperating || false,
+        legalAddress: newClientData.isLegalSameAsOperating ? newClientData.address : newClientData.legalAddress,
+        legalCity: newClientData.isLegalSameAsOperating ? newClientData.city : newClientData.legalCity,
+        legalProvince: newClientData.isLegalSameAsOperating ? newClientData.province : newClientData.legalProvince,
+        pec: newClientData.pec || "",
+        sdi: newClientData.sdi || "",
+        email: newClientData.email!,
+        phone: newClientData.phone || "",
+        contractIds: [],
+        assignedUserIds: assignedIds,
+      };
+
+      addClient(clientToRegister);
+      finalClientId = newClientId;
+      clientName = clientToRegister.name;
+    } else {
+      clientName = allClients.find(c => c.id === selectedClientId)?.name || "Cliente";
+    }
     
     const newJob: Contract = {
       id: `PRT-${format(new Date(), 'yyyy')}-${(allJobs.length + 1).toString().padStart(3, '0')}`,
-      clientId: selectedClientId || 'new-client',
+      clientId: finalClientId || 'new-client',
       title: `Contratto per ${clientName}`,
       status: 'active',
       type: selectedJobTypes.join(' + '),
@@ -252,7 +315,7 @@ export default function ContrattiPage() {
       endDate: format(addMonths(new Date(), 12), 'yyyy-MM-dd'),
       value: totalValue,
       clauses: [],
-      paymentStatus: paymentStatus as any,
+      paymentStatus: 'non_saldato',
     };
 
     addJob(newJob);
@@ -545,7 +608,7 @@ export default function ContrattiPage() {
                   <Plus className="h-4 w-4" /> Nuovo Contratto
                 </Button>
               </DialogTrigger>
-              <DialogContent className="sm:max-w-[700px] max-h-[90vh] flex flex-col">
+              <DialogContent className="sm:max-w-[800px] max-h-[90vh] flex flex-col">
                 <DialogHeader>
                   <DialogTitle>Nuovo Contratto - {getStepLabel(step)} ({step}/{maxSteps})</DialogTitle>
                 </DialogHeader>
@@ -576,7 +639,7 @@ export default function ContrattiPage() {
                               onChange={(e) => setClientSearch(e.target.value)}
                             />
                           </div>
-                          <ScrollArea className="h-[200px] border rounded-md p-2">
+                          <ScrollArea className="h-[250px] border rounded-md p-2">
                             <div className="space-y-1">
                               {filteredClients.map(client => (
                                 <button
@@ -596,18 +659,7 @@ export default function ContrattiPage() {
                         </div>
                       ) : (
                         <div className="space-y-4 animate-in fade-in slide-in-from-top-2">
-                          <div className="space-y-2">
-                            <Label>Nome Azienda / Cliente</Label>
-                            <Input 
-                              placeholder="Inserisci ragione sociale" 
-                              value={newClientName}
-                              onChange={(e) => setNewClientName(e.target.value)}
-                            />
-                          </div>
-                          <div className="space-y-2">
-                            <Label>Partita IVA</Label>
-                            <Input placeholder="Es: IT00000000000" />
-                          </div>
+                          <ClientForm formData={newClientData} setFormData={setNewClientData} />
                         </div>
                       )}
                     </div>
@@ -858,7 +910,7 @@ export default function ContrattiPage() {
                                     <TableCell className="text-xs font-medium py-2">{service.name}</TableCell>
                                     <TableCell className="text-xs text-center py-2">{config.qty}</TableCell>
                                     <TableCell className="text-xs text-right py-2 font-bold">
-                                      €{(config.price * config.qty).toLocaleString()}
+                                      {isMounted ? `€${(config.price * config.qty).toLocaleString()}` : "..."}
                                     </TableCell>
                                   </TableRow>
                                 );
@@ -869,16 +921,16 @@ export default function ContrattiPage() {
                           <div className="bg-primary/5 p-4 space-y-3 border-t">
                             <div className="flex justify-between text-sm">
                               <span className="text-muted-foreground font-medium">Imponibile Totale</span>
-                              <span className="font-bold">€{subtotalValue.toLocaleString()}</span>
+                              <span className="font-bold">{isMounted ? `€${subtotalValue.toLocaleString()}` : "..."}</span>
                             </div>
                             <div className="flex justify-between text-sm">
                               <span className="text-muted-foreground font-medium">IVA Totale (media)</span>
-                              <span className="font-bold">€{totalTaxValue.toLocaleString()}</span>
+                              <span className="font-bold">{isMounted ? `€${totalTaxValue.toLocaleString()}` : "..."}</span>
                             </div>
                             <Separator className="bg-primary/10" />
                             <div className="flex justify-between items-center pt-1">
                               <span className="text-base font-black uppercase tracking-tight text-primary">Totale Contratto</span>
-                              <span className="text-2xl font-black text-primary">€{totalValue.toLocaleString()}</span>
+                              <span className="text-2xl font-black text-primary">{isMounted ? `€${totalValue.toLocaleString()}` : "..."}</span>
                             </div>
                           </div>
                         </div>
@@ -1034,7 +1086,7 @@ export default function ContrattiPage() {
                   <div className="flex gap-2 ml-auto">
                     {step < maxSteps ? (
                       <Button 
-                        disabled={(step === 1 && !selectedClientId && !newClientName) || (step === 2 && selectedJobTypes.length === 0)}
+                        disabled={(step === 1 && !selectedClientId && !newClientData.name) || (step === 2 && selectedJobTypes.length === 0)}
                         onClick={() => setStep(step + 1)}
                       >
                         Avanti <ChevronRight className="ml-2 h-4 w-4" />
@@ -1081,9 +1133,6 @@ export default function ContrattiPage() {
                   </TabsTrigger>
                   <TabsTrigger value="lavorazioni" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2">
                     <Briefcase className="h-4 w-4" /> Lavorazioni
-                  </TabsTrigger>
-                  <TabsTrigger value="chat" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2">
-                    <MessageSquare className="h-4 w-4" /> Chat Team
                   </TabsTrigger>
                 </TabsList>
               </div>
@@ -1142,12 +1191,12 @@ export default function ContrattiPage() {
                         <div className="w-64 space-y-2">
                           <div className="flex justify-between text-sm">
                             <span className="text-muted-foreground">Totale Imponibile:</span>
-                            <span className="font-bold">€{selectedJob?.value.toLocaleString()}</span>
+                            <span className="font-bold">{isMounted ? `€${selectedJob?.value.toLocaleString()}` : "..."}</span>
                           </div>
                           <Separator />
                           <div className="flex justify-between text-lg font-black text-primary">
                             <span>TOTALE:</span>
-                            <span>€{selectedJob?.value.toLocaleString()}</span>
+                            <span>{isMounted ? `€${selectedJob?.value.toLocaleString()}` : "..."}</span>
                           </div>
                         </div>
                       </div>
@@ -1207,7 +1256,7 @@ export default function ContrattiPage() {
                         <CardContent className="space-y-4">
                           <div className="flex justify-between items-center">
                             <span className="text-sm text-muted-foreground">Totale Contratto</span>
-                            <span className="text-lg font-bold">€{selectedJob?.value.toLocaleString()}</span>
+                            <span className="text-lg font-bold">{isMounted ? `€${selectedJob?.value.toLocaleString()}` : "..."}</span>
                           </div>
                           <Separator />
                           <Button className="w-full mt-4 gap-2">
@@ -1250,47 +1299,6 @@ export default function ContrattiPage() {
                         </Table>
                       </CardContent>
                     </Card>
-                  </div>
-                </TabsContent>
-
-                <TabsContent value="chat" className="h-full m-0 flex flex-col bg-slate-50">
-                  <ScrollArea className="flex-1 p-6">
-                    <div className="space-y-6 max-w-[700px] mx-auto">
-                      {messages.map((msg) => (
-                        <div key={msg.id} className={`flex gap-3 ${msg.sender === "Tu" ? "flex-row-reverse" : ""}`}>
-                          <Avatar className="h-8 w-8 border">
-                            <AvatarFallback>{msg.sender[0]}</AvatarFallback>
-                          </Avatar>
-                          <div className={`space-y-1 max-w-[80%] ${msg.sender === "Tu" ? "items-end flex flex-col" : ""}`}>
-                            <div className="flex items-center gap-2 px-1">
-                              <span className="text-[10px] font-bold uppercase tracking-tight">{msg.sender}</span>
-                              <span className="text-[10px] text-muted-foreground">{msg.time}</span>
-                            </div>
-                            <div className={`p-3 rounded-2xl text-sm shadow-sm ${msg.sender === "Tu" ? "bg-primary text-primary-foreground rounded-tr-none" : "bg-white border rounded-tl-none"}`}>
-                              {msg.text}
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </ScrollArea>
-                  
-                  <div className="p-4 bg-white border-t">
-                    <div className="max-w-[700px] mx-auto flex items-center gap-2">
-                      <Button variant="ghost" size="icon" className="text-muted-foreground">
-                        <Paperclip className="h-5 w-5" />
-                      </Button>
-                      <Input 
-                        placeholder="Scrivi un messaggio al team..." 
-                        className="bg-muted/50 border-none focus-visible:ring-1"
-                        value={chatMessage}
-                        onChange={(e) => setChatMessage(e.target.value)}
-                        onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
-                      />
-                      <Button size="icon" className="shrink-0" onClick={handleSendMessage}>
-                        <Send className="h-4 w-4" />
-                      </Button>
-                    </div>
                   </div>
                 </TabsContent>
               </div>
@@ -1402,7 +1410,7 @@ export default function ContrattiPage() {
               </TableHeader>
               <TableBody>
                 {allJobs.map((contract) => {
-                  const client = MOCK_CLIENTS.find(c => c.id === contract.clientId);
+                  const client = allClients.find(c => c.id === contract.clientId);
                   
                   return (
                     <TableRow key={contract.id}>
@@ -1456,4 +1464,3 @@ export default function ContrattiPage() {
     </DashboardLayout>
   );
 }
-
