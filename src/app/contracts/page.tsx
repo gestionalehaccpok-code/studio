@@ -582,11 +582,23 @@ export default function ContrattiPage() {
     setInstallments(installments.filter((_, idx) => idx !== index));
   };
 
-  const handleShareWhatsApp = () => {
+  const handleShareWhatsApp = async () => {
     if (!selectedClient || !selectedJob) return;
+    
+    setIsExporting(true);
+    // 1. Genera e scarica il PDF
+    await downloadPdf('contract-preview-content', `Contratto_${selectedJob.id}.pdf`);
+    setIsExporting(false);
+
+    // 2. Apre WhatsApp con il messaggio
     const text = `Gentile cliente, le inviamo in allegato il contratto ${selectedJob.id} per i servizi richiesti. Restiamo a disposizione per ogni chiarimento. Saluti Chemichal SpA`;
     const url = `https://wa.me/${selectedClient.phone.replace(/\s+/g, '')}?text=${encodeURIComponent(text)}`;
     window.open(url, '_blank');
+    
+    toast({ 
+      title: "Invio avviato", 
+      description: "Il PDF è stato scaricato. Ora puoi allegarlo nella finestra di WhatsApp appena aperta." 
+    });
   };
 
   const handleDownloadPdfAction = async () => {
@@ -1265,8 +1277,15 @@ export default function ContrattiPage() {
                     {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
                     Scarica PDF
                   </Button>
-                  <Button variant="outline" size="sm" className="gap-2 text-green-600 border-green-200 hover:bg-green-50" onClick={handleShareWhatsApp}>
-                    <MessageSquare className="h-4 w-4" /> WhatsApp
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    className="gap-2 text-green-600 border-green-200 hover:bg-green-50" 
+                    onClick={handleShareWhatsApp}
+                    disabled={isExporting}
+                  >
+                    {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <MessageSquare className="h-4 w-4" />}
+                    WhatsApp
                   </Button>
                 </div>
               </div>

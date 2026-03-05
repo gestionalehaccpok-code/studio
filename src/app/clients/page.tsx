@@ -4,7 +4,7 @@ import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, FlaskConical, Droplets, Pizza, Calendar, Thermometer, Printer, FileDown, Loader2 } from "lucide-react";
+import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, FlaskConical, Droplets, Pizza, Calendar, Thermometer, Printer, FileDown, Loader2, MessageSquare } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useState, useMemo, useEffect } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -176,6 +176,28 @@ export default function ClientsPage() {
     setIsExporting(true);
     await downloadPdf('client-contract-preview', `Contratto_${viewingContract.id}.pdf`);
     setIsExporting(false);
+  };
+
+  const handleShareReportWhatsApp = async () => {
+    if (!selectedClient || !viewingReport) return;
+    setIsExporting(true);
+    await downloadPdf('client-report-preview', `Verbale_${viewingReport.id}.pdf`);
+    setIsExporting(false);
+    const text = `Gentile cliente, le inviamo il verbale tecnico ${viewingReport.id} del ${viewingReport.date}. Restiamo a disposizione. Saluti Chemichal SpA`;
+    const url = `https://wa.me/${selectedClient.phone.replace(/\s+/g, '')}?text=${encodeURIComponent(text)}`;
+    window.open(url, '_blank');
+    toast({ title: "Invio avviato", description: "Il PDF è pronto. Allegalo ora nella chat WhatsApp." });
+  };
+
+  const handleShareContractWhatsApp = async () => {
+    if (!selectedClient || !viewingContract) return;
+    setIsExporting(true);
+    await downloadPdf('client-contract-preview', `Contratto_${viewingContract.id}.pdf`);
+    setIsExporting(false);
+    const text = `Gentile cliente, le inviamo il contratto ${viewingContract.id}. Restiamo a disposizione per ogni chiarimento. Saluti Chemichal SpA`;
+    const url = `https://wa.me/${selectedClient.phone.replace(/\s+/g, '')}?text=${encodeURIComponent(text)}`;
+    window.open(url, '_blank');
+    toast({ title: "Invio avviato", description: "Il PDF è pronto. Allegalo ora nella chat WhatsApp." });
   };
 
   return (
@@ -441,16 +463,28 @@ export default function ClientsPage() {
             <DialogHeader className="p-6 border-b bg-card">
               <div className="flex items-center justify-between">
                 <DialogTitle className="text-2xl font-black">Verbale {viewingReport?.id}</DialogTitle>
-                <Button 
-                  variant="outline" 
-                  size="sm" 
-                  className="gap-2" 
-                  onClick={handleDownloadReportPdf}
-                  disabled={isExporting}
-                >
-                  {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
-                  Scarica PDF
-                </Button>
+                <div className="flex gap-2">
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    className="gap-2" 
+                    onClick={handleShareReportWhatsApp}
+                    disabled={isExporting}
+                  >
+                    {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <MessageSquare className="h-4 w-4" />}
+                    WhatsApp
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    className="gap-2" 
+                    onClick={handleDownloadReportPdf}
+                    disabled={isExporting}
+                  >
+                    {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
+                    Scarica PDF
+                  </Button>
+                </div>
               </div>
             </DialogHeader>
             <div className="flex-1 overflow-y-auto p-10 bg-slate-100/50">
@@ -587,6 +621,16 @@ export default function ClientsPage() {
                 <DialogTitle className="text-2xl font-black">Contratto {viewingContract?.id}</DialogTitle>
                 <div className="flex gap-2">
                   <Badge variant={viewingContract?.status === 'active' ? 'default' : 'secondary'}>{viewingContract?.status?.toUpperCase()}</Badge>
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    className="gap-2" 
+                    onClick={handleShareContractWhatsApp}
+                    disabled={isExporting}
+                  >
+                    {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <MessageSquare className="h-4 w-4" />}
+                    WhatsApp
+                  </Button>
                   <Button 
                     variant="outline" 
                     size="sm" 

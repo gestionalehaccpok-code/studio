@@ -334,6 +334,22 @@ export default function InspectionsPage() {
     setIsExporting(false);
   };
 
+  const handleShareWhatsApp = async () => {
+    if (!viewingReport) return;
+    const contract = allContracts.find(c => c.id === viewingReport.contractId);
+    const client = allClients.find(cl => cl.id === contract?.clientId);
+    if (!client) return;
+
+    setIsExporting(true);
+    await downloadPdf('report-preview-content', `Verbale_${viewingReport.id}.pdf`);
+    setIsExporting(false);
+
+    const text = `Gentile cliente, le inviamo il verbale tecnico ${viewingReport.id} relativo all'ispezione del ${viewingReport.date}. Saluti Chemichal SpA`;
+    const url = `https://wa.me/${client.phone.replace(/\s+/g, '')}?text=${encodeURIComponent(text)}`;
+    window.open(url, '_blank');
+    toast({ title: "Invio avviato", description: "Il PDF è stato scaricato. Allegalo ora nella chat WhatsApp." });
+  };
+
   return (
     <DashboardLayout>
       <div className="space-y-8">
@@ -763,16 +779,28 @@ export default function InspectionsPage() {
             <DialogHeader className="p-6 border-b bg-card">
               <div className="flex items-center justify-between">
                 <DialogTitle className="text-2xl font-black">Verbale {viewingReport?.id}</DialogTitle>
-                <Button 
-                  variant="outline" 
-                  size="sm" 
-                  className="gap-2" 
-                  onClick={handleDownloadPdf}
-                  disabled={isExporting}
-                >
-                  {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
-                  Scarica PDF
-                </Button>
+                <div className="flex gap-2">
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    className="gap-2" 
+                    onClick={handleShareWhatsApp}
+                    disabled={isExporting}
+                  >
+                    {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <MessageSquare className="h-4 w-4" />}
+                    WhatsApp
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    className="gap-2" 
+                    onClick={handleDownloadPdf}
+                    disabled={isExporting}
+                  >
+                    {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
+                    Scarica PDF
+                  </Button>
+                </div>
               </div>
             </DialogHeader>
             <div className="flex-1 overflow-y-auto p-10 bg-slate-100/50">
