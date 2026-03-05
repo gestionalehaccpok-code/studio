@@ -12,6 +12,7 @@ import {
   FlaskConical,
   Beaker,
   ClipboardCheck,
+  CalendarDays,
 } from "lucide-react";
 import {
   Sidebar,
@@ -35,6 +36,7 @@ const navItems = [
   { name: "Clienti", href: "/clients", icon: Users },
   { name: "Contratti", href: "/contracts", icon: FileText },
   { name: "Verbali Ispezione", href: "/inspections", icon: ClipboardCheck },
+  { name: "Scadenzario", href: "/schedule", icon: CalendarDays },
   { name: "Laboratorio", href: "/laboratory", icon: Beaker },
   { name: "Utenti", href: "/users", icon: ShieldCheck, roles: ["superadmin"] },
   { name: "Impostazioni", href: "/settings", icon: Settings },
