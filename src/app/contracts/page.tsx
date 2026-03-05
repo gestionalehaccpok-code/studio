@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -5,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Search, Wand2, Loader2, FileText, ChevronRight, Check, UserPlus, Building2 } from "lucide-react";
+import { Plus, Search, Wand2, Loader2, FileText, ChevronRight, Check, UserPlus, Building2, Calendar } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { MOCK_CONTRACTS, MOCK_CLIENTS, MOCK_SERVICES } from "@/lib/mock-data";
 import { useState, useEffect, useMemo } from "react";
@@ -23,6 +24,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { addMonths, format } from "date-fns";
 
 export default function ContractsPage() {
   const [isSuggesting, setIsSuggesting] = useState(false);
@@ -39,7 +41,11 @@ export default function ContractsPage() {
   const [isAddingNewClient, setIsAddingNewClient] = useState(false);
   const [newClientName, setNewClientName] = useState("");
   const [selectedJobTypes, setSelectedJobTypes] = useState<string[]>([]);
+  
+  // Step 3 State
+  const [serviceSearch, setServiceSearch] = useState("");
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
+  const [serviceConfigs, setServiceConfigs] = useState<Record<string, { qty: number, price: number }>>({});
 
   useEffect(() => {
     setIsMounted(true);
@@ -69,12 +75,19 @@ export default function ContractsPage() {
     );
   }, [clientSearch]);
 
+  const filteredServices = useMemo(() => {
+    return MOCK_SERVICES.filter(s => 
+      s.name.toLowerCase().includes(serviceSearch.toLowerCase())
+    );
+  }, [serviceSearch]);
+
   const totalValue = useMemo(() => {
     return selectedServiceIds.reduce((acc, id) => {
-      const service = MOCK_SERVICES.find(s => s.id === id);
-      return acc + (service?.price || 0);
+      const config = serviceConfigs[id];
+      if (!config) return acc;
+      return acc + (config.price * config.qty);
     }, 0);
-  }, [selectedServiceIds]);
+  }, [selectedServiceIds, serviceConfigs]);
 
   const resetJobModal = () => {
     setStep(1);
@@ -84,6 +97,8 @@ export default function ContractsPage() {
     setNewClientName("");
     setSelectedJobTypes([]);
     setSelectedServiceIds([]);
+    setServiceConfigs({});
+    setServiceSearch("");
   };
 
   const handleCreateJob = () => {
@@ -96,9 +111,27 @@ export default function ContractsPage() {
   };
 
   const toggleService = (id: string) => {
-    setSelectedServiceIds(prev => 
-      prev.includes(id) ? prev.filter(sId => sId !== id) : [...prev, id]
-    );
+    const isSelected = selectedServiceIds.includes(id);
+    if (isSelected) {
+      setSelectedServiceIds(prev => prev.filter(sId => sId !== id));
+      const newConfigs = { ...serviceConfigs };
+      delete newConfigs[id];
+      setServiceConfigs(newConfigs);
+    } else {
+      const service = MOCK_SERVICES.find(s => s.id === id);
+      setSelectedServiceIds(prev => [...prev, id]);
+      setServiceConfigs(prev => ({
+        ...prev,
+        [id]: { qty: 1, price: service?.price || 0 }
+      }));
+    }
+  };
+
+  const updateServiceConfig = (id: string, field: 'qty' | 'price', value: number) => {
+    setServiceConfigs(prev => ({
+      ...prev,
+      [id]: { ...prev[id], [field]: value }
+    }));
   };
 
   const toggleJobType = (type: string) => {
@@ -106,7 +139,6 @@ export default function ContractsPage() {
       if (prev.includes(type)) {
         return prev.filter(t => t !== type);
       } else {
-        // Logica di esclusione: Nuovo e Rinnovo non possono stare insieme
         let newTypes = [...prev, type];
         if (type === 'nuovo') {
           newTypes = newTypes.filter(t => t !== 'rinnovo');
@@ -116,6 +148,13 @@ export default function ContractsPage() {
         return newTypes;
       }
     });
+  };
+
+  const getEstimatedExpiry = (duration: string) => {
+    const monthsMatch = duration.match(/(\d+)/);
+    if (!monthsMatch) return "Data non stimabile";
+    const months = parseInt(monthsMatch[1]);
+    return format(addMonths(new Date(), months), "dd/MM/yyyy");
   };
 
   const hasContractType = selectedJobTypes.includes('nuovo') || selectedJobTypes.includes('rinnovo');
@@ -184,148 +223,202 @@ export default function ContractsPage() {
                   <Plus className="h-4 w-4" /> Nuova Lavorazione
                 </Button>
               </DialogTrigger>
-              <DialogContent className="sm:max-w-[550px]">
+              <DialogContent className="sm:max-w-[600px] max-h-[90vh] flex flex-col">
                 <DialogHeader>
                   <DialogTitle>Nuova Lavorazione - Passo {step} di {maxSteps}</DialogTitle>
                 </DialogHeader>
                 
-                {step === 1 && (
-                  <div className="space-y-4 py-4">
-                    <div className="flex items-center justify-between">
-                      <Label className="text-base">Seleziona Cliente</Label>
-                      <Button 
-                        variant="ghost" 
-                        size="sm" 
-                        className="text-primary gap-1"
-                        onClick={() => setIsAddingNewClient(!isAddingNewClient)}
-                      >
-                        {isAddingNewClient ? <><Search className="h-3 w-3" /> Cerca Esistente</> : <><UserPlus className="h-3 w-3" /> Nuovo Cliente</>}
-                      </Button>
-                    </div>
+                <div className="flex-1 overflow-y-auto px-1">
+                  {step === 1 && (
+                    <div className="space-y-4 py-4">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-base">Seleziona Cliente</Label>
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          className="text-primary gap-1"
+                          onClick={() => setIsAddingNewClient(!isAddingNewClient)}
+                        >
+                          {isAddingNewClient ? <><Search className="h-3 w-3" /> Cerca Esistente</> : <><UserPlus className="h-3 w-3" /> Nuovo Cliente</>}
+                        </Button>
+                      </div>
 
-                    {!isAddingNewClient ? (
-                      <div className="space-y-3">
+                      {!isAddingNewClient ? (
+                        <div className="space-y-3">
+                          <div className="relative">
+                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                            <Input 
+                              placeholder="Cerca per nome o P.IVA..." 
+                              className="pl-9"
+                              value={clientSearch}
+                              onChange={(e) => setClientSearch(e.target.value)}
+                            />
+                          </div>
+                          <ScrollArea className="h-[200px] border rounded-md p-2">
+                            <div className="space-y-1">
+                              {filteredClients.map(client => (
+                                <button
+                                  key={client.id}
+                                  className={`w-full flex items-center justify-between p-2 text-sm rounded-sm hover:bg-accent transition-colors ${selectedClientId === client.id ? 'bg-accent text-accent-foreground' : ''}`}
+                                  onClick={() => setSelectedClientId(client.id)}
+                                >
+                                  <div className="flex flex-col items-start">
+                                    <span className="font-medium">{client.name}</span>
+                                    <span className="text-xs text-muted-foreground">{client.vatNumber}</span>
+                                  </div>
+                                  {selectedClientId === client.id && <Check className="h-4 w-4 text-primary" />}
+                                </button>
+                              ))}
+                            </div>
+                          </ScrollArea>
+                        </div>
+                      ) : (
+                        <div className="space-y-4 animate-in fade-in slide-in-from-top-2">
+                          <div className="space-y-2">
+                            <Label>Nome Azienda / Cliente</Label>
+                            <Input 
+                              placeholder="Inserisci ragione sociale" 
+                              value={newClientName}
+                              onChange={(e) => setNewClientName(e.target.value)}
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label>Partita IVA</Label>
+                            <Input placeholder="Es: IT00000000000" />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {step === 2 && (
+                    <div className="space-y-6 py-4">
+                      <div className="space-y-4">
+                        <Label className="text-base">Tipologie di Lavorazione (anche multiple)</Label>
+                        <div className="grid gap-3 p-4 border rounded-lg bg-muted/20">
+                          <div className="flex items-center space-x-3">
+                            <Checkbox 
+                              id="type-nuovo" 
+                              checked={selectedJobTypes.includes('nuovo')}
+                              onCheckedChange={() => toggleJobType('nuovo')}
+                            />
+                            <Label htmlFor="type-nuovo" className="cursor-pointer font-medium">Nuovo Contratto</Label>
+                          </div>
+                          <div className="flex items-center space-x-3">
+                            <Checkbox 
+                              id="type-rinnovo" 
+                              checked={selectedJobTypes.includes('rinnovo')}
+                              onCheckedChange={() => toggleJobType('rinnovo')}
+                            />
+                            <Label htmlFor="type-rinnovo" className="cursor-pointer font-medium">Rinnovo Contratto</Label>
+                          </div>
+                          <div className="flex items-center space-x-3 border-t pt-3">
+                            <Checkbox 
+                              id="type-visita" 
+                              checked={selectedJobTypes.includes('visita')}
+                              onCheckedChange={() => toggleJobType('visita')}
+                            />
+                            <Label htmlFor="type-visita" className="cursor-pointer font-medium">Visita Ispettiva</Label>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="p-4 bg-primary/5 rounded-lg border border-dashed text-xs text-muted-foreground space-y-1">
+                        <p className="font-semibold text-primary/80">Nota:</p>
+                        <p>• "Nuovo Contratto" e "Rinnovo Contratto" sono alternativi tra loro.</p>
+                        <p>• La "Visita Ispettiva" può essere aggiunta a qualsiasi altra selezione.</p>
+                      </div>
+                    </div>
+                  )}
+
+                  {step === 3 && hasContractType && (
+                    <div className="space-y-4 py-4">
+                      <div className="flex flex-col gap-4">
+                        <Label className="text-base">Configura Servizi a Catalogo</Label>
                         <div className="relative">
                           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                           <Input 
-                            placeholder="Cerca per nome o P.IVA..." 
+                            placeholder="Cerca servizio..." 
                             className="pl-9"
-                            value={clientSearch}
-                            onChange={(e) => setClientSearch(e.target.value)}
+                            value={serviceSearch}
+                            onChange={(e) => setServiceSearch(e.target.value)}
                           />
                         </div>
-                        <ScrollArea className="h-[200px] border rounded-md p-2">
-                          <div className="space-y-1">
-                            {filteredClients.map(client => (
-                              <button
-                                key={client.id}
-                                className={`w-full flex items-center justify-between p-2 text-sm rounded-sm hover:bg-accent transition-colors ${selectedClientId === client.id ? 'bg-accent text-accent-foreground' : ''}`}
-                                onClick={() => setSelectedClientId(client.id)}
-                              >
-                                <div className="flex flex-col items-start">
-                                  <span className="font-medium">{client.name}</span>
-                                  <span className="text-xs text-muted-foreground">{client.vatNumber}</span>
+                      </div>
+                      
+                      <ScrollArea className="h-[350px] border rounded-md p-4">
+                        <div className="space-y-6">
+                          {filteredServices.map(service => {
+                            const isSelected = selectedServiceIds.includes(service.id);
+                            const config = serviceConfigs[service.id];
+                            
+                            return (
+                              <div key={service.id} className={`flex flex-col gap-3 p-3 rounded-lg border transition-colors ${isSelected ? 'bg-primary/5 border-primary/30' : 'hover:bg-accent/50'}`}>
+                                <div className="flex items-start space-x-3">
+                                  <Checkbox 
+                                    id={service.id} 
+                                    checked={isSelected}
+                                    onCheckedChange={() => toggleService(service.id)}
+                                  />
+                                  <div className="flex-1 grid gap-1">
+                                    <label
+                                      htmlFor={service.id}
+                                      className="text-sm font-bold leading-none cursor-pointer"
+                                    >
+                                      {service.name}
+                                    </label>
+                                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                                      <Calendar className="h-3 w-3" />
+                                      Scadenza stimata: <span className="font-medium text-foreground">{getEstimatedExpiry(service.duration)}</span>
+                                    </div>
+                                  </div>
                                 </div>
-                                {selectedClientId === client.id && <Check className="h-4 w-4 text-primary" />}
-                              </button>
-                            ))}
-                          </div>
-                        </ScrollArea>
-                      </div>
-                    ) : (
-                      <div className="space-y-4 animate-in fade-in slide-in-from-top-2">
-                        <div className="space-y-2">
-                          <Label>Nome Azienda / Cliente</Label>
-                          <Input 
-                            placeholder="Inserisci ragione sociale" 
-                            value={newClientName}
-                            onChange={(e) => setNewClientName(e.target.value)}
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <Label>Partita IVA</Label>
-                          <Input placeholder="Es: IT00000000000" />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
 
-                {step === 2 && (
-                  <div className="space-y-6 py-4">
-                    <div className="space-y-4">
-                      <Label className="text-base">Tipologie di Lavorazione (anche multiple)</Label>
-                      <div className="grid gap-3 p-4 border rounded-lg bg-muted/20">
-                        <div className="flex items-center space-x-3">
-                          <Checkbox 
-                            id="type-nuovo" 
-                            checked={selectedJobTypes.includes('nuovo')}
-                            onCheckedChange={() => toggleJobType('nuovo')}
-                          />
-                          <Label htmlFor="type-nuovo" className="cursor-pointer font-medium">Nuovo Contratto</Label>
+                                {isSelected && (
+                                  <div className="grid grid-cols-2 gap-4 pl-7 animate-in fade-in slide-in-from-top-1">
+                                    <div className="space-y-1.5">
+                                      <Label className="text-[10px] uppercase text-muted-foreground">Quantità</Label>
+                                      <Input 
+                                        type="number" 
+                                        min="1"
+                                        value={config?.qty}
+                                        onChange={(e) => updateServiceConfig(service.id, 'qty', parseInt(e.target.value) || 1)}
+                                        className="h-8 text-xs"
+                                      />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                      <Label className="text-[10px] uppercase text-muted-foreground">Prezzo (€)</Label>
+                                      <Input 
+                                        type="number" 
+                                        value={config?.price}
+                                        onChange={(e) => updateServiceConfig(service.id, 'price', parseFloat(e.target.value) || 0)}
+                                        className="h-8 text-xs"
+                                      />
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
                         </div>
-                        <div className="flex items-center space-x-3">
-                          <Checkbox 
-                            id="type-rinnovo" 
-                            checked={selectedJobTypes.includes('rinnovo')}
-                            onCheckedChange={() => toggleJobType('rinnovo')}
-                          />
-                          <Label htmlFor="type-rinnovo" className="cursor-pointer font-medium">Rinnovo Contratto</Label>
+                      </ScrollArea>
+                      
+                      <div className="flex justify-between items-center p-4 bg-primary/10 rounded-lg border-2 border-primary/20 shadow-inner">
+                        <div className="flex flex-col">
+                          <span className="text-xs font-semibold text-primary uppercase tracking-tight">Valore Totale</span>
+                          <span className="text-2xl font-black text-primary">
+                            €{isMounted ? totalValue.toLocaleString() : "..."}
+                          </span>
                         </div>
-                        <div className="flex items-center space-x-3 border-t pt-3">
-                          <Checkbox 
-                            id="type-visita" 
-                            checked={selectedJobTypes.includes('visita')}
-                            onCheckedChange={() => toggleJobType('visita')}
-                          />
-                          <Label htmlFor="type-visita" className="cursor-pointer font-medium">Visita Ispettiva</Label>
-                        </div>
+                        <Badge className="bg-primary text-primary-foreground font-bold">
+                          {selectedServiceIds.length} Servizi
+                        </Badge>
                       </div>
                     </div>
+                  )}
+                </div>
 
-                    <div className="p-4 bg-primary/5 rounded-lg border border-dashed text-xs text-muted-foreground space-y-1">
-                      <p className="font-semibold text-primary/80">Nota:</p>
-                      <p>• "Nuovo Contratto" e "Rinnovo Contratto" sono alternativi tra loro.</p>
-                      <p>• La "Visita Ispettiva" può essere aggiunta a qualsiasi altra selezione.</p>
-                    </div>
-                  </div>
-                )}
-
-                {step === 3 && hasContractType && (
-                  <div className="space-y-4 py-4">
-                    <Label className="text-base">Configura Servizi a Catalogo</Label>
-                    <ScrollArea className="h-[250px] border rounded-md p-4">
-                      <div className="space-y-4">
-                        {MOCK_SERVICES.map(service => (
-                          <div key={service.id} className="flex items-start space-x-3 space-y-0 p-2 rounded-lg hover:bg-accent/50 transition-colors">
-                            <Checkbox 
-                              id={service.id} 
-                              checked={selectedServiceIds.includes(service.id)}
-                              onCheckedChange={() => toggleService(service.id)}
-                            />
-                            <div className="grid gap-1.5 leading-none">
-                              <label
-                                htmlFor={service.id}
-                                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
-                              >
-                                {service.name}
-                              </label>
-                              <p className="text-xs text-muted-foreground">
-                                €{isMounted ? service.price.toLocaleString() : "..."} • {service.duration}
-                              </p>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </ScrollArea>
-                    <div className="flex justify-between items-center p-3 bg-primary/5 rounded-lg border border-primary/20">
-                      <span className="font-semibold text-sm">Valore Totale Stimato:</span>
-                      <span className="text-lg font-bold text-primary">€{isMounted ? totalValue.toLocaleString() : "..."}</span>
-                    </div>
-                  </div>
-                )}
-
-                <DialogFooter className="flex flex-row justify-between sm:justify-between w-full">
+                <DialogFooter className="flex flex-row justify-between sm:justify-between w-full pt-4 border-t mt-4">
                   {step > 1 && (
                     <Button variant="outline" onClick={() => setStep(step - 1)}>
                       Indietro
@@ -343,6 +436,7 @@ export default function ContractsPage() {
                       <Button 
                         disabled={hasContractType && selectedServiceIds.length === 0}
                         onClick={handleCreateJob}
+                        className="font-bold"
                       >
                         Concludi e Salva
                       </Button>
