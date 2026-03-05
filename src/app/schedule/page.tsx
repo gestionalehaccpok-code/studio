@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -66,7 +67,6 @@ export default function ScadenzarioPage() {
     return jobs.find(j => j.id === selectedContractId);
   }, [selectedContractId, jobs]);
 
-  // Recupera la durata del servizio selezionato
   const selectedServiceDuration = useMemo(() => {
     if (!selectedServiceId) return null;
     const service = catalogServices.find(s => s.id === selectedServiceId);
@@ -87,7 +87,6 @@ export default function ScadenzarioPage() {
 
     const client = clients.find(c => c.id === selectedClientId);
     
-    // Find service info from catalog
     const service = catalogServices.find(s => s.id === selectedServiceId);
     let serviceName = service?.name || "Servizio";
     let servicePrice = service?.price || 0;
@@ -103,7 +102,6 @@ export default function ScadenzarioPage() {
       }
     }
 
-    // Creazione scadenze (ripetizioni)
     const baseDate = parseISO(deadlineDate);
     const sharedGroupId = `GRP-${Date.now()}`;
     
@@ -132,7 +130,7 @@ export default function ScadenzarioPage() {
         }],
         clauses: [],
         paymentStatus: 'non_saldato',
-        createdBy: "1" // Marco Rossi
+        createdBy: "1" 
       };
 
       addJob(newJob);
@@ -167,7 +165,6 @@ export default function ScadenzarioPage() {
 
   const handleDeleteFuture = () => {
     if (itemToDelete && itemToDelete.groupId) {
-      // Elimina il corrente e tutti i futuri nello stesso gruppo
       const jobsToDelete = jobs.filter(j => 
         j.groupId === itemToDelete.groupId && 
         (j.endDate === itemToDelete.endDate || isAfter(parseISO(j.endDate), parseISO(itemToDelete.endDate)))
@@ -177,14 +174,13 @@ export default function ScadenzarioPage() {
       
       toast({ 
         title: "Movimenti eliminati", 
-        description: `Rimosse ${jobsToDelete.length} scadenze collegate.` 
+        description: `Rimosse ${jobsToDelete.length} scadenze collegate (corrente e future).` 
       });
       setDeleteModalOpen(false);
       setItemToDelete(null);
     }
   };
 
-  // 1. Scadenze Rate Pagamenti
   const paymentDeadlines = useMemo(() => {
     const deadlines: Array<{ date: string; amount: number; client: string; contractId: string; status: 'overdue' | 'upcoming' }> = [];
     
@@ -211,7 +207,6 @@ export default function ScadenzarioPage() {
     return deadlines.sort((a, b) => a.date.localeCompare(b.date));
   }, [jobs, clients]);
 
-  // 2. Contratti in Scadenza (Prossimi 60 giorni)
   const contractExpirations = useMemo(() => {
     const now = new Date();
     const threshold = addDays(now, 60);
@@ -232,7 +227,6 @@ export default function ScadenzarioPage() {
       .sort((a, b) => a.endDate.localeCompare(b.endDate));
   }, [jobs, clients]);
 
-  // 3. Lavorazioni Operative Pendenti (Scadenze Servizi)
   const pendingWorkItems = useMemo(() => {
     const items: Array<{ 
       id: string;
@@ -425,7 +419,7 @@ export default function ScadenzarioPage() {
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="space-y-2">
                           <Label className="text-xs uppercase font-bold text-muted-foreground">Prima Scadenza</Label>
-                          <Input type="date" value={deadlineDate} onChange={(e) => setDeadlineDate(e.target.value)} className="bg-white" />
+                          <input type="date" value={deadlineDate} onChange={(e) => setDeadlineDate(e.target.value)} className="flex h-10 w-full rounded-md border border-input bg-white px-3 py-2 text-sm" />
                         </div>
                         <div className="space-y-2">
                           <Label className="text-xs uppercase font-bold text-muted-foreground">Validità Servizio</Label>
@@ -667,27 +661,42 @@ export default function ScadenzarioPage() {
           <AlertDialogContent className="sm:max-w-[500px]">
             <AlertDialogHeader>
               <AlertDialogTitle className="flex items-center gap-2 text-destructive">
-                <AlertTriangle className="h-5 w-5" /> Elimina Scadenza
+                <AlertTriangle className="h-5 w-5" /> Gestione Eliminazione Scadenze
               </AlertDialogTitle>
               <AlertDialogDescription className="space-y-4 pt-2">
-                <p>Stai per eliminare una scadenza programmata. Come desideri procedere?</p>
+                <p>Hai selezionato una scadenza programmata. Scegli come desideri procedere con l'eliminazione:</p>
                 {itemToDelete?.groupId && (
                   <div className="bg-amber-50 p-3 rounded-lg border border-amber-200 text-[11px] text-amber-800 leading-relaxed">
-                    <strong>Nota:</strong> Questo movimento fa parte di una serie di ripetizioni collegate.
+                    <strong>Informazione:</strong> Questo movimento fa parte di una serie di ripetizioni generate automaticamente.
                   </div>
                 )}
               </AlertDialogDescription>
             </AlertDialogHeader>
-            <AlertDialogFooter className="flex-col sm:flex-row gap-2 mt-4">
-              <div className="flex-1 flex flex-col sm:flex-row gap-2">
-                <Button variant="outline" onClick={() => setDeleteModalOpen(false)} className="w-full sm:w-auto">Annulla</Button>
-                <Button variant="secondary" onClick={handleDeleteSingle} className="w-full sm:w-auto">Elimina Solo Questo</Button>
-              </div>
+            
+            <div className="grid grid-cols-1 gap-3 mt-4">
+              <Button 
+                variant="outline" 
+                className="justify-start h-auto py-3 px-4 flex flex-col items-start gap-1"
+                onClick={handleDeleteSingle}
+              >
+                <span className="font-bold">Elimina Solo Questo Movimento</span>
+                <span className="text-[10px] text-muted-foreground">Rimuove esclusivamente la data selezionata.</span>
+              </Button>
+
               {itemToDelete?.groupId && (
-                <Button variant="destructive" onClick={handleDeleteFuture} className="w-full sm:w-auto font-bold">
-                  Elimina Questo e Futuri
+                <Button 
+                  variant="destructive" 
+                  className="justify-start h-auto py-3 px-4 flex flex-col items-start gap-1"
+                  onClick={handleDeleteFuture}
+                >
+                  <span className="font-bold">Elimina Questo e Tutti i Futuri</span>
+                  <span className="text-[10px] text-white/80">Rimuove l'intera catena di scadenze a partire da questa data.</span>
                 </Button>
               )}
+            </div>
+
+            <AlertDialogFooter className="mt-6 border-t pt-4">
+              <AlertDialogCancel onClick={() => setDeleteModalOpen(false)}>Annulla Operazione</AlertDialogCancel>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
