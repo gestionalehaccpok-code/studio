@@ -665,13 +665,15 @@ export default function ScadenzarioPage() {
               <AlertDialogTitle className="flex items-center gap-2 text-destructive">
                 <AlertTriangle className="h-5 w-5" /> Gestione Eliminazione Scadenze
               </AlertDialogTitle>
-              <AlertDialogDescription className="space-y-4 pt-2 text-slate-700">
-                <p>Hai selezionato una scadenza programmata. Scegli come desideri procedere con l'eliminazione:</p>
-                {itemToDelete?.groupId && (
-                  <div className="bg-amber-50 p-3 rounded-lg border border-amber-200 text-[11px] text-amber-800 leading-relaxed">
-                    <strong>Informazione:</strong> Questo movimento fa parte di una serie di ripetizioni generate automaticamente.
-                  </div>
-                )}
+              <AlertDialogDescription asChild>
+                <div className="space-y-4 pt-2 text-slate-700 text-sm">
+                  <p>Hai selezionato una scadenza programmata. Scegli come desideri procedere con l'eliminazione:</p>
+                  {itemToDelete?.groupId && (
+                    <div className="bg-amber-50 p-3 rounded-lg border border-amber-200 text-[11px] text-amber-800 leading-relaxed">
+                      <strong>Informazione:</strong> Questo movimento fa parte di una serie di ripetizioni generate automaticamente.
+                    </div>
+                  )}
+                </div>
               </AlertDialogDescription>
             </AlertDialogHeader>
             
