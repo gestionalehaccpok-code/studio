@@ -18,6 +18,8 @@ export interface Client {
   contractIds: string[];
 }
 
+export type PaymentStatus = 'saldato' | 'parziale' | 'non_saldato';
+
 export interface Contract {
   id: string;
   clientId: string;
@@ -28,6 +30,7 @@ export interface Contract {
   endDate: string;
   value: number;
   clauses: string[];
+  paymentStatus?: PaymentStatus;
 }
 
 export interface WorkOrder {

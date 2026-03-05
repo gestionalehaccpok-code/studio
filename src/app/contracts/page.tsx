@@ -31,7 +31,8 @@ import {
   Briefcase,
   MapPin,
   Mail,
-  Phone
+  Phone,
+  Eye
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { MOCK_CONTRACTS, MOCK_CLIENTS, MOCK_SERVICES } from "@/lib/mock-data";
@@ -357,8 +358,8 @@ export default function ContractsPage() {
       <div className="space-y-8">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight mb-2">Contratti</h1>
-            <p className="text-muted-foreground">Gestisci il ciclo di vita dei contratti e le clausole standard.</p>
+            <h1 className="text-3xl font-bold tracking-tight mb-2">Lavorazioni</h1>
+            <p className="text-muted-foreground">Gestione centralizzata di tutte le lavorazioni e commesse.</p>
           </div>
           <div className="flex items-center gap-2">
             <Dialog>
@@ -1096,25 +1097,24 @@ export default function ContractsPage() {
         <Card className="shadow-sm border-none">
           <CardHeader className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div>
-              <CardTitle>Elenco Contratti</CardTitle>
-              <CardDescription>Visualizza e filtra tutti i contratti in archivio.</CardDescription>
+              <CardTitle>Elenco Lavorazioni Acquisite</CardTitle>
+              <CardDescription>Monitoraggio completo delle commesse e dello stato dei pagamenti.</CardDescription>
             </div>
             <div className="relative w-full md:w-72">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input className="pl-10" placeholder="Cerca contratto..." />
+              <Input className="pl-10" placeholder="Cerca protocollo o cliente..." />
             </div>
           </CardHeader>
           <CardContent>
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Titolo</TableHead>
+                  <TableHead>Protocollo</TableHead>
                   <TableHead>Cliente</TableHead>
-                  <TableHead>Tipo</TableHead>
-                  <TableHead>Stato</TableHead>
-                  <TableHead>Scadenza</TableHead>
+                  <TableHead>Stato Pagamento</TableHead>
+                  <TableHead>Stato Lavorazione</TableHead>
                   <TableHead className="text-right">Valore</TableHead>
-                  <TableHead></TableHead>
+                  <TableHead className="text-right">Azioni</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -1122,21 +1122,35 @@ export default function ContractsPage() {
                   const client = MOCK_CLIENTS.find(c => c.id === contract.clientId);
                   return (
                     <TableRow key={contract.id}>
-                      <TableCell className="font-medium">{contract.title}</TableCell>
-                      <TableCell>{client?.name}</TableCell>
-                      <TableCell>{contract.type}</TableCell>
+                      <TableCell className="font-mono text-xs font-bold">{contract.id}</TableCell>
                       <TableCell>
-                        <Badge variant={contract.status === 'active' ? 'default' : 'secondary'}>
-                          {contract.status === 'active' ? 'Attivo' : 'Bozza'}
+                        <div className="flex flex-col">
+                          <span className="font-semibold">{client?.name}</span>
+                          <span className="text-[10px] text-muted-foreground uppercase">{contract.type}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        {contract.paymentStatus === 'saldato' && (
+                          <Badge className="bg-green-100 text-green-700 hover:bg-green-100 border-green-200">SALDATO</Badge>
+                        )}
+                        {contract.paymentStatus === 'parziale' && (
+                          <Badge variant="outline" className="text-orange-600 bg-orange-50 border-orange-200">PARZIALE</Badge>
+                        )}
+                        {contract.paymentStatus === 'non_saldato' && (
+                          <Badge variant="destructive" className="bg-red-50 text-red-700 border-red-200 hover:bg-red-50">NON SALDATO</Badge>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={contract.status === 'active' ? 'default' : 'secondary'} className="capitalize">
+                          {contract.status === 'active' ? 'In Corso' : 'Pianificata'}
                         </Badge>
                       </TableCell>
-                      <TableCell>{contract.endDate}</TableCell>
-                      <TableCell className="text-right font-semibold">
+                      <TableCell className="text-right font-bold">
                         {isMounted ? `€${contract.value.toLocaleString()}` : "..."}
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button variant="ghost" size="icon">
-                          <FileText className="h-4 w-4 text-muted-foreground" />
+                        <Button variant="ghost" size="sm" className="gap-2 h-8">
+                          <Eye className="h-4 w-4" /> Dettagli
                         </Button>
                       </TableCell>
                     </TableRow>

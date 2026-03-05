@@ -30,36 +30,50 @@ export const MOCK_CLIENTS: Client[] = [
 
 export const MOCK_CONTRACTS: Contract[] = [
   {
-    id: 'ctr1',
+    id: 'PRT-2024-001',
     clientId: 'c1',
-    title: 'Software Development Agreement',
+    title: 'Adeguamento 81/08',
     status: 'active',
-    type: 'Service Agreement',
+    type: 'Nuovo Contratto',
     startDate: '2024-01-01',
     endDate: '2024-12-31',
-    value: 150000,
+    value: 1500,
     clauses: [
       'Confidentiality: The parties shall maintain strict confidentiality...',
       'Termination: Either party may terminate with 30 days notice.',
     ],
+    paymentStatus: 'saldato'
   },
   {
-    id: 'ctr2',
+    id: 'PRT-2024-002',
     clientId: 'c2',
-    title: 'Consultancy Service Contract',
+    title: 'Rinnovo Consulenza Annuale',
     status: 'draft',
-    type: 'NDA',
+    type: 'Rinnovo Contratto',
     startDate: '2024-03-01',
     endDate: '2024-09-01',
-    value: 45000,
+    value: 2450,
     clauses: [],
+    paymentStatus: 'parziale'
+  },
+  {
+    id: 'PRT-2024-003',
+    clientId: 'c1',
+    title: 'Visita Ispettiva Trimestrale',
+    status: 'active',
+    type: 'Visita Ispettiva',
+    startDate: '2024-05-01',
+    endDate: '2024-05-01',
+    value: 450,
+    clauses: [],
+    paymentStatus: 'non_saldato'
   },
 ];
 
 export const MOCK_WORK_ORDERS: WorkOrder[] = [
   {
     id: 'wo1',
-    contractId: 'ctr1',
+    contractId: 'PRT-2024-001',
     title: 'Frontend Implementation Phase 1',
     status: 'in_progress',
     assignedTo: '3',
@@ -70,7 +84,7 @@ export const MOCK_WORK_ORDERS: WorkOrder[] = [
 export const MOCK_REPORTS: InspectionReport[] = [
   {
     id: 'rep1',
-    contractId: 'ctr1',
+    contractId: 'PRT-2024-001',
     workOrderId: 'wo1',
     date: '2024-05-15',
     inspectorId: '3',

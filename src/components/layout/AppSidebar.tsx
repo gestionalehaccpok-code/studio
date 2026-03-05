@@ -31,8 +31,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 const navItems = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { name: "Clienti", href: "/clients", icon: Users },
-  { name: "Contratti", href: "/contracts", icon: FileText },
-  { name: "Lavorazioni", href: "/work-orders", icon: Briefcase },
+  { name: "Lavorazioni", href: "/contracts", icon: FileText },
+  { name: "Avanzamento", href: "/work-orders", icon: Briefcase },
   { name: "Verbali", href: "/inspections", icon: ClipboardCheck },
   { name: "Utenti", href: "/users", icon: ShieldCheck, roles: ["superadmin"] },
   { name: "Impostazioni", href: "/settings", icon: Settings },
