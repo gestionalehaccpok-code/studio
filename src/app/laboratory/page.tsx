@@ -18,7 +18,10 @@ import {
   ChevronRight,
   CheckCircle2,
   Calendar,
-  ClipboardList
+  ClipboardList,
+  MapPin,
+  Clock,
+  Thermometer
 } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { MOCK_CONTRACTS, MOCK_CLIENTS } from "@/lib/mock-data";
@@ -38,6 +41,7 @@ interface LabSample {
   contractId: string;
   clientName: string;
   date: string;
+  time: string;
   type: AnalysisType;
   analysis: string;
   point: string;
@@ -59,46 +63,53 @@ export default function LaboratoryPage() {
   const [isMounted, setIsMounted] = useState(false);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const [selectedList, setSelectedList] = useState<ShipmentList | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
     setIsMounted(true);
   }, []);
 
-  // Aggrega tutti i campioni dalle lavorazioni acquisite
+  // Aggrega tutti i campioni dalle lavorazioni acquisite (anche quelle che hanno dati di ispezione)
   const allSamples = useMemo(() => {
     const samples: LabSample[] = [];
     MOCK_CONTRACTS.forEach(contract => {
       const client = MOCK_CLIENTS.find(c => c.id === contract.clientId);
       if (contract.inspectionData) {
+        // Tamponi
         contract.inspectionData.tamponi.forEach(t => {
           samples.push({
             id: t.id,
             contractId: contract.id,
-            clientName: client?.name || 'N/A',
+            clientName: client?.name || 'Cliente Nuovo',
             date: contract.startDate,
+            time: t.time,
             type: 'tampone',
             analysis: t.description,
             point: t.pointDescription
           });
         });
+        // Acqua
         contract.inspectionData.prelieviAcqua.forEach(w => {
           samples.push({
             id: w.id,
             contractId: contract.id,
-            clientName: client?.name || 'N/A',
+            clientName: client?.name || 'Cliente Nuovo',
             date: contract.startDate,
+            time: w.time,
             type: 'acqua',
             analysis: w.description,
             point: w.pointDescription,
             temp: w.temperature
           });
         });
+        // Alimenti
         contract.inspectionData.prelieviAlimenti.forEach(a => {
           samples.push({
             id: a.id,
             contractId: contract.id,
-            clientName: client?.name || 'N/A',
+            clientName: client?.name || 'Cliente Nuovo',
             date: contract.startDate,
+            time: a.time,
             type: 'alimento',
             analysis: a.description,
             point: a.pointDescription
@@ -112,8 +123,16 @@ export default function LaboratoryPage() {
   // Filtra i campioni non ancora inclusi in una lista
   const pendingSamples = useMemo(() => {
     const shippedIds = shipmentLists.flatMap(list => list.samples.map(s => s.id));
-    return allSamples.filter(s => !shippedIds.includes(s.id));
-  }, [allSamples, shipmentLists]);
+    const filtered = allSamples.filter(s => !shippedIds.includes(s.id));
+    
+    if (!searchQuery) return filtered;
+    
+    return filtered.filter(s => 
+      s.clientName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      s.contractId.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      s.point.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+  }, [allSamples, shipmentLists, searchQuery]);
 
   const handleToggleSelection = (id: string) => {
     setSelectedSamples(prev => 
@@ -125,26 +144,36 @@ export default function LaboratoryPage() {
     const samplesToShip = pendingSamples.filter(s => s.type === type && selectedSamples.includes(s.id));
     
     if (samplesToShip.length === 0) {
-      toast({ title: "Attenzione", description: "Seleziona almeno un campione della tipologia corretta.", variant: "destructive" });
+      toast({ 
+        title: "Selezione Mancante", 
+        description: `Seleziona almeno un campione di tipo ${type} per creare la lista.`, 
+        variant: "destructive" 
+      });
       return;
     }
 
     const newList: ShipmentList = {
       id: `LST-${format(new Date(), 'yyyyMMdd')}-${(shipmentLists.length + 1).toString().padStart(3, '0')}`,
       type,
-      date: format(new Date(), 'yyyy-MM-dd HH:mm'),
+      date: format(new Date(), 'dd/MM/yyyy HH:mm'),
       samples: samplesToShip,
       status: 'draft'
     };
 
     setShipmentLists([newList, ...shipmentLists]);
     setSelectedSamples([]);
-    toast({ title: "Lista Creata", description: `Generata lista ${newList.id} con ${samplesToShip.length} campioni.` });
+    toast({ 
+      title: "Lista Creata", 
+      description: `Generata lista ${newList.id} con ${samplesToShip.length} campioni.` 
+    });
   };
 
   const sendList = (id: string) => {
     setShipmentLists(prev => prev.map(l => l.id === id ? { ...l, status: 'sent' } : l));
-    toast({ title: "Lista Inviata", description: "La lista e i campioni sono stati inviati al laboratorio." });
+    toast({ 
+      title: "Spedizione Confermata", 
+      description: "La lista campioni è stata inviata al laboratorio Chemical SpA." 
+    });
   };
 
   if (!isMounted) return null;
@@ -154,23 +183,31 @@ export default function LaboratoryPage() {
       <div className="space-y-8">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight mb-2">Laboratorio</h1>
-            <p className="text-muted-foreground">Gestione campioni, analisi e liste di invio per Chemical SpA.</p>
+            <h1 className="text-3xl font-bold tracking-tight mb-2">Laboratorio Analisi</h1>
+            <p className="text-muted-foreground">Gestione dei campionamenti e spedizione al laboratorio centrale.</p>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" className="gap-2">
-              <ClipboardList className="h-4 w-4" /> Archivio Liste
-            </Button>
+            <div className="relative w-full md:w-64">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input 
+                className="pl-9 h-9" 
+                placeholder="Cerca campioni..." 
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
           </div>
         </div>
 
         <Tabs defaultValue="pending" className="space-y-6">
           <TabsList className="bg-card border shadow-sm p-1">
             <TabsTrigger value="pending" className="gap-2">
-              <FlaskConical className="h-4 w-4" /> Campioni da Inviare
+              <Beaker className="h-4 w-4" /> Campioni da Spedire
+              <Badge variant="secondary" className="ml-1 h-5 px-1.5">{pendingSamples.length}</Badge>
             </TabsTrigger>
             <TabsTrigger value="shipments" className="gap-2">
               <ListChecks className="h-4 w-4" /> Liste di Invio
+              <Badge variant="secondary" className="ml-1 h-5 px-1.5">{shipmentLists.length}</Badge>
             </TabsTrigger>
           </TabsList>
 
@@ -192,61 +229,88 @@ export default function LaboratoryPage() {
                 <div className="flex gap-2 w-full md:w-auto">
                   <Button 
                     variant="default" 
-                    className="gap-2 flex-1 md:flex-none"
+                    className="gap-2 flex-1 md:flex-none font-bold"
                     onClick={() => {
                       const activeTab = document.querySelector('[data-state="active"][role="tab"]')?.getAttribute('value') as AnalysisType;
                       createShipmentList(activeTab);
                     }}
                   >
-                    <Send className="h-4 w-4" /> Crea Lista Invio
+                    <Plus className="h-4 w-4" /> Genera Lista Invio
                   </Button>
                 </div>
               </div>
 
               {['tampone', 'acqua', 'alimento'].map((type) => (
                 <TabsContent key={type} value={type}>
-                  <Card className="border-none shadow-sm">
+                  <Card className="border-none shadow-sm overflow-hidden">
                     <CardContent className="p-0">
                       <Table>
                         <TableHeader>
-                          <TableRow>
+                          <TableRow className="bg-muted/30">
                             <TableHead className="w-[50px]"></TableHead>
                             <TableHead>Protocollo</TableHead>
                             <TableHead>Cliente</TableHead>
-                            <TableHead>Punto Prelievo</TableHead>
-                            <TableHead>Analisi</TableHead>
-                            <TableHead>Data Prelievo</TableHead>
+                            <TableHead>Punto di Prelievo</TableHead>
+                            <TableHead>Analisi Richiesta</TableHead>
+                            <TableHead>Data e Ora</TableHead>
                             {type === 'acqua' && <TableHead className="text-right">Temp.</TableHead>}
                           </TableRow>
                         </TableHeader>
                         <TableBody>
                           {pendingSamples.filter(s => s.type === type).map((sample) => (
-                            <TableRow key={sample.id}>
+                            <TableRow key={sample.id} className="hover:bg-accent/30">
                               <TableCell>
                                 <Checkbox 
                                   checked={selectedSamples.includes(sample.id)}
                                   onCheckedChange={() => handleToggleSelection(sample.id)}
                                 />
                               </TableCell>
-                              <TableCell className="font-mono text-xs font-bold">{sample.contractId}</TableCell>
-                              <TableCell className="font-medium">{sample.clientName}</TableCell>
-                              <TableCell className="text-xs italic">{sample.point}</TableCell>
+                              <TableCell className="font-mono text-[11px] font-black text-primary">{sample.contractId}</TableCell>
                               <TableCell>
-                                <Badge variant="outline" className="text-[10px] uppercase">{sample.analysis}</Badge>
+                                <span className="font-bold text-sm">{sample.clientName}</span>
                               </TableCell>
-                              <TableCell className="text-sm">
-                                <div className="flex items-center gap-1.5">
-                                  <Calendar className="h-3 w-3 text-muted-foreground" />
-                                  {sample.date}
+                              <TableCell>
+                                <div className="flex items-center gap-1.5 text-xs">
+                                  <MapPin className="h-3 w-3 text-muted-foreground" />
+                                  <span className="italic">{sample.point}</span>
                                 </div>
                               </TableCell>
-                              {type === 'acqua' && <TableCell className="text-right font-bold text-blue-600">{sample.temp}°C</TableCell>}
+                              <TableCell>
+                                <Badge variant="outline" className={`text-[9px] uppercase font-black ${
+                                  type === 'tampone' ? 'border-purple-200 text-purple-700 bg-purple-50' :
+                                  type === 'acqua' ? 'border-blue-200 text-blue-700 bg-blue-50' :
+                                  'border-orange-200 text-orange-700 bg-orange-50'
+                                }`}>
+                                  {sample.analysis}
+                                </Badge>
+                              </TableCell>
+                              <TableCell>
+                                <div className="flex flex-col text-[10px]">
+                                  <div className="flex items-center gap-1 font-bold">
+                                    <Calendar className="h-3 w-3" /> {sample.date}
+                                  </div>
+                                  <div className="flex items-center gap-1 text-muted-foreground">
+                                    <Clock className="h-3 w-3" /> {sample.time}
+                                  </div>
+                                </div>
+                              </TableCell>
+                              {type === 'acqua' && (
+                                <TableCell className="text-right">
+                                  <div className="flex items-center justify-end gap-1 font-black text-blue-600">
+                                    <Thermometer className="h-3 w-3" />
+                                    {sample.temp}°C
+                                  </div>
+                                </TableCell>
+                              )}
                             </TableRow>
                           ))}
                           {pendingSamples.filter(s => s.type === type).length === 0 && (
                             <TableRow>
-                              <TableCell colSpan={7} className="h-32 text-center text-muted-foreground">
-                                Nessun campione di tipo {type} in attesa di invio.
+                              <TableCell colSpan={7} className="h-48 text-center">
+                                <div className="flex flex-col items-center gap-2 text-muted-foreground">
+                                  <Beaker className="h-8 w-8 opacity-20" />
+                                  <p className="text-sm italic">Nessun campione di tipo {type} in attesa di spedizione.</p>
+                                </div>
                               </TableCell>
                             </TableRow>
                           )}
@@ -260,16 +324,16 @@ export default function LaboratoryPage() {
           </TabsContent>
 
           <TabsContent value="shipments">
-            <Card className="border-none shadow-sm">
-              <CardHeader>
-                <CardTitle>Liste di Invio Generate</CardTitle>
-                <CardDescription>Storico delle spedizioni effettuate al laboratorio.</CardDescription>
+            <Card className="border-none shadow-sm overflow-hidden">
+              <CardHeader className="border-b bg-muted/10">
+                <CardTitle className="text-lg">Archivio Liste di Invio</CardTitle>
+                <CardDescription>Storico delle spedizioni campioni effettuate verso il laboratorio.</CardDescription>
               </CardHeader>
               <CardContent className="p-0">
                 <Table>
                   <TableHeader>
-                    <TableRow>
-                      <TableHead>ID Lista</TableHead>
+                    <TableRow className="bg-muted/30">
+                      <TableHead>Codice Lista</TableHead>
                       <TableHead>Tipologia</TableHead>
                       <TableHead>Data Creazione</TableHead>
                       <TableHead>N. Campioni</TableHead>
@@ -282,7 +346,7 @@ export default function LaboratoryPage() {
                       <TableRow key={list.id}>
                         <TableCell className="font-mono text-xs font-bold text-primary">{list.id}</TableCell>
                         <TableCell>
-                          <Badge variant="outline" className={`uppercase text-[10px] ${
+                          <Badge variant="outline" className={`uppercase text-[10px] font-black ${
                             list.type === 'tampone' ? 'border-purple-200 text-purple-700 bg-purple-50' :
                             list.type === 'acqua' ? 'border-blue-200 text-blue-700 bg-blue-50' :
                             'border-orange-200 text-orange-700 bg-orange-50'
@@ -290,19 +354,19 @@ export default function LaboratoryPage() {
                             {list.type}
                           </Badge>
                         </TableCell>
-                        <TableCell className="text-sm">{list.date}</TableCell>
-                        <TableCell className="font-bold">{list.samples.length}</TableCell>
+                        <TableCell className="text-xs font-medium">{list.date}</TableCell>
+                        <TableCell className="font-black text-sm">{list.samples.length}</TableCell>
                         <TableCell>
-                          {list.status === 'draft' && <Badge variant="secondary">Bozza</Badge>}
-                          {list.status === 'sent' && <Badge className="bg-blue-500">Inviata</Badge>}
-                          {list.status === 'received' && <Badge className="bg-green-500">Esiti Ricevuti</Badge>}
+                          {list.status === 'draft' && <Badge variant="secondary" className="text-[10px] uppercase">In Bozza</Badge>}
+                          {list.status === 'sent' && <Badge className="bg-blue-600 text-[10px] uppercase">Spedita</Badge>}
+                          {list.status === 'received' && <Badge className="bg-green-600 text-[10px] uppercase">Ricevuta</Badge>}
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-2">
                             <Button 
                               variant="ghost" 
                               size="sm" 
-                              className="gap-2"
+                              className="h-8 gap-2"
                               onClick={() => {
                                 setSelectedList(list);
                                 setIsDetailsOpen(true);
@@ -314,7 +378,7 @@ export default function LaboratoryPage() {
                               <Button 
                                 variant="outline" 
                                 size="sm" 
-                                className="gap-2 border-primary/30 text-primary"
+                                className="h-8 gap-2 border-primary/30 text-primary hover:bg-primary hover:text-white"
                                 onClick={() => sendList(list.id)}
                               >
                                 <Send className="h-4 w-4" /> Invia
@@ -326,8 +390,11 @@ export default function LaboratoryPage() {
                     ))}
                     {shipmentLists.length === 0 && (
                       <TableRow>
-                        <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
-                          Nessuna lista di invio creata.
+                        <TableCell colSpan={6} className="h-48 text-center text-muted-foreground">
+                          <div className="flex flex-col items-center gap-2">
+                            <ClipboardList className="h-8 w-8 opacity-20" />
+                            <p className="text-sm italic">Nessuna lista di invio generata.</p>
+                          </div>
                         </TableCell>
                       </TableRow>
                     )}
@@ -340,59 +407,61 @@ export default function LaboratoryPage() {
 
         {/* Modal Dettaglio Lista */}
         <Dialog open={isDetailsOpen} onOpenChange={setIsDetailsOpen}>
-          <DialogContent className="sm:max-w-[800px] max-h-[80vh] flex flex-col p-0 overflow-hidden">
+          <DialogContent className="sm:max-w-[850px] max-h-[90vh] flex flex-col p-0 overflow-hidden">
             <DialogHeader className="p-6 border-b bg-card">
               <div className="flex items-center justify-between">
-                <DialogTitle className="flex items-center gap-2 text-2xl font-black">
-                  <ClipboardList className="h-6 w-6 text-primary" /> 
+                <DialogTitle className="flex items-center gap-3 text-2xl font-black tracking-tight">
+                  <ClipboardList className="h-7 w-7 text-primary" /> 
                   Dettaglio Lista {selectedList?.id}
                 </DialogTitle>
-                <Badge className="bg-primary/10 text-primary border-primary/20 uppercase font-black text-[10px]">
+                <Badge className="bg-primary/10 text-primary border-primary/20 uppercase font-black px-4 py-1 text-xs">
                   {selectedList?.type}
                 </Badge>
               </div>
             </DialogHeader>
 
-            <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-slate-50/50">
-              <div className="grid grid-cols-3 gap-4">
-                <Card className="p-4 flex flex-col gap-1 border-none shadow-sm">
-                  <span className="text-[10px] uppercase font-black text-muted-foreground">Creato il</span>
+            <div className="flex-1 overflow-y-auto p-6 space-y-8 bg-slate-50/50">
+              <div className="grid grid-cols-3 gap-6">
+                <Card className="p-4 flex flex-col gap-1 border-none shadow-sm bg-white">
+                  <span className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Data Creazione</span>
                   <span className="text-sm font-bold">{selectedList?.date}</span>
                 </Card>
-                <Card className="p-4 flex flex-col gap-1 border-none shadow-sm">
-                  <span className="text-[10px] uppercase font-black text-muted-foreground">Campioni</span>
-                  <span className="text-sm font-bold">{selectedList?.samples.length}</span>
+                <Card className="p-4 flex flex-col gap-1 border-none shadow-sm bg-white">
+                  <span className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Totale Campioni</span>
+                  <span className="text-sm font-bold">{selectedList?.samples.length} unità</span>
                 </Card>
-                <Card className="p-4 flex flex-col gap-1 border-none shadow-sm">
-                  <span className="text-[10px] uppercase font-black text-muted-foreground">Stato Spedizione</span>
-                  <Badge variant="outline" className="w-fit">{selectedList?.status === 'sent' ? 'INVIATA' : 'BOZZA'}</Badge>
+                <Card className="p-4 flex flex-col gap-1 border-none shadow-sm bg-white">
+                  <span className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Stato Attuale</span>
+                  <Badge variant="outline" className="w-fit font-bold">{selectedList?.status?.toUpperCase()}</Badge>
                 </Card>
               </div>
 
-              <div className="space-y-3">
-                <h4 className="text-xs font-black uppercase tracking-tight text-primary flex items-center gap-2">
-                  <Beaker className="h-4 w-4" /> Elenco Campioni Inclusi
+              <div className="space-y-4">
+                <h4 className="text-xs font-black uppercase tracking-widest text-primary flex items-center gap-2">
+                  <Beaker className="h-4 w-4" /> Campioni Inclusi nella Spedizione
                 </h4>
                 <div className="border rounded-xl bg-white overflow-hidden shadow-sm">
                   <Table>
                     <TableHeader className="bg-muted/30">
                       <TableRow>
-                        <TableHead className="text-[10px] h-8">CLIENTE</TableHead>
-                        <TableHead className="text-[10px] h-8">PUNTO PRELIEVO</TableHead>
-                        <TableHead className="text-[10px] h-8">ANALISI</TableHead>
-                        {selectedList?.type === 'acqua' && <TableHead className="text-[10px] h-8 text-right">TEMP.</TableHead>}
+                        <TableHead className="text-[10px] h-9">PROT.</TableHead>
+                        <TableHead className="text-[10px] h-9">CLIENTE</TableHead>
+                        <TableHead className="text-[10px] h-9">PUNTO DI PRELIEVO</TableHead>
+                        <TableHead className="text-[10px] h-9">ANALISI</TableHead>
+                        {selectedList?.type === 'acqua' && <TableHead className="text-[10px] h-9 text-right">TEMP.</TableHead>}
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {selectedList?.samples.map((sample) => (
                         <TableRow key={sample.id}>
-                          <TableCell className="text-xs font-bold">{sample.clientName}</TableCell>
-                          <TableCell className="text-xs">{sample.point}</TableCell>
+                          <TableCell className="text-[10px] font-mono font-bold text-primary">{sample.contractId}</TableCell>
+                          <TableCell className="text-xs font-black">{sample.clientName}</TableCell>
+                          <TableCell className="text-xs italic">{sample.point}</TableCell>
                           <TableCell>
-                            <Badge variant="secondary" className="text-[9px] uppercase">{sample.analysis}</Badge>
+                            <Badge variant="secondary" className="text-[9px] uppercase font-bold">{sample.analysis}</Badge>
                           </TableCell>
                           {selectedList?.type === 'acqua' && (
-                            <TableCell className="text-right text-xs font-bold text-blue-600">{sample.temp}°C</TableCell>
+                            <TableCell className="text-right text-xs font-black text-blue-600">{sample.temp}°C</TableCell>
                           )}
                         </TableRow>
                       ))}
@@ -403,13 +472,16 @@ export default function LaboratoryPage() {
             </div>
 
             <DialogFooter className="p-6 border-t bg-card">
-              <Button variant="outline" onClick={() => setIsDetailsOpen(false)}>Chiudi</Button>
+              <Button variant="ghost" onClick={() => setIsDetailsOpen(false)}>Chiudi</Button>
+              <Button variant="outline" className="gap-2">
+                <Send className="h-4 w-4" /> Stampa Lista Invio
+              </Button>
               {selectedList?.status === 'draft' && (
-                <Button className="gap-2" onClick={() => {
+                <Button className="gap-2 font-bold bg-primary px-8" onClick={() => {
                   sendList(selectedList.id);
                   setIsDetailsOpen(false);
                 }}>
-                  <Send className="h-4 w-4" /> Conferma Invio Laboratorio
+                  Conferma e Invia al Laboratorio
                 </Button>
               )}
             </DialogFooter>
