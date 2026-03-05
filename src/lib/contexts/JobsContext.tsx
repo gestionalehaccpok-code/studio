@@ -7,15 +7,15 @@ import { MOCK_CONTRACTS } from '@/lib/mock-data';
 interface JobsContextType {
   jobs: Contract[];
   addJob: (job: Contract) => void;
+  updateJob: (id: string, updates: Partial<Contract>) => void;
 }
 
 const JobsContext = createContext<JobsContextType | undefined>(undefined);
 
 export function JobsProvider({ children }: { children: React.ReactNode }) {
-  const [jobs, setJobs] = useState<Contract[]>(MOCK_CONTRACTS);
+  const [jobs, setJobs] = useState<Contract[]>([]);
   const [isInitialized, setIsInitialized] = useState(false);
 
-  // Carica i dati dal localStorage al montaggio del componente
   useEffect(() => {
     const saved = localStorage.getItem('vinsystem_jobs');
     if (saved) {
@@ -23,12 +23,14 @@ export function JobsProvider({ children }: { children: React.ReactNode }) {
         setJobs(JSON.parse(saved));
       } catch (e) {
         console.error("Errore nel caricamento delle lavorazioni dal localStorage", e);
+        setJobs(MOCK_CONTRACTS);
       }
+    } else {
+      setJobs(MOCK_CONTRACTS);
     }
     setIsInitialized(true);
   }, []);
 
-  // Salva i dati nel localStorage ogni volta che cambiano
   useEffect(() => {
     if (isInitialized) {
       localStorage.setItem('vinsystem_jobs', JSON.stringify(jobs));
@@ -39,8 +41,12 @@ export function JobsProvider({ children }: { children: React.ReactNode }) {
     setJobs(prev => [job, ...prev]);
   };
 
+  const updateJob = (id: string, updates: Partial<Contract>) => {
+    setJobs(prev => prev.map(j => j.id === id ? { ...j, ...updates } : j));
+  };
+
   return (
-    <JobsContext.Provider value={{ jobs, addJob }}>
+    <JobsContext.Provider value={{ jobs, addJob, updateJob }}>
       {children}
     </JobsContext.Provider>
   );
