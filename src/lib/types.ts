@@ -25,6 +25,7 @@ export interface Client {
   email: string;
   phone: string;
   contractIds: string[];
+  assignedUserIds?: string[]; // Referenti assegnati
 }
 
 export type PaymentStatus = 'saldato' | 'parziale' | 'non_saldato';

@@ -4,22 +4,34 @@ import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Plus, Mail, Phone, ExternalLink, Building2, User, MapPin, Fingerprint, Hash, Globe } from "lucide-react";
+import { Search, Plus, Mail, Phone, ExternalLink, Building2, User, MapPin, Fingerprint, Hash, Globe, Settings2, FileText, Briefcase, Eye } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { Client } from "@/lib/types";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import ClientForm from "@/components/clients/ClientForm";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { MOCK_USERS, MOCK_CONTRACTS } from "@/lib/mock-data";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { useJobs } from "@/lib/contexts/JobsContext";
 
 export default function ClientsPage() {
-  const { clients, addClient } = useClients();
+  const { clients, addClient, updateClient } = useClients();
+  const { jobs } = useJobs();
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState("");
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isManageModalOpen, setIsManageModalOpen] = useState(false);
+  const [selectedClient, setSelectedClient] = useState<Client | null>(null);
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   const [formData, setFormData] = useState<Partial<Client>>({
     name: "",
@@ -36,6 +48,7 @@ export default function ClientsPage() {
     sdi: "",
     email: "",
     phone: "",
+    assignedUserIds: [],
   });
 
   const filteredClients = useMemo(() => {
@@ -44,10 +57,6 @@ export default function ClientsPage() {
       c.vatNumber.includes(searchQuery)
     );
   }, [clients, searchQuery]);
-
-  const handleInputChange = (field: keyof Client, value: any) => {
-    setFormData(prev => ({ ...prev, [field]: value }));
-  };
 
   const handleSaveClient = () => {
     if (!formData.name || !formData.vatNumber || !formData.email) {
@@ -59,8 +68,8 @@ export default function ClientsPage() {
       return;
     }
 
-    const newClient: Client = {
-      id: `CLI-${Date.now()}`,
+    const clientData: Client = {
+      id: selectedClient?.id || `CLI-${Date.now()}`,
       name: formData.name!,
       legalRepresentative: formData.legalRepresentative || "",
       vatNumber: formData.vatNumber!,
@@ -75,17 +84,20 @@ export default function ClientsPage() {
       sdi: formData.sdi || "",
       email: formData.email!,
       phone: formData.phone || "",
-      contractIds: [],
+      contractIds: selectedClient?.contractIds || [],
+      assignedUserIds: formData.assignedUserIds || [],
     };
 
-    addClient(newClient);
-    setIsAddModalOpen(false);
-    toast({
-      title: "Cliente Registrato",
-      description: `L'anagrafica di ${newClient.name} è stata salvata con successo.`,
-    });
+    if (selectedClient) {
+      updateClient(selectedClient.id, clientData);
+      toast({ title: "Anagrafica Aggiornata", description: `Dati di ${clientData.name} salvati correttamente.` });
+      setIsManageModalOpen(false);
+    } else {
+      addClient(clientData);
+      toast({ title: "Cliente Registrato", description: `L'anagrafica di ${clientData.name} è stata salvata con successo.` });
+      setIsAddModalOpen(false);
+    }
     
-    // Reset form
     setFormData({
       name: "",
       legalRepresentative: "",
@@ -101,8 +113,21 @@ export default function ClientsPage() {
       sdi: "",
       email: "",
       phone: "",
+      assignedUserIds: [],
     });
+    setSelectedClient(null);
   };
+
+  const openManageModal = (client: Client) => {
+    setSelectedClient(client);
+    setFormData({ ...client });
+    setIsManageModalOpen(true);
+  };
+
+  const clientLavorazioni = useMemo(() => {
+    if (!selectedClient) return [];
+    return jobs.filter(j => j.clientId === selectedClient.id);
+  }, [selectedClient, jobs]);
 
   return (
     <DashboardLayout>
@@ -125,196 +150,9 @@ export default function ClientsPage() {
                   <Building2 className="h-6 w-6 text-primary" /> Nuova Anagrafica Cliente
                 </DialogTitle>
               </DialogHeader>
-              
               <div className="flex-1 overflow-y-auto p-6">
-                <div className="grid gap-8">
-                  {/* Sezione 1: Dati Generali */}
-                  <div className="space-y-4">
-                    <h3 className="text-sm font-bold uppercase tracking-widest text-muted-foreground border-b pb-2">Dati Generali</h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="name">Ragione Sociale <span className="text-destructive">*</span></Label>
-                        <Input 
-                          id="name" 
-                          placeholder="es. Vinsystem Srl" 
-                          value={formData.name}
-                          onChange={(e) => handleInputChange('name', e.target.value)}
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="legalRep">Rappresentante Legale</Label>
-                        <div className="relative">
-                          <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                          <Input 
-                            id="legalRep" 
-                            className="pl-9"
-                            placeholder="Nome e Cognome" 
-                            value={formData.legalRepresentative}
-                            onChange={(e) => handleInputChange('legalRepresentative', e.target.value)}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Sezione 2: Sede Operativa */}
-                  <div className="space-y-4">
-                    <h3 className="text-sm font-bold uppercase tracking-widest text-muted-foreground border-b pb-2 flex items-center gap-2">
-                      <MapPin className="h-4 w-4" /> Sede Operativa
-                    </h3>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                      <div className="md:col-span-2 space-y-2">
-                        <Label htmlFor="address">Indirizzo</Label>
-                        <Input 
-                          id="address" 
-                          placeholder="Via, Piazza, Numero Civico" 
-                          value={formData.address}
-                          onChange={(e) => handleInputChange('address', e.target.value)}
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="city">Città</Label>
-                        <Input 
-                          id="city" 
-                          placeholder="Comune" 
-                          value={formData.city}
-                          onChange={(e) => handleInputChange('city', e.target.value)}
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="province">Provincia (Sigla)</Label>
-                        <Input 
-                          id="province" 
-                          placeholder="es. MI" 
-                          maxLength={2}
-                          value={formData.province}
-                          onChange={(e) => handleInputChange('province', e.target.value)}
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Sezione 3: Sede Legale */}
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between border-b pb-2">
-                      <h3 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">Sede Legale</h3>
-                      <div className="flex items-center space-x-2">
-                        <Checkbox 
-                          id="sameAddress" 
-                          checked={formData.isLegalSameAsOperating}
-                          onCheckedChange={(checked) => handleInputChange('isLegalSameAsOperating', !!checked)}
-                        />
-                        <Label htmlFor="sameAddress" className="text-xs cursor-pointer">Coincide con la sede operativa</Label>
-                      </div>
-                    </div>
-                    
-                    {!formData.isLegalSameAsOperating && (
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 animate-in fade-in slide-in-from-top-2">
-                        <div className="md:col-span-2 space-y-2">
-                          <Label htmlFor="legalAddress">Indirizzo Legale</Label>
-                          <Input 
-                            id="legalAddress" 
-                            placeholder="Via, Piazza, Numero Civico" 
-                            value={formData.legalAddress}
-                            onChange={(e) => handleInputChange('legalAddress', e.target.value)}
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="legalCity">Città</Label>
-                          <Input 
-                            id="legalCity" 
-                            placeholder="Comune" 
-                            value={formData.legalCity}
-                            onChange={(e) => handleInputChange('legalCity', e.target.value)}
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="legalProvince">Provincia (Sigla)</Label>
-                          <Input 
-                            id="legalProvince" 
-                            placeholder="es. RM" 
-                            maxLength={2}
-                            value={formData.legalProvince}
-                            onChange={(e) => handleInputChange('legalProvince', e.target.value)}
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Sezione 4: Dati Fiscali e Contatti */}
-                  <div className="space-y-4">
-                    <h3 className="text-sm font-bold uppercase tracking-widest text-muted-foreground border-b pb-2">Dati Fiscali e Contatti</h3>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="vat">P.IVA / C.F. <span className="text-destructive">*</span></Label>
-                        <div className="relative">
-                          <Fingerprint className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                          <Input 
-                            id="vat" 
-                            className="pl-9 font-mono"
-                            placeholder="Codice fiscale o P.IVA" 
-                            value={formData.vatNumber}
-                            onChange={(e) => handleInputChange('vatNumber', e.target.value)}
-                          />
-                        </div>
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="pec">Email PEC</Label>
-                        <Input 
-                          id="pec" 
-                          type="email"
-                          placeholder="es. ufficio@pec.it" 
-                          value={formData.pec}
-                          onChange={(e) => handleInputChange('pec', e.target.value)}
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="sdi">Codice SDI</Label>
-                        <div className="relative">
-                          <Hash className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                          <Input 
-                            id="sdi" 
-                            className="pl-9 font-mono"
-                            placeholder="es. M5UXCR1" 
-                            maxLength={7}
-                            value={formData.sdi}
-                            onChange={(e) => handleInputChange('sdi', e.target.value)}
-                          />
-                        </div>
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="email">Email Principale <span className="text-destructive">*</span></Label>
-                        <div className="relative">
-                          <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                          <Input 
-                            id="email" 
-                            className="pl-9"
-                            type="email"
-                            placeholder="info@azienda.it" 
-                            value={formData.email}
-                            onChange={(e) => handleInputChange('email', e.target.value)}
-                          />
-                        </div>
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="phone">Recapito Telefonico</Label>
-                        <div className="relative">
-                          <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                          <Input 
-                            id="phone" 
-                            className="pl-9"
-                            placeholder="+39 0..." 
-                            value={formData.phone}
-                            onChange={(e) => handleInputChange('phone', e.target.value)}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                <ClientForm formData={formData} setFormData={setFormData} />
               </div>
-
               <DialogFooter className="p-6 border-t bg-muted/20">
                 <Button variant="ghost" onClick={() => setIsAddModalOpen(false)}>Annulla</Button>
                 <Button className="px-8 font-bold" onClick={handleSaveClient}>Salva Cliente</Button>
@@ -345,8 +183,8 @@ export default function ClientsPage() {
                 <TableRow>
                   <TableHead>Nome Azienda</TableHead>
                   <TableHead>P. IVA / C.F.</TableHead>
+                  <TableHead>Referenti Assegnati</TableHead>
                   <TableHead>Contatti</TableHead>
-                  <TableHead>Indirizzo Operativo</TableHead>
                   <TableHead className="text-right">Azioni</TableHead>
                 </TableRow>
               </TableHeader>
@@ -355,6 +193,23 @@ export default function ClientsPage() {
                   <TableRow key={client.id}>
                     <TableCell className="font-semibold">{client.name}</TableCell>
                     <TableCell className="font-mono text-xs">{client.vatNumber}</TableCell>
+                    <TableCell>
+                      <div className="flex -space-x-2">
+                        {(client.assignedUserIds || []).map(userId => {
+                          const user = MOCK_USERS.find(u => u.id === userId);
+                          if (!user) return null;
+                          return (
+                            <Avatar key={userId} className="h-7 w-7 border-2 border-white ring-1 ring-slate-100">
+                              <AvatarImage src={`https://picsum.photos/seed/${user.name}/50/50`} />
+                              <AvatarFallback className="text-[10px]">{user.name[0]}</AvatarFallback>
+                            </Avatar>
+                          );
+                        })}
+                        {(!client.assignedUserIds || client.assignedUserIds.length === 0) && (
+                          <span className="text-[10px] text-muted-foreground italic">Non assegnato</span>
+                        )}
+                      </div>
+                    </TableCell>
                     <TableCell>
                       <div className="flex flex-col gap-1">
                         <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -365,15 +220,9 @@ export default function ClientsPage() {
                         </span>
                       </div>
                     </TableCell>
-                    <TableCell className="text-sm">
-                      <div className="flex items-center gap-1.5">
-                        <MapPin className="h-3 w-3 text-muted-foreground" />
-                        {client.address}, {client.city} ({client.province})
-                      </div>
-                    </TableCell>
                     <TableCell className="text-right">
-                      <Button variant="ghost" size="icon">
-                        <ExternalLink className="h-4 w-4" />
+                      <Button variant="ghost" size="icon" onClick={() => openManageModal(client)}>
+                        <Settings2 className="h-4 w-4" />
                       </Button>
                     </TableCell>
                   </TableRow>
@@ -389,6 +238,96 @@ export default function ClientsPage() {
             </Table>
           </CardContent>
         </Card>
+
+        {/* Modal Gestione Cliente (Actions) */}
+        <Dialog open={isManageModalOpen} onOpenChange={setIsManageModalOpen}>
+          <DialogContent className="sm:max-w-[900px] h-[85vh] flex flex-col p-0 overflow-hidden">
+            <DialogHeader className="p-6 border-b">
+              <DialogTitle className="flex items-center gap-2 text-2xl">
+                <Building2 className="h-6 w-6 text-primary" /> 
+                Gestione Cliente: {selectedClient?.name}
+              </DialogTitle>
+            </DialogHeader>
+            
+            <Tabs defaultValue="anagrafica" className="flex-1 flex flex-col min-h-0">
+              <div className="px-6 border-b bg-muted/20">
+                <TabsList className="bg-transparent border-none p-0 h-12 gap-6">
+                  <TabsTrigger value="anagrafica" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2">
+                    <User className="h-4 w-4" /> Dati Anagrafici
+                  </TabsTrigger>
+                  <TabsTrigger value="lavorazioni" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2">
+                    <Briefcase className="h-4 w-4" /> Lavorazioni e Contratti
+                  </TabsTrigger>
+                </TabsList>
+              </div>
+
+              <div className="flex-1 overflow-hidden">
+                <TabsContent value="anagrafica" className="h-full m-0 p-6 overflow-y-auto">
+                  <ClientForm formData={formData} setFormData={setFormData} isEdit />
+                  <div className="mt-8 flex justify-end gap-2">
+                    <Button variant="ghost" onClick={() => setIsManageModalOpen(false)}>Annulla</Button>
+                    <Button className="px-8 font-bold" onClick={handleSaveClient}>Salva Modifiche</Button>
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="lavorazioni" className="h-full m-0 p-6 overflow-y-auto">
+                  <div className="space-y-6">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-lg font-bold">Storico Lavorazioni</h3>
+                      <Badge variant="secondary">{clientLavorazioni.length} Lavorazioni</Badge>
+                    </div>
+
+                    <div className="border rounded-lg overflow-hidden">
+                      <Table>
+                        <TableHeader className="bg-muted/50">
+                          <TableRow>
+                            <TableHead>Protocollo</TableHead>
+                            <TableHead>Oggetto</TableHead>
+                            <TableHead>Tipo</TableHead>
+                            <TableHead>Stato</TableHead>
+                            <TableHead className="text-right">Valore</TableHead>
+                            <TableHead className="text-right">Azioni</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {clientLavorazioni.map(job => (
+                            <TableRow key={job.id}>
+                              <TableCell className="font-mono text-xs font-bold">{job.id}</TableCell>
+                              <TableCell className="font-medium text-sm">{job.title}</TableCell>
+                              <TableCell>
+                                <Badge variant="outline" className="text-[10px] uppercase">{job.type}</Badge>
+                              </TableCell>
+                              <TableCell>
+                                <Badge variant={job.status === 'active' ? 'default' : 'secondary'} className="capitalize">
+                                  {job.status === 'active' ? 'In Corso' : 'Archiviato'}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="text-right font-bold text-sm">
+                                {isMounted ? `€${job.value.toLocaleString()}` : "..."}
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <Button variant="ghost" size="icon" className="h-8 w-8">
+                                  <Eye className="h-4 w-4" />
+                                </Button>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                          {clientLavorazioni.length === 0 && (
+                            <TableRow>
+                              <TableCell colSpan={6} className="h-24 text-center text-muted-foreground italic">
+                                Nessun contratto o verifica ispettiva registrata per questo cliente.
+                              </TableCell>
+                            </TableRow>
+                          )}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </div>
+                </TabsContent>
+              </div>
+            </Tabs>
+          </DialogContent>
+        </Dialog>
       </div>
     </DashboardLayout>
   );
