@@ -78,6 +78,15 @@ export interface Contract {
   paymentStatus?: PaymentStatus;
   inspectionData?: InspectionData;
   createdBy?: string; // ID dell'utente che ha creato il contratto
+  signature?: {
+    method: 'grafica' | 'otp';
+    data?: string; // Base64 per firma grafica
+    otpDetails?: {
+      code: string;
+      phone: string;
+      timestamp: string;
+    };
+  };
 }
 
 export interface WorkOrder {

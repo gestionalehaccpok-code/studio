@@ -296,6 +296,23 @@ export default function ContrattiPage() {
         taxRate: c.taxRate
       };
     });
+
+    let signatureData = undefined;
+    if (signatureMethod === 'grafica' && canvasRef.current) {
+      signatureData = {
+        method: 'grafica' as const,
+        data: canvasRef.current.toDataURL()
+      };
+    } else if (signatureMethod === 'otp') {
+      signatureData = {
+        method: 'otp' as const,
+        otpDetails: {
+          code: otpCode,
+          phone: phoneNumber,
+          timestamp: format(new Date(), 'dd/MM/yyyy HH:mm:ss')
+        }
+      };
+    }
     
     const newJob: Contract = {
       id: `PRT-${format(new Date(), 'yyyy')}-${(allJobs.length + 1).toString().padStart(3, '0')}`,
@@ -316,7 +333,8 @@ export default function ContrattiPage() {
       items: items,
       clauses: [],
       paymentStatus: pStatus,
-      createdBy: currentUser.id
+      createdBy: currentUser.id,
+      signature: signatureData
     };
 
     addJob(newJob);
@@ -1055,10 +1073,23 @@ export default function ContrattiPage() {
                         <div className="mt-12 grid grid-cols-2 gap-12 pt-12 border-t">
                           <div className="space-y-2">
                           </div>
-                          <div className="space-y-2">
+                          <div className="space-y-4">
                             <p className="text-[8px] uppercase font-bold text-muted-foreground">Firma Committente</p>
-                            <div className="h-12 border-b border-dashed flex items-center justify-center italic text-primary text-sm font-serif">
-                              {selectedJob?.initialPayment && selectedJob.initialPayment > 0 ? "Firmato Digitalmente" : ""}
+                            <div className="min-h-24 border-b border-dashed flex flex-col items-center justify-center text-primary">
+                              {selectedJob?.signature?.method === 'grafica' && selectedJob.signature.data ? (
+                                <img src={selectedJob.signature.data} alt="Firma Grafica" className="max-h-20 object-contain" />
+                              ) : selectedJob?.signature?.method === 'otp' ? (
+                                <div className="text-[10px] text-center space-y-1">
+                                  <p className="font-black">FIRMATA DIGITALMENTE (OTP)</p>
+                                  <p>Data: {selectedJob.signature.otpDetails?.timestamp}</p>
+                                  <p>Tel: {selectedJob.signature.otpDetails?.phone}</p>
+                                  <p className="font-mono">Codice: {selectedJob.signature.otpDetails?.code}</p>
+                                </div>
+                              ) : (
+                                <div className="italic text-sm font-serif">
+                                  {selectedJob?.initialPayment && selectedJob.initialPayment > 0 ? "Firmato Digitalmente" : ""}
+                                </div>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -1334,10 +1365,22 @@ export default function ContrattiPage() {
             </div>
             <div className="text-center">
               <p className="text-[10px] font-black uppercase mb-12">IL COMMITTENTE (Firma leggibile)</p>
-              <div className="border-b-2 border-black w-48 mx-auto"></div>
-              {selectedJob?.initialPayment && selectedJob.initialPayment > 0 && (
-                <p className="text-[8px] mt-2 italic">Firmato digitalmente</p>
-              )}
+              <div className="border-b-2 border-black w-48 mx-auto min-h-24 flex flex-col items-center justify-center">
+                {selectedJob?.signature?.method === 'grafica' && selectedJob.signature.data ? (
+                  <img src={selectedJob.signature.data} alt="Firma Grafica" className="max-h-20 object-contain" />
+                ) : selectedJob?.signature?.method === 'otp' ? (
+                  <div className="text-[8px] text-center space-y-0.5">
+                    <p className="font-black">FIRMATA DIGITALMENTE (OTP)</p>
+                    <p>Data: {selectedJob.signature.otpDetails?.timestamp}</p>
+                    <p>Tel: {selectedJob.signature.otpDetails?.phone}</p>
+                    <p className="font-mono">Codice: {selectedJob.signature.otpDetails?.code}</p>
+                  </div>
+                ) : (
+                  selectedJob?.initialPayment && selectedJob.initialPayment > 0 && (
+                    <p className="text-[8px] mt-2 italic">Firmato digitalmente</p>
+                  )
+                )}
+              </div>
             </div>
           </div>
         </div>
