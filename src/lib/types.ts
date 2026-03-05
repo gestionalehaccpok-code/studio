@@ -11,8 +11,17 @@ export interface User {
 export interface Client {
   id: string;
   name: string;
+  legalRepresentative: string;
   vatNumber: string;
   address: string;
+  city: string;
+  province: string;
+  isLegalSameAsOperating: boolean;
+  legalAddress?: string;
+  legalCity?: string;
+  legalProvince?: string;
+  pec: string;
+  sdi: string;
   email: string;
   phone: string;
   contractIds: string[];
