@@ -64,7 +64,6 @@ export default function InspectionsPage() {
   // Wizard state
   const [step, setStep] = useState(1);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
-  const [selectedContractId, setSelectedContractId] = useState("");
   const [clientSearch, setClientSearch] = useState("");
   const [reportNotes, setReportNotes] = useState("");
   const [aiResult, setAiResult] = useState("");
@@ -104,15 +103,6 @@ export default function InspectionsPage() {
     );
   }, [allClients, clientSearch]);
 
-  const activeContractsForClient = useMemo(() => {
-    if (!selectedClientId) return [];
-    return allContracts.filter(c => c.clientId === selectedClientId && c.status === 'active');
-  }, [allContracts, selectedClientId]);
-
-  const selectedContract = useMemo(() => {
-    return allContracts.find(c => c.id === selectedContractId);
-  }, [allContracts, selectedContractId]);
-
   const filteredReports = useMemo(() => {
     return reports.filter(r => {
       const contract = allContracts.find(c => c.id === r.contractId);
@@ -143,7 +133,11 @@ export default function InspectionsPage() {
   };
 
   const handleSaveReport = () => {
-    if (!selectedContractId || !aiResult) return;
+    if (!selectedClientId || !aiResult) return;
+
+    // Se non c'è una selezione esplicita, cerchiamo il primo contratto attivo per il cliente
+    const contract = allContracts.find(c => c.clientId === selectedClientId && c.status === 'active');
+    const contractId = contract ? contract.id : `PRT-GEN-${Date.now()}`;
 
     let signatureData = undefined;
     if (signatureMethod === 'grafica' && canvasRef.current) {
@@ -164,7 +158,7 @@ export default function InspectionsPage() {
 
     const newReport: InspectionReport = {
       id: `VRB-${format(new Date(), 'yyyy')}-${(reports.length + 1).toString().padStart(3, '0')}`,
-      contractId: selectedContractId,
+      contractId: contractId,
       date: format(new Date(), 'dd/MM/yyyy'),
       inspectorId: "1", // Marco Rossi (superadmin)
       content: aiResult,
@@ -181,7 +175,6 @@ export default function InspectionsPage() {
   const resetForm = () => {
     setStep(1);
     setSelectedClientId(null);
-    setSelectedContractId("");
     setReportNotes("");
     setAiResult("");
     setSignatureMethod("grafica");
@@ -263,7 +256,7 @@ export default function InspectionsPage() {
             <DialogContent className="sm:max-w-[850px] max-h-[90vh] flex flex-col p-0 overflow-hidden">
               <DialogHeader className="p-6 border-b">
                 <DialogTitle className="flex items-center gap-2">
-                  <ClipboardCheck className="h-5 w-5 text-primary" /> Redazione Nuovo Verbale Tecnico - Step {step} di 4
+                  <ClipboardCheck className="h-5 w-5 text-primary" /> Redazione Nuovo Verbale Tecnico - Step {step} di 3
                 </DialogTitle>
               </DialogHeader>
               
@@ -299,40 +292,6 @@ export default function InspectionsPage() {
                 )}
 
                 {step === 2 && (
-                  <div className="space-y-6">
-                    <div className="space-y-2">
-                      <Label className="text-base font-bold uppercase tracking-wider">Seleziona Contratto / Servizio Ispettivo</Label>
-                      <Select value={selectedContractId} onValueChange={setSelectedContractId}>
-                        <SelectTrigger className="bg-white">
-                          <SelectValue placeholder="Scegli la commessa..." />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {activeContractsForClient.map(c => (
-                            <SelectItem key={c.id} value={c.id}>
-                              {c.id} - {c.title}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-
-                    {selectedContract && (
-                      <div className="space-y-3">
-                        <Label className="text-xs font-bold text-muted-foreground uppercase">Servizi di Ispezione nel Contratto</Label>
-                        <div className="grid grid-cols-1 gap-2">
-                          {selectedContract.items?.filter(i => i.name.toLowerCase().includes('ispettiv') || i.name.toLowerCase().includes('analis')).map((item, idx) => (
-                            <div key={idx} className="p-3 bg-white border rounded-lg flex items-center justify-between">
-                              <span className="text-sm font-medium">{item.name}</span>
-                              <Badge variant="outline">{item.status || 'Attivo'}</Badge>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {step === 3 && (
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
                       <Label className="text-base font-bold uppercase tracking-wider">Dettagli Osservazioni Ispettive</Label>
@@ -348,7 +307,7 @@ export default function InspectionsPage() {
                       </Button>
                     </div>
                     <Textarea 
-                      placeholder="Descrivi quanto rilevato..."
+                      placeholder="Descrivi quanto rilevato durante l'ispezione..."
                       className="min-h-[150px] bg-white"
                       value={reportNotes}
                       onChange={(e) => setReportNotes(e.target.value)}
@@ -364,7 +323,7 @@ export default function InspectionsPage() {
                   </div>
                 )}
 
-                {step === 4 && (
+                {step === 3 && (
                   <div className="space-y-6">
                     <h3 className="font-bold text-xl flex items-center gap-2 text-primary">
                       <PenTool className="h-6 w-6" /> Sottoscrizione Verbale
@@ -445,15 +404,14 @@ export default function InspectionsPage() {
                   </div>
                   <Button 
                     className="px-10" 
-                    onClick={step < 4 ? () => setStep(step + 1) : handleSaveReport}
+                    onClick={step < 3 ? () => setStep(step + 1) : handleSaveReport}
                     disabled={
                       (step === 1 && !selectedClientId) ||
-                      (step === 2 && !selectedContractId) ||
-                      (step === 3 && !aiResult) ||
-                      (step === 4 && (signatureMethod === 'grafica' ? !hasSignature : !isVerified))
+                      (step === 2 && !aiResult) ||
+                      (step === 3 && (signatureMethod === 'grafica' ? !hasSignature : !isVerified))
                     }
                   >
-                    {step < 4 ? (
+                    {step < 3 ? (
                       <>Avanti <ChevronRight className="h-4 w-4 ml-2" /></>
                     ) : "Salva Verbale"}
                   </Button>
@@ -517,8 +475,8 @@ export default function InspectionsPage() {
                 })}
                 {filteredReports.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={5} className="h-48 text-center text-muted-foreground italic">
-                      <div className="flex flex-col items-center gap-2">
+                    <TableCell colSpan={5} className="h-48 text-center">
+                      <div className="flex flex-col items-center gap-2 text-muted-foreground italic">
                         <History className="h-8 w-8 opacity-20" />
                         <p>Nessun verbale trovato nel sistema.</p>
                       </div>
