@@ -39,7 +39,8 @@ import {
   Share2,
   Paperclip,
   ClipboardCheck,
-  Clock
+  Clock,
+  Map
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { MOCK_CONTRACTS, MOCK_CLIENTS, MOCK_SERVICES, MOCK_INSPECTION_SETTINGS } from "@/lib/mock-data";
@@ -66,9 +67,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-type Tampone = { id: string; time: string; description: string };
-type PrelievoAcqua = { id: string; time: string; temperature: string; description: string };
-type PrelievoAlimenti = { id: string; time: string; description: string };
+type Tampone = { id: string; time: string; description: string; pointDescription: string };
+type PrelievoAcqua = { id: string; time: string; temperature: string; description: string; pointDescription: string };
+type PrelievoAlimenti = { id: string; time: string; description: string; pointDescription: string };
 
 type Corsista = { 
   id: string; 
@@ -82,7 +83,7 @@ type Corsista = {
   telefono: string;
 };
 
-export default function ContractsPage() {
+export default function LavorazioniPage() {
   const [isSuggesting, setIsSuggesting] = useState(false);
   const [aiContext, setAiContext] = useState("");
   const [suggestedClauses, setSuggestedClauses] = useState<string[]>([]);
@@ -364,17 +365,17 @@ export default function ContractsPage() {
     return "";
   };
 
-  const addTampone = () => setTamponi([...tamponi, { id: Date.now().toString(), time: "", description: "" }]);
+  const addTampone = () => setTamponi([...tamponi, { id: Date.now().toString(), time: "", description: "", pointDescription: "" }]);
   const removeTampone = (id: string) => setTamponi(tamponi.filter(t => t.id !== id));
   const updateTampone = (id: string, field: keyof Tampone, value: string) => 
     setTamponi(tamponi.map(t => t.id === id ? { ...t, [field]: value } : t));
 
-  const addPrelievoAcqua = () => setPrelieviAcqua([...prelieviAcqua, { id: Date.now().toString(), time: "", temperature: "", description: "" }]);
+  const addPrelievoAcqua = () => setPrelieviAcqua([...prelieviAcqua, { id: Date.now().toString(), time: "", temperature: "", description: "", pointDescription: "" }]);
   const removePrelievoAcqua = (id: string) => setPrelieviAcqua(prelieviAcqua.filter(p => p.id !== id));
   const updatePrelievoAcqua = (id: string, field: keyof PrelievoAcqua, value: string) => 
     setPrelieviAcqua(prelieviAcqua.map(p => p.id === id ? { ...p, [field]: value } : p));
 
-  const addPrelievoAlimenti = () => setPrelieviAlimenti([...prelieviAlimenti, { id: Date.now().toString(), time: "", description: "" }]);
+  const addPrelievoAlimenti = () => setPrelieviAlimenti([...prelieviAlimenti, { id: Date.now().toString(), time: "", description: "", pointDescription: "" }]);
   const removePrelievoAlimenti = (id: string) => setPrelieviAlimenti(prelieviAlimenti.filter(p => p.id !== id));
   const updatePrelievoAlimenti = (id: string, field: keyof PrelievoAlimenti, value: string) => 
     setPrelieviAlimenti(prelieviAlimenti.map(p => p.id === id ? { ...p, [field]: value } : p));
@@ -704,30 +705,43 @@ export default function ContractsPage() {
                             <Plus className="h-3.5 w-3.5" /> Aggiungi
                           </Button>
                         </div>
-                        <div className="space-y-3">
+                        <div className="space-y-4">
                           {tamponi.map((t) => (
-                            <div key={t.id} className="grid grid-cols-12 gap-3 p-3 border rounded-lg bg-muted/10 relative items-end">
-                              <div className="col-span-3">
-                                <Label className="text-[10px] uppercase mb-1 block">Orario</Label>
-                                <Input type="time" value={t.time} onChange={(e) => updateTampone(t.id, 'time', e.target.value)} className="h-8 text-xs" />
+                            <div key={t.id} className="p-4 border rounded-lg bg-muted/10 relative space-y-4">
+                              <div className="grid grid-cols-12 gap-3 items-end">
+                                <div className="col-span-3">
+                                  <Label className="text-[10px] uppercase mb-1 block">Orario</Label>
+                                  <Input type="time" value={t.time} onChange={(e) => updateTampone(t.id, 'time', e.target.value)} className="h-8 text-xs" />
+                                </div>
+                                <div className="col-span-8">
+                                  <Label className="text-[10px] uppercase mb-1 block">Servizio / Analisi</Label>
+                                  <Select value={t.description} onValueChange={(val) => updateTampone(t.id, 'description', val)}>
+                                    <SelectTrigger className="h-8 text-xs">
+                                      <SelectValue placeholder="Seleziona analisi..." />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {MOCK_INSPECTION_SETTINGS.tamponi.map(opt => (
+                                        <SelectItem key={opt.id} value={opt.name}>{opt.name}</SelectItem>
+                                      ))}
+                                    </SelectContent>
+                                  </Select>
+                                </div>
+                                <div className="col-span-1">
+                                  <Button variant="ghost" size="icon" onClick={() => removeTampone(t.id)} className="h-8 w-8 text-destructive">
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </div>
                               </div>
-                              <div className="col-span-8">
-                                <Label className="text-[10px] uppercase mb-1 block">Servizio / Analisi</Label>
-                                <Select value={t.description} onValueChange={(val) => updateTampone(t.id, 'description', val)}>
-                                  <SelectTrigger className="h-8 text-xs">
-                                    <SelectValue placeholder="Seleziona analisi..." />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    {MOCK_INSPECTION_SETTINGS.tamponi.map(opt => (
-                                      <SelectItem key={opt.id} value={opt.name}>{opt.name}</SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
-                              </div>
-                              <div className="col-span-1">
-                                <Button variant="ghost" size="icon" onClick={() => removeTampone(t.id)} className="h-8 w-8 text-destructive">
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
+                              <div className="grid grid-cols-1 gap-1.5">
+                                <Label className="text-[10px] uppercase flex items-center gap-1">
+                                  <Map className="h-3 w-3" /> Descrizione Punto di Prelievo
+                                </Label>
+                                <Input 
+                                  placeholder="es. Banco carni, Tagliere verdure, Impastatrice..." 
+                                  value={t.pointDescription}
+                                  onChange={(e) => updateTampone(t.id, 'pointDescription', e.target.value)}
+                                  className="h-8 text-xs"
+                                />
                               </div>
                             </div>
                           ))}
@@ -745,34 +759,47 @@ export default function ContractsPage() {
                             <Plus className="h-3.5 w-3.5" /> Aggiungi
                           </Button>
                         </div>
-                        <div className="space-y-3">
+                        <div className="space-y-4">
                           {prelieviAcqua.map((p) => (
-                            <div key={p.id} className="grid grid-cols-12 gap-3 p-3 border rounded-lg bg-muted/10 relative items-end">
-                              <div className="col-span-2">
-                                <Label className="text-[10px] uppercase mb-1 block">Orario</Label>
-                                <Input type="time" value={p.time} onChange={(e) => updatePrelievoAcqua(p.id, 'time', e.target.value)} className="h-8 text-xs" />
+                            <div key={p.id} className="p-4 border rounded-lg bg-muted/10 relative space-y-4">
+                              <div className="grid grid-cols-12 gap-3 items-end">
+                                <div className="col-span-2">
+                                  <Label className="text-[10px] uppercase mb-1 block">Orario</Label>
+                                  <Input type="time" value={p.time} onChange={(e) => updatePrelievoAcqua(p.id, 'time', e.target.value)} className="h-8 text-xs" />
+                                </div>
+                                <div className="col-span-2">
+                                  <Label className="text-[10px] uppercase mb-1 block">Temp. (°C)</Label>
+                                  <Input type="number" step="0.1" value={p.temperature} onChange={(e) => updatePrelievoAcqua(p.id, 'temperature', e.target.value)} className="h-8 text-xs" />
+                                </div>
+                                <div className="col-span-7">
+                                  <Label className="text-[10px] uppercase mb-1 block">Servizio / Analisi</Label>
+                                  <Select value={p.description} onValueChange={(val) => updatePrelievoAcqua(p.id, 'description', val)}>
+                                    <SelectTrigger className="h-8 text-xs">
+                                      <SelectValue placeholder="Seleziona analisi..." />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {MOCK_INSPECTION_SETTINGS.acqua.map(opt => (
+                                        <SelectItem key={opt.id} value={opt.name}>{opt.name}</SelectItem>
+                                      ))}
+                                    </SelectContent>
+                                  </Select>
+                                </div>
+                                <div className="col-span-1">
+                                  <Button variant="ghost" size="icon" onClick={() => removePrelievoAcqua(p.id)} className="h-8 w-8 text-destructive">
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </div>
                               </div>
-                              <div className="col-span-2">
-                                <Label className="text-[10px] uppercase mb-1 block">Temp. (°C)</Label>
-                                <Input type="number" step="0.1" value={p.temperature} onChange={(e) => updatePrelievoAcqua(p.id, 'temperature', e.target.value)} className="h-8 text-xs" />
-                              </div>
-                              <div className="col-span-7">
-                                <Label className="text-[10px] uppercase mb-1 block">Servizio / Analisi</Label>
-                                <Select value={p.description} onValueChange={(val) => updatePrelievoAcqua(p.id, 'description', val)}>
-                                  <SelectTrigger className="h-8 text-xs">
-                                    <SelectValue placeholder="Seleziona analisi..." />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    {MOCK_INSPECTION_SETTINGS.acqua.map(opt => (
-                                      <SelectItem key={opt.id} value={opt.name}>{opt.name}</SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
-                              </div>
-                              <div className="col-span-1">
-                                <Button variant="ghost" size="icon" onClick={() => removePrelievoAcqua(p.id)} className="h-8 w-8 text-destructive">
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
+                              <div className="grid grid-cols-1 gap-1.5">
+                                <Label className="text-[10px] uppercase flex items-center gap-1">
+                                  <Map className="h-3 w-3" /> Descrizione Punto di Prelievo
+                                </Label>
+                                <Input 
+                                  placeholder="es. Rubinetto cucina, Pozzetto esterno..." 
+                                  value={p.pointDescription}
+                                  onChange={(e) => updatePrelievoAcqua(p.id, 'pointDescription', e.target.value)}
+                                  className="h-8 text-xs"
+                                />
                               </div>
                             </div>
                           ))}
@@ -790,30 +817,43 @@ export default function ContractsPage() {
                             <Plus className="h-3.5 w-3.5" /> Aggiungi
                           </Button>
                         </div>
-                        <div className="space-y-3">
+                        <div className="space-y-4">
                           {prelieviAlimenti.map((p) => (
-                            <div key={p.id} className="grid grid-cols-12 gap-3 p-3 border rounded-lg bg-muted/10 relative items-end">
-                              <div className="col-span-3">
-                                <Label className="text-[10px] uppercase mb-1 block">Orario</Label>
-                                <Input type="time" value={p.time} onChange={(e) => updatePrelievoAlimenti(p.id, 'time', e.target.value)} className="h-8 text-xs" />
+                            <div key={p.id} className="p-4 border rounded-lg bg-muted/10 relative space-y-4">
+                              <div className="grid grid-cols-12 gap-3 items-end">
+                                <div className="col-span-3">
+                                  <Label className="text-[10px] uppercase mb-1 block">Orario</Label>
+                                  <Input type="time" value={p.time} onChange={(e) => updatePrelievoAlimenti(p.id, 'time', e.target.value)} className="h-8 text-xs" />
+                                </div>
+                                <div className="col-span-8">
+                                  <Label className="text-[10px] uppercase mb-1 block">Servizio / Analisi</Label>
+                                  <Select value={p.description} onValueChange={(val) => updatePrelievoAlimenti(p.id, 'description', val)}>
+                                    <SelectTrigger className="h-8 text-xs">
+                                      <SelectValue placeholder="Seleziona analisi..." />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {MOCK_INSPECTION_SETTINGS.alimenti.map(opt => (
+                                        <SelectItem key={opt.id} value={opt.name}>{opt.name}</SelectItem>
+                                      ))}
+                                    </SelectContent>
+                                  </Select>
+                                </div>
+                                <div className="col-span-1">
+                                  <Button variant="ghost" size="icon" onClick={() => removePrelievoAlimenti(p.id)} className="h-8 w-8 text-destructive">
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </div>
                               </div>
-                              <div className="col-span-8">
-                                <Label className="text-[10px] uppercase mb-1 block">Servizio / Analisi</Label>
-                                <Select value={p.description} onValueChange={(val) => updatePrelievoAlimenti(p.id, 'description', val)}>
-                                  <SelectTrigger className="h-8 text-xs">
-                                    <SelectValue placeholder="Seleziona analisi..." />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    {MOCK_INSPECTION_SETTINGS.alimenti.map(opt => (
-                                      <SelectItem key={opt.id} value={opt.name}>{opt.name}</SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
-                              </div>
-                              <div className="col-span-1">
-                                <Button variant="ghost" size="icon" onClick={() => removePrelievoAlimenti(p.id)} className="h-8 w-8 text-destructive">
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
+                              <div className="grid grid-cols-1 gap-1.5">
+                                <Label className="text-[10px] uppercase flex items-center gap-1">
+                                  <Map className="h-3 w-3" /> Descrizione Punto di Prelievo
+                                </Label>
+                                <Input 
+                                  placeholder="es. Pasta fresca all'uovo, Sugo pronto..." 
+                                  value={p.pointDescription}
+                                  onChange={(e) => updatePrelievoAlimenti(p.id, 'pointDescription', e.target.value)}
+                                  className="h-8 text-xs"
+                                />
                               </div>
                             </div>
                           ))}
