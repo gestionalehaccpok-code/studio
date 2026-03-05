@@ -147,6 +147,20 @@ export default function ContrattiPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const proofInputRef = useRef<HTMLInputElement>(null);
 
+  // Form economic states
+  const [discount, setDiscount] = useState(0);
+  const [paymentMethod, setPaymentMethod] = useState("bonifico");
+  const [initialPayment, setInitialPayment] = useState(0);
+  const [paymentProofName, setPaymentProofName] = useState<string | null>(null);
+  const [isInstallmentPlan, setIsInstallmentPlan] = useState(false);
+  const [installments, setInstallments] = useState<Installment[]>([]);
+
+  // Payment registration states
+  const [isRegisterPaymentOpen, setIsRegisterPaymentOpen] = useState(false);
+  const [newPaymentAmount, setNewPaymentAmount] = useState(0);
+  const [newPaymentMethod, setNewPaymentMethod] = useState("bonifico");
+  const [newPaymentNote, setNewPaymentNote] = useState("");
+
   const [signatureMethod, setSignatureMethod] = useState("grafica");
   const [hasSignature, setHasSignature] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -1461,7 +1475,7 @@ export default function ContrattiPage() {
                             <div className="space-y-2">
                               <Label>Metodo</Label>
                               <Select value={newPaymentMethod} onValueChange={setNewPaymentMethod}>
-                                <SelectTrigger><SelectValue /></SelectTrigger>
+                                <SelectTrigger><SelectValue /></SelectValue>
                                 <SelectContent>
                                   <SelectItem value="bonifico">Bonifico</SelectItem>
                                   <SelectItem value="contanti">Contanti</SelectItem>
