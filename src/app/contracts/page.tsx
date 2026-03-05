@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -66,6 +67,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Contract } from "@/lib/types";
 
 type Tampone = { id: string; time: string; description: string; pointDescription: string };
 type PrelievoAcqua = { id: string; time: string; temperature: string; description: string; pointDescription: string };
@@ -84,6 +86,7 @@ type Corsista = {
 };
 
 export default function LavorazioniPage() {
+  const [allJobs, setAllJobs] = useState<Contract[]>(MOCK_CONTRACTS);
   const [isSuggesting, setIsSuggesting] = useState(false);
   const [aiContext, setAiContext] = useState("");
   const [suggestedClauses, setSuggestedClauses] = useState<string[]>([]);
@@ -196,8 +199,8 @@ export default function LavorazioniPage() {
 
   const selectedJob = useMemo(() => {
     if (!selectedJobId) return null;
-    return MOCK_CONTRACTS.find(c => c.id === selectedJobId);
-  }, [selectedJobId]);
+    return allJobs.find(c => c.id === selectedJobId);
+  }, [selectedJobId, allJobs]);
 
   const selectedJobClient = useMemo(() => {
     if (!selectedJob) return null;
@@ -229,9 +232,26 @@ export default function LavorazioniPage() {
   };
 
   const handleCreateJob = () => {
+    const clientName = isAddingNewClient ? newClientName : MOCK_CLIENTS.find(c => c.id === selectedClientId)?.name;
+    
+    const newJob: Contract = {
+      id: `PRT-${format(new Date(), 'yyyy')}-${(allJobs.length + 1).toString().padStart(3, '0')}`,
+      clientId: selectedClientId || 'new-client',
+      title: `Lavorazione per ${clientName}`,
+      status: 'active',
+      type: selectedJobTypes.join(' + '),
+      startDate: format(new Date(), 'yyyy-MM-dd'),
+      endDate: format(addMonths(new Date(), 12), 'yyyy-MM-dd'),
+      value: totalValue,
+      clauses: [],
+      paymentStatus: paymentStatus as any,
+    };
+
+    setAllJobs([newJob, ...allJobs]);
+
     toast({ 
       title: "Lavorazione Creata", 
-      description: `La pratica per ${isAddingNewClient ? newClientName : MOCK_CLIENTS.find(c => c.id === selectedClientId)?.name} è stata avviata correttamente.` 
+      description: `La pratica per ${clientName} è stata avviata correttamente.` 
     });
     setIsNewJobOpen(false);
     resetJobModal();
@@ -1594,14 +1614,14 @@ export default function LavorazioniPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {MOCK_CONTRACTS.map((contract) => {
+                {allJobs.map((contract) => {
                   const client = MOCK_CLIENTS.find(c => c.id === contract.clientId);
                   return (
                     <TableRow key={contract.id}>
                       <TableCell className="font-mono text-xs font-bold">{contract.id}</TableCell>
                       <TableCell>
                         <div className="flex flex-col">
-                          <span className="font-semibold">{client?.name}</span>
+                          <span className="font-semibold">{client?.name || 'Cliente Nuovo'}</span>
                           <span className="text-[10px] text-muted-foreground uppercase">{contract.type}</span>
                         </div>
                       </TableCell>
