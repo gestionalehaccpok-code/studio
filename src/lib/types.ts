@@ -49,6 +49,14 @@ export interface PaymentEntry {
   note?: string;
 }
 
+export interface ContractLineItem {
+  serviceId: string;
+  name: string;
+  qty: number;
+  price: number;
+  taxRate: number;
+}
+
 export interface Contract {
   id: string;
   clientId: string;
@@ -65,6 +73,7 @@ export interface Contract {
   paymentMethod?: string;
   installments?: Installment[];
   payments?: PaymentEntry[]; // Storico incassi registrati
+  items?: ContractLineItem[]; // Dettaglio servizi inclusi
   clauses: string[];
   paymentStatus?: PaymentStatus;
   inspectionData?: InspectionData;

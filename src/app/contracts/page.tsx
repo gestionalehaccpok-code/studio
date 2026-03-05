@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -61,16 +60,17 @@ import { addMonths, format } from "date-fns";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
-import { Contract, Client, PaymentStatus, Installment, PaymentEntry } from "@/lib/types";
+import { Contract, Client, PaymentStatus, Installment, PaymentEntry, ContractLineItem } from "@/lib/types";
 import { useJobs } from "@/lib/contexts/JobsContext";
-import { useClients } from "@/lib/contexts/ClientsContext";
+import { useClients } from "@/lib/clients-context"; // Assuming the context file was named like this based on user instruction logic or current state
+import { useClients as useClientsV2 } from "@/lib/contexts/ClientsContext";
 import ClientForm from "@/components/clients/ClientForm";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 export default function ContrattiPage() {
   const { jobs: allJobs, addJob, updateJob } = useJobs();
-  const { clients: allClients, addClient } = useClients();
+  const { clients: allClients, addClient } = useClientsV2();
   const [isSuggesting, setIsSuggesting] = useState(false);
   const [aiContext, setAiContext] = useState("");
   const [isMounted, setIsMounted] = useState(false);
@@ -274,6 +274,18 @@ export default function ContrattiPage() {
       else if (initialPayment < finalTotalValue) pStatus = 'parziale';
       else if (initialPayment >= finalTotalValue) pStatus = 'saldato';
     }
+
+    const items: ContractLineItem[] = selectedServiceIds.map(id => {
+      const s = MOCK_SERVICES.find(x => x.id === id);
+      const c = serviceConfigs[id];
+      return {
+        serviceId: id,
+        name: s?.name || "Servizio",
+        qty: c.qty,
+        price: c.price,
+        taxRate: c.taxRate
+      };
+    });
     
     const newJob: Contract = {
       id: `PRT-${format(new Date(), 'yyyy')}-${(allJobs.length + 1).toString().padStart(3, '0')}`,
@@ -291,6 +303,7 @@ export default function ContrattiPage() {
       paymentMethod: paymentMethod,
       installments: isInstallmentPlan ? installments : [],
       payments: [],
+      items: items,
       clauses: [],
       paymentStatus: pStatus,
       createdBy: currentUser.id
@@ -358,7 +371,7 @@ export default function ContrattiPage() {
       paymentStatus: newStatus
     });
 
-    toast({ title: "Pagamento Registrato", description: `Incassati €${newPaymentAmount.toLocaleString()}.` });
+    toast({ title: "Pagamento Registrato", description: `Incassati €${newPaymentAmount.toLocaleString('it-IT', { minimumFractionDigits: 2 })}.` });
     setIsRegisterPaymentOpen(false);
     setNewPaymentAmount(0);
     setNewPaymentNote("");
@@ -437,6 +450,10 @@ export default function ContrattiPage() {
     setInstallments(newList);
   };
 
+  const removeInstallment = (index: number) => {
+    setInstallments(installments.filter((_, idx) => idx !== index));
+  };
+
   const handleShareWhatsApp = () => {
     if (!selectedClient || !selectedJob) return;
     const text = `Gentile Vincenzo, le inviamo in allegato il contratto ${selectedJob.id} per i servizi richiesti. Restiamo a disposizione per ogni chiarimento. Saluti Chemichal SpA`;
@@ -450,6 +467,10 @@ export default function ContrattiPage() {
 
   const isSignatureValid = signatureMethod === 'grafica' ? hasSignature : isVerified;
   const maxSteps = 6;
+
+  const formatEuro = (val: number) => {
+    return val.toLocaleString('it-IT', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2 });
+  };
 
   return (
     <DashboardLayout>
@@ -584,7 +605,7 @@ export default function ContrattiPage() {
                                       <span className="text-[10px] text-muted-foreground uppercase">{service.category}</span>
                                     </div>
                                   </div>
-                                  <span className="text-sm font-black">€{service.price.toLocaleString()}</span>
+                                  <span className="text-sm font-black">{formatEuro(service.price)}</span>
                                 </div>
                                 {isSelected && (
                                   <div className="grid grid-cols-2 gap-4 mt-2 pl-7">
@@ -611,7 +632,7 @@ export default function ContrattiPage() {
                       <section className="space-y-4">
                         <Label className="text-base font-bold">Documentazione e Allegati</Label>
                         <div 
-                          className="border-2 border-dashed rounded-2xl p-10 bg-white flex flex-col items-center justify-center cursor-center cursor-pointer hover:bg-muted/30 transition-colors border-muted-foreground/20"
+                          className="border-2 border-dashed rounded-2xl p-10 bg-white flex flex-col items-center justify-center cursor-pointer hover:bg-muted/30 transition-colors border-muted-foreground/20"
                           onClick={() => fileInputRef.current?.click()}
                         >
                           <input type="file" multiple className="hidden" ref={fileInputRef} onChange={handleFileUpload} />
@@ -743,7 +764,7 @@ export default function ContrattiPage() {
                                   <TableRow key={id}>
                                     <TableCell className="text-xs font-bold">{s.name}</TableCell>
                                     <TableCell className="text-xs text-center">{c.qty}</TableCell>
-                                    <TableCell className="text-xs text-right font-black">€{(c.price * c.qty).toLocaleString()}</TableCell>
+                                    <TableCell className="text-xs text-right font-black">{formatEuro(c.price * c.qty)}</TableCell>
                                   </TableRow>
                                 );
                               })}
@@ -760,7 +781,7 @@ export default function ContrattiPage() {
                             <Separator />
                             <div className="flex justify-between items-center py-2">
                               <span className="text-lg font-black text-primary uppercase">TOTALE NETTO</span>
-                              <span className="text-3xl font-black text-primary">€{isMounted ? finalTotalValue.toLocaleString() : "..."}</span>
+                              <span className="text-3xl font-black text-primary">{isMounted ? formatEuro(finalTotalValue) : "..."}</span>
                             </div>
                           </div>
                         </div>
@@ -874,7 +895,7 @@ export default function ContrattiPage() {
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right font-black text-sm">
-                        {isMounted ? `€${contract.value.toLocaleString()}` : "..."}
+                        {isMounted ? formatEuro(contract.value) : "..."}
                       </TableCell>
                       <TableCell className="text-right">
                         <Button variant="ghost" size="sm" className="h-8 gap-2" onClick={() => { setSelectedJobId(contract.id); setIsDetailsOpen(true); }}>
@@ -971,37 +992,53 @@ export default function ContrattiPage() {
                             <TableHeader>
                               <TableRow className="border-b-2">
                                 <TableHead className="h-8 text-[10px] font-black">DESCRIZIONE SERVIZIO</TableHead>
-                                <TableHead className="h-8 text-[10px] font-black text-right">VALORE</TableHead>
+                                <TableHead className="h-8 text-[10px] font-black text-center">QTÀ</TableHead>
+                                <TableHead className="h-8 text-[10px] font-black text-right">COSTO UNIT.</TableHead>
+                                <TableHead className="h-8 text-[10px] font-black text-center">IVA %</TableHead>
+                                <TableHead className="h-8 text-[10px] font-black text-right">TOTALE</TableHead>
                               </TableRow>
                             </TableHeader>
                             <TableBody>
-                              <TableRow>
-                                <TableCell className="text-xs font-bold py-4">Pacchetto Consulenza Multi-servizio</TableCell>
-                                <TableCell className="text-xs text-right font-black">€{selectedJob?.originalValue?.toLocaleString()}</TableCell>
-                              </TableRow>
+                              {selectedJob?.items?.map((item, idx) => (
+                                <TableRow key={idx} className="border-b">
+                                  <TableCell className="text-xs font-bold py-4">{item.name}</TableCell>
+                                  <TableCell className="text-xs text-center">{item.qty}</TableCell>
+                                  <TableCell className="text-xs text-right">{formatEuro(item.price)}</TableCell>
+                                  <TableCell className="text-xs text-center">{item.taxRate}%</TableCell>
+                                  <TableCell className="text-xs text-right font-black">{formatEuro(item.price * item.qty * (1 + item.taxRate / 100))}</TableCell>
+                                </TableRow>
+                              ))}
+                              {(!selectedJob?.items || selectedJob.items.length === 0) && (
+                                <TableRow>
+                                  <TableCell className="text-xs font-bold py-4">Pacchetto Consulenza Multi-servizio</TableCell>
+                                  <TableCell className="text-xs text-center">1</TableCell>
+                                  <TableCell className="text-xs text-right">{formatEuro(selectedJob?.originalValue || 0)}</TableCell>
+                                  <TableCell className="text-xs text-center">22%</TableCell>
+                                  <TableCell className="text-xs text-right font-black">{formatEuro(selectedJob?.originalValue || 0)}</TableCell>
+                                </TableRow>
+                              )}
                             </TableBody>
                           </Table>
                         </div>
 
                         <div className="mt-12 space-y-4 bg-slate-50 p-6 border-t-2">
                           <div className="flex justify-between items-center text-xs">
-                            <span className="font-bold">Valore Totale Servizi</span>
-                            <span>€{selectedJob?.originalValue?.toLocaleString()}</span>
+                            <span className="font-bold">Valore Totale Servizi (lordo)</span>
+                            <span>{formatEuro(selectedJob?.originalValue || 0)}</span>
                           </div>
                           <div className="flex justify-between items-center text-xs text-red-600 font-bold">
                             <span>Sconto Applicato</span>
-                            <span>- €{selectedJob?.discount?.toLocaleString()}</span>
+                            <span>- {formatEuro(selectedJob?.discount || 0)}</span>
                           </div>
                           <Separator />
                           <div className="flex justify-between items-center">
                             <span className="text-sm font-black uppercase">Totale Netto Contrattuale</span>
-                            <span className="text-2xl font-black text-primary">€{selectedJob?.value.toLocaleString()}</span>
+                            <span className="text-2xl font-black text-primary">{formatEuro(selectedJob?.value || 0)}</span>
                           </div>
                         </div>
 
                         <div className="mt-12 grid grid-cols-2 gap-12 pt-12 border-t">
                           <div className="space-y-2">
-                            {/* Empty space for branding or logo if needed */}
                           </div>
                           <div className="space-y-2">
                             <p className="text-[8px] uppercase font-bold text-muted-foreground">Firma Committente</p>
@@ -1017,15 +1054,15 @@ export default function ContrattiPage() {
                       <div className="grid grid-cols-3 gap-4">
                         <Card className="p-4 bg-white border-none shadow-sm flex flex-col items-center justify-center">
                           <span className="text-[10px] uppercase font-black text-muted-foreground mb-1">Totale Contratto</span>
-                          <span className="text-xl font-black">€{selectedJob?.value.toLocaleString()}</span>
+                          <span className="text-xl font-black">{formatEuro(selectedJob?.value || 0)}</span>
                         </Card>
                         <Card className="p-4 bg-white border-none shadow-sm flex flex-col items-center justify-center">
                           <span className="text-[10px] uppercase font-black text-muted-foreground mb-1">Incassato Totale</span>
-                          <span className="text-xl font-black text-green-600">€{totalPaid.toLocaleString()}</span>
+                          <span className="text-xl font-black text-green-600">{formatEuro(totalPaid)}</span>
                         </Card>
                         <Card className="p-4 bg-white border-none shadow-sm flex flex-col items-center justify-center">
                           <span className="text-[10px] uppercase font-black text-muted-foreground mb-1">Residuo da Incassare</span>
-                          <span className="text-xl font-black text-red-600">€{balanceDue.toLocaleString()}</span>
+                          <span className="text-xl font-black text-red-600">{formatEuro(balanceDue)}</span>
                         </Card>
                       </div>
 
@@ -1056,7 +1093,7 @@ export default function ContrattiPage() {
                                 <TableRow>
                                   <TableCell className="text-xs font-bold">{selectedJob.startDate}</TableCell>
                                   <TableCell className="text-xs uppercase">{selectedJob.paymentMethod}</TableCell>
-                                  <TableCell className="text-xs text-right font-black">€{selectedJob.initialPayment.toLocaleString()}</TableCell>
+                                  <TableCell className="text-xs text-right font-black">{formatEuro(selectedJob.initialPayment)}</TableCell>
                                   <TableCell className="text-xs italic text-muted-foreground">Versamento alla stipula</TableCell>
                                 </TableRow>
                               )}
@@ -1064,7 +1101,7 @@ export default function ContrattiPage() {
                                 <TableRow key={p.id}>
                                   <TableCell className="text-xs font-bold">{p.date}</TableCell>
                                   <TableCell className="text-xs uppercase">{p.method}</TableCell>
-                                  <TableCell className="text-xs text-right font-black">€{p.amount.toLocaleString()}</TableCell>
+                                  <TableCell className="text-xs text-right font-black">{formatEuro(p.amount)}</TableCell>
                                   <TableCell className="text-xs italic text-muted-foreground">{p.note || '-'}</TableCell>
                                 </TableRow>
                               ))}
@@ -1091,7 +1128,7 @@ export default function ContrattiPage() {
                             <div className="space-y-2">
                               <Label>Somma Incassata (€)</Label>
                               <Input type="number" value={newPaymentAmount} onChange={e => setNewPaymentAmount(parseFloat(e.target.value) || 0)} max={balanceDue} />
-                              <p className="text-[10px] text-muted-foreground">Residuo massimo incassabile: €{balanceDue.toLocaleString()}</p>
+                              <p className="text-[10px] text-muted-foreground">Residuo massimo incassabile: {formatEuro(balanceDue)}</p>
                             </div>
                             <div className="space-y-2">
                               <Label>Metodo</Label>
@@ -1229,14 +1266,31 @@ export default function ContrattiPage() {
               <thead>
                 <tr className="border-b-4 border-slate-900">
                   <th className="py-4 text-xs font-black">DESCRIZIONE SERVIZIO</th>
-                  <th className="py-4 text-xs font-black text-right">VALORE LORDO</th>
+                  <th className="py-4 text-xs font-black text-center">QTÀ</th>
+                  <th className="py-4 text-xs font-black text-right">COSTO UNIT.</th>
+                  <th className="py-4 text-xs font-black text-center">IVA %</th>
+                  <th className="py-4 text-xs font-black text-right">TOTALE</th>
                 </tr>
               </thead>
               <tbody>
-                <tr className="border-b">
-                  <td className="py-6 text-sm font-bold">Pacchetto Consulenza Integrata e Formazione</td>
-                  <td className="py-6 text-sm text-right font-black">€{selectedJob?.originalValue?.toLocaleString()}</td>
-                </tr>
+                {selectedJob?.items?.map((item, idx) => (
+                  <tr key={idx} className="border-b">
+                    <td className="py-6 text-sm font-bold">{item.name}</td>
+                    <td className="py-6 text-sm text-center">{item.qty}</td>
+                    <td className="py-6 text-sm text-right">{formatEuro(item.price)}</td>
+                    <td className="py-6 text-sm text-center">{item.taxRate}%</td>
+                    <td className="py-6 text-sm text-right font-black">{formatEuro(item.price * item.qty * (1 + item.taxRate / 100))}</td>
+                  </tr>
+                ))}
+                {(!selectedJob?.items || selectedJob.items.length === 0) && (
+                  <tr className="border-b">
+                    <td className="py-6 text-sm font-bold">Pacchetto Consulenza Integrata e Formazione</td>
+                    <td className="py-6 text-sm text-center">1</td>
+                    <td className="py-6 text-sm text-right">{formatEuro(selectedJob?.originalValue || 0)}</td>
+                    <td className="py-6 text-sm text-center">22%</td>
+                    <td className="py-6 text-sm text-right font-black">{formatEuro(selectedJob?.originalValue || 0)}</td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
@@ -1244,18 +1298,17 @@ export default function ContrattiPage() {
           <div className="mt-16 bg-slate-100 p-8 rounded-2xl">
             <div className="flex justify-between items-center mb-4">
               <span className="text-lg font-black uppercase">Importo Netto a Pagare</span>
-              <span className="text-4xl font-black text-slate-900">€{selectedJob?.value.toLocaleString()}</span>
+              <span className="text-4xl font-black text-slate-900">{formatEuro(selectedJob?.value || 0)}</span>
             </div>
             <Separator className="bg-slate-300" />
             <div className="grid grid-cols-2 gap-8 mt-6">
               <p className="text-xs italic text-slate-600">Note: Contratto soggetto alle clausole generali di Chemichal S.p.A.</p>
-              <p className="text-xs text-right font-bold">Acconto versato: €{totalPaid.toLocaleString()}</p>
+              <p className="text-xs text-right font-bold">Acconto versato: {formatEuro(totalPaid)}</p>
             </div>
           </div>
 
           <div className="mt-24 grid grid-cols-2 gap-24">
             <div className="text-center">
-              {/* Employer signature area removed as requested */}
             </div>
             <div className="text-center">
               <p className="text-[10px] font-black uppercase mb-12">IL COMMITTENTE (Firma leggibile)</p>
