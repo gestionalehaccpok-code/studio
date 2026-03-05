@@ -6,7 +6,24 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Search, Wand2, Loader2, FileText, ChevronRight, Check, UserPlus, Building2, Calendar } from "lucide-react";
+import { 
+  Plus, 
+  Search, 
+  Wand2, 
+  Loader2, 
+  FileText, 
+  ChevronRight, 
+  Check, 
+  UserPlus, 
+  Building2, 
+  Calendar,
+  Thermometer,
+  Droplets,
+  FlaskConical,
+  Pizza,
+  Trash2,
+  Clock
+} from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { MOCK_CONTRACTS, MOCK_CLIENTS, MOCK_SERVICES } from "@/lib/mock-data";
 import { useState, useEffect, useMemo } from "react";
@@ -26,6 +43,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { addMonths, format } from "date-fns";
 
+type Tampone = { id: string; time: string; description: string };
+type PrelievoAcqua = { id: string; time: string; temperature: string; description: string };
+type PrelievoAlimenti = { id: string; time: string; description: string };
+
 export default function ContractsPage() {
   const [isSuggesting, setIsSuggesting] = useState(false);
   const [aiContext, setAiContext] = useState("");
@@ -42,10 +63,15 @@ export default function ContractsPage() {
   const [newClientName, setNewClientName] = useState("");
   const [selectedJobTypes, setSelectedJobTypes] = useState<string[]>([]);
   
-  // Step 3 State
+  // Step 3 (Contract Services) State
   const [serviceSearch, setServiceSearch] = useState("");
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const [serviceConfigs, setServiceConfigs] = useState<Record<string, { qty: number, price: number }>>({});
+
+  // Step 4 (Inspection Details) State
+  const [tamponi, setTamponi] = useState<Tampone[]>([]);
+  const [prelieviAcqua, setPrelieviAcqua] = useState<PrelievoAcqua[]>([]);
+  const [prelieviAlimenti, setPrelieviAlimenti] = useState<PrelievoAlimenti[]>([]);
 
   useEffect(() => {
     setIsMounted(true);
@@ -99,12 +125,15 @@ export default function ContractsPage() {
     setSelectedServiceIds([]);
     setServiceConfigs({});
     setServiceSearch("");
+    setTamponi([]);
+    setPrelieviAcqua([]);
+    setPrelieviAlimenti([]);
   };
 
   const handleCreateJob = () => {
     toast({ 
       title: "Lavorazione Creata", 
-      description: `La pratica per ${isAddingNewClient ? newClientName : MOCK_CLIENTS.find(c => c.id === selectedClientId)?.name} è stata avviata.` 
+      description: `La pratica per ${isAddingNewClient ? newClientName : MOCK_CLIENTS.find(c => c.id === selectedClientId)?.name} è stata avviata correttamente.` 
     });
     setIsNewJobOpen(false);
     resetJobModal();
@@ -158,7 +187,36 @@ export default function ContractsPage() {
   };
 
   const hasContractType = selectedJobTypes.includes('nuovo') || selectedJobTypes.includes('rinnovo');
-  const maxSteps = hasContractType ? 3 : 2;
+  const hasVisita = selectedJobTypes.includes('visita');
+  const maxSteps = 2 + (hasContractType ? 1 : 0) + (hasVisita ? 1 : 0);
+
+  // Helper to get step content label
+  const getStepLabel = (currentStep: number) => {
+    if (currentStep === 1) return "Selezione Cliente";
+    if (currentStep === 2) return "Tipologia Lavorazione";
+    if (currentStep === 3) {
+      if (hasContractType) return "Configurazione Servizi";
+      if (hasVisita) return "Composizione Verbale";
+    }
+    if (currentStep === 4) return "Composizione Verbale";
+    return "";
+  };
+
+  // Inspection Handlers
+  const addTampone = () => setTamponi([...tamponi, { id: Date.now().toString(), time: "", description: "" }]);
+  const removeTampone = (id: string) => setTamponi(tamponi.filter(t => t.id !== id));
+  const updateTampone = (id: string, field: keyof Tampone, value: string) => 
+    setTamponi(tamponi.map(t => t.id === id ? { ...t, [field]: value } : t));
+
+  const addPrelievoAcqua = () => setPrelieviAcqua([...prelieviAcqua, { id: Date.now().toString(), time: "", temperature: "", description: "" }]);
+  const removePrelievoAcqua = (id: string) => setPrelieviAcqua(prelieviAcqua.filter(p => p.id !== id));
+  const updatePrelievoAcqua = (id: string, field: keyof PrelievoAcqua, value: string) => 
+    setPrelieviAcqua(prelieviAcqua.map(p => p.id === id ? { ...p, [field]: value } : p));
+
+  const addPrelievoAlimenti = () => setPrelieviAlimenti([...prelieviAlimenti, { id: Date.now().toString(), time: "", description: "" }]);
+  const removePrelievoAlimenti = (id: string) => setPrelieviAlimenti(prelieviAlimenti.filter(p => p.id !== id));
+  const updatePrelievoAlimenti = (id: string, field: keyof PrelievoAlimenti, value: string) => 
+    setPrelieviAlimenti(prelieviAlimenti.map(p => p.id === id ? { ...p, [field]: value } : p));
 
   return (
     <DashboardLayout>
@@ -223,9 +281,9 @@ export default function ContractsPage() {
                   <Plus className="h-4 w-4" /> Nuova Lavorazione
                 </Button>
               </DialogTrigger>
-              <DialogContent className="sm:max-w-[600px] max-h-[90vh] flex flex-col">
+              <DialogContent className="sm:max-w-[650px] max-h-[90vh] flex flex-col">
                 <DialogHeader>
-                  <DialogTitle>Nuova Lavorazione - Passo {step} di {maxSteps}</DialogTitle>
+                  <DialogTitle>Nuova Lavorazione - {getStepLabel(step)} ({step}/{maxSteps})</DialogTitle>
                 </DialogHeader>
                 
                 <div className="flex-1 overflow-y-auto px-1">
@@ -331,90 +389,200 @@ export default function ContractsPage() {
                     </div>
                   )}
 
-                  {step === 3 && hasContractType && (
-                    <div className="space-y-4 py-4">
-                      <div className="flex flex-col gap-4">
-                        <Label className="text-base">Configura Servizi a Catalogo</Label>
-                        <div className="relative">
-                          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                          <Input 
-                            placeholder="Cerca servizio..." 
-                            className="pl-9"
-                            value={serviceSearch}
-                            onChange={(e) => setServiceSearch(e.target.value)}
-                          />
-                        </div>
-                      </div>
-                      
-                      <ScrollArea className="h-[350px] border rounded-md p-4">
-                        <div className="space-y-6">
-                          {filteredServices.map(service => {
-                            const isSelected = selectedServiceIds.includes(service.id);
-                            const config = serviceConfigs[service.id];
-                            
-                            return (
-                              <div key={service.id} className={`flex flex-col gap-3 p-3 rounded-lg border transition-colors ${isSelected ? 'bg-primary/5 border-primary/30' : 'hover:bg-accent/50'}`}>
-                                <div className="flex items-start space-x-3">
-                                  <Checkbox 
-                                    id={service.id} 
-                                    checked={isSelected}
-                                    onCheckedChange={() => toggleService(service.id)}
-                                  />
-                                  <div className="flex-1 grid gap-1">
-                                    <label
-                                      htmlFor={service.id}
-                                      className="text-sm font-bold leading-none cursor-pointer"
-                                    >
-                                      {service.name}
-                                    </label>
-                                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                                      <Calendar className="h-3 w-3" />
-                                      Scadenza stimata: <span className="font-medium text-foreground">{getEstimatedExpiry(service.duration)}</span>
+                  {((step === 3 && hasContractType) || (step === 3 && !hasContractType && hasVisita) || (step === 4 && hasVisita)) && (
+                    <>
+                      {/* Step Content: Contract Services */}
+                      {step === 3 && hasContractType && (
+                        <div className="space-y-4 py-4">
+                          <div className="flex flex-col gap-4">
+                            <Label className="text-base">Configura Servizi a Catalogo</Label>
+                            <div className="relative">
+                              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                              <Input 
+                                placeholder="Cerca servizio..." 
+                                className="pl-9"
+                                value={serviceSearch}
+                                onChange={(e) => setServiceSearch(e.target.value)}
+                              />
+                            </div>
+                          </div>
+                          
+                          <ScrollArea className="h-[350px] border rounded-md p-4">
+                            <div className="space-y-6">
+                              {filteredServices.map(service => {
+                                const isSelected = selectedServiceIds.includes(service.id);
+                                const config = serviceConfigs[service.id];
+                                
+                                return (
+                                  <div key={service.id} className={`flex flex-col gap-3 p-3 rounded-lg border transition-colors ${isSelected ? 'bg-primary/5 border-primary/30' : 'hover:bg-accent/50'}`}>
+                                    <div className="flex items-start space-x-3">
+                                      <Checkbox 
+                                        id={service.id} 
+                                        checked={isSelected}
+                                        onCheckedChange={() => toggleService(service.id)}
+                                      />
+                                      <div className="flex-1 grid gap-1">
+                                        <label
+                                          htmlFor={service.id}
+                                          className="text-sm font-bold leading-none cursor-pointer"
+                                        >
+                                          {service.name}
+                                        </label>
+                                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                                          <Calendar className="h-3 w-3" />
+                                          Scadenza stimata: <span className="font-medium text-foreground">{getEstimatedExpiry(service.duration)}</span>
+                                        </div>
+                                      </div>
                                     </div>
+
+                                    {isSelected && (
+                                      <div className="grid grid-cols-2 gap-4 pl-7 animate-in fade-in slide-in-from-top-1">
+                                        <div className="space-y-1.5">
+                                          <Label className="text-[10px] uppercase text-muted-foreground">Quantità</Label>
+                                          <Input 
+                                            type="number" 
+                                            min="1"
+                                            value={config?.qty}
+                                            onChange={(e) => updateServiceConfig(service.id, 'qty', parseInt(e.target.value) || 1)}
+                                            className="h-8 text-xs"
+                                          />
+                                        </div>
+                                        <div className="space-y-1.5">
+                                          <Label className="text-[10px] uppercase text-muted-foreground">Prezzo (€)</Label>
+                                          <Input 
+                                            type="number" 
+                                            value={config?.price}
+                                            onChange={(e) => updateServiceConfig(service.id, 'price', parseFloat(e.target.value) || 0)}
+                                            className="h-8 text-xs"
+                                          />
+                                        </div>
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </ScrollArea>
+                          
+                          <div className="flex justify-between items-center p-4 bg-primary/10 rounded-lg border-2 border-primary/20 shadow-inner">
+                            <div className="flex flex-col">
+                              <span className="text-xs font-semibold text-primary uppercase tracking-tight">Valore Totale</span>
+                              <span className="text-2xl font-black text-primary">
+                                €{isMounted ? totalValue.toLocaleString() : "..."}
+                              </span>
+                            </div>
+                            <Badge className="bg-primary text-primary-foreground font-bold">
+                              {selectedServiceIds.length} Servizi
+                            </Badge>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Step Content: Inspection Details */}
+                      {((step === 3 && !hasContractType && hasVisita) || (step === 4 && hasVisita)) && (
+                        <div className="space-y-6 py-4 animate-in fade-in slide-in-from-right-4">
+                          <div className="space-y-4">
+                            <div className="flex items-center justify-between border-b pb-2">
+                              <div className="flex items-center gap-2">
+                                <FlaskConical className="h-5 w-5 text-purple-500" />
+                                <Label className="text-lg font-bold">Tamponi</Label>
+                              </div>
+                              <Button variant="outline" size="sm" onClick={addTampone} className="gap-2">
+                                <Plus className="h-3.5 w-3.5" /> Aggiungi
+                              </Button>
+                            </div>
+                            <div className="space-y-3">
+                              {tamponi.map((t) => (
+                                <div key={t.id} className="grid grid-cols-12 gap-3 p-3 border rounded-lg bg-muted/10 relative">
+                                  <div className="col-span-3">
+                                    <Label className="text-[10px] uppercase mb-1 block">Orario</Label>
+                                    <Input type="time" value={t.time} onChange={(e) => updateTampone(t.id, 'time', e.target.value)} className="h-8 text-xs" />
+                                  </div>
+                                  <div className="col-span-8">
+                                    <Label className="text-[10px] uppercase mb-1 block">Descrizione Prelievo</Label>
+                                    <Input placeholder="Es: Banco carne, Tagliere..." value={t.description} onChange={(e) => updateTampone(t.id, 'description', e.target.value)} className="h-8 text-xs" />
+                                  </div>
+                                  <div className="col-span-1 flex items-end">
+                                    <Button variant="ghost" size="icon" onClick={() => removeTampone(t.id)} className="h-8 w-8 text-destructive">
+                                      <Trash2 className="h-4 w-4" />
+                                    </Button>
                                   </div>
                                 </div>
+                              ))}
+                              {tamponi.length === 0 && <p className="text-xs text-center text-muted-foreground py-2 italic">Nessun tampone inserito</p>}
+                            </div>
+                          </div>
 
-                                {isSelected && (
-                                  <div className="grid grid-cols-2 gap-4 pl-7 animate-in fade-in slide-in-from-top-1">
-                                    <div className="space-y-1.5">
-                                      <Label className="text-[10px] uppercase text-muted-foreground">Quantità</Label>
-                                      <Input 
-                                        type="number" 
-                                        min="1"
-                                        value={config?.qty}
-                                        onChange={(e) => updateServiceConfig(service.id, 'qty', parseInt(e.target.value) || 1)}
-                                        className="h-8 text-xs"
-                                      />
-                                    </div>
-                                    <div className="space-y-1.5">
-                                      <Label className="text-[10px] uppercase text-muted-foreground">Prezzo (€)</Label>
-                                      <Input 
-                                        type="number" 
-                                        value={config?.price}
-                                        onChange={(e) => updateServiceConfig(service.id, 'price', parseFloat(e.target.value) || 0)}
-                                        className="h-8 text-xs"
-                                      />
-                                    </div>
-                                  </div>
-                                )}
+                          <div className="space-y-4">
+                            <div className="flex items-center justify-between border-b pb-2">
+                              <div className="flex items-center gap-2">
+                                <Droplets className="h-5 w-5 text-blue-500" />
+                                <Label className="text-lg font-bold">Prelievo Acqua</Label>
                               </div>
-                            );
-                          })}
+                              <Button variant="outline" size="sm" onClick={addPrelievoAcqua} className="gap-2">
+                                <Plus className="h-3.5 w-3.5" /> Aggiungi
+                              </Button>
+                            </div>
+                            <div className="space-y-3">
+                              {prelieviAcqua.map((p) => (
+                                <div key={p.id} className="grid grid-cols-12 gap-3 p-3 border rounded-lg bg-muted/10 relative">
+                                  <div className="col-span-3">
+                                    <Label className="text-[10px] uppercase mb-1 block">Orario</Label>
+                                    <Input type="time" value={p.time} onChange={(e) => updatePrelievoAcqua(p.id, 'time', e.target.value)} className="h-8 text-xs" />
+                                  </div>
+                                  <div className="col-span-3">
+                                    <Label className="text-[10px] uppercase mb-1 block">Temp. (°C)</Label>
+                                    <Input type="number" step="0.1" value={p.temperature} onChange={(e) => updatePrelievoAcqua(p.id, 'temperature', e.target.value)} className="h-8 text-xs" />
+                                  </div>
+                                  <div className="col-span-5">
+                                    <Label className="text-[10px] uppercase mb-1 block">Descrizione</Label>
+                                    <Input placeholder="Es: Rubinetto cucina..." value={p.description} onChange={(e) => updatePrelievoAcqua(p.id, 'description', e.target.value)} className="h-8 text-xs" />
+                                  </div>
+                                  <div className="col-span-1 flex items-end">
+                                    <Button variant="ghost" size="icon" onClick={() => removePrelievoAcqua(p.id)} className="h-8 w-8 text-destructive">
+                                      <Trash2 className="h-4 w-4" />
+                                    </Button>
+                                  </div>
+                                </div>
+                              ))}
+                              {prelieviAcqua.length === 0 && <p className="text-xs text-center text-muted-foreground py-2 italic">Nessun prelievo acqua inserito</p>}
+                            </div>
+                          </div>
+
+                          <div className="space-y-4">
+                            <div className="flex items-center justify-between border-b pb-2">
+                              <div className="flex items-center gap-2">
+                                <Pizza className="h-5 w-5 text-orange-500" />
+                                <Label className="text-lg font-bold">Prelievo Alimenti</Label>
+                              </div>
+                              <Button variant="outline" size="sm" onClick={addPrelievoAlimenti} className="gap-2">
+                                <Plus className="h-3.5 w-3.5" /> Aggiungi
+                              </Button>
+                            </div>
+                            <div className="space-y-3">
+                              {prelieviAlimenti.map((p) => (
+                                <div key={p.id} className="grid grid-cols-12 gap-3 p-3 border rounded-lg bg-muted/10 relative">
+                                  <div className="col-span-3">
+                                    <Label className="text-[10px] uppercase mb-1 block">Orario</Label>
+                                    <Input type="time" value={p.time} onChange={(e) => updatePrelievoAlimenti(p.id, 'time', e.target.value)} className="h-8 text-xs" />
+                                  </div>
+                                  <div className="col-span-8">
+                                    <Label className="text-[10px] uppercase mb-1 block">Descrizione Prelievo</Label>
+                                    <Input placeholder="Es: Pasta fresca, Formaggio..." value={p.description} onChange={(e) => updatePrelievoAlimenti(p.id, 'description', e.target.value)} className="h-8 text-xs" />
+                                  </div>
+                                  <div className="col-span-1 flex items-end">
+                                    <Button variant="ghost" size="icon" onClick={() => removePrelievoAlimenti(p.id)} className="h-8 w-8 text-destructive">
+                                      <Trash2 className="h-4 w-4" />
+                                    </Button>
+                                  </div>
+                                </div>
+                              ))}
+                              {prelieviAlimenti.length === 0 && <p className="text-xs text-center text-muted-foreground py-2 italic">Nessun prelievo alimenti inserito</p>}
+                            </div>
+                          </div>
                         </div>
-                      </ScrollArea>
-                      
-                      <div className="flex justify-between items-center p-4 bg-primary/10 rounded-lg border-2 border-primary/20 shadow-inner">
-                        <div className="flex flex-col">
-                          <span className="text-xs font-semibold text-primary uppercase tracking-tight">Valore Totale</span>
-                          <span className="text-2xl font-black text-primary">
-                            €{isMounted ? totalValue.toLocaleString() : "..."}
-                          </span>
-                        </div>
-                        <Badge className="bg-primary text-primary-foreground font-bold">
-                          {selectedServiceIds.length} Servizi
-                        </Badge>
-                      </div>
-                    </div>
+                      )}
+                    </>
                   )}
                 </div>
 
@@ -434,7 +602,7 @@ export default function ContractsPage() {
                       </Button>
                     ) : (
                       <Button 
-                        disabled={hasContractType && selectedServiceIds.length === 0}
+                        disabled={(hasContractType && selectedServiceIds.length === 0) || (hasVisita && tamponi.length === 0 && prelieviAcqua.length === 0 && prelieviAlimenti.length === 0)}
                         onClick={handleCreateJob}
                         className="font-bold"
                       >
