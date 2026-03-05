@@ -6,6 +6,7 @@ export interface User {
   email: string;
   role: UserRole;
   avatar?: string;
+  managedConsultantIds?: string[]; // Per i Capi Area: lista dei consulenti associati
 }
 
 export interface Client {

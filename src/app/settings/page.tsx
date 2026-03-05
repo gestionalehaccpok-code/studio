@@ -23,10 +23,15 @@ import {
   ShieldCheck,
   Mail,
   UserPlus,
-  MoreVertical
+  MoreVertical,
+  Eye,
+  EyeOff,
+  User as UserIcon,
+  Lock,
+  Check
 } from "lucide-react";
 import { useState, useEffect, useMemo } from "react";
-import { Service, ServiceType, PredefinedAnalysis, InspectionSettings } from "@/lib/types";
+import { Service, ServiceType, PredefinedAnalysis, InspectionSettings, User, UserRole, Category } from "@/lib/types";
 import { 
   Dialog, 
   DialogContent, 
@@ -45,6 +50,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { MOCK_USERS } from "@/lib/mock-data";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const DURATION_OPTIONS = [
   "Una tantum",
@@ -52,12 +58,6 @@ const DURATION_OPTIONS = [
   "18 mesi", "24 mesi (2 anni)", "36 mesi (3 anni)", 
   "48 mesi (4 anni)", "60 mesi (5 anni)"
 ];
-
-interface Category {
-  id: string;
-  name: string;
-  subcategories: string[];
-}
 
 export default function SettingsPage() {
   const { 
@@ -75,6 +75,7 @@ export default function SettingsPage() {
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+  const [isAddUserOpen, setIsUserAddOpen] = useState(false);
   
   const [editingService, setEditingService] = useState<Service | null>(null);
   const [isMounted, setIsMounted] = useState(false);
@@ -109,6 +110,20 @@ export default function SettingsPage() {
     category: "",
     subcategory: ""
   });
+
+  // New User State
+  const [showPassword, setShowPassword] = useState(false);
+  const [newUserData, setNewUserData] = useState({
+    name: "",
+    email: "",
+    password: "",
+    role: "consulente" as UserRole,
+    managedConsultantIds: [] as string[]
+  });
+
+  const consultants = useMemo(() => {
+    return MOCK_USERS.filter(u => u.role === 'consulente');
+  }, []);
 
   const handleAddServiceAction = () => {
     if (!newService.name || !newService.duration || !newService.category) {
@@ -232,6 +247,38 @@ export default function SettingsPage() {
       [type]: inspectionSettings[type].filter(a => a.id !== id)
     });
     toast({ title: "Analisi Rimossa", description: "L'analisi è stata rimossa dalle opzioni." });
+  };
+
+  const handleAddUser = () => {
+    if (!newUserData.name || !newUserData.email || !newUserData.password) {
+      toast({ title: "Errore", description: "Compila tutti i campi obbligatori.", variant: "destructive" });
+      return;
+    }
+    
+    // In un'app reale qui chiameresti Firebase Auth e salveresti su Firestore
+    toast({ 
+      title: "Utente Aggiunto", 
+      description: `L'utente ${newUserData.name} è stato registrato come ${newUserData.role}.` 
+    });
+    setIsUserAddOpen(false);
+    setNewUserData({
+      name: "",
+      email: "",
+      password: "",
+      role: "consulente",
+      managedConsultantIds: []
+    });
+  };
+
+  const toggleConsultantSelection = (id: string) => {
+    setNewUserData(prev => {
+      const current = prev.managedConsultantIds;
+      if (current.includes(id)) {
+        return { ...prev, managedConsultantIds: current.filter(cid => cid !== id) };
+      } else {
+        return { ...prev, managedConsultantIds: [...current, id] };
+      }
+    });
   };
 
   return (
@@ -435,9 +482,130 @@ export default function SettingsPage() {
                     <CardTitle>Membri del Team</CardTitle>
                     <CardDescription>Visualizza e modifica i permessi degli utenti aziendali.</CardDescription>
                   </div>
-                  <Button className="gap-2">
-                    <UserPlus className="h-4 w-4" /> Aggiungi Utente
-                  </Button>
+                  <Dialog open={isAddUserOpen} onOpenChange={setIsUserAddOpen}>
+                    <DialogTrigger asChild>
+                      <Button className="gap-2">
+                        <UserPlus className="h-4 w-4" /> Aggiungi Utente
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="sm:max-w-[550px] max-h-[90vh] flex flex-col p-0">
+                      <DialogHeader className="p-6 border-b">
+                        <DialogTitle className="flex items-center gap-2">
+                          <UserPlus className="h-5 w-5 text-primary" /> Registrazione Nuovo Utente
+                        </DialogTitle>
+                      </DialogHeader>
+                      <div className="flex-1 overflow-y-auto p-6 space-y-6">
+                        <div className="space-y-4">
+                          <div className="grid gap-2">
+                            <Label htmlFor="userName">Nome e Cognome</Label>
+                            <div className="relative">
+                              <UserIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                              <Input 
+                                id="userName" 
+                                placeholder="Mario Rossi" 
+                                className="pl-9"
+                                value={newUserData.name}
+                                onChange={e => setNewUserData({...newUserData, name: e.target.value})}
+                              />
+                            </div>
+                          </div>
+                          <div className="grid gap-2">
+                            <Label htmlFor="userEmail">Email Aziendale</Label>
+                            <div className="relative">
+                              <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                              <Input 
+                                id="userEmail" 
+                                type="email" 
+                                placeholder="m.rossi@chemical.net" 
+                                className="pl-9"
+                                value={newUserData.email}
+                                onChange={e => setNewUserData({...newUserData, email: e.target.value})}
+                              />
+                            </div>
+                          </div>
+                          <div className="grid gap-2">
+                            <Label htmlFor="userPass">Password di Accesso</Label>
+                            <div className="relative">
+                              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                              <Input 
+                                id="userPass" 
+                                type={showPassword ? "text" : "password"} 
+                                placeholder="••••••••" 
+                                className="pl-9 pr-10"
+                                value={newUserData.password}
+                                onChange={e => setNewUserData({...newUserData, password: e.target.value})}
+                              />
+                              <button 
+                                type="button"
+                                onClick={() => setShowPassword(!showPassword)}
+                                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary"
+                              >
+                                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                              </button>
+                            </div>
+                          </div>
+                          <div className="grid gap-2">
+                            <Label>Tipologia Utente (Ruolo)</Label>
+                            <Select 
+                              value={newUserData.role} 
+                              onValueChange={(val: UserRole) => setNewUserData({...newUserData, role: val, managedConsultantIds: []})}
+                            >
+                              <SelectTrigger>
+                                <SelectValue placeholder="Seleziona ruolo..." />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="superadmin">Superadmin (Accesso Totale)</SelectItem>
+                                <SelectItem value="capo area">Capo Area (Gestione Team)</SelectItem>
+                                <SelectItem value="consulente">Consulente (Operativo)</SelectItem>
+                                <SelectItem value="ufficio">Ufficio (Amministrativo)</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        </div>
+
+                        {newUserData.role === 'capo area' && (
+                          <div className="space-y-4 pt-4 border-t animate-in fade-in slide-in-from-top-2">
+                            <div className="flex items-center justify-between">
+                              <Label className="text-primary font-bold">Associa Consulenti al Capo Area</Label>
+                              <Badge variant="outline">{newUserData.managedConsultantIds.length} selezionati</Badge>
+                            </div>
+                            <ScrollArea className="h-[200px] border rounded-lg bg-muted/20 p-2">
+                              <div className="space-y-1">
+                                {consultants.map(consultant => (
+                                  <div 
+                                    key={consultant.id} 
+                                    className="flex items-center space-x-3 p-2 rounded hover:bg-white transition-colors cursor-pointer"
+                                    onClick={() => toggleConsultantSelection(consultant.id)}
+                                  >
+                                    <Checkbox 
+                                      id={`cons-${consultant.id}`} 
+                                      checked={newUserData.managedConsultantIds.includes(consultant.id)}
+                                      onCheckedChange={() => toggleConsultantSelection(consultant.id)}
+                                    />
+                                    <div className="flex-1 flex items-center gap-2">
+                                      <Avatar className="h-6 w-6">
+                                        <AvatarImage src={`https://picsum.photos/seed/${consultant.name}/50/50`} />
+                                        <AvatarFallback>{consultant.name[0]}</AvatarFallback>
+                                      </Avatar>
+                                      <span className="text-sm font-medium">{consultant.name}</span>
+                                    </div>
+                                    {newUserData.managedConsultantIds.includes(consultant.id) && <Check className="h-4 w-4 text-primary" />}
+                                  </div>
+                                ))}
+                                {consultants.length === 0 && (
+                                  <p className="text-xs text-muted-foreground italic text-center p-4">Nessun consulente disponibile nel sistema.</p>
+                                )}
+                              </div>
+                            </ScrollArea>
+                          </div>
+                        )}
+                      </div>
+                      <DialogFooter className="p-6 border-t bg-muted/10">
+                        <Button variant="ghost" onClick={() => setIsUserAddOpen(false)}>Annulla</Button>
+                        <Button onClick={handleAddUser} className="px-8 font-bold">Crea Utente</Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
                 </CardHeader>
                 <CardContent>
                   <Table>
@@ -495,105 +663,53 @@ export default function SettingsPage() {
           )}
         </Tabs>
 
-        {/* Add/Edit/Category Dialogs */}
+        {/* Altri Dialogs esistenti (Service, Category) */}
         <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
           <DialogContent className="sm:max-w-[500px]">
-            <DialogHeader>
-              <DialogTitle>Nuovo Servizio</DialogTitle>
-            </DialogHeader>
+            <DialogHeader><DialogTitle>Nuovo Servizio</DialogTitle></DialogHeader>
             <div className="grid gap-4 py-4">
               <div className="grid gap-2">
                 <Label htmlFor="name">Nome Servizio</Label>
-                <Input 
-                  id="name" 
-                  placeholder="es. Visita Ispettiva Sicurezza" 
-                  value={newService.name}
-                  onChange={(e) => setNewService({...newService, name: e.target.value})}
-                />
+                <Input id="name" placeholder="es. Visita Ispettiva Sicurezza" value={newService.name} onChange={(e) => setNewService({...newService, name: e.target.value})} />
               </div>
-              
               <div className="grid grid-cols-2 gap-4">
                 <div className="grid gap-2">
                   <Label>Categoria</Label>
-                  <Select 
-                    value={newService.category} 
-                    onValueChange={(val) => setNewService({...newService, category: val, subcategory: ""})}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Scegli categoria" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {categories.map(cat => (
-                        <SelectItem key={cat.id} value={cat.name}>{cat.name}</SelectItem>
-                      ))}
-                    </SelectContent>
+                  <Select value={newService.category} onValueChange={(val) => setNewService({...newService, category: val, subcategory: ""})}>
+                    <SelectTrigger><SelectValue placeholder="Scegli categoria" /></SelectTrigger>
+                    <SelectContent>{categories.map(cat => (<SelectItem key={cat.id} value={cat.name}>{cat.name}</SelectItem>))}</SelectContent>
                   </Select>
                 </div>
                 <div className="grid gap-2">
                   <Label>Sottocategoria</Label>
-                  <Select 
-                    disabled={!newService.category}
-                    value={newService.subcategory} 
-                    onValueChange={(val) => setNewService({...newService, subcategory: val})}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Scegli sotto." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {selectedCategoryData?.subcategories.map(sub => (
-                        <SelectItem key={sub} value={sub}>{sub}</SelectItem>
-                      ))}
-                    </SelectContent>
+                  <Select disabled={!newService.category} value={newService.subcategory} onValueChange={(val) => setNewService({...newService, subcategory: val})}>
+                    <SelectTrigger><SelectValue placeholder="Scegli sotto." /></SelectTrigger>
+                    <SelectContent>{selectedCategoryData?.subcategories.map(sub => (<SelectItem key={sub} value={sub}>{sub}</SelectItem>))}</SelectContent>
                   </Select>
                 </div>
               </div>
-
               <div className="grid grid-cols-2 gap-4">
                 <div className="grid gap-2">
                   <Label htmlFor="price">Prezzo (€)</Label>
-                  <Input 
-                    id="price" 
-                    type="number" 
-                    value={newService.price}
-                    onChange={(e) => setNewService({...newService, price: Number(e.target.value)})}
-                  />
+                  <Input id="price" type="number" value={newService.price} onChange={(e) => setNewService({...newService, price: Number(e.target.value)})} />
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="tax">IVA (%)</Label>
-                  <Input 
-                    id="tax" 
-                    type="number" 
-                    value={newService.taxRate}
-                    onChange={(e) => setNewService({...newService, taxRate: Number(e.target.value)})}
-                  />
+                  <Input id="tax" type="number" value={newService.taxRate} onChange={(e) => setNewService({...newService, taxRate: Number(e.target.value)})} />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="grid gap-2">
                   <Label htmlFor="duration">Durata</Label>
-                  <Select 
-                    value={newService.duration} 
-                    onValueChange={(value) => setNewService({...newService, duration: value})}
-                  >
-                    <SelectTrigger id="duration">
-                      <SelectValue placeholder="Scegli durata" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {DURATION_OPTIONS.map((opt) => (
-                        <SelectItem key={opt} value={opt}>{opt}</SelectItem>
-                      ))}
-                    </SelectContent>
+                  <Select value={newService.duration} onValueChange={(value) => setNewService({...newService, duration: value})}>
+                    <SelectTrigger id="duration"><SelectValue placeholder="Scegli durata" /></SelectTrigger>
+                    <SelectContent>{DURATION_OPTIONS.map((opt) => (<SelectItem key={opt} value={opt}>{opt}</SelectItem>))}</SelectContent>
                   </Select>
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="type">Tipologia</Label>
-                  <Select 
-                    value={newService.type} 
-                    onValueChange={(value) => setNewService({...newService, type: value as ServiceType})}
-                  >
-                    <SelectTrigger id="type">
-                      <SelectValue placeholder="Scegli tipologia" />
-                    </SelectTrigger>
+                  <Select value={newService.type} onValueChange={(value) => setNewService({...newService, type: value as ServiceType})}>
+                    <SelectTrigger id="type"><SelectValue placeholder="Scegli tipologia" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="visita ispettiva">Visita Ispettiva</SelectItem>
                       <SelectItem value="formazione">Formazione</SelectItem>
@@ -603,59 +719,32 @@ export default function SettingsPage() {
                 </div>
               </div>
             </div>
-            <DialogFooter>
-              <Button onClick={handleAddServiceAction} className="w-full">Salva Servizio</Button>
-            </DialogFooter>
+            <DialogFooter><Button onClick={handleAddServiceAction} className="w-full">Salva Servizio</Button></DialogFooter>
           </DialogContent>
         </Dialog>
 
         <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
           <DialogContent className="sm:max-w-[500px]">
-            <DialogHeader>
-              <DialogTitle>Modifica Servizio</DialogTitle>
-            </DialogHeader>
+            <DialogHeader><DialogTitle>Modifica Servizio</DialogTitle></DialogHeader>
             {editingService && (
               <div className="grid gap-4 py-4">
                 <div className="grid gap-2">
                   <Label htmlFor="edit-name">Nome Servizio</Label>
-                  <Input 
-                    id="edit-name" 
-                    value={editingService.name}
-                    onChange={(e) => setEditingService({...editingService, name: e.target.value})}
-                  />
+                  <Input id="edit-name" value={editingService.name} onChange={(e) => setEditingService({...editingService, name: e.target.value})} />
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="grid gap-2">
                     <Label>Categoria</Label>
-                    <Select 
-                      value={editingService.category} 
-                      onValueChange={(val) => setEditingService({...editingService, category: val, subcategory: ""})}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Scegli categoria" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {categories.map(cat => (
-                          <SelectItem key={cat.id} value={cat.name}>{cat.name}</SelectItem>
-                        ))}
-                      </SelectContent>
+                    <Select value={editingService.category} onValueChange={(val) => setEditingService({...editingService, category: val, subcategory: ""})}>
+                      <SelectTrigger><SelectValue placeholder="Scegli categoria" /></SelectTrigger>
+                      <SelectContent>{categories.map(cat => (<SelectItem key={cat.id} value={cat.name}>{cat.name}</SelectItem>))}</SelectContent>
                     </Select>
                   </div>
                   <div className="grid gap-2">
                     <Label>Sottocategoria</Label>
-                    <Select 
-                      disabled={!editingService.category}
-                      value={editingService.subcategory} 
-                      onValueChange={(val) => setEditingService({...editingService, subcategory: val})}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Scegli sotto." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {selectedCategoryData?.subcategories.map(sub => (
-                          <SelectItem key={sub} value={sub}>{sub}</SelectItem>
-                        ))}
-                      </SelectContent>
+                    <Select disabled={!editingService.category} value={editingService.subcategory} onValueChange={(val) => setEditingService({...editingService, subcategory: val})}>
+                      <SelectTrigger><SelectValue placeholder="Scegli sotto." /></SelectTrigger>
+                      <SelectContent>{selectedCategoryData?.subcategories.map(sub => (<SelectItem key={sub} value={sub}>{sub}</SelectItem>))}</SelectContent>
                     </Select>
                   </div>
                 </div>
