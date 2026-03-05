@@ -32,7 +32,8 @@ import {
   MinusCircle,
   Beaker,
   Loader2,
-  FileDown
+  FileDown,
+  MessageSquare
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useState, useMemo, useEffect, useRef } from "react";
@@ -109,8 +110,11 @@ export default function InspectionsPage() {
   const [hasSignature, setHasSignature] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isDrawing, setIsDrawing] = useState(false);
+  
+  // OTP Logic
   const [otpSent, setOtpSent] = useState(false);
   const [otpCode, setOtpCode] = useState("");
+  const [generatedOtp, setGeneratedOtp] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [isVerified, setIsVerified] = useState(false);
 
@@ -131,6 +135,14 @@ export default function InspectionsPage() {
       localStorage.setItem('vinsystem_inspection_reports', JSON.stringify(reports));
     }
   }, [reports, isMounted]);
+
+  // Update phone when client is selected
+  useEffect(() => {
+    if (selectedClientId) {
+      const client = allClients.find(c => c.id === selectedClientId);
+      if (client?.phone) setPhoneNumber(client.phone);
+    }
+  }, [selectedClientId, allClients]);
 
   const filteredClients = useMemo(() => {
     return allClients.filter(c => 
@@ -244,6 +256,7 @@ export default function InspectionsPage() {
     setIsVerified(false);
     setPhoneNumber("");
     setOtpCode("");
+    setGeneratedOtp("");
     setInspectionData({
       tamponi: [],
       prelieviAcqua: [],
@@ -289,16 +302,26 @@ export default function InspectionsPage() {
     setHasSignature(false);
   };
 
-  const handleSendOtp = () => {
-    if (!phoneNumber) return;
+  const handleSendOtpWhatsApp = () => {
+    if (!phoneNumber) {
+      toast({ title: "Attenzione", description: "Numero di cellulare non trovato.", variant: "destructive" });
+      return;
+    }
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    setGeneratedOtp(code);
+    const text = `Il tuo codice OTP Vinsystem 2.0 per la sottoscrizione del verbale tecnico è: ${code}`;
+    const url = `https://wa.me/${phoneNumber.replace(/\s+/g, '')}?text=${encodeURIComponent(text)}`;
+    window.open(url, '_blank');
     setOtpSent(true);
-    toast({ title: "WhatsApp Inviato", description: "Codice OTP: 123456" });
+    toast({ title: "WhatsApp Aperto", description: "Codice OTP generato e inviato al cliente." });
   };
 
   const handleVerifyOtp = () => {
-    if (otpCode === "123456") {
+    if (otpCode === generatedOtp && generatedOtp !== "") {
       setIsVerified(true);
-      toast({ title: "Verificato" });
+      toast({ title: "Verificato", description: "Firma digitale OTP acquisita con successo." });
+    } else {
+      toast({ title: "Codice Errato", description: "Il codice inserito non è corretto.", variant: "destructive" });
     }
   };
 
@@ -607,26 +630,29 @@ export default function InspectionsPage() {
                           </div>
                         </div>
                       ) : (
-                        <div className="space-y-6 w-full max-sm px-4">
+                        <div className="space-y-6 w-full max-w-sm px-4">
                           <div className="space-y-2">
                             <Label>Numero di Cellulare Committente</Label>
                             <div className="flex gap-2">
                               <Input placeholder="+39 34..." value={phoneNumber} onChange={e => setPhoneNumber(e.target.value)} disabled={otpSent || isVerified} />
-                              {!otpSent && <Button onClick={handleSendOtp} disabled={!phoneNumber}>Invia OTP</Button>}
+                              {!otpSent && <Button onClick={handleSendOtpWhatsApp} disabled={!phoneNumber} className="gap-2">
+                                <MessageSquare className="h-4 w-4" /> Invia OTP
+                              </Button>}
                             </div>
                           </div>
                           {otpSent && !isVerified && (
-                            <div className="space-y-2">
+                            <div className="space-y-2 animate-in fade-in">
                               <Label>Codice di Verifica Ricevuto</Label>
                               <div className="flex gap-2">
                                 <Input placeholder="Codice 6 cifre" value={otpCode} onChange={e => setOtpCode(e.target.value)} />
                                 <Button onClick={handleVerifyOtp} className="bg-primary px-6">Verifica</Button>
                               </div>
+                              <p className="text-[10px] text-muted-foreground italic">Inserisci il codice inviato tramite WhatsApp per validare il verbale.</p>
                             </div>
                           )}
                           {isVerified && (
-                            <div className="bg-green-50 text-green-700 p-4 rounded-xl border border-green-200 flex items-center justify-center gap-2 font-bold">
-                              <Check className="h-5 w-5" /> Sottoscrizione Verificata
+                            <div className="bg-green-50 text-green-700 p-4 rounded-xl border border-green-200 flex items-center justify-center gap-2 font-bold animate-in zoom-in-95">
+                              <Check className="h-5 w-5" /> Sottoscrizione Verificata via OTP
                             </div>
                           )}
                         </div>
@@ -916,7 +942,7 @@ export default function InspectionsPage() {
                           <img src={viewingReport.signature.data} alt="Firma" className="max-h-12 object-contain" />
                        ) : viewingReport?.signature?.method === 'otp' ? (
                           <div className="text-[8px] text-center space-y-0.5">
-                            <p className="font-black">FIRMATA DIGITALMENTE</p>
+                            <p className="font-black">FIRMATA DIGITALMENTE (OTP)</p>
                             <p>Data: {viewingReport.signature.otpDetails?.timestamp}</p>
                             <p>Tel: {viewingReport.signature.otpDetails?.phone}</p>
                           </div>

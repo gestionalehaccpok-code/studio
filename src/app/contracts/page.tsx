@@ -151,28 +151,29 @@ export default function ContrattiPage() {
   const [hasSignature, setHasSignature] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isDrawing, setIsDrawing] = useState(false);
+  
+  // OTP Logic
   const [otpSent, setOtpSent] = useState(false);
   const [otpCode, setOtpCode] = useState("");
+  const [generatedOtp, setGeneratedOtp] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [isVerified, setIsVerified] = useState(false);
-
-  const [discount, setDiscount] = useState<number>(0);
-  const [paymentMethod, setPaymentMethod] = useState<string>("bonifico");
-  const [initialPayment, setInitialPayment] = useState<number>(0);
-  const [paymentProofName, setPaymentProofName] = useState<string | null>(null);
-  const [isInstallmentPlan, setIsInstallmentPlan] = useState<boolean>(false);
-  const [installments, setInstallments] = useState<Installment[]>([]);
-
-  const [isRegisterPaymentOpen, setIsRegisterPaymentOpen] = useState(false);
-  const [newPaymentAmount, setNewPaymentAmount] = useState(0);
-  const [newPaymentMethod, setNewPaymentMethod] = useState("bonifico");
-  const [newPaymentNote, setNewPaymentNote] = useState("");
 
   const isSignatureValid = signatureMethod === 'grafica' ? hasSignature : isVerified;
 
   useEffect(() => {
     setIsMounted(true);
   }, []);
+
+  // Update phone number when client is selected
+  useEffect(() => {
+    if (selectedClientId) {
+      const client = allClients.find(c => c.id === selectedClientId);
+      if (client?.phone) setPhoneNumber(client.phone);
+    } else if (isAddingNewClient && newClientData.phone) {
+      setPhoneNumber(newClientData.phone);
+    }
+  }, [selectedClientId, isAddingNewClient, newClientData.phone, allClients]);
 
   const selectedJob = useMemo(() => {
     return allJobs.find(j => j.id === selectedJobId) || null;
@@ -277,6 +278,8 @@ export default function ContrattiPage() {
     setHasSignature(false);
     setOtpSent(false);
     setIsVerified(false);
+    setGeneratedOtp("");
+    setOtpCode("");
     setDiscount(0);
     setPaymentMethod("bonifico");
     setInitialPayment(0);
@@ -511,16 +514,26 @@ export default function ContrattiPage() {
     setHasSignature(false);
   };
 
-  const handleSendOtp = () => {
-    if (!phoneNumber) return;
+  const handleSendOtpWhatsApp = () => {
+    if (!phoneNumber) {
+      toast({ title: "Attenzione", description: "Inserisci un numero di cellulare valido.", variant: "destructive" });
+      return;
+    }
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    setGeneratedOtp(code);
+    const text = `Il tuo codice OTP Vinsystem 2.0 per la sottoscrizione del contratto è: ${code}`;
+    const url = `https://wa.me/${phoneNumber.replace(/\s+/g, '')}?text=${encodeURIComponent(text)}`;
+    window.open(url, '_blank');
     setOtpSent(true);
-    toast({ title: "WhatsApp Inviato", description: "Codice OTP: 123456" });
+    toast({ title: "WhatsApp Aperto", description: "Codice generato e inviato tramite WhatsApp." });
   };
 
   const handleVerifyOtp = () => {
-    if (otpCode === "123456") {
+    if (otpCode === generatedOtp && generatedOtp !== "") {
       setIsVerified(true);
-      toast({ title: "Verificato" });
+      toast({ title: "Verificato", description: "La firma OTP è stata validata." });
+    } else {
+      toast({ title: "Codice Errato", description: "Il codice inserito non corrisponde.", variant: "destructive" });
     }
   };
 
@@ -557,7 +570,7 @@ export default function ContrattiPage() {
 
   const handleShareWhatsApp = () => {
     if (!selectedClient || !selectedJob) return;
-    const text = `Gentile Vincenzo, le inviamo in allegato il contratto ${selectedJob.id} per i servizi richiesti. Restiamo a disposizione per ogni chiarimento. Saluti Chemichal SpA`;
+    const text = `Gentile cliente, le inviamo in allegato il contratto ${selectedJob.id} per i servizi richiesti. Restiamo a disposizione per ogni chiarimento. Saluti Chemichal SpA`;
     const url = `https://wa.me/${selectedClient.phone.replace(/\s+/g, '')}?text=${encodeURIComponent(text)}`;
     window.open(url, '_blank');
   };
@@ -848,24 +861,27 @@ export default function ContrattiPage() {
                           ) : (
                             <div className="space-y-6 w-full max-w-sm">
                               <div className="space-y-2">
-                                <Label>Numero di Cellulare</Label>
+                                <Label>Numero di Cellulare Cliente</Label>
                                 <div className="flex gap-2">
                                   <Input placeholder="+39 34..." value={phoneNumber} onChange={e => setPhoneNumber(e.target.value)} disabled={otpSent || isVerified} />
-                                  {!otpSent && <Button onClick={handleSendOtp} disabled={!phoneNumber}>Invia OTP</Button>}
+                                  {!otpSent && <Button onClick={handleSendOtpWhatsApp} disabled={!phoneNumber} className="gap-2">
+                                    <MessageSquare className="h-4 w-4" /> Invia OTP
+                                  </Button>}
                                 </div>
                               </div>
                               {otpSent && !isVerified && (
-                                <div className="space-y-2">
-                                  <Label>Codice di Verifica</Label>
+                                <div className="space-y-2 animate-in fade-in">
+                                  <Label>Codice di Verifica ricevuto</Label>
                                   <div className="flex gap-2">
-                                    <Input placeholder="Codice" value={otpCode} onChange={e => setOtpCode(e.target.value)} />
+                                    <Input placeholder="Codice 6 cifre" value={otpCode} onChange={e => setOtpCode(e.target.value)} />
                                     <Button onClick={handleVerifyOtp} className="bg-primary px-6">Verifica</Button>
                                   </div>
+                                  <p className="text-[10px] text-muted-foreground">Inserisci il codice ricevuto su WhatsApp per convalidare la firma.</p>
                                 </div>
                               )}
                               {isVerified && (
-                                <div className="bg-green-50 text-green-700 p-4 rounded-xl border border-green-200 flex items-center justify-center gap-2 font-bold">
-                                  <Check className="h-5 w-5" /> Sottoscrizione Verificata
+                                <div className="bg-green-50 text-green-700 p-4 rounded-xl border border-green-200 flex items-center justify-center gap-2 font-bold animate-in zoom-in-95">
+                                  <Check className="h-5 w-5" /> Sottoscrizione Verificata via OTP
                                 </div>
                               )}
                             </div>
