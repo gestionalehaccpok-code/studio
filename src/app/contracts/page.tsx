@@ -34,7 +34,6 @@ import {
   Loader2,
   FileDown
 } from "lucide-react";
-import { Input } from "@/components/ui/input";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { 
   Dialog, 
@@ -97,6 +96,7 @@ export default function ContrattiPage() {
 
   const currentUser = { id: "1", name: "Marco Rossi", role: "superadmin" as const };
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
+  const maxSteps = 6;
 
   // Filters state
   const [protocolFilter, setProtocolFilter] = useState("");
@@ -166,6 +166,8 @@ export default function ContrattiPage() {
   const [newPaymentAmount, setNewPaymentAmount] = useState(0);
   const [newPaymentMethod, setNewPaymentMethod] = useState("bonifico");
   const [newPaymentNote, setNewPaymentNote] = useState("");
+
+  const isSignatureValid = signatureMethod === 'grafica' ? hasSignature : isVerified;
 
   useEffect(() => {
     setIsMounted(true);
