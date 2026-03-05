@@ -1912,6 +1912,7 @@ export default function LavorazioniPage() {
                 {allJobs.map((contract) => {
                   const client = MOCK_CLIENTS.find(c => c.id === contract.clientId);
                   const labStatus = getLabStatusForContract(contract.id);
+                  const isOnlyInspection = contract.type === 'Visita Ispettiva';
                   
                   return (
                     <TableRow key={contract.id}>
@@ -1923,21 +1924,31 @@ export default function LavorazioniPage() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        {contract.paymentStatus === 'saldato' && (
-                          <Badge className="bg-green-100 text-green-700 hover:bg-green-100 border-green-200">SALDATO</Badge>
-                        )}
-                        {contract.paymentStatus === 'parziale' && (
-                          <Badge variant="outline" className="text-orange-600 bg-orange-50 border-orange-200">PARZIALE</Badge>
-                        )}
-                        {contract.paymentStatus === 'non_saldato' && (
-                          <Badge variant="destructive" className="bg-red-50 text-red-700 border-red-200 hover:bg-red-50">NON SALDATO</Badge>
+                        {!isOnlyInspection ? (
+                          <>
+                            {contract.paymentStatus === 'saldato' && (
+                              <Badge className="bg-green-100 text-green-700 hover:bg-green-100 border-green-200">SALDATO</Badge>
+                            )}
+                            {contract.paymentStatus === 'parziale' && (
+                              <Badge variant="outline" className="text-orange-600 bg-orange-50 border-orange-200">PARZIALE</Badge>
+                            )}
+                            {contract.paymentStatus === 'non_saldato' && (
+                              <Badge variant="destructive" className="bg-red-50 text-red-700 border-red-200 hover:bg-red-50">NON SALDATO</Badge>
+                            )}
+                          </>
+                        ) : (
+                          <span className="text-muted-foreground text-xs italic">N/A</span>
                         )}
                       </TableCell>
                       <TableCell>
                         {getStatusBadge(labStatus || contract.status, contract.type)}
                       </TableCell>
                       <TableCell className="text-right font-bold">
-                        {isMounted ? `€${contract.value.toLocaleString()}` : "..."}
+                        {!isOnlyInspection ? (
+                          isMounted ? `€${contract.value.toLocaleString()}` : "..."
+                        ) : (
+                          <span className="text-muted-foreground text-xs font-normal">N/A</span>
+                        )}
                       </TableCell>
                       <TableCell className="text-right">
                         <Button 
