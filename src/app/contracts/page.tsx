@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -180,6 +179,7 @@ export default function ContractsPage() {
   };
 
   const getEstimatedExpiry = (duration: string) => {
+    if (duration === "Una tantum") return "Senza scadenza";
     const monthsMatch = duration.match(/(\d+)/);
     if (!monthsMatch) return "Data non stimabile";
     const months = parseInt(monthsMatch[1]);
@@ -655,7 +655,7 @@ export default function ContractsPage() {
                       </TableCell>
                       <TableCell>{contract.endDate}</TableCell>
                       <TableCell className="text-right font-semibold">
-                        €{isMounted ? contract.value.toLocaleString() : "..."}
+                        {isMounted ? `€${contract.value.toLocaleString()}` : "..."}
                       </TableCell>
                       <TableCell className="text-right">
                         <Button variant="ghost" size="icon">

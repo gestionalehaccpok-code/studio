@@ -23,6 +23,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 
 const DURATION_OPTIONS = [
+  "Una tantum",
   "1 mese", "2 mesi", "3 mesi", "6 mesi", "12 mesi (1 anno)", 
   "18 mesi", "24 mesi (2 anni)", "36 mesi (3 anni)", 
   "48 mesi (4 anni)", "60 mesi (5 anni)"
@@ -242,7 +243,7 @@ export default function SettingsPage() {
                         <TableCell className="capitalize">{service.type}</TableCell>
                         <TableCell>{service.duration}</TableCell>
                         <TableCell>
-                          €{isMounted ? service.price.toLocaleString() : "..."}
+                          {isMounted ? `€${service.price.toLocaleString()}` : "..."}
                         </TableCell>
                         <TableCell>{service.taxRate}%</TableCell>
                         <TableCell className="text-right">
