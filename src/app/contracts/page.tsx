@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -976,7 +977,7 @@ export default function ContrattiPage() {
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-12 mb-12">
+                        <div className="grid grid-cols-1 gap-12 mb-12">
                           <div className="space-y-3">
                             <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b">Dati Committente</h3>
                             <div className="space-y-1">
@@ -984,13 +985,6 @@ export default function ContrattiPage() {
                               <p className="text-xs">{selectedClient?.address}</p>
                               <p className="text-xs">{selectedClient?.city} ({selectedClient?.province})</p>
                               <p className="text-xs">P.IVA / CF: {selectedClient?.vatNumber}</p>
-                            </div>
-                          </div>
-                          <div className="space-y-3">
-                            <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b">Oggetto del Contratto</h3>
-                            <div className="space-y-1">
-                              <p className="text-xs font-bold">{selectedJob?.type}</p>
-                              <p className="text-xs">Validità: dal {selectedJob?.startDate} al {selectedJob?.endDate}</p>
                             </div>
                           </div>
                         </div>
@@ -1259,7 +1253,7 @@ export default function ContrattiPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-16 mb-16">
+          <div className="grid grid-cols-1 gap-16 mb-16">
             <div className="space-y-4">
               <h3 className="text-sm font-black uppercase tracking-widest text-slate-800 border-b-2">Dati Committente</h3>
               <div className="space-y-2">
@@ -1267,14 +1261,6 @@ export default function ContrattiPage() {
                 <p className="text-sm">{selectedClient?.address}</p>
                 <p className="text-sm">{selectedClient?.city} ({selectedClient?.province})</p>
                 <p className="text-sm">P.IVA / CF: {selectedClient?.vatNumber}</p>
-              </div>
-            </div>
-            <div className="space-y-4">
-              <h3 className="text-sm font-black uppercase tracking-widest text-slate-800 border-b-2">Specifiche Contrattuali</h3>
-              <div className="space-y-2">
-                <p className="text-sm font-bold">Tipologia: {selectedJob?.type}</p>
-                <p className="text-sm">Decorrenza: dal {selectedJob?.startDate} al {selectedJob?.endDate}</p>
-                <p className="text-sm">Stato Pagamento: {selectedJob?.paymentStatus?.toUpperCase()}</p>
               </div>
             </div>
           </div>
