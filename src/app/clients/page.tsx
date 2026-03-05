@@ -22,6 +22,7 @@ import { Separator } from "@/components/ui/separator";
 import Image from "next/image";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { downloadPdf } from "@/lib/pdf-export";
+import { format } from "date-fns";
 
 export default function ClientsPage() {
   const { clients, addClient, updateClient } = useClients();
@@ -105,6 +106,7 @@ export default function ClientsPage() {
       phone: formData.phone || "",
       contractIds: selectedClient?.contractIds || [],
       assignedUserIds: formData.assignedUserIds || [],
+      createdAt: selectedClient?.createdAt || format(new Date(), 'yyyy-MM-dd'),
     };
 
     if (selectedClient) {

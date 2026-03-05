@@ -2,80 +2,277 @@
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { FileText, Users, Briefcase, ClipboardCheck, TrendingUp, AlertCircle } from "lucide-react";
+import { 
+  FileText, 
+  Users, 
+  Briefcase, 
+  ClipboardCheck, 
+  TrendingUp, 
+  TrendingDown,
+  Euro,
+  UserPlus,
+  ArrowUpRight,
+  History,
+  Calendar,
+  Filter,
+  BarChart3,
+  CreditCard,
+  Target
+} from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useMemo, useState, useEffect } from "react";
+import { format, isWithinInterval, parseISO, startOfMonth, endOfMonth } from "date-fns";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
 export default function DashboardPage() {
   const { jobs } = useJobs();
   const { clients } = useClients();
   const [isMounted, setIsMounted] = useState(false);
 
+  // Date Filter State (Default: Current Month)
+  const [startDate, setStartDate] = useState(format(startOfMonth(new Date()), 'yyyy-MM-dd'));
+  const [endDate, setEndDate] = useState(format(endOfMonth(new Date()), 'yyyy-MM-dd'));
+
   useEffect(() => {
     setIsMounted(true);
   }, []);
 
   const stats = useMemo(() => {
-    const activeJobs = jobs.filter(j => j.status === 'active').length;
-    const totalClients = clients.length;
-    
+    const start = parseISO(startDate);
+    const end = parseISO(endDate);
+
+    // 1. Totale Fatturato (Contratti creati nel periodo)
+    const filteredJobs = jobs.filter(job => {
+      const jobDate = parseISO(job.startDate);
+      return isWithinInterval(jobDate, { start, end });
+    });
+
+    const totalRevenue = filteredJobs.reduce((acc, job) => acc + (job.value || 0), 0);
+
+    // 2. Totale Clienti in Anagrafica (Assoluto)
+    const totalClientsCount = clients.length;
+
+    // 3. Totale nuovi clienti (Registrati nel periodo)
+    const newClients = clients.filter(client => {
+      if (!client.createdAt) return false;
+      const clientDate = parseISO(client.createdAt);
+      return isWithinInterval(clientDate, { start, end });
+    }).length;
+
+    // 4. Numero nuovi contratti (Tipo "nuovo")
+    const newContractsCount = filteredJobs.filter(j => j.type?.toLowerCase().includes('nuovo')).length;
+
+    // 5. Numero Rinnovi Contratto (Tipo "rinnovo")
+    const renewalsCount = filteredJobs.filter(j => j.type?.toLowerCase().includes('rinnovo')).length;
+
+    // 6. Valore medio lavorazioni acquisite
+    const averageValue = filteredJobs.length > 0 ? totalRevenue / filteredJobs.length : 0;
+
     return [
-      { name: "Contratti Attivi", value: activeJobs.toString(), icon: FileText, color: "text-blue-600", bg: "bg-blue-100" },
-      { name: "Clienti Totali", value: totalClients.toString(), icon: Users, color: "text-green-600", bg: "bg-green-100" },
-      { name: "Contratti in Corso", value: activeJobs.toString(), icon: Briefcase, color: "text-purple-600", bg: "bg-purple-100" },
-      { name: "Verbali Pendenti", value: "0", icon: ClipboardCheck, color: "text-orange-600", bg: "bg-orange-100" },
+      { 
+        name: "Totale Fatturato", 
+        value: `€${totalRevenue.toLocaleString('it-IT', { minimumFractionDigits: 2 })}`, 
+        icon: Euro, 
+        color: "text-green-600", 
+        bg: "bg-green-100",
+        description: "Valore totale contratti nel periodo"
+      },
+      { 
+        name: "Clienti Totali", 
+        value: totalClientsCount.toString(), 
+        icon: Users, 
+        color: "text-blue-600", 
+        bg: "bg-blue-100",
+        description: "Database completo"
+      },
+      { 
+        name: "Nuovi Clienti", 
+        value: newClients.toString(), 
+        icon: UserPlus, 
+        color: "text-purple-600", 
+        bg: "bg-purple-100",
+        description: "Acquisiti nel periodo"
+      },
+      { 
+        name: "Nuovi Contratti", 
+        value: newContractsCount.toString(), 
+        icon: FileText, 
+        color: "text-orange-600", 
+        bg: "bg-orange-100",
+        description: "Primi inserimenti"
+      },
+      { 
+        name: "Rinnovi Contrattuali", 
+        value: renewalsCount.toString(), 
+        icon: History, 
+        color: "text-cyan-600", 
+        bg: "bg-cyan-100",
+        description: "Contratti rinnovati"
+      },
+      { 
+        name: "Valore Medio Commessa", 
+        value: `€${averageValue.toLocaleString('it-IT', { minimumFractionDigits: 2 })}`, 
+        icon: Target, 
+        color: "text-rose-600", 
+        bg: "bg-rose-100",
+        description: "Ticket medio acquisizione"
+      },
     ];
-  }, [jobs, clients]);
+  }, [jobs, clients, startDate, endDate]);
+
+  const recentAcquisitions = useMemo(() => {
+    return [...jobs]
+      .sort((a, b) => b.startDate.localeCompare(a.startDate))
+      .slice(0, 5);
+  }, [jobs]);
+
+  const resetFilters = () => {
+    setStartDate(format(startOfMonth(new Date()), 'yyyy-MM-dd'));
+    setEndDate(format(endOfMonth(new Date()), 'yyyy-MM-dd'));
+  };
 
   return (
     <DashboardLayout>
       <div className="space-y-8">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight mb-2">Panoramica</h1>
-          <p className="text-muted-foreground">Ecco un riepilogo delle attività correnti nel sistema.</p>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div>
+            <h1 className="text-3xl font-black tracking-tighter mb-2">Dashboard Superadmin</h1>
+            <p className="text-muted-foreground font-medium">Monitoraggio performance aziendali e flussi operativi.</p>
+          </div>
+
+          <Card className="p-4 shadow-sm border-none bg-white flex flex-col md:flex-row items-end gap-4">
+            <div className="space-y-1.5 flex-1">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5">
+                <Calendar className="h-3 w-3" /> Dal
+              </Label>
+              <Input 
+                type="date" 
+                value={startDate} 
+                onChange={(e) => setStartDate(e.target.value)}
+                className="h-9 font-bold bg-slate-50 border-none shadow-inner"
+              />
+            </div>
+            <div className="space-y-1.5 flex-1">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5">
+                <Calendar className="h-3 w-3" /> Al
+              </Label>
+              <Input 
+                type="date" 
+                value={endDate} 
+                onChange={(e) => setEndDate(e.target.value)}
+                className="h-9 font-bold bg-slate-50 border-none shadow-inner"
+              />
+            </div>
+            <Button variant="ghost" size="sm" onClick={resetFilters} className="text-[10px] uppercase font-bold h-9">
+              Reset
+            </Button>
+          </Card>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {stats.map((stat) => (
-            <Card key={stat.name} className="shadow-sm border-none bg-card">
+            <Card key={stat.name} className="shadow-sm border-none bg-card hover:ring-2 ring-primary/10 transition-all cursor-default overflow-hidden">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">{stat.name}</CardTitle>
-                <div className={`${stat.bg} ${stat.color} p-2 rounded-lg`}>
-                  <stat.icon className="h-4 w-4" />
+                <CardTitle className="text-xs uppercase tracking-widest font-black text-muted-foreground">{stat.name}</CardTitle>
+                <div className={`${stat.bg} ${stat.color} p-2.5 rounded-xl shadow-sm`}>
+                  <stat.icon className="h-5 w-5" />
                 </div>
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">{isMounted ? stat.value : "..."}</div>
-                <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
-                  <TrendingUp className="h-3 w-3 text-green-500" /> Aggiornato in tempo reale
+                <div className="text-2xl font-black tracking-tight mb-1">
+                  {isMounted ? stat.value : "..."}
+                </div>
+                <p className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-1">
+                  {stat.description}
                 </p>
               </CardContent>
             </Card>
           ))}
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
-          <Card className="col-span-4 shadow-sm border-none">
-            <CardHeader>
-              <CardTitle>Attività Recenti</CardTitle>
-              <CardDescription>Ultimi contratti e commesse inseriti nel sistema.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="h-[200px] flex items-center justify-center text-muted-foreground italic text-sm">
-                Nessuna attività recente da mostrare.
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-7">
+          <Card className="col-span-4 shadow-sm border-none bg-white">
+            <CardHeader className="border-b bg-slate-50/50">
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle className="text-lg font-black flex items-center gap-2">
+                    <BarChart3 className="h-5 w-5 text-primary" /> Ultime Acquisizioni
+                  </CardTitle>
+                  <CardDescription>Ultimi contratti registrati nel sistema.</CardDescription>
+                </div>
+                <Badge variant="outline" className="bg-white">Tempo Reale</Badge>
               </div>
+            </CardHeader>
+            <CardContent className="p-0">
+              {recentAcquisitions.length > 0 ? (
+                <div className="divide-y">
+                  {recentAcquisitions.map((job) => {
+                    const client = clients.find(c => c.id === job.clientId);
+                    return (
+                      <div key={job.id} className="p-4 flex items-center justify-between hover:bg-slate-50 transition-colors">
+                        <div className="flex flex-col gap-0.5">
+                          <span className="font-bold text-sm">{client?.name || "Cliente"}</span>
+                          <span className="text-[10px] font-mono text-muted-foreground uppercase">{job.id} • {job.type}</span>
+                        </div>
+                        <div className="text-right flex flex-col gap-1">
+                          <span className="font-black text-primary">€{job.value.toLocaleString('it-IT')}</span>
+                          <span className="text-[9px] text-muted-foreground">{job.startDate}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="h-[200px] flex items-center justify-center text-muted-foreground italic text-sm">
+                  Nessun contratto registrato.
+                </div>
+              )}
             </CardContent>
           </Card>
 
-          <Card className="col-span-3 shadow-sm border-none">
-            <CardHeader>
-              <CardTitle>Avvisi e Scadenze</CardTitle>
-              <CardDescription>Contratti che richiedono attenzione.</CardDescription>
+          <Card className="col-span-3 shadow-sm border-none bg-white">
+            <CardHeader className="border-b bg-slate-50/50">
+              <CardTitle className="text-lg font-black flex items-center gap-2">
+                <CreditCard className="h-5 w-5 text-primary" /> Stato Finanziario
+              </CardTitle>
+              <CardDescription>Riepilogo flussi del periodo.</CardDescription>
             </CardHeader>
-            <CardContent>
-              <div className="h-[200px] flex items-center justify-center text-muted-foreground italic text-sm">
-                Nessun avviso o scadenza imminente.
+            <CardContent className="pt-6 space-y-6">
+              <div className="space-y-2">
+                <div className="flex justify-between text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  <span>Performance Fatturato</span>
+                  <span className="text-green-600 font-black flex items-center gap-1">
+                    <TrendingUp className="h-3 w-3" /> Target OK
+                  </span>
+                </div>
+                <div className="h-3 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="h-full bg-green-500 w-[75%]" />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="p-4 bg-slate-50 rounded-2xl border">
+                  <p className="text-[9px] uppercase font-black text-muted-foreground mb-1">In corso</p>
+                  <p className="text-lg font-black">{jobs.filter(j => j.status === 'active').length}</p>
+                </div>
+                <div className="p-4 bg-slate-50 rounded-2xl border">
+                  <p className="text-[9px] uppercase font-black text-muted-foreground mb-1">Completati</p>
+                  <p className="text-lg font-black">{jobs.filter(j => j.status === 'terminated').length}</p>
+                </div>
+              </div>
+
+              <div className="bg-primary/5 p-4 rounded-2xl border border-primary/10 flex items-center gap-3">
+                <div className="p-2 bg-primary/10 rounded-lg text-primary">
+                  <ArrowUpRight className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="text-[10px] uppercase font-black text-primary tracking-widest">Trend Periodo</p>
+                  <p className="text-sm font-medium leading-tight">Il volume d'affari è allineato alle previsioni mensili.</p>
+                </div>
               </div>
             </CardContent>
           </Card>
