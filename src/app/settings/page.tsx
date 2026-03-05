@@ -31,6 +31,8 @@ const DURATION_OPTIONS = [
 export default function SettingsPage() {
   const [services, setServices] = useState<Service[]>(MOCK_SERVICES);
   const [isAddOpen, setIsAddOpen] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [editingService, setEditingService] = useState<Service | null>(null);
   const [isMounted, setIsMounted] = useState(false);
   const { toast } = useToast();
 
@@ -38,7 +40,7 @@ export default function SettingsPage() {
     setIsMounted(true);
   }, []);
 
-  // Form State
+  // New Service State
   const [newService, setNewService] = useState<Partial<Service>>({
     name: "",
     price: 0,
@@ -66,6 +68,23 @@ export default function SettingsPage() {
     setIsAddOpen(false);
     setNewService({ name: "", price: 0, taxRate: 22, duration: "", type: "visita ispettiva" });
     toast({ title: "Servizio Creato", description: "Il nuovo servizio è stato aggiunto al catalogo." });
+  };
+
+  const handleEditService = (service: Service) => {
+    setEditingService({ ...service });
+    setIsEditOpen(true);
+  };
+
+  const handleSaveEdit = () => {
+    if (!editingService?.name || !editingService?.duration) {
+      toast({ title: "Errore", description: "Compila tutti i campi obbligatori.", variant: "destructive" });
+      return;
+    }
+
+    setServices(services.map(s => s.id === editingService.id ? editingService : s));
+    setIsEditOpen(false);
+    setEditingService(null);
+    toast({ title: "Servizio Aggiornato", description: "Le modifiche sono state salvate con successo." });
   };
 
   const deleteService = (id: string) => {
@@ -228,7 +247,12 @@ export default function SettingsPage() {
                         <TableCell>{service.taxRate}%</TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-2">
-                            <Button variant="ghost" size="icon" className="h-8 w-8">
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="h-8 w-8"
+                              onClick={() => handleEditService(service)}
+                            >
                               <Edit2 className="h-4 w-4" />
                             </Button>
                             <Button 
@@ -256,6 +280,82 @@ export default function SettingsPage() {
             </Card>
           </TabsContent>
         </Tabs>
+
+        {/* Edit Dialog */}
+        <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
+          <DialogContent className="sm:max-w-[425px]">
+            <DialogHeader>
+              <DialogTitle>Modifica Servizio</DialogTitle>
+            </DialogHeader>
+            {editingService && (
+              <div className="grid gap-4 py-4">
+                <div className="grid gap-2">
+                  <Label htmlFor="edit-name">Nome Servizio</Label>
+                  <Input 
+                    id="edit-name" 
+                    value={editingService.name}
+                    onChange={(e) => setEditingService({...editingService, name: e.target.value})}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="grid gap-2">
+                    <Label htmlFor="edit-price">Prezzo (€)</Label>
+                    <Input 
+                      id="edit-price" 
+                      type="number" 
+                      value={editingService.price}
+                      onChange={(e) => setEditingService({...editingService, price: Number(e.target.value)})}
+                    />
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="edit-tax">IVA (%)</Label>
+                    <Input 
+                      id="edit-tax" 
+                      type="number" 
+                      value={editingService.taxRate}
+                      onChange={(e) => setEditingService({...editingService, taxRate: Number(e.target.value)})}
+                    />
+                  </div>
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="edit-duration">Durata</Label>
+                  <Select 
+                    value={editingService.duration} 
+                    onValueChange={(value) => setEditingService({...editingService, duration: value})}
+                  >
+                    <SelectTrigger id="edit-duration">
+                      <SelectValue placeholder="Scegli durata" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {DURATION_OPTIONS.map((opt) => (
+                        <SelectItem key={opt} value={opt}>{opt}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="edit-type">Tipologia</Label>
+                  <Select 
+                    value={editingService.type} 
+                    onValueChange={(value) => setEditingService({...editingService, type: value as ServiceType})}
+                  >
+                    <SelectTrigger id="edit-type">
+                      <SelectValue placeholder="Scegli tipologia" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="visita ispettiva">Visita Ispettiva</SelectItem>
+                      <SelectItem value="formazione">Formazione</SelectItem>
+                      <SelectItem value="servizio standard">Servizio Standard</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            )}
+            <DialogFooter>
+              <Button onClick={handleSaveEdit} className="w-full">Salva Modifiche</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </DashboardLayout>
   );
