@@ -5,7 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Building2, User, MapPin, Fingerprint, Hash, Mail, Phone, Users } from "lucide-react";
 import { Client, User as SystemUser } from "@/lib/types";
-import { MOCK_USERS } from "@/lib/mock-data";
+import { useUsers } from "@/lib/contexts/UsersContext";
 import { Badge } from "@/components/ui/badge";
 
 interface ClientFormProps {
@@ -15,11 +15,13 @@ interface ClientFormProps {
 }
 
 export default function ClientForm({ formData, setFormData, isEdit = false }: ClientFormProps) {
+  const { users } = useUsers();
+  
   const handleInputChange = (field: keyof Client, value: any) => {
     setFormData((prev: any) => ({ ...prev, [field]: value }));
   };
 
-  const internalStaff = MOCK_USERS.filter(u => u.role === 'capo area' || u.role === 'consulente');
+  const internalStaff = users.filter(u => u.role === 'capo area' || u.role === 'consulente');
 
   const toggleUserAssignment = (userId: string) => {
     const current = formData.assignedUserIds || [];

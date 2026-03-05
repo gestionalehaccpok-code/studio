@@ -33,7 +33,6 @@ import {
   ArchiveRestore
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { MOCK_USERS } from "@/lib/mock-data";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { 
   Dialog, 
@@ -75,6 +74,7 @@ import { Contract, Client, PaymentStatus, Installment, PaymentEntry, ContractLin
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients as useClientsV2 } from "@/lib/contexts/ClientsContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
+import { useUsers } from "@/lib/contexts/UsersContext";
 import ClientForm from "@/components/clients/ClientForm";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -85,6 +85,7 @@ export default function ContrattiPage() {
   const { jobs: allJobs, addJob, updateJob } = useJobs();
   const { clients: allClients, addClient } = useClientsV2();
   const { services: catalogServices } = useServices();
+  const { users } = useUsers();
   const [isSuggesting, setIsSuggesting] = useState(false);
   const [aiContext, setAiContext] = useState("");
   const [isMounted, setIsMounted] = useState(false);
@@ -565,7 +566,7 @@ export default function ContrattiPage() {
     return val.toLocaleString('it-IT', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2 });
   };
 
-  const officeUsers = MOCK_USERS.filter(u => u.role === 'ufficio' || u.role === 'superadmin');
+  const officeUsers = users.filter(u => u.role === 'ufficio' || u.role === 'superadmin');
 
   const filteredAcquisitiJobs = useMemo(() => {
     return allJobs.filter(job => {
@@ -1017,7 +1018,7 @@ export default function ContrattiPage() {
                   <SelectTrigger><SelectValue placeholder="Tutti" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">Tutti</SelectItem>
-                    {MOCK_USERS.map(user => (
+                    {users.map(user => (
                       <SelectItem key={user.id} value={user.id}>{user.name}</SelectItem>
                     ))}
                   </SelectContent>
@@ -1081,7 +1082,7 @@ export default function ContrattiPage() {
               <TableBody>
                 {filteredAcquisitiJobs.map((contract) => {
                   const client = allClients.find(c => c.id === contract.clientId);
-                  const submitter = MOCK_USERS.find(u => u.id === contract.createdBy);
+                  const submitter = users.find(u => u.id === contract.createdBy);
                   const progressValue = calculateJobProgress(contract.items);
 
                   return (
@@ -1468,7 +1469,7 @@ export default function ContrattiPage() {
                             </TableHeader>
                             <TableBody>
                               {selectedJob?.items?.map((item, idx) => {
-                                const assignedUser = MOCK_USERS.find(u => u.id === item.assignedTo);
+                                const assignedUser = users.find(u => u.id === item.assignedTo);
                                 return (
                                   <TableRow key={idx}>
                                     <TableCell className="text-sm font-bold">{item.name}</TableCell>

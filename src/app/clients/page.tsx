@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -9,12 +8,12 @@ import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, 
 import { Input } from "@/components/ui/input";
 import { useState, useMemo, useEffect } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
+import { useUsers } from "@/lib/contexts/UsersContext";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { Client, InspectionReport, Contract } from "@/lib/types";
 import ClientForm from "@/components/clients/ClientForm";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { MOCK_USERS } from "@/lib/mock-data";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { useJobs } from "@/lib/contexts/JobsContext";
@@ -26,6 +25,7 @@ import { PlaceHolderImages } from "@/lib/placeholder-images";
 export default function ClientsPage() {
   const { clients, addClient, updateClient } = useClients();
   const { jobs } = useJobs();
+  const { users } = useUsers();
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState("");
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -112,7 +112,7 @@ export default function ClientsPage() {
     } else {
       addClient(clientData);
       toast({ title: "Cliente Registrato", description: `L'anagrafica di ${clientData.name} è stata salvata con successo.` });
-      setIsAddModalOpen(false);
+      setIsAddOpen(false);
     }
     
     setFormData({
@@ -229,7 +229,7 @@ export default function ClientsPage() {
                     <TableCell>
                       <div className="flex -space-x-2">
                         {(client.assignedUserIds || []).map(userId => {
-                          const user = MOCK_USERS.find(u => u.id === userId);
+                          const user = users.find(u => u.id === userId);
                           if (!user) return null;
                           return (
                             <Avatar key={userId} className="h-7 w-7 border-2 border-white ring-1 ring-slate-100">

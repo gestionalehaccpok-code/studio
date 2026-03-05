@@ -48,7 +48,7 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useServices } from "@/lib/contexts/ServicesContext";
-import { MOCK_USERS } from "@/lib/mock-data";
+import { useUsers } from "@/lib/contexts/UsersContext";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Checkbox } from "@/components/ui/checkbox";
 
@@ -70,6 +70,8 @@ export default function SettingsPage() {
     setCategories, 
     setInspectionSettings 
   } = useServices();
+  
+  const { users, addUser, deleteUser } = useUsers();
   
   // Modals state
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -122,8 +124,8 @@ export default function SettingsPage() {
   });
 
   const consultants = useMemo(() => {
-    return MOCK_USERS.filter(u => u.role === 'consulente');
-  }, []);
+    return users.filter(u => u.role === 'consulente');
+  }, [users]);
 
   const handleAddServiceAction = () => {
     if (!newService.name || !newService.duration || !newService.category) {
@@ -235,7 +237,7 @@ export default function SettingsPage() {
     const newAnalysis: PredefinedAnalysis = { id: Date.now().toString(), name: tempAnalysis.trim() };
     setInspectionSettings({
       ...inspectionSettings,
-      [type]: [...inspectionSettings[type], newAnalysis]
+      [type]: [...inspectionSettings[section.type], newAnalysis]
     });
     setTempAnalysis("");
     toast({ title: "Analisi Aggiunta", description: "La nuova tipologia di analisi è stata salvata." });
@@ -255,10 +257,19 @@ export default function SettingsPage() {
       return;
     }
     
-    // In un'app reale qui chiameresti Firebase Auth e salveresti su Firestore
+    const newUser: User = {
+      id: `USR-${Date.now()}`,
+      name: newUserData.name,
+      email: newUserData.email,
+      role: newUserData.role,
+      managedConsultantIds: newUserData.role === 'capo area' ? newUserData.managedConsultantIds : []
+    };
+
+    addUser(newUser);
+    
     toast({ 
       title: "Utente Aggiunto", 
-      description: `L'utente ${newUserData.name} è stato registrato come ${newUserData.role}.` 
+      description: `L'utente ${newUser.name} è stato registrato come ${newUser.role}.` 
     });
     setIsUserAddOpen(false);
     setNewUserData({
@@ -619,7 +630,7 @@ export default function SettingsPage() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {MOCK_USERS.map((user) => (
+                      {users.map((user) => (
                         <TableRow key={user.id}>
                           <TableCell>
                             <div className="flex items-center gap-3">
@@ -649,9 +660,22 @@ export default function SettingsPage() {
                             <Badge variant="outline" className="text-green-600 bg-green-50 border-green-200">Attivo</Badge>
                           </TableCell>
                           <TableCell className="text-right">
-                            <Button variant="ghost" size="icon">
-                              <MoreVertical className="h-4 w-4 text-muted-foreground" />
-                            </Button>
+                            <div className="flex justify-end gap-2">
+                              <Button 
+                                variant="ghost" 
+                                size="icon" 
+                                className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                                onClick={() => {
+                                  deleteUser(user.id);
+                                  toast({ title: "Utente Rimosso", description: `${user.name} è stato eliminato dal sistema.` });
+                                }}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                              <Button variant="ghost" size="icon" className="h-8 w-8">
+                                <MoreVertical className="h-4 w-4 text-muted-foreground" />
+                              </Button>
+                            </div>
                           </TableCell>
                         </TableRow>
                       ))}

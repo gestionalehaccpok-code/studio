@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -10,10 +9,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
+import { useUsers } from "@/lib/contexts/UsersContext";
 import { useMemo, useState, useEffect } from "react";
 import { format, isAfter, isBefore, addDays, parseISO, addMonths } from "date-fns";
 import { CalendarDays, Wallet, Briefcase, FileWarning, Clock, User, Plus, Search, Check, Info, FileText, MousePointer2, ArrowLeft, Layers, Trash2, AlertTriangle } from "lucide-react";
-import { MOCK_USERS } from "@/lib/mock-data";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
@@ -27,6 +26,7 @@ import { Separator } from "@/components/ui/separator";
 export default function ScadenzarioPage() {
   const { jobs, addJob, deleteJob, deleteJobs } = useJobs();
   const { clients } = useClients();
+  const { users } = useUsers();
   const { services: catalogServices } = useServices();
   const { toast } = useToast();
   const [isMounted, setIsMounted] = useState(false);
@@ -509,7 +509,7 @@ export default function ScadenzarioPage() {
                   </TableHeader>
                   <TableBody>
                     {pendingWorkItems.map((item, idx) => {
-                      const assignee = MOCK_USERS.find(u => u.id === item.assignedTo);
+                      const assignee = users.find(u => u.id === item.assignedTo);
                       const isExpired = isBefore(parseISO(item.deadline), new Date());
                       
                       return (

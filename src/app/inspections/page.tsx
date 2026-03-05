@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -34,6 +33,7 @@ import { useState, useMemo, useEffect, useRef } from "react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
+import { useUsers } from "@/lib/contexts/UsersContext";
 import { 
   Dialog, 
   DialogContent, 
@@ -56,6 +56,7 @@ import { Separator } from "@/components/ui/separator";
 export default function InspectionsPage() {
   const { jobs: allContracts } = useJobs();
   const { clients: allClients } = useClients();
+  const { users } = useUsers();
   const { inspectionSettings } = useServices();
   const { toast } = useToast();
   
