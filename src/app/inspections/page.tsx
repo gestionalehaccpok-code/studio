@@ -134,7 +134,7 @@ export default function InspectionsPage() {
     const analysis = inspectionSettings.tamponi.find(a => a.id === currentTampone.analysisId);
     setInspectionData(prev => ({
       ...prev,
-      tamponi: [...prev.tamponi, { ...currentTampone, id: Date.now().toString(), analysisName: analysis?.name || "" }]
+      tamponi: [...prev.tamponi, { ...currentTampone, id: Date.now().toString(), analysisName: analysis?.name || "", description: analysis?.name || "" }]
     }));
     setCurrentTampone({ analysisId: "", time: "", description: "", pointDescription: "" });
   };
@@ -144,7 +144,7 @@ export default function InspectionsPage() {
     const analysis = inspectionSettings.acqua.find(a => a.id === currentAcqua.analysisId);
     setInspectionData(prev => ({
       ...prev,
-      prelieviAcqua: [...prev.prelieviAcqua, { ...currentAcqua, id: Date.now().toString(), analysisName: analysis?.name || "" }]
+      prelieviAcqua: [...prev.prelieviAcqua, { ...currentAcqua, id: Date.now().toString(), analysisName: analysis?.name || "", description: analysis?.name || "" }]
     }));
     setCurrentAcqua({ analysisId: "", time: "", temperature: "", description: "", pointDescription: "" });
   };
@@ -154,7 +154,7 @@ export default function InspectionsPage() {
     const analysis = inspectionSettings.alimenti.find(a => a.id === currentAlimento.analysisId);
     setInspectionData(prev => ({
       ...prev,
-      prelieviAlimenti: [...prev.prelieviAlimenti, { ...currentAlimento, id: Date.now().toString(), analysisName: analysis?.name || "" }]
+      prelieviAlimenti: [...prev.prelieviAlimenti, { ...currentAlimento, id: Date.now().toString(), analysisName: analysis?.name || "", description: analysis?.name || "" }]
     }));
     setCurrentAlimento({ analysisId: "", time: "", description: "", pointDescription: "" });
   };
@@ -196,7 +196,7 @@ export default function InspectionsPage() {
       inspectorId: "1",
       content: reportNotes,
       status: 'finalized',
-      inspectionData: inspectionData,
+      inspectionData: JSON.parse(JSON.stringify(inspectionData)),
       signature: signatureData
     };
 
@@ -673,7 +673,7 @@ export default function InspectionsPage() {
                   </div>
                 </div>
 
-                <div className="space-y-6">
+                <div className="space-y-8">
                   <div className="p-4 bg-slate-50 border rounded-lg">
                     <h3 className="text-[10px] font-black uppercase tracking-widest text-primary mb-2 border-b">Riferimenti</h3>
                     <div className="grid grid-cols-2 gap-4 text-xs">
@@ -688,8 +688,96 @@ export default function InspectionsPage() {
                     </div>
                   </div>
 
-                  <div className="whitespace-pre-wrap text-[11px] leading-relaxed font-body text-slate-700">
-                    {viewingReport?.content}
+                  {/* SEZIONE DATI TECNICI VISITE ISPETTIVE */}
+                  {viewingReport?.inspectionData && (
+                    <div className="space-y-6">
+                      {(viewingReport.inspectionData.tamponi?.length > 0) && (
+                        <div className="space-y-2">
+                          <h4 className="text-[10px] font-black uppercase tracking-widest text-purple-700 flex items-center gap-2">
+                            <FlaskConical className="h-3 w-3" /> Campionamenti Tamponi Superfici
+                          </h4>
+                          <Table className="border rounded-md overflow-hidden">
+                            <TableHeader className="bg-slate-50">
+                              <TableRow className="h-8">
+                                <TableHead className="text-[9px] h-8">Analisi</TableHead>
+                                <TableHead className="text-[9px] h-8">Ora</TableHead>
+                                <TableHead className="text-[9px] h-8">Punto Prelievo</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {viewingReport.inspectionData.tamponi.map((t, idx) => (
+                                <TableRow key={idx} className="h-8">
+                                  <TableCell className="text-[10px] font-bold py-1">{t.analysisName}</TableCell>
+                                  <TableCell className="text-[10px] py-1">{t.time}</TableCell>
+                                  <TableCell className="text-[10px] italic py-1">{t.pointDescription}</TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </div>
+                      )}
+
+                      {(viewingReport.inspectionData.prelieviAcqua?.length > 0) && (
+                        <div className="space-y-2">
+                          <h4 className="text-[10px] font-black uppercase tracking-widest text-blue-700 flex items-center gap-2">
+                            <Droplets className="h-3 w-3" /> Campionamenti Acqua
+                          </h4>
+                          <Table className="border rounded-md overflow-hidden">
+                            <TableHeader className="bg-slate-50">
+                              <TableRow className="h-8">
+                                <TableHead className="text-[9px] h-8">Tipologia</TableHead>
+                                <TableHead className="text-[9px] h-8">Ora</TableHead>
+                                <TableHead className="text-[9px] h-8">Temp.</TableHead>
+                                <TableHead className="text-[9px] h-8">Punto Prelievo</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {viewingReport.inspectionData.prelieviAcqua.map((a, idx) => (
+                                <TableRow key={idx} className="h-8">
+                                  <TableCell className="text-[10px] font-bold py-1">{a.analysisName}</TableCell>
+                                  <TableCell className="text-[10px] py-1">{a.time}</TableCell>
+                                  <TableCell className="text-[10px] font-bold text-blue-600 py-1">{a.temperature}°C</TableCell>
+                                  <TableCell className="text-[10px] italic py-1">{a.pointDescription}</TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </div>
+                      )}
+
+                      {(viewingReport.inspectionData.prelieviAlimenti?.length > 0) && (
+                        <div className="space-y-2">
+                          <h4 className="text-[10px] font-black uppercase tracking-widest text-orange-700 flex items-center gap-2">
+                            <Pizza className="h-3 w-3" /> Campionamenti Alimenti
+                          </h4>
+                          <Table className="border rounded-md overflow-hidden">
+                            <TableHeader className="bg-slate-50">
+                              <TableRow className="h-8">
+                                <TableHead className="text-[9px] h-8">Analisi</TableHead>
+                                <TableHead className="text-[9px] h-8">Ora</TableHead>
+                                <TableHead className="text-[9px] h-8">Punto Prelievo</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {viewingReport.inspectionData.prelieviAlimenti.map((al, idx) => (
+                                <TableRow key={idx} className="h-8">
+                                  <TableCell className="text-[10px] font-bold py-1">{al.analysisName}</TableCell>
+                                  <TableCell className="text-[10px] py-1">{al.time}</TableCell>
+                                  <TableCell className="text-[10px] italic py-1">{al.pointDescription}</TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="space-y-2">
+                    <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b">Osservazioni e Note Tecniche</h3>
+                    <div className="whitespace-pre-wrap text-[11px] leading-relaxed font-body text-slate-700">
+                      {viewingReport?.content}
+                    </div>
                   </div>
                 </div>
 
