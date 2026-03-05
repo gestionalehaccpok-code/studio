@@ -400,7 +400,7 @@ export default function ContractsPage() {
                   {step === 2 && (
                     <div className="space-y-6 py-4">
                       <div className="space-y-4">
-                        <Label className="text-base">Tipologie di Lavorazione (auch multiple)</Label>
+                        <Label className="text-base">Tipologie di Lavorazione (anche multiple)</Label>
                         <div className="grid gap-3 p-4 border rounded-lg bg-muted/20">
                           <div className="flex items-center space-x-3">
                             <Checkbox 
@@ -737,8 +737,8 @@ export default function ContractsPage() {
                         <div className="space-y-4 pt-2">
                           <div className="flex items-center justify-between p-4 border rounded-xl bg-muted/20">
                             <div className="space-y-0.5">
-                              <Label className="text-base">Pagamento Rateale</Label>
-                              <p className="text-xs text-muted-foreground">Attiva per suddividere l'importo in più rate</p>
+                              <Label className="text-base">Richiedi pagamento rateale</Label>
+                              <p className="text-xs text-muted-foreground">Attiva per richiedere la rateizzazione del pagamento al reparto amministrativo.</p>
                             </div>
                             <Switch 
                               checked={isRateale}
