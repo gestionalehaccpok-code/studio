@@ -41,6 +41,14 @@ export interface Installment {
   amount: number;
 }
 
+export interface PaymentEntry {
+  id: string;
+  date: string;
+  amount: number;
+  method: string;
+  note?: string;
+}
+
 export interface Contract {
   id: string;
   clientId: string;
@@ -56,9 +64,11 @@ export interface Contract {
   paymentProofName?: string; // Nome file giustificativo
   paymentMethod?: string;
   installments?: Installment[];
+  payments?: PaymentEntry[]; // Storico incassi registrati
   clauses: string[];
   paymentStatus?: PaymentStatus;
   inspectionData?: InspectionData;
+  createdBy?: string; // ID dell'utente che ha creato il contratto
 }
 
 export interface WorkOrder {
