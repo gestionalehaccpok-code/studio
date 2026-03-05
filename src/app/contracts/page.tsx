@@ -14,14 +14,11 @@ import {
   ChevronRight, 
   Check, 
   UserPlus, 
-  Building2, 
   Calendar,
-  Thermometer,
-  Droplets,
   FlaskConical,
+  Droplets,
   Pizza,
   Trash2,
-  Clock,
   Euro,
   PenTool,
   Smartphone,
@@ -29,7 +26,12 @@ import {
   CreditCard,
   Banknote,
   Receipt,
-  User
+  User,
+  Edit2,
+  Briefcase,
+  MapPin,
+  Mail,
+  Phone
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { MOCK_CONTRACTS, MOCK_CLIENTS, MOCK_SERVICES } from "@/lib/mock-data";
@@ -56,7 +58,18 @@ import { Switch } from "@/components/ui/switch";
 type Tampone = { id: string; time: string; description: string };
 type PrelievoAcqua = { id: string; time: string; temperature: string; description: string };
 type PrelievoAlimenti = { id: string; time: string; description: string };
-type Corsista = { id: string; nome: string; cognome: string; codiceFiscale: string };
+
+type Corsista = { 
+  id: string; 
+  nome: string; 
+  cognome: string; 
+  luogoNascita: string; 
+  dataNascita: string; 
+  mansione: string; 
+  dataAssunzione: string; 
+  email: string; 
+  telefono: string;
+};
 
 export default function ContractsPage() {
   const [isSuggesting, setIsSuggesting] = useState(false);
@@ -79,6 +92,11 @@ export default function ContractsPage() {
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const [serviceConfigs, setServiceConfigs] = useState<Record<string, { qty: number, price: number, taxRate: number }>>({});
   const [serviceCorsisti, setServiceCorsisti] = useState<Record<string, Corsista[]>>({});
+
+  // Corsista Modal State
+  const [isCorsistaModalOpen, setIsCorsistaModalOpen] = useState(false);
+  const [currentServiceIdForCorsista, setCurrentServiceIdForCorsista] = useState<string | null>(null);
+  const [editingCorsista, setEditingCorsista] = useState<Corsista | null>(null);
 
   // Step 4 (Inspection Details) State
   const [tamponi, setTamponi] = useState<Tampone[]>([]);
@@ -206,7 +224,7 @@ export default function ContractsPage() {
       if (service?.type === 'formazione') {
         setServiceCorsisti(prev => ({
           ...prev,
-          [id]: [{ id: Date.now().toString(), nome: "", cognome: "", codiceFiscale: "" }]
+          [id]: []
         }));
       }
     }
@@ -219,27 +237,54 @@ export default function ContractsPage() {
     }));
   };
 
-  const addCorsista = (serviceId: string) => {
-    setServiceCorsisti(prev => ({
-      ...prev,
-      [serviceId]: [
-        ...(prev[serviceId] || []),
-        { id: Date.now().toString(), nome: "", cognome: "", codiceFiscale: "" }
-      ]
-    }));
+  const openCorsistaModal = (serviceId: string, corsista?: Corsista) => {
+    setCurrentServiceIdForCorsista(serviceId);
+    if (corsista) {
+      setEditingCorsista({ ...corsista });
+    } else {
+      setEditingCorsista({
+        id: Date.now().toString(),
+        nome: "",
+        cognome: "",
+        luogoNascita: "",
+        dataNascita: "",
+        mansione: "",
+        dataAssunzione: "",
+        email: "",
+        telefono: ""
+      });
+    }
+    setIsCorsistaModalOpen(true);
+  };
+
+  const handleSaveCorsista = () => {
+    if (!currentServiceIdForCorsista || !editingCorsista) return;
+
+    setServiceCorsisti(prev => {
+      const existing = prev[currentServiceIdForCorsista] || [];
+      const index = existing.findIndex(c => c.id === editingCorsista.id);
+      
+      let newList;
+      if (index > -1) {
+        newList = existing.map(c => c.id === editingCorsista.id ? editingCorsista : c);
+      } else {
+        newList = [...existing, editingCorsista];
+      }
+
+      return {
+        ...prev,
+        [currentServiceIdForCorsista]: newList
+      };
+    });
+
+    setIsCorsistaModalOpen(false);
+    setEditingCorsista(null);
   };
 
   const removeCorsista = (serviceId: string, corsistaId: string) => {
     setServiceCorsisti(prev => ({
       ...prev,
       [serviceId]: (prev[serviceId] || []).filter(c => c.id !== corsistaId)
-    }));
-  };
-
-  const updateCorsista = (serviceId: string, corsistaId: string, field: keyof Corsista, value: string) => {
-    setServiceCorsisti(prev => ({
-      ...prev,
-      [serviceId]: (prev[serviceId] || []).map(c => c.id === corsistaId ? { ...c, [field]: value } : c)
     }));
   };
 
@@ -271,7 +316,6 @@ export default function ContractsPage() {
   const hasVisita = selectedJobTypes.includes('visita');
   const maxSteps = 2 + (hasContractType ? 1 : 0) + (hasVisita ? 1 : 0) + 1;
 
-  // Helper to get step content label
   const getStepLabel = (currentStep: number) => {
     if (currentStep === 1) return "Selezione Cliente";
     if (currentStep === 2) return "Tipologia Lavorazione";
@@ -551,57 +595,47 @@ export default function ContractsPage() {
                                       <div className="space-y-3 bg-white p-3 rounded border border-dashed border-blue-200">
                                         <div className="flex items-center justify-between border-b border-blue-100 pb-2">
                                           <div className="flex items-center gap-1.5 text-xs font-bold text-blue-800 uppercase tracking-tight">
-                                            <User className="h-3.5 w-3.5" /> Dati Corsisti
+                                            <User className="h-3.5 w-3.5" /> Elenco Corsisti
                                           </div>
                                           <Button 
                                             variant="ghost" 
                                             size="sm" 
-                                            onClick={() => addCorsista(service.id)}
-                                            className="h-6 text-[10px] gap-1 hover:bg-blue-50"
+                                            onClick={() => openCorsistaModal(service.id)}
+                                            className="h-6 text-[10px] gap-1 hover:bg-blue-50 text-blue-700"
                                           >
                                             <Plus className="h-3 w-3" /> Aggiungi
                                           </Button>
                                         </div>
-                                        <div className="space-y-3">
-                                          {corsisti.map((c, idx) => (
-                                            <div key={c.id} className="grid grid-cols-12 gap-2 items-end">
-                                              <div className="col-span-3">
-                                                <Label className="text-[9px] uppercase">Nome</Label>
-                                                <Input 
-                                                  value={c.nome} 
-                                                  onChange={(e) => updateCorsista(service.id, c.id, 'nome', e.target.value)}
-                                                  className="h-7 text-[11px]" 
-                                                />
+                                        <div className="space-y-2">
+                                          {corsisti.map((c) => (
+                                            <div key={c.id} className="flex items-center justify-between p-2 rounded bg-muted/20 text-xs border">
+                                              <div className="flex flex-col">
+                                                <span className="font-bold">{c.nome} {c.cognome}</span>
+                                                <span className="text-[10px] text-muted-foreground">{c.mansione}</span>
                                               </div>
-                                              <div className="col-span-3">
-                                                <Label className="text-[9px] uppercase">Cognome</Label>
-                                                <Input 
-                                                  value={c.cognome} 
-                                                  onChange={(e) => updateCorsista(service.id, c.id, 'cognome', e.target.value)}
-                                                  className="h-7 text-[11px]" 
-                                                />
-                                              </div>
-                                              <div className="col-span-5">
-                                                <Label className="text-[9px] uppercase">Cod. Fiscale / Email</Label>
-                                                <Input 
-                                                  value={c.codiceFiscale} 
-                                                  onChange={(e) => updateCorsista(service.id, c.id, 'codiceFiscale', e.target.value)}
-                                                  className="h-7 text-[11px]" 
-                                                />
-                                              </div>
-                                              <div className="col-span-1">
+                                              <div className="flex items-center gap-1">
+                                                <Button 
+                                                  variant="ghost" 
+                                                  size="icon" 
+                                                  onClick={() => openCorsistaModal(service.id, c)}
+                                                  className="h-7 w-7 text-primary/70 hover:text-primary"
+                                                >
+                                                  <Edit2 className="h-3 w-3" />
+                                                </Button>
                                                 <Button 
                                                   variant="ghost" 
                                                   size="icon" 
                                                   onClick={() => removeCorsista(service.id, c.id)}
-                                                  className="h-7 w-7 text-destructive/60 hover:text-destructive"
-                                                  disabled={corsisti.length === 1 && idx === 0}
+                                                  className="h-7 w-7 text-destructive/70 hover:text-destructive"
                                                 >
-                                                  <Trash2 className="h-3.5 w-3.5" />
+                                                  <Trash2 className="h-3 w-3" />
                                                 </Button>
                                               </div>
                                             </div>
                                           ))}
+                                          {corsisti.length === 0 && (
+                                            <p className="text-[10px] text-center text-muted-foreground italic py-2">Nessun corsista inserito</p>
+                                          )}
                                         </div>
                                       </div>
                                     )}
@@ -744,8 +778,8 @@ export default function ContractsPage() {
                         </div>
                       </section>
 
-                      {/* Riepilogo Formazione se presente */}
-                      {Object.keys(serviceCorsisti).length > 0 && (
+                      {/* Riepilogo Formazione */}
+                      {Object.values(serviceCorsisti).some(list => list.length > 0) && (
                         <section className="space-y-4">
                           <div className="flex items-center gap-2 border-b pb-2">
                             <User className="h-5 w-5 text-blue-600" />
@@ -762,7 +796,7 @@ export default function ContractsPage() {
                                     {corsisti.map(c => (
                                       <div key={c.id} className="text-xs flex justify-between">
                                         <span className="font-medium">{c.nome} {c.cognome}</span>
-                                        <span className="text-muted-foreground font-mono">{c.codiceFiscale}</span>
+                                        <span className="text-muted-foreground">{c.mansione}</span>
                                       </div>
                                     ))}
                                   </div>
@@ -841,7 +875,6 @@ export default function ContractsPage() {
                           </RadioGroup>
                         </div>
 
-                        {/* Giustificativo / Stripe Integration */}
                         {['contanti', 'assegno', 'bonifico'].includes(paymentMethod) && (
                           <div className="space-y-2 animate-in fade-in slide-in-from-top-2">
                             <Label>Giustificativo / Note Pagamento</Label>
@@ -974,6 +1007,86 @@ export default function ContractsPage() {
             </Dialog>
           </div>
         </div>
+
+        {/* Corsista Details Modal */}
+        <Dialog open={isCorsistaModalOpen} onOpenChange={setIsCorsistaModalOpen}>
+          <DialogContent className="sm:max-w-[600px]">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <User className="h-5 w-5 text-primary" /> 
+                {editingCorsista?.nome ? "Modifica Corsista" : "Nuovo Corsista"}
+              </DialogTitle>
+            </DialogHeader>
+            {editingCorsista && (
+              <div className="grid grid-cols-2 gap-4 py-4">
+                <div className="space-y-1.5">
+                  <Label>Nome</Label>
+                  <Input 
+                    value={editingCorsista.nome} 
+                    onChange={(e) => setEditingCorsista({...editingCorsista, nome: e.target.value})} 
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Cognome</Label>
+                  <Input 
+                    value={editingCorsista.cognome} 
+                    onChange={(e) => setEditingCorsista({...editingCorsista, cognome: e.target.value})} 
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="flex items-center gap-1"><MapPin className="h-3 w-3" /> Luogo di Nascita</Label>
+                  <Input 
+                    value={editingCorsista.luogoNascita} 
+                    onChange={(e) => setEditingCorsista({...editingCorsista, luogoNascita: e.target.value})} 
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="flex items-center gap-1"><Calendar className="h-3 w-3" /> Data di Nascita</Label>
+                  <Input 
+                    type="date"
+                    value={editingCorsista.dataNascita} 
+                    onChange={(e) => setEditingCorsista({...editingCorsista, dataNascita: e.target.value})} 
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="flex items-center gap-1"><Briefcase className="h-3 w-3" /> Mansione</Label>
+                  <Input 
+                    value={editingCorsista.mansione} 
+                    onChange={(e) => setEditingCorsista({...editingCorsista, mansione: e.target.value})} 
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="flex items-center gap-1"><Calendar className="h-3 w-3" /> Data Assunzione</Label>
+                  <Input 
+                    type="date"
+                    value={editingCorsista.dataAssunzione} 
+                    onChange={(e) => setEditingCorsista({...editingCorsista, dataAssunzione: e.target.value})} 
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="flex items-center gap-1"><Mail className="h-3 w-3" /> Email</Label>
+                  <Input 
+                    type="email"
+                    value={editingCorsista.email} 
+                    onChange={(e) => setEditingCorsista({...editingCorsista, email: e.target.value})} 
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="flex items-center gap-1"><Phone className="h-3 w-3" /> Recapito Telefonico</Label>
+                  <Input 
+                    value={editingCorsista.telefono} 
+                    onChange={(e) => setEditingCorsista({...editingCorsista, telefono: e.target.value})} 
+                  />
+                </div>
+              </div>
+            )}
+            <DialogFooter>
+              <Button onClick={handleSaveCorsista} className="w-full">
+                Salva Corsista
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         <Card className="shadow-sm border-none">
           <CardHeader className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
