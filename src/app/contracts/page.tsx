@@ -21,7 +21,14 @@ import {
   FlaskConical,
   Pizza,
   Trash2,
-  Clock
+  Clock,
+  Euro,
+  PenTool,
+  Smartphone,
+  Wallet,
+  CreditCard,
+  Banknote,
+  Receipt
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { MOCK_CONTRACTS, MOCK_CLIENTS, MOCK_SERVICES } from "@/lib/mock-data";
@@ -41,6 +48,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { addMonths, format } from "date-fns";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Separator } from "@/components/ui/separator";
 
 type Tampone = { id: string; time: string; description: string };
 type PrelievoAcqua = { id: string; time: string; temperature: string; description: string };
@@ -65,12 +74,17 @@ export default function ContractsPage() {
   // Step 3 (Contract Services) State
   const [serviceSearch, setServiceSearch] = useState("");
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
-  const [serviceConfigs, setServiceConfigs] = useState<Record<string, { qty: number, price: number }>>({});
+  const [serviceConfigs, setServiceConfigs] = useState<Record<string, { qty: number, price: number, taxRate: number }>>({});
 
   // Step 4 (Inspection Details) State
   const [tamponi, setTamponi] = useState<Tampone[]>([]);
   const [prelieviAcqua, setPrelieviAcqua] = useState<PrelievoAcqua[]>([]);
   const [prelieviAlimenti, setPrelieviAlimenti] = useState<PrelievoAlimenti[]>([]);
+
+  // Step 5 (Summary & Payment) State
+  const [signatureMethod, setSignatureMethod] = useState("grafica");
+  const [paymentMethod, setPaymentMethod] = useState("bonifico");
+  const [acconto, setAcconto] = useState(0);
 
   useEffect(() => {
     setIsMounted(true);
@@ -106,13 +120,29 @@ export default function ContractsPage() {
     );
   }, [serviceSearch]);
 
-  const totalValue = useMemo(() => {
+  const subtotalValue = useMemo(() => {
     return selectedServiceIds.reduce((acc, id) => {
       const config = serviceConfigs[id];
       if (!config) return acc;
       return acc + (config.price * config.qty);
     }, 0);
   }, [selectedServiceIds, serviceConfigs]);
+
+  const totalTaxValue = useMemo(() => {
+    return selectedServiceIds.reduce((acc, id) => {
+      const config = serviceConfigs[id];
+      if (!config) return acc;
+      return acc + ((config.price * config.qty) * (config.taxRate / 100));
+    }, 0);
+  }, [selectedServiceIds, serviceConfigs]);
+
+  const totalValue = subtotalValue + totalTaxValue;
+
+  const paymentStatus = useMemo(() => {
+    if (acconto === 0) return "non_saldato";
+    if (acconto >= totalValue) return "saldato";
+    return "parziale";
+  }, [acconto, totalValue]);
 
   const resetJobModal = () => {
     setStep(1);
@@ -127,6 +157,9 @@ export default function ContractsPage() {
     setTamponi([]);
     setPrelieviAcqua([]);
     setPrelieviAlimenti([]);
+    setSignatureMethod("grafica");
+    setPaymentMethod("bonifico");
+    setAcconto(0);
   };
 
   const handleCreateJob = () => {
@@ -150,12 +183,12 @@ export default function ContractsPage() {
       setSelectedServiceIds(prev => [...prev, id]);
       setServiceConfigs(prev => ({
         ...prev,
-        [id]: { qty: 1, price: service?.price || 0 }
+        [id]: { qty: 1, price: service?.price || 0, taxRate: service?.taxRate || 22 }
       }));
     }
   };
 
-  const updateServiceConfig = (id: string, field: 'qty' | 'price', value: number) => {
+  const updateServiceConfig = (id: string, field: 'qty' | 'price' | 'taxRate', value: number) => {
     setServiceConfigs(prev => ({
       ...prev,
       [id]: { ...prev[id], [field]: value }
@@ -188,7 +221,7 @@ export default function ContractsPage() {
 
   const hasContractType = selectedJobTypes.includes('nuovo') || selectedJobTypes.includes('rinnovo');
   const hasVisita = selectedJobTypes.includes('visita');
-  const maxSteps = 2 + (hasContractType ? 1 : 0) + (hasVisita ? 1 : 0);
+  const maxSteps = 2 + (hasContractType ? 1 : 0) + (hasVisita ? 1 : 0) + 1;
 
   // Helper to get step content label
   const getStepLabel = (currentStep: number) => {
@@ -198,7 +231,11 @@ export default function ContractsPage() {
       if (hasContractType) return "Configurazione Servizi";
       if (hasVisita) return "Composizione Verbale";
     }
-    if (currentStep === 4) return "Composizione Verbale";
+    if (currentStep === 4) {
+      if (hasContractType && hasVisita) return "Composizione Verbale";
+      return "Riepilogo e Firma";
+    }
+    if (currentStep === 5) return "Riepilogo e Firma";
     return "";
   };
 
@@ -281,7 +318,7 @@ export default function ContractsPage() {
                   <Plus className="h-4 w-4" /> Nuova Lavorazione
                 </Button>
               </DialogTrigger>
-              <DialogContent className="sm:max-w-[650px] max-h-[90vh] flex flex-col">
+              <DialogContent className="sm:max-w-[700px] max-h-[90vh] flex flex-col">
                 <DialogHeader>
                   <DialogTitle>Nuova Lavorazione - {getStepLabel(step)} ({step}/{maxSteps})</DialogTitle>
                 </DialogHeader>
@@ -389,200 +426,306 @@ export default function ContractsPage() {
                     </div>
                   )}
 
-                  {((step === 3 && hasContractType) || (step === 3 && !hasContractType && hasVisita) || (step === 4 && hasVisita)) && (
-                    <>
-                      {/* Step Content: Contract Services */}
-                      {step === 3 && hasContractType && (
-                        <div className="space-y-4 py-4">
-                          <div className="flex flex-col gap-4">
-                            <Label className="text-base">Configura Servizi a Catalogo</Label>
-                            <div className="relative">
-                              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                              <Input 
-                                placeholder="Cerca servizio..." 
-                                className="pl-9"
-                                value={serviceSearch}
-                                onChange={(e) => setServiceSearch(e.target.value)}
-                              />
-                            </div>
-                          </div>
-                          
-                          <ScrollArea className="h-[350px] border rounded-md p-4">
-                            <div className="space-y-6">
-                              {filteredServices.map(service => {
-                                const isSelected = selectedServiceIds.includes(service.id);
-                                const config = serviceConfigs[service.id];
-                                
-                                return (
-                                  <div key={service.id} className={`flex flex-col gap-3 p-3 rounded-lg border transition-colors ${isSelected ? 'bg-primary/5 border-primary/30' : 'hover:bg-accent/50'}`}>
-                                    <div className="flex items-start space-x-3">
-                                      <Checkbox 
-                                        id={service.id} 
-                                        checked={isSelected}
-                                        onCheckedChange={() => toggleService(service.id)}
-                                      />
-                                      <div className="flex-1 grid gap-1">
-                                        <label
-                                          htmlFor={service.id}
-                                          className="text-sm font-bold leading-none cursor-pointer"
-                                        >
-                                          {service.name}
-                                        </label>
-                                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                                          <Calendar className="h-3 w-3" />
-                                          Scadenza stimata: <span className="font-medium text-foreground">{getEstimatedExpiry(service.duration)}</span>
-                                        </div>
-                                      </div>
+                  {step === 3 && hasContractType && (
+                    <div className="space-y-4 py-4">
+                      <div className="flex flex-col gap-4">
+                        <Label className="text-base">Configura Servizi a Catalogo</Label>
+                        <div className="relative">
+                          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                          <Input 
+                            placeholder="Cerca servizio..." 
+                            className="pl-9"
+                            value={serviceSearch}
+                            onChange={(e) => setServiceSearch(e.target.value)}
+                          />
+                        </div>
+                      </div>
+                      
+                      <ScrollArea className="h-[350px] border rounded-md p-4">
+                        <div className="space-y-6">
+                          {filteredServices.map(service => {
+                            const isSelected = selectedServiceIds.includes(service.id);
+                            const config = serviceConfigs[service.id];
+                            
+                            return (
+                              <div key={service.id} className={`flex flex-col gap-3 p-3 rounded-lg border transition-colors ${isSelected ? 'bg-primary/5 border-primary/30' : 'hover:bg-accent/50'}`}>
+                                <div className="flex items-start space-x-3">
+                                  <Checkbox 
+                                    id={service.id} 
+                                    checked={isSelected}
+                                    onCheckedChange={() => toggleService(service.id)}
+                                  />
+                                  <div className="flex-1 grid gap-1">
+                                    <label
+                                      htmlFor={service.id}
+                                      className="text-sm font-bold leading-none cursor-pointer"
+                                    >
+                                      {service.name}
+                                    </label>
+                                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                                      <Calendar className="h-3 w-3" />
+                                      Scadenza stimata: <span className="font-medium text-foreground">{getEstimatedExpiry(service.duration)}</span>
                                     </div>
-
-                                    {isSelected && (
-                                      <div className="grid grid-cols-2 gap-4 pl-7 animate-in fade-in slide-in-from-top-1">
-                                        <div className="space-y-1.5">
-                                          <Label className="text-[10px] uppercase text-muted-foreground">Quantità</Label>
-                                          <Input 
-                                            type="number" 
-                                            min="1"
-                                            value={config?.qty}
-                                            onChange={(e) => updateServiceConfig(service.id, 'qty', parseInt(e.target.value) || 1)}
-                                            className="h-8 text-xs"
-                                          />
-                                        </div>
-                                        <div className="space-y-1.5">
-                                          <Label className="text-[10px] uppercase text-muted-foreground">Prezzo (€)</Label>
-                                          <Input 
-                                            type="number" 
-                                            value={config?.price}
-                                            onChange={(e) => updateServiceConfig(service.id, 'price', parseFloat(e.target.value) || 0)}
-                                            className="h-8 text-xs"
-                                          />
-                                        </div>
-                                      </div>
-                                    )}
                                   </div>
-                                );
-                              })}
+                                </div>
+
+                                {isSelected && (
+                                  <div className="grid grid-cols-2 gap-4 pl-7 animate-in fade-in slide-in-from-top-1">
+                                    <div className="space-y-1.5">
+                                      <Label className="text-[10px] uppercase text-muted-foreground">Quantità</Label>
+                                      <Input 
+                                        type="number" 
+                                        min="1"
+                                        value={config?.qty}
+                                        onChange={(e) => updateServiceConfig(service.id, 'qty', parseInt(e.target.value) || 1)}
+                                        className="h-8 text-xs"
+                                      />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                      <Label className="text-[10px] uppercase text-muted-foreground">Prezzo Unit. (€)</Label>
+                                      <Input 
+                                        type="number" 
+                                        value={config?.price}
+                                        onChange={(e) => updateServiceConfig(service.id, 'price', parseFloat(e.target.value) || 0)}
+                                        className="h-8 text-xs"
+                                      />
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </ScrollArea>
+                    </div>
+                  )}
+
+                  {((step === 3 && !hasContractType && hasVisita) || (step === 4 && hasContractType && hasVisita)) && (
+                    <div className="space-y-6 py-4 animate-in fade-in slide-in-from-right-4">
+                      <div className="space-y-4">
+                        <div className="flex items-center justify-between border-b pb-2">
+                          <div className="flex items-center gap-2">
+                            <FlaskConical className="h-5 w-5 text-purple-500" />
+                            <Label className="text-lg font-bold">Tamponi</Label>
+                          </div>
+                          <Button variant="outline" size="sm" onClick={addTampone} className="gap-2">
+                            <Plus className="h-3.5 w-3.5" /> Aggiungi
+                          </Button>
+                        </div>
+                        <div className="space-y-3">
+                          {tamponi.map((t) => (
+                            <div key={t.id} className="grid grid-cols-12 gap-3 p-3 border rounded-lg bg-muted/10 relative">
+                              <div className="col-span-3">
+                                <Label className="text-[10px] uppercase mb-1 block">Orario</Label>
+                                <Input type="time" value={t.time} onChange={(e) => updateTampone(t.id, 'time', e.target.value)} className="h-8 text-xs" />
+                              </div>
+                              <div className="col-span-8">
+                                <Label className="text-[10px] uppercase mb-1 block">Descrizione Prelievo</Label>
+                                <Input placeholder="Es: Banco carne, Tagliere..." value={t.description} onChange={(e) => updateTampone(t.id, 'description', e.target.value)} className="h-8 text-xs" />
+                              </div>
+                              <div className="col-span-1 flex items-end">
+                                <Button variant="ghost" size="icon" onClick={() => removeTampone(t.id)} className="h-8 w-8 text-destructive">
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
                             </div>
-                          </ScrollArea>
-                          
-                          <div className="flex justify-between items-center p-4 bg-primary/10 rounded-lg border-2 border-primary/20 shadow-inner">
-                            <div className="flex flex-col">
-                              <span className="text-xs font-semibold text-primary uppercase tracking-tight">Valore Totale</span>
-                              <span className="text-2xl font-black text-primary">
-                                €{isMounted ? totalValue.toLocaleString() : "..."}
-                              </span>
+                          ))}
+                          {tamponi.length === 0 && <p className="text-xs text-center text-muted-foreground py-2 italic">Nessun tampone inserito</p>}
+                        </div>
+                      </div>
+
+                      <div className="space-y-4">
+                        <div className="flex items-center justify-between border-b pb-2">
+                          <div className="flex items-center gap-2">
+                            <Droplets className="h-5 w-5 text-blue-500" />
+                            <Label className="text-lg font-bold">Prelievo Acqua</Label>
+                          </div>
+                          <Button variant="outline" size="sm" onClick={addPrelievoAcqua} className="gap-2">
+                            <Plus className="h-3.5 w-3.5" /> Aggiungi
+                          </Button>
+                        </div>
+                        <div className="space-y-3">
+                          {prelieviAcqua.map((p) => (
+                            <div key={p.id} className="grid grid-cols-12 gap-3 p-3 border rounded-lg bg-muted/10 relative">
+                              <div className="col-span-3">
+                                <Label className="text-[10px] uppercase mb-1 block">Orario</Label>
+                                <Input type="time" value={p.time} onChange={(e) => updatePrelievoAcqua(p.id, 'time', e.target.value)} className="h-8 text-xs" />
+                              </div>
+                              <div className="col-span-3">
+                                <Label className="text-[10px] uppercase mb-1 block">Temp. (°C)</Label>
+                                <Input type="number" step="0.1" value={p.temperature} onChange={(e) => updatePrelievoAcqua(p.id, 'temperature', e.target.value)} className="h-8 text-xs" />
+                              </div>
+                              <div className="col-span-5">
+                                <Label className="text-[10px] uppercase mb-1 block">Descrizione</Label>
+                                <Input placeholder="Es: Rubinetto cucina..." value={p.description} onChange={(e) => updatePrelievoAcqua(p.id, 'description', e.target.value)} className="h-8 text-xs" />
+                              </div>
+                              <div className="col-span-1 flex items-end">
+                                <Button variant="ghost" size="icon" onClick={() => removePrelievoAcqua(p.id)} className="h-8 w-8 text-destructive">
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
                             </div>
-                            <Badge className="bg-primary text-primary-foreground font-bold">
-                              {selectedServiceIds.length} Servizi
-                            </Badge>
+                          ))}
+                          {prelieviAcqua.length === 0 && <p className="text-xs text-center text-muted-foreground py-2 italic">Nessun prelievo acqua inserito</p>}
+                        </div>
+                      </div>
+
+                      <div className="space-y-4">
+                        <div className="flex items-center justify-between border-b pb-2">
+                          <div className="flex items-center gap-2">
+                            <Pizza className="h-5 w-5 text-orange-500" />
+                            <Label className="text-lg font-bold">Prelievo Alimenti</Label>
+                          </div>
+                          <Button variant="outline" size="sm" onClick={addPrelievoAlimenti} className="gap-2">
+                            <Plus className="h-3.5 w-3.5" /> Aggiungi
+                          </Button>
+                        </div>
+                        <div className="space-y-3">
+                          {prelieviAlimenti.map((p) => (
+                            <div key={p.id} className="grid grid-cols-12 gap-3 p-3 border rounded-lg bg-muted/10 relative">
+                              <div className="col-span-3">
+                                <Label className="text-[10px] uppercase mb-1 block">Orario</Label>
+                                <Input type="time" value={p.time} onChange={(e) => updatePrelievoAlimenti(p.id, 'time', e.target.value)} className="h-8 text-xs" />
+                              </div>
+                              <div className="col-span-8">
+                                <Label className="text-[10px] uppercase mb-1 block">Descrizione Prelievo</Label>
+                                <Input placeholder="Es: Pasta fresca, Formaggio..." value={p.description} onChange={(e) => updatePrelievoAlimenti(p.id, 'description', e.target.value)} className="h-8 text-xs" />
+                              </div>
+                              <div className="col-span-1 flex items-end">
+                                <Button variant="ghost" size="icon" onClick={() => removePrelievoAlimenti(p.id)} className="h-8 w-8 text-destructive">
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </div>
+                          ))}
+                          {prelieviAlimenti.length === 0 && <p className="text-xs text-center text-muted-foreground py-2 italic">Nessun prelievo alimenti inserito</p>}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {step === maxSteps && (
+                    <div className="space-y-8 py-4 animate-in fade-in slide-in-from-bottom-4">
+                      {/* Riepilogo Economico */}
+                      <section className="space-y-4">
+                        <div className="flex items-center gap-2 border-b pb-2">
+                          <Receipt className="h-5 w-5 text-primary" />
+                          <h3 className="font-bold text-lg">Riepilogo Economico</h3>
+                        </div>
+                        <div className="bg-muted/30 p-4 rounded-xl space-y-3 border shadow-sm">
+                          <div className="flex justify-between text-sm">
+                            <span className="text-muted-foreground font-medium">Imponibile Servizi</span>
+                            <span className="font-bold">€{subtotalValue.toLocaleString()}</span>
+                          </div>
+                          <div className="flex justify-between text-sm">
+                            <span className="text-muted-foreground font-medium">Totale IVA</span>
+                            <span className="font-bold">€{totalTaxValue.toLocaleString()}</span>
+                          </div>
+                          <Separator className="bg-primary/10" />
+                          <div className="flex justify-between items-center pt-1">
+                            <span className="text-base font-black uppercase tracking-tight text-primary">Totale Contratto</span>
+                            <span className="text-2xl font-black text-primary">€{totalValue.toLocaleString()}</span>
                           </div>
                         </div>
-                      )}
+                      </section>
 
-                      {/* Step Content: Inspection Details */}
-                      {((step === 3 && !hasContractType && hasVisita) || (step === 4 && hasVisita)) && (
-                        <div className="space-y-6 py-4 animate-in fade-in slide-in-from-right-4">
-                          <div className="space-y-4">
-                            <div className="flex items-center justify-between border-b pb-2">
-                              <div className="flex items-center gap-2">
-                                <FlaskConical className="h-5 w-5 text-purple-500" />
-                                <Label className="text-lg font-bold">Tamponi</Label>
-                              </div>
-                              <Button variant="outline" size="sm" onClick={addTampone} className="gap-2">
-                                <Plus className="h-3.5 w-3.5" /> Aggiungi
-                              </Button>
-                            </div>
-                            <div className="space-y-3">
-                              {tamponi.map((t) => (
-                                <div key={t.id} className="grid grid-cols-12 gap-3 p-3 border rounded-lg bg-muted/10 relative">
-                                  <div className="col-span-3">
-                                    <Label className="text-[10px] uppercase mb-1 block">Orario</Label>
-                                    <Input type="time" value={t.time} onChange={(e) => updateTampone(t.id, 'time', e.target.value)} className="h-8 text-xs" />
-                                  </div>
-                                  <div className="col-span-8">
-                                    <Label className="text-[10px] uppercase mb-1 block">Descrizione Prelievo</Label>
-                                    <Input placeholder="Es: Banco carne, Tagliere..." value={t.description} onChange={(e) => updateTampone(t.id, 'description', e.target.value)} className="h-8 text-xs" />
-                                  </div>
-                                  <div className="col-span-1 flex items-end">
-                                    <Button variant="ghost" size="icon" onClick={() => removeTampone(t.id)} className="h-8 w-8 text-destructive">
-                                      <Trash2 className="h-4 w-4" />
-                                    </Button>
-                                  </div>
-                                </div>
-                              ))}
-                              {tamponi.length === 0 && <p className="text-xs text-center text-muted-foreground py-2 italic">Nessun tampone inserito</p>}
-                            </div>
+                      {/* Modalità di Firma */}
+                      <section className="space-y-4">
+                        <div className="flex items-center gap-2 border-b pb-2">
+                          <PenTool className="h-5 w-5 text-primary" />
+                          <h3 className="font-bold text-lg">Opzioni di Firma</h3>
+                        </div>
+                        <RadioGroup 
+                          defaultValue={signatureMethod} 
+                          onValueChange={setSignatureMethod}
+                          className="grid grid-cols-2 gap-4"
+                        >
+                          <div>
+                            <RadioGroupItem value="grafica" id="sig-grafica" className="peer sr-only" />
+                            <Label 
+                              htmlFor="sig-grafica" 
+                              className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer transition-all"
+                            >
+                              <PenTool className="mb-3 h-6 w-6" />
+                              <span className="text-sm font-bold">Firma Grafica</span>
+                            </Label>
                           </div>
-
-                          <div className="space-y-4">
-                            <div className="flex items-center justify-between border-b pb-2">
-                              <div className="flex items-center gap-2">
-                                <Droplets className="h-5 w-5 text-blue-500" />
-                                <Label className="text-lg font-bold">Prelievo Acqua</Label>
-                              </div>
-                              <Button variant="outline" size="sm" onClick={addPrelievoAcqua} className="gap-2">
-                                <Plus className="h-3.5 w-3.5" /> Aggiungi
-                              </Button>
-                            </div>
-                            <div className="space-y-3">
-                              {prelieviAcqua.map((p) => (
-                                <div key={p.id} className="grid grid-cols-12 gap-3 p-3 border rounded-lg bg-muted/10 relative">
-                                  <div className="col-span-3">
-                                    <Label className="text-[10px] uppercase mb-1 block">Orario</Label>
-                                    <Input type="time" value={p.time} onChange={(e) => updatePrelievoAcqua(p.id, 'time', e.target.value)} className="h-8 text-xs" />
-                                  </div>
-                                  <div className="col-span-3">
-                                    <Label className="text-[10px] uppercase mb-1 block">Temp. (°C)</Label>
-                                    <Input type="number" step="0.1" value={p.temperature} onChange={(e) => updatePrelievoAcqua(p.id, 'temperature', e.target.value)} className="h-8 text-xs" />
-                                  </div>
-                                  <div className="col-span-5">
-                                    <Label className="text-[10px] uppercase mb-1 block">Descrizione</Label>
-                                    <Input placeholder="Es: Rubinetto cucina..." value={p.description} onChange={(e) => updatePrelievoAcqua(p.id, 'description', e.target.value)} className="h-8 text-xs" />
-                                  </div>
-                                  <div className="col-span-1 flex items-end">
-                                    <Button variant="ghost" size="icon" onClick={() => removePrelievoAcqua(p.id)} className="h-8 w-8 text-destructive">
-                                      <Trash2 className="h-4 w-4" />
-                                    </Button>
-                                  </div>
-                                </div>
-                              ))}
-                              {prelieviAcqua.length === 0 && <p className="text-xs text-center text-muted-foreground py-2 italic">Nessun prelievo acqua inserito</p>}
-                            </div>
+                          <div>
+                            <RadioGroupItem value="otp" id="sig-otp" className="peer sr-only" />
+                            <Label 
+                              htmlFor="sig-otp" 
+                              className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer transition-all"
+                            >
+                              <Smartphone className="mb-3 h-6 w-6" />
+                              <span className="text-sm font-bold">OTP WhatsApp</span>
+                            </Label>
                           </div>
+                        </RadioGroup>
+                      </section>
 
-                          <div className="space-y-4">
-                            <div className="flex items-center justify-between border-b pb-2">
-                              <div className="flex items-center gap-2">
-                                <Pizza className="h-5 w-5 text-orange-500" />
-                                <Label className="text-lg font-bold">Prelievo Alimenti</Label>
+                      {/* Pagamento */}
+                      <section className="space-y-6">
+                        <div className="flex items-center gap-2 border-b pb-2">
+                          <Wallet className="h-5 w-5 text-primary" />
+                          <h3 className="font-bold text-lg">Pagamento e Acconto</h3>
+                        </div>
+                        
+                        <div className="grid gap-4">
+                          <Label className="text-sm font-semibold">Metodo di Pagamento</Label>
+                          <RadioGroup 
+                            defaultValue={paymentMethod} 
+                            onValueChange={setPaymentMethod}
+                            className="grid grid-cols-4 gap-2"
+                          >
+                            {[
+                              { id: 'contanti', label: 'Contanti', icon: Banknote },
+                              { id: 'assegno', label: 'Assegno', icon: FileText },
+                              { id: 'bonifico', label: 'Bonifico', icon: Receipt },
+                              { id: 'carta', label: 'Carta', icon: CreditCard },
+                            ].map((method) => (
+                              <div key={method.id}>
+                                <RadioGroupItem value={method.id} id={`pay-${method.id}`} className="peer sr-only" />
+                                <Label 
+                                  htmlFor={`pay-${method.id}`}
+                                  className="flex flex-col items-center justify-center h-20 rounded-lg border bg-card hover:bg-accent peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/5 cursor-pointer text-[10px] uppercase font-bold"
+                                >
+                                  <method.icon className="h-5 w-5 mb-2" />
+                                  {method.label}
+                                </Label>
                               </div>
-                              <Button variant="outline" size="sm" onClick={addPrelievoAlimenti} className="gap-2">
-                                <Plus className="h-3.5 w-3.5" /> Aggiungi
-                              </Button>
-                            </div>
-                            <div className="space-y-3">
-                              {prelieviAlimenti.map((p) => (
-                                <div key={p.id} className="grid grid-cols-12 gap-3 p-3 border rounded-lg bg-muted/10 relative">
-                                  <div className="col-span-3">
-                                    <Label className="text-[10px] uppercase mb-1 block">Orario</Label>
-                                    <Input type="time" value={p.time} onChange={(e) => updatePrelievoAlimenti(p.id, 'time', e.target.value)} className="h-8 text-xs" />
-                                  </div>
-                                  <div className="col-span-8">
-                                    <Label className="text-[10px] uppercase mb-1 block">Descrizione Prelievo</Label>
-                                    <Input placeholder="Es: Pasta fresca, Formaggio..." value={p.description} onChange={(e) => updatePrelievoAlimenti(p.id, 'description', e.target.value)} className="h-8 text-xs" />
-                                  </div>
-                                  <div className="col-span-1 flex items-end">
-                                    <Button variant="ghost" size="icon" onClick={() => removePrelievoAlimenti(p.id)} className="h-8 w-8 text-destructive">
-                                      <Trash2 className="h-4 w-4" />
-                                    </Button>
-                                  </div>
-                                </div>
-                              ))}
-                              {prelieviAlimenti.length === 0 && <p className="text-xs text-center text-muted-foreground py-2 italic">Nessun prelievo alimenti inserito</p>}
-                            </div>
+                            ))}
+                          </RadioGroup>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-6 items-end bg-accent/5 p-4 rounded-xl border border-dashed">
+                          <div className="space-y-2">
+                            <Label className="flex items-center gap-2">
+                              <Euro className="h-4 w-4 text-primary" />
+                              Cifra versata in fase di stipula
+                            </Label>
+                            <Input 
+                              type="number" 
+                              placeholder="0.00" 
+                              value={acconto}
+                              onChange={(e) => setAcconto(parseFloat(e.target.value) || 0)}
+                              className="h-10 text-lg font-bold"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label className="text-[10px] uppercase text-muted-foreground block mb-1">Stato Pagamento</Label>
+                            {paymentStatus === 'saldato' && (
+                              <Badge className="w-full h-10 justify-center text-sm font-bold bg-green-500 hover:bg-green-600">SALDATO COMPLETAMENTE</Badge>
+                            )}
+                            {paymentStatus === 'parziale' && (
+                              <Badge variant="secondary" className="w-full h-10 justify-center text-sm font-bold border-orange-200 text-orange-700 bg-orange-50">PAGATO PARZIALMENTE</Badge>
+                            )}
+                            {paymentStatus === 'non_saldato' && (
+                              <Badge variant="destructive" className="w-full h-10 justify-center text-sm font-bold">NON SALDATO</Badge>
+                            )}
                           </div>
                         </div>
-                      )}
-                    </>
+                      </section>
+                    </div>
                   )}
                 </div>
 
@@ -602,11 +745,14 @@ export default function ContractsPage() {
                       </Button>
                     ) : (
                       <Button 
-                        disabled={(hasContractType && selectedServiceIds.length === 0) || (hasVisita && tamponi.length === 0 && prelieviAcqua.length === 0 && prelieviAlimenti.length === 0)}
+                        disabled={
+                          (hasContractType && selectedServiceIds.length === 0) || 
+                          (hasVisita && tamponi.length === 0 && prelieviAcqua.length === 0 && prelieviAlimenti.length === 0)
+                        }
                         onClick={handleCreateJob}
-                        className="font-bold"
+                        className="font-bold bg-primary px-8"
                       >
-                        Concludi e Salva
+                        Concludi e Salva Lavorazione
                       </Button>
                     )}
                   </div>
