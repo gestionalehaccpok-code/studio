@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Plus, Search, Wand2, Loader2, FileText } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { MOCK_CONTRACTS, MOCK_CLIENTS } from "@/lib/mock-data";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { 
   Dialog, 
   DialogContent, 
@@ -25,7 +25,12 @@ export default function ContractsPage() {
   const [isSuggesting, setIsSuggesting] = useState(false);
   const [aiContext, setAiContext] = useState("");
   const [suggestedClauses, setSuggestedClauses] = useState<string[]>([]);
+  const [isMounted, setIsMounted] = useState(false);
   const { toast } = useToast();
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   const handleAiSuggest = async () => {
     if (!aiContext) return;
@@ -141,7 +146,9 @@ export default function ContractsPage() {
                         </Badge>
                       </TableCell>
                       <TableCell>{contract.endDate}</TableCell>
-                      <TableCell className="text-right font-semibold">€{contract.value.toLocaleString()}</TableCell>
+                      <TableCell className="text-right font-semibold">
+                        €{isMounted ? contract.value.toLocaleString() : "..."}
+                      </TableCell>
                       <TableCell className="text-right">
                         <Button variant="ghost" size="icon">
                           <FileText className="h-4 w-4 text-muted-foreground" />

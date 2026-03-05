@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Plus, Settings2, BookOpen, Trash2, Edit2 } from "lucide-react";
 import { MOCK_SERVICES } from "@/lib/mock-data";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Service, ServiceType } from "@/lib/types";
 import { 
   Dialog, 
@@ -25,7 +25,12 @@ import { useToast } from "@/hooks/use-toast";
 export default function SettingsPage() {
   const [services, setServices] = useState<Service[]>(MOCK_SERVICES);
   const [isAddOpen, setIsAddOpen] = useState(false);
+  const [isMounted, setIsMounted] = useState(false);
   const { toast } = useToast();
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   // Form State
   const [newService, setNewService] = useState<Partial<Service>>({
@@ -203,7 +208,9 @@ export default function SettingsPage() {
                         <TableCell className="font-medium">{service.name}</TableCell>
                         <TableCell className="capitalize">{service.type}</TableCell>
                         <TableCell>{service.duration}</TableCell>
-                        <TableCell>€{service.price.toLocaleString()}</TableCell>
+                        <TableCell>
+                          €{isMounted ? service.price.toLocaleString() : "..."}
+                        </TableCell>
                         <TableCell>{service.taxRate}%</TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-2">
