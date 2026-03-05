@@ -11,6 +11,7 @@ import {
   LogOut,
   FlaskConical,
   Beaker,
+  ClipboardCheck,
 } from "lucide-react";
 import {
   Sidebar,
@@ -33,7 +34,7 @@ const navItems = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { name: "Clienti", href: "/clients", icon: Users },
   { name: "Contratti", href: "/contracts", icon: FileText },
-  { name: "Avanzamento", href: "/work-orders", icon: Briefcase },
+  { name: "Verbali Ispezione", href: "/inspections", icon: ClipboardCheck },
   { name: "Laboratorio", href: "/laboratory", icon: Beaker },
   { name: "Utenti", href: "/users", icon: ShieldCheck, roles: ["superadmin"] },
   { name: "Impostazioni", href: "/settings", icon: Settings },
