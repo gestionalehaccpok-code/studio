@@ -12,7 +12,7 @@ import {
   Search, 
   Plus, 
   ListChecks, 
-  Send, 
+  Save, 
   Trash2, 
   Eye, 
   ChevronRight,
@@ -22,7 +22,8 @@ import {
   MapPin,
   Clock,
   Thermometer,
-  AlertCircle
+  AlertCircle,
+  Layers
 } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { MOCK_CLIENTS } from "@/lib/mock-data";
@@ -35,8 +36,10 @@ import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { useJobs } from "@/lib/contexts/JobsContext";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 type AnalysisType = 'tampone' | 'acqua' | 'alimento';
+type ListStatus = 'aperta' | 'inviata' | 'ricezione_verbali' | 'completata';
 
 interface LabSample {
   id: string;
@@ -55,7 +58,7 @@ interface ShipmentList {
   type: AnalysisType;
   date: string;
   samples: LabSample[];
-  status: 'draft' | 'sent' | 'received';
+  status: ListStatus;
 }
 
 export default function LaboratoryPage() {
@@ -69,10 +72,27 @@ export default function LaboratoryPage() {
   const [selectedList, setSelectedList] = useState<ShipmentList | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeAnalysisTab, setActiveAnalysisTab] = useState<AnalysisType>('tampone');
+  
+  // Per l'aggiunta a liste esistenti
+  const [targetListId, setTargetListId] = useState<string>("new");
 
   useEffect(() => {
     setIsMounted(true);
+    const savedLists = localStorage.getItem('vinsystem_lab_lists');
+    if (savedLists) {
+      try {
+        setShipmentLists(JSON.parse(savedLists));
+      } catch (e) {
+        console.error("Errore caricamento liste lab", e);
+      }
+    }
   }, []);
+
+  useEffect(() => {
+    if (isMounted) {
+      localStorage.setItem('vinsystem_lab_lists', JSON.stringify(shipmentLists));
+    }
+  }, [shipmentLists, isMounted]);
 
   // Aggrega tutti i campioni dalle lavorazioni acquisite
   const allSamples = useMemo(() => {
@@ -139,6 +159,10 @@ export default function LaboratoryPage() {
     );
   }, [allSamples, shipmentLists, searchQuery]);
 
+  const openListsOfCurrentType = useMemo(() => {
+    return shipmentLists.filter(l => l.type === activeAnalysisTab && l.status === 'aperta');
+  }, [shipmentLists, activeAnalysisTab]);
+
   const samplesToShipCount = useMemo(() => {
     return pendingSamples.filter(s => s.type === activeAnalysisTab && selectedSamples.includes(s.id)).length;
   }, [pendingSamples, activeAnalysisTab, selectedSamples]);
@@ -158,35 +182,52 @@ export default function LaboratoryPage() {
       });
       return;
     }
+    setTargetListId("new");
     setIsConfirmModalOpen(true);
   };
 
   const finalizeShipmentList = () => {
     const samplesToShip = pendingSamples.filter(s => s.type === activeAnalysisTab && selectedSamples.includes(s.id));
     
-    const newList: ShipmentList = {
-      id: `LST-${format(new Date(), 'yyyyMMdd')}-${(shipmentLists.length + 1).toString().padStart(3, '0')}`,
-      type: activeAnalysisTab,
-      date: format(new Date(), 'dd/MM/yyyy HH:mm'),
-      samples: samplesToShip,
-      status: 'draft'
-    };
+    if (targetListId === "new") {
+      const newList: ShipmentList = {
+        id: `LST-${format(new Date(), 'yyyyMMdd')}-${(shipmentLists.length + 1).toString().padStart(3, '0')}`,
+        type: activeAnalysisTab,
+        date: format(new Date(), 'dd/MM/yyyy HH:mm'),
+        samples: samplesToShip,
+        status: 'aperta'
+      };
+      setShipmentLists([newList, ...shipmentLists]);
+      toast({ title: "Lista Creata", description: `Generata nuova lista ${newList.id}.` });
+    } else {
+      setShipmentLists(prev => prev.map(l => {
+        if (l.id === targetListId) {
+          return { ...l, samples: [...l.samples, ...samplesToShip] };
+        }
+        return l;
+      }));
+      toast({ title: "Lista Aggiornata", description: `Aggiunti ${samplesToShip.length} campioni alla lista ${targetListId}.` });
+    }
 
-    setShipmentLists([newList, ...shipmentLists]);
     setSelectedSamples([]);
     setIsConfirmModalOpen(false);
-    toast({ 
-      title: "Lista Creata", 
-      description: `Generata lista ${newList.id} con ${samplesToShip.length} campioni.` 
-    });
   };
 
-  const sendList = (id: string) => {
-    setShipmentLists(prev => prev.map(l => l.id === id ? { ...l, status: 'sent' } : l));
-    toast({ 
-      title: "Spedizione Confermata", 
-      description: "La lista campioni è stata inviata al laboratorio Chemical SpA." 
-    });
+  const updateListStatus = (id: string, newStatus: ListStatus) => {
+    setShipmentLists(prev => prev.map(l => l.id === id ? { ...l, status: newStatus } : l));
+    if (selectedList && selectedList.id === id) {
+      setSelectedList({ ...selectedList, status: newStatus });
+    }
+    toast({ title: "Stato Aggiornato", description: `La lista è ora in stato: ${newStatus.replace('_', ' ')}` });
+  };
+
+  const getStatusBadge = (status: ListStatus) => {
+    switch (status) {
+      case 'aperta': return <Badge variant="secondary" className="bg-yellow-100 text-yellow-700 border-yellow-200">APERTA</Badge>;
+      case 'inviata': return <Badge className="bg-blue-600 text-white border-blue-700">INVIATA</Badge>;
+      case 'ricezione_verbali': return <Badge className="bg-purple-600 text-white border-purple-700">RICEZIONE VERBALI</Badge>;
+      case 'completata': return <Badge className="bg-green-600 text-white border-green-700">COMPLETATA</Badge>;
+    }
   };
 
   if (!isMounted) return null;
@@ -219,7 +260,7 @@ export default function LaboratoryPage() {
               <Badge variant="secondary" className="ml-1 h-5 px-1.5">{pendingSamples.length}</Badge>
             </TabsTrigger>
             <TabsTrigger value="shipments" className="gap-2">
-              <ListChecks className="h-4 w-4" /> Liste di Invio
+              <ListChecks className="h-4 w-4" /> Archivio Liste di Invio
               <Badge variant="secondary" className="ml-1 h-5 px-1.5">{shipmentLists.length}</Badge>
             </TabsTrigger>
           </TabsList>
@@ -246,7 +287,7 @@ export default function LaboratoryPage() {
                     onClick={handleOpenConfirmModal}
                     disabled={samplesToShipCount === 0}
                   >
-                    <Plus className="h-4 w-4" /> Genera Lista Invio {samplesToShipCount > 0 && `(${samplesToShipCount})`}
+                    <Plus className="h-4 w-4" /> Genera/Aggiorna Lista {samplesToShipCount > 0 && `(${samplesToShipCount})`}
                   </Button>
                 </div>
               </div>
@@ -368,34 +409,20 @@ export default function LaboratoryPage() {
                         <TableCell className="text-xs font-medium">{list.date}</TableCell>
                         <TableCell className="font-black text-sm">{list.samples.length}</TableCell>
                         <TableCell>
-                          {list.status === 'draft' && <Badge variant="secondary" className="text-[10px] uppercase">In Bozza</Badge>}
-                          {list.status === 'sent' && <Badge className="bg-blue-600 text-[10px] uppercase">Spedita</Badge>}
-                          {list.status === 'received' && <Badge className="bg-green-600 text-[10px] uppercase">Ricevuta</Badge>}
+                          {getStatusBadge(list.status)}
                         </TableCell>
                         <TableCell className="text-right">
-                          <div className="flex justify-end gap-2">
-                            <Button 
-                              variant="ghost" 
-                              size="sm" 
-                              className="h-8 gap-2"
-                              onClick={() => {
-                                setSelectedList(list);
-                                setIsDetailsOpen(true);
-                              }}
-                            >
-                              <Eye className="h-4 w-4" /> Dettagli
-                            </Button>
-                            {list.status === 'draft' && (
-                              <Button 
-                                variant="outline" 
-                                size="sm" 
-                                className="h-8 gap-2 border-primary/30 text-primary hover:bg-primary hover:text-white"
-                                onClick={() => sendList(list.id)}
-                              >
-                                <Send className="h-4 w-4" /> Invia
-                              </Button>
-                            )}
-                          </div>
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            className="h-8 gap-2"
+                            onClick={() => {
+                              setSelectedList(list);
+                              setIsDetailsOpen(true);
+                            }}
+                          >
+                            <Eye className="h-4 w-4" /> Dettagli
+                          </Button>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -421,19 +448,34 @@ export default function LaboratoryPage() {
           <DialogContent className="sm:max-w-[500px]">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
-                <AlertCircle className="h-5 w-5 text-primary" /> Conferma Generazione Lista
+                <AlertCircle className="h-5 w-5 text-primary" /> Genera Lista di Invio
               </DialogTitle>
               <DialogDescription>
-                Stai per generare una nuova lista di invio per la categoria <span className="font-bold uppercase">{activeAnalysisTab}</span>.
+                Seleziona se creare una nuova lista o aggiungerli a una esistente per <span className="font-bold uppercase">{activeAnalysisTab}</span>.
               </DialogDescription>
             </DialogHeader>
             <div className="py-4 space-y-4">
+              <div className="space-y-2">
+                <Label>Destinazione</Label>
+                <Select value={targetListId} onValueChange={setTargetListId}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Scegli destinazione..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="new">Crea Nuova Lista</SelectItem>
+                    {openListsOfCurrentType.map(l => (
+                      <SelectItem key={l.id} value={l.id}>Aggiungi a Lista Aperta {l.id}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
               <div className="p-4 bg-muted/30 rounded-lg border border-dashed">
                 <div className="flex justify-between items-center mb-2">
-                  <span className="text-xs font-bold uppercase text-muted-foreground">Campioni Selezionati</span>
+                  <span className="text-xs font-bold uppercase text-muted-foreground">Campioni in transito</span>
                   <Badge className="font-black">{samplesToShipCount}</Badge>
                 </div>
-                <div className="max-h-[200px] overflow-y-auto space-y-1.5 pr-2">
+                <div className="max-h-[150px] overflow-y-auto space-y-1.5 pr-2">
                   {pendingSamples.filter(s => s.type === activeAnalysisTab && selectedSamples.includes(s.id)).map(s => (
                     <div key={s.id} className="text-xs flex justify-between p-2 bg-white rounded border shadow-sm">
                       <div className="flex flex-col">
@@ -448,8 +490,8 @@ export default function LaboratoryPage() {
             </div>
             <DialogFooter>
               <Button variant="ghost" onClick={() => setIsConfirmModalOpen(false)}>Annulla</Button>
-              <Button className="font-bold bg-primary px-8" onClick={finalizeShipmentList}>
-                Crea Lista di Invio
+              <Button className="font-bold bg-primary px-8 gap-2" onClick={finalizeShipmentList}>
+                <Save className="h-4 w-4" /> Salva
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -464,9 +506,25 @@ export default function LaboratoryPage() {
                   <ClipboardList className="h-7 w-7 text-primary" /> 
                   Dettaglio Lista {selectedList?.id}
                 </DialogTitle>
-                <Badge className="bg-primary/10 text-primary border-primary/20 uppercase font-black px-4 py-1 text-xs">
-                  {selectedList?.type}
-                </Badge>
+                <div className="flex items-center gap-2">
+                  <Select 
+                    value={selectedList?.status} 
+                    onValueChange={(val) => selectedList && updateListStatus(selectedList.id, val as ListStatus)}
+                  >
+                    <SelectTrigger className="w-[180px] h-8 text-xs">
+                      <SelectValue placeholder="Cambia stato..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="aperta">Aperta</SelectItem>
+                      <SelectItem value="inviata">Inviata</SelectItem>
+                      <SelectItem value="ricezione_verbali">Ricezione Verbali</SelectItem>
+                      <SelectItem value="completata">Completata</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Badge className="bg-primary/10 text-primary border-primary/20 uppercase font-black px-4 py-1 text-xs">
+                    {selectedList?.type}
+                  </Badge>
+                </div>
               </div>
             </DialogHeader>
 
@@ -482,7 +540,7 @@ export default function LaboratoryPage() {
                 </Card>
                 <Card className="p-4 flex flex-col gap-1 border-none shadow-sm bg-white">
                   <span className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Stato Attuale</span>
-                  <Badge variant="outline" className="w-fit font-bold">{selectedList?.status?.toUpperCase()}</Badge>
+                  <div className="mt-1">{selectedList && getStatusBadge(selectedList.status)}</div>
                 </Card>
               </div>
 
@@ -523,17 +581,12 @@ export default function LaboratoryPage() {
 
             <DialogFooter className="p-6 border-t bg-card">
               <Button variant="ghost" onClick={() => setIsDetailsOpen(false)}>Chiudi</Button>
-              <Button variant="outline" className="gap-2">
-                <Send className="h-4 w-4" /> Stampa Lista Invio
+              <Button variant="outline" className="gap-2" onClick={() => window.print()}>
+                <ClipboardList className="h-4 w-4" /> Stampa Lista Invio
               </Button>
-              {selectedList?.status === 'draft' && (
-                <Button className="gap-2 font-bold bg-primary px-8" onClick={() => {
-                  sendList(selectedList.id);
-                  setIsDetailsOpen(false);
-                }}>
-                  Conferma e Invia al Laboratorio
-                </Button>
-              )}
+              <Button className="gap-2 font-bold bg-primary px-8" onClick={() => setIsDetailsOpen(false)}>
+                <Save className="h-4 w-4" /> Salva
+              </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
