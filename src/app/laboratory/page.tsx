@@ -25,7 +25,8 @@ import {
   Layers,
   FileText,
   Mail,
-  Loader2
+  Loader2,
+  Share2
 } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -45,7 +46,7 @@ import { LabSample, ShipmentList, AnalysisType, ListStatus, InspectionReport } f
 import Image from "next/image";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { downloadPdf } from "@/lib/pdf-export";
+import { downloadPdf, sharePdf } from "@/lib/pdf-export";
 
 export default function LaboratoryPage() {
   const { jobs: allJobs } = useJobs();
@@ -68,7 +69,6 @@ export default function LaboratoryPage() {
 
   useEffect(() => {
     setIsMounted(true);
-    // Caricamento verbali ispettivi dal localStorage
     const savedReports = localStorage.getItem('vinsystem_inspection_reports');
     if (savedReports) {
       try {
@@ -82,18 +82,16 @@ export default function LaboratoryPage() {
   const allSamples = useMemo(() => {
     const samples: LabSample[] = [];
     
-    // Estrazione campioni dai verbali ispettivi (flusso principale)
     reports.forEach(report => {
       const contract = allJobs.find(j => j.id === report.contractId);
       const client = allClients.find(c => c.id === contract?.clientId);
       const clientName = client?.name || "Cliente Sconosciuto";
 
       if (report.inspectionData) {
-        // Tamponi
         report.inspectionData.tamponi?.forEach(t => {
           samples.push({
             id: t.id,
-            contractId: report.id, // Usiamo ID verbale per tracciabilità
+            contractId: report.id,
             clientName: clientName,
             date: report.date,
             time: t.time,
@@ -103,7 +101,6 @@ export default function LaboratoryPage() {
           });
         });
         
-        // Acqua
         report.inspectionData.prelieviAcqua?.forEach(w => {
           samples.push({
             id: w.id,
@@ -118,7 +115,6 @@ export default function LaboratoryPage() {
           });
         });
         
-        // Alimenti
         report.inspectionData.prelieviAlimenti?.forEach(a => {
           samples.push({
             id: a.id,
@@ -138,7 +134,6 @@ export default function LaboratoryPage() {
   }, [reports, allJobs, allClients]);
 
   const pendingSamples = useMemo(() => {
-    // Filtriamo i campioni già inclusi in una lista di spedizione
     const shippedIds = shipmentLists.flatMap(list => list.samples.map(s => s.id));
     const filtered = allSamples.filter(s => !shippedIds.includes(s.id));
     
@@ -210,23 +205,32 @@ export default function LaboratoryPage() {
     toast({ title: "Stato Aggiornato", description: `La lista è ora in stato: ${newStatus.replace('_', ' ')}` });
   };
 
-  const handleExportListEmail = async () => {
+  const handleExportListAction = async () => {
     if (!selectedList) return;
     setIsExporting(true);
     
-    // 1. Genera e scarica il PDF
-    await downloadPdf('shipment-list-capture', `Lista_Spedizione_${selectedList.id}.pdf`);
-    setIsExporting(false);
+    const filename = `Lista_Spedizione_${selectedList.id}.pdf`;
+    const title = `Invio Lista Spedizione ${selectedList.id}`;
+    const text = `Gentile laboratorio, in allegato trasmettiamo la lista di spedizione campioni ${selectedList.id}.`;
 
-    // 2. Apre l'app email con mailto
-    const subject = encodeURIComponent(`Invio Lista Spedizione ${selectedList.id} - ${selectedList.type.toUpperCase()}`);
-    const body = encodeURIComponent(`Gentile laboratorio,\nin allegato trasmettiamo la lista di spedizione campioni ${selectedList.id} per le analisi di tipo ${selectedList.type.toUpperCase()}.\n\nRestiamo in attesa del rapporto di prova.\n\nSaluti,\nChemichal SpA`);
-    window.location.href = `mailto:?subject=${subject}&body=${body}`;
+    // Tenta la condivisione nativa (con allegato)
+    const shared = await sharePdf('shipment-list-capture', filename, title, text);
+
+    if (!shared) {
+      // Fallback: Download + Mailto
+      await downloadPdf('shipment-list-capture', filename);
+      const subject = encodeURIComponent(title);
+      const body = encodeURIComponent(`${text}\n\nRestiamo in attesa del rapporto di prova.\n\nSaluti,\nChemichal SpA`);
+      window.location.href = `mailto:?subject=${subject}&body=${body}`;
+      toast({ 
+        title: "Condivisione non supportata", 
+        description: "Il PDF è stato scaricato. Allegalo manualmente all'email appena aperta." 
+      });
+    } else {
+      toast({ title: "Condivisione completata", description: "La lista è stata inviata correttamente." });
+    }
     
-    toast({ 
-      title: "PDF Pronto", 
-      description: "Il file è stato scaricato. Allegalo ora al messaggio email che è stato appena aperto." 
-    });
+    setIsExporting(false);
   };
 
   const getStatusBadge = (status: ListStatus) => {
@@ -652,11 +656,11 @@ export default function LaboratoryPage() {
               <Button 
                 variant="outline" 
                 className="gap-2 font-bold text-blue-600 border-blue-200 hover:bg-blue-50" 
-                onClick={handleExportListEmail}
+                onClick={handleExportListAction}
                 disabled={isExporting}
               >
-                {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}
-                Genera PDF & Invia Email
+                {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Share2 className="h-4 w-4" />}
+                Genera PDF & Invia / Condividi
               </Button>
               <Button className="gap-2 font-bold bg-primary px-8 shadow-sm" onClick={() => setIsDetailsOpen(false)}>
                 <Save className="h-4 w-4" /> Salva Modifiche

@@ -1,58 +1,81 @@
 "use client";
 
 /**
- * Utility per catturare un elemento del DOM e scaricarlo come PDF.
- * Utilizza import dinamici per evitare errori durante l'SSR di Next.js.
- * @param elementId L'ID dell'elemento da catturare (es. il foglio A4 della preview)
- * @param filename Il nome del file da salvare
+ * Utility per gestire la generazione, il download e la condivisione di PDF.
+ */
+
+async function getPdfInstance(elementId: string) {
+  const element = document.getElementById(elementId);
+  if (!element) throw new Error(`Elemento con ID ${elementId} non trovato.`);
+
+  const { default: html2canvas } = await import('html2canvas');
+  const { jsPDF } = await import('jspdf');
+
+  const canvas = await html2canvas(element, {
+    scale: 2,
+    useCORS: true,
+    logging: false,
+    backgroundColor: '#ffffff',
+  });
+
+  const imgData = canvas.toDataURL('image/jpeg', 0.95);
+  const pdf = new jsPDF('p', 'mm', 'a4');
+  
+  const imgWidth = 210;
+  const pageHeight = 297;
+  const imgHeight = (canvas.height * imgWidth) / canvas.width;
+  
+  let heightLeft = imgHeight;
+  let position = 0;
+
+  pdf.addImage(imgData, 'JPEG', 0, position, imgWidth, imgHeight);
+  heightLeft -= pageHeight;
+
+  while (heightLeft > 0) {
+    position = heightLeft - imgHeight;
+    pdf.addPage();
+    pdf.addImage(imgData, 'JPEG', 0, position, imgWidth, imgHeight);
+    heightLeft -= pageHeight;
+  }
+
+  return pdf;
+}
+
+/**
+ * Genera e scarica un PDF.
  */
 export async function downloadPdf(elementId: string, filename: string) {
   if (typeof window === 'undefined') return;
-
-  const element = document.getElementById(elementId);
-  if (!element) {
-    console.error(`Elemento con ID ${elementId} non trovato.`);
-    return;
-  }
-
   try {
-    // Caricamento dinamico delle librerie solo sul client
-    const { default: html2canvas } = await import('html2canvas');
-    const { jsPDF } = await import('jspdf');
-
-    // Cattura l'elemento come canvas ad alta risoluzione
-    const canvas = await html2canvas(element, {
-      scale: 2, // Migliora la qualità della cattura
-      useCORS: true, // Necessario per le immagini esterne come i loghi
-      logging: false,
-      backgroundColor: '#ffffff',
-    });
-
-    const imgData = canvas.toDataURL('image/jpeg', 0.95);
-    const pdf = new jsPDF('p', 'mm', 'a4');
-    
-    const imgWidth = 210; // Larghezza A4 in mm
-    const pageHeight = 297; // Altezza A4 in mm
-    const imgHeight = (canvas.height * imgWidth) / canvas.width;
-    
-    let heightLeft = imgHeight;
-    let position = 0;
-
-    // Aggiunge la prima pagina
-    pdf.addImage(imgData, 'JPEG', 0, position, imgWidth, imgHeight);
-    heightLeft -= pageHeight;
-
-    // Gestisce eventuali pagine extra se il contenuto è lungo
-    while (heightLeft > 0) {
-      position = heightLeft - imgHeight;
-      pdf.addPage();
-      pdf.addImage(imgData, 'JPEG', 0, position, imgWidth, imgHeight);
-      heightLeft -= pageHeight;
-    }
-
-    // Salva il file
+    const pdf = await getPdfInstance(elementId);
     pdf.save(filename);
   } catch (error) {
-    console.error('Errore durante la generazione del PDF:', error);
+    console.error('Errore durante il download del PDF:', error);
   }
+}
+
+/**
+ * Tenta di condividere il PDF tramite il menu di sistema (permette allegati su dispositivi supportati).
+ * Ritorna true se la condivisione è avvenuta con successo.
+ */
+export async function sharePdf(elementId: string, filename: string, title: string, text: string) {
+  if (typeof window === 'undefined' || !navigator.share) return false;
+
+  try {
+    const pdf = await getPdfInstance(elementId);
+    const blob = pdf.output('blob');
+    const file = new File([blob], filename, { type: 'application/pdf' });
+
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({
+        files: [file],
+        title: title,
+        text: text,
+      });
+      return true;
+    }
+  } catch (error) {
+    console.error('Errore durante la condivisione del PDF:', error);
+  }
+  return false;
 }
