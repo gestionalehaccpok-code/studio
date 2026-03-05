@@ -52,6 +52,8 @@ export interface Contract {
   value: number; // Valore finale dopo sconto
   originalValue?: number; // Valore prima dello sconto
   discount?: number;
+  initialPayment?: number; // Somma versata alla stipula
+  paymentProofName?: string; // Nome file giustificativo
   paymentMethod?: string;
   installments?: Installment[];
   clauses: string[];
