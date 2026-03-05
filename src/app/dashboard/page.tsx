@@ -6,7 +6,7 @@ export default function DashboardPage() {
   const stats = [
     { name: "Contratti Attivi", value: "24", icon: FileText, color: "text-blue-600", bg: "bg-blue-100" },
     { name: "Clienti Totali", value: "158", icon: Users, color: "text-green-600", bg: "bg-green-100" },
-    { name: "Lavorazioni in Corso", value: "12", icon: Briefcase, color: "text-purple-600", bg: "bg-purple-100" },
+    { name: "Contratti in Corso", value: "12", icon: Briefcase, color: "text-purple-600", bg: "bg-purple-100" },
     { name: "Verbali Pendenti", value: "5", icon: ClipboardCheck, color: "text-orange-600", bg: "bg-orange-100" },
   ];
 
@@ -41,7 +41,7 @@ export default function DashboardPage() {
           <Card className="col-span-4 shadow-sm border-none">
             <CardHeader>
               <CardTitle>Attività Recenti</CardTitle>
-              <CardDescription>Ultimi contratti e lavorazioni inseriti nel sistema.</CardDescription>
+              <CardDescription>Ultimi contratti e commesse inseriti nel sistema.</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="space-y-6">
@@ -69,13 +69,13 @@ export default function DashboardPage() {
           <Card className="col-span-3 shadow-sm border-none">
             <CardHeader>
               <CardTitle>Avvisi e Scadenze</CardTitle>
-              <CardDescription>Contratti o lavorazioni che richiedono attenzione.</CardDescription>
+              <CardDescription>Contratti che richiedono attenzione.</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
                 {[
                   { title: "Contratto Scaduto", desc: "Energy Corp - 15 Maggio", severity: "high" },
-                  { title: "Manca Verbale", desc: "Lavorazione ID #122", severity: "medium" },
+                  { title: "Manca Verbale", desc: "Contratto ID #122", severity: "medium" },
                   { title: "Rinnovo Necessario", desc: "Retail Hub Ltd", severity: "low" },
                 ].map((alert, i) => (
                   <div key={i} className={`p-4 rounded-xl border-l-4 flex gap-3 ${

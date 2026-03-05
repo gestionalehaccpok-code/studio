@@ -15,9 +15,6 @@ import {
   Check, 
   UserPlus, 
   Calendar,
-  FlaskConical,
-  Droplets,
-  Pizza,
   Trash2,
   Euro,
   PenTool,
@@ -38,16 +35,14 @@ import {
   Download,
   Share2,
   Paperclip,
-  ClipboardCheck,
   Clock,
-  Map,
   Printer,
   Upload,
   FileUp,
   X
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { MOCK_CLIENTS, MOCK_SERVICES, MOCK_INSPECTION_SETTINGS } from "@/lib/mock-data";
+import { MOCK_CLIENTS, MOCK_SERVICES } from "@/lib/mock-data";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { 
   Dialog, 
@@ -68,15 +63,10 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Contract, InspectionData, ListStatus } from "@/lib/types";
+import { Contract } from "@/lib/types";
 import { useJobs } from "@/lib/contexts/JobsContext";
-import { useLab } from "@/lib/contexts/LabContext";
-
-type Tampone = { id: string; time: string; description: string; pointDescription: string };
-type PrelievoAcqua = { id: string; time: string; temperature: string; description: string; pointDescription: string };
-type PrelievoAlimenti = { id: string; time: string; description: string; pointDescription: string };
 
 type Corsista = { 
   id: string; 
@@ -90,9 +80,8 @@ type Corsista = {
   telefono: string;
 };
 
-export default function LavorazioniPage() {
+export default function ContrattiPage() {
   const { jobs: allJobs, addJob } = useJobs();
-  const { shipmentLists } = useLab();
   const [isSuggesting, setIsSuggesting] = useState(false);
   const [aiContext, setAiContext] = useState("");
   const [suggestedClauses, setSuggestedClauses] = useState<string[]>([]);
@@ -119,10 +108,6 @@ export default function LavorazioniPage() {
   const [currentServiceIdForCorsista, setCurrentServiceIdForCorsista] = useState<string | null>(null);
   const [editingCorsista, setEditingCorsista] = useState<Corsista | null>(null);
 
-  const [tamponi, setTamponi] = useState<Tampone[]>([]);
-  const [prelieviAcqua, setPrelieviAcqua] = useState<PrelievoAcqua[]>([]);
-  const [prelieviAlimenti, setPrelieviAlimenti] = useState<PrelievoAlimenti[]>([]);
-
   const [officeNotes, setOfficeNotes] = useState("");
   const [attachments, setAttachments] = useState<Array<{ name: string, size: string }>>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -138,8 +123,8 @@ export default function LavorazioniPage() {
 
   const [chatMessage, setChatMessage] = useState("");
   const [messages, setMessages] = useState([
-    { id: 1, sender: "Marco Rossi", text: "Buongiorno, ho inserito la nuova lavorazione per Tech Solutions.", time: "10:30" },
-    { id: 2, sender: "Sistema", text: "Lavorazione PRT-2024-001 creata correttamente.", time: "10:31" },
+    { id: 1, sender: "Marco Rossi", text: "Buongiorno, ho inserito il nuovo contratto per Tech Solutions.", time: "10:30" },
+    { id: 2, sender: "Sistema", text: "Contratto PRT-2024-001 creato correttamente.", time: "10:31" },
   ]);
 
   useEffect(() => {
@@ -221,9 +206,6 @@ export default function LavorazioniPage() {
     setServiceConfigs({});
     setServiceCorsisti({});
     setServiceSearch("");
-    setTamponi([]);
-    setPrelieviAcqua([]);
-    setPrelieviAlimenti([]);
     setOfficeNotes("");
     setAttachments([]);
     setSignatureMethod("grafica");
@@ -239,16 +221,10 @@ export default function LavorazioniPage() {
   const handleCreateJob = () => {
     const clientName = isAddingNewClient ? newClientName : MOCK_CLIENTS.find(c => c.id === selectedClientId)?.name;
     
-    const inspectionData: InspectionData = {
-      tamponi,
-      prelieviAcqua,
-      prelieviAlimenti
-    };
-
     const newJob: Contract = {
       id: `PRT-${format(new Date(), 'yyyy')}-${(allJobs.length + 1).toString().padStart(3, '0')}`,
       clientId: selectedClientId || 'new-client',
-      title: `Lavorazione per ${clientName}`,
+      title: `Contratto per ${clientName}`,
       status: 'active',
       type: selectedJobTypes.join(' + '),
       startDate: format(new Date(), 'yyyy-MM-dd'),
@@ -256,14 +232,13 @@ export default function LavorazioniPage() {
       value: totalValue,
       clauses: [],
       paymentStatus: paymentStatus as any,
-      inspectionData: selectedJobTypes.includes('visita') || hasVisita ? inspectionData : undefined,
     };
 
     addJob(newJob);
 
     toast({ 
-      title: "Lavorazione Creata", 
-      description: `La pratica per ${clientName} è stata avviata correttamente.` 
+      title: "Contratto Creato", 
+      description: `Il contratto per ${clientName} è stato attivato correttamente.` 
     });
     setIsNewJobOpen(false);
     resetJobModal();
@@ -378,27 +353,13 @@ export default function LavorazioniPage() {
     return format(addMonths(new Date(), months), "dd/MM/yyyy");
   };
 
-  const hasContractType = selectedJobTypes.includes('nuovo') || selectedJobTypes.includes('rinnovo');
-  const hasVisita = selectedJobTypes.includes('visita');
-  
-  const maxSteps = 2 + (hasContractType ? 1 : 0) + (hasVisita ? 1 : 0) + 2;
+  const maxSteps = 4; // 1: Cliente, 2: Tipo, 3: Servizi, 4: Note/Riepilogo
 
   const getStepLabel = (currentStep: number) => {
     if (currentStep === 1) return "Selezione Cliente";
-    if (currentStep === 2) return "Tipologia Lavorazione";
-    
-    let currentPos = 3;
-    if (hasContractType) {
-      if (currentStep === currentPos) return "Configurazione Servizi";
-      currentPos++;
-    }
-    if (hasVisita) {
-      if (currentStep === currentPos) return "Composizione Verbale";
-      currentPos++;
-    }
-    
-    if (currentStep === maxSteps - 1) return "Allegati e Note Ufficio";
-    if (currentStep === maxSteps) return "Riepilogo e Firma";
+    if (currentStep === 2) return "Tipologia Contratto";
+    if (currentStep === 3) return "Configurazione Servizi";
+    if (currentStep === 4) return "Allegati e Riepilogo";
     return "";
   };
 
@@ -416,21 +377,6 @@ export default function LavorazioniPage() {
     setAttachments(attachments.filter((_, i) => i !== index));
   };
 
-  const addTampone = () => setTamponi([...tamponi, { id: Date.now().toString(), time: "", description: "", pointDescription: "" }]);
-  const removeTampone = (id: string) => setTamponi(tamponi.filter(t => t.id !== id));
-  const updateTampone = (id: string, field: keyof Tampone, value: string) => 
-    setTamponi(tamponi.map(t => t.id === id ? { ...t, [field]: value } : t));
-
-  const addPrelievoAcqua = () => setPrelieviAcqua([...prelieviAcqua, { id: Date.now().toString(), time: "", temperature: "", description: "", pointDescription: "" }]);
-  const removePrelievoAcqua = (id: string) => setPrelieviAcqua(prelieviAcqua.filter(p => p.id !== id));
-  const updatePrelievoAcqua = (id: string, field: keyof PrelievoAcqua, value: string) => 
-    setPrelieviAcqua(prelieviAcqua.map(p => p.id === id ? { ...p, [field]: value } : p));
-
-  const addPrelievoAlimenti = () => setPrelieviAlimenti([...prelieviAlimenti, { id: Date.now().toString(), time: "", description: "", pointDescription: "" }]);
-  const removePrelievoAlimenti = (id: string) => setPrelieviAlimenti(prelieviAlimenti.filter(p => p.id !== id));
-  const updatePrelievoAlimenti = (id: string, field: keyof PrelievoAlimenti, value: string) => 
-    setPrelieviAlimenti(prelieviAlimenti.map(p => p.id === id ? { ...p, [field]: value } : p));
-
   const handleSendMessage = () => {
     if (!chatMessage.trim()) return;
     setMessages([...messages, { 
@@ -442,49 +388,13 @@ export default function LavorazioniPage() {
     setChatMessage("");
   };
 
-  const getLabStatusForContract = (contractId: string) => {
-    const relevantLists = shipmentLists.filter(list => 
-      list.samples.some(s => s.contractId === contractId)
-    );
-    
-    if (relevantLists.length === 0) return null;
-
-    const statuses: ListStatus[] = ['completata', 'ricezione_verbali', 'inviata', 'aperta'];
-    for (const status of statuses) {
-      if (relevantLists.some(l => l.status === status)) {
-        return status;
-      }
-    }
-    return 'aperta';
-  };
-
-  const getStatusBadge = (status: string | null, type: string) => {
-    const isInspection = type.toLowerCase().includes('visita') || type.toLowerCase().includes('ispezione');
-    
-    if (isInspection && status) {
-      switch (status) {
-        case 'aperta': return <Badge variant="secondary" className="bg-yellow-100 text-yellow-700 border-yellow-200">LAB: APERTA</Badge>;
-        case 'inviata': return <Badge className="bg-blue-600 text-white border-blue-700">LAB: INVIATA</Badge>;
-        case 'ricezione_verbali': return <Badge className="bg-purple-600 text-white border-purple-700">LAB: RICEZIONE</Badge>;
-        case 'completata': return <Badge className="bg-green-600 text-white border-green-700">LAB: COMPLETATA</Badge>;
-        default: return <Badge variant="default">In Corso</Badge>;
-      }
-    }
-
-    return (
-      <Badge variant={status === 'active' || status === 'saldato' ? 'default' : 'secondary'} className="capitalize">
-        {status === 'active' ? 'In Corso' : status === 'draft' ? 'Bozza' : 'Pianificata'}
-      </Badge>
-    );
-  };
-
   return (
     <DashboardLayout>
       <div className="space-y-8">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight mb-2">Lavorazioni</h1>
-            <p className="text-muted-foreground">Gestione centralizzata di tutte le lavorazioni e commesse.</p>
+            <h1 className="text-3xl font-bold tracking-tight mb-2">Contratti</h1>
+            <p className="text-muted-foreground">Gestione centralizzata di tutti i contratti e le commesse.</p>
           </div>
           <div className="flex items-center gap-2">
             <Dialog>
@@ -538,12 +448,12 @@ export default function LavorazioniPage() {
             }}>
               <DialogTrigger asChild>
                 <Button className="gap-2">
-                  <Plus className="h-4 w-4" /> Nuova Lavorazione
+                  <Plus className="h-4 w-4" /> Nuovo Contratto
                 </Button>
               </DialogTrigger>
               <DialogContent className="sm:max-w-[700px] max-h-[90vh] flex flex-col">
                 <DialogHeader>
-                  <DialogTitle>Nuova Lavorazione - {getStepLabel(step)} ({step}/{maxSteps})</DialogTitle>
+                  <DialogTitle>Nuovo Contratto - {getStepLabel(step)} ({step}/{maxSteps})</DialogTitle>
                 </DialogHeader>
                 
                 <div className="flex-1 overflow-y-auto px-1">
@@ -612,7 +522,7 @@ export default function LavorazioniPage() {
                   {step === 2 && (
                     <div className="space-y-6 py-4">
                       <div className="space-y-4">
-                        <Label className="text-base">Tipologie di Lavorazione (anche multiple)</Label>
+                        <Label className="text-base">Tipologia di Contratto</Label>
                         <div className="grid gap-3 p-4 border rounded-lg bg-muted/20">
                           <div className="flex items-center space-x-3">
                             <Checkbox 
@@ -630,26 +540,17 @@ export default function LavorazioniPage() {
                             />
                             <Label htmlFor="type-rinnovo" className="cursor-pointer font-medium">Rinnovo Contratto</Label>
                           </div>
-                          <div className="flex items-center space-x-3 border-t pt-3">
-                            <Checkbox 
-                              id="type-visita" 
-                              checked={selectedJobTypes.includes('visita')}
-                              onCheckedChange={() => toggleJobType('visita')}
-                            />
-                            <Label htmlFor="type-visita" className="cursor-pointer font-medium">Visita Ispettiva</Label>
-                          </div>
                         </div>
                       </div>
 
                       <div className="p-4 bg-primary/5 rounded-lg border border-dashed text-xs text-muted-foreground space-y-1">
                         <p className="font-semibold text-primary/80">Nota:</p>
                         <p>• "Nuovo Contratto" e "Rinnovo Contratto" sono alternativi tra loro.</p>
-                        <p>• La "Visita Ispettiva" può essere aggiunta a qualsiasi altra selezione.</p>
                       </div>
                     </div>
                   )}
 
-                  {step === 3 && hasContractType && (
+                  {step === 3 && (
                     <div className="space-y-4 py-4">
                       <div className="flex flex-col gap-4">
                         <Label className="text-base">Configura Servizi a Catalogo</Label>
@@ -780,181 +681,11 @@ export default function LavorazioniPage() {
                     </div>
                   )}
 
-                  {((step === 3 && !hasContractType && hasVisita) || (step === 4 && hasContractType && hasVisita)) && (
-                    <div className="space-y-6 py-4 animate-in fade-in slide-in-from-right-4">
-                      <div className="space-y-4">
-                        <div className="flex items-center justify-between border-b pb-2">
-                          <div className="flex items-center gap-2">
-                            <FlaskConical className="h-5 w-5 text-purple-500" />
-                            <Label className="text-lg font-bold">Tamponi</Label>
-                          </div>
-                          <Button variant="outline" size="sm" onClick={addTampone} className="gap-2">
-                            <Plus className="h-3.5 w-3.5" /> Aggiungi
-                          </Button>
-                        </div>
-                        <div className="space-y-4">
-                          {tamponi.map((t) => (
-                            <div key={t.id} className="p-4 border rounded-lg bg-muted/10 relative space-y-4">
-                              <div className="grid grid-cols-12 gap-3 items-end">
-                                <div className="col-span-3">
-                                  <Label className="text-[10px] uppercase mb-1 block">Orario</Label>
-                                  <Input type="time" value={t.time} onChange={(e) => updateTampone(t.id, 'time', e.target.value)} className="h-8 text-xs" />
-                                </div>
-                                <div className="col-span-8">
-                                  <Label className="text-[10px] uppercase mb-1 block">Servizio / Analisi</Label>
-                                  <Select value={t.description} onValueChange={(val) => updateTampone(t.id, 'description', val)}>
-                                    <SelectTrigger className="h-8 text-xs">
-                                      <SelectValue placeholder="Seleziona analisi..." />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      {MOCK_INSPECTION_SETTINGS.tamponi.map(opt => (
-                                        <SelectItem key={opt.id} value={opt.name}>{opt.name}</SelectItem>
-                                      ))}
-                                    </SelectContent>
-                                  </Select>
-                                </div>
-                                <div className="col-span-1">
-                                  <Button variant="ghost" size="icon" onClick={() => removeTampone(t.id)} className="h-8 w-8 text-destructive">
-                                    <Trash2 className="h-4 w-4" />
-                                  </Button>
-                                </div>
-                              </div>
-                              <div className="grid grid-cols-1 gap-1.5">
-                                <Label className="text-[10px] uppercase flex items-center gap-1">
-                                  <Map className="h-3 w-3" /> Descrizione Punto di Prelievo
-                                </Label>
-                                <Input 
-                                  placeholder="es. Banco carni, Tagliere verdure, Impastatrice..." 
-                                  value={t.pointDescription}
-                                  onChange={(e) => updateTampone(t.id, 'pointDescription', e.target.value)}
-                                  className="h-8 text-xs"
-                                />
-                              </div>
-                            </div>
-                          ))}
-                          {tamponi.length === 0 && <p className="text-xs text-center text-muted-foreground py-2 italic">Nessun tampone inserito</p>}
-                        </div>
-                      </div>
-
-                      <div className="space-y-4">
-                        <div className="flex items-center justify-between border-b pb-2">
-                          <div className="flex items-center gap-2">
-                            <Droplets className="h-5 w-5 text-blue-500" />
-                            <Label className="text-lg font-bold">Prelievo Acqua</Label>
-                          </div>
-                          <Button variant="outline" size="sm" onClick={addPrelievoAcqua} className="gap-2">
-                            <Plus className="h-3.5 w-3.5" /> Aggiungi
-                          </Button>
-                        </div>
-                        <div className="space-y-4">
-                          {prelieviAcqua.map((p) => (
-                            <div key={p.id} className="p-4 border rounded-lg bg-muted/10 relative space-y-4">
-                              <div className="grid grid-cols-12 gap-3 items-end">
-                                <div className="col-span-2">
-                                  <Label className="text-[10px] uppercase mb-1 block">Orario</Label>
-                                  <Input type="time" value={p.time} onChange={(e) => updatePrelievoAcqua(p.id, 'time', e.target.value)} className="h-8 text-xs" />
-                                </div>
-                                <div className="col-span-2">
-                                  <Label className="text-[10px] uppercase mb-1 block">Temp. (°C)</Label>
-                                  <Input type="number" step="0.1" value={p.temperature} onChange={(e) => updatePrelievoAcqua(p.id, 'temperature', e.target.value)} className="h-8 text-xs" />
-                                </div>
-                                <div className="col-span-7">
-                                  <Label className="text-[10px] uppercase mb-1 block">Servizio / Analisi</Label>
-                                  <Select value={p.description} onValueChange={(val) => updatePrelievoAcqua(p.id, 'description', val)}>
-                                    <SelectTrigger className="h-8 text-xs">
-                                      <SelectValue placeholder="Seleziona analisi..." />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      {MOCK_INSPECTION_SETTINGS.acqua.map(opt => (
-                                        <SelectItem key={opt.id} value={opt.name}>{opt.name}</SelectItem>
-                                      ))}
-                                    </SelectContent>
-                                  </Select>
-                                </div>
-                                <div className="col-span-1">
-                                  <Button variant="ghost" size="icon" onClick={() => removePrelievoAcqua(p.id)} className="h-8 w-8 text-destructive">
-                                    <Trash2 className="h-4 w-4" />
-                                  </Button>
-                                </div>
-                              </div>
-                              <div className="grid grid-cols-1 gap-1.5">
-                                <Label className="text-[10px] uppercase flex items-center gap-1">
-                                  <Map className="h-3 w-3" /> Descrizione Punto di Prelievo
-                                </Label>
-                                <Input 
-                                  placeholder="es. Rubinetto cucina, Pozzetto esterno..." 
-                                  value={p.pointDescription}
-                                  onChange={(e) => updatePrelievoAcqua(p.id, 'pointDescription', e.target.value)}
-                                  className="h-8 text-xs"
-                                />
-                              </div>
-                            </div>
-                          ))}
-                          {prelieviAcqua.length === 0 && <p className="text-xs text-center text-muted-foreground py-2 italic">Nessun prelievo acqua inserito</p>}
-                        </div>
-                      </div>
-
-                      <div className="space-y-4">
-                        <div className="flex items-center justify-between border-b pb-2">
-                          <div className="flex items-center gap-2">
-                            <Pizza className="h-5 w-5 text-orange-500" />
-                            <Label className="text-lg font-bold">Prelievo Alimenti</Label>
-                          </div>
-                          <Button variant="outline" size="sm" onClick={addPrelievoAlimenti} className="gap-2">
-                            <Plus className="h-3.5 w-3.5" /> Aggiungi
-                          </Button>
-                        </div>
-                        <div className="space-y-4">
-                          {prelieviAlimenti.map((p) => (
-                            <div key={p.id} className="p-4 border rounded-lg bg-muted/10 relative space-y-4">
-                              <div className="grid grid-cols-12 gap-3 items-end">
-                                <div className="col-span-3">
-                                  <Label className="text-[10px] uppercase mb-1 block">Orario</Label>
-                                  <Input type="time" value={p.time} onChange={(e) => updatePrelievoAlimenti(p.id, 'time', e.target.value)} className="h-8 text-xs" />
-                                </div>
-                                <div className="col-span-8">
-                                  <Label className="text-[10px] uppercase mb-1 block">Servizio / Analisi</Label>
-                                  <Select value={p.description} onValueChange={(val) => updatePrelievoAlimenti(p.id, 'description', val)}>
-                                    <SelectTrigger className="h-8 text-xs">
-                                      <SelectValue placeholder="Seleziona analisi..." />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      {MOCK_INSPECTION_SETTINGS.alimenti.map(opt => (
-                                        <SelectItem key={opt.id} value={opt.name}>{opt.name}</SelectItem>
-                                      ))}
-                                    </SelectContent>
-                                  </Select>
-                                </div>
-                                <div className="col-span-1">
-                                  <Button variant="ghost" size="icon" onClick={() => removePrelievoAlimenti(p.id)} className="h-8 w-8 text-destructive">
-                                    <Trash2 className="h-4 w-4" />
-                                  </Button>
-                                </div>
-                              </div>
-                              <div className="grid grid-cols-1 gap-1.5">
-                                <Label className="text-[10px] uppercase flex items-center gap-1">
-                                  <Map className="h-3 w-3" /> Descrizione Punto di Prelievo
-                                </Label>
-                                <Input 
-                                  placeholder="es. Pasta fresca all'uovo, Sugo pronto..." 
-                                  value={p.pointDescription}
-                                  onChange={(e) => updatePrelievoAlimenti(p.id, 'pointDescription', e.target.value)}
-                                  className="h-8 text-xs"
-                                />
-                              </div>
-                            </div>
-                          ))}
-                          {prelieviAlimenti.length === 0 && <p className="text-xs text-center text-muted-foreground py-2 italic">Nessun prelievo alimenti inserito</p>}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {step === maxSteps - 1 && (
-                    <div className="space-y-6 py-4 animate-in fade-in slide-in-from-right-4">
-                      <div className="space-y-4">
+                  {step === 4 && (
+                    <div className="space-y-8 py-4 animate-in fade-in slide-in-from-bottom-4">
+                      <section className="space-y-4">
                         <Label className="text-base flex items-center gap-2">
-                          <Paperclip className="h-5 w-5 text-primary" /> Allegati Lavorazione
+                          <Paperclip className="h-5 w-5 text-primary" /> Allegati e Note
                         </Label>
                         <div 
                           className="border-2 border-dashed border-muted-foreground/25 rounded-xl p-8 flex flex-col items-center justify-center bg-muted/5 hover:bg-muted/10 transition-colors cursor-pointer group"
@@ -971,50 +702,14 @@ export default function LavorazioniPage() {
                             <Upload className="h-6 w-6 text-primary" />
                           </div>
                           <p className="text-sm font-medium">Trascina qui i file o clicca per caricare</p>
-                          <p className="text-xs text-muted-foreground mt-1">PDF, JPG, PNG (Max 10MB)</p>
                         </div>
+                        <Textarea 
+                          placeholder="Note interne per l'ufficio..."
+                          value={officeNotes}
+                          onChange={(e) => setOfficeNotes(e.target.value)}
+                        />
+                      </section>
 
-                        {attachments.length > 0 && (
-                          <div className="space-y-2 mt-4">
-                            {attachments.map((file, i) => (
-                              <div key={i} className="flex items-center justify-between p-3 bg-card border rounded-lg shadow-sm">
-                                <div className="flex items-center gap-3">
-                                  <div className="bg-muted p-2 rounded">
-                                    <FileUp className="h-4 w-4 text-muted-foreground" />
-                                  </div>
-                                  <div className="flex flex-col">
-                                    <span className="text-xs font-medium truncate max-w-[200px]">{file.name}</span>
-                                    <span className="text-[10px] text-muted-foreground">{file.size}</span>
-                                  </div>
-                                </div>
-                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => removeAttachment(i)}>
-                                  <X className="h-4 w-4" />
-                                </Button>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="space-y-4">
-                        <Label className="text-base flex items-center gap-2">
-                          <MessageSquare className="h-5 w-5 text-primary" /> Comunicazioni per l'Ufficio
-                        </Label>
-                        <div className="bg-muted/10 p-4 border rounded-xl space-y-3">
-                          <p className="text-xs text-muted-foreground italic">Inserisci qui eventuali note amministrative, richieste di priorità o informazioni aggiuntive per lo staff.</p>
-                          <Textarea 
-                            placeholder="Scrivi qui le tue comunicazioni..."
-                            value={officeNotes}
-                            onChange={(e) => setOfficeNotes(e.target.value)}
-                            className="min-h-[150px] bg-white border-muted-foreground/20 focus-visible:ring-primary/30"
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {step === maxSteps && (
-                    <div className="space-y-8 py-4 animate-in fade-in slide-in-from-bottom-4">
                       <section className="space-y-4">
                         <div className="flex items-center gap-2 border-b pb-2">
                           <Receipt className="h-5 w-5 text-primary" />
@@ -1037,60 +732,6 @@ export default function LavorazioniPage() {
                         </div>
                       </section>
 
-                      {(officeNotes || attachments.length > 0) && (
-                        <section className="space-y-4">
-                          <div className="flex items-center gap-2 border-b pb-2">
-                            <MessageSquare className="h-5 w-5 text-primary" />
-                            <h3 className="font-bold text-lg">Note e Allegati</h3>
-                          </div>
-                          <div className="space-y-3">
-                            {officeNotes && (
-                              <div className="p-3 border rounded-lg bg-muted/20 text-xs">
-                                <p className="font-bold mb-1 uppercase text-[10px] text-muted-foreground">Comunicazioni Ufficio:</p>
-                                <p>{officeNotes}</p>
-                              </div>
-                            )}
-                            {attachments.length > 0 && (
-                              <div className="flex flex-wrap gap-2">
-                                {attachments.map((file, i) => (
-                                  <Badge key={i} variant="outline" className="bg-white gap-1.5">
-                                    <FileUp className="h-3 w-3" /> {file.name}
-                                  </Badge>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        </section>
-                      )}
-
-                      {Object.values(serviceCorsisti).some(list => list.length > 0) && (
-                        <section className="space-y-4">
-                          <div className="flex items-center gap-2 border-b pb-2">
-                            <User className="h-5 w-5 text-blue-600" />
-                            <h3 className="font-bold text-lg">Riepilogo Corsisti</h3>
-                          </div>
-                          <div className="space-y-3">
-                            {Object.entries(serviceCorsisti).map(([serviceId, corsisti]) => {
-                              const service = MOCK_SERVICES.find(s => s.id === serviceId);
-                              if (corsisti.length === 0) return null;
-                              return (
-                                <div key={serviceId} className="p-3 border rounded-lg bg-blue-50/30">
-                                  <p className="text-xs font-bold text-blue-800 mb-2 uppercase">{service?.name}</p>
-                                  <div className="grid gap-1">
-                                    {corsisti.map(c => (
-                                      <div key={c.id} className="text-xs flex justify-between">
-                                        <span className="font-medium">{c.nome} {c.cognome}</span>
-                                        <span className="text-muted-foreground">{c.mansione}</span>
-                                      </div>
-                                    ))}
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </section>
-                      )}
-
                       <section className="space-y-4">
                         <div className="flex items-center gap-2 border-b pb-2">
                           <PenTool className="h-5 w-5 text-primary" />
@@ -1105,9 +746,9 @@ export default function LavorazioniPage() {
                             <RadioGroupItem value="grafica" id="sig-grafica" className="peer sr-only" />
                             <Label 
                               htmlFor="sig-grafica" 
-                              className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer transition-all"
+                              className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary cursor-pointer"
                             >
-                              <PenTool className="mb-3 h-6 w-6" />
+                              <PenTool className="mb-2 h-6 w-6" />
                               <span className="text-sm font-bold">Firma Grafica</span>
                             </Label>
                           </div>
@@ -1115,142 +756,13 @@ export default function LavorazioniPage() {
                             <RadioGroupItem value="otp" id="sig-otp" className="peer sr-only" />
                             <Label 
                               htmlFor="sig-otp" 
-                              className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer transition-all"
+                              className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary cursor-pointer"
                             >
-                              <Smartphone className="mb-3 h-6 w-6" />
+                              <Smartphone className="mb-2 h-6 w-6" />
                               <span className="text-sm font-bold">OTP WhatsApp</span>
                             </Label>
                           </div>
                         </RadioGroup>
-                      </section>
-
-                      <section className="space-y-6">
-                        <div className="flex items-center gap-2 border-b pb-2">
-                          <Wallet className="h-5 w-5 text-primary" />
-                          <h3 className="font-bold text-lg">Pagamento e Acconto</h3>
-                        </div>
-                        
-                        <div className="grid gap-4">
-                          <Label className="text-sm font-semibold">Metodo di Pagamento</Label>
-                          <RadioGroup 
-                            defaultValue={paymentMethod} 
-                            onValueChange={setPaymentMethod}
-                            className="grid grid-cols-4 gap-2"
-                          >
-                            {[
-                              { id: 'contanti', label: 'Contanti', icon: Banknote },
-                              { id: 'assegno', label: 'Assegno', icon: FileText },
-                              { id: 'bonifico', label: 'Bonifico', icon: Receipt },
-                              { id: 'carta', label: 'Carta di Credito', icon: CreditCard },
-                            ].map((method) => (
-                              <div key={method.id}>
-                                <RadioGroupItem value={method.id} id={`pay-${method.id}`} className="peer sr-only" />
-                                <Label 
-                                  htmlFor={`pay-${method.id}`}
-                                  className="flex flex-col items-center justify-center h-20 rounded-lg border bg-card hover:bg-accent peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/5 cursor-pointer text-[10px] uppercase font-bold text-center"
-                                >
-                                  <method.icon className="h-5 w-5 mb-2" />
-                                  {method.label}
-                                </Label>
-                              </div>
-                            ))}
-                          </RadioGroup>
-                        </div>
-
-                        {['contanti', 'assegno', 'bonifico'].includes(paymentMethod) && (
-                          <div className="space-y-2 animate-in fade-in slide-in-from-top-2">
-                            <Label>Giustificativo / Note Pagamento</Label>
-                            <Input 
-                              placeholder="Es: Numero assegno, CRO bonifico, estremi ricevuta..." 
-                              value={giustificativo}
-                              onChange={(e) => setGiustificativo(e.target.value)}
-                            />
-                          </div>
-                        )}
-
-                        {paymentMethod === 'carta' && (
-                          <div className="p-4 border rounded-lg bg-blue-50/50 flex flex-col items-center gap-3 animate-in fade-in slide-in-from-top-2">
-                            <div className="flex items-center gap-2 text-blue-700 font-bold">
-                              <CreditCard className="h-5 w-5" />
-                              Integrazione Stripe Attiva
-                            </div>
-                            <p className="text-xs text-blue-600 text-center">Il pagamento verrà elaborato in sicurezza tramite Stripe alla conferma della lavorazione.</p>
-                            <Button variant="outline" className="w-full border-blue-200 text-blue-700 hover:bg-blue-100">
-                              Configura Carta su Stripe
-                            </Button>
-                          </div>
-                        )}
-
-                        <div className="space-y-4 pt-2">
-                          <div className="flex items-center justify-between p-4 border rounded-xl bg-muted/20">
-                            <div className="space-y-0.5">
-                              <Label className="text-base">Richiedi pagamento rateale</Label>
-                              <p className="text-xs text-muted-foreground">Attiva per richiedere la rateizzazione del pagamento al reparto amministrativo.</p>
-                            </div>
-                            <Switch 
-                              checked={isRateale}
-                              onCheckedChange={setIsRateale}
-                            />
-                          </div>
-
-                          {isRateale && (
-                            <div className="grid grid-cols-3 gap-4 p-4 bg-accent/5 border border-dashed rounded-xl animate-in zoom-in-95">
-                              <div className="space-y-1.5">
-                                <Label className="text-[10px] uppercase">N. Rate</Label>
-                                <Input 
-                                  type="number" 
-                                  min="2"
-                                  value={numRate}
-                                  onChange={(e) => setNumRate(parseInt(e.target.value) || 2)}
-                                />
-                              </div>
-                              <div className="space-y-1.5">
-                                <Label className="text-[10px] uppercase">Data 1ª Rata</Label>
-                                <Input 
-                                  type="date"
-                                  value={dataRate}
-                                  onChange={(e) => setDataRate(e.target.value)}
-                                />
-                              </div>
-                              <div className="space-y-1.5">
-                                <Label className="text-[10px] uppercase">Importo Rata (€)</Label>
-                                <Input 
-                                  type="number"
-                                  value={sommaRate}
-                                  onChange={(e) => setSommaRate(parseFloat(e.target.value) || 0)}
-                                />
-                              </div>
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-6 items-end bg-accent/5 p-4 rounded-xl border border-dashed">
-                          <div className="space-y-2">
-                            <Label className="flex items-center gap-2">
-                              <Euro className="h-4 w-4 text-primary" />
-                              Cifra versata in fase di stipula
-                            </Label>
-                            <Input 
-                              type="number" 
-                              placeholder="0.00" 
-                              value={acconto}
-                              onChange={(e) => setAcconto(parseFloat(e.target.value) || 0)}
-                              className="h-10 text-lg font-bold"
-                            />
-                          </div>
-                          <div className="space-y-2">
-                            <Label className="text-[10px] uppercase text-muted-foreground block mb-1">Stato Pagamento</Label>
-                            {paymentStatus === 'saldato' && (
-                              <Badge className="w-full h-10 justify-center text-sm font-bold bg-green-500 hover:bg-green-600">SALDATO COMPLETAMENTE</Badge>
-                            )}
-                            {paymentStatus === 'parziale' && (
-                              <Badge variant="secondary" className="w-full h-10 justify-center text-sm font-bold border-orange-200 text-orange-700 bg-orange-50">PAGATO PARZIALMENTE</Badge>
-                            )}
-                            {paymentStatus === 'non_saldato' && (
-                              <Badge variant="destructive" className="w-full h-10 justify-center text-sm font-bold">NON SALDATO</Badge>
-                            )}
-                          </div>
-                        </div>
                       </section>
                     </div>
                   )}
@@ -1272,14 +784,11 @@ export default function LavorazioniPage() {
                       </Button>
                     ) : (
                       <Button 
-                        disabled={
-                          (hasContractType && selectedServiceIds.length === 0) || 
-                          (hasVisita && tamponi.length === 0 && prelieviAcqua.length === 0 && prelieviAlimenti.length === 0)
-                        }
+                        disabled={selectedServiceIds.length === 0}
                         onClick={handleCreateJob}
                         className="font-bold bg-primary px-8"
                       >
-                        Concludi e Salva Lavorazione
+                        Concludi e Salva Contratto
                       </Button>
                     )}
                   </div>
@@ -1295,7 +804,7 @@ export default function LavorazioniPage() {
               <div className="flex items-center justify-between">
                 <DialogTitle className="flex items-center gap-2 text-2xl">
                   <Briefcase className="h-6 w-6 text-primary" /> 
-                  Dettagli Lavorazione {selectedJobId}
+                  Dettagli Contratto {selectedJobId}
                 </DialogTitle>
                 <div className="flex items-center gap-2">
                   <Badge className="bg-green-100 text-green-700 border-green-200">IN CORSO</Badge>
@@ -1310,11 +819,6 @@ export default function LavorazioniPage() {
                   <TabsTrigger value="preview" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2">
                     <FileText className="h-4 w-4" /> Anteprima Contratto
                   </TabsTrigger>
-                  {selectedJob?.inspectionData && (
-                    <TabsTrigger value="preview-verbale" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2">
-                      <ClipboardCheck className="h-4 w-4" /> Anteprima Verbale
-                    </TabsTrigger>
-                  )}
                   <TabsTrigger value="pagamenti" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2">
                     <Wallet className="h-4 w-4" /> Pagamenti
                   </TabsTrigger>
@@ -1346,7 +850,7 @@ export default function LavorazioniPage() {
                           <p className="text-[10px] text-muted-foreground uppercase tracking-widest">Chemical SpA Solutions</p>
                         </div>
                         <div className="text-right space-y-1">
-                          <p className="font-bold">Lavorazione Protocollo: {selectedJobId}</p>
+                          <p className="font-bold">Protocollo Contratto: {selectedJobId}</p>
                           <p className="text-sm text-muted-foreground">Data: {format(new Date(), 'dd/MM/yyyy')}</p>
                         </div>
                       </div>
@@ -1373,49 +877,20 @@ export default function LavorazioniPage() {
                       </div>
 
                       <div className="space-y-6 mb-12">
-                        <h4 className="text-xs font-bold uppercase text-muted-foreground border-b pb-1">Oggetto della Lavorazione</h4>
+                        <h4 className="text-xs font-bold uppercase text-muted-foreground border-b pb-1">Oggetto del Contratto</h4>
                         <p className="text-sm">Si conviene l'erogazione dei seguenti servizi specialistici di consulenza e formazione presso le sedi del Committente o in modalità remota secondo disponibilità.</p>
-                        
-                        <Table className="border rounded-md">
-                          <TableHeader className="bg-muted/50">
-                            <TableRow>
-                              <TableHead className="text-xs">DESCRIZIONE SERVIZIO</TableHead>
-                              <TableHead className="text-xs text-center">QTÀ</TableHead>
-                              <TableHead className="text-xs text-right">UNITARIO</TableHead>
-                              <TableHead className="text-xs text-right">TOTALE</TableHead>
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            <TableRow>
-                              <TableCell className="text-xs font-medium">Audit Sicurezza Livello 1</TableCell>
-                              <TableCell className="text-xs text-center">1</TableCell>
-                              <TableCell className="text-xs text-right">€500,00</TableCell>
-                              <TableCell className="text-xs text-right">€500,00</TableCell>
-                            </TableRow>
-                            <TableRow>
-                              <TableCell className="text-xs font-medium">Corso Antincendio Rischio Medio</TableCell>
-                              <TableCell className="text-xs text-center">2</TableCell>
-                              <TableCell className="text-xs text-right">€1.200,00</TableCell>
-                              <TableCell className="text-xs text-right">€2.400,00</TableCell>
-                            </TableRow>
-                          </TableBody>
-                        </Table>
                       </div>
 
                       <div className="flex justify-end mb-12">
                         <div className="w-64 space-y-2">
                           <div className="flex justify-between text-sm">
                             <span className="text-muted-foreground">Totale Imponibile:</span>
-                            <span className="font-bold">€2.900,00</span>
-                          </div>
-                          <div className="flex justify-between text-sm">
-                            <span className="text-muted-foreground">IVA (22%):</span>
-                            <span className="font-bold">€638,00</span>
+                            <span className="font-bold">€{selectedJob?.value.toLocaleString()}</span>
                           </div>
                           <Separator />
                           <div className="flex justify-between text-lg font-black text-primary">
                             <span>TOTALE:</span>
-                            <span>€3.538,00</span>
+                            <span>€{selectedJob?.value.toLocaleString()}</span>
                           </div>
                         </div>
                       </div>
@@ -1430,126 +905,7 @@ export default function LavorazioniPage() {
                         <div className="space-y-4">
                           <p className="text-[10px] uppercase font-bold text-muted-foreground">Timbro e Firma Prestatore</p>
                           <div className="h-24 flex items-end justify-center">
-                            <FlaskConical className="h-12 w-12 text-primary/20" />
-                          </div>
-                        </div>
-                      </div>
-                    </Card>
-                  </div>
-                </TabsContent>
-
-                <TabsContent value="preview-verbale" className="h-full m-0 p-6 bg-slate-100/50 overflow-y-auto">
-                  <div className="max-w-[800px] mx-auto space-y-6">
-                    <div className="flex justify-end gap-2 mb-4">
-                      <Button size="sm" variant="outline" className="gap-2 bg-white" onClick={() => window.print()}>
-                        <Printer className="h-4 w-4" /> Stampa
-                      </Button>
-                      <Button size="sm" className="gap-2 bg-green-600 hover:bg-green-700">
-                        <Share2 className="h-4 w-4" /> Invia WhatsApp
-                      </Button>
-                    </div>
-
-                    <Card className="border shadow-lg bg-white min-h-[1000px] p-12">
-                      <div className="flex justify-between items-start mb-12">
-                        <div className="space-y-1">
-                          <h2 className="text-3xl font-black text-primary tracking-tighter italic">VINSYSTEM 2.0 AI</h2>
-                          <p className="text-[10px] text-muted-foreground uppercase tracking-widest">Chemical SpA Solutions</p>
-                        </div>
-                        <div className="text-right space-y-1">
-                          <p className="font-bold text-lg uppercase tracking-tight">Verbale di Ispezione Tecnica</p>
-                          <p className="text-sm text-muted-foreground">Protocollo: {selectedJobId}</p>
-                          <p className="text-sm text-muted-foreground">Data: {selectedJob?.startDate}</p>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-12 mb-12">
-                        <div className="space-y-4">
-                          <h4 className="text-xs font-bold uppercase text-muted-foreground border-b pb-1">Ente Ispettore</h4>
-                          <div className="text-sm space-y-1">
-                            <p className="font-bold">Vinsystem 2.0 AI Srl</p>
-                            <p>Ispettore: Marco Rossi</p>
-                          </div>
-                        </div>
-                        <div className="space-y-4">
-                          <h4 className="text-xs font-bold uppercase text-muted-foreground border-b pb-1">Sito Ispezionato</h4>
-                          <div className="text-sm space-y-1">
-                            <p className="font-bold">{selectedJobClient?.name}</p>
-                            <p>{selectedJobClient?.address}</p>
-                            <p>P.IVA: {selectedJobClient?.vatNumber}</p>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="space-y-8 mb-12">
-                        <h4 className="text-xs font-bold uppercase text-primary border-b-2 border-primary/20 pb-1">Riepilogo Campionamenti</h4>
-                        
-                        {selectedJob?.inspectionData?.tamponi && selectedJob.inspectionData.tamponi.length > 0 && (
-                          <div className="space-y-2">
-                            <p className="text-xs font-bold text-purple-700 uppercase">Tamponi Superfici</p>
-                            <Table className="border text-xs">
-                              <TableHeader className="bg-muted/30">
-                                <TableRow>
-                                  <TableHead className="h-8">Orario</TableHead>
-                                  <TableHead className="h-8">Punto Prelievo</TableHead>
-                                  <TableHead className="h-8">Analisi</TableHead>
-                                </TableRow>
-                              </TableHeader>
-                              <TableBody>
-                                {selectedJob.inspectionData.tamponi.map((t) => (
-                                  <TableRow key={t.id}>
-                                    <TableCell>{t.time}</TableCell>
-                                    <TableCell className="font-medium">{t.pointDescription}</TableCell>
-                                    <TableCell>{t.description}</TableCell>
-                                  </TableRow>
-                                ))}
-                              </TableBody>
-                            </Table>
-                          </div>
-                        )}
-
-                        {selectedJob?.inspectionData?.prelieviAcqua && selectedJob.inspectionData.prelieviAcqua.length > 0 && (
-                          <div className="space-y-2">
-                            <p className="text-xs font-bold text-blue-700 uppercase">Prelievi Acqua</p>
-                            <Table className="border text-xs">
-                              <TableHeader className="bg-muted/30">
-                                <TableRow>
-                                  <TableHead className="h-8">Orario</TableHead>
-                                  <TableHead className="h-8">Punto Prelievo</TableHead>
-                                  <TableHead className="h-8 text-right">Temp.</TableHead>
-                                </TableRow>
-                              </TableHeader>
-                              <TableBody>
-                                {selectedJob.inspectionData.prelieviAcqua.map((p) => (
-                                  <TableRow key={p.id}>
-                                    <TableCell>{p.time}</TableCell>
-                                    <TableCell className="font-medium">{p.pointDescription}</TableCell>
-                                    <TableCell className="text-right">{p.temperature}°C</TableCell>
-                                  </TableRow>
-                                ))}
-                              </TableBody>
-                            </Table>
-                          </div>
-                        )}
-
-                        <div className="space-y-4">
-                          <h4 className="text-xs font-bold uppercase text-primary border-b-2 border-primary/20 pb-1">Note Ispettore</h4>
-                          <div className="p-4 bg-muted/20 border rounded-md text-sm text-muted-foreground min-h-[80px]">
-                            Al momento dell'ispezione non si evidenziano criticità. Campioni prelevati secondo protocollo e inviati al laboratorio.
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="mt-auto pt-12 grid grid-cols-2 gap-12 border-t">
-                        <div className="space-y-4">
-                          <p className="text-[10px] uppercase font-bold text-muted-foreground">Firma Committente</p>
-                          <div className="h-20 border-b border-dashed border-primary/30 flex items-end px-4">
-                            <span className="text-xs text-muted-foreground italic mb-2">Firmato digitalmente</span>
-                          </div>
-                        </div>
-                        <div className="space-y-4">
-                          <p className="text-[10px] uppercase font-bold text-muted-foreground">Timbro Ispettore</p>
-                          <div className="h-20 flex items-end justify-center">
-                            <Badge className="bg-primary/10 text-primary border-primary/20 px-4 py-2">CERTIFICATO VINSYSTEM 2.0 AI</Badge>
+                            <Briefcase className="h-12 w-12 text-primary/20" />
                           </div>
                         </div>
                       </div>
@@ -1581,14 +937,6 @@ export default function LavorazioniPage() {
                               <TableCell className="text-sm"><Badge variant="outline">Bonifico</Badge></TableCell>
                               <TableCell className="text-sm text-right font-bold">€500,00</TableCell>
                             </TableRow>
-                            {selectedJob?.paymentStatus === 'saldato' && (
-                              <TableRow>
-                                <TableCell className="text-sm">20/05/2024</TableCell>
-                                <TableCell className="text-sm font-medium">Saldo finale</TableCell>
-                                <TableCell className="text-sm"><Badge variant="outline">Stripe / Carta</Badge></TableCell>
-                                <TableCell className="text-sm text-right font-bold">€{((selectedJob.value || 0) - 500).toLocaleString()}</TableCell>
-                              </TableRow>
-                            )}
                           </TableBody>
                         </Table>
                       </CardContent>
@@ -1601,44 +949,15 @@ export default function LavorazioniPage() {
                         </CardHeader>
                         <CardContent className="space-y-4">
                           <div className="flex justify-between items-center">
-                            <span className="text-sm text-muted-foreground">Totale Lavorazione</span>
+                            <span className="text-sm text-muted-foreground">Totale Contratto</span>
                             <span className="text-lg font-bold">€{selectedJob?.value.toLocaleString()}</span>
                           </div>
-                          <div className="flex justify-between items-center text-green-600">
-                            <span className="text-sm">Versato</span>
-                            <span className="text-lg font-bold">€{selectedJob?.paymentStatus === 'saldato' ? selectedJob.value.toLocaleString() : "500,00"}</span>
-                          </div>
                           <Separator />
-                          <div className="flex justify-between items-center text-red-600">
-                            <span className="text-sm font-bold">Rimanenza</span>
-                            <span className="text-xl font-black">€{selectedJob?.paymentStatus === 'saldato' ? "0,00" : (selectedJob?.value ? selectedJob.value - 500 : 0).toLocaleString()}</span>
-                          </div>
                           <Button className="w-full mt-4 gap-2">
                             <Euro className="h-4 w-4" /> Registra Pagamento
                           </Button>
                         </CardContent>
                       </Card>
-
-                      {isRateale && (
-                        <Card className="shadow-none border border-orange-200 bg-orange-50/30">
-                          <CardHeader className="pb-2">
-                            <CardTitle className="text-sm flex items-center gap-2">
-                              <Calendar className="h-4 w-4 text-orange-600" /> Piano Rateale Richiesto
-                            </CardTitle>
-                          </CardHeader>
-                          <CardContent className="space-y-2">
-                            <div className="flex justify-between text-xs">
-                              <span className="text-muted-foreground">Numero Rate:</span>
-                              <span className="font-bold">3</span>
-                            </div>
-                            <div className="flex justify-between text-xs">
-                              <span className="text-muted-foreground">Importo Rata:</span>
-                              <span className="font-bold">€1.179,33</span>
-                            </div>
-                            <Badge className="w-full justify-center bg-orange-100 text-orange-700 border-orange-200 mt-2">IN ATTESA APPROVAZIONE</Badge>
-                          </CardContent>
-                        </Card>
-                      )}
                     </div>
                   </div>
                 </TabsContent>
@@ -1658,7 +977,6 @@ export default function LavorazioniPage() {
                               <TableHead>Servizio</TableHead>
                               <TableHead>Tipo</TableHead>
                               <TableHead>Scadenza</TableHead>
-                              <TableHead>Avanzamento</TableHead>
                               <TableHead className="text-right">Azioni</TableHead>
                             </TableRow>
                           </TableHeader>
@@ -1667,97 +985,14 @@ export default function LavorazioniPage() {
                               <TableCell className="font-medium">Audit Sicurezza Livello 1</TableCell>
                               <TableCell><Badge variant="outline">Consulenza</Badge></TableCell>
                               <TableCell className="text-sm">31/12/2024</TableCell>
-                              <TableCell>
-                                <div className="w-24 bg-muted rounded-full h-1.5 overflow-hidden">
-                                  <div className="bg-green-500 h-full w-[100%]"></div>
-                                </div>
-                              </TableCell>
                               <TableCell className="text-right">
                                 <Button variant="ghost" size="sm">Verbale</Button>
-                              </TableCell>
-                            </TableRow>
-                            <TableRow>
-                              <TableCell className="font-medium">Corso Antincendio</TableCell>
-                              <TableCell><Badge variant="outline" className="bg-blue-50">Formazione</Badge></TableCell>
-                              <TableCell className="text-sm">Data non fissata</TableCell>
-                              <TableCell>
-                                <div className="w-24 bg-muted rounded-full h-1.5 overflow-hidden">
-                                  <div className="bg-orange-500 h-full w-[25%]"></div>
-                                </div>
-                              </TableCell>
-                              <TableCell className="text-right">
-                                <Button variant="ghost" size="sm">Pianifica</Button>
                               </TableCell>
                             </TableRow>
                           </TableBody>
                         </Table>
                       </CardContent>
                     </Card>
-
-                    {selectedJob?.inspectionData && (
-                      <Card className="shadow-none border">
-                        <CardHeader className="pb-3 border-b">
-                          <CardTitle className="text-lg flex items-center gap-2">
-                            <ClipboardCheck className="h-5 w-5 text-purple-600" /> Dettagli Ispezione / Verbale
-                          </CardTitle>
-                        </CardHeader>
-                        <CardContent className="pt-6 space-y-6">
-                          <div className="grid md:grid-cols-3 gap-6">
-                            <div className="space-y-3">
-                              <h5 className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-2">
-                                <FlaskConical className="h-3.5 w-3.5 text-purple-500" /> Tamponi ({selectedJob.inspectionData.tamponi.length})
-                              </h5>
-                              <div className="space-y-2">
-                                {selectedJob.inspectionData.tamponi.map((item, i) => (
-                                  <div key={i} className="text-xs p-2 bg-muted/30 rounded border">
-                                    <div className="flex justify-between font-bold mb-1">
-                                      <span>{item.description}</span>
-                                      <span className="text-muted-foreground">{item.time}</span>
-                                    </div>
-                                    <div className="text-[10px] text-muted-foreground italic">{item.pointDescription}</div>
-                                  </div>
-                                ))}
-                                {selectedJob.inspectionData.tamponi.length === 0 && <p className="text-[10px] italic text-muted-foreground">Nessun tampone</p>}
-                              </div>
-                            </div>
-                            <div className="space-y-3">
-                              <h5 className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-2">
-                                <Droplets className="h-3.5 w-3.5 text-blue-500" /> Prelievi Acqua ({selectedJob.inspectionData.prelieviAcqua.length})
-                              </h5>
-                              <div className="space-y-2">
-                                {selectedJob.inspectionData.prelieviAcqua.map((p, i) => (
-                                  <div key={i} className="text-xs p-2 bg-muted/30 rounded border">
-                                    <div className="flex justify-between font-bold mb-1">
-                                      <span>{p.description}</span>
-                                      <span className="text-blue-600">{p.temperature}°C</span>
-                                    </div>
-                                    <div className="text-[10px] text-muted-foreground italic">{p.pointDescription}</div>
-                                  </div>
-                                ))}
-                                {selectedJob.inspectionData.prelieviAcqua.length === 0 && <p className="text-[10px] italic text-muted-foreground">Nessun prelievo acqua</p>}
-                              </div>
-                            </div>
-                            <div className="space-y-3">
-                              <h5 className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-2">
-                                <Pizza className="h-3.5 w-3.5 text-orange-500" /> Alimenti ({selectedJob.inspectionData.prelieviAlimenti.length})
-                              </h5>
-                              <div className="space-y-2">
-                                {selectedJob.inspectionData.prelieviAlimenti.map((p, i) => (
-                                  <div key={i} className="text-xs p-2 bg-muted/30 rounded border">
-                                    <div className="flex justify-between font-bold mb-1">
-                                      <span>{p.description}</span>
-                                      <span className="text-muted-foreground">{p.time}</span>
-                                    </div>
-                                    <div className="text-[10px] text-muted-foreground italic">{p.pointDescription}</div>
-                                  </div>
-                                ))}
-                                {selectedJob.inspectionData.prelieviAlimenti.length === 0 && <p className="text-[10px] italic text-muted-foreground">Nessun prelievo alimenti</p>}
-                              </div>
-                            </div>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    )}
                   </div>
                 </TabsContent>
 
@@ -1767,14 +1002,14 @@ export default function LavorazioniPage() {
                       {messages.map((msg) => (
                         <div key={msg.id} className={`flex gap-3 ${msg.sender === "Tu" ? "flex-row-reverse" : ""}`}>
                           <Avatar className="h-8 w-8 border">
-                            <AvatarFallback className={msg.sender === "Sistema" ? "bg-primary text-white" : ""}>{msg.sender[0]}</AvatarFallback>
+                            <AvatarFallback>{msg.sender[0]}</AvatarFallback>
                           </Avatar>
                           <div className={`space-y-1 max-w-[80%] ${msg.sender === "Tu" ? "items-end flex flex-col" : ""}`}>
                             <div className="flex items-center gap-2 px-1">
                               <span className="text-[10px] font-bold uppercase tracking-tight">{msg.sender}</span>
                               <span className="text-[10px] text-muted-foreground">{msg.time}</span>
                             </div>
-                            <div className={`p-3 rounded-2xl text-sm shadow-sm ${msg.sender === "Tu" ? "bg-primary text-primary-foreground rounded-tr-none" : msg.sender === "Sistema" ? "bg-slate-200 rounded-tl-none font-mono text-[11px]" : "bg-white border rounded-tl-none"}`}>
+                            <div className={`p-3 rounded-2xl text-sm shadow-sm ${msg.sender === "Tu" ? "bg-primary text-primary-foreground rounded-tr-none" : "bg-white border rounded-tl-none"}`}>
                               {msg.text}
                             </div>
                           </div>
@@ -1888,7 +1123,7 @@ export default function LavorazioniPage() {
         <Card className="shadow-sm border-none">
           <CardHeader className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div>
-              <CardTitle>Elenco Lavorazioni Acquisite</CardTitle>
+              <CardTitle>Elenco Contratti Acquisiti</CardTitle>
               <CardDescription>Monitoraggio completo delle commesse e dello stato dei pagamenti.</CardDescription>
             </div>
             <div className="relative w-full md:w-72">
@@ -1903,7 +1138,7 @@ export default function LavorazioniPage() {
                   <TableHead>Protocollo</TableHead>
                   <TableHead>Cliente</TableHead>
                   <TableHead>Stato Pagamento</TableHead>
-                  <TableHead>Stato Lavorazione</TableHead>
+                  <TableHead>Stato Contrattuale</TableHead>
                   <TableHead className="text-right">Valore</TableHead>
                   <TableHead className="text-right">Azioni</TableHead>
                 </TableRow>
@@ -1911,8 +1146,6 @@ export default function LavorazioniPage() {
               <TableBody>
                 {allJobs.map((contract) => {
                   const client = MOCK_CLIENTS.find(c => c.id === contract.clientId);
-                  const labStatus = getLabStatusForContract(contract.id);
-                  const isOnlyInspection = contract.type === 'Visita Ispettiva';
                   
                   return (
                     <TableRow key={contract.id}>
@@ -1924,31 +1157,23 @@ export default function LavorazioniPage() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        {!isOnlyInspection ? (
-                          <>
-                            {contract.paymentStatus === 'saldato' && (
-                              <Badge className="bg-green-100 text-green-700 hover:bg-green-100 border-green-200">SALDATO</Badge>
-                            )}
-                            {contract.paymentStatus === 'parziale' && (
-                              <Badge variant="outline" className="text-orange-600 bg-orange-50 border-orange-200">PARZIALE</Badge>
-                            )}
-                            {contract.paymentStatus === 'non_saldato' && (
-                              <Badge variant="destructive" className="bg-red-50 text-red-700 border-red-200 hover:bg-red-50">NON SALDATO</Badge>
-                            )}
-                          </>
-                        ) : (
-                          <span className="text-muted-foreground text-xs italic">N/A</span>
+                        {contract.paymentStatus === 'saldato' && (
+                          <Badge className="bg-green-100 text-green-700 hover:bg-green-100 border-green-200">SALDATO</Badge>
+                        )}
+                        {contract.paymentStatus === 'parziale' && (
+                          <Badge variant="outline" className="text-orange-600 bg-orange-50 border-orange-200">PARZIALE</Badge>
+                        )}
+                        {contract.paymentStatus === 'non_saldato' && (
+                          <Badge variant="destructive" className="bg-red-50 text-red-700 border-red-200 hover:bg-red-50">NON SALDATO</Badge>
                         )}
                       </TableCell>
                       <TableCell>
-                        {getStatusBadge(labStatus || contract.status, contract.type)}
+                        <Badge variant={contract.status === 'active' ? 'default' : 'secondary'} className="capitalize">
+                          {contract.status === 'active' ? 'In Corso' : contract.status === 'draft' ? 'Bozza' : 'Pianificato'}
+                        </Badge>
                       </TableCell>
                       <TableCell className="text-right font-bold">
-                        {!isOnlyInspection ? (
-                          isMounted ? `€${contract.value.toLocaleString()}` : "..."
-                        ) : (
-                          <span className="text-muted-foreground text-xs font-normal">N/A</span>
-                        )}
+                        {isMounted ? `€${contract.value.toLocaleString()}` : "..."}
                       </TableCell>
                       <TableCell className="text-right">
                         <Button 

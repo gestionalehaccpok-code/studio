@@ -14,15 +14,15 @@ export default function WorkOrdersPage() {
       <div className="space-y-8">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight mb-2">Lavorazioni Acquisite</h1>
-            <p className="text-muted-foreground">Monitora lo stato di avanzamento delle commesse.</p>
+            <h1 className="text-3xl font-bold tracking-tight mb-2">Contratti Acquisiti</h1>
+            <p className="text-muted-foreground">Monitora lo stato di avanzamento delle commesse contrattuali.</p>
           </div>
           <div className="flex gap-2">
              <Button variant="outline" className="gap-2">
               <Filter className="h-4 w-4" /> Filtra
             </Button>
             <Button className="gap-2">
-              <Plus className="h-4 w-4" /> Nuova Lavorazione
+              <Plus className="h-4 w-4" /> Nuovo Contratto
             </Button>
           </div>
         </div>
@@ -78,7 +78,7 @@ export default function WorkOrdersPage() {
                     </div>
                     <Progress value={progress} className="h-2" />
                     <Button className="w-full mt-4" variant="outline" size="sm">
-                      Dettagli Lavorazione
+                      Dettagli Contratto
                     </Button>
                   </div>
                 </div>
