@@ -29,7 +29,8 @@ import {
   MapPin,
   AlertCircle,
   XCircle,
-  MinusCircle
+  MinusCircle,
+  Beaker
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useState, useMemo, useEffect, useRef } from "react";
