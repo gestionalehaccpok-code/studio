@@ -108,6 +108,15 @@ export interface InspectionReport {
   inspectorId: string;
   content: string;
   status: 'draft' | 'finalized';
+  signature?: {
+    method: 'grafica' | 'otp';
+    data?: string;
+    otpDetails?: {
+      code: string;
+      phone: string;
+      timestamp: string;
+    };
+  };
 }
 
 export type ServiceType = 'visita ispettiva' | 'formazione' | 'servizio standard';

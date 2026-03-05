@@ -19,10 +19,16 @@ import {
   Clock,
   History,
   AlertCircle,
-  ClipboardCheck
+  ClipboardCheck,
+  Check,
+  RotateCcw,
+  PenTool,
+  MessageSquare,
+  ChevronRight,
+  ChevronLeft
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { 
@@ -31,15 +37,18 @@ import {
   DialogHeader, 
   DialogTitle, 
   DialogTrigger,
-  DialogFooter
+  DialogFooter,
+  DialogDescription
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { populateInspectionReport } from "@/ai/flows/ai-inspection-report-populator";
 import { format } from "date-fns";
-import { InspectionReport, Contract } from "@/lib/types";
+import { InspectionReport, Contract, Client } from "@/lib/types";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Label } from "@/components/ui/label";
 
 export default function InspectionsPage() {
   const { jobs: allContracts } = useJobs();
@@ -52,10 +61,23 @@ export default function InspectionsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [isMounted, setIsMounted] = useState(false);
 
-  // Form state
+  // Wizard state
+  const [step, setStep] = useState(1);
+  const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [selectedContractId, setSelectedContractId] = useState("");
+  const [clientSearch, setClientSearch] = useState("");
   const [reportNotes, setReportNotes] = useState("");
   const [aiResult, setAiResult] = useState("");
+
+  // Signature state
+  const [signatureMethod, setSignatureMethod] = useState<"grafica" | "otp">("grafica");
+  const [hasSignature, setHasSignature] = useState(false);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [isDrawing, setIsDrawing] = useState(false);
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpCode, setOtpCode] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState("");
+  const [isVerified, setIsVerified] = useState(false);
 
   useEffect(() => {
     setIsMounted(true);
@@ -75,9 +97,21 @@ export default function InspectionsPage() {
     }
   }, [reports, isMounted]);
 
-  const activeContracts = useMemo(() => {
-    return allContracts.filter(c => c.status === 'active');
-  }, [allContracts]);
+  const filteredClients = useMemo(() => {
+    return allClients.filter(c => 
+      c.name.toLowerCase().includes(clientSearch.toLowerCase()) ||
+      c.vatNumber.includes(clientSearch)
+    );
+  }, [allClients, clientSearch]);
+
+  const activeContractsForClient = useMemo(() => {
+    if (!selectedClientId) return [];
+    return allContracts.filter(c => c.clientId === selectedClientId && c.status === 'active');
+  }, [allContracts, selectedClientId]);
+
+  const selectedContract = useMemo(() => {
+    return allContracts.find(c => c.id === selectedContractId);
+  }, [allContracts, selectedContractId]);
 
   const filteredReports = useMemo(() => {
     return reports.filter(r => {
@@ -109,9 +143,23 @@ export default function InspectionsPage() {
   };
 
   const handleSaveReport = () => {
-    if (!selectedContractId || !aiResult) {
-      toast({ title: "Campi incompleti", description: "Seleziona un contratto e genera il verbale.", variant: "destructive" });
-      return;
+    if (!selectedContractId || !aiResult) return;
+
+    let signatureData = undefined;
+    if (signatureMethod === 'grafica' && canvasRef.current) {
+      signatureData = {
+        method: 'grafica' as const,
+        data: canvasRef.current.toDataURL()
+      };
+    } else if (signatureMethod === 'otp') {
+      signatureData = {
+        method: 'otp' as const,
+        otpDetails: {
+          code: otpCode,
+          phone: phoneNumber,
+          timestamp: format(new Date(), 'dd/MM/yyyy HH:mm:ss')
+        }
+      };
     }
 
     const newReport: InspectionReport = {
@@ -120,7 +168,8 @@ export default function InspectionsPage() {
       date: format(new Date(), 'dd/MM/yyyy'),
       inspectorId: "1", // Marco Rossi (superadmin)
       content: aiResult,
-      status: 'finalized'
+      status: 'finalized',
+      signature: signatureData
     };
 
     setReports([newReport, ...reports]);
@@ -130,9 +179,68 @@ export default function InspectionsPage() {
   };
 
   const resetForm = () => {
+    setStep(1);
+    setSelectedClientId(null);
     setSelectedContractId("");
     setReportNotes("");
     setAiResult("");
+    setSignatureMethod("grafica");
+    setHasSignature(false);
+    setOtpSent(false);
+    setIsVerified(false);
+    setPhoneNumber("");
+    setOtpCode("");
+  };
+
+  // Signature Canvas Helpers
+  const startDrawing = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = ('touches' in e) ? e.touches[0].clientX - rect.left : e.clientX - rect.left;
+    const y = ('touches' in e) ? e.touches[0].clientY - rect.top : e.clientY - rect.top;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    setIsDrawing(true);
+  };
+
+  const draw = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
+    if (!isDrawing) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = ('touches' in e) ? e.touches[0].clientX - rect.left : e.clientX - rect.left;
+    const y = ('touches' in e) ? e.touches[0].clientY - rect.top : e.clientY - rect.top;
+    ctx.lineTo(x, y);
+    ctx.stroke();
+    setHasSignature(true);
+  };
+
+  const stopDrawing = () => setIsDrawing(false);
+
+  const clearSignature = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+    setHasSignature(false);
+  };
+
+  const handleSendOtp = () => {
+    if (!phoneNumber) return;
+    setOtpSent(true);
+    toast({ title: "WhatsApp Inviato", description: "Codice OTP: 123456" });
+  };
+
+  const handleVerifyOtp = () => {
+    if (otpCode === "123456") {
+      setIsVerified(true);
+      toast({ title: "Verificato" });
+    }
   };
 
   const [viewingReport, setViewingReport] = useState<InspectionReport | null>(null);
@@ -146,72 +254,210 @@ export default function InspectionsPage() {
             <p className="text-muted-foreground">Emetti e gestisci i verbali tecnici delle ispezioni in loco.</p>
           </div>
 
-          <Dialog open={isNewReportOpen} onOpenChange={setIsNewReportOpen}>
+          <Dialog open={isNewReportOpen} onOpenChange={(open) => { setIsNewReportOpen(open); if(!open) resetForm(); }}>
             <DialogTrigger asChild>
               <Button className="gap-2">
                 <Plus className="h-4 w-4" /> Nuovo Verbale
               </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[800px] max-h-[90vh] flex flex-col p-0">
+            <DialogContent className="sm:max-w-[850px] max-h-[90vh] flex flex-col p-0 overflow-hidden">
               <DialogHeader className="p-6 border-b">
                 <DialogTitle className="flex items-center gap-2">
-                  <ClipboardCheck className="h-5 w-5 text-primary" /> Redazione Nuovo Verbale Tecnico
+                  <ClipboardCheck className="h-5 w-5 text-primary" /> Redazione Nuovo Verbale Tecnico - Step {step} di 4
                 </DialogTitle>
               </DialogHeader>
-              <div className="flex-1 overflow-y-auto p-6 space-y-6">
-                <div className="space-y-2">
-                  <label className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Contratto / Protocollo</label>
-                  <Select value={selectedContractId} onValueChange={setSelectedContractId}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Seleziona la commessa di riferimento..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {activeContracts.map(c => {
-                        const client = allClients.find(cl => cl.id === c.clientId);
-                        return (
-                          <SelectItem key={c.id} value={c.id}>
-                            {c.id} - {client?.name}
-                          </SelectItem>
-                        );
-                      })}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Dettagli Osservazioni</label>
-                    <Button 
-                      variant="outline" 
-                      size="sm" 
-                      className="gap-2 border-primary/30 text-primary hover:bg-primary/5"
-                      onClick={handleGenerateAiReport}
-                      disabled={isAiLoading || !reportNotes}
-                    >
-                      {isAiLoading ? <Clock className="h-3 w-3 animate-spin" /> : <Wand2 className="h-3 w-3" />}
-                      Struttura con AI
-                    </Button>
+              
+              <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-slate-50/50">
+                {step === 1 && (
+                  <div className="space-y-4">
+                    <Label className="text-base font-bold">Selezione Cliente</Label>
+                    <div className="space-y-3 bg-white p-4 rounded-xl border shadow-sm">
+                      <Input 
+                        placeholder="Cerca cliente per nome o P.IVA..." 
+                        value={clientSearch} 
+                        onChange={(e) => setClientSearch(e.target.value)} 
+                      />
+                      <ScrollArea className="h-[300px] border rounded-md p-2">
+                        <div className="space-y-1">
+                          {filteredClients.map(client => (
+                            <button 
+                              key={client.id} 
+                              className={`w-full flex items-center justify-between p-3 text-sm rounded-lg transition-colors ${selectedClientId === client.id ? 'bg-primary/10 text-primary border-primary' : 'hover:bg-muted border border-transparent'}`} 
+                              onClick={() => setSelectedClientId(client.id)}
+                            >
+                              <div className="flex flex-col items-start">
+                                <span className="font-bold">{client.name}</span>
+                                <span className="text-[10px] text-muted-foreground">{client.vatNumber}</span>
+                              </div>
+                              {selectedClientId === client.id && <Check className="h-4 w-4" />}
+                            </button>
+                          ))}
+                        </div>
+                      </ScrollArea>
+                    </div>
                   </div>
-                  <Textarea 
-                    placeholder="Esempio: Durante il sopralluogo in data odierna presso il magazzino sono state riscontrate anomalie nella temperatura della cella 3. Personale non adeguatamente formato sulla procedura HACCP..."
-                    className="min-h-[120px]"
-                    value={reportNotes}
-                    onChange={(e) => setReportNotes(e.target.value)}
-                  />
-                </div>
+                )}
 
-                {aiResult && (
-                  <div className="space-y-2 pt-4 border-t">
-                    <label className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Anteprima Verbale Strutturato</label>
-                    <div className="bg-slate-50 border rounded-lg p-6 font-mono text-xs whitespace-pre-wrap leading-relaxed shadow-inner">
-                      {aiResult}
+                {step === 2 && (
+                  <div className="space-y-6">
+                    <div className="space-y-2">
+                      <Label className="text-base font-bold uppercase tracking-wider">Seleziona Contratto / Servizio Ispettivo</Label>
+                      <Select value={selectedContractId} onValueChange={setSelectedContractId}>
+                        <SelectTrigger className="bg-white">
+                          <SelectValue placeholder="Scegli la commessa..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {activeContractsForClient.map(c => (
+                            <SelectItem key={c.id} value={c.id}>
+                              {c.id} - {c.title}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    {selectedContract && (
+                      <div className="space-y-3">
+                        <Label className="text-xs font-bold text-muted-foreground uppercase">Servizi di Ispezione nel Contratto</Label>
+                        <div className="grid grid-cols-1 gap-2">
+                          {selectedContract.items?.filter(i => i.name.toLowerCase().includes('ispettiv') || i.name.toLowerCase().includes('analis')).map((item, idx) => (
+                            <div key={idx} className="p-3 bg-white border rounded-lg flex items-center justify-between">
+                              <span className="text-sm font-medium">{item.name}</span>
+                              <Badge variant="outline">{item.status || 'Attivo'}</Badge>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {step === 3 && (
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-base font-bold uppercase tracking-wider">Dettagli Osservazioni Ispettive</Label>
+                      <Button 
+                        variant="outline" 
+                        size="sm" 
+                        className="gap-2 border-primary/30 text-primary hover:bg-primary/5 bg-white"
+                        onClick={handleGenerateAiReport}
+                        disabled={isAiLoading || !reportNotes}
+                      >
+                        {isAiLoading ? <Clock className="h-3 w-3 animate-spin" /> : <Wand2 className="h-3 w-3" />}
+                        Genera con AI
+                      </Button>
+                    </div>
+                    <Textarea 
+                      placeholder="Descrivi quanto rilevato..."
+                      className="min-h-[150px] bg-white"
+                      value={reportNotes}
+                      onChange={(e) => setReportNotes(e.target.value)}
+                    />
+                    {aiResult && (
+                      <div className="space-y-2 pt-4 border-t">
+                        <Label className="text-xs font-bold text-muted-foreground uppercase">Risultato AI Strutturato</Label>
+                        <div className="bg-white border rounded-lg p-6 font-mono text-xs whitespace-pre-wrap leading-relaxed shadow-sm h-[300px] overflow-y-auto">
+                          {aiResult}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {step === 4 && (
+                  <div className="space-y-6">
+                    <h3 className="font-bold text-xl flex items-center gap-2 text-primary">
+                      <PenTool className="h-6 w-6" /> Sottoscrizione Verbale
+                    </h3>
+                    <div className="flex items-center justify-between p-4 bg-primary/5 border border-primary/20 rounded-xl">
+                      <Label className="font-bold text-primary">Modalità di Firma</Label>
+                      <RadioGroup value={signatureMethod} onValueChange={(val: any) => setSignatureMethod(val)} className="flex gap-4">
+                        <div className="flex items-center space-x-2">
+                          <RadioGroupItem value="grafica" id="sig-grafica-vrb" />
+                          <Label htmlFor="sig-grafica-vrb">Grafica</Label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <RadioGroupItem value="otp" id="sig-otp-vrb" />
+                          <Label htmlFor="sig-otp-vrb">OTP WhatsApp</Label>
+                        </div>
+                      </RadioGroup>
+                    </div>
+
+                    <div className="mt-6 p-8 bg-white border-2 border-slate-200 rounded-3xl shadow-inner min-h-[300px] flex flex-col items-center justify-center">
+                      {signatureMethod === 'grafica' ? (
+                        <div className="flex flex-col items-center w-full max-w-lg">
+                          <canvas 
+                            ref={canvasRef} 
+                            width={600} 
+                            height={200} 
+                            className="bg-slate-50 border-2 border-slate-200 rounded-xl cursor-crosshair shadow-inner" 
+                            onMouseDown={startDrawing} 
+                            onMouseMove={draw} 
+                            onMouseUp={stopDrawing}
+                            onTouchStart={startDrawing}
+                            onTouchMove={draw}
+                            onTouchEnd={stopDrawing}
+                          />
+                          <div className="flex gap-4 mt-4 w-full">
+                            <Button variant="outline" className="flex-1" onClick={clearSignature}>Cancella</Button>
+                            {hasSignature && <div className="flex-1 flex items-center justify-center text-green-600 font-bold gap-2"><Check className="h-5 w-5" /> Firma Acquisita</div>}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="space-y-6 w-full max-w-sm">
+                          <div className="space-y-2">
+                            <Label>Numero di Cellulare</Label>
+                            <div className="flex gap-2">
+                              <Input placeholder="+39 34..." value={phoneNumber} onChange={e => setPhoneNumber(e.target.value)} disabled={otpSent || isVerified} />
+                              {!otpSent && <Button onClick={handleSendOtp} disabled={!phoneNumber}>Invia OTP</Button>}
+                            </div>
+                          </div>
+                          {otpSent && !isVerified && (
+                            <div className="space-y-2">
+                              <Label>Codice di Verifica</Label>
+                              <div className="flex gap-2">
+                                <Input placeholder="Codice" value={otpCode} onChange={e => setOtpCode(e.target.value)} />
+                                <Button onClick={handleVerifyOtp} className="bg-primary px-6">Verifica</Button>
+                              </div>
+                            </div>
+                          )}
+                          {isVerified && (
+                            <div className="bg-green-50 text-green-700 p-4 rounded-xl border border-green-200 flex items-center justify-center gap-2 font-bold">
+                              <Check className="h-5 w-5" /> Sottoscrizione Verificata
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
               </div>
-              <DialogFooter className="p-6 border-t bg-muted/20">
-                <Button variant="ghost" onClick={() => setIsNewReportOpen(false)}>Annulla</Button>
-                <Button className="px-8 font-bold" onClick={handleSaveReport} disabled={!aiResult}>Finalizza Verbale</Button>
+
+              <DialogFooter className="p-6 border-t bg-white">
+                <div className="flex items-center justify-between w-full">
+                  <div className="flex gap-2">
+                    {step > 1 && (
+                      <Button variant="outline" onClick={() => setStep(step - 1)}>
+                        <ChevronLeft className="h-4 w-4 mr-2" /> Indietro
+                      </Button>
+                    )}
+                    <Button variant="ghost" onClick={() => setIsNewReportOpen(false)}>Annulla</Button>
+                  </div>
+                  <Button 
+                    className="px-10" 
+                    onClick={step < 4 ? () => setStep(step + 1) : handleSaveReport}
+                    disabled={
+                      (step === 1 && !selectedClientId) ||
+                      (step === 2 && !selectedContractId) ||
+                      (step === 3 && !aiResult) ||
+                      (step === 4 && (signatureMethod === 'grafica' ? !hasSignature : !isVerified))
+                    }
+                  >
+                    {step < 4 ? (
+                      <>Avanti <ChevronRight className="h-4 w-4 ml-2" /></>
+                    ) : "Salva Verbale"}
+                  </Button>
+                </div>
               </DialogFooter>
             </DialogContent>
           </Dialog>
@@ -334,12 +580,23 @@ export default function InspectionsPage() {
 
                 <div className="mt-24 grid grid-cols-2 gap-12 pt-12 border-t">
                   <div className="text-center">
-                    <p className="text-[8px] uppercase font-bold text-muted-foreground mb-12">L'Ispettore Tecnico</p>
-                    <div className="border-b border-dashed border-slate-300 h-10"></div>
+                    <p className="text-[8px] uppercase font-bold text-muted-foreground mb-4">L'Ispettore Tecnico</p>
+                    <div className="border-b border-dashed border-slate-300 h-16 flex items-center justify-center">
+                       <span className="text-[10px] font-bold">Marco Rossi</span>
+                    </div>
                   </div>
                   <div className="text-center">
-                    <p className="text-[8px] uppercase font-bold text-muted-foreground mb-12">Il Rappresentante Legale</p>
-                    <div className="border-b border-dashed border-slate-300 h-10"></div>
+                    <p className="text-[8px] uppercase font-bold text-muted-foreground mb-4">Il Rappresentante Legale</p>
+                    <div className="border-b border-dashed border-slate-300 h-16 flex items-center justify-center">
+                       {viewingReport?.signature?.method === 'grafica' && viewingReport.signature.data ? (
+                          <img src={viewingReport.signature.data} alt="Firma" className="max-h-12 object-contain" />
+                       ) : viewingReport?.signature?.method === 'otp' ? (
+                          <div className="text-[8px] text-center">
+                            <p className="font-black">FIRMATA CON OTP</p>
+                            <p>{viewingReport.signature.otpDetails?.timestamp}</p>
+                          </div>
+                       ) : null}
+                    </div>
                   </div>
                 </div>
               </div>
