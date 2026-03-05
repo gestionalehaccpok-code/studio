@@ -37,7 +37,8 @@ import {
   Send,
   Download,
   Share2,
-  Paperclip
+  Paperclip,
+  ClipboardCheck
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { MOCK_CONTRACTS, MOCK_CLIENTS, MOCK_SERVICES } from "@/lib/mock-data";
