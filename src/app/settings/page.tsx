@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -6,7 +7,6 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Plus, Settings2, BookOpen, Trash2, Edit2, Tag, FolderPlus, X, ChevronRight, ClipboardCheck, FlaskConical, Droplets, Pizza } from "lucide-react";
-import { MOCK_SERVICES, MOCK_INSPECTION_SETTINGS } from "@/lib/mock-data";
 import { useState, useEffect, useMemo } from "react";
 import { Service, ServiceType, PredefinedAnalysis, InspectionSettings } from "@/lib/types";
 import { 
@@ -24,6 +24,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { useServices } from "@/lib/contexts/ServicesContext";
 
 const DURATION_OPTIONS = [
   "Una tantum",
@@ -38,20 +39,17 @@ interface Category {
   subcategories: string[];
 }
 
-const INITIAL_CATEGORIES: Category[] = [
-  { id: "cat-1", name: "Sicurezza sul Lavoro", subcategories: ["Audit", "DVR", "Ponteggi"] },
-  { id: "cat-2", name: "Igiene Alimentare (HACCP)", subcategories: ["Manuale", "Analisi", "Ispezione"] },
-  { id: "cat-3", name: "Privacy & GDPR", subcategories: ["Consulenza", "Nomine"] },
-  { id: "cat-4", name: "Ambiente & Rifiuti", subcategories: ["MUD", "Sistri"] },
-  { id: "cat-5", name: "Medicina del Lavoro", subcategories: ["Nomina Medico", "Visite"] },
-  { id: "cat-6", name: "Formazione Specialistica", subcategories: ["Antincendio", "Primo Soccorso"] },
-  { id: "cat-7", name: "Consulenza Gestionale", subcategories: ["ISO 9001"] }
-];
-
 export default function SettingsPage() {
-  const [services, setServices] = useState<Service[]>(MOCK_SERVICES);
-  const [categories, setCategories] = useState<Category[]>(INITIAL_CATEGORIES);
-  const [inspectionSettings, setInspectionSettings] = useState<InspectionSettings>(MOCK_INSPECTION_SETTINGS);
+  const { 
+    services, 
+    categories, 
+    inspectionSettings, 
+    addService, 
+    updateService, 
+    deleteService, 
+    setCategories, 
+    setInspectionSettings 
+  } = useServices();
   
   // Modals state
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -62,7 +60,7 @@ export default function SettingsPage() {
   const [isMounted, setIsMounted] = useState(false);
   const { toast } = useToast();
 
-  // Mock Current User Role (In a real app this comes from Auth Context)
+  // Mock Current User Role
   const currentUser = { role: 'superadmin' };
   const isSuperadmin = currentUser.role === 'superadmin';
 
@@ -92,7 +90,7 @@ export default function SettingsPage() {
     subcategory: ""
   });
 
-  const handleAddService = () => {
+  const handleAddServiceAction = () => {
     if (!newService.name || !newService.duration || !newService.category) {
       toast({ title: "Errore", description: "Compila i campi obbligatori (Nome, Categoria, Durata).", variant: "destructive" });
       return;
@@ -109,7 +107,7 @@ export default function SettingsPage() {
       subcategory: newService.subcategory || ""
     };
 
-    setServices([...services, service]);
+    addService(service);
     setIsAddOpen(false);
     setNewService({ name: "", price: 0, taxRate: 22, duration: "", type: "visita ispettiva", category: "", subcategory: "" });
     toast({ title: "Servizio Creato", description: "Il nuovo servizio è stato aggiunto al catalogo." });
@@ -126,14 +124,14 @@ export default function SettingsPage() {
       return;
     }
 
-    setServices(services.map(s => s.id === editingService.id ? editingService : s));
+    updateService(editingService.id, editingService);
     setIsEditOpen(false);
     setEditingService(null);
     toast({ title: "Servizio Aggiornato", description: "Le modifiche sono state salvate con successo." });
   };
 
-  const deleteService = (id: string) => {
-    setServices(services.filter(s => s.id !== id));
+  const handleDeleteServiceAction = (id: string) => {
+    deleteService(id);
     toast({ title: "Servizio Eliminato", description: "Il servizio è stato rimosso dal catalogo." });
   };
 
@@ -186,7 +184,7 @@ export default function SettingsPage() {
     toast({ title: "Categoria Salvata", description: "La categoria e le sue sottocategorie sono state aggiornate." });
   };
 
-  const deleteCategory = (id: string) => {
+  const handleDeleteCategoryAction = (id: string) => {
     setCategories(categories.filter(c => c.id !== id));
     toast({ title: "Categoria Eliminata", description: "La categoria è stata rimossa." });
   };
@@ -331,7 +329,7 @@ export default function SettingsPage() {
                                   variant="ghost" 
                                   size="icon" 
                                   className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
-                                  onClick={() => deleteService(service.id)}
+                                  onClick={() => handleDeleteServiceAction(service.id)}
                                 >
                                   <Trash2 className="h-4 w-4" />
                                 </Button>
@@ -341,6 +339,13 @@ export default function SettingsPage() {
                         </TableCell>
                       </TableRow>
                     ))}
+                    {services.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={6} className="h-32 text-center text-muted-foreground italic">
+                          Nessun servizio creato nel catalogo.
+                        </TableCell>
+                      </TableRow>
+                    )}
                   </TableBody>
                 </Table>
               </CardContent>
@@ -398,7 +403,7 @@ export default function SettingsPage() {
           </TabsContent>
         </Tabs>
 
-        {/* Add/Edit/Category Dialogs stay as they are, but ensuring they use the dynamic categories state */}
+        {/* Add/Edit/Category Dialogs */}
         <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
           <DialogContent className="sm:max-w-[500px]">
             <DialogHeader>
@@ -507,12 +512,11 @@ export default function SettingsPage() {
               </div>
             </div>
             <DialogFooter>
-              <Button onClick={handleAddService} className="w-full">Salva Servizio</Button>
+              <Button onClick={handleAddServiceAction} className="w-full">Salva Servizio</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
 
-        {/* Edit/Category Dialogs stay for full implementation */}
         <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
           <DialogContent className="sm:max-w-[500px]">
             <DialogHeader>
@@ -599,7 +603,6 @@ export default function SettingsPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Category Management */}
         <Dialog open={isCategoryModalOpen} onOpenChange={setIsCategoryModalOpen}>
           <DialogContent className="sm:max-w-[700px] flex flex-col max-h-[90vh]">
             <DialogHeader><DialogTitle className="flex items-center gap-2"><Tag className="h-5 w-5 text-primary" /> Gestione Categorie</DialogTitle></DialogHeader>
@@ -612,7 +615,7 @@ export default function SettingsPage() {
                       <div key={cat.id} className={`group flex items-center justify-between p-2 rounded-md cursor-pointer transition-colors ${newCategory.id === cat.id ? 'bg-primary/10 text-primary' : 'hover:bg-muted'}`} onClick={() => setNewCategory({...cat})}>
                         <span className="text-sm font-medium truncate">{cat.name}</span>
                         <div className="flex items-center opacity-0 group-hover:opacity-100 transition-opacity">
-                          {isSuperadmin && (<Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={(e) => { e.stopPropagation(); deleteCategory(cat.id); }}><Trash2 className="h-3 w-3" /></Button>)}
+                          {isSuperadmin && (<Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={(e) => { e.stopPropagation(); handleDeleteCategoryAction(cat.id); }}><Trash2 className="h-3 w-3" /></Button>)}
                           <ChevronRight className="h-4 w-4" />
                         </div>
                       </div>

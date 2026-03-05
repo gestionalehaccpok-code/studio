@@ -1,9 +1,11 @@
+
 import type {Metadata} from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
 import { JobsProvider } from "@/lib/contexts/JobsContext";
 import { LabProvider } from "@/lib/contexts/LabContext";
 import { ClientsProvider } from "@/lib/contexts/ClientsContext";
+import { ServicesProvider } from "@/lib/contexts/ServicesContext";
 
 export const metadata: Metadata = {
   title: 'Vinsystem 2.0 AI - Chemical SpA Solutions',
@@ -24,12 +26,14 @@ export default function RootLayout({
       </head>
       <body className="font-body antialiased">
         <ClientsProvider>
-          <JobsProvider>
-            <LabProvider>
-              {children}
-              <Toaster />
-            </LabProvider>
-          </JobsProvider>
+          <ServicesProvider>
+            <JobsProvider>
+              <LabProvider>
+                {children}
+                <Toaster />
+              </LabProvider>
+            </JobsProvider>
+          </ServicesProvider>
         </ClientsProvider>
       </body>
     </html>

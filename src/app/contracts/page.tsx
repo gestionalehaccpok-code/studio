@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -36,7 +37,7 @@ import {
   X
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { MOCK_SERVICES, MOCK_USERS } from "@/lib/mock-data";
+import { MOCK_USERS } from "@/lib/mock-data";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { 
   Dialog, 
@@ -67,6 +68,7 @@ import { Switch } from "@/components/ui/switch";
 import { Contract, Client, PaymentStatus, Installment, PaymentEntry, ContractLineItem } from "@/lib/types";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients as useClientsV2 } from "@/lib/contexts/ClientsContext";
+import { useServices } from "@/lib/contexts/ServicesContext";
 import ClientForm from "@/components/clients/ClientForm";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -76,6 +78,7 @@ import { PlaceHolderImages } from "@/lib/placeholder-images";
 export default function ContrattiPage() {
   const { jobs: allJobs, addJob, updateJob } = useJobs();
   const { clients: allClients, addClient } = useClientsV2();
+  const { services: catalogServices } = useServices();
   const [isSuggesting, setIsSuggesting] = useState(false);
   const [aiContext, setAiContext] = useState("");
   const [isMounted, setIsMounted] = useState(false);
@@ -206,11 +209,11 @@ export default function ContrattiPage() {
   }, [allClients, clientSearch]);
 
   const filteredServices = useMemo(() => {
-    return MOCK_SERVICES.filter(s => 
+    return catalogServices.filter(s => 
       s.name.toLowerCase().includes(serviceSearch.toLowerCase()) &&
       s.type !== 'visita ispettiva'
     );
-  }, [serviceSearch]);
+  }, [catalogServices, serviceSearch]);
 
   const subtotalValue = useMemo(() => {
     return selectedServiceIds.reduce((acc, id) => {
@@ -296,7 +299,7 @@ export default function ContrattiPage() {
     }
 
     const items: ContractLineItem[] = selectedServiceIds.map(id => {
-      const s = MOCK_SERVICES.find(x => x.id === id);
+      const s = catalogServices.find(x => x.id === id);
       const c = serviceConfigs[id];
       return {
         serviceId: id,
@@ -362,7 +365,7 @@ export default function ContrattiPage() {
       delete newConfigs[id];
       setServiceConfigs(newConfigs);
     } else {
-      const service = MOCK_SERVICES.find(s => s.id === id);
+      const service = catalogServices.find(s => s.id === id);
       setSelectedServiceIds(prev => [...prev, id]);
       setServiceConfigs(prev => ({
         ...prev,
@@ -708,6 +711,12 @@ export default function ContrattiPage() {
                               </div>
                             );
                           })}
+                          {filteredServices.length === 0 && (
+                            <div className="h-32 flex flex-col items-center justify-center text-muted-foreground italic">
+                              <p>Nessun servizio trovato nel catalogo.</p>
+                              <p className="text-[10px]">Crea i servizi nelle Impostazioni per vederli qui.</p>
+                            </div>
+                          )}
                         </div>
                       </ScrollArea>
                     </div>
@@ -763,18 +772,19 @@ export default function ContrattiPage() {
                         <h3 className="font-bold text-xl flex items-center gap-2 text-primary">
                           <PenTool className="h-6 w-6" /> Sottoscrizione Digitale
                         </h3>
-                        <RadioGroup defaultValue={signatureMethod} onValueChange={setSignatureMethod} className="grid grid-cols-2 gap-4">
-                          <Label htmlFor="sig-grafica" className={`flex flex-col items-center p-6 border-2 rounded-2xl cursor-pointer transition-all ${signatureMethod === 'grafica' ? 'border-primary bg-primary/5 shadow-md' : 'bg-white hover:border-muted-foreground/30'}`}>
-                            <RadioGroupItem value="grafica" id="sig-grafica" className="sr-only" />
-                            <PenTool className="h-6 w-6 mb-2" />
-                            <span className="font-bold">Firma a Schermo</span>
-                          </Label>
-                          <Label htmlFor="sig-otp" className={`flex flex-col items-center p-6 border-2 rounded-2xl cursor-pointer transition-all ${signatureMethod === 'otp' ? 'border-primary bg-primary/5 shadow-md' : 'bg-white hover:border-muted-foreground/30'}`}>
-                            <RadioGroupItem value="otp" id="sig-otp" className="sr-only" />
-                            <Smartphone className="h-6 w-6 mb-2" />
-                            <span className="font-bold">OTP WhatsApp</span>
-                          </Label>
-                        </RadioGroup>
+                        <div className="flex items-center justify-between p-4 bg-primary/5 border border-primary/20 rounded-xl">
+                          <Label className="font-bold text-primary">Modalità di Firma</Label>
+                          <RadioGroup value={signatureMethod} onValueChange={setSignatureMethod} className="flex gap-4">
+                            <div className="flex items-center space-x-2">
+                              <RadioGroupItem value="grafica" id="sig-grafica" />
+                              <Label htmlFor="sig-grafica">Grafica</Label>
+                            </div>
+                            <div className="flex items-center space-x-2">
+                              <RadioGroupItem value="otp" id="sig-otp" />
+                              <Label htmlFor="sig-otp">OTP WhatsApp</Label>
+                            </div>
+                          </RadioGroup>
+                        </div>
 
                         <div className="mt-6 p-8 bg-white border-2 border-slate-200 rounded-3xl shadow-inner min-h-[300px] flex flex-col items-center justify-center">
                           {signatureMethod === 'grafica' ? (
@@ -843,7 +853,7 @@ export default function ContrattiPage() {
                             </TableHeader>
                             <TableBody>
                               {selectedServiceIds.map(id => {
-                                const s = MOCK_SERVICES.find(x => x.id === id);
+                                const s = catalogServices.find(x => x.id === id);
                                 const c = serviceConfigs[id];
                                 if (!s || !c) return null;
                                 return (
