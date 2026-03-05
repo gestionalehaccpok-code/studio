@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
 import { 
   Plus, 
   Search, 
@@ -30,7 +31,9 @@ import {
   User,
   History,
   Briefcase,
-  UserCheck
+  UserCheck,
+  Filter,
+  X
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { MOCK_SERVICES, MOCK_USERS } from "@/lib/mock-data";
@@ -80,6 +83,12 @@ export default function ContrattiPage() {
 
   const currentUser = { id: "1", name: "Marco Rossi", role: "superadmin" as const };
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
+
+  // Filters state
+  const [protocolFilter, setProtocolFilter] = useState("");
+  const [clientFilter, setClientFilter] = useState("");
+  const [paymentFilter, setPaymentFilter] = useState<string>("all");
+  const [workFilter, setWorkFilter] = useState<string>("all");
 
   const [isNewJobOpen, setIsNewJobOpen] = useState(false);
   const [step, setStep] = useState(1);
@@ -521,6 +530,34 @@ export default function ContrattiPage() {
 
   const officeUsers = MOCK_USERS.filter(u => u.role === 'ufficio' || u.role === 'superadmin');
 
+  // Logic for the acquisiti list with filters
+  const filteredAcquisitiJobs = useMemo(() => {
+    return allJobs.filter(job => {
+      const client = allClients.find(c => c.id === job.clientId);
+      const matchesProtocol = job.id.toLowerCase().includes(protocolFilter.toLowerCase());
+      const matchesClient = client?.name.toLowerCase().includes(clientFilter.toLowerCase());
+      const matchesPayment = paymentFilter === "all" || job.paymentStatus === paymentFilter;
+      
+      const completedItems = job.items?.filter(i => i.status === 'completed').length || 0;
+      const totalItems = job.items?.length || 1;
+      const progress = (completedItems / totalItems) * 100;
+
+      let matchesWork = true;
+      if (workFilter === "completed") matchesWork = progress === 100;
+      else if (workFilter === "in_progress") matchesWork = progress > 0 && progress < 100;
+      else if (workFilter === "pending") matchesWork = progress === 0;
+
+      return matchesProtocol && matchesClient && matchesPayment && matchesWork;
+    });
+  }, [allJobs, allClients, protocolFilter, clientFilter, paymentFilter, workFilter]);
+
+  const resetFilters = () => {
+    setProtocolFilter("");
+    setClientFilter("");
+    setPaymentFilter("all");
+    setWorkFilter("all");
+  };
+
   return (
     <DashboardLayout>
       <div className="space-y-8 print:hidden">
@@ -910,11 +947,82 @@ export default function ContrattiPage() {
           </div>
         </div>
 
+        {/* Advanced Filters */}
+        <Card className="shadow-sm border-none bg-white">
+          <CardHeader className="pb-4">
+            <CardTitle className="text-lg font-bold flex items-center gap-2">
+              <Filter className="h-4 w-4" /> Filtri di Ricerca
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <div className="space-y-1">
+                <Label className="text-[10px] uppercase font-bold text-muted-foreground">Protocollo</Label>
+                <div className="relative">
+                  <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <Input 
+                    placeholder="Es: PRT-2024..." 
+                    className="pl-8" 
+                    value={protocolFilter} 
+                    onChange={e => setProtocolFilter(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[10px] uppercase font-bold text-muted-foreground">Cliente</Label>
+                <div className="relative">
+                  <Building2 className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <Input 
+                    placeholder="Ragione Sociale..." 
+                    className="pl-8" 
+                    value={clientFilter}
+                    onChange={e => setClientFilter(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[10px] uppercase font-bold text-muted-foreground">Stato Pagamento</Label>
+                <Select value={paymentFilter} onValueChange={setPaymentFilter}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Tutti" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tutti</SelectItem>
+                    <SelectItem value="saldato">Saldato</SelectItem>
+                    <SelectItem value="parziale">Parziale</SelectItem>
+                    <SelectItem value="non_saldato">Non Saldato</SelectItem>
+                    <SelectItem value="pagamento_rateale">Rateale</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[10px] uppercase font-bold text-muted-foreground">Stato Lavorazione</Label>
+                <Select value={workFilter} onValueChange={setWorkFilter}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Tutti" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tutti</SelectItem>
+                    <SelectItem value="completed">Completata</SelectItem>
+                    <SelectItem value="in_progress">In Corso</SelectItem>
+                    <SelectItem value="pending">Pendente</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="flex justify-end mt-4">
+              <Button variant="ghost" size="sm" className="text-xs gap-2" onClick={resetFilters}>
+                <X className="h-3 w-3" /> Resetta Filtri
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
         <Card className="shadow-sm border-none bg-white">
           <CardHeader className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b">
             <div>
               <CardTitle className="text-xl font-black">Elenco Contratti Acquisiti</CardTitle>
-              <CardDescription>Monitoraggio completo delle commesse.</CardDescription>
+              <CardDescription>Monitoraggio completo delle commesse e avanzamento lavori.</CardDescription>
             </div>
           </CardHeader>
           <CardContent className="p-0">
@@ -923,18 +1031,34 @@ export default function ContrattiPage() {
                 <TableRow>
                   <TableHead className="w-[120px] font-bold">Protocollo</TableHead>
                   <TableHead className="font-bold">Cliente</TableHead>
+                  <TableHead className="font-bold">Utente Submittente</TableHead>
                   <TableHead className="font-bold">Stato Pagamento</TableHead>
-                  <TableHead className="text-right font-bold">Valore</TableHead>
+                  <TableHead className="font-bold min-w-[150px]">Stato Lavorazione</TableHead>
+                  <TableHead className="text-right font-bold">Importo</TableHead>
                   <TableHead className="text-right font-bold">Azioni</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {allJobs.map((contract) => {
+                {filteredAcquisitiJobs.map((contract) => {
                   const client = allClients.find(c => c.id === contract.clientId);
+                  const submitter = MOCK_USERS.find(u => u.id === contract.createdBy);
+                  const completedItems = contract.items?.filter(i => i.status === 'completed').length || 0;
+                  const totalItems = contract.items?.length || 1;
+                  const progressValue = Math.round((completedItems / totalItems) * 100);
+
                   return (
                     <TableRow key={contract.id} className="hover:bg-slate-50/50">
                       <TableCell className="font-mono text-xs font-black text-primary">{contract.id}</TableCell>
                       <TableCell className="font-bold text-sm">{client?.name || 'Cliente'}</TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <Avatar className="h-6 w-6">
+                            <AvatarImage src={`https://picsum.photos/seed/${submitter?.name}/50/50`} />
+                            <AvatarFallback>{submitter?.name?.[0] || 'U'}</AvatarFallback>
+                          </Avatar>
+                          <span className="text-xs font-medium">{submitter?.name || 'Sistema'}</span>
+                        </div>
+                      </TableCell>
                       <TableCell>
                         <Badge variant={
                           contract.paymentStatus === 'saldato' ? 'default' :
@@ -942,6 +1066,15 @@ export default function ContrattiPage() {
                         } className="uppercase text-[9px]">
                           {contract.paymentStatus?.replace('_', ' ')}
                         </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <div className="space-y-1">
+                          <div className="flex justify-between text-[9px] font-bold uppercase text-muted-foreground">
+                            <span>Avanzamento</span>
+                            <span>{progressValue}%</span>
+                          </div>
+                          <Progress value={progressValue} className="h-1.5" />
+                        </div>
                       </TableCell>
                       <TableCell className="text-right font-black text-sm">
                         {isMounted ? formatEuro(contract.value) : "..."}
@@ -954,6 +1087,13 @@ export default function ContrattiPage() {
                     </TableRow>
                   );
                 })}
+                {filteredAcquisitiJobs.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={7} className="h-32 text-center text-muted-foreground italic">
+                      Nessun contratto acquisito trovato con i filtri selezionati.
+                    </TableCell>
+                  </TableRow>
+                )}
               </TableBody>
             </Table>
           </CardContent>
