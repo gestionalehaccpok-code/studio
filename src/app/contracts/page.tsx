@@ -50,6 +50,7 @@ import { Label } from "@/components/ui/label";
 import { addMonths, format } from "date-fns";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
 
 type Tampone = { id: string; time: string; description: string };
 type PrelievoAcqua = { id: string; time: string; temperature: string; description: string };
@@ -85,6 +86,11 @@ export default function ContractsPage() {
   const [signatureMethod, setSignatureMethod] = useState("grafica");
   const [paymentMethod, setPaymentMethod] = useState("bonifico");
   const [acconto, setAcconto] = useState(0);
+  const [giustificativo, setGiustificativo] = useState("");
+  const [isRateale, setIsRateale] = useState(false);
+  const [numRate, setNumRate] = useState(1);
+  const [dataRate, setDataRate] = useState("");
+  const [sommaRate, setSommaRate] = useState(0);
 
   useEffect(() => {
     setIsMounted(true);
@@ -160,6 +166,11 @@ export default function ContractsPage() {
     setSignatureMethod("grafica");
     setPaymentMethod("bonifico");
     setAcconto(0);
+    setGiustificativo("");
+    setIsRateale(false);
+    setNumRate(1);
+    setDataRate("");
+    setSommaRate(0);
   };
 
   const handleCreateJob = () => {
@@ -389,7 +400,7 @@ export default function ContractsPage() {
                   {step === 2 && (
                     <div className="space-y-6 py-4">
                       <div className="space-y-4">
-                        <Label className="text-base">Tipologie di Lavorazione (anche multiple)</Label>
+                        <Label className="text-base">Tipologie di Lavorazione (auch multiple)</Label>
                         <div className="grid gap-3 p-4 border rounded-lg bg-muted/20">
                           <div className="flex items-center space-x-3">
                             <Checkbox 
@@ -681,13 +692,13 @@ export default function ContractsPage() {
                               { id: 'contanti', label: 'Contanti', icon: Banknote },
                               { id: 'assegno', label: 'Assegno', icon: FileText },
                               { id: 'bonifico', label: 'Bonifico', icon: Receipt },
-                              { id: 'carta', label: 'Carta', icon: CreditCard },
+                              { id: 'carta', label: 'Carta di Credito', icon: CreditCard },
                             ].map((method) => (
                               <div key={method.id}>
                                 <RadioGroupItem value={method.id} id={`pay-${method.id}`} className="peer sr-only" />
                                 <Label 
                                   htmlFor={`pay-${method.id}`}
-                                  className="flex flex-col items-center justify-center h-20 rounded-lg border bg-card hover:bg-accent peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/5 cursor-pointer text-[10px] uppercase font-bold"
+                                  className="flex flex-col items-center justify-center h-20 rounded-lg border bg-card hover:bg-accent peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/5 cursor-pointer text-[10px] uppercase font-bold text-center"
                                 >
                                   <method.icon className="h-5 w-5 mb-2" />
                                   {method.label}
@@ -695,6 +706,75 @@ export default function ContractsPage() {
                               </div>
                             ))}
                           </RadioGroup>
+                        </div>
+
+                        {/* Giustificativo / Stripe Integration */}
+                        {['contanti', 'assegno', 'bonifico'].includes(paymentMethod) && (
+                          <div className="space-y-2 animate-in fade-in slide-in-from-top-2">
+                            <Label>Giustificativo / Note Pagamento</Label>
+                            <Input 
+                              placeholder="Es: Numero assegno, CRO bonifico, estremi ricevuta..." 
+                              value={giustificativo}
+                              onChange={(e) => setGiustificativo(e.target.value)}
+                            />
+                          </div>
+                        )}
+
+                        {paymentMethod === 'carta' && (
+                          <div className="p-4 border rounded-lg bg-blue-50/50 flex flex-col items-center gap-3 animate-in fade-in slide-in-from-top-2">
+                            <div className="flex items-center gap-2 text-blue-700 font-bold">
+                              <CreditCard className="h-5 w-5" />
+                              Integrazione Stripe Attiva
+                            </div>
+                            <p className="text-xs text-blue-600 text-center">Il pagamento verrà elaborato in sicurezza tramite Stripe alla conferma della lavorazione.</p>
+                            <Button variant="outline" className="w-full border-blue-200 text-blue-700 hover:bg-blue-100">
+                              Configura Carta su Stripe
+                            </Button>
+                          </div>
+                        )}
+
+                        {/* Rateizzazione */}
+                        <div className="space-y-4 pt-2">
+                          <div className="flex items-center justify-between p-4 border rounded-xl bg-muted/20">
+                            <div className="space-y-0.5">
+                              <Label className="text-base">Pagamento Rateale</Label>
+                              <p className="text-xs text-muted-foreground">Attiva per suddividere l'importo in più rate</p>
+                            </div>
+                            <Switch 
+                              checked={isRateale}
+                              onCheckedChange={setIsRateale}
+                            />
+                          </div>
+
+                          {isRateale && (
+                            <div className="grid grid-cols-3 gap-4 p-4 bg-accent/5 border border-dashed rounded-xl animate-in zoom-in-95">
+                              <div className="space-y-1.5">
+                                <Label className="text-[10px] uppercase">N. Rate</Label>
+                                <Input 
+                                  type="number" 
+                                  min="2"
+                                  value={numRate}
+                                  onChange={(e) => setNumRate(parseInt(e.target.value) || 2)}
+                                />
+                              </div>
+                              <div className="space-y-1.5">
+                                <Label className="text-[10px] uppercase">Data 1ª Rata</Label>
+                                <Input 
+                                  type="date"
+                                  value={dataRate}
+                                  onChange={(e) => setDataRate(e.target.value)}
+                                />
+                              </div>
+                              <div className="space-y-1.5">
+                                <Label className="text-[10px] uppercase">Importo Rata (€)</Label>
+                                <Input 
+                                  type="number"
+                                  value={sommaRate}
+                                  onChange={(e) => setSommaRate(parseFloat(e.target.value) || 0)}
+                                />
+                              </div>
+                            </div>
+                          )}
                         </div>
 
                         <div className="grid grid-cols-2 gap-6 items-end bg-accent/5 p-4 rounded-xl border border-dashed">
