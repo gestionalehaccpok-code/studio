@@ -1,14 +1,32 @@
+"use client";
+
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { FileText, Users, Briefcase, ClipboardCheck, TrendingUp, AlertCircle } from "lucide-react";
+import { useJobs } from "@/lib/contexts/JobsContext";
+import { useClients } from "@/lib/contexts/ClientsContext";
+import { useMemo, useState, useEffect } from "react";
 
 export default function DashboardPage() {
-  const stats = [
-    { name: "Contratti Attivi", value: "24", icon: FileText, color: "text-blue-600", bg: "bg-blue-100" },
-    { name: "Clienti Totali", value: "158", icon: Users, color: "text-green-600", bg: "bg-green-100" },
-    { name: "Contratti in Corso", value: "12", icon: Briefcase, color: "text-purple-600", bg: "bg-purple-100" },
-    { name: "Verbali Pendenti", value: "5", icon: ClipboardCheck, color: "text-orange-600", bg: "bg-orange-100" },
-  ];
+  const { jobs } = useJobs();
+  const { clients } = useClients();
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
+  const stats = useMemo(() => {
+    const activeJobs = jobs.filter(j => j.status === 'active').length;
+    const totalClients = clients.length;
+    
+    return [
+      { name: "Contratti Attivi", value: activeJobs.toString(), icon: FileText, color: "text-blue-600", bg: "bg-blue-100" },
+      { name: "Clienti Totali", value: totalClients.toString(), icon: Users, color: "text-green-600", bg: "bg-green-100" },
+      { name: "Contratti in Corso", value: activeJobs.toString(), icon: Briefcase, color: "text-purple-600", bg: "bg-purple-100" },
+      { name: "Verbali Pendenti", value: "0", icon: ClipboardCheck, color: "text-orange-600", bg: "bg-orange-100" },
+    ];
+  }, [jobs, clients]);
 
   return (
     <DashboardLayout>
@@ -28,9 +46,9 @@ export default function DashboardPage() {
                 </div>
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">{stat.value}</div>
+                <div className="text-2xl font-bold">{isMounted ? stat.value : "..."}</div>
                 <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
-                  <TrendingUp className="h-3 w-3 text-green-500" /> +2.5% rispetto al mese scorso
+                  <TrendingUp className="h-3 w-3 text-green-500" /> Aggiornato in tempo reale
                 </p>
               </CardContent>
             </Card>
@@ -44,24 +62,8 @@ export default function DashboardPage() {
               <CardDescription>Ultimi contratti e commesse inseriti nel sistema.</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="space-y-6">
-                {[
-                  { user: "Marco Rossi", action: "ha creato un nuovo contratto per", target: "Tech Solutions SpA", time: "2 ore fa" },
-                  { user: "Giuseppe Verdi", action: "ha caricato un verbale per", target: "Frontend Impl.", time: "4 ore fa" },
-                  { user: "Laura Bianchi", action: "ha aggiornato lo stato di", target: "Green Energy Ltd", time: "Ieri" },
-                ].map((activity, i) => (
-                  <div key={i} className="flex items-center gap-4">
-                    <div className="h-9 w-9 rounded-full bg-muted flex items-center justify-center font-bold text-xs">
-                      {activity.user[0]}
-                    </div>
-                    <div className="flex-1 space-y-1">
-                      <p className="text-sm leading-none">
-                        <span className="font-semibold">{activity.user}</span> {activity.action} <span className="font-semibold">{activity.target}</span>
-                      </p>
-                      <p className="text-xs text-muted-foreground">{activity.time}</p>
-                    </div>
-                  </div>
-                ))}
+              <div className="h-[200px] flex items-center justify-center text-muted-foreground italic text-sm">
+                Nessuna attività recente da mostrare.
               </div>
             </CardContent>
           </Card>
@@ -72,28 +74,8 @@ export default function DashboardPage() {
               <CardDescription>Contratti che richiedono attenzione.</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="space-y-4">
-                {[
-                  { title: "Contratto Scaduto", desc: "Energy Corp - 15 Maggio", severity: "high" },
-                  { title: "Manca Verbale", desc: "Contratto ID #122", severity: "medium" },
-                  { title: "Rinnovo Necessario", desc: "Retail Hub Ltd", severity: "low" },
-                ].map((alert, i) => (
-                  <div key={i} className={`p-4 rounded-xl border-l-4 flex gap-3 ${
-                    alert.severity === 'high' ? 'bg-red-50 border-red-500' :
-                    alert.severity === 'medium' ? 'bg-orange-50 border-orange-500' :
-                    'bg-blue-50 border-blue-500'
-                  }`}>
-                    <AlertCircle className={`h-5 w-5 shrink-0 ${
-                       alert.severity === 'high' ? 'text-red-600' :
-                       alert.severity === 'medium' ? 'text-orange-600' :
-                       'text-blue-600'
-                    }`} />
-                    <div>
-                      <h4 className="text-sm font-bold">{alert.title}</h4>
-                      <p className="text-xs text-muted-foreground">{alert.desc}</p>
-                    </div>
-                  </div>
-                ))}
+              <div className="h-[200px] flex items-center justify-center text-muted-foreground italic text-sm">
+                Nessun avviso o scadenza imminente.
               </div>
             </CardContent>
           </Card>
