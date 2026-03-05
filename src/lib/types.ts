@@ -31,9 +31,9 @@ export interface Client {
 export type PaymentStatus = 'saldato' | 'parziale' | 'non_saldato' | 'pagamento_rateale';
 
 export interface InspectionData {
-  tamponi: Array<{ id: string; time: string; description: string; pointDescription: string }>;
-  prelieviAcqua: Array<{ id: string; time: string; temperature: string; description: string; pointDescription: string }>;
-  prelieviAlimenti: Array<{ id: string; time: string; description: string; pointDescription: string }>;
+  tamponi: Array<{ id: string; analysisId: string; analysisName: string; time: string; description: string; pointDescription: string }>;
+  prelieviAcqua: Array<{ id: string; analysisId: string; analysisName: string; time: string; temperature: string; description: string; pointDescription: string }>;
+  prelieviAlimenti: Array<{ id: string; analysisId: string; analysisName: string; time: string; description: string; pointDescription: string }>;
 }
 
 export interface Installment {
@@ -108,6 +108,7 @@ export interface InspectionReport {
   inspectorId: string;
   content: string;
   status: 'draft' | 'finalized';
+  inspectionData?: InspectionData;
   signature?: {
     method: 'grafica' | 'otp';
     data?: string;

@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -30,7 +29,11 @@ import {
   FlaskConical,
   Droplets,
   Pizza,
-  Layers
+  Layers,
+  Trash2,
+  PlusCircle,
+  Thermometer,
+  MapPin
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useState, useMemo, useEffect, useRef } from "react";
@@ -51,7 +54,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { populateInspectionReport } from "@/ai/flows/ai-inspection-report-populator";
 import { format } from "date-fns";
-import { InspectionReport, Contract, Client } from "@/lib/types";
+import { InspectionReport, Contract, Client, InspectionData } from "@/lib/types";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
@@ -77,12 +80,17 @@ export default function InspectionsPage() {
   const [reportNotes, setReportNotes] = useState("");
   const [aiResult, setAiResult] = useState("");
   
-  // Predefined analysis selection state
-  const [selectedAnalyses, setSelectedAnalyses] = useState<Record<string, string[]>>({
+  // Structured Inspection Data
+  const [inspectionData, setInspectionData] = useState<InspectionData>({
     tamponi: [],
-    acqua: [],
-    alimenti: []
+    prelieviAcqua: [],
+    prelieviAlimenti: []
   });
+
+  // Current Input States
+  const [currentTampone, setCurrentTampone] = useState({ analysisId: "", time: "", description: "", pointDescription: "" });
+  const [currentAcqua, setCurrentAcqua] = useState({ analysisId: "", time: "", temperature: "", description: "", pointDescription: "" });
+  const [currentAlimento, setCurrentAlimento] = useState({ analysisId: "", time: "", description: "", pointDescription: "" });
 
   // Signature state
   const [signatureMethod, setSignatureMethod] = useState<"grafica" | "otp">("grafica");
@@ -131,27 +139,52 @@ export default function InspectionsPage() {
     });
   }, [reports, allContracts, allClients, searchQuery]);
 
-  const toggleAnalysis = (type: string, name: string) => {
-    setSelectedAnalyses(prev => {
-      const current = prev[type] || [];
-      const updated = current.includes(name) 
-        ? current.filter(n => n !== name) 
-        : [...current, name];
-      return { ...prev, [type]: updated };
-    });
+  const addTampone = () => {
+    if (!currentTampone.analysisId) return;
+    const analysis = inspectionSettings.tamponi.find(a => a.id === currentTampone.analysisId);
+    setInspectionData(prev => ({
+      ...prev,
+      tamponi: [...prev.tamponi, { ...currentTampone, id: Date.now().toString(), analysisName: analysis?.name || "" }]
+    }));
+    setCurrentTampone({ analysisId: "", time: "", description: "", pointDescription: "" });
+  };
+
+  const addAcqua = () => {
+    if (!currentAcqua.analysisId) return;
+    const analysis = inspectionSettings.acqua.find(a => a.id === currentAcqua.analysisId);
+    setInspectionData(prev => ({
+      ...prev,
+      prelieviAcqua: [...prev.prelieviAcqua, { ...currentAcqua, id: Date.now().toString(), analysisName: analysis?.name || "" }]
+    }));
+    setCurrentAcqua({ analysisId: "", time: "", temperature: "", description: "", pointDescription: "" });
+  };
+
+  const addAlimento = () => {
+    if (!currentAlimento.analysisId) return;
+    const analysis = inspectionSettings.alimenti.find(a => a.id === currentAlimento.analysisId);
+    setInspectionData(prev => ({
+      ...prev,
+      prelieviAlimenti: [...prev.prelieviAlimenti, { ...currentAlimento, id: Date.now().toString(), analysisName: analysis?.name || "" }]
+    }));
+    setCurrentAlimento({ analysisId: "", time: "", description: "", pointDescription: "" });
+  };
+
+  const removeSample = (type: keyof InspectionData, id: string) => {
+    setInspectionData(prev => ({
+      ...prev,
+      [type]: (prev[type] as any[]).filter((s: any) => s.id !== id)
+    }));
   };
 
   const handleGenerateAiReport = async () => {
-    // Combine notes with selected analyses for better AI context
-    const analysesSummary = Object.entries(selectedAnalyses)
-      .filter(([_, list]) => list.length > 0)
-      .map(([type, list]) => `${type.toUpperCase()}: ${list.join(', ')}`)
-      .join('\n');
+    const tamponiStr = inspectionData.tamponi.map(t => `- TAMPONE: ${t.analysisName} alle ore ${t.time}. Punto: ${t.pointDescription}. Note: ${t.description}`).join('\n');
+    const acquaStr = inspectionData.prelieviAcqua.map(a => `- ACQUA: ${a.analysisName} alle ore ${a.time}. Temp: ${a.temperature}°C. Punto: ${a.pointDescription}. Note: ${a.description}`).join('\n');
+    const alimentiStr = inspectionData.prelieviAlimenti.map(a => `- ALIMENTO: ${a.analysisName} alle ore ${a.time}. Punto: ${a.pointDescription}. Note: ${a.description}`).join('\n');
 
-    const fullDetails = `ANALISI EFFETTUATE:\n${analysesSummary}\n\nOSSERVAZIONI:\n${reportNotes}`;
+    const fullDetails = `ANALISI EFFETTUATE:\n${tamponiStr}\n${acquaStr}\n${alimentiStr}\n\nOSSERVAZIONI GENERALI:\n${reportNotes}`;
 
-    if (!reportNotes && !analysesSummary) {
-      toast({ title: "Dati mancanti", description: "Inserisci dei dettagli o seleziona delle analisi per generare il verbale.", variant: "destructive" });
+    if (!reportNotes && !tamponiStr && !acquaStr && !alimentiStr) {
+      toast({ title: "Dati mancanti", description: "Inserisci dei dettagli o dei campionamenti per generare il verbale.", variant: "destructive" });
       return;
     }
 
@@ -197,6 +230,7 @@ export default function InspectionsPage() {
       inspectorId: "1",
       content: aiResult,
       status: 'finalized',
+      inspectionData: inspectionData,
       signature: signatureData
     };
 
@@ -217,7 +251,7 @@ export default function InspectionsPage() {
     setIsVerified(false);
     setPhoneNumber("");
     setOtpCode("");
-    setSelectedAnalyses({ tamponi: [], acqua: [], alimenti: [] });
+    setInspectionData({ tamponi: [], prelieviAcqua: [], prelieviAlimenti: [] });
   };
 
   const startDrawing = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
@@ -287,7 +321,7 @@ export default function InspectionsPage() {
                 <Plus className="h-4 w-4" /> Nuovo Verbale
               </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[900px] max-h-[90vh] flex flex-col p-0 overflow-hidden">
+            <DialogContent className="sm:max-w-[950px] max-h-[90vh] flex flex-col p-0 overflow-hidden">
               <DialogHeader className="p-6 border-b">
                 <DialogTitle className="flex items-center gap-2">
                   <ClipboardCheck className="h-5 w-5 text-primary" /> Redazione Nuovo Verbale Tecnico - Step {step} di 3
@@ -326,101 +360,165 @@ export default function InspectionsPage() {
                 )}
 
                 {step === 2 && (
-                  <div className="space-y-6">
-                    <div className="space-y-4">
-                      <Label className="text-base font-bold uppercase tracking-wider flex items-center gap-2">
-                        <Layers className="h-4 w-4 text-primary" /> Verifiche Ispettive
-                      </Label>
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        {/* Sezione Tamponi */}
-                        <Card className="bg-white border-none shadow-sm overflow-hidden">
-                          <CardHeader className="p-3 bg-purple-50 flex flex-row items-center gap-2">
-                            <FlaskConical className="h-4 w-4 text-purple-600" />
-                            <CardTitle className="text-xs font-black uppercase text-purple-700">Tamponi</CardTitle>
-                          </CardHeader>
-                          <CardContent className="p-3 space-y-2">
-                            {inspectionSettings.tamponi.map(analysis => (
-                              <div key={analysis.id} className="flex items-center space-x-2">
-                                <Checkbox 
-                                  id={`analysis-${analysis.id}`} 
-                                  checked={selectedAnalyses.tamponi.includes(analysis.name)}
-                                  onCheckedChange={() => toggleAnalysis('tamponi', analysis.name)}
-                                />
-                                <Label htmlFor={`analysis-${analysis.id}`} className="text-xs font-medium leading-none cursor-pointer">
-                                  {analysis.name}
-                                </Label>
-                              </div>
-                            ))}
-                            {inspectionSettings.tamponi.length === 0 && <p className="text-[10px] italic text-muted-foreground">Nessuna analisi configurata.</p>}
-                          </CardContent>
-                        </Card>
+                  <div className="space-y-8">
+                    {/* SEZIONE TAMPONI */}
+                    <Card className="border-none shadow-sm overflow-hidden bg-white">
+                      <CardHeader className="p-4 bg-purple-50 flex flex-row items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <FlaskConical className="h-5 w-5 text-purple-600" />
+                          <CardTitle className="text-sm font-black uppercase text-purple-700">Campionamenti Tamponi</CardTitle>
+                        </div>
+                        <Badge variant="secondary" className="bg-purple-100 text-purple-700">{inspectionData.tamponi.length}</Badge>
+                      </CardHeader>
+                      <CardContent className="p-4 space-y-4">
+                        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end bg-slate-50 p-3 rounded-lg border border-dashed border-purple-200">
+                          <div className="space-y-1.5">
+                            <Label className="text-[10px] uppercase font-bold">Analisi</Label>
+                            <Select value={currentTampone.analysisId} onValueChange={(v) => setCurrentTampone({...currentTampone, analysisId: v})}>
+                              <SelectTrigger className="h-8 text-xs bg-white"><SelectValue placeholder="Scegli..." /></SelectTrigger>
+                              <SelectContent>
+                                {inspectionSettings.tamponi.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label className="text-[10px] uppercase font-bold">Orario</Label>
+                            <Input type="time" className="h-8 text-xs bg-white" value={currentTampone.time} onChange={e => setCurrentTampone({...currentTampone, time: e.target.value})} />
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label className="text-[10px] uppercase font-bold">Punto di Prelievo</Label>
+                            <Input placeholder="es. Bancone" className="h-8 text-xs bg-white" value={currentTampone.pointDescription} onChange={e => setCurrentTampone({...currentTampone, pointDescription: e.target.value})} />
+                          </div>
+                          <Button size="sm" className="h-8 bg-purple-600 hover:bg-purple-700 font-bold gap-2" onClick={addTampone} disabled={!currentTampone.analysisId}>
+                            <PlusCircle className="h-3 w-3" /> Aggiungi
+                          </Button>
+                        </div>
+                        {inspectionData.tamponi.map(t => (
+                          <div key={t.id} className="flex items-center justify-between p-2 bg-white border rounded text-xs">
+                            <div className="flex gap-4 items-center">
+                              <span className="font-bold text-purple-700 uppercase">{t.analysisName}</span>
+                              <span className="text-muted-foreground flex items-center gap-1"><Clock className="h-3 w-3" /> {t.time}</span>
+                              <span className="font-medium italic">{t.pointDescription}</span>
+                            </div>
+                            <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => removeSample('tamponi', t.id)}><Trash2 className="h-3 w-3" /></Button>
+                          </div>
+                        ))}
+                      </CardContent>
+                    </Card>
 
-                        {/* Sezione Acqua */}
-                        <Card className="bg-white border-none shadow-sm overflow-hidden">
-                          <CardHeader className="p-3 bg-blue-50 flex flex-row items-center gap-2">
-                            <Droplets className="h-4 w-4 text-blue-600" />
-                            <CardTitle className="text-xs font-black uppercase text-blue-700">Acqua</CardTitle>
-                          </CardHeader>
-                          <CardContent className="p-3 space-y-2">
-                            {inspectionSettings.acqua.map(analysis => (
-                              <div key={analysis.id} className="flex items-center space-x-2">
-                                <Checkbox 
-                                  id={`analysis-${analysis.id}`} 
-                                  checked={selectedAnalyses.acqua.includes(analysis.name)}
-                                  onCheckedChange={() => toggleAnalysis('acqua', analysis.name)}
-                                />
-                                <Label htmlFor={`analysis-${analysis.id}`} className="text-xs font-medium leading-none cursor-pointer">
-                                  {analysis.name}
-                                </Label>
-                              </div>
-                            ))}
-                            {inspectionSettings.acqua.length === 0 && <p className="text-[10px] italic text-muted-foreground">Nessuna analisi configurata.</p>}
-                          </CardContent>
-                        </Card>
+                    {/* SEZIONE ACQUA */}
+                    <Card className="border-none shadow-sm overflow-hidden bg-white">
+                      <CardHeader className="p-4 bg-blue-50 flex flex-row items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <Droplets className="h-5 w-5 text-blue-600" />
+                          <CardTitle className="text-sm font-black uppercase text-blue-700">Campionamenti Acqua</CardTitle>
+                        </div>
+                        <Badge variant="secondary" className="bg-blue-100 text-blue-700">{inspectionData.prelieviAcqua.length}</Badge>
+                      </CardHeader>
+                      <CardContent className="p-4 space-y-4">
+                        <div className="grid grid-cols-1 md:grid-cols-5 gap-3 items-end bg-slate-50 p-3 rounded-lg border border-dashed border-blue-200">
+                          <div className="space-y-1.5">
+                            <Label className="text-[10px] uppercase font-bold">Tipologia</Label>
+                            <Select value={currentAcqua.analysisId} onValueChange={(v) => setCurrentAcqua({...currentAcqua, analysisId: v})}>
+                              <SelectTrigger className="h-8 text-xs bg-white"><SelectValue placeholder="Scegli..." /></SelectTrigger>
+                              <SelectContent>
+                                {inspectionSettings.acqua.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label className="text-[10px] uppercase font-bold">Orario</Label>
+                            <Input type="time" className="h-8 text-xs bg-white" value={currentAcqua.time} onChange={e => setCurrentAcqua({...currentAcqua, time: e.target.value})} />
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label className="text-[10px] uppercase font-bold">Temp. (°C)</Label>
+                            <Input type="number" placeholder="12.5" className="h-8 text-xs bg-white" value={currentAcqua.temperature} onChange={e => setCurrentAcqua({...currentAcqua, temperature: e.target.value})} />
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label className="text-[10px] uppercase font-bold">Punto Prelievo</Label>
+                            <Input placeholder="Rubinetto cucina" className="h-8 text-xs bg-white" value={currentAcqua.pointDescription} onChange={e => setCurrentAcqua({...currentAcqua, pointDescription: e.target.value})} />
+                          </div>
+                          <Button size="sm" className="h-8 bg-blue-600 hover:bg-blue-700 font-bold gap-2" onClick={addAcqua} disabled={!currentAcqua.analysisId}>
+                            <PlusCircle className="h-3 w-3" /> Aggiungi
+                          </Button>
+                        </div>
+                        {inspectionData.prelieviAcqua.map(a => (
+                          <div key={a.id} className="flex items-center justify-between p-2 bg-white border rounded text-xs">
+                            <div className="flex gap-4 items-center">
+                              <span className="font-bold text-blue-700 uppercase">{a.analysisName}</span>
+                              <span className="text-muted-foreground flex items-center gap-1"><Clock className="h-3 w-3" /> {a.time}</span>
+                              <span className="font-bold text-blue-600 flex items-center gap-1"><Thermometer className="h-3 w-3" /> {a.temperature}°C</span>
+                              <span className="italic">{a.pointDescription}</span>
+                            </div>
+                            <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => removeSample('prelieviAcqua', a.id)}><Trash2 className="h-3 w-3" /></Button>
+                          </div>
+                        ))}
+                      </CardContent>
+                    </Card>
 
-                        {/* Sezione Alimenti */}
-                        <Card className="bg-white border-none shadow-sm overflow-hidden">
-                          <CardHeader className="p-3 bg-orange-50 flex flex-row items-center gap-2">
-                            <Pizza className="h-4 w-4 text-orange-600" />
-                            <CardTitle className="text-xs font-black uppercase text-orange-700">Alimenti</CardTitle>
-                          </CardHeader>
-                          <CardContent className="p-3 space-y-2">
-                            {inspectionSettings.alimenti.map(analysis => (
-                              <div key={analysis.id} className="flex items-center space-x-2">
-                                <Checkbox 
-                                  id={`analysis-${analysis.id}`} 
-                                  checked={selectedAnalyses.alimenti.includes(analysis.name)}
-                                  onCheckedChange={() => toggleAnalysis('alimenti', analysis.name)}
-                                />
-                                <Label htmlFor={`analysis-${analysis.id}`} className="text-xs font-medium leading-none cursor-pointer">
-                                  {analysis.name}
-                                </Label>
-                              </div>
-                            ))}
-                            {inspectionSettings.alimenti.length === 0 && <p className="text-[10px] italic text-muted-foreground">Nessuna analisi configurata.</p>}
-                          </CardContent>
-                        </Card>
-                      </div>
-                    </div>
+                    {/* SEZIONE ALIMENTI */}
+                    <Card className="border-none shadow-sm overflow-hidden bg-white">
+                      <CardHeader className="p-4 bg-orange-50 flex flex-row items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <Pizza className="h-5 w-5 text-orange-600" />
+                          <CardTitle className="text-sm font-black uppercase text-orange-700">Campionamenti Alimenti</CardTitle>
+                        </div>
+                        <Badge variant="secondary" className="bg-orange-100 text-orange-700">{inspectionData.prelieviAlimenti.length}</Badge>
+                      </CardHeader>
+                      <CardContent className="p-4 space-y-4">
+                        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end bg-slate-50 p-3 rounded-lg border border-dashed border-orange-200">
+                          <div className="space-y-1.5">
+                            <Label className="text-[10px] uppercase font-bold">Analisi</Label>
+                            <Select value={currentAlimento.analysisId} onValueChange={(v) => setCurrentAlimento({...currentAlimento, analysisId: v})}>
+                              <SelectTrigger className="h-8 text-xs bg-white"><SelectValue placeholder="Scegli..." /></SelectTrigger>
+                              <SelectContent>
+                                {inspectionSettings.alimenti.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label className="text-[10px] uppercase font-bold">Orario</Label>
+                            <Input type="time" className="h-8 text-xs bg-white" value={currentAlimento.time} onChange={e => setCurrentAlimento({...currentAlimento, time: e.target.value})} />
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label className="text-[10px] uppercase font-bold">Punto di Prelievo</Label>
+                            <Input placeholder="es. Frigo Carni" className="h-8 text-xs bg-white" value={currentAlimento.pointDescription} onChange={e => setCurrentAlimento({...currentAlimento, pointDescription: e.target.value})} />
+                          </div>
+                          <Button size="sm" className="h-8 bg-orange-600 hover:bg-orange-700 font-bold gap-2" onClick={addAlimento} disabled={!currentAlimento.analysisId}>
+                            <PlusCircle className="h-3 w-3" /> Aggiungi
+                          </Button>
+                        </div>
+                        {inspectionData.prelieviAlimenti.map(a => (
+                          <div key={a.id} className="flex items-center justify-between p-2 bg-white border rounded text-xs">
+                            <div className="flex gap-4 items-center">
+                              <span className="font-bold text-orange-700 uppercase">{a.analysisName}</span>
+                              <span className="text-muted-foreground flex items-center gap-1"><Clock className="h-3 w-3" /> {a.time}</span>
+                              <span className="font-medium italic">{a.pointDescription}</span>
+                            </div>
+                            <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => removeSample('prelieviAlimenti', a.id)}><Trash2 className="h-3 w-3" /></Button>
+                          </div>
+                        ))}
+                      </CardContent>
+                    </Card>
 
                     <Separator />
 
                     <div className="space-y-4">
                       <div className="flex items-center justify-between">
-                        <Label className="text-base font-bold uppercase tracking-wider">Osservazioni e Note</Label>
+                        <Label className="text-base font-bold uppercase tracking-wider">Osservazioni e Note Generali</Label>
                         <Button 
                           variant="outline" 
                           size="sm" 
-                          className="gap-2 border-primary/30 text-primary hover:bg-primary/5 bg-white"
+                          className="gap-2 border-primary/30 text-primary hover:bg-primary/5 bg-white shadow-sm"
                           onClick={handleGenerateAiReport}
-                          disabled={isAiLoading || (!reportNotes && Object.values(selectedAnalyses).flat().length === 0)}
+                          disabled={isAiLoading}
                         >
                           {isAiLoading ? <Clock className="h-3 w-3 animate-spin" /> : <Wand2 className="h-3 w-3" />}
                           Genera Verbale con AI
                         </Button>
                       </div>
                       <Textarea 
-                        placeholder="Inserisci ulteriori osservazioni rilevate in loco..."
+                        placeholder="Inserisci ulteriori osservazioni rilevate durante l'ispezione..."
                         className="min-h-[120px] bg-white shadow-inner"
                         value={reportNotes}
                         onChange={(e) => setReportNotes(e.target.value)}
@@ -428,7 +526,7 @@ export default function InspectionsPage() {
                       
                       {aiResult && (
                         <div className="space-y-2 pt-4 border-t animate-in fade-in zoom-in-95 duration-300">
-                          <Label className="text-[10px] font-black text-primary uppercase tracking-widest">Verbale Strutturato Generato</Label>
+                          <Label className="text-[10px] font-black text-primary uppercase tracking-widest">Verbale Tecnico Generato</Label>
                           <div className="bg-white border-2 border-primary/10 rounded-xl p-6 font-mono text-xs whitespace-pre-wrap leading-relaxed shadow-lg h-[300px] overflow-y-auto ring-1 ring-primary/5">
                             {aiResult}
                           </div>
@@ -478,9 +576,9 @@ export default function InspectionsPage() {
                           </div>
                         </div>
                       ) : (
-                        <div className="space-y-6 w-full max-w-sm">
+                        <div className="space-y-6 w-full max-sm px-4">
                           <div className="space-y-2">
-                            <Label>Numero di Cellulare</Label>
+                            <Label>Numero di Cellulare Committente</Label>
                             <div className="flex gap-2">
                               <Input placeholder="+39 34..." value={phoneNumber} onChange={e => setPhoneNumber(e.target.value)} disabled={otpSent || isVerified} />
                               {!otpSent && <Button onClick={handleSendOtp} disabled={!phoneNumber}>Invia OTP</Button>}
@@ -488,9 +586,9 @@ export default function InspectionsPage() {
                           </div>
                           {otpSent && !isVerified && (
                             <div className="space-y-2">
-                              <Label>Codice di Verifica</Label>
+                              <Label>Codice di Verifica Ricevuto</Label>
                               <div className="flex gap-2">
-                                <Input placeholder="Codice" value={otpCode} onChange={e => setOtpCode(e.target.value)} />
+                                <Input placeholder="Codice 6 cifre" value={otpCode} onChange={e => setOtpCode(e.target.value)} />
                                 <Button onClick={handleVerifyOtp} className="bg-primary px-6">Verifica</Button>
                               </div>
                             </div>
@@ -518,7 +616,7 @@ export default function InspectionsPage() {
                     <Button variant="ghost" onClick={() => setIsNewReportOpen(false)}>Annulla</Button>
                   </div>
                   <Button 
-                    className="px-10" 
+                    className="px-10 font-bold" 
                     onClick={step < 3 ? () => setStep(step + 1) : handleSaveReport}
                     disabled={
                       (step === 1 && !selectedClientId) ||
@@ -528,7 +626,7 @@ export default function InspectionsPage() {
                   >
                     {step < 3 ? (
                       <>Avanti <ChevronRight className="h-4 w-4 ml-2" /></>
-                    ) : "Salva Verbale"}
+                    ) : "Finalizza Verbale"}
                   </Button>
                 </div>
               </DialogFooter>
@@ -625,7 +723,7 @@ export default function InspectionsPage() {
                     </p>
                   </div>
                   <div className="text-right">
-                    <h1 className="text-2xl font-black uppercase tracking-tighter">Verbale Ispettivo</h1>
+                    <h1 className="text-2xl font-black uppercase tracking-tighter">Verbale Tecnico</h1>
                     <p className="text-xs font-bold text-muted-foreground">ID: {viewingReport?.id}</p>
                     <p className="text-[10px]">Data: {viewingReport?.date}</p>
                   </div>
@@ -664,9 +762,10 @@ export default function InspectionsPage() {
                        {viewingReport?.signature?.method === 'grafica' && viewingReport.signature.data ? (
                           <img src={viewingReport.signature.data} alt="Firma" className="max-h-12 object-contain" />
                        ) : viewingReport?.signature?.method === 'otp' ? (
-                          <div className="text-[8px] text-center">
-                            <p className="font-black">FIRMATA CON OTP</p>
-                            <p>{viewingReport.signature.otpDetails?.timestamp}</p>
+                          <div className="text-[8px] text-center space-y-0.5">
+                            <p className="font-black">FIRMATA DIGITALMENTE</p>
+                            <p>Data: {viewingReport.signature.otpDetails?.timestamp}</p>
+                            <p>Tel: {viewingReport.signature.otpDetails?.phone}</p>
                           </div>
                        ) : null}
                     </div>
