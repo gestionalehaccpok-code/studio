@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -12,9 +11,10 @@ import { useClients } from "@/lib/contexts/ClientsContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useMemo, useState, useEffect } from "react";
 import { format, isAfter, isBefore, addDays, parseISO, addMonths } from "date-fns";
-import { CalendarDays, Wallet, Briefcase, FileWarning, Clock, User, Plus, Search, Check, Info, FileText, MousePointer2, ArrowLeft, Layers } from "lucide-react";
+import { CalendarDays, Wallet, Briefcase, FileWarning, Clock, User, Plus, Search, Check, Info, FileText, MousePointer2, ArrowLeft, Layers, Trash2, AlertTriangle } from "lucide-react";
 import { MOCK_USERS } from "@/lib/mock-data";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -24,7 +24,7 @@ import { Contract, ContractLineItem } from "@/lib/types";
 import { Separator } from "@/components/ui/separator";
 
 export default function ScadenzarioPage() {
-  const { jobs, addJob } = useJobs();
+  const { jobs, addJob, deleteJob } = useJobs();
   const { clients } = useClients();
   const { services: catalogServices } = useServices();
   const { toast } = useToast();
@@ -41,6 +41,10 @@ export default function ScadenzarioPage() {
   // Import Flow State
   const [creationMode, setCreationMode] = useState<'manual' | 'import' | null>(null);
   const [selectedContractId, setSelectedContractId] = useState<string | null>(null);
+
+  // Deletion State
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [itemToDelete, setItemToDelete] = useState<{ id: string, groupId?: string, endDate: string } | null>(null);
 
   useEffect(() => {
     setIsMounted(true);
@@ -101,6 +105,7 @@ export default function ScadenzarioPage() {
 
     // Creazione scadenze (ripetizioni)
     const baseDate = parseISO(deadlineDate);
+    const sharedGroupId = `GRP-${Date.now()}`;
     
     for (let i = 0; i < repetitions; i++) {
       const currentDeadlineDate = durationMonths > 0 
@@ -110,6 +115,7 @@ export default function ScadenzarioPage() {
       const newJob: Contract = {
         id: `SCH-${Date.now()}-${i}`,
         clientId: selectedClientId,
+        groupId: repetitions > 1 ? sharedGroupId : undefined,
         title: `Scadenza: ${serviceName} (${i + 1}/${repetitions})`,
         status: 'active',
         type: 'manutenzione/scadenza',
@@ -148,6 +154,34 @@ export default function ScadenzarioPage() {
     setCreationMode(null);
     setSelectedContractId(null);
     setRepetitions(1);
+  };
+
+  const handleDeleteSingle = () => {
+    if (itemToDelete) {
+      deleteJob(itemToDelete.id);
+      toast({ title: "Movimento eliminato", description: "La singola scadenza è stata rimossa." });
+      setDeleteModalOpen(false);
+      setItemToDelete(null);
+    }
+  };
+
+  const handleDeleteFuture = () => {
+    if (itemToDelete && itemToDelete.groupId) {
+      // Elimina il corrente e tutti i futuri nello stesso gruppo
+      const jobsToDelete = jobs.filter(j => 
+        j.groupId === itemToDelete.groupId && 
+        (j.endDate === itemToDelete.endDate || isAfter(parseISO(j.endDate), parseISO(itemToDelete.endDate)))
+      );
+      
+      jobsToDelete.forEach(j => deleteJob(j.id));
+      
+      toast({ 
+        title: "Movimenti eliminati", 
+        description: `Rimosse ${jobsToDelete.length} scadenze collegate.` 
+      });
+      setDeleteModalOpen(false);
+      setItemToDelete(null);
+    }
   };
 
   // 1. Scadenze Rate Pagamenti
@@ -201,6 +235,8 @@ export default function ScadenzarioPage() {
   // 3. Lavorazioni Operative Pendenti (Scadenze Servizi)
   const pendingWorkItems = useMemo(() => {
     const items: Array<{ 
+      id: string;
+      groupId?: string;
       name: string; 
       client: string; 
       contractId: string; 
@@ -215,6 +251,8 @@ export default function ScadenzarioPage() {
         job.items.forEach(item => {
           if (item.status !== 'completed') {
             items.push({
+              id: job.id,
+              groupId: job.groupId,
               name: item.name,
               client: client?.name || "Cliente Sconosciuto",
               contractId: job.id,
@@ -469,7 +507,8 @@ export default function ScadenzarioPage() {
                       <TableHead className="font-bold">Cliente</TableHead>
                       <TableHead className="font-bold">Assegnato A</TableHead>
                       <TableHead className="font-bold">Protocollo</TableHead>
-                      <TableHead className="text-right font-bold">Stato</TableHead>
+                      <TableHead className="font-bold text-center">Stato</TableHead>
+                      <TableHead className="text-right font-bold">Azioni</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -491,17 +530,30 @@ export default function ScadenzarioPage() {
                             </div>
                           </TableCell>
                           <TableCell className="font-mono text-[10px] text-muted-foreground">{item.contractId}</TableCell>
-                          <TableCell className="text-right">
+                          <TableCell className="text-center">
                             <Badge variant={item.status === 'in_progress' ? 'default' : 'outline'} className="uppercase text-[9px] font-black">
                               {item.status.replace('_', ' ')}
                             </Badge>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                              onClick={() => {
+                                setItemToDelete({ id: item.id, groupId: item.groupId, endDate: item.deadline });
+                                setDeleteModalOpen(true);
+                              }}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
                           </TableCell>
                         </TableRow>
                       );
                     })}
                     {pendingWorkItems.length === 0 && (
                       <TableRow>
-                        <TableCell colSpan={6} className="h-48 text-center">
+                        <TableCell colSpan={7} className="h-48 text-center">
                           <div className="flex flex-col items-center gap-2 text-muted-foreground">
                             <Briefcase className="h-8 w-8 opacity-20" />
                             <p className="italic text-sm">Nessuna lavorazione operativa pendente.</p>
@@ -609,6 +661,36 @@ export default function ScadenzarioPage() {
             </Card>
           </TabsContent>
         </Tabs>
+
+        {/* Modal Eliminazione Intelligente */}
+        <AlertDialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
+          <AlertDialogContent className="sm:max-w-[500px]">
+            <AlertDialogHeader>
+              <AlertDialogTitle className="flex items-center gap-2 text-destructive">
+                <AlertTriangle className="h-5 w-5" /> Elimina Scadenza
+              </AlertDialogTitle>
+              <AlertDialogDescription className="space-y-4 pt-2">
+                <p>Stai per eliminare una scadenza programmata. Come desideri procedere?</p>
+                {itemToDelete?.groupId && (
+                  <div className="bg-amber-50 p-3 rounded-lg border border-amber-200 text-[11px] text-amber-800 leading-relaxed">
+                    <strong>Nota:</strong> Questo movimento fa parte di una serie di ripetizioni collegate.
+                  </div>
+                )}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter className="flex-col sm:flex-row gap-2 mt-4">
+              <div className="flex-1 flex flex-col sm:flex-row gap-2">
+                <Button variant="outline" onClick={() => setDeleteModalOpen(false)} className="w-full sm:w-auto">Annulla</Button>
+                <Button variant="secondary" onClick={handleDeleteSingle} className="w-full sm:w-auto">Elimina Solo Questo</Button>
+              </div>
+              {itemToDelete?.groupId && (
+                <Button variant="destructive" onClick={handleDeleteFuture} className="w-full sm:w-auto font-bold">
+                  Elimina Questo e Futuri
+                </Button>
+              )}
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </DashboardLayout>
   );

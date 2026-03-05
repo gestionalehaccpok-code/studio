@@ -62,6 +62,7 @@ export interface ContractLineItem {
 export interface Contract {
   id: string;
   clientId: string;
+  groupId?: string; // ID per raggruppare scadenze generate in serie
   title: string;
   status: 'draft' | 'active' | 'expired' | 'terminated';
   type: string;

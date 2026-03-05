@@ -8,6 +8,7 @@ interface JobsContextType {
   jobs: Contract[];
   addJob: (job: Contract) => void;
   updateJob: (id: string, updates: Partial<Contract>) => void;
+  deleteJob: (id: string) => void;
 }
 
 const JobsContext = createContext<JobsContextType | undefined>(undefined);
@@ -45,8 +46,12 @@ export function JobsProvider({ children }: { children: React.ReactNode }) {
     setJobs(prev => prev.map(j => j.id === id ? { ...j, ...updates } : j));
   };
 
+  const deleteJob = (id: string) => {
+    setJobs(prev => prev.filter(j => j.id !== id));
+  };
+
   return (
-    <JobsContext.Provider value={{ jobs, addJob, updateJob }}>
+    <JobsContext.Provider value={{ jobs, addJob, updateJob, deleteJob }}>
       {children}
     </JobsContext.Provider>
   );
