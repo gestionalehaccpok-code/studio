@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -20,7 +21,8 @@ import {
   ClipboardList,
   MapPin,
   Clock,
-  Thermometer
+  Thermometer,
+  AlertCircle
 } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { MOCK_CLIENTS } from "@/lib/mock-data";
@@ -31,7 +33,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { useJobs } from "@/lib/contexts/JobsContext";
 
 type AnalysisType = 'tampone' | 'acqua' | 'alimento';
@@ -63,14 +65,16 @@ export default function LaboratoryPage() {
   const [shipmentLists, setShipmentLists] = useState<ShipmentList[]>([]);
   const [isMounted, setIsMounted] = useState(false);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+  const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
   const [selectedList, setSelectedList] = useState<ShipmentList | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [activeAnalysisTab, setActiveAnalysisTab] = useState<AnalysisType>('tampone');
 
   useEffect(() => {
     setIsMounted(true);
   }, []);
 
-  // Aggrega tutti i campioni dalle lavorazioni acquisite (anche quelle che hanno dati di ispezione)
+  // Aggrega tutti i campioni dalle lavorazioni acquisite
   const allSamples = useMemo(() => {
     const samples: LabSample[] = [];
     allJobs.forEach(contract => {
@@ -135,27 +139,34 @@ export default function LaboratoryPage() {
     );
   }, [allSamples, shipmentLists, searchQuery]);
 
+  const samplesToShipCount = useMemo(() => {
+    return pendingSamples.filter(s => s.type === activeAnalysisTab && selectedSamples.includes(s.id)).length;
+  }, [pendingSamples, activeAnalysisTab, selectedSamples]);
+
   const handleToggleSelection = (id: string) => {
     setSelectedSamples(prev => 
       prev.includes(id) ? prev.filter(item => item !== id) : [...prev, id]
     );
   };
 
-  const createShipmentList = (type: AnalysisType) => {
-    const samplesToShip = pendingSamples.filter(s => s.type === type && selectedSamples.includes(s.id));
-    
-    if (samplesToShip.length === 0) {
+  const handleOpenConfirmModal = () => {
+    if (samplesToShipCount === 0) {
       toast({ 
         title: "Selezione Mancante", 
-        description: `Seleziona almeno un campione di tipo ${type} per creare la lista.`, 
+        description: `Seleziona almeno un campione di tipo ${activeAnalysisTab} per creare la lista.`, 
         variant: "destructive" 
       });
       return;
     }
+    setIsConfirmModalOpen(true);
+  };
 
+  const finalizeShipmentList = () => {
+    const samplesToShip = pendingSamples.filter(s => s.type === activeAnalysisTab && selectedSamples.includes(s.id));
+    
     const newList: ShipmentList = {
       id: `LST-${format(new Date(), 'yyyyMMdd')}-${(shipmentLists.length + 1).toString().padStart(3, '0')}`,
-      type,
+      type: activeAnalysisTab,
       date: format(new Date(), 'dd/MM/yyyy HH:mm'),
       samples: samplesToShip,
       status: 'draft'
@@ -163,6 +174,7 @@ export default function LaboratoryPage() {
 
     setShipmentLists([newList, ...shipmentLists]);
     setSelectedSamples([]);
+    setIsConfirmModalOpen(false);
     toast({ 
       title: "Lista Creata", 
       description: `Generata lista ${newList.id} con ${samplesToShip.length} campioni.` 
@@ -213,7 +225,7 @@ export default function LaboratoryPage() {
           </TabsList>
 
           <TabsContent value="pending" className="space-y-6">
-            <Tabs defaultValue="tampone">
+            <Tabs value={activeAnalysisTab} onValueChange={(v) => setActiveAnalysisTab(v as AnalysisType)}>
               <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-4">
                 <TabsList className="bg-muted/50 p-1">
                   <TabsTrigger value="tampone" className="gap-2">
@@ -231,12 +243,10 @@ export default function LaboratoryPage() {
                   <Button 
                     variant="default" 
                     className="gap-2 flex-1 md:flex-none font-bold"
-                    onClick={() => {
-                      const activeTab = document.querySelector('[data-state="active"][role="tab"]')?.getAttribute('value') as AnalysisType;
-                      createShipmentList(activeTab);
-                    }}
+                    onClick={handleOpenConfirmModal}
+                    disabled={samplesToShipCount === 0}
                   >
-                    <Plus className="h-4 w-4" /> Genera Lista Invio
+                    <Plus className="h-4 w-4" /> Genera Lista Invio {samplesToShipCount > 0 && `(${samplesToShipCount})`}
                   </Button>
                 </div>
               </div>
@@ -307,7 +317,7 @@ export default function LaboratoryPage() {
                           ))}
                           {pendingSamples.filter(s => s.type === type).length === 0 && (
                             <TableRow>
-                              <TableCell colSpan={7} className="h-48 text-center">
+                              <TableCell colSpan={type === 'acqua' ? 7 : 6} className="h-48 text-center">
                                 <div className="flex flex-col items-center gap-2 text-muted-foreground">
                                   <Beaker className="h-8 w-8 opacity-20" />
                                   <p className="text-sm italic">Nessun campione di tipo {type} in attesa di spedizione.</p>
@@ -406,7 +416,46 @@ export default function LaboratoryPage() {
           </TabsContent>
         </Tabs>
 
-        {/* Modal Dettaglio Lista */}
+        {/* Modal Conferma Creazione Lista */}
+        <Dialog open={isConfirmModalOpen} onOpenChange={setIsConfirmModalOpen}>
+          <DialogContent className="sm:max-w-[500px]">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <AlertCircle className="h-5 w-5 text-primary" /> Conferma Generazione Lista
+              </DialogTitle>
+              <DialogDescription>
+                Stai per generare una nuova lista di invio per la categoria <span className="font-bold uppercase">{activeAnalysisTab}</span>.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="py-4 space-y-4">
+              <div className="p-4 bg-muted/30 rounded-lg border border-dashed">
+                <div className="flex justify-between items-center mb-2">
+                  <span className="text-xs font-bold uppercase text-muted-foreground">Campioni Selezionati</span>
+                  <Badge className="font-black">{samplesToShipCount}</Badge>
+                </div>
+                <div className="max-h-[200px] overflow-y-auto space-y-1.5 pr-2">
+                  {pendingSamples.filter(s => s.type === activeAnalysisTab && selectedSamples.includes(s.id)).map(s => (
+                    <div key={s.id} className="text-xs flex justify-between p-2 bg-white rounded border shadow-sm">
+                      <div className="flex flex-col">
+                        <span className="font-bold">{s.clientName}</span>
+                        <span className="text-[10px] text-muted-foreground italic">{s.point}</span>
+                      </div>
+                      <span className="font-mono text-primary font-black">{s.contractId}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setIsConfirmModalOpen(false)}>Annulla</Button>
+              <Button className="font-bold bg-primary px-8" onClick={finalizeShipmentList}>
+                Crea Lista di Invio
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Dettaglio Lista Esistente */}
         <Dialog open={isDetailsOpen} onOpenChange={setIsDetailsOpen}>
           <DialogContent className="sm:max-w-[850px] max-h-[90vh] flex flex-col p-0 overflow-hidden">
             <DialogHeader className="p-6 border-b bg-card">
