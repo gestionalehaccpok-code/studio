@@ -447,8 +447,8 @@ export default function InspectionsPage() {
                       <h3 className="text-xl font-bold">Campionamenti e Prelievi</h3>
                     </div>
                     
-                    {/* SEZIONI CAMPIONAMENTI ORIZZONTALI */}
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    {/* SEZIONI CAMPIONAMENTI VERTICALI */}
+                    <div className="grid grid-cols-1 gap-6">
                       {/* TAMPONI */}
                       <Card className="border-none shadow-sm overflow-hidden bg-white flex flex-col h-full">
                         <CardHeader className="p-4 bg-purple-50 flex flex-row items-center justify-between border-b">
