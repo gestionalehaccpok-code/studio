@@ -151,6 +151,10 @@ export default function ContrattiPage() {
   const [newPaymentMethod, setNewPaymentMethod] = useState("bonifico");
   const [newPaymentNote, setNewPaymentNote] = useState("");
 
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
   const selectedJob = useMemo(() => {
     return allJobs.find(j => j.id === selectedJobId) || null;
   }, [selectedJobId, allJobs]);
@@ -181,9 +185,16 @@ export default function ContrattiPage() {
     return Math.max(0, selectedJob.value - totalPaid);
   }, [selectedJob, totalPaid]);
 
-  useEffect(() => {
-    setIsMounted(true);
-  }, []);
+  // Funzione centralizzata per il calcolo della progressione
+  const calculateJobProgress = (items?: ContractLineItem[]) => {
+    if (!items || items.length === 0) return 0;
+    const points = items.reduce((acc, item) => {
+      if (item.status === 'completed') return acc + 1;
+      if (item.status === 'in_progress') return acc + 0.5;
+      return acc;
+    }, 0);
+    return Math.round((points / items.length) * 100);
+  };
 
   const handleAiSuggest = async () => {
     if (!aiContext) return;
@@ -541,9 +552,7 @@ export default function ContrattiPage() {
       const matchesClient = client?.name.toLowerCase().includes(clientFilter.toLowerCase());
       const matchesPayment = paymentFilter === "all" || job.paymentStatus === paymentFilter;
       
-      const completedItems = job.items?.filter(i => i.status === 'completed').length || 0;
-      const totalItems = job.items?.length || 1;
-      const progress = (completedItems / totalItems) * 100;
+      const progress = calculateJobProgress(job.items);
 
       let matchesWork = true;
       if (workFilter === "completed") matchesWork = progress === 100;
@@ -1052,9 +1061,7 @@ export default function ContrattiPage() {
                 {filteredAcquisitiJobs.map((contract) => {
                   const client = allClients.find(c => c.id === contract.clientId);
                   const submitter = MOCK_USERS.find(u => u.id === contract.createdBy);
-                  const completedItems = contract.items?.filter(i => i.status === 'completed').length || 0;
-                  const totalItems = contract.items?.length || 1;
-                  const progressValue = Math.round((completedItems / totalItems) * 100);
+                  const progressValue = calculateJobProgress(contract.items);
 
                   return (
                     <TableRow key={contract.id} className="hover:bg-slate-50/50">
