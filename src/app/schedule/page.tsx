@@ -13,7 +13,7 @@ import { useServices } from "@/lib/contexts/ServicesContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useMemo, useState, useEffect } from "react";
 import { format, isAfter, isBefore, addDays, parseISO, addMonths } from "date-fns";
-import { CalendarDays, Wallet, Briefcase, FileWarning, Clock, User, Plus, Search, Check, Info, FileText, MousePointer2, ArrowLeft, Layers, Trash2, AlertTriangle, Building2, Tag } from "lucide-react";
+import { CalendarDays, Wallet, Briefcase, FileWarning, Clock, User, Plus, Search, Check, Info, FileText, MousePointer2, ArrowLeft, Layers, Trash2, AlertTriangle, Building2, Tag, Edit2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
@@ -25,7 +25,7 @@ import { Contract, ContractLineItem } from "@/lib/types";
 import { Separator } from "@/components/ui/separator";
 
 export default function ScadenzarioPage() {
-  const { jobs, addJob, deleteJob, deleteJobs } = useJobs();
+  const { jobs, addJob, updateJob, deleteJob, deleteJobs } = useJobs();
   const { clients } = useClients();
   const { users } = useUsers();
   const { services: catalogServices } = useServices();
@@ -48,6 +48,15 @@ export default function ScadenzarioPage() {
   // Deletion State
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [itemToDelete, setItemToDelete] = useState<{ id: string, groupId?: string, endDate: string } | null>(null);
+
+  // Edit State
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [itemToEdit, setItemToEdit] = useState<{ jobId: string, serviceId: string, name: string } | null>(null);
+  const [editFormData, setEditFormData] = useState({
+    deadline: "",
+    status: "pending" as any,
+    assignedTo: ""
+  });
 
   useEffect(() => {
     setIsMounted(true);
@@ -164,6 +173,41 @@ export default function ScadenzarioPage() {
     setRepetitions(1);
   };
 
+  const handleOpenEdit = (item: any) => {
+    const job = jobs.find(j => j.id === item.id);
+    if (!job) return;
+
+    setItemToEdit({ jobId: item.id, serviceId: item.serviceId, name: item.name });
+    setEditFormData({
+      deadline: job.endDate,
+      status: item.status,
+      assignedTo: item.assignedTo || ""
+    });
+    setEditModalOpen(true);
+  };
+
+  const handleUpdateDeadline = () => {
+    if (!itemToEdit) return;
+    const { jobId, serviceId } = itemToEdit;
+    const job = jobs.find(j => j.id === jobId);
+    if (!job) return;
+
+    const updatedItems = job.items?.map(item => 
+      item.serviceId === serviceId 
+        ? { ...item, status: editFormData.status, assignedTo: editFormData.assignedTo || undefined } 
+        : item
+    );
+
+    updateJob(jobId, {
+      endDate: editFormData.deadline,
+      items: updatedItems
+    });
+
+    toast({ title: "Scadenza Aggiornata", description: "Le modifiche sono state salvate correttamente." });
+    setEditModalOpen(false);
+    setItemToEdit(null);
+  };
+
   const handleDeleteSingle = () => {
     if (itemToDelete) {
       deleteJob(itemToDelete.id);
@@ -241,6 +285,7 @@ export default function ScadenzarioPage() {
   const pendingWorkItems = useMemo(() => {
     const items: Array<{ 
       id: string;
+      serviceId: string;
       groupId?: string;
       name: string; 
       client: string; 
@@ -257,6 +302,7 @@ export default function ScadenzarioPage() {
           if (item.status !== 'completed') {
             items.push({
               id: job.id,
+              serviceId: item.serviceId,
               groupId: job.groupId,
               name: item.name,
               client: client?.name || "Cliente Sconosciuto",
@@ -272,6 +318,8 @@ export default function ScadenzarioPage() {
 
     return items.sort((a, b) => a.deadline.localeCompare(b.deadline));
   }, [jobs, clients]);
+
+  const staffMembers = users.filter(u => u.role !== 'ufficio');
 
   if (!isMounted) return null;
 
@@ -589,17 +637,27 @@ export default function ScadenzarioPage() {
                             </Badge>
                           </TableCell>
                           <TableCell className="text-right">
-                            <Button 
-                              variant="ghost" 
-                              size="icon" 
-                              className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity hover:bg-destructive/10"
-                              onClick={() => {
-                                setItemToDelete({ id: item.id, groupId: item.groupId, endDate: item.deadline });
-                                setDeleteModalOpen(true);
-                              }}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
+                            <div className="flex justify-end gap-1">
+                              <Button 
+                                variant="ghost" 
+                                size="icon" 
+                                className="h-8 w-8 text-primary hover:bg-primary/10"
+                                onClick={() => handleOpenEdit(item)}
+                              >
+                                <Edit2 className="h-4 w-4" />
+                              </Button>
+                              <Button 
+                                variant="ghost" 
+                                size="icon" 
+                                className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity hover:bg-destructive/10"
+                                onClick={() => {
+                                  setItemToDelete({ id: item.id, groupId: item.groupId, endDate: item.deadline });
+                                  setDeleteModalOpen(true);
+                                }}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
                           </TableCell>
                         </TableRow>
                       );
@@ -714,6 +772,62 @@ export default function ScadenzarioPage() {
             </Card>
           </TabsContent>
         </Tabs>
+
+        {/* Modal Modifica Scadenza */}
+        <Dialog open={editModalOpen} onOpenChange={setEditModalOpen}>
+          <DialogContent className="sm:max-w-[450px]">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Edit2 className="h-5 w-5 text-primary" /> Modifica Scadenza
+              </DialogTitle>
+              <DialogDescription>
+                Stai modificando il servizio: <span className="font-bold text-slate-900">{itemToEdit?.name}</span>
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label className="text-xs uppercase font-bold text-muted-foreground">Data di Scadenza</Label>
+                <Input 
+                  type="date" 
+                  value={editFormData.deadline} 
+                  onChange={e => setEditFormData({...editFormData, deadline: e.target.value})} 
+                />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-xs uppercase font-bold text-muted-foreground">Assegnato A</Label>
+                <Select value={editFormData.assignedTo} onValueChange={v => setEditFormData({...editFormData, assignedTo: v})}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Seleziona utente..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="unassigned">Non assegnato</SelectItem>
+                    {staffMembers.map(u => (
+                      <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-xs uppercase font-bold text-muted-foreground">Stato Avanzamento</Label>
+                <Select value={editFormData.status} onValueChange={v => setEditFormData({...editFormData, status: v as any})}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="pending">Pendente</SelectItem>
+                    <SelectItem value="in_progress">In Corso</SelectItem>
+                    <SelectItem value="completed">Completata</SelectItem>
+                    <SelectItem value="suspended">Sospesa</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setEditModalOpen(false)}>Annulla</Button>
+              <Button onClick={handleUpdateDeadline} className="font-bold">Salva Modifiche</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         {/* Modal Eliminazione Intelligente */}
         <AlertDialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
