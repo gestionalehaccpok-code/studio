@@ -151,7 +151,7 @@ export default function ClientsPage() {
     } else {
       addClient(clientData);
       toast({ title: "Cliente Registrato", description: `L'anagrafica di ${clientData.name} è stata salvata con successo.` });
-      setIsAddModalOpen(false);
+      setIsAddOpen(false);
     }
     
     resetFormData();
@@ -394,15 +394,14 @@ export default function ClientsPage() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <div className="flex -space-x-2">
+                        <div className="flex flex-col gap-0.5">
                           {(client.assignedUserIds || []).map(userId => {
                             const user = users.find(u => u.id === userId);
                             if (!user) return null;
                             return (
-                              <Avatar key={userId} className="h-7 w-7 border-2 border-white ring-1 ring-slate-100 shadow-sm">
-                                <AvatarImage src={`https://picsum.photos/seed/${user.name}/50/50`} />
-                                <AvatarFallback className="text-[10px] font-bold">{user.name[0]}</AvatarFallback>
-                              </Avatar>
+                              <span key={userId} className="text-xs font-medium text-slate-700">
+                                {user.name}
+                              </span>
                             );
                           })}
                           {(!client.assignedUserIds || client.assignedUserIds.length === 0) && (
@@ -609,7 +608,7 @@ export default function ClientsPage() {
               </div>
             </DialogHeader>
             <div className="flex-1 overflow-y-auto p-10 bg-slate-100/50">
-              <div id="client-report-preview" className="bg-white shadow-xl p-12 min-h-[1000px] border max-w-[700px] mx-auto text-slate-800">
+              <div id="client-report-preview" className="bg-white shadow-xl p-12 min-h-[1000px] border min-w-[700px] mx-auto text-slate-800">
                 {/* Contenuto del verbale già implementato */}
                 <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-8">
                   <div className="space-y-1">
