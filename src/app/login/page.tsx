@@ -3,20 +3,23 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth, useUser } from "@/firebase";
-import { initiateEmailSignIn } from "@/firebase/non-blocking-login";
+import { initiateEmailSignIn, initiateEmailSignUp } from "@/firebase/non-blocking-login";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
-import { FlaskConical, Loader2, AlertCircle } from "lucide-react";
+import { FlaskConical, Loader2, AlertCircle, UserPlus, LogIn } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [mode, setMode] = useState<"login" | "signup">("login");
+  
   const { auth } = useAuth();
   const { user, isUserLoading } = useUser();
   const router = useRouter();
@@ -28,7 +31,7 @@ export default function LoginPage() {
     }
   }, [user, isUserLoading, router]);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !password) return;
 
@@ -36,10 +39,23 @@ export default function LoginPage() {
     setError(null);
 
     try {
-      initiateEmailSignIn(auth, email, password);
-      // login non-blocking, l'effetto useUser reindirizzerà al successo
+      if (mode === "login") {
+        initiateEmailSignIn(auth, email, password);
+      } else {
+        initiateEmailSignUp(auth, email, password);
+        toast({
+          title: "Account creato",
+          description: "Registrazione avvenuta con successo. Verrai reindirizzato...",
+        });
+      }
+      // Il reindirizzamento avviene tramite l'effetto useUser
     } catch (err: any) {
-      setError("Credenziali non valide. Riprova.");
+      console.error(err);
+      setError(
+        mode === "login" 
+          ? "Credenziali non valide o utente non trovato." 
+          : "Errore durante la registrazione. Assicurati che l'email sia valida e la password di almeno 6 caratteri."
+      );
       setLoading(false);
     }
   };
@@ -56,7 +72,7 @@ export default function LoginPage() {
     <div className="min-h-screen flex items-center justify-center bg-background p-4 bg-[url('https://picsum.photos/seed/chemical-bg/1920/1080')] bg-cover bg-center">
       <div className="absolute inset-0 bg-primary/20 backdrop-blur-[2px]"></div>
       <Card className="w-full max-w-md relative shadow-2xl border-none">
-        <CardHeader className="space-y-4 text-center">
+        <CardHeader className="space-y-4 text-center pb-2">
           <div className="flex justify-center">
             <div className="bg-primary p-3 rounded-2xl shadow-lg">
               <FlaskConical className="h-10 w-10 text-primary-foreground" />
@@ -69,12 +85,24 @@ export default function LoginPage() {
             </CardDescription>
           </div>
         </CardHeader>
+        
         <CardContent>
-          <form onSubmit={handleLogin} className="space-y-4">
+          <Tabs value={mode} onValueChange={(v) => setMode(v as any)} className="w-full mb-6">
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="login" className="gap-2">
+                <LogIn className="h-4 w-4" /> Accedi
+              </TabsTrigger>
+              <TabsTrigger value="signup" className="gap-2">
+                <UserPlus className="h-4 w-4" /> Registrati
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
             {error && (
               <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
-                <AlertTitle>Errore</AlertTitle>
+                <AlertTitle>Attenzione</AlertTitle>
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
             )}
@@ -93,9 +121,11 @@ export default function LoginPage() {
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <Label htmlFor="password">Password</Label>
-                <Button variant="link" className="px-0 font-normal text-xs text-muted-foreground">
-                  Password dimenticata?
-                </Button>
+                {mode === "login" && (
+                  <Button variant="link" className="px-0 font-normal text-xs text-muted-foreground" type="button">
+                    Password dimenticata?
+                  </Button>
+                )}
               </div>
               <Input 
                 id="password" 
@@ -104,10 +134,17 @@ export default function LoginPage() {
                 onChange={(e) => setPassword(e.target.value)}
                 required 
                 className="bg-muted/30"
+                placeholder="Almeno 6 caratteri"
               />
             </div>
             <Button type="submit" className="w-full h-11 font-bold text-base" disabled={loading}>
-              {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Accedi al Portale"}
+              {loading ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : mode === "login" ? (
+                "Accedi al Portale"
+              ) : (
+                "Crea Account"
+              )}
             </Button>
           </form>
         </CardContent>
