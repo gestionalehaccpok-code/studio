@@ -117,6 +117,8 @@ export interface Contract {
     date: string;
     authorId: string;
   }>;
+  officeNotes?: string;
+  attachments?: Array<{ name: string, size: string }>;
 }
 
 export interface WorkOrder {

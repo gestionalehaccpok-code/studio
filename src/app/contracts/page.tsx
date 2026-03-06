@@ -35,7 +35,8 @@ import {
   FileDown,
   FileText,
   AlertCircle,
-  Info
+  Info,
+  Paperclip
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { 
@@ -414,7 +415,9 @@ export default function ContrattiPage() {
       clauses: [],
       paymentStatus: pStatus,
       createdBy: currentUser.id,
-      signature: signatureData
+      signature: signatureData,
+      officeNotes: officeNotes,
+      attachments: attachments
     };
 
     addJob(newJob);
@@ -1381,6 +1384,12 @@ export default function ContrattiPage() {
                   <TabsTrigger value="preview" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2 font-bold">
                     <Receipt className="h-4 w-4" /> Anteprima A4
                   </TabsTrigger>
+                  <TabsTrigger value="allegati" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2 font-bold">
+                    <Paperclip className="h-4 w-4" /> Allegati
+                  </TabsTrigger>
+                  <TabsTrigger value="comunicazioni" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2 font-bold">
+                    <FileText className="h-4 w-4" /> Comunicazioni Ufficio
+                  </TabsTrigger>
                   <TabsTrigger value="pagamenti" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2 font-bold">
                     <Wallet className="h-4 w-4" /> Pagamenti & Incassi
                   </TabsTrigger>
@@ -1502,6 +1511,68 @@ export default function ContrattiPage() {
                             </div>
                           </div>
                         </div>
+                      </Card>
+                    </TabsContent>
+
+                    <TabsContent value="allegati" className="m-0 w-full max-w-[850px]">
+                      <Card className="bg-white shadow-sm border-none">
+                        <CardHeader>
+                          <CardTitle className="text-lg flex items-center gap-2">
+                            <Paperclip className="h-5 w-5 text-primary" /> Documentazione Allegata
+                          </CardTitle>
+                          <CardDescription>File inviati insieme al contratto in fase di stipula.</CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {selectedJob?.attachments && selectedJob.attachments.length > 0 ? (
+                              selectedJob.attachments.map((file, i) => (
+                                <div key={i} className="flex items-center justify-between p-4 bg-slate-50 rounded-xl border border-slate-200 hover:border-primary/30 transition-all cursor-pointer group">
+                                  <div className="flex items-center gap-3">
+                                    <div className="p-2 bg-white rounded-lg shadow-sm">
+                                      <FileCheck className="h-6 w-6 text-green-600" />
+                                    </div>
+                                    <div className="flex flex-col">
+                                      <span className="text-sm font-bold text-slate-700 group-hover:text-primary transition-colors">{file.name}</span>
+                                      <span className="text-[10px] text-muted-foreground uppercase font-black">{file.size}</span>
+                                    </div>
+                                  </div>
+                                  <Button variant="ghost" size="icon" className="h-8 w-8">
+                                    <FileDown className="h-4 w-4" />
+                                  </Button>
+                                </div>
+                              ))
+                            ) : (
+                              <div className="col-span-2 py-12 flex flex-col items-center justify-center text-muted-foreground gap-2 italic">
+                                <Paperclip className="h-10 w-10 opacity-20" />
+                                <p>Nessun allegato presente per questo contratto.</p>
+                              </div>
+                            )}
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </TabsContent>
+
+                    <TabsContent value="comunicazioni" className="m-0 w-full max-w-[850px]">
+                      <Card className="bg-white shadow-sm border-none">
+                        <CardHeader>
+                          <CardTitle className="text-lg flex items-center gap-2">
+                            <FileText className="h-5 w-5 text-primary" /> Note per l'Ufficio
+                          </CardTitle>
+                          <CardDescription>Indicazioni amministrative inserite durante l'acquisizione.</CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="p-6 bg-slate-50 rounded-2xl border border-dashed border-slate-300 min-h-[200px]">
+                            {selectedJob?.officeNotes ? (
+                              <p className="text-sm leading-relaxed text-slate-700 whitespace-pre-wrap font-medium">
+                                {selectedJob.officeNotes}
+                              </p>
+                            ) : (
+                              <p className="text-sm italic text-muted-foreground text-center py-12">
+                                Nessuna comunicazione inserita per l'ufficio.
+                              </p>
+                            )}
+                          </div>
+                        </CardContent>
                       </Card>
                     </TabsContent>
 
