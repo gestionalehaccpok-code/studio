@@ -20,7 +20,7 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<"login" | "signup">("login");
   
-  const { auth } = useAuth();
+  const auth = useAuth();
   const { user, isUserLoading } = useUser();
   const router = useRouter();
   const { toast } = useToast();
@@ -48,7 +48,6 @@ export default function LoginPage() {
           description: "Registrazione avvenuta con successo. Verrai reindirizzato...",
         });
       }
-      // Il reindirizzamento avviene tramite l'effetto useUser
     } catch (err: any) {
       console.error(err);
       setError(

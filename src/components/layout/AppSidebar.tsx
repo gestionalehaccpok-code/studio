@@ -46,7 +46,7 @@ const navItems = [
 export function AppSidebar() {
   const pathname = usePathname();
   const { user } = useUser();
-  const { auth } = useAuth();
+  const auth = useAuth();
   const router = useRouter();
 
   // Mocking role for UI demo purpose, should come from firestore User doc in real app
