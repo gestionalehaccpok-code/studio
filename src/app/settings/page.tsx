@@ -72,15 +72,17 @@ export default function SettingsPage() {
     setInspectionSettings 
   } = useServices();
   
-  const { users, addUser, deleteUser } = useUsers();
+  const { users, addUser, updateUser, deleteUser } = useUsers();
   
   // Modals state
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
   const [isAddUserOpen, setIsUserAddOpen] = useState(false);
+  const [isEditUserOpen, setIsUserEditOpen] = useState(false);
   
   const [editingService, setEditingService] = useState<Service | null>(null);
+  const [editingUserData, setEditingUserData] = useState<User | null>(null);
   const [isMounted, setIsMounted] = useState(false);
   const { toast } = useToast();
 
@@ -115,7 +117,7 @@ export default function SettingsPage() {
     subcategory: ""
   });
 
-  // New User State
+  // User States
   const [showPassword, setShowPassword] = useState(false);
   const [newUserData, setNewUserData] = useState({
     name: "",
@@ -264,6 +266,7 @@ export default function SettingsPage() {
       id: `USR-${Date.now()}`,
       name: newUserData.name,
       email: newUserData.email,
+      password: newUserData.password,
       role: newUserData.role,
       managedConsultantIds: newUserData.role === 'capo area' ? newUserData.managedConsultantIds : []
     };
@@ -284,15 +287,39 @@ export default function SettingsPage() {
     });
   };
 
-  const toggleConsultantSelection = (id: string) => {
-    setNewUserData(prev => {
-      const current = prev.managedConsultantIds;
-      if (current.includes(id)) {
-        return { ...prev, managedConsultantIds: current.filter(cid => cid !== id) };
-      } else {
+  const handleOpenEditUser = (user: User) => {
+    setEditingUserData({ ...user });
+    setIsUserEditOpen(true);
+  };
+
+  const handleUpdateUserAction = () => {
+    if (!editingUserData) return;
+    if (!editingUserData.name || !editingUserData.email) {
+      toast({ title: "Errore", description: "Nome ed Email sono obbligatori.", variant: "destructive" });
+      return;
+    }
+
+    updateUser(editingUserData.id, editingUserData);
+    toast({ title: "Profilo Aggiornato", description: `Le modifiche a ${editingUserData.name} sono state salvate.` });
+    setIsUserEditOpen(false);
+    setEditingUserData(null);
+  };
+
+  const toggleConsultantSelection = (id: string, mode: 'add' | 'edit') => {
+    if (mode === 'add') {
+      setNewUserData(prev => {
+        const current = prev.managedConsultantIds;
+        if (current.includes(id)) return { ...prev, managedConsultantIds: current.filter(cid => cid !== id) };
         return { ...prev, managedConsultantIds: [...current, id] };
-      }
-    });
+      });
+    } else {
+      setEditingUserData(prev => {
+        if (!prev) return null;
+        const current = prev.managedConsultantIds || [];
+        if (current.includes(id)) return { ...prev, managedConsultantIds: current.filter(cid => cid !== id) };
+        return { ...prev, managedConsultantIds: [...current, id] };
+      });
+    }
   };
 
   return (
@@ -589,12 +616,12 @@ export default function SettingsPage() {
                                   <div 
                                     key={consultant.id} 
                                     className="flex items-center space-x-3 p-2 rounded hover:bg-white transition-colors cursor-pointer"
-                                    onClick={() => toggleConsultantSelection(consultant.id)}
+                                    onClick={() => toggleConsultantSelection(consultant.id, 'add')}
                                   >
                                     <Checkbox 
                                       id={`cons-${consultant.id}`} 
                                       checked={newUserData.managedConsultantIds.includes(consultant.id)}
-                                      onCheckedChange={() => toggleConsultantSelection(consultant.id)}
+                                      onCheckedChange={() => toggleConsultantSelection(consultant.id, 'add')}
                                     />
                                     <div className="flex-1 flex items-center gap-2">
                                       <Avatar className="h-6 w-6">
@@ -667,6 +694,14 @@ export default function SettingsPage() {
                               <Button 
                                 variant="ghost" 
                                 size="icon" 
+                                className="h-8 w-8 text-primary hover:bg-primary/10"
+                                onClick={() => handleOpenEditUser(user)}
+                              >
+                                <Edit2 className="h-4 w-4" />
+                              </Button>
+                              <Button 
+                                variant="ghost" 
+                                size="icon" 
                                 className="h-8 w-8 text-destructive hover:bg-destructive/10"
                                 onClick={() => {
                                   deleteUser(user.id);
@@ -674,9 +709,6 @@ export default function SettingsPage() {
                                 }}
                               >
                                 <Trash2 className="h-4 w-4" />
-                              </Button>
-                              <Button variant="ghost" size="icon" className="h-8 w-8">
-                                <MoreVertical className="h-4 w-4 text-muted-foreground" />
                               </Button>
                             </div>
                           </TableCell>
@@ -686,6 +718,113 @@ export default function SettingsPage() {
                   </Table>
                 </CardContent>
               </Card>
+
+              {/* Modal Modifica Utente */}
+              <Dialog open={isUserEditOpen} onOpenChange={setIsUserEditOpen}>
+                <DialogContent className="sm:max-w-[550px] max-h-[90vh] flex flex-col p-0">
+                  <DialogHeader className="p-6 border-b">
+                    <DialogTitle className="flex items-center gap-2">
+                      <Edit2 className="h-5 w-5 text-primary" /> Modifica Profilo Utente
+                    </DialogTitle>
+                  </DialogHeader>
+                  <div className="flex-1 overflow-y-auto p-6 space-y-6">
+                    {editingUserData && (
+                      <>
+                        <div className="space-y-4">
+                          <div className="grid gap-2">
+                            <Label>Nome e Cognome</Label>
+                            <div className="relative">
+                              <UserIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                              <Input 
+                                className="pl-9"
+                                value={editingUserData.name}
+                                onChange={e => setEditingUserData({...editingUserData, name: e.target.value})}
+                              />
+                            </div>
+                          </div>
+                          <div className="grid gap-2">
+                            <Label>Email Aziendale</Label>
+                            <div className="relative">
+                              <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                              <Input 
+                                className="pl-9"
+                                type="email"
+                                value={editingUserData.email}
+                                onChange={e => setEditingUserData({...editingUserData, email: e.target.value})}
+                              />
+                            </div>
+                          </div>
+                          <div className="grid gap-2">
+                            <Label>Nuova Password (opzionale)</Label>
+                            <div className="relative">
+                              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                              <Input 
+                                type={showPassword ? "text" : "password"} 
+                                placeholder="Lascia vuoto per non cambiare" 
+                                className="pl-9 pr-10"
+                                value={editingUserData.password || ""}
+                                onChange={e => setEditingUserData({...editingUserData, password: e.target.value})}
+                              />
+                              <button 
+                                type="button"
+                                onClick={() => setShowPassword(!showPassword)}
+                                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                              >
+                                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                              </button>
+                            </div>
+                          </div>
+                          <div className="grid gap-2">
+                            <Label>Ruolo</Label>
+                            <Select 
+                              value={editingUserData.role} 
+                              onValueChange={(val: UserRole) => setEditingUserData({...editingUserData, role: val})}
+                            >
+                              <SelectTrigger>
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="superadmin">Superadmin</SelectItem>
+                                <SelectItem value="capo area">Capo Area</SelectItem>
+                                <SelectItem value="consulente">Consulente</SelectItem>
+                                <SelectItem value="ufficio">Ufficio</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        </div>
+
+                        {editingUserData.role === 'capo area' && (
+                          <div className="space-y-4 pt-4 border-t">
+                            <Label className="text-primary font-bold">Gestione Consulenti Associati</Label>
+                            <ScrollArea className="h-[200px] border rounded-lg bg-muted/20 p-2">
+                              <div className="space-y-1">
+                                {consultants.filter(c => c.id !== editingUserData.id).map(consultant => (
+                                  <div 
+                                    key={consultant.id} 
+                                    className="flex items-center space-x-3 p-2 rounded hover:bg-white transition-colors cursor-pointer"
+                                    onClick={() => toggleConsultantSelection(consultant.id, 'edit')}
+                                  >
+                                    <Checkbox 
+                                      id={`edit-cons-${consultant.id}`} 
+                                      checked={(editingUserData.managedConsultantIds || []).includes(consultant.id)}
+                                      onCheckedChange={() => toggleConsultantSelection(consultant.id, 'edit')}
+                                    />
+                                    <span className="text-sm">{consultant.name}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            </ScrollArea>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                  <DialogFooter className="p-6 border-t bg-muted/10">
+                    <Button variant="ghost" onClick={() => setIsUserEditOpen(false)}>Annulla</Button>
+                    <Button onClick={handleUpdateUserAction} className="px-8 font-bold">Salva Modifiche</Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
             </TabsContent>
           )}
         </Tabs>

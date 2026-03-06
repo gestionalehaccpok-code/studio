@@ -4,6 +4,7 @@ export interface User {
   id: string;
   name: string;
   email: string;
+  password?: string; // Aggiunto per gestione credenziali
   role: UserRole;
   avatar?: string;
   managedConsultantIds?: string[]; // Per i Capi Area: lista dei consulenti associati
