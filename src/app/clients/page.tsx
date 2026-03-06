@@ -5,7 +5,7 @@ import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, FlaskConical, Droplets, Pizza, Calendar, Thermometer, Printer, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Tag, Users as UsersIcon, Globe } from "lucide-react";
+import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, FlaskConical, Droplets, Pizza, Calendar, Thermometer, Printer, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Tag, Users as UsersIcon, Globe, ShieldCheck } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useState, useMemo, useEffect } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -26,7 +26,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import Image from "next/image";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { downloadPdf } from "@/lib/pdf-export";
-import { format } from "date-fns";
+import { format, parseISO } from "date-fns";
 
 // Mappatura Province -> Regioni
 const PROVINCE_TO_REGION: Record<string, string> = {
@@ -264,6 +264,18 @@ export default function ClientsPage() {
     const url = `https://wa.me/${selectedClient.phone.replace(/\s+/g, '')}?text=${encodeURIComponent(text)}`;
     window.open(url, '_blank');
   };
+
+  const activeServices = useMemo(() => {
+    if (!selectedClient) return [];
+    return jobs
+      .filter(j => j.clientId === selectedClient.id && j.status === 'active')
+      .flatMap(job => (job.items || []).map(item => ({
+        ...item,
+        startDate: job.startDate,
+        endDate: job.endDate,
+        contractId: job.id
+      })));
+  }, [selectedClient, jobs]);
 
   return (
     <DashboardLayout>
@@ -511,6 +523,9 @@ export default function ClientsPage() {
                   <TabsTrigger value="lavorazioni" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2 font-bold">
                     <Briefcase className="h-4 w-4" /> Lavorazioni e Verbali
                   </TabsTrigger>
+                  <TabsTrigger value="servizi" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2 font-bold">
+                    <ShieldCheck className="h-4 w-4" /> Servizi Attivi
+                  </TabsTrigger>
                 </TabsList>
               </div>
 
@@ -631,6 +646,55 @@ export default function ClientsPage() {
                           </Table>
                         </div>
                       </section>
+                    </div>
+                  </ScrollArea>
+                </TabsContent>
+
+                <TabsContent value="servizi" className="h-full m-0 p-0 overflow-hidden">
+                  <ScrollArea className="h-full p-6">
+                    <div className="space-y-6">
+                      <div className="flex items-center gap-2">
+                        <ShieldCheck className="h-5 w-5 text-green-600" />
+                        <h3 className="text-lg font-bold">Servizi Attivi a Contratto</h3>
+                      </div>
+
+                      <div className="border rounded-lg overflow-hidden bg-white shadow-sm">
+                        <Table>
+                          <TableHeader className="bg-muted/50">
+                            <TableRow>
+                              <TableHead className="font-bold text-[10px] uppercase">Servizio</TableHead>
+                              <TableHead className="font-bold text-[10px] uppercase text-center">Data Firma</TableHead>
+                              <TableHead className="font-bold text-[10px] uppercase text-center">Scadenza</TableHead>
+                              <TableHead className="font-bold text-[10px] uppercase text-right">Rif. Protocollo</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {activeServices.map((service, idx) => (
+                              <TableRow key={idx}>
+                                <TableCell className="font-bold text-sm text-slate-700">{service.name}</TableCell>
+                                <TableCell className="text-center text-xs font-medium">
+                                  {format(parseISO(service.startDate), 'dd/MM/yyyy')}
+                                </TableCell>
+                                <TableCell className="text-center">
+                                  <Badge variant="outline" className="text-xs font-black border-primary/20 text-primary bg-primary/5">
+                                    {format(parseISO(service.endDate), 'dd/MM/yyyy')}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell className="text-right font-mono text-[10px] font-bold text-muted-foreground uppercase">
+                                  {service.contractId}
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                            {activeServices.length === 0 && (
+                              <TableRow>
+                                <TableCell colSpan={4} className="h-32 text-center text-muted-foreground italic text-sm">
+                                  Nessun servizio attivo desunto da contratti validi.
+                                </TableCell>
+                              </TableRow>
+                            )}
+                          </TableBody>
+                        </Table>
+                      </div>
                     </div>
                   </ScrollArea>
                 </TabsContent>
