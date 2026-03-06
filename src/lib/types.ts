@@ -83,6 +83,10 @@ export interface ContractLineItem {
   assignedTo?: string; // ID dell'utente assegnato
   status?: 'pending' | 'in_progress' | 'completed' | 'suspended'; // Stato della lavorazione
   suspensionInfo?: SuspensionInfo;
+  traineeInfo?: {
+    name: string;
+    fiscalCode?: string;
+  };
 }
 
 export interface Contract {

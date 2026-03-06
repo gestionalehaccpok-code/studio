@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -13,7 +12,7 @@ import { useServices } from "@/lib/contexts/ServicesContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useMemo, useState, useEffect } from "react";
 import { format, isAfter, isBefore, addDays, parseISO, addMonths } from "date-fns";
-import { CalendarDays, Wallet, Briefcase, FileWarning, Clock, User, Plus, Search, Check, Info, FileText, MousePointer2, ArrowLeft, Layers, Trash2, AlertTriangle, Building2, Tag, Edit2 } from "lucide-react";
+import { CalendarDays, Wallet, Briefcase, FileWarning, Clock, User, Plus, Search, Check, Info, FileText, MousePointer2, ArrowLeft, Layers, Trash2, AlertTriangle, Building2, Tag, Edit2, UserSquare2, GraduationCap, Fingerprint } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
@@ -41,6 +40,10 @@ export default function ScadenzarioPage() {
   const [deadlineDate, setDeadlineDate] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [repetitions, setRepetitions] = useState(1);
   
+  // Trainee Info
+  const [traineeName, setTraineeName] = useState("");
+  const [traineeFiscalCode, setTraineeFiscalCode] = useState("");
+  
   // Import Flow State
   const [creationMode, setCreationMode] = useState<'manual' | 'import' | null>(null);
   const [selectedContractId, setSelectedContractId] = useState<string | null>(null);
@@ -51,11 +54,13 @@ export default function ScadenzarioPage() {
 
   // Edit State
   const [editModalOpen, setEditModalOpen] = useState(false);
-  const [itemToEdit, setItemToEdit] = useState<{ jobId: string, serviceId: string, name: string } | null>(null);
+  const [itemToEdit, setItemToEdit] = useState<{ jobId: string, serviceId: string, name: string, isFormation: boolean } | null>(null);
   const [editFormData, setEditFormData] = useState({
     deadline: "",
     status: "pending" as any,
-    assignedTo: ""
+    assignedTo: "",
+    traineeName: "",
+    traineeFiscalCode: ""
   });
 
   useEffect(() => {
@@ -85,11 +90,18 @@ export default function ScadenzarioPage() {
     return jobs.find(j => j.id === selectedContractId);
   }, [selectedContractId, jobs]);
 
-  const selectedServiceDuration = useMemo(() => {
+  const selectedService = useMemo(() => {
     if (!selectedServiceId) return null;
-    const service = catalogServices.find(s => s.id === selectedServiceId);
-    return service?.duration || "N/D";
+    return catalogServices.find(s => s.id === selectedServiceId);
   }, [selectedServiceId, catalogServices]);
+
+  const isFormationSelected = useMemo(() => {
+    return selectedService?.type === 'formazione';
+  }, [selectedService]);
+
+  const selectedServiceDuration = useMemo(() => {
+    return selectedService?.duration || "N/D";
+  }, [selectedService]);
 
   const parseDurationToMonths = (duration?: string): number => {
     if (!duration || duration === "Una tantum") return 0;
@@ -103,13 +115,17 @@ export default function ScadenzarioPage() {
       return;
     }
 
+    if (isFormationSelected && !traineeName) {
+      toast({ title: "Dati Mancanti", description: "Inserisci il nome del corsista per i servizi di formazione.", variant: "destructive" });
+      return;
+    }
+
     const client = clients.find(c => c.id === selectedClientId);
     
-    const service = catalogServices.find(s => s.id === selectedServiceId);
-    let serviceName = service?.name || "Servizio";
-    let servicePrice = service?.price || 0;
-    let serviceTax = service?.taxRate || 22;
-    let durationMonths = parseDurationToMonths(service?.duration);
+    let serviceName = selectedService?.name || "Servizio";
+    let servicePrice = selectedService?.price || 0;
+    let serviceTax = selectedService?.taxRate || 22;
+    let durationMonths = parseDurationToMonths(selectedService?.duration);
 
     if (creationMode === 'import') {
       const item = selectedContract?.items?.find(i => i.serviceId === selectedServiceId);
@@ -144,7 +160,11 @@ export default function ScadenzarioPage() {
           qty: 1,
           price: servicePrice,
           taxRate: serviceTax,
-          status: 'pending'
+          status: 'pending',
+          traineeInfo: isFormationSelected ? {
+            name: traineeName,
+            fiscalCode: traineeFiscalCode
+          } : undefined
         }],
         clauses: [],
         paymentStatus: 'non_saldato',
@@ -171,30 +191,51 @@ export default function ScadenzarioPage() {
     setCreationMode(null);
     setSelectedContractId(null);
     setRepetitions(1);
+    setTraineeName("");
+    setTraineeFiscalCode("");
   };
 
   const handleOpenEdit = (item: any) => {
     const job = jobs.find(j => j.id === item.id);
     if (!job) return;
 
-    setItemToEdit({ jobId: item.id, serviceId: item.serviceId, name: item.name });
+    const itemDetails = job.items?.find(i => i.serviceId === item.serviceId);
+    const serviceType = catalogServices.find(s => s.id === item.serviceId)?.type;
+
+    setItemToEdit({ 
+      jobId: item.id, 
+      serviceId: item.serviceId, 
+      name: item.name,
+      isFormation: serviceType === 'formazione'
+    });
+
     setEditFormData({
       deadline: job.endDate,
       status: item.status,
-      assignedTo: item.assignedTo || ""
+      assignedTo: item.assignedTo || "",
+      traineeName: itemDetails?.traineeInfo?.name || "",
+      traineeFiscalCode: itemDetails?.traineeInfo?.fiscalCode || ""
     });
     setEditModalOpen(true);
   };
 
   const handleUpdateDeadline = () => {
     if (!itemToEdit) return;
-    const { jobId, serviceId } = itemToEdit;
+    const { jobId, serviceId, isFormation } = itemToEdit;
     const job = jobs.find(j => j.id === jobId);
     if (!job) return;
 
     const updatedItems = job.items?.map(item => 
       item.serviceId === serviceId 
-        ? { ...item, status: editFormData.status, assignedTo: editFormData.assignedTo || undefined } 
+        ? { 
+            ...item, 
+            status: editFormData.status, 
+            assignedTo: editFormData.assignedTo || undefined,
+            traineeInfo: isFormation ? {
+              name: editFormData.traineeName,
+              fiscalCode: editFormData.traineeFiscalCode
+            } : item.traineeInfo
+          } 
         : item
     );
 
@@ -293,6 +334,7 @@ export default function ScadenzarioPage() {
       status: string; 
       deadline: string;
       assignedTo?: string;
+      traineeName?: string;
     }> = [];
     
     jobs.forEach(job => {
@@ -309,7 +351,8 @@ export default function ScadenzarioPage() {
               contractId: job.id,
               status: item.status || 'pending',
               deadline: job.endDate, 
-              assignedTo: item.assignedTo
+              assignedTo: item.assignedTo,
+              traineeName: item.traineeInfo?.name
             });
           }
         });
@@ -338,7 +381,7 @@ export default function ScadenzarioPage() {
                   <Plus className="h-4 w-4" /> Crea Scadenza
                 </Button>
               </DialogTrigger>
-              <DialogContent className="sm:max-w-[650px] max-h-[90vh] flex flex-col p-0 overflow-hidden">
+              <DialogContent className="sm:max-w-[650px] max-h-[95vh] flex flex-col p-0 overflow-hidden">
                 <DialogHeader className="p-6 border-b">
                   <DialogTitle className="flex items-center gap-2">
                     <CalendarDays className="h-5 w-5 text-primary" /> Nuova Scadenza Programmata
@@ -520,18 +563,59 @@ export default function ScadenzarioPage() {
                       )}
 
                       {selectedServiceId && (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 animate-in slide-in-from-bottom-2">
-                          <div className="space-y-2">
-                            <Label className="text-xs uppercase font-bold text-muted-foreground">Data Scadenza (Inizio)</Label>
-                            <input type="date" value={deadlineDate} onChange={(e) => setDeadlineDate(e.target.value)} className="flex h-11 w-full rounded-xl border border-input bg-white px-3 py-2 text-sm font-bold shadow-sm" />
-                          </div>
-                          <div className="space-y-2">
-                            <Label className="text-xs uppercase font-bold text-muted-foreground">Validità Servizio</Label>
-                            <div className="h-11 px-4 py-2 bg-muted/50 rounded-xl border text-sm flex items-center gap-2 font-black text-primary">
-                              <Clock className="h-4 w-4" />
-                              {selectedServiceDuration || "N/D"}
+                        <div className="space-y-6 pt-2 animate-in slide-in-from-bottom-2">
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                              <Label className="text-xs uppercase font-bold text-muted-foreground">Data Scadenza (Inizio)</Label>
+                              <input type="date" value={deadlineDate} onChange={(e) => setDeadlineDate(e.target.value)} className="flex h-11 w-full rounded-xl border border-input bg-white px-3 py-2 text-sm font-bold shadow-sm" />
+                            </div>
+                            <div className="space-y-2">
+                              <Label className="text-xs uppercase font-bold text-muted-foreground">Validità Servizio</Label>
+                              <div className="h-11 px-4 py-2 bg-muted/50 rounded-xl border text-sm flex items-center gap-2 font-black text-primary">
+                                <Clock className="h-4 w-4" />
+                                {selectedServiceDuration || "N/D"}
+                              </div>
                             </div>
                           </div>
+
+                          {/* Sezione Corsista per Formazione */}
+                          {isFormationSelected && (
+                            <Card className="border-primary/20 shadow-sm overflow-hidden bg-primary/5">
+                              <CardHeader className="py-3 px-4 bg-primary/10 border-b border-primary/10">
+                                <div className="flex items-center gap-2">
+                                  <GraduationCap className="h-4 w-4 text-primary" />
+                                  <CardTitle className="text-xs font-black uppercase text-primary">Anagrafica Corsista</CardTitle>
+                                </div>
+                              </CardHeader>
+                              <CardContent className="p-4 space-y-4">
+                                <div className="space-y-2">
+                                  <Label className="text-[10px] uppercase font-bold text-muted-foreground">Nome e Cognome Partecipante <span className="text-destructive">*</span></Label>
+                                  <div className="relative">
+                                    <UserSquare2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                    <Input 
+                                      placeholder="es. Mario Rossi" 
+                                      className="pl-9 bg-white" 
+                                      value={traineeName}
+                                      onChange={e => setTraineeName(e.target.value)}
+                                    />
+                                  </div>
+                                </div>
+                                <div className="space-y-2">
+                                  <Label className="text-[10px] uppercase font-bold text-muted-foreground">Codice Fiscale</Label>
+                                  <div className="relative">
+                                    <Fingerprint className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                    <Input 
+                                      placeholder="Codice Fiscale..." 
+                                      className="pl-9 bg-white font-mono uppercase" 
+                                      maxLength={16}
+                                      value={traineeFiscalCode}
+                                      onChange={e => setTraineeFiscalCode(e.target.value)}
+                                    />
+                                  </div>
+                                </div>
+                              </CardContent>
+                            </Card>
+                          )}
                         </div>
                       )}
 
@@ -565,7 +649,7 @@ export default function ScadenzarioPage() {
                   <Button 
                     className="px-12 font-black text-base shadow-lg" 
                     onClick={handleCreateDeadline} 
-                    disabled={!selectedClientId || !selectedServiceId || !deadlineDate}
+                    disabled={!selectedClientId || !selectedServiceId || !deadlineDate || (isFormationSelected && !traineeName)}
                   >
                     Genera Scadenza
                   </Button>
@@ -622,7 +706,17 @@ export default function ScadenzarioPage() {
                           <TableCell className={`font-black text-sm ${isExpired ? 'text-destructive' : 'text-primary'}`}>
                             {format(parseISO(item.deadline), 'dd/MM/yyyy')}
                           </TableCell>
-                          <TableCell className="font-bold text-sm">{item.name}</TableCell>
+                          <TableCell>
+                            <div className="flex flex-col">
+                              <span className="font-bold text-sm">{item.name}</span>
+                              {item.traineeName && (
+                                <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground font-semibold mt-0.5">
+                                  <User className="h-2.5 w-2.5 text-primary" />
+                                  Corsista: <span className="text-primary uppercase">{item.traineeName}</span>
+                                </div>
+                              )}
+                            </div>
+                          </TableCell>
                           <TableCell className="text-xs font-medium">{item.client}</TableCell>
                           <TableCell>
                             <div className="flex items-center gap-2 text-[11px]">
@@ -821,6 +915,27 @@ export default function ScadenzarioPage() {
                   </SelectContent>
                 </Select>
               </div>
+
+              {itemToEdit?.isFormation && (
+                <div className="pt-4 border-t space-y-4">
+                  <Label className="text-xs uppercase font-black text-primary">Anagrafica Corsista</Label>
+                  <div className="space-y-2">
+                    <Label className="text-[10px] uppercase font-bold text-muted-foreground">Nome e Cognome</Label>
+                    <Input 
+                      value={editFormData.traineeName} 
+                      onChange={e => setEditFormData({...editFormData, traineeName: e.target.value})}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-[10px] uppercase font-bold text-muted-foreground">Codice Fiscale</Label>
+                    <Input 
+                      className="font-mono uppercase"
+                      value={editFormData.traineeFiscalCode} 
+                      onChange={e => setEditFormData({...editFormData, traineeFiscalCode: e.target.value})}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
             <DialogFooter>
               <Button variant="ghost" onClick={() => setEditModalOpen(false)}>Annulla</Button>
