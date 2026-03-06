@@ -75,6 +75,7 @@ export interface SuspensionInfo {
 }
 
 export interface TraineeInfo {
+  id?: string;
   name: string;
   fiscalCode?: string;
   birthPlace?: string;
@@ -93,7 +94,7 @@ export interface ContractLineItem {
   assignedTo?: string; // ID dell'utente assegnato
   status?: 'pending' | 'in_progress' | 'completed' | 'suspended'; // Stato della lavorazione
   suspensionInfo?: SuspensionInfo;
-  traineeInfo?: TraineeInfo;
+  trainees?: TraineeInfo[]; // Lista corsisti associati
 }
 
 export interface Contract {
