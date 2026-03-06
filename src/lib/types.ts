@@ -74,6 +74,16 @@ export interface SuspensionInfo {
   authorId: string;
 }
 
+export interface TraineeInfo {
+  name: string;
+  fiscalCode?: string;
+  birthPlace?: string;
+  birthDate?: string;
+  hireDate?: string;
+  email?: string;
+  phone?: string;
+}
+
 export interface ContractLineItem {
   serviceId: string;
   name: string;
@@ -83,10 +93,7 @@ export interface ContractLineItem {
   assignedTo?: string; // ID dell'utente assegnato
   status?: 'pending' | 'in_progress' | 'completed' | 'suspended'; // Stato della lavorazione
   suspensionInfo?: SuspensionInfo;
-  traineeInfo?: {
-    name: string;
-    fiscalCode?: string;
-  };
+  traineeInfo?: TraineeInfo;
 }
 
 export interface Contract {

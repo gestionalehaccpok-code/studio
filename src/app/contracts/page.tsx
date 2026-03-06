@@ -36,7 +36,12 @@ import {
   FileText,
   AlertCircle,
   Info,
-  Paperclip
+  Paperclip,
+  GraduationCap,
+  MapPin,
+  Calendar,
+  Mail,
+  Phone
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { 
@@ -82,7 +87,7 @@ import { addMonths, format } from "date-fns";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
-import { Contract, Client, PaymentStatus, Installment, PaymentEntry, ContractLineItem, SuspensionInfo } from "@/lib/types";
+import { Contract, Client, PaymentStatus, Installment, PaymentEntry, ContractLineItem, SuspensionInfo, TraineeInfo } from "@/lib/types";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients as useClientsV2 } from "@/lib/contexts/ClientsContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
@@ -94,6 +99,13 @@ import Image from "next/image";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { downloadPdf } from "@/lib/pdf-export";
 import { cn } from "@/lib/utils";
+
+interface ServiceConfig {
+  qty: number;
+  price: number;
+  taxRate: number;
+  traineeInfo?: TraineeInfo;
+}
 
 export default function ContrattiPage() {
   const { jobs: allJobs, addJob, updateJob } = useJobs();
@@ -151,7 +163,7 @@ export default function ContrattiPage() {
   
   const [serviceSearch, setServiceSearch] = useState("");
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
-  const [serviceConfigs, setServiceConfigs] = useState<Record<string, { qty: number, price: number, taxRate: number }>>({});
+  const [serviceConfigs, setServiceConfigs] = useState<Record<string, ServiceConfig>>({});
 
   const [officeNotes, setOfficeNotes] = useState("");
   const [attachments, setAttachments] = useState<Array<{ name: string, size: string }>>([]);
@@ -375,7 +387,8 @@ export default function ContrattiPage() {
         qty: c.qty,
         price: c.price,
         taxRate: c.taxRate,
-        status: 'pending'
+        status: 'pending',
+        traineeInfo: c.traineeInfo
       };
     });
 
@@ -439,16 +452,38 @@ export default function ContrattiPage() {
       setSelectedServiceIds(prev => [...prev, id]);
       setServiceConfigs(prev => ({
         ...prev,
-        [id]: { qty: 1, price: service?.price || 0, taxRate: service?.taxRate || 22 }
+        [id]: { 
+          qty: 1, 
+          price: service?.price || 0, 
+          taxRate: service?.taxRate || 22,
+          traineeInfo: service?.type === 'formazione' ? { name: "", email: "", phone: "", birthPlace: "", birthDate: "", hireDate: "" } : undefined
+        }
       }));
     }
   };
 
-  const updateServiceConfig = (id: string, field: 'qty' | 'price' | 'taxRate', value: number) => {
+  const updateServiceConfig = (id: string, field: keyof ServiceConfig, value: any) => {
     setServiceConfigs(prev => ({
       ...prev,
       [id]: { ...prev[id], [field]: value }
     }));
+  };
+
+  const updateTraineeInfo = (serviceId: string, field: keyof TraineeInfo, value: string) => {
+    setServiceConfigs(prev => {
+      const config = prev[serviceId];
+      if (!config) return prev;
+      return {
+        ...prev,
+        [serviceId]: {
+          ...config,
+          traineeInfo: {
+            ...(config.traineeInfo || { name: "" }),
+            [field]: value
+          }
+        }
+      };
+    });
   };
 
   const toggleJobType = (type: string) => {
@@ -870,15 +905,95 @@ export default function ContrattiPage() {
                                   <span className="text-sm font-black">{formatEuro(service.price)}</span>
                                 </div>
                                 {isSelected && (
-                                  <div className="grid grid-cols-2 gap-4 mt-2 pl-7">
-                                    <div className="space-y-1">
-                                      <Label className="text-[10px] uppercase font-bold text-muted-foreground">Quantità</Label>
-                                      <Input type="number" min="1" value={config?.qty} onChange={(e) => updateServiceConfig(service.id, 'qty', parseInt(e.target.value) || 1)} />
+                                  <div className="space-y-4 pl-7">
+                                    <div className="grid grid-cols-2 gap-4">
+                                      <div className="space-y-1">
+                                        <Label className="text-[10px] uppercase font-bold text-muted-foreground">Quantità</Label>
+                                        <Input type="number" min="1" value={config?.qty} onChange={(e) => updateServiceConfig(service.id, 'qty', parseInt(e.target.value) || 1)} />
+                                      </div>
+                                      <div className="space-y-1">
+                                        <Label className="text-[10px] uppercase font-bold text-muted-foreground">Prezzo Unitario</Label>
+                                        <Input type="number" value={config?.price} onChange={(e) => updateServiceConfig(service.id, 'price', parseFloat(e.target.value) || 0)} />
+                                      </div>
                                     </div>
-                                    <div className="space-y-1">
-                                      <Label className="text-[10px] uppercase font-bold text-muted-foreground">Prezzo Unitario</Label>
-                                      <Input type="number" value={config?.price} onChange={(e) => updateServiceConfig(service.id, 'price', parseFloat(e.target.value) || 0)} />
-                                    </div>
+
+                                    {service.type === 'formazione' && (
+                                      <Card className="border-accent/20 bg-accent/5 p-4 rounded-xl space-y-4">
+                                        <div className="flex items-center gap-2 text-accent">
+                                          <GraduationCap className="h-4 w-4" />
+                                          <span className="text-xs font-black uppercase tracking-wider">Anagrafica Corsista</span>
+                                        </div>
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                          <div className="space-y-1.5">
+                                            <Label className="text-[10px] uppercase font-bold">Nome e Cognome</Label>
+                                            <Input 
+                                              placeholder="Nome..." 
+                                              className="h-8 text-xs bg-white" 
+                                              value={config.traineeInfo?.name || ""} 
+                                              onChange={(e) => updateTraineeInfo(service.id, 'name', e.target.value)} 
+                                            />
+                                          </div>
+                                          <div className="space-y-1.5">
+                                            <Label className="text-[10px] uppercase font-bold">Luogo di Nascita</Label>
+                                            <div className="relative">
+                                              <MapPin className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
+                                              <Input 
+                                                placeholder="Luogo..." 
+                                                className="pl-7 h-8 text-xs bg-white" 
+                                                value={config.traineeInfo?.birthPlace || ""} 
+                                                onChange={(e) => updateTraineeInfo(service.id, 'birthPlace', e.target.value)} 
+                                              />
+                                            </div>
+                                          </div>
+                                          <div className="space-y-1.5">
+                                            <Label className="text-[10px] uppercase font-bold">Data di Nascita</Label>
+                                            <div className="relative">
+                                              <Calendar className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
+                                              <Input 
+                                                type="date" 
+                                                className="pl-7 h-8 text-xs bg-white" 
+                                                value={config.traineeInfo?.birthDate || ""} 
+                                                onChange={(e) => updateTraineeInfo(service.id, 'birthDate', e.target.value)} 
+                                              />
+                                            </div>
+                                          </div>
+                                          <div className="space-y-1.5">
+                                            <Label className="text-[10px] uppercase font-bold">Data Assunzione</Label>
+                                            <Input 
+                                              type="date" 
+                                              className="h-8 text-xs bg-white" 
+                                              value={config.traineeInfo?.hireDate || ""} 
+                                              onChange={(e) => updateTraineeInfo(service.id, 'hireDate', e.target.value)} 
+                                            />
+                                          </div>
+                                          <div className="space-y-1.5">
+                                            <Label className="text-[10px] uppercase font-bold">Email</Label>
+                                            <div className="relative">
+                                              <Mail className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
+                                              <Input 
+                                                type="email" 
+                                                placeholder="email@esempio.it" 
+                                                className="pl-7 h-8 text-xs bg-white" 
+                                                value={config.traineeInfo?.email || ""} 
+                                                onChange={(e) => updateTraineeInfo(service.id, 'email', e.target.value)} 
+                                              />
+                                            </div>
+                                          </div>
+                                          <div className="space-y-1.5">
+                                            <Label className="text-[10px] uppercase font-bold">Recapito Telefonico</Label>
+                                            <div className="relative">
+                                              <Phone className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
+                                              <Input 
+                                                placeholder="Telefono..." 
+                                                className="pl-7 h-8 text-xs bg-white" 
+                                                value={config.traineeInfo?.phone || ""} 
+                                                onChange={(e) => updateTraineeInfo(service.id, 'phone', e.target.value)} 
+                                              />
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </Card>
+                                    )}
                                   </div>
                                 )}
                               </div>
@@ -1461,7 +1576,17 @@ export default function ContrattiPage() {
                             <TableBody>
                               {selectedJob?.items?.map((item, idx) => (
                                 <TableRow key={idx} className="border-b">
-                                  <TableCell className="text-xs font-bold py-4">{item.name}</TableCell>
+                                  <TableCell className="text-xs font-bold py-4">
+                                    <div className="flex flex-col gap-1">
+                                      <span>{item.name}</span>
+                                      {item.traineeInfo?.name && (
+                                        <div className="flex items-center gap-1 text-[9px] text-muted-foreground font-medium bg-accent/5 p-1 rounded border border-accent/10 w-fit">
+                                          <GraduationCap className="h-3 w-3" />
+                                          <span>Corsista: {item.traineeInfo.name}</span>
+                                        </div>
+                                      )}
+                                    </div>
+                                  </TableCell>
                                   <TableCell className="text-xs text-center">{item.qty}</TableCell>
                                   <TableCell className="text-xs text-right">{formatEuro(item.price)}</TableCell>
                                   <TableCell className="text-xs text-center">{item.taxRate}%</TableCell>
@@ -1741,22 +1866,30 @@ export default function ContrattiPage() {
                                 return (
                                   <TableRow key={idx} className={isSuspended ? "bg-red-50/30" : ""}>
                                     <TableCell className="text-sm font-bold">
-                                      <div className="flex items-center gap-2">
-                                        {item.name}
-                                        {isSuspended && item.suspensionInfo && (
-                                          <TooltipProvider>
-                                            <Tooltip>
-                                              <TooltipTrigger asChild>
-                                                <Info className="h-3.5 w-3.5 text-red-500 cursor-help" />
-                                              </TooltipTrigger>
-                                              <TooltipContent className="p-3 max-w-xs space-y-1">
-                                                <p className="text-[10px] font-black uppercase text-red-600">Motivazione Sospensione</p>
-                                                <p className="text-xs italic">"{item.suspensionInfo.reason}"</p>
-                                                <Separator className="my-1" />
-                                                <p className="text-[9px] text-muted-foreground">Sospeso il {item.suspensionInfo.date}</p>
-                                              </TooltipContent>
-                                            </Tooltip>
-                                          </TooltipProvider>
+                                      <div className="flex flex-col gap-1">
+                                        <div className="flex items-center gap-2">
+                                          {item.name}
+                                          {isSuspended && item.suspensionInfo && (
+                                            <TooltipProvider>
+                                              <Tooltip>
+                                                <TooltipTrigger asChild>
+                                                  <Info className="h-3.5 w-3.5 text-red-500 cursor-help" />
+                                                </TooltipTrigger>
+                                                <TooltipContent className="p-3 max-w-xs space-y-1">
+                                                  <p className="text-[10px] font-black uppercase text-red-600">Motivazione Sospensione</p>
+                                                  <p className="text-xs italic">"{item.suspensionInfo.reason}"</p>
+                                                  <Separator className="my-1" />
+                                                  <p className="text-[9px] text-muted-foreground">Sospeso il {item.suspensionInfo.date}</p>
+                                                </TooltipContent>
+                                              </Tooltip>
+                                            </TooltipProvider>
+                                          )}
+                                        </div>
+                                        {item.traineeInfo?.name && (
+                                          <Badge variant="outline" className="w-fit text-[9px] font-bold uppercase bg-accent/5 border-accent/20 text-accent-foreground px-1.5 py-0">
+                                            <GraduationCap className="h-2.5 w-2.5 mr-1" />
+                                            Corsista: {item.traineeInfo.name}
+                                          </Badge>
                                         )}
                                       </div>
                                     </TableCell>
@@ -1953,7 +2086,12 @@ export default function ContrattiPage() {
               <tbody>
                 {selectedJob?.items?.map((item, idx) => (
                   <tr key={idx} className="border-b">
-                    <td className="py-6 text-sm font-bold">{item.name}</td>
+                    <td className="py-6 text-sm font-bold">
+                      <div className="flex flex-col gap-1">
+                        <span>{item.name}</span>
+                        {item.traineeInfo?.name && <span className="text-[10px] text-slate-600 italic">Corsista: {item.traineeInfo.name}</span>}
+                      </div>
+                    </td>
                     <td className="py-6 text-sm text-center">{item.qty}</td>
                     <td className="py-6 text-sm text-right">{item.taxRate}%</td>
                     <td className="py-6 text-sm text-right font-black">{formatEuro(item.price * item.qty * (1 + item.taxRate / 100))}</td>
