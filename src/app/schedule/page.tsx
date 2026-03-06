@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -12,7 +13,7 @@ import { useServices } from "@/lib/contexts/ServicesContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useMemo, useState, useEffect } from "react";
 import { format, isAfter, isBefore, addDays, parseISO, addMonths } from "date-fns";
-import { CalendarDays, Wallet, Briefcase, FileWarning, Clock, User, Plus, Search, Check, Info, FileText, MousePointer2, ArrowLeft, Layers, Trash2, AlertTriangle, Building2, Tag, Edit2, UserSquare2, GraduationCap, Fingerprint, Mail, Phone, MapPin, UserPlus } from "lucide-react";
+import { CalendarDays, Wallet, Briefcase, FileWarning, Clock, User, Plus, Search, Check, Info, FileText, MousePointer2, ArrowLeft, Layers, Trash2, AlertTriangle, Building2, Tag, Edit2, UserSquare2, GraduationCap, Fingerprint, Mail, Phone, MapPin, UserPlus, Filter, X } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
@@ -60,6 +61,12 @@ export default function ScadenzarioPage() {
     assignedTo: "",
     trainee: { name: "", jobRole: "", trainingType: 'nuova', birthPlace: "", birthDate: "", hireDate: "", email: "", phone: "" } as TraineeInfo
   });
+
+  // Filters State
+  const [filterService, setFilterService] = useState("");
+  const [filterClient, setFilterClient] = useState("");
+  const [filterConsultant, setFilterConsultant] = useState("all");
+  const [filterStatus, setFilterStatus] = useState("all");
 
   useEffect(() => {
     setIsMounted(true);
@@ -351,6 +358,7 @@ export default function ScadenzarioPage() {
                   traineeIdx: tIdx,
                   groupId: job.groupId,
                   name: item.name,
+                  clientId: job.clientId,
                   client: client?.name || "Cliente Sconosciuto",
                   contractId: job.id,
                   status: item.status || 'pending',
@@ -365,6 +373,7 @@ export default function ScadenzarioPage() {
                 serviceId: item.serviceId,
                 groupId: job.groupId,
                 name: item.name,
+                clientId: job.clientId,
                 client: client?.name || "Cliente Sconosciuto",
                 contractId: job.id,
                 status: item.status || 'pending',
@@ -380,7 +389,29 @@ export default function ScadenzarioPage() {
     return items.sort((a, b) => a.deadline.localeCompare(b.deadline));
   }, [jobs, clients]);
 
+  const filteredWorkItems = useMemo(() => {
+    return pendingWorkItems.filter(item => {
+      const matchesService = item.name.toLowerCase().includes(filterService.toLowerCase()) || 
+                            (item.traineeName?.toLowerCase() || "").includes(filterService.toLowerCase());
+      const matchesClient = item.client.toLowerCase().includes(filterClient.toLowerCase());
+      
+      const clientData = clients.find(c => c.id === item.clientId);
+      const matchesConsultant = filterConsultant === "all" || (clientData?.assignedUserIds || []).includes(filterConsultant);
+      const matchesStatus = filterStatus === "all" || item.status === filterStatus;
+
+      return matchesService && matchesClient && matchesConsultant && matchesStatus;
+    });
+  }, [pendingWorkItems, filterService, filterClient, filterConsultant, filterStatus, clients]);
+
   const staffMembers = users.filter(u => u.role !== 'ufficio');
+  const consultants = users.filter(u => u.role === 'consulente' || u.role === 'capo area');
+
+  const resetFilters = () => {
+    setFilterService("");
+    setFilterClient("");
+    setFilterConsultant("all");
+    setFilterStatus("all");
+  };
 
   if (!isMounted) return null;
 
@@ -705,6 +736,76 @@ export default function ScadenzarioPage() {
           </div>
         </div>
 
+        {/* Search Filters Section */}
+        <Card className="shadow-sm border-none bg-white">
+          <CardHeader className="pb-4">
+            <CardTitle className="text-lg font-bold flex items-center gap-2">
+              <Filter className="h-4 w-4" /> Filtri Ricerca Scadenzario
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Descrizione / Corsista</Label>
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input 
+                    placeholder="Cerca attività..." 
+                    className="pl-9 h-9 text-xs" 
+                    value={filterService}
+                    onChange={(e) => setFilterService(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Ragione Sociale Cliente</Label>
+                <div className="relative">
+                  <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input 
+                    placeholder="Filtra cliente..." 
+                    className="pl-9 h-9 text-xs" 
+                    value={filterClient}
+                    onChange={(e) => setFilterClient(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Consulente Gestore</Label>
+                <Select value={filterConsultant} onValueChange={setFilterConsultant}>
+                  <SelectTrigger className="h-9 text-xs">
+                    <SelectValue placeholder="Tutti i consulenti" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tutti gli utenti</SelectItem>
+                    {consultants.map(u => (
+                      <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Stato Avanzamento</Label>
+                <Select value={filterStatus} onValueChange={setFilterStatus}>
+                  <SelectTrigger className="h-9 text-xs">
+                    <SelectValue placeholder="Tutti gli stati" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tutti gli stati</SelectItem>
+                    <SelectItem value="pending">Pendente</SelectItem>
+                    <SelectItem value="in_progress">In Corso</SelectItem>
+                    <SelectItem value="suspended">Sospeso</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="flex justify-end mt-4">
+              <Button variant="ghost" size="sm" onClick={resetFilters} className="text-xs gap-2 h-8">
+                <X className="h-3 w-3" /> Resetta Filtri
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
         <Tabs defaultValue="operativo" className="space-y-6">
           <TabsList className="bg-white border p-1 h-12 shadow-sm gap-2">
             <TabsTrigger value="operativo" className="gap-2 px-6 data-[state=active]:bg-primary data-[state=active]:text-white font-bold">
@@ -740,7 +841,7 @@ export default function ScadenzarioPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {pendingWorkItems.map((item, idx) => {
+                    {filteredWorkItems.map((item, idx) => {
                       const assignee = users.find(u => u.id === item.assignedTo);
                       const isExpired = isBefore(parseISO(item.deadline), new Date());
                       
@@ -769,7 +870,7 @@ export default function ScadenzarioPage() {
                           </TableCell>
                           <TableCell className="font-mono text-[10px] text-muted-foreground font-bold">{item.contractId}</TableCell>
                           <TableCell className="text-center">
-                            <Badge variant={item.status === 'in_progress' ? 'default' : 'outline'} className="uppercase text-[9px] font-black tracking-tighter">
+                            <Badge variant={item.status === 'in_progress' ? 'default' : item.status === 'suspended' ? 'destructive' : 'outline'} className="uppercase text-[9px] font-black tracking-tighter">
                               {item.status.replace('_', ' ')}
                             </Badge>
                           </TableCell>
@@ -799,12 +900,12 @@ export default function ScadenzarioPage() {
                         </TableRow>
                       );
                     })}
-                    {pendingWorkItems.length === 0 && (
+                    {filteredWorkItems.length === 0 && (
                       <TableRow>
                         <TableCell colSpan={7} className="h-48 text-center">
                           <div className="flex flex-col items-center gap-2 text-muted-foreground">
                             <Briefcase className="h-8 w-8 opacity-20" />
-                            <p className="italic text-sm">Nessuna lavorazione operativa pendente.</p>
+                            <p className="italic text-sm">Nessuna lavorazione operativa pendente trovata con i filtri attuali.</p>
                           </div>
                         </TableCell>
                       </TableRow>
