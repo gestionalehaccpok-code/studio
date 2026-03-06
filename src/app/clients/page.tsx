@@ -1,11 +1,10 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, FlaskConical, Droplets, Pizza, Calendar, Thermometer, Printer, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Tag, Users as UsersIcon, Globe, ShieldCheck, Hierarchy, Trash2, UserPlus } from "lucide-react";
+import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, FlaskConical, Droplets, Pizza, Calendar, Thermometer, Printer, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Tag, Users as UsersIcon, Globe, ShieldCheck, Network, Trash2, UserPlus } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useState, useMemo, useEffect } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -557,7 +556,7 @@ export default function ClientsPage() {
                     <User className="h-4 w-4" /> Dati Anagrafici
                   </TabsTrigger>
                   <TabsTrigger value="organigramma" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2 font-bold">
-                    <Hierarchy className="h-4 w-4" /> Organigramma
+                    <Network className="h-4 w-4" /> Organigramma
                   </TabsTrigger>
                   <TabsTrigger value="lavorazioni" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2 font-bold">
                     <Briefcase className="h-4 w-4" /> Lavorazioni e Verbali
@@ -570,7 +569,7 @@ export default function ClientsPage() {
 
               <div className="flex-1 overflow-hidden">
                 <TabsContent value="anagrafica" className="h-full m-0 p-6 overflow-y-auto">
-                  <ClientForm formData={formData} setFormData={setFormData} isEdit />
+                  <ClientForm formData={formData} setFormData={setFormData} />
                   <div className="mt-8 flex justify-end gap-2">
                     <Button variant="ghost" onClick={() => setIsManageModalOpen(false)}>Annulla</Button>
                     <Button className="px-8 font-bold" onClick={handleSaveClient}>Salva Modifiche</Button>
@@ -582,7 +581,7 @@ export default function ClientsPage() {
                     <div className="space-y-8">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <Hierarchy className="h-5 w-5 text-primary" />
+                          <Network className="h-5 w-5 text-primary" />
                           <h3 className="text-lg font-bold">Organigramma Aziendale</h3>
                         </div>
                         <Badge variant="outline" className="font-black">{formData.orgChart?.length || 0} Membri</Badge>
@@ -674,7 +673,7 @@ export default function ClientsPage() {
                         ))}
                         {(formData.orgChart || []).length === 0 && (
                           <div className="col-span-full py-12 flex flex-col items-center justify-center text-muted-foreground italic bg-slate-50 border border-dashed rounded-xl">
-                            <Hierarchy className="h-8 w-8 mb-2 opacity-20" />
+                            <Network className="h-8 w-8 mb-2 opacity-20" />
                             <p className="text-sm">Nessuna figura chiave registrata per l'organigramma.</p>
                           </div>
                         )}
