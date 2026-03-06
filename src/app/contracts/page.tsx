@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -51,7 +52,9 @@ import {
   ClipboardList,
   Camera,
   Scan,
-  Sparkles
+  Sparkles,
+  AlertTriangle,
+  ChevronDown
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { 
@@ -100,7 +103,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { addMonths, format } from "date-fns";
+import { addMonths, format, parseISO, isBefore } from "date-fns";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
@@ -171,6 +174,7 @@ export default function ContrattiPage() {
   });
 
   const [selectedJobTypes, setSelectedJobTypes] = useState<string[]>([]);
+  const [selectedDeadlinesToRenew, setSelectedDeadlinesToRenew] = useState<string[]>([]);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
 
@@ -211,8 +215,8 @@ export default function ContrattiPage() {
     allJobs.forEach(j => {
       j.items?.forEach(item => {
         item.trainees?.forEach(t => {
-          if (t.name && !seen.has(t.name + t.birthDate)) {
-            seen.add(t.name + t.birthDate);
+          if (t.name && !seen.has(t.name)) {
+            seen.add(t.name);
             list.push(t);
           }
         });
@@ -271,6 +275,21 @@ export default function ContrattiPage() {
   const selectedJob = useMemo(() => {
     return allJobs.find(j => j.id === selectedJobId) || null;
   }, [selectedJobId, allJobs]);
+
+  // Deadlines from schedule for the current selected client
+  const clientDeadlines = useMemo(() => {
+    if (!selectedClientId) return [];
+    return allJobs.filter(j => 
+      j.clientId === selectedClientId && 
+      j.status === 'active' && 
+      (j.id.startsWith('SCH-') || j.type.toLowerCase().includes('manutenzione') || j.type.toLowerCase().includes('scadenza'))
+    ).flatMap(job => (job.items || []).map(item => ({
+      ...item,
+      jobId: job.id,
+      deadlineDate: job.endDate,
+      clientName: allClients.find(c => c.id === job.clientId)?.name || "Cliente"
+    })));
+  }, [selectedClientId, allJobs, allClients]);
 
   const { previewSubtotal, previewTax } = useMemo(() => {
     if (!selectedJob || !selectedJob.items) return { previewSubtotal: 0, previewTax: 0 };
@@ -375,6 +394,7 @@ export default function ContrattiPage() {
     setSelectedClientId(null);
     setIsAddingNewClient(false);
     setSelectedJobTypes([]);
+    setSelectedDeadlinesToRenew([]);
     setSelectedServiceIds([]);
     setServiceConfigs({});
     setOfficeNotes("");
@@ -616,6 +636,45 @@ export default function ContrattiPage() {
       else if (type === 'rinnovo') newTypes = newTypes.filter(t => t !== 'nuovo');
       return newTypes;
     });
+  };
+
+  const toggleDeadlineSelection = (deadlineId: string, serviceId: string) => {
+    const compositeKey = `${deadlineId}|${serviceId}`;
+    setSelectedDeadlinesToRenew(prev => 
+      prev.includes(compositeKey) ? prev.filter(k => k !== compositeKey) : [...prev, compositeKey]
+    );
+  };
+
+  const handleProceedToStep3 = () => {
+    // If renewal is selected and there are selected deadlines, import them into Step 3
+    if (selectedJobTypes.includes('rinnovo') && selectedDeadlinesToRenew.length > 0) {
+      const newServiceIds = [...selectedServiceIds];
+      const newConfigs = { ...serviceConfigs };
+
+      selectedDeadlinesToRenew.forEach(key => {
+        const [deadlineId, serviceId] = key.split('|');
+        const deadlineItem = clientDeadlines.find(d => d.jobId === deadlineId && d.serviceId === serviceId);
+        
+        if (deadlineItem) {
+          if (!newServiceIds.includes(serviceId)) {
+            newServiceIds.push(serviceId);
+          }
+          
+          // Import existing trainees or quantity
+          newConfigs[serviceId] = {
+            qty: deadlineItem.qty || 1,
+            price: deadlineItem.price || catalogServices.find(s => s.id === serviceId)?.price || 0,
+            taxRate: deadlineItem.taxRate || 22,
+            trainees: deadlineItem.trainees || []
+          };
+        }
+      });
+
+      setSelectedServiceIds(newServiceIds);
+      setServiceConfigs(newConfigs);
+      toast({ title: "Scadenze Importate", description: `${selectedDeadlinesToRenew.length} servizi sono stati preparati per il rinnovo.` });
+    }
+    setStep(3);
   };
 
   const handleRegisterPayment = () => {
@@ -930,8 +989,9 @@ export default function ContrattiPage() {
                 <div className="space-y-4 py-4">
                   <div className="space-y-2">
                     <label className="text-sm font-medium">Descrivi il contesto del contratto</label>
+                    <label className="text-[10px] text-muted-foreground block">L'IA suggerirà clausole legali personalizzate.</label>
                     <Textarea 
-                      placeholder="Esempio: Accordo per fornitura servizi IT..."
+                      placeholder="Esempio: Accordo per fornitura servizi IT con clausole di riservatezza e penali per ritardo..."
                       value={aiContext}
                       onChange={(e) => setAiContext(e.target.value)}
                       className="min-h-[120px]"
@@ -992,28 +1052,107 @@ export default function ContrattiPage() {
                   )}
 
                   {step === 2 && (
-                    <div className="space-y-6">
-                      <Label className="text-base font-bold">Tipo di Rapporto</Label>
-                      <div className="grid grid-cols-2 gap-4">
-                        <div 
-                          className={`p-6 border-2 rounded-xl cursor-pointer transition-all flex flex-col items-center gap-3 ${selectedJobTypes.includes('nuovo') ? 'border-primary bg-primary/5 shadow-md' : 'bg-white hover:border-muted-foreground/30'}`}
-                          onClick={() => toggleJobType('nuovo')}
-                        >
-                          <div className={`p-3 rounded-full ${selectedJobTypes.includes('nuovo') ? 'bg-primary text-white' : 'bg-muted text-muted-foreground'}`}>
-                            <Plus className="h-6 w-6" />
+                    <div className="space-y-8">
+                      <div className="space-y-4">
+                        <Label className="text-base font-bold">Tipo di Rapporto</Label>
+                        <div className="grid grid-cols-2 gap-4">
+                          <div 
+                            className={`p-6 border-2 rounded-xl cursor-pointer transition-all flex flex-col items-center gap-3 ${selectedJobTypes.includes('nuovo') ? 'border-primary bg-primary/5 shadow-md' : 'bg-white hover:border-muted-foreground/30'}`}
+                            onClick={() => toggleJobType('nuovo')}
+                          >
+                            <div className={`p-3 rounded-full ${selectedJobTypes.includes('nuovo') ? 'bg-primary text-white' : 'bg-muted text-muted-foreground'}`}>
+                              <Plus className="h-6 w-6" />
+                            </div>
+                            <span className="font-bold">Nuovo Contratto</span>
                           </div>
-                          <span className="font-bold">Nuovo Contratto</span>
-                        </div>
-                        <div 
-                          className={`p-6 border-2 rounded-xl cursor-pointer transition-all flex flex-col items-center gap-3 ${selectedJobTypes.includes('rinnovo') ? 'border-primary bg-primary/5 shadow-md' : 'bg-white hover:border-muted-foreground/30'}`}
-                          onClick={() => toggleJobType('rinnovo')}
-                        >
-                          <div className={`p-3 rounded-full ${selectedJobTypes.includes('rinnovo') ? 'bg-primary text-white' : 'bg-muted text-muted-foreground'}`}>
-                            <Check className="h-6 w-6" />
+                          <div 
+                            className={`p-6 border-2 rounded-xl cursor-pointer transition-all flex flex-col items-center gap-3 ${selectedJobTypes.includes('rinnovo') ? 'border-primary bg-primary/5 shadow-md' : 'bg-white hover:border-muted-foreground/30'}`}
+                            onClick={() => toggleJobType('rinnovo')}
+                          >
+                            <div className={`p-3 rounded-full ${selectedJobTypes.includes('rinnovo') ? 'bg-primary text-white' : 'bg-muted text-muted-foreground'}`}>
+                              <History className="h-6 w-6" />
+                            </div>
+                            <span className="font-bold">Rinnovo</span>
                           </div>
-                          <span className="font-bold">Rinnovo</span>
                         </div>
                       </div>
+
+                      {selectedJobTypes.includes('rinnovo') && (
+                        <div className="space-y-4 animate-in fade-in slide-in-from-top-4">
+                          <div className="flex items-center justify-between">
+                            <Label className="text-base font-bold flex items-center gap-2">
+                              <AlertTriangle className="h-5 w-5 text-orange-500" /> Scadenze Clienti Attive
+                            </Label>
+                            <Badge variant="secondary" className="bg-orange-100 text-orange-700">
+                              {clientDeadlines.length} Trovate
+                            </Badge>
+                          </div>
+                          
+                          <Card className="border-orange-200 bg-orange-50/20 overflow-hidden">
+                            <ScrollArea className="h-[300px]">
+                              {clientDeadlines.length > 0 ? (
+                                <div className="divide-y divide-orange-100">
+                                  {clientDeadlines.map((deadline, idx) => {
+                                    const compositeKey = `${deadline.jobId}|${deadline.serviceId}`;
+                                    const isSelected = selectedDeadlinesToRenew.includes(compositeKey);
+                                    const isExpired = isBefore(parseISO(deadline.deadlineDate), new Date());
+                                    
+                                    return (
+                                      <div 
+                                        key={compositeKey} 
+                                        className={cn(
+                                          "p-4 flex items-center gap-4 hover:bg-white cursor-pointer transition-colors",
+                                          isSelected && "bg-white"
+                                        )}
+                                        onClick={() => toggleDeadlineSelection(deadline.jobId, deadline.serviceId)}
+                                      >
+                                        <Checkbox 
+                                          checked={isSelected}
+                                          onCheckedChange={() => toggleDeadlineSelection(deadline.jobId, deadline.serviceId)}
+                                        />
+                                        <div className="flex-1 space-y-1">
+                                          <div className="flex items-center justify-between">
+                                            <span className="font-bold text-sm text-slate-800">{deadline.name}</span>
+                                            <Badge variant={isExpired ? "destructive" : "outline"} className="text-[9px] uppercase font-black">
+                                              {isExpired ? "Scaduto" : "In Arrivo"}
+                                            </Badge>
+                                          </div>
+                                          <div className="flex items-center gap-4 text-[10px] text-muted-foreground uppercase font-black tracking-widest">
+                                            <span className="flex items-center gap-1">
+                                              <Calendar className="h-3 w-3" /> Scadenza: {format(parseISO(deadline.deadlineDate), 'dd/MM/yyyy')}
+                                            </span>
+                                            <span className="flex items-center gap-1">
+                                              <Fingerprint className="h-3 w-3" /> Protocollo: {deadline.jobId}
+                                            </span>
+                                          </div>
+                                          {deadline.trainees && deadline.trainees.length > 0 && (
+                                            <div className="flex flex-wrap gap-1 mt-2">
+                                              {deadline.trainees.map((t, i) => (
+                                                <Badge key={i} variant="secondary" className="text-[8px] bg-slate-100 text-slate-600 border-none px-1.5 h-4">
+                                                  {t.name}
+                                                </Badge>
+                                              ))}
+                                            </div>
+                                          )}
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              ) : (
+                                <div className="p-12 text-center text-muted-foreground italic text-sm">
+                                  Nessuna scadenza specifica trovata per questo cliente.
+                                </div>
+                              )}
+                            </ScrollArea>
+                          </Card>
+                          {clientDeadlines.length > 0 && (
+                            <p className="text-[10px] text-muted-foreground italic">
+                              * Seleziona le scadenze che desideri rinnovare in questo contratto. I servizi e i corsisti verranno importati automaticamente nello step successivo.
+                            </p>
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -1073,10 +1212,8 @@ export default function ContrattiPage() {
                       ) : (
                         <div className="space-y-4 animate-in fade-in slide-in-from-left-4">
                           <div className="flex items-center justify-between bg-white/50 p-2 rounded-xl">
-                            <Button 
-                              variant="ghost" 
-                              size="sm" 
-                              className="text-xs font-bold gap-2 text-primary hover:bg-primary/10"
+                            <button 
+                              className="text-xs font-bold flex items-center gap-2 text-primary hover:bg-primary/10 px-3 py-1.5 rounded-lg transition-colors"
                               onClick={() => {
                                 setBrowsingCategoryId(null);
                                 setServiceSearch("");
@@ -1084,7 +1221,7 @@ export default function ContrattiPage() {
                             >
                               <ArrowLeft className="h-4 w-4" /> 
                               {serviceSearch ? "Torna alle categorie" : "Tutte le categorie"}
-                            </Button>
+                            </button>
                             {browsingCategoryId && (
                               <Badge className="bg-primary/5 text-primary border-primary/20 uppercase font-black tracking-widest text-[9px]">
                                 {catalogCategories.find(c => c.id === browsingCategoryId)?.name}
@@ -1435,11 +1572,15 @@ export default function ContrattiPage() {
                       {step > 1 && <Button variant="outline" onClick={() => setStep(step - 1)}>Indietro</Button>}
                       <Button variant="ghost" onClick={() => setIsNewJobOpen(false)}>Annulla</Button>
                     </div>
-                    <Button className="px-10" onClick={step < maxSteps ? () => setStep(step + 1) : handleCreateJob} disabled={
-                      (step === 1 && !selectedClientId && !newClientData.name) ||
-                      (step === 3 && selectedServiceIds.length === 0) ||
-                      (step === 5 && !isSignatureValid)
-                    }>
+                    <Button 
+                      className="px-10" 
+                      onClick={step === 2 ? handleProceedToStep3 : (step < maxSteps ? () => setStep(step + 1) : handleCreateJob)} 
+                      disabled={
+                        (step === 1 && !selectedClientId && !newClientData.name) ||
+                        (step === 3 && selectedServiceIds.length === 0) ||
+                        (step === 5 && !isSignatureValid)
+                      }
+                    >
                       {step < maxSteps ? "Avanti" : "Finalizza Contratto"}
                     </Button>
                   </div>
