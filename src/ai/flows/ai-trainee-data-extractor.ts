@@ -17,7 +17,6 @@ export type ExtractTraineeDataInput = z.infer<typeof ExtractTraineeDataInputSche
 
 const TraineeDataSchema = z.object({
   name: z.string().describe('Full name (First and Last name)'),
-  fiscalCode: z.string().optional().describe('Italian Fiscal Code (Codice Fiscale)'),
   birthPlace: z.string().optional().describe('Place of birth'),
   birthDate: z.string().optional().describe('Date of birth in YYYY-MM-DD format'),
   email: z.string().optional().describe('Email address if present'),
@@ -42,7 +41,6 @@ Your task is to look at the provided image (which could be an ID card, a driver'
 
 Extracted data should include:
 - Full Name
-- Fiscal Code (if legible)
 - Birth Place
 - Birth Date (standardize to YYYY-MM-DD)
 - Email and Phone (if present)

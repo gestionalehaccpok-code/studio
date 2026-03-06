@@ -12,7 +12,7 @@ import { useServices } from "@/lib/contexts/ServicesContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useMemo, useState, useEffect } from "react";
 import { format, isAfter, isBefore, addDays, parseISO, addMonths } from "date-fns";
-import { CalendarDays, Wallet, Briefcase, FileWarning, Clock, User, Plus, Search, Check, Info, FileText, MousePointer2, ArrowLeft, Layers, Trash2, AlertTriangle, Building2, Tag, Edit2, UserSquare2, GraduationCap, Fingerprint, Mail, Phone, MapPin } from "lucide-react";
+import { CalendarDays, Wallet, Briefcase, FileWarning, Clock, User, Plus, Search, Check, Info, FileText, MousePointer2, ArrowLeft, Layers, Trash2, AlertTriangle, Building2, Tag, Edit2, UserSquare2, GraduationCap, Fingerprint, Mail, Phone, MapPin, UserPlus } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
@@ -58,7 +58,7 @@ export default function ScadenzarioPage() {
     deadline: "",
     status: "pending" as any,
     assignedTo: "",
-    trainee: { name: "", fiscalCode: "", birthPlace: "", birthDate: "", hireDate: "", email: "", phone: "" } as TraineeInfo
+    trainee: { name: "", jobRole: "", trainingType: 'nuova', birthPlace: "", birthDate: "", hireDate: "", email: "", phone: "" } as TraineeInfo
   });
 
   useEffect(() => {
@@ -190,7 +190,7 @@ export default function ScadenzarioPage() {
   };
 
   const addTraineeInput = () => {
-    setTrainees([...trainees, { name: "", fiscalCode: "", birthPlace: "", birthDate: "", hireDate: "", email: "", phone: "" }]);
+    setTrainees([...trainees, { name: "", jobRole: "", trainingType: 'nuova', birthPlace: "", birthDate: "", hireDate: "", email: "", phone: "" }]);
   };
 
   const updateTraineeInput = (index: number, field: keyof TraineeInfo, value: string) => {
@@ -216,7 +216,7 @@ export default function ScadenzarioPage() {
 
     const traineeData = item.traineeIdx !== undefined && itemDetails?.trainees 
       ? itemDetails.trainees[item.traineeIdx] 
-      : { name: "", fiscalCode: "", birthPlace: "", birthDate: "", hireDate: "", email: "", phone: "" };
+      : { name: "", jobRole: "", trainingType: 'nuova', birthPlace: "", birthDate: "", hireDate: "", email: "", phone: "" };
 
     setEditFormData({
       deadline: job.endDate,
@@ -629,12 +629,24 @@ export default function ScadenzarioPage() {
                                         />
                                       </div>
                                       <div className="space-y-1.5">
-                                        <Label className="text-[10px] uppercase font-bold">Codice Fiscale</Label>
+                                        <Label className="text-[10px] uppercase font-bold">Mansione</Label>
                                         <Input 
-                                          className="h-8 text-xs font-mono uppercase" 
-                                          value={t.fiscalCode} 
-                                          onChange={e => updateTraineeInput(idx, 'fiscalCode', e.target.value)} 
+                                          className="h-8 text-xs" 
+                                          value={t.jobRole} 
+                                          onChange={e => updateTraineeInput(idx, 'jobRole', e.target.value)} 
                                         />
+                                      </div>
+                                      <div className="space-y-1.5 md:col-span-2">
+                                        <Label className="text-[10px] uppercase font-bold">Tipologia Formazione</Label>
+                                        <Select value={t.trainingType} onValueChange={v => updateTraineeInput(idx, 'trainingType', v)}>
+                                          <SelectTrigger className="h-8 text-xs">
+                                            <SelectValue />
+                                          </SelectTrigger>
+                                          <SelectContent>
+                                            <SelectItem value="nuova">Nuova Formazione</SelectItem>
+                                            <SelectItem value="rinnovo">Rinnovo Formazione</SelectItem>
+                                          </SelectContent>
+                                        </Select>
                                       </div>
                                     </div>
                                   </Card>
@@ -959,12 +971,23 @@ export default function ScadenzarioPage() {
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label className="text-[10px] uppercase font-bold">Codice Fiscale</Label>
+                      <Label className="text-[10px] uppercase font-bold">Mansione</Label>
                       <Input 
-                        className="font-mono uppercase"
-                        value={editFormData.trainee.fiscalCode} 
-                        onChange={e => setEditFormData({...editFormData, trainee: {...editFormData.trainee, fiscalCode: e.target.value.toUpperCase()}})}
+                        value={editFormData.trainee.jobRole} 
+                        onChange={e => setEditFormData({...editFormData, trainee: {...editFormData.trainee, jobRole: e.target.value}})}
                       />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-[10px] uppercase font-bold">Tipologia Formazione</Label>
+                      <Select value={editFormData.trainee.trainingType} onValueChange={v => setEditFormData({...editFormData, trainee: {...editFormData.trainee, trainingType: v as any}})}>
+                        <SelectTrigger className="h-9">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="nuova">Nuova Formazione</SelectItem>
+                          <SelectItem value="rinnovo">Rinnovo Formazione</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                       <div className="space-y-1.5">

@@ -77,7 +77,8 @@ export interface SuspensionInfo {
 export interface TraineeInfo {
   id?: string;
   name: string;
-  fiscalCode?: string;
+  jobRole?: string;
+  trainingType?: 'nuova' | 'rinnovo';
   birthPlace?: string;
   birthDate?: string;
   hireDate?: string;

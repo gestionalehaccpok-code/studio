@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -212,8 +211,8 @@ export default function ContrattiPage() {
     allJobs.forEach(j => {
       j.items?.forEach(item => {
         item.trainees?.forEach(t => {
-          if (t.fiscalCode && !seen.has(t.fiscalCode)) {
-            seen.add(t.fiscalCode);
+          if (t.name && !seen.has(t.name + t.birthDate)) {
+            seen.add(t.name + t.birthDate);
             list.push(t);
           }
         });
@@ -537,7 +536,7 @@ export default function ContrattiPage() {
   };
 
   const addTraineeToCurrentList = () => {
-    const newTrainee: TraineeInfo = { name: "", email: "", phone: "", birthPlace: "", birthDate: "", hireDate: "" };
+    const newTrainee: TraineeInfo = { name: "", email: "", phone: "", birthPlace: "", birthDate: "", hireDate: "", jobRole: "", trainingType: 'nuova' };
     setCurrentTraineeList([...currentTraineeList, newTrainee]);
   };
 
@@ -580,12 +579,13 @@ export default function ContrattiPage() {
         if (result.trainees && result.trainees.length > 0) {
           const newTrainees = result.trainees.map(t => ({
             name: t.name,
-            fiscalCode: t.fiscalCode || "",
             birthPlace: t.birthPlace || "",
             birthDate: t.birthDate || "",
             email: t.email || "",
             phone: t.phone || "",
-            hireDate: ""
+            hireDate: "",
+            jobRole: "",
+            trainingType: 'nuova' as const
           }));
           setCurrentTraineeList([...currentTraineeList, ...newTrainees]);
           toast({ title: "Dati Estratti", description: `Acquisiti ${newTrainees.length} nuovi partecipanti tramite AI.` });
@@ -1181,9 +1181,9 @@ export default function ContrattiPage() {
                                                 <div key={idx} className="flex items-center justify-between px-3 py-2 bg-white rounded-lg border text-xs shadow-sm">
                                                   <div className="flex flex-col">
                                                     <span className="font-bold">{trainee.name}</span>
-                                                    <span className="text-[9px] text-muted-foreground uppercase font-mono">{trainee.fiscalCode || 'N/D'}</span>
+                                                    <span className="text-[9px] text-muted-foreground uppercase font-black italic">{trainee.jobRole || 'N/D'}</span>
                                                   </div>
-                                                  <Badge variant="secondary" className="h-5 text-[9px]">{trainee.email || 'No Email'}</Badge>
+                                                  <Badge variant="secondary" className="h-5 text-[9px] uppercase font-black">{trainee.trainingType || 'Nuova'}</Badge>
                                                 </div>
                                               ))}
                                               {config.trainees.length === 0 && (
@@ -1508,13 +1508,25 @@ export default function ContrattiPage() {
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label className="text-[10px] uppercase font-black text-muted-foreground">Codice Fiscale</Label>
+                        <Label className="text-[10px] uppercase font-black text-muted-foreground">Mansione</Label>
                         <Input 
-                          placeholder="MROSSI..." 
-                          className="h-9 bg-white font-mono uppercase" 
-                          value={trainee.fiscalCode} 
-                          onChange={e => updateTraineeInList(idx, 'fiscalCode', e.target.value.toUpperCase())} 
+                          placeholder="es. Magazziniere" 
+                          className="h-9 bg-white" 
+                          value={trainee.jobRole} 
+                          onChange={e => updateTraineeInList(idx, 'jobRole', e.target.value)} 
                         />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-[10px] uppercase font-black text-muted-foreground">Tipologia Formazione</Label>
+                        <Select value={trainee.trainingType} onValueChange={v => updateTraineeInList(idx, 'trainingType', v)}>
+                          <SelectTrigger className="h-9 bg-white font-bold">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="nuova">Nuova Formazione</SelectItem>
+                            <SelectItem value="rinnovo">Rinnovo Formazione</SelectItem>
+                          </SelectContent>
+                        </Select>
                       </div>
                       <div className="space-y-1.5">
                         <Label className="text-[10px] uppercase font-black text-muted-foreground">Luogo Nascita</Label>
@@ -1543,11 +1555,11 @@ export default function ContrattiPage() {
                           onChange={e => updateTraineeInList(idx, 'hireDate', e.target.value)} 
                         />
                       </div>
-                      <div className="space-y-1.5">
+                      <div className="space-y-1.5 lg:col-span-3">
                         <Label className="text-[10px] uppercase font-black text-muted-foreground">Contatti</Label>
                         <div className="flex gap-2">
-                          <Input placeholder="Email" className="h-9 bg-white text-[11px]" value={trainee.email} onChange={e => updateTraineeInList(idx, 'email', e.target.value)} />
-                          <Input placeholder="Tel" className="h-9 bg-white text-[11px]" value={trainee.phone} onChange={e => updateTraineeInList(idx, 'phone', e.target.value)} />
+                          <Input placeholder="Email" className="h-9 bg-white" value={trainee.email} onChange={e => updateTraineeInList(idx, 'email', e.target.value)} />
+                          <Input placeholder="Tel" className="h-9 bg-white" value={trainee.phone} onChange={e => updateTraineeInList(idx, 'phone', e.target.value)} />
                         </div>
                       </div>
                     </CardContent>
@@ -1597,7 +1609,7 @@ export default function ContrattiPage() {
                     >
                       <div className="flex flex-col">
                         <span className="font-bold">{trainee.name}</span>
-                        <span className="text-[10px] text-muted-foreground uppercase font-mono">{trainee.fiscalCode || trainee.email || 'N/D'}</span>
+                        <span className="text-[10px] text-muted-foreground uppercase font-black italic">{trainee.jobRole || 'N/D'}</span>
                       </div>
                     </button>
                   ))}
@@ -2067,9 +2079,9 @@ export default function ContrattiPage() {
                                   <TableHeader>
                                     <TableRow className="bg-slate-100/50">
                                       <TableHead className="text-[9px] font-black h-8">NOMINATIVO</TableHead>
-                                      <TableHead className="text-[9px] font-black h-8">C.F.</TableHead>
+                                      <TableHead className="text-[9px] font-black h-8">MANSIONE</TableHead>
+                                      <TableHead className="text-[9px] font-black h-8">TIPO</TableHead>
                                       <TableHead className="text-[9px] font-black h-8">NASCITA</TableHead>
-                                      <TableHead className="text-[9px] font-black h-8">ASSUNZIONE</TableHead>
                                       <TableHead className="text-[9px] font-black h-8 text-right">CONTATTI</TableHead>
                                     </TableRow>
                                   </TableHeader>
@@ -2080,16 +2092,16 @@ export default function ContrattiPage() {
                                           <div className="text-xs font-bold">{t.name}</div>
                                         </TableCell>
                                         <TableCell className="py-3">
-                                          <div className="text-[10px] font-mono uppercase">{t.fiscalCode || '-'}</div>
+                                          <div className="text-[10px] font-black uppercase italic">{t.jobRole || '-'}</div>
+                                        </TableCell>
+                                        <TableCell className="py-3">
+                                          <Badge variant="outline" className="text-[8px] h-4 font-black uppercase px-1">{t.trainingType || 'Nuova'}</Badge>
                                         </TableCell>
                                         <TableCell className="py-3">
                                           <div className="text-[9px]">
                                             {t.birthPlace && <span>{t.birthPlace}</span>}
                                             {t.birthDate && <span className="block text-muted-foreground">{t.birthDate}</span>}
                                           </div>
-                                        </TableCell>
-                                        <TableCell className="py-3">
-                                          <div className="text-[10px]">{t.hireDate || '-'}</div>
                                         </TableCell>
                                         <TableCell className="py-3 text-right">
                                           <div className="text-[9px] font-medium">{t.email}</div>
@@ -2580,7 +2592,7 @@ export default function ContrattiPage() {
                         {item.trainees && item.trainees.length > 0 && (
                           <div className="flex flex-col gap-0.5 mt-1">
                             {item.trainees.map((t, i) => (
-                              <span key={i} className="text-[10px] text-slate-600 italic">Corsista: {t.name}</span>
+                              <span key={i} className="text-[10px] text-slate-600 italic">Corsista: {t.name} ({t.jobRole})</span>
                             ))}
                           </div>
                         )}
