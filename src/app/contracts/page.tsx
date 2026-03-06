@@ -49,7 +49,10 @@ import {
   ArrowLeft,
   LayoutGrid,
   ShieldCheck,
-  ClipboardList
+  ClipboardList,
+  Camera,
+  Scan,
+  Sparkles
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { 
@@ -93,6 +96,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { suggestContractClauses } from "@/ai/flows/ai-contract-clause-suggester";
+import { extractTraineeData } from "@/ai/flows/ai-trainee-data-extractor";
 import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -193,6 +197,13 @@ export default function ContrattiPage() {
   const [paymentProofName, setPaymentProofName] = useState<string | null>(null);
   const [isInstallmentPlan, setIsInstallmentPlan] = useState(false);
   const [installments, setInstallments] = useState<Installment[]>([]);
+
+  // Trainee Addition States
+  const [isTraineeModalOpen, setIsTraineeModalOpen] = useState(false);
+  const [activeTraineeServiceId, setActiveTraineeServiceId] = useState<string | null>(null);
+  const [currentTraineeList, setCurrentTraineeList] = useState<TraineeInfo[]>([]);
+  const [isExtracting, setIsExtracting] = useState(false);
+  const scanInputRef = useRef<HTMLInputElement>(null);
 
   // Trainee Database (deduced from existing jobs)
   const knownTrainees = useMemo(() => {
@@ -519,71 +530,82 @@ export default function ContrattiPage() {
     }));
   };
 
-  const addTraineeToService = (serviceId: string) => {
+  const handleOpenTraineeModal = (serviceId: string) => {
+    setActiveTraineeServiceId(serviceId);
+    setCurrentTraineeList([...(serviceConfigs[serviceId]?.trainees || [])]);
+    setIsTraineeModalOpen(true);
+  };
+
+  const addTraineeToCurrentList = () => {
     const newTrainee: TraineeInfo = { name: "", email: "", phone: "", birthPlace: "", birthDate: "", hireDate: "" };
-    setServiceConfigs(prev => {
-      const config = prev[serviceId];
-      if (!config) return prev;
-      const updatedTrainees = [...config.trainees, newTrainee];
-      return {
-        ...prev,
-        [serviceId]: {
-          ...config,
-          trainees: updatedTrainees,
-          qty: updatedTrainees.length // Quantità basata sul numero di corsisti
-        }
-      };
-    });
+    setCurrentTraineeList([...currentTraineeList, newTrainee]);
   };
 
-  const updateTraineeInfo = (serviceId: string, index: number, field: keyof TraineeInfo, value: string) => {
-    setServiceConfigs(prev => {
-      const config = prev[serviceId];
-      if (!config) return prev;
-      const updatedTrainees = [...config.trainees];
-      updatedTrainees[index] = { ...updatedTrainees[index], [field]: value };
-      return {
-        ...prev,
-        [serviceId]: {
-          ...config,
-          trainees: updatedTrainees
-        }
-      };
-    });
+  const updateTraineeInList = (index: number, field: keyof TraineeInfo, value: string) => {
+    const newList = [...currentTraineeList];
+    newList[index] = { ...newList[index], [field]: value };
+    setCurrentTraineeList(newList);
   };
 
-  const removeTraineeFromService = (serviceId: string, index: number) => {
-    setServiceConfigs(prev => {
-      const config = prev[serviceId];
-      if (!config) return prev;
-      const updatedTrainees = config.trainees.filter((_, i) => i !== index);
-      return {
-        ...prev,
-        [serviceId]: {
-          ...config,
-          trainees: updatedTrainees,
-          qty: Math.max(1, updatedTrainees.length)
+  const removeTraineeFromList = (index: number) => {
+    setCurrentTraineeList(currentTraineeList.filter((_, i) => i !== index));
+  };
+
+  const saveTraineeList = () => {
+    if (!activeTraineeServiceId) return;
+    
+    setServiceConfigs(prev => ({
+      ...prev,
+      [activeTraineeServiceId]: {
+        ...prev[activeTraineeServiceId],
+        trainees: currentTraineeList,
+        qty: Math.max(1, currentTraineeList.length)
+      }
+    }));
+    
+    setIsTraineeModalOpen(false);
+    toast({ title: "Partecipanti salvati", description: `Aggiornato elenco corsisti per il servizio.` });
+  };
+
+  const handleScanDocument = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsExtracting(true);
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const base64 = reader.result as string;
+      try {
+        const result = await extractTraineeData({ imageDataUri: base64 });
+        if (result.trainees && result.trainees.length > 0) {
+          const newTrainees = result.trainees.map(t => ({
+            name: t.name,
+            fiscalCode: t.fiscalCode || "",
+            birthPlace: t.birthPlace || "",
+            birthDate: t.birthDate || "",
+            email: t.email || "",
+            phone: t.phone || "",
+            hireDate: ""
+          }));
+          setCurrentTraineeList([...currentTraineeList, ...newTrainees]);
+          toast({ title: "Dati Estratti", description: `Acquisiti ${newTrainees.length} nuovi partecipanti tramite AI.` });
+        } else {
+          toast({ title: "Nessun dato", description: "L'AI non ha rilevato informazioni leggibili nell'immagine.", variant: "destructive" });
         }
-      };
-    });
+      } catch (err) {
+        toast({ title: "Errore Scansione", description: "Impossibile elaborare l'immagine con l'AI.", variant: "destructive" });
+      } finally {
+        setIsExtracting(false);
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   const importTrainee = (serviceId: string, trainee: TraineeInfo) => {
-    setServiceConfigs(prev => {
-      const config = prev[serviceId];
-      if (!config) return prev;
-      const updatedTrainees = [...config.trainees, { ...trainee }];
-      return {
-        ...prev,
-        [serviceId]: {
-          ...config,
-          trainees: updatedTrainees,
-          qty: updatedTrainees.length
-        }
-      };
-    });
+    const newTrainee = { ...trainee };
+    setCurrentTraineeList([...currentTraineeList, newTrainee]);
     setIsImportTraineeOpen(false);
-    toast({ title: "Corsista Importato", description: `${trainee.name} aggiunto al servizio.` });
+    toast({ title: "Corsista Importato", description: `${trainee.name} aggiunto all'elenco.` });
   };
 
   const toggleJobType = (type: string) => {
@@ -1129,80 +1151,29 @@ export default function ContrattiPage() {
                                               <div className="flex items-center gap-2 text-primary font-black text-[11px] uppercase tracking-widest">
                                                 <Users className="h-4 w-4" /> Elenco Corsisti
                                               </div>
-                                              <div className="flex gap-2">
-                                                <Button 
-                                                  variant="outline" 
-                                                  size="sm" 
-                                                  className="h-7 text-[9px] font-black uppercase tracking-tighter" 
-                                                  onClick={() => { setActiveImportServiceId(service.id); setIsImportTraineeOpen(true); }}
-                                                >
-                                                  <PlusCircle className="h-3 w-3 mr-1" /> Importa
-                                                </Button>
-                                                <Button 
-                                                  variant="default" 
-                                                  size="sm" 
-                                                  className="h-7 text-[9px] font-black uppercase tracking-tighter shadow-sm" 
-                                                  onClick={() => addTraineeToService(service.id)}
-                                                >
-                                                  <UserPlus className="h-3 w-3 mr-1" /> Aggiungi
-                                                </Button>
-                                              </div>
+                                              <Button 
+                                                variant="default" 
+                                                size="sm" 
+                                                className="h-8 text-[10px] font-black uppercase tracking-widest shadow-md gap-2" 
+                                                onClick={() => handleOpenTraineeModal(service.id)}
+                                              >
+                                                <UserPlus className="h-4 w-4" /> Gestisci Partecipanti
+                                              </Button>
                                             </div>
 
-                                            <div className="space-y-3">
+                                            <div className="space-y-2">
                                               {config.trainees.map((trainee, idx) => (
-                                                <Card key={idx} className="p-4 border-primary/10 bg-white relative group/trainee shadow-sm hover:shadow-md transition-shadow">
-                                                  <Button 
-                                                    variant="ghost" 
-                                                    size="icon" 
-                                                    className="absolute top-2 right-2 h-6 w-6 text-destructive opacity-0 group-hover/trainee:opacity-100 transition-opacity"
-                                                    onClick={() => removeTraineeFromService(service.id, idx)}
-                                                  >
-                                                    <Trash2 className="h-3.5 w-3.5" />
-                                                  </Button>
-                                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                                    <div className="space-y-1.5">
-                                                      <Label className="text-[9px] uppercase font-black text-muted-foreground">Nominativo</Label>
-                                                      <Input 
-                                                        placeholder="Mario Rossi" 
-                                                        className="h-8 text-xs font-bold" 
-                                                        value={trainee.name} 
-                                                        onChange={(e) => updateTraineeInfo(service.id, idx, 'name', e.target.value)} 
-                                                      />
-                                                    </div>
-                                                    <div className="space-y-1.5">
-                                                      <Label className="text-[9px] uppercase font-black text-muted-foreground">Codice Fiscale</Label>
-                                                      <Input 
-                                                        placeholder="MROSSI..." 
-                                                        className="h-8 text-xs font-mono uppercase" 
-                                                        value={trainee.fiscalCode} 
-                                                        onChange={(e) => updateTraineeInfo(service.id, idx, 'fiscalCode', e.target.value.toUpperCase())} 
-                                                      />
-                                                    </div>
-                                                    <div className="space-y-1.5">
-                                                      <Label className="text-[9px] uppercase font-black text-muted-foreground">Nascita (Città)</Label>
-                                                      <Input 
-                                                        placeholder="Città..." 
-                                                        className="h-8 text-xs" 
-                                                        value={trainee.birthPlace} 
-                                                        onChange={(e) => updateTraineeInfo(service.id, idx, 'birthPlace', e.target.value)} 
-                                                      />
-                                                    </div>
-                                                    <div className="space-y-1.5">
-                                                      <Label className="text-[9px] uppercase font-black text-muted-foreground">Nascita (Data)</Label>
-                                                      <Input 
-                                                        type="date" 
-                                                        className="h-8 text-xs" 
-                                                        value={trainee.birthDate} 
-                                                        onChange={(e) => updateTraineeInfo(service.id, idx, 'birthDate', e.target.value)} 
-                                                      />
-                                                    </div>
+                                                <div key={idx} className="flex items-center justify-between px-3 py-2 bg-white rounded-lg border text-xs shadow-sm">
+                                                  <div className="flex flex-col">
+                                                    <span className="font-bold">{trainee.name}</span>
+                                                    <span className="text-[9px] text-muted-foreground uppercase font-mono">{trainee.fiscalCode || 'N/D'}</span>
                                                   </div>
-                                                </Card>
+                                                  <Badge variant="secondary" className="h-5 text-[9px]">{trainee.email || 'No Email'}</Badge>
+                                                </div>
                                               ))}
                                               {config.trainees.length === 0 && (
-                                                <div className="py-8 text-center text-muted-foreground italic text-xs border-2 border-dashed rounded-2xl bg-white/50 border-primary/10">
-                                                  Nessun corsista inserito. Clicca su "Aggiungi" per iniziare.
+                                                <div className="py-6 text-center text-muted-foreground italic text-[10px] border-2 border-dashed rounded-xl bg-white/50 border-primary/10">
+                                                  Nessun corsista inserito.
                                                 </div>
                                               )}
                                             </div>
@@ -1463,6 +1434,136 @@ export default function ContrattiPage() {
           </div>
         </div>
 
+        {/* Modal Gestione Corsisti Formazione */}
+        <Dialog open={isTraineeModalOpen} onOpenChange={setIsTraineeModalOpen}>
+          <DialogContent className="sm:max-w-[800px] h-[85vh] flex flex-col p-0">
+            <DialogHeader className="p-6 border-b bg-slate-50">
+              <div className="flex items-center justify-between">
+                <div>
+                  <DialogTitle className="text-xl font-black flex items-center gap-2">
+                    <GraduationCap className="h-6 w-6 text-primary" /> Elenco Partecipanti Formazione
+                  </DialogTitle>
+                  <DialogDescription>Inserisci manualmente o scansiona un documento/elenco.</DialogDescription>
+                </div>
+                <div className="flex gap-2">
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    className="h-9 gap-2 border-primary/20 text-primary bg-primary/5 hover:bg-primary/10"
+                    onClick={() => setIsImportTraineeOpen(true)}
+                  >
+                    <PlusCircle className="h-4 w-4" /> Importa da Database
+                  </Button>
+                  <Button 
+                    variant="default" 
+                    size="sm" 
+                    className="h-9 gap-2 bg-accent hover:bg-accent/90 text-white font-bold"
+                    onClick={() => scanInputRef.current?.click()}
+                    disabled={isExtracting}
+                  >
+                    {isExtracting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Scan className="h-4 w-4" />}
+                    Scansione AI (Foto/PDF)
+                  </Button>
+                  <input type="file" ref={scanInputRef} className="hidden" accept="image/*,application/pdf" onChange={handleScanDocument} />
+                </div>
+              </div>
+            </DialogHeader>
+
+            <div className="flex-1 overflow-y-auto p-6 bg-slate-50/30">
+              <div className="grid grid-cols-1 gap-4">
+                {currentTraineeList.map((trainee, idx) => (
+                  <Card key={idx} className="relative group overflow-hidden border-primary/5 hover:border-primary/20 transition-all shadow-sm">
+                    <div className="absolute top-0 left-0 w-1 h-full bg-primary/20 group-hover:bg-primary transition-colors" />
+                    <Button 
+                      variant="ghost" 
+                      size="icon" 
+                      className="absolute top-2 right-2 h-7 w-7 text-destructive hover:bg-destructive/10"
+                      onClick={() => removeTraineeFromList(idx)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                    <CardContent className="pt-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-4">
+                      <div className="space-y-1.5">
+                        <Label className="text-[10px] uppercase font-black text-muted-foreground">Nome e Cognome</Label>
+                        <Input 
+                          placeholder="Mario Rossi" 
+                          className="h-9 bg-white font-bold" 
+                          value={trainee.name} 
+                          onChange={e => updateTraineeInList(idx, 'name', e.target.value)} 
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-[10px] uppercase font-black text-muted-foreground">Codice Fiscale</Label>
+                        <Input 
+                          placeholder="MROSSI..." 
+                          className="h-9 bg-white font-mono uppercase" 
+                          value={trainee.fiscalCode} 
+                          onChange={e => updateTraineeInList(idx, 'fiscalCode', e.target.value.toUpperCase())} 
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-[10px] uppercase font-black text-muted-foreground">Luogo Nascita</Label>
+                        <Input 
+                          placeholder="Città..." 
+                          className="h-9 bg-white" 
+                          value={trainee.birthPlace} 
+                          onChange={e => updateTraineeInList(idx, 'birthPlace', e.target.value)} 
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-[10px] uppercase font-black text-muted-foreground">Data Nascita</Label>
+                        <Input 
+                          type="date" 
+                          className="h-9 bg-white" 
+                          value={trainee.birthDate} 
+                          onChange={e => updateTraineeInList(idx, 'birthDate', e.target.value)} 
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-[10px] uppercase font-black text-muted-foreground">Data Assunzione</Label>
+                        <Input 
+                          type="date" 
+                          className="h-9 bg-white" 
+                          value={trainee.hireDate} 
+                          onChange={e => updateTraineeInList(idx, 'hireDate', e.target.value)} 
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-[10px] uppercase font-black text-muted-foreground">Contatti</Label>
+                        <div className="flex gap-2">
+                          <Input placeholder="Email" className="h-9 bg-white text-[11px]" value={trainee.email} onChange={e => updateTraineeInList(idx, 'email', e.target.value)} />
+                          <Input placeholder="Tel" className="h-9 bg-white text-[11px]" value={trainee.phone} onChange={e => updateTraineeInList(idx, 'phone', e.target.value)} />
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+                
+                <Button 
+                  variant="outline" 
+                  className="h-20 border-2 border-dashed border-primary/20 bg-white hover:bg-primary/5 hover:border-primary transition-all flex flex-col gap-1 rounded-xl"
+                  onClick={addTraineeToCurrentList}
+                >
+                  <PlusCircle className="h-6 w-6 text-primary" />
+                  <span className="text-xs font-black uppercase text-primary">Aggiungi Corsista Manualmente</span>
+                </Button>
+              </div>
+            </div>
+
+            <DialogFooter className="p-6 border-t bg-white">
+              <div className="flex items-center justify-between w-full">
+                <Badge variant="outline" className="h-8 px-4 font-black bg-slate-50 border-primary/10">
+                  {currentTraineeList.length} Partecipanti Totali
+                </Badge>
+                <div className="flex gap-2">
+                  <Button variant="ghost" onClick={() => setIsTraineeModalOpen(false)}>Annulla</Button>
+                  <Button className="px-10 font-black shadow-lg" onClick={saveTraineeList}>Conferma ed Esci</Button>
+                </div>
+              </div>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
         {/* Modal Importa Corsista */}
         <Dialog open={isImportTraineeOpen} onOpenChange={setIsImportTraineeOpen}>
           <DialogContent className="sm:max-w-[500px]">
@@ -1477,7 +1578,7 @@ export default function ContrattiPage() {
                     <button 
                       key={idx} 
                       className="w-full text-left p-3 hover:bg-muted rounded-lg transition-colors border border-transparent hover:border-border"
-                      onClick={() => activeImportServiceId && importTrainee(activeImportServiceId, trainee)}
+                      onClick={() => activeTraineeServiceId && importTrainee(activeTraineeServiceId, trainee)}
                     >
                       <div className="flex flex-col">
                         <span className="font-bold">{trainee.name}</span>
