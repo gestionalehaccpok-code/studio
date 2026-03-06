@@ -78,8 +78,10 @@ export default function SettingsPage() {
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+  
+  // User Management Modals state
   const [isAddUserOpen, setIsUserAddOpen] = useState(false);
-  const [isEditUserOpen, setIsUserEditOpen] = useState(false);
+  const [isUserEditOpen, setIsUserEditOpen] = useState(false);
   
   const [editingService, setEditingService] = useState<Service | null>(null);
   const [editingUserData, setEditingUserData] = useState<User | null>(null);
@@ -256,6 +258,7 @@ export default function SettingsPage() {
     toast({ title: "Analisi Rimossa", description: "L'analisi è stata rimossa dalle opzioni." });
   };
 
+  // User Management
   const handleAddUser = () => {
     if (!newUserData.name || !newUserData.email || !newUserData.password) {
       toast({ title: "Errore", description: "Compila tutti i campi obbligatori.", variant: "destructive" });
@@ -510,7 +513,7 @@ export default function SettingsPage() {
                       )}
                     </div>
                   </CardContent>
-                </Card>
+                </Card> section.type
               ))}
             </div>
           </TabsContent>
