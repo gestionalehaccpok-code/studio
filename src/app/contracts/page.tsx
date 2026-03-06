@@ -128,7 +128,7 @@ interface ServiceConfig {
 }
 
 export default function ContrattiPage() {
-  const { jobs: allJobs, addJob, updateJob } = useJobs();
+  const { jobs: allJobs, addJob, updateJob, deleteJob } = useJobs();
   const { clients: allClients, addClient } = useClientsV2();
   const { services: catalogServices, categories: catalogCategories } = useServices();
   const { users } = useUsers();
@@ -243,6 +243,11 @@ export default function ContrattiPage() {
   const [isSuspensionModalOpen, setIsSuspensionModalOpen] = useState(false);
   const [pendingSuspensionItemId, setPendingSuspensionItemId] = useState<string | null>(null);
   const [suspensionReason, setSuspensionReason] = useState("");
+
+  // Cancellation state for Step 2
+  const [isCancelDeadlineOpen, setIsCancelDeadlineOpen] = useState(false);
+  const [deadlineToCancel, setDeadlineToCancel] = useState<{jobId: string, name: string} | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
 
   const [signatureMethod, setSignatureMethod] = useState("grafica");
   const [hasSignature, setHasSignature] = useState(false);
@@ -643,6 +648,27 @@ export default function ContrattiPage() {
     setSelectedDeadlinesToRenew(prev => 
       prev.includes(compositeKey) ? prev.filter(k => k !== compositeKey) : [...prev, compositeKey]
     );
+  };
+
+  const handleOpenCancelDeadline = (deadline: any) => {
+    setDeadlineToCancel({ jobId: deadline.jobId, name: deadline.name });
+    setCancelReason("");
+    setIsCancelDeadlineOpen(true);
+  };
+
+  const handleConfirmCancelDeadline = () => {
+    if (!deadlineToCancel || !cancelReason) return;
+    
+    // In a real app we might store the reason, here we just delete as requested
+    deleteJob(deadlineToCancel.jobId);
+    toast({ 
+      title: "Scadenza Annullata", 
+      description: `L'attività "${deadlineToCancel.name}" è stata rimossa con successo.` 
+    });
+    
+    setIsCancelDeadlineOpen(false);
+    setDeadlineToCancel(null);
+    setCancelReason("");
   };
 
   const handleProceedToStep3 = () => {
@@ -1113,9 +1139,22 @@ export default function ContrattiPage() {
                                         <div className="flex-1 space-y-1">
                                           <div className="flex items-center justify-between">
                                             <span className="font-bold text-sm text-slate-800">{deadline.name}</span>
-                                            <Badge variant={isExpired ? "destructive" : "outline"} className="text-[9px] uppercase font-black">
-                                              {isExpired ? "Scaduto" : "In Arrivo"}
-                                            </Badge>
+                                            <div className="flex items-center gap-2">
+                                              <Badge variant={isExpired ? "destructive" : "outline"} className="text-[9px] uppercase font-black">
+                                                {isExpired ? "Scaduto" : "In Arrivo"}
+                                              </Badge>
+                                              <Button 
+                                                variant="ghost" 
+                                                size="icon" 
+                                                className="h-7 w-7 text-destructive hover:bg-destructive/10"
+                                                onClick={(e) => {
+                                                  e.stopPropagation();
+                                                  handleOpenCancelDeadline(deadline);
+                                                }}
+                                              >
+                                                <Trash2 className="h-3.5 w-3.5" />
+                                              </Button>
+                                            </div>
                                           </div>
                                           <div className="flex items-center gap-4 text-[10px] text-muted-foreground uppercase font-black tracking-widest">
                                             <span className="flex items-center gap-1">
@@ -1589,6 +1628,35 @@ export default function ContrattiPage() {
             </Dialog>
           </div>
         </div>
+
+        {/* Modal Cancellazione Scadenza Step 2 */}
+        <Dialog open={isCancelDeadlineOpen} onOpenChange={setIsCancelDeadlineOpen}>
+          <DialogContent className="sm:max-w-[450px]">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-destructive">
+                <AlertTriangle className="h-5 w-5" /> Eliminazione Scadenza
+              </DialogTitle>
+              <DialogDescription>
+                Stai per eliminare definitivamente l'attività: <span className="font-bold text-slate-900">{deadlineToCancel?.name}</span>. Questa operazione non è reversibile.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label className="text-xs uppercase font-black">Motivazione della Cancellazione</Label>
+                <Textarea 
+                  placeholder="Inserisci il motivo per cui l'attività non è più necessaria..."
+                  className="min-h-[100px]"
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setIsCancelDeadlineOpen(false)}>Annulla</Button>
+              <Button variant="destructive" onClick={handleConfirmCancelDeadline} disabled={!cancelReason}>Conferma Eliminazione</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         {/* Modal Gestione Corsisti Formazione */}
         <Dialog open={isTraineeModalOpen} onOpenChange={setIsTraineeModalOpen}>
