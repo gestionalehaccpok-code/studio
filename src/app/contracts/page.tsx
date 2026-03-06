@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -54,7 +53,8 @@ import {
   Scan,
   Sparkles,
   AlertTriangle,
-  ChevronDown
+  ChevronDown,
+  Fingerprint
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { 
@@ -1672,7 +1672,7 @@ export default function ContrattiPage() {
                       <div className="space-y-1.5">
                         <Label className="text-[10px] uppercase font-black text-muted-foreground">Luogo Nascita</Label>
                         <Input 
-                          placeholder="Città..." 
+                          placeholder="Citta..." 
                           className="h-9 bg-white" 
                           value={trainee.birthPlace} 
                           onChange={e => updateTraineeInList(idx, 'birthPlace', e.target.value)} 
