@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -43,7 +44,12 @@ import {
   Mail,
   Phone,
   UserPlus,
-  Users
+  Users,
+  ChevronRight,
+  ArrowLeft,
+  LayoutGrid,
+  ShieldCheck,
+  ClipboardList
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { 
@@ -78,6 +84,12 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { suggestContractClauses } from "@/ai/flows/ai-contract-clause-suggester";
@@ -112,7 +124,7 @@ interface ServiceConfig {
 export default function ContrattiPage() {
   const { jobs: allJobs, addJob, updateJob } = useJobs();
   const { clients: allClients, addClient } = useClientsV2();
-  const { services: catalogServices } = useServices();
+  const { services: catalogServices, categories: catalogCategories } = useServices();
   const { users } = useUsers();
   const [isSuggesting, setIsSuggesting] = useState(false);
   const [aiContext, setAiContext] = useState("");
@@ -163,7 +175,9 @@ export default function ContrattiPage() {
   const [isArchiveConfirmOpen, setIsArchiveConfirmOpen] = useState(false);
   const [jobToArchive, setJobToArchive] = useState<string | null>(null);
   
+  // Step 3 Service Browser States
   const [serviceSearch, setServiceSearch] = useState("");
+  const [browsingCategoryId, setBrowsingCategoryId] = useState<string | null>(null);
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const [serviceConfigs, setServiceConfigs] = useState<Record<string, ServiceConfig>>({});
 
@@ -308,11 +322,23 @@ export default function ContrattiPage() {
   }, [allClients, clientSearch]);
 
   const filteredServices = useMemo(() => {
-    return catalogServices.filter(s => 
-      s.name.toLowerCase().includes(serviceSearch.toLowerCase()) &&
-      s.type !== 'visita ispettiva'
-    );
-  }, [catalogServices, serviceSearch]);
+    let list = catalogServices.filter(s => s.type !== 'visita ispettiva');
+    
+    // Global Search overrides Category Filter
+    if (serviceSearch) {
+      return list.filter(s => s.name.toLowerCase().includes(serviceSearch.toLowerCase()));
+    }
+    
+    // Category Filter
+    if (browsingCategoryId) {
+      const cat = catalogCategories.find(c => c.id === browsingCategoryId);
+      if (cat) {
+        return list.filter(s => s.category === cat.name);
+      }
+    }
+    
+    return list;
+  }, [catalogServices, serviceSearch, browsingCategoryId, catalogCategories]);
 
   const subtotalValue = useMemo(() => {
     return selectedServiceIds.reduce((acc, id) => {
@@ -355,6 +381,8 @@ export default function ContrattiPage() {
     setPaymentProofName(null);
     setIsInstallmentPlan(false);
     setInstallments([]);
+    setBrowsingCategoryId(null);
+    setServiceSearch("");
   };
 
   const handleCreateJob = () => {
@@ -953,171 +981,248 @@ export default function ContrattiPage() {
                   )}
 
                   {step === 3 && (
-                    <div className="space-y-4">
+                    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4">
                       <div className="flex items-center justify-between">
-                        <Label className="text-base font-bold">Servizi a Catalogo</Label>
-                        <Badge variant="secondary">{selectedServiceIds.length} selezionati</Badge>
+                        <div className="space-y-1">
+                          <Label className="text-base font-black uppercase tracking-tight">Catalogo Servizi</Label>
+                          <p className="text-xs text-muted-foreground">Seleziona i servizi da includere nel contratto.</p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Badge variant="secondary" className="h-7 px-3 bg-primary/10 text-primary border-primary/20">
+                            {selectedServiceIds.length} Selezionati
+                          </Badge>
+                        </div>
                       </div>
-                      <Input placeholder="Filtra servizi..." value={serviceSearch} onChange={(e) => setServiceSearch(e.target.value)} />
-                      <ScrollArea className="h-[400px] bg-white border rounded-xl p-4 shadow-sm">
-                        <div className="grid grid-cols-1 gap-3">
-                          {filteredServices.map(service => {
-                            const isSelected = selectedServiceIds.includes(service.id);
-                            const config = serviceConfigs[service.id];
-                            return (
-                              <div key={service.id} className={`p-4 rounded-xl border transition-all ${isSelected ? 'border-primary bg-primary/5 ring-1 ring-primary/20' : 'bg-white'}`}>
-                                <div className="flex items-center justify-between mb-3">
-                                  <div className="flex items-center gap-3">
-                                    <Checkbox checked={isSelected} onCheckedChange={() => toggleService(service.id)} />
-                                    <div className="flex flex-col">
-                                      <Label className="text-sm font-black">{service.name}</Label>
-                                      <span className="text-[10px] text-muted-foreground uppercase">{service.category}</span>
-                                    </div>
-                                  </div>
-                                  <span className="text-sm font-black">{formatEuro(service.price)}</span>
-                                </div>
-                                {isSelected && (
-                                  <div className="space-y-4 pl-7">
-                                    <div className="grid grid-cols-2 gap-4">
-                                      <div className="space-y-1">
-                                        <Label className="text-[10px] uppercase font-bold text-muted-foreground">Quantità</Label>
-                                        <Input 
-                                          type="number" 
-                                          min="1" 
-                                          value={config?.qty} 
-                                          onChange={(e) => updateServiceConfig(service.id, 'qty', parseInt(e.target.value) || 1)} 
-                                          disabled={service.type === 'formazione'} // Disabilitato se formazione (auto-calc)
+
+                      <div className="relative group">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                        <Input 
+                          placeholder="Cerca globalmente nel catalogo..." 
+                          className="pl-10 h-11 bg-white border-2 focus-visible:ring-primary shadow-sm"
+                          value={serviceSearch} 
+                          onChange={(e) => {
+                            setServiceSearch(e.target.value);
+                            if (e.target.value && browsingCategoryId) setBrowsingCategoryId(null);
+                          }} 
+                        />
+                      </div>
+
+                      {!serviceSearch && !browsingCategoryId ? (
+                        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 animate-in zoom-in-95">
+                          {catalogCategories.map((cat) => (
+                            <button
+                              key={cat.id}
+                              onClick={() => setBrowsingCategoryId(cat.id)}
+                              className="group p-6 bg-white border-2 rounded-3xl flex flex-col items-center gap-4 hover:border-primary hover:shadow-xl transition-all relative overflow-hidden"
+                            >
+                              <div className="absolute top-0 right-0 p-3 opacity-10 group-hover:opacity-20 transition-opacity">
+                                <LayoutGrid className="h-12 w-12" />
+                              </div>
+                              <div className="p-4 bg-primary/10 rounded-2xl group-hover:bg-primary group-hover:text-white transition-all duration-300">
+                                {cat.name.toLowerCase().includes('sicurezza') ? <ShieldCheck className="h-8 w-8" /> : 
+                                 cat.name.toLowerCase().includes('igiene') ? <ClipboardList className="h-8 w-8" /> :
+                                 cat.name.toLowerCase().includes('formazione') ? <GraduationCap className="h-8 w-8" /> :
+                                 <Briefcase className="h-8 w-8" />}
+                              </div>
+                              <div className="text-center">
+                                <span className="font-black text-sm block leading-tight">{cat.name}</span>
+                                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest mt-1">
+                                  {catalogServices.filter(s => s.category === cat.name).length} Servizi
+                                </span>
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="space-y-4 animate-in fade-in slide-in-from-left-4">
+                          <div className="flex items-center justify-between bg-white/50 p-2 rounded-xl">
+                            <Button 
+                              variant="ghost" 
+                              size="sm" 
+                              className="text-xs font-bold gap-2 text-primary hover:bg-primary/10"
+                              onClick={() => {
+                                setBrowsingCategoryId(null);
+                                setServiceSearch("");
+                              }}
+                            >
+                              <ArrowLeft className="h-4 w-4" /> 
+                              {serviceSearch ? "Torna alle categorie" : "Tutte le categorie"}
+                            </Button>
+                            {browsingCategoryId && (
+                              <Badge className="bg-primary/5 text-primary border-primary/20 uppercase font-black tracking-widest text-[9px]">
+                                {catalogCategories.find(c => c.id === browsingCategoryId)?.name}
+                              </Badge>
+                            )}
+                          </div>
+
+                          <ScrollArea className="h-[450px] bg-white border-2 rounded-3xl p-4 shadow-inner">
+                            <div className="grid grid-cols-1 gap-3 pr-2">
+                              {filteredServices.map(service => {
+                                const isSelected = selectedServiceIds.includes(service.id);
+                                const config = serviceConfigs[service.id];
+                                return (
+                                  <div 
+                                    key={service.id} 
+                                    className={cn(
+                                      "p-4 rounded-2xl border-2 transition-all group",
+                                      isSelected ? "border-primary bg-primary/5 ring-1 ring-primary/20" : "bg-white border-slate-100 hover:border-slate-200"
+                                    )}
+                                  >
+                                    <div className="flex items-center justify-between mb-2">
+                                      <div className="flex items-center gap-3">
+                                        <Checkbox 
+                                          id={`srv-${service.id}`}
+                                          checked={isSelected} 
+                                          onCheckedChange={() => toggleService(service.id)} 
+                                          className="h-5 w-5 data-[state=checked]:bg-primary"
                                         />
-                                        {service.type === 'formazione' && (
-                                          <p className="text-[9px] text-primary italic">Auto-calcolata in base ai corsisti</p>
-                                        )}
+                                        <div className="flex flex-col cursor-pointer" onClick={() => toggleService(service.id)}>
+                                          <Label className="text-sm font-black text-slate-800 leading-tight group-hover:text-primary transition-colors">
+                                            {service.name}
+                                          </Label>
+                                          <div className="flex items-center gap-2 mt-0.5">
+                                            <span className="text-[10px] text-muted-foreground uppercase font-black">{service.category}</span>
+                                            <Separator orientation="vertical" className="h-2" />
+                                            <span className="text-[10px] text-primary font-bold">€{service.price.toLocaleString()}</span>
+                                          </div>
+                                        </div>
                                       </div>
-                                      <div className="space-y-1">
-                                        <Label className="text-[10px] uppercase font-bold text-muted-foreground">Prezzo Unitario</Label>
-                                        <Input type="number" value={config?.price} onChange={(e) => updateServiceConfig(service.id, 'price', parseFloat(e.target.value) || 0)} />
-                                      </div>
+                                      {isSelected && <Badge className="bg-primary animate-in zoom-in-95">AGGIUNTO</Badge>}
                                     </div>
 
-                                    {service.type === 'formazione' && (
-                                      <div className="space-y-4">
-                                        <div className="flex items-center justify-between border-b pb-2">
-                                          <div className="flex items-center gap-2 text-primary font-bold text-xs">
-                                            <Users className="h-4 w-4" /> Elenco Partecipanti
+                                    {isSelected && (
+                                      <div className="mt-4 pt-4 border-t-2 border-primary/10 space-y-4 animate-in slide-in-from-top-2">
+                                        <div className="grid grid-cols-2 gap-4">
+                                          <div className="space-y-1.5">
+                                            <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Quantità Operativa</Label>
+                                            <Input 
+                                              type="number" 
+                                              min="1" 
+                                              value={config?.qty} 
+                                              onChange={(e) => updateServiceConfig(service.id, 'qty', parseInt(e.target.value) || 1)} 
+                                              disabled={service.type === 'formazione'}
+                                              className="h-9 font-bold bg-white"
+                                            />
+                                            {service.type === 'formazione' && (
+                                              <p className="text-[9px] text-primary font-bold flex items-center gap-1 italic">
+                                                <Info className="h-3 w-3" /> Basata sul numero di corsisti
+                                              </p>
+                                            )}
                                           </div>
-                                          <div className="flex gap-2">
-                                            <Button 
-                                              variant="outline" 
-                                              size="sm" 
-                                              className="h-7 text-[10px] font-bold" 
-                                              onClick={() => { setActiveImportServiceId(service.id); setIsImportTraineeOpen(true); }}
-                                            >
-                                              <DownloadPdfIcon className="h-3 w-3 mr-1" /> Importa
-                                            </Button>
-                                            <Button 
-                                              variant="default" 
-                                              size="sm" 
-                                              className="h-7 text-[10px] font-bold" 
-                                              onClick={() => addTraineeToService(service.id)}
-                                            >
-                                              <UserPlus className="h-3 w-3 mr-1" /> Aggiungi
-                                            </Button>
+                                          <div className="space-y-1.5">
+                                            <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Prezzo Concordato (€)</Label>
+                                            <div className="relative">
+                                              <Euro className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
+                                              <Input 
+                                                type="number" 
+                                                value={config?.price} 
+                                                onChange={(e) => updateServiceConfig(service.id, 'price', parseFloat(e.target.value) || 0)} 
+                                                className="h-9 pl-8 font-bold bg-white"
+                                              />
+                                            </div>
                                           </div>
                                         </div>
 
-                                        <div className="space-y-3">
-                                          {config.trainees.map((trainee, idx) => (
-                                            <Card key={idx} className="p-4 border-accent/20 bg-white relative">
-                                              <Button 
-                                                variant="ghost" 
-                                                size="icon" 
-                                                className="absolute top-2 right-2 h-6 w-6 text-destructive"
-                                                onClick={() => removeTraineeFromService(service.id, idx)}
-                                              >
-                                                <Trash2 className="h-3.5 w-3.5" />
-                                              </Button>
-                                              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                                <div className="space-y-1.5">
-                                                  <Label className="text-[10px] uppercase font-bold">Nome e Cognome</Label>
-                                                  <Input 
-                                                    placeholder="Mario Rossi" 
-                                                    className="h-8 text-xs" 
-                                                    value={trainee.name} 
-                                                    onChange={(e) => updateTraineeInfo(service.id, idx, 'name', e.target.value)} 
-                                                  />
-                                                </div>
-                                                <div className="space-y-1.5">
-                                                  <Label className="text-[10px] uppercase font-bold">Luogo di Nascita</Label>
-                                                  <Input 
-                                                    placeholder="Città..." 
-                                                    className="h-8 text-xs" 
-                                                    value={trainee.birthPlace} 
-                                                    onChange={(e) => updateTraineeInfo(service.id, idx, 'birthPlace', e.target.value)} 
-                                                  />
-                                                </div>
-                                                <div className="space-y-1.5">
-                                                  <Label className="text-[10px] uppercase font-bold">Data di Nascita</Label>
-                                                  <Input 
-                                                    type="date" 
-                                                    className="h-8 text-xs" 
-                                                    value={trainee.birthDate} 
-                                                    onChange={(e) => updateTraineeInfo(service.id, idx, 'birthDate', e.target.value)} 
-                                                  />
-                                                </div>
-                                                <div className="space-y-1.5">
-                                                  <Label className="text-[10px] uppercase font-bold">Data Assunzione</Label>
-                                                  <Input 
-                                                    type="date" 
-                                                    className="h-8 text-xs" 
-                                                    value={trainee.hireDate} 
-                                                    onChange={(e) => updateTraineeInfo(service.id, idx, 'hireDate', e.target.value)} 
-                                                  />
-                                                </div>
-                                                <div className="space-y-1.5">
-                                                  <Label className="text-[10px] uppercase font-bold">Email</Label>
-                                                  <Input 
-                                                    type="email" 
-                                                    placeholder="mail@..." 
-                                                    className="h-8 text-xs" 
-                                                    value={trainee.email} 
-                                                    onChange={(e) => updateTraineeInfo(service.id, idx, 'email', e.target.value)} 
-                                                  />
-                                                </div>
-                                                <div className="space-y-1.5">
-                                                  <Label className="text-[10px] uppercase font-bold">Telefono</Label>
-                                                  <Input 
-                                                    placeholder="Recapito..." 
-                                                    className="h-8 text-xs" 
-                                                    value={trainee.phone} 
-                                                    onChange={(e) => updateTraineeInfo(service.id, idx, 'phone', e.target.value)} 
-                                                  />
-                                                </div>
-                                                <div className="space-y-1.5 md:col-span-2">
-                                                  <Label className="text-[10px] uppercase font-bold">Codice Fiscale</Label>
-                                                  <Input 
-                                                    placeholder="Codice Fiscale..." 
-                                                    className="h-8 text-xs font-mono uppercase" 
-                                                    value={trainee.fiscalCode} 
-                                                    onChange={(e) => updateTraineeInfo(service.id, idx, 'fiscalCode', e.target.value)} 
-                                                  />
-                                                </div>
+                                        {service.type === 'formazione' && (
+                                          <div className="space-y-4 bg-white/50 p-4 rounded-2xl border border-primary/5 shadow-sm">
+                                            <div className="flex items-center justify-between">
+                                              <div className="flex items-center gap-2 text-primary font-black text-[11px] uppercase tracking-widest">
+                                                <Users className="h-4 w-4" /> Elenco Corsisti
                                               </div>
-                                            </Card>
-                                          ))}
-                                          {config.trainees.length === 0 && (
-                                            <div className="py-8 text-center text-muted-foreground italic text-xs border rounded-xl bg-slate-50 border-dashed">
-                                              Nessun corsista inserito. Clicca su aggiungi per iniziare.
+                                              <div className="flex gap-2">
+                                                <Button 
+                                                  variant="outline" 
+                                                  size="sm" 
+                                                  className="h-7 text-[9px] font-black uppercase tracking-tighter" 
+                                                  onClick={() => { setActiveImportServiceId(service.id); setIsImportTraineeOpen(true); }}
+                                                >
+                                                  <PlusCircle className="h-3 w-3 mr-1" /> Importa
+                                                </Button>
+                                                <Button 
+                                                  variant="default" 
+                                                  size="sm" 
+                                                  className="h-7 text-[9px] font-black uppercase tracking-tighter shadow-sm" 
+                                                  onClick={() => addTraineeToService(service.id)}
+                                                >
+                                                  <UserPlus className="h-3 w-3 mr-1" /> Aggiungi
+                                                </Button>
+                                              </div>
                                             </div>
-                                          )}
-                                        </div>
+
+                                            <div className="space-y-3">
+                                              {config.trainees.map((trainee, idx) => (
+                                                <Card key={idx} className="p-4 border-primary/10 bg-white relative group/trainee shadow-sm hover:shadow-md transition-shadow">
+                                                  <Button 
+                                                    variant="ghost" 
+                                                    size="icon" 
+                                                    className="absolute top-2 right-2 h-6 w-6 text-destructive opacity-0 group-hover/trainee:opacity-100 transition-opacity"
+                                                    onClick={() => removeTraineeFromService(service.id, idx)}
+                                                  >
+                                                    <Trash2 className="h-3.5 w-3.5" />
+                                                  </Button>
+                                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                                    <div className="space-y-1.5">
+                                                      <Label className="text-[9px] uppercase font-black text-muted-foreground">Nominativo</Label>
+                                                      <Input 
+                                                        placeholder="Mario Rossi" 
+                                                        className="h-8 text-xs font-bold" 
+                                                        value={trainee.name} 
+                                                        onChange={(e) => updateTraineeInfo(service.id, idx, 'name', e.target.value)} 
+                                                      />
+                                                    </div>
+                                                    <div className="space-y-1.5">
+                                                      <Label className="text-[9px] uppercase font-black text-muted-foreground">Codice Fiscale</Label>
+                                                      <Input 
+                                                        placeholder="MROSSI..." 
+                                                        className="h-8 text-xs font-mono uppercase" 
+                                                        value={trainee.fiscalCode} 
+                                                        onChange={(e) => updateTraineeInfo(service.id, idx, 'fiscalCode', e.target.value.toUpperCase())} 
+                                                      />
+                                                    </div>
+                                                    <div className="space-y-1.5">
+                                                      <Label className="text-[9px] uppercase font-black text-muted-foreground">Nascita (Città)</Label>
+                                                      <Input 
+                                                        placeholder="Città..." 
+                                                        className="h-8 text-xs" 
+                                                        value={trainee.birthPlace} 
+                                                        onChange={(e) => updateTraineeInfo(service.id, idx, 'birthPlace', e.target.value)} 
+                                                      />
+                                                    </div>
+                                                    <div className="space-y-1.5">
+                                                      <Label className="text-[9px] uppercase font-black text-muted-foreground">Nascita (Data)</Label>
+                                                      <Input 
+                                                        type="date" 
+                                                        className="h-8 text-xs" 
+                                                        value={trainee.birthDate} 
+                                                        onChange={(e) => updateTraineeInfo(service.id, idx, 'birthDate', e.target.value)} 
+                                                      />
+                                                    </div>
+                                                  </div>
+                                                </Card>
+                                              ))}
+                                              {config.trainees.length === 0 && (
+                                                <div className="py-8 text-center text-muted-foreground italic text-xs border-2 border-dashed rounded-2xl bg-white/50 border-primary/10">
+                                                  Nessun corsista inserito. Clicca su "Aggiungi" per iniziare.
+                                                </div>
+                                              )}
+                                            </div>
+                                          </div>
+                                        )}
                                       </div>
                                     )}
                                   </div>
-                                )}
-                              </div>
-                            );
-                          })}
+                                );
+                              })}
+                              {filteredServices.length === 0 && (
+                                <div className="h-48 flex flex-col items-center justify-center text-muted-foreground italic">
+                                  <Search className="h-8 w-8 mb-2 opacity-20" />
+                                  <p className="text-sm">Nessun servizio corrisponde ai criteri di ricerca.</p>
+                                </div>
+                              )}
+                            </div>
+                          </ScrollArea>
                         </div>
-                      </ScrollArea>
+                      )}
                     </div>
                   )}
 
@@ -2308,27 +2413,5 @@ export default function ContrattiPage() {
         </div>
       </div>
     </DashboardLayout>
-  );
-}
-
-// Icona dummy per l'importazione (necessaria dato che non c'è in lucide)
-function DownloadPdfIcon({ className }: { className?: string }) {
-  return (
-    <svg 
-      className={className} 
-      xmlns="http://www.w3.org/2000/svg" 
-      width="24" 
-      height="24" 
-      viewBox="0 0 24 24" 
-      fill="none" 
-      stroke="currentColor" 
-      strokeWidth="2" 
-      strokeLinecap="round" 
-      strokeLinejoin="round"
-    >
-      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-      <polyline points="7 10 12 15 17 10" />
-      <line x1="12" x2="12" y1="15" y2="3" />
-    </svg>
   );
 }
