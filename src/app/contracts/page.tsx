@@ -898,9 +898,13 @@ export default function ContrattiPage() {
     setUserFilter("all");
   };
 
-  const hasTrainees = useMemo(() => {
-    return selectedJob?.items?.some(item => item.trainees && item.trainees.length > 0);
-  }, [selectedJob]);
+  const hasFormationServices = useMemo(() => {
+    if (!selectedJob?.items) return false;
+    return selectedJob.items.some(item => {
+      const service = catalogServices.find(s => s.id === item.serviceId);
+      return service?.type === 'formazione' || (item.trainees && item.trainees.length > 0);
+    });
+  }, [selectedJob, catalogServices]);
 
   return (
     <DashboardLayout>
@@ -1868,7 +1872,7 @@ export default function ContrattiPage() {
                   <TabsTrigger value="preview" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2 font-bold">
                     <Receipt className="h-4 w-4" /> Anteprima A4
                   </TabsTrigger>
-                  {hasTrainees && (
+                  {hasFormationServices && (
                     <TabsTrigger value="corsisti" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2 font-bold">
                       <GraduationCap className="h-4 w-4" /> Elenco Corsisti
                     </TabsTrigger>
@@ -2017,96 +2021,108 @@ export default function ContrattiPage() {
                       </Card>
                     </TabsContent>
 
-                    <TabsContent value="corsisti" className="m-0 w-full max-w-[850px] space-y-4">
-                      <div className="flex justify-end">
-                        <Button variant="outline" size="sm" className="gap-2" onClick={handleDownloadTraineesPdf} disabled={isExporting}>
-                          {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} Scarica Elenco PDF
-                        </Button>
-                      </div>
-                      <Card id="trainees-list-preview" className="bg-white shadow-xl border rounded-none p-12 min-h-[1100px] flex flex-col text-slate-800">
-                        <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-8">
-                          <div className="space-y-1">
-                            {logo && <Image src={logo.imageUrl} alt="Logo" width={150} height={50} className="mb-2 object-contain" />}
-                            <h2 className="text-xl font-black text-primary uppercase">Chemichal S.p.A.</h2>
-                            <p className="text-[9px] leading-relaxed">
-                              Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
-                              Numero Verde 800980404 - info@chemical.net
-                            </p>
-                          </div>
-                          <div className="text-right">
-                            <h1 className="text-2xl font-black tracking-tighter uppercase">Elenco Partecipanti</h1>
-                            <p className="text-xs font-bold text-muted-foreground">Protocollo: {selectedJob?.id}</p>
-                            <p className="text-[10px]">Data Contratto: {selectedJob?.startDate}</p>
-                          </div>
+                    {hasFormationServices && (
+                      <TabsContent value="corsisti" className="m-0 w-full max-w-[850px] space-y-4">
+                        <div className="flex justify-end">
+                          <Button variant="outline" size="sm" className="gap-2" onClick={handleDownloadTraineesPdf} disabled={isExporting}>
+                            {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} Scarica Elenco PDF
+                          </Button>
                         </div>
-
-                        <div className="mb-8">
-                          <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b mb-2">Dati Azienda Committente</h3>
-                          <p className="text-sm font-black">{selectedClient?.name}</p>
-                          <p className="text-xs">{selectedClient?.address}, {selectedClient?.city} ({selectedClient?.province})</p>
-                        </div>
-
-                        <div className="space-y-10 flex-1">
-                          {selectedJob?.items?.filter(item => item.trainees && item.trainees.length > 0).map((item, i) => (
-                            <div key={i} className="space-y-4">
-                              <div className="bg-slate-50 p-3 rounded-lg border-l-4 border-primary">
-                                <h4 className="text-sm font-black uppercase flex items-center gap-2">
-                                  <GraduationCap className="h-4 w-4 text-primary" /> {item.name}
-                                </h4>
-                                <p className="text-[10px] text-muted-foreground font-bold">N. Partecipanti: {item.trainees?.length}</p>
-                              </div>
-                              <Table>
-                                <TableHeader>
-                                  <TableRow className="bg-slate-100/50">
-                                    <TableHead className="text-[9px] font-black h-8">NOMINATIVO</TableHead>
-                                    <TableHead className="text-[9px] font-black h-8">C.F.</TableHead>
-                                    <TableHead className="text-[9px] font-black h-8">NASCITA</TableHead>
-                                    <TableHead className="text-[9px] font-black h-8">ASSUNZIONE</TableHead>
-                                    <TableHead className="text-[9px] font-black h-8 text-right">CONTATTI</TableHead>
-                                  </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                  {item.trainees?.map((t, idx) => (
-                                    <TableRow key={idx} className="border-b">
-                                      <TableCell className="py-3">
-                                        <div className="text-xs font-bold">{t.name}</div>
-                                      </TableCell>
-                                      <TableCell className="py-3">
-                                        <div className="text-[10px] font-mono uppercase">{t.fiscalCode || '-'}</div>
-                                      </TableCell>
-                                      <TableCell className="py-3">
-                                        <div className="text-[9px]">
-                                          {t.birthPlace && <span>{t.birthPlace}</span>}
-                                          {t.birthDate && <span className="block text-muted-foreground">{t.birthDate}</span>}
-                                        </div>
-                                      </TableCell>
-                                      <TableCell className="py-3">
-                                        <div className="text-[10px]">{t.hireDate || '-'}</div>
-                                      </TableCell>
-                                      <TableCell className="py-3 text-right">
-                                        <div className="text-[9px] font-medium">{t.email}</div>
-                                        <div className="text-[9px] text-muted-foreground">{t.phone}</div>
-                                      </TableCell>
-                                    </TableRow>
-                                  ))}
-                                </TableBody>
-                              </Table>
+                        <Card id="trainees-list-preview" className="bg-white shadow-xl border rounded-none p-12 min-h-[1100px] flex flex-col text-slate-800">
+                          <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-8">
+                            <div className="space-y-1">
+                              {logo && <Image src={logo.imageUrl} alt="Logo" width={150} height={50} className="mb-2 object-contain" />}
+                              <h2 className="text-xl font-black text-primary uppercase">Chemichal S.p.A.</h2>
+                              <p className="text-[9px] leading-relaxed">
+                                Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
+                                Numero Verde 800980404 - info@chemical.net
+                              </p>
                             </div>
-                          ))}
-                        </div>
+                            <div className="text-right">
+                              <h1 className="text-2xl font-black tracking-tighter uppercase">Elenco Partecipanti</h1>
+                              <p className="text-xs font-bold text-muted-foreground">Protocollo: {selectedJob?.id}</p>
+                              <p className="text-[10px]">Data Contratto: {selectedJob?.startDate}</p>
+                            </div>
+                          </div>
 
-                        <div className="mt-12 pt-8 border-t grid grid-cols-2 gap-12">
-                          <div className="text-center">
-                            <p className="text-[8px] uppercase font-bold text-muted-foreground mb-12">Timbro e Firma Azienda</p>
-                            <div className="border-b border-dashed border-slate-300 h-1"></div>
+                          <div className="mb-8">
+                            <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b mb-2">Dati Azienda Committente</h3>
+                            <p className="text-sm font-black">{selectedClient?.name}</p>
+                            <p className="text-xs">{selectedClient?.address}, {selectedClient?.city} ({selectedClient?.province})</p>
                           </div>
-                          <div className="text-center">
-                            <p className="text-[8px] uppercase font-bold text-muted-foreground mb-12">Il Formatore Incaricato</p>
-                            <div className="border-b border-dashed border-slate-300 h-1"></div>
+
+                          <div className="space-y-10 flex-1">
+                            {selectedJob?.items?.filter(item => {
+                              const service = catalogServices.find(s => s.id === item.serviceId);
+                              return service?.type === 'formazione' || (item.trainees && item.trainees.length > 0);
+                            }).map((item, i) => (
+                              <div key={i} className="space-y-4">
+                                <div className="bg-slate-50 p-3 rounded-lg border-l-4 border-primary">
+                                  <h4 className="text-sm font-black uppercase flex items-center gap-2">
+                                    <GraduationCap className="h-4 w-4 text-primary" /> {item.name}
+                                  </h4>
+                                  <p className="text-[10px] text-muted-foreground font-bold">N. Partecipanti: {item.trainees?.length || 0}</p>
+                                </div>
+                                <Table>
+                                  <TableHeader>
+                                    <TableRow className="bg-slate-100/50">
+                                      <TableHead className="text-[9px] font-black h-8">NOMINATIVO</TableHead>
+                                      <TableHead className="text-[9px] font-black h-8">C.F.</TableHead>
+                                      <TableHead className="text-[9px] font-black h-8">NASCITA</TableHead>
+                                      <TableHead className="text-[9px] font-black h-8">ASSUNZIONE</TableHead>
+                                      <TableHead className="text-[9px] font-black h-8 text-right">CONTATTI</TableHead>
+                                    </TableRow>
+                                  </TableHeader>
+                                  <TableBody>
+                                    {item.trainees?.map((t, idx) => (
+                                      <TableRow key={idx} className="border-b">
+                                        <TableCell className="py-3">
+                                          <div className="text-xs font-bold">{t.name}</div>
+                                        </TableCell>
+                                        <TableCell className="py-3">
+                                          <div className="text-[10px] font-mono uppercase">{t.fiscalCode || '-'}</div>
+                                        </TableCell>
+                                        <TableCell className="py-3">
+                                          <div className="text-[9px]">
+                                            {t.birthPlace && <span>{t.birthPlace}</span>}
+                                            {t.birthDate && <span className="block text-muted-foreground">{t.birthDate}</span>}
+                                          </div>
+                                        </TableCell>
+                                        <TableCell className="py-3">
+                                          <div className="text-[10px]">{t.hireDate || '-'}</div>
+                                        </TableCell>
+                                        <TableCell className="py-3 text-right">
+                                          <div className="text-[9px] font-medium">{t.email}</div>
+                                          <div className="text-[9px] text-muted-foreground">{t.phone}</div>
+                                        </TableCell>
+                                      </TableRow>
+                                    ))}
+                                    {(!item.trainees || item.trainees.length === 0) && (
+                                      <TableRow>
+                                        <TableCell colSpan={5} className="py-8 text-center text-xs italic text-muted-foreground">
+                                          Nessun corsista inserito per questo servizio.
+                                        </TableCell>
+                                      </TableRow>
+                                    )}
+                                  </TableBody>
+                                </Table>
+                              </div>
+                            ))}
                           </div>
-                        </div>
-                      </Card>
-                    </TabsContent>
+
+                          <div className="mt-12 pt-8 border-t grid grid-cols-2 gap-12">
+                            <div className="text-center">
+                              <p className="text-[8px] uppercase font-bold text-muted-foreground mb-12">Timbro e Firma Azienda</p>
+                              <div className="border-b border-dashed border-slate-300 h-1"></div>
+                            </div>
+                            <div className="text-center">
+                              <p className="text-[8px] uppercase font-bold text-muted-foreground mb-12">Il Formatore Incaricato</p>
+                              <div className="border-b border-dashed border-slate-300 h-1"></div>
+                            </div>
+                          </div>
+                        </Card>
+                      </TabsContent>
+                    )}
 
                     <TabsContent value="allegati" className="m-0 w-full max-w-[850px]">
                       <Card className="bg-white shadow-sm border-none">
