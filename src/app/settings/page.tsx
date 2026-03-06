@@ -513,7 +513,7 @@ export default function SettingsPage() {
                       )}
                     </div>
                   </CardContent>
-                </Card> section.type
+                </Card>
               ))}
             </div>
           </TabsContent>
@@ -904,7 +904,7 @@ export default function SettingsPage() {
 
         {/* Modal Modifica Servizio */}
         <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
-          <DialogContent className="sm:max-w-[500px]">
+          <DialogContent className="sm:max-w-[550px]">
             <DialogHeader><DialogTitle>Modifica Servizio</DialogTitle></DialogHeader>
             {editingService && (
               <div className="grid gap-4 py-4">
