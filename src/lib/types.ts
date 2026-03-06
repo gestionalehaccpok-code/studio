@@ -10,6 +10,14 @@ export interface User {
   managedConsultantIds?: string[]; // Per i Capi Area: lista dei consulenti associati
 }
 
+export interface OrgMember {
+  id: string;
+  role: string;
+  name: string;
+  phone?: string;
+  email?: string;
+}
+
 export interface Client {
   id: string;
   name: string;
@@ -29,6 +37,7 @@ export interface Client {
   contractIds: string[];
   assignedUserIds?: string[]; // Referenti assegnati
   createdAt?: string; // Data di creazione per statistiche
+  orgChart?: OrgMember[]; // Organigramma aziendale
 }
 
 export type PaymentStatus = 'saldato' | 'parziale' | 'non_saldato' | 'pagamento_rateale';

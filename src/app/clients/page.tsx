@@ -5,14 +5,14 @@ import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, FlaskConical, Droplets, Pizza, Calendar, Thermometer, Printer, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Tag, Users as UsersIcon, Globe, ShieldCheck } from "lucide-react";
+import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, FlaskConical, Droplets, Pizza, Calendar, Thermometer, Printer, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Tag, Users as UsersIcon, Globe, ShieldCheck, Hierarchy, Trash2, UserPlus } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useState, useMemo, useEffect } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Client, InspectionReport, Contract } from "@/lib/types";
+import { Client, InspectionReport, Contract, OrgMember } from "@/lib/types";
 import ClientForm from "@/components/clients/ClientForm";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -114,6 +114,14 @@ export default function ClientsPage() {
     email: "",
     phone: "",
     assignedUserIds: [],
+    orgChart: [],
+  });
+
+  const [newOrgMember, setNewOrgMember] = useState<Partial<OrgMember>>({
+    role: "",
+    name: "",
+    phone: "",
+    email: ""
   });
 
   const getClientCategories = (clientId: string) => {
@@ -180,6 +188,7 @@ export default function ClientsPage() {
       contractIds: selectedClient?.contractIds || [],
       assignedUserIds: formData.assignedUserIds || [],
       createdAt: selectedClient?.createdAt || format(new Date(), 'yyyy-MM-dd'),
+      orgChart: formData.orgChart || [],
     };
 
     if (selectedClient) {
@@ -212,6 +221,7 @@ export default function ClientsPage() {
       email: "",
       phone: "",
       assignedUserIds: [],
+      orgChart: [],
     });
     setSelectedClient(null);
   };
@@ -276,6 +286,32 @@ export default function ClientsPage() {
         contractId: job.id
       })));
   }, [selectedClient, jobs]);
+
+  const handleAddOrgMember = () => {
+    if (!newOrgMember.role || !newOrgMember.name) {
+      toast({ title: "Errore", description: "Inserisci almeno ruolo e nome.", variant: "destructive" });
+      return;
+    }
+    const member: OrgMember = {
+      id: Date.now().toString(),
+      role: newOrgMember.role!,
+      name: newOrgMember.name!,
+      phone: newOrgMember.phone || "",
+      email: newOrgMember.email || ""
+    };
+    setFormData(prev => ({
+      ...prev,
+      orgChart: [...(prev.orgChart || []), member]
+    }));
+    setNewOrgMember({ role: "", name: "", phone: "", email: "" });
+  };
+
+  const handleRemoveOrgMember = (id: string) => {
+    setFormData(prev => ({
+      ...prev,
+      orgChart: (prev.orgChart || []).filter(m => m.id !== id)
+    }));
+  };
 
   return (
     <DashboardLayout>
@@ -520,6 +556,9 @@ export default function ClientsPage() {
                   <TabsTrigger value="anagrafica" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2 font-bold">
                     <User className="h-4 w-4" /> Dati Anagrafici
                   </TabsTrigger>
+                  <TabsTrigger value="organigramma" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2 font-bold">
+                    <Hierarchy className="h-4 w-4" /> Organigramma
+                  </TabsTrigger>
                   <TabsTrigger value="lavorazioni" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2 font-bold">
                     <Briefcase className="h-4 w-4" /> Lavorazioni e Verbali
                   </TabsTrigger>
@@ -536,6 +575,112 @@ export default function ClientsPage() {
                     <Button variant="ghost" onClick={() => setIsManageModalOpen(false)}>Annulla</Button>
                     <Button className="px-8 font-bold" onClick={handleSaveClient}>Salva Modifiche</Button>
                   </div>
+                </TabsContent>
+
+                <TabsContent value="organigramma" className="h-full m-0 p-0 overflow-hidden">
+                  <ScrollArea className="h-full p-6">
+                    <div className="space-y-8">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <Hierarchy className="h-5 w-5 text-primary" />
+                          <h3 className="text-lg font-bold">Organigramma Aziendale</h3>
+                        </div>
+                        <Badge variant="outline" className="font-black">{formData.orgChart?.length || 0} Membri</Badge>
+                      </div>
+
+                      <Card className="border-primary/10 shadow-sm bg-primary/5">
+                        <CardHeader className="pb-4">
+                          <CardTitle className="text-sm font-black uppercase flex items-center gap-2">
+                            <UserPlus className="h-4 w-4" /> Aggiungi Figura Chiave
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div className="space-y-1.5">
+                              <Label className="text-[10px] uppercase font-bold text-muted-foreground">Ruolo (es. RSPP, RLS)</Label>
+                              <Input 
+                                placeholder="Ruolo..." 
+                                className="h-9 bg-white"
+                                value={newOrgMember.role}
+                                onChange={(e) => setNewOrgMember({...newOrgMember, role: e.target.value})}
+                              />
+                            </div>
+                            <div className="space-y-1.5">
+                              <Label className="text-[10px] uppercase font-bold text-muted-foreground">Nome e Cognome</Label>
+                              <Input 
+                                placeholder="Nome..." 
+                                className="h-9 bg-white"
+                                value={newOrgMember.name}
+                                onChange={(e) => setNewOrgMember({...newOrgMember, name: e.target.value})}
+                              />
+                            </div>
+                            <div className="space-y-1.5">
+                              <Label className="text-[10px] uppercase font-bold text-muted-foreground">Telefono</Label>
+                              <Input 
+                                placeholder="Recapito..." 
+                                className="h-9 bg-white"
+                                value={newOrgMember.phone}
+                                onChange={(e) => setNewOrgMember({...newOrgMember, phone: e.target.value})}
+                              />
+                            </div>
+                            <div className="space-y-1.5">
+                              <Label className="text-[10px] uppercase font-bold text-muted-foreground">Email</Label>
+                              <div className="flex gap-2">
+                                <Input 
+                                  placeholder="Indirizzo mail..." 
+                                  className="h-9 bg-white"
+                                  value={newOrgMember.email}
+                                  onChange={(e) => setNewOrgMember({...newOrgMember, email: e.target.value})}
+                                />
+                                <Button size="sm" className="h-9" onClick={handleAddOrgMember}>Aggiungi</Button>
+                              </div>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {(formData.orgChart || []).map((member) => (
+                          <Card key={member.id} className="group relative overflow-hidden hover:ring-2 ring-primary/20 transition-all">
+                            <CardHeader className="pb-2 border-b bg-slate-50/50">
+                              <div className="flex items-center justify-between">
+                                <Badge className="bg-primary/10 text-primary border-primary/20 text-[9px] uppercase font-black px-2 py-0">
+                                  {member.role}
+                                </Badge>
+                                <Button 
+                                  variant="ghost" 
+                                  size="icon" 
+                                  className="h-6 w-6 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
+                                  onClick={() => handleRemoveOrgMember(member.id)}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </div>
+                              <CardTitle className="text-base font-bold mt-2">{member.name}</CardTitle>
+                            </CardHeader>
+                            <CardContent className="pt-4 space-y-2">
+                              {member.phone && (
+                                <div className="flex items-center gap-2 text-xs text-slate-600">
+                                  <Phone className="h-3 w-3 text-muted-foreground" /> {member.phone}
+                                </div>
+                              )}
+                              {member.email && (
+                                <div className="flex items-center gap-2 text-xs text-slate-600">
+                                  <Mail className="h-3 w-3 text-muted-foreground" /> {member.email}
+                                </div>
+                              )}
+                            </CardContent>
+                          </Card>
+                        ))}
+                        {(formData.orgChart || []).length === 0 && (
+                          <div className="col-span-full py-12 flex flex-col items-center justify-center text-muted-foreground italic bg-slate-50 border border-dashed rounded-xl">
+                            <Hierarchy className="h-8 w-8 mb-2 opacity-20" />
+                            <p className="text-sm">Nessuna figura chiave registrata per l'organigramma.</p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </ScrollArea>
                 </TabsContent>
 
                 <TabsContent value="lavorazioni" className="h-full m-0 p-0 overflow-hidden">
