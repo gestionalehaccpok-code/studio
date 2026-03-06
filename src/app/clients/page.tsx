@@ -1,10 +1,11 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, FlaskConical, Droplets, Pizza, Calendar, Thermometer, Printer, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Tag, Users as UsersIcon } from "lucide-react";
+import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, FlaskConical, Droplets, Pizza, Calendar, Thermometer, Printer, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Tag, Users as UsersIcon, Globe } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useState, useMemo, useEffect } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -27,6 +28,37 @@ import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { downloadPdf } from "@/lib/pdf-export";
 import { format } from "date-fns";
 
+// Mappatura Province -> Regioni
+const PROVINCE_TO_REGION: Record<string, string> = {
+  'CH': 'Abruzzo', 'AQ': 'Abruzzo', 'PE': 'Abruzzo', 'TE': 'Abruzzo',
+  'MT': 'Basilicata', 'PZ': 'Basilicata',
+  'CZ': 'Calabria', 'CS': 'Calabria', 'KR': 'Calabria', 'RC': 'Calabria', 'VV': 'Calabria',
+  'AV': 'Campania', 'BN': 'Campania', 'CE': 'Campania', 'NA': 'Campania', 'SA': 'Campania',
+  'BO': 'Emilia-Romagna', 'FE': 'Emilia-Romagna', 'FC': 'Emilia-Romagna', 'MO': 'Emilia-Romagna', 'PR': 'Emilia-Romagna', 'PC': 'Emilia-Romagna', 'RA': 'Emilia-Romagna', 'RE': 'Emilia-Romagna', 'RN': 'Emilia-Romagna',
+  'GO': 'Friuli-Venezia Giulia', 'PN': 'Friuli-Venezia Giulia', 'TS': 'Friuli-Venezia Giulia', 'UD': 'Friuli-Venezia Giulia',
+  'FR': 'Lazio', 'LT': 'Lazio', 'RI': 'Lazio', 'RM': 'Lazio', 'VT': 'Lazio',
+  'GE': 'Liguria', 'IM': 'Liguria', 'SP': 'Liguria', 'SV': 'Liguria',
+  'BG': 'Lombardia', 'BS': 'Lombardia', 'CO': 'Lombardia', 'CR': 'Lombardia', 'LC': 'Lombardia', 'LO': 'Lombardia', 'MN': 'Lombardia', 'MI': 'Lombardia', 'MB': 'Lombardia', 'PV': 'Lombardia', 'SO': 'Lombardia', 'VA': 'Lombardia',
+  'AN': 'Marche', 'AP': 'Marche', 'FM': 'Marche', 'MC': 'Marche', 'PU': 'Marche',
+  'CB': 'Molise', 'IS': 'Molise',
+  'AL': 'Piemonte', 'AT': 'Piemonte', 'BI': 'Piemonte', 'CN': 'Piemonte', 'NO': 'Piemonte', 'TO': 'Piemonte', 'VB': 'Piemonte', 'VC': 'Piemonte',
+  'BA': 'Puglia', 'BT': 'Puglia', 'BR': 'Puglia', 'FG': 'Puglia', 'LE': 'Puglia', 'TA': 'Puglia',
+  'CA': 'Sardegna', 'NU': 'Sardegna', 'OR': 'Sardegna', 'SS': 'Sardegna', 'SU': 'Sardegna',
+  'AG': 'Sicilia', 'CL': 'Sicilia', 'CT': 'Sicilia', 'EN': 'Sicilia', 'ME': 'Sicilia', 'PA': 'Sicilia', 'RG': 'Sicilia', 'SR': 'Sicilia', 'TP': 'Sicilia',
+  'AR': 'Toscana', 'FI': 'Toscana', 'GR': 'Toscana', 'LI': 'Toscana', 'LU': 'Toscana', 'MS': 'Toscana', 'PI': 'Toscana', 'PT': 'Toscana', 'PO': 'Toscana', 'SI': 'Toscana',
+  'BZ': 'Trentino-Alto Adige', 'TN': 'Trentino-Alto Adige',
+  'PG': 'Umbria', 'TR': 'Umbria',
+  'AO': 'Valle d\'Aosta',
+  'BL': 'Veneto', 'PD': 'Veneto', 'RO': 'Veneto', 'TV': 'Veneto', 'VE': 'Veneto', 'VR': 'Veneto', 'VI': 'Veneto',
+};
+
+const REGIONS = [
+  "Abruzzo", "Basilicata", "Calabria", "Campania", "Emilia-Romagna", 
+  "Friuli-Venezia Giulia", "Lazio", "Liguria", "Lombardia", "Marche", 
+  "Molise", "Piemonte", "Puglia", "Sardegna", "Sicilia", "Toscana", 
+  "Trentino-Alto Adige", "Umbria", "Valle d'Aosta", "Veneto"
+].sort();
+
 export default function ClientsPage() {
   const { clients, addClient, updateClient } = useClients();
   const { jobs } = useJobs();
@@ -48,6 +80,7 @@ export default function ClientsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [cityFilter, setCityFilter] = useState("");
   const [provinceFilter, setProvinceFilter] = useState("");
+  const [regionFilter, setRegionFilter] = useState("all");
   const [userFilter, setUserFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
 
@@ -104,14 +137,19 @@ export default function ClientsPage() {
       const matchesSearch = c.name.toLowerCase().includes(searchQuery.toLowerCase()) || c.vatNumber.includes(searchQuery);
       const matchesCity = !cityFilter || c.city.toLowerCase().includes(cityFilter.toLowerCase());
       const matchesProvince = !provinceFilter || c.province.toLowerCase().includes(provinceFilter.toLowerCase());
+      
+      // Filtro Regione dedotta
+      const clientRegion = PROVINCE_TO_REGION[c.province.toUpperCase()] || "";
+      const matchesRegion = regionFilter === "all" || clientRegion === regionFilter;
+      
       const matchesUser = userFilter === "all" || (c.assignedUserIds || []).includes(userFilter);
       
       const clientCats = getClientCategories(c.id);
       const matchesCategory = categoryFilter === "all" || clientCats.includes(categoryFilter);
 
-      return matchesSearch && matchesCity && matchesProvince && matchesUser && matchesCategory;
+      return matchesSearch && matchesCity && matchesProvince && matchesRegion && matchesUser && matchesCategory;
     });
-  }, [clients, searchQuery, cityFilter, provinceFilter, userFilter, categoryFilter, jobs, services]);
+  }, [clients, searchQuery, cityFilter, provinceFilter, regionFilter, userFilter, categoryFilter, jobs, services]);
 
   const handleSaveClient = () => {
     if (!formData.name || !formData.vatNumber || !formData.email) {
@@ -151,7 +189,7 @@ export default function ClientsPage() {
     } else {
       addClient(clientData);
       toast({ title: "Cliente Registrato", description: `L'anagrafica di ${clientData.name} è stata salvata con successo.` });
-      setIsAddOpen(false);
+      setIsAddModalOpen(false);
     }
     
     resetFormData();
@@ -188,19 +226,9 @@ export default function ClientsPage() {
     setSearchQuery("");
     setCityFilter("");
     setProvinceFilter("");
+    setRegionFilter("all");
     setUserFilter("all");
     setCategoryFilter("all");
-  };
-
-  // Helper for contract financials
-  const getContractFinancials = (contract: Contract | null) => {
-    if (!contract || !contract.items) return { subtotal: 0, tax: 0 };
-    return contract.items.reduce((acc, item) => {
-      const lineSubtotal = item.price * item.qty;
-      acc.subtotal += lineSubtotal;
-      acc.tax += (lineSubtotal * (item.taxRate / 100));
-      return acc;
-    }, { subtotal: 0, tax: 0 });
   };
 
   const handleDownloadReportPdf = async () => {
@@ -277,13 +305,13 @@ export default function ClientsPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
               <div className="space-y-1.5">
                 <Label className="text-[10px] uppercase font-black text-muted-foreground">Ragione Sociale / P.IVA</Label>
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input 
-                    className="pl-9 h-9" 
+                    className="pl-9 h-9 text-xs" 
                     placeholder="Cerca..." 
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
@@ -291,11 +319,25 @@ export default function ClientsPage() {
                 </div>
               </div>
               <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Regione</Label>
+                <Select value={regionFilter} onValueChange={setRegionFilter}>
+                  <SelectTrigger className="h-9 text-xs">
+                    <SelectValue placeholder="Tutte" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tutte le regioni</SelectItem>
+                    {REGIONS.map(reg => (
+                      <SelectItem key={reg} value={reg}>{reg}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
                 <Label className="text-[10px] uppercase font-black text-muted-foreground">Città</Label>
                 <div className="relative">
                   <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input 
-                    className="pl-9 h-9" 
+                    className="pl-9 h-9 text-xs" 
                     placeholder="Comune..." 
                     value={cityFilter}
                     onChange={(e) => setCityFilter(e.target.value)}
@@ -305,7 +347,7 @@ export default function ClientsPage() {
               <div className="space-y-1.5">
                 <Label className="text-[10px] uppercase font-black text-muted-foreground">Provincia</Label>
                 <Input 
-                  className="h-9" 
+                  className="h-9 text-xs" 
                   placeholder="Sigla (es. MI)" 
                   maxLength={2}
                   value={provinceFilter}
@@ -315,7 +357,7 @@ export default function ClientsPage() {
               <div className="space-y-1.5">
                 <Label className="text-[10px] uppercase font-black text-muted-foreground">Utente Assegnato</Label>
                 <Select value={userFilter} onValueChange={setUserFilter}>
-                  <SelectTrigger className="h-9">
+                  <SelectTrigger className="h-9 text-xs">
                     <SelectValue placeholder="Tutti" />
                   </SelectTrigger>
                   <SelectContent>
@@ -329,7 +371,7 @@ export default function ClientsPage() {
               <div className="space-y-1.5">
                 <Label className="text-[10px] uppercase font-black text-muted-foreground">Categoria Servizio</Label>
                 <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-                  <SelectTrigger className="h-9">
+                  <SelectTrigger className="h-9 text-xs">
                     <SelectValue placeholder="Tutte" />
                   </SelectTrigger>
                   <SelectContent>
@@ -361,7 +403,7 @@ export default function ClientsPage() {
                 <TableRow className="bg-slate-50/50 h-12">
                   <TableHead className="font-bold">Nome Azienda</TableHead>
                   <TableHead className="font-bold">Indirizzo</TableHead>
-                  <TableHead className="font-bold">Città</TableHead>
+                  <TableHead className="font-bold">Città / Reg.</TableHead>
                   <TableHead className="font-bold">Prov.</TableHead>
                   <TableHead className="font-bold">Contatti</TableHead>
                   <TableHead className="font-bold">Utente Assegnato</TableHead>
@@ -372,6 +414,7 @@ export default function ClientsPage() {
               <TableBody>
                 {filteredClients.map((client) => {
                   const clientCats = getClientCategories(client.id);
+                  const region = PROVINCE_TO_REGION[client.province.toUpperCase()] || "N/D";
                   return (
                     <TableRow key={client.id} className="hover:bg-slate-50/50">
                       <TableCell>
@@ -381,7 +424,12 @@ export default function ClientsPage() {
                         </div>
                       </TableCell>
                       <TableCell className="text-xs font-medium text-slate-600">{client.address}</TableCell>
-                      <TableCell className="text-xs font-medium text-slate-600">{client.city}</TableCell>
+                      <TableCell>
+                        <div className="flex flex-col">
+                          <span className="text-xs font-medium text-slate-600">{client.city}</span>
+                          <span className="text-[9px] font-black text-muted-foreground uppercase">{region}</span>
+                        </div>
+                      </TableCell>
                       <TableCell className="text-xs font-black text-primary uppercase">{client.province}</TableCell>
                       <TableCell>
                         <div className="flex flex-col gap-1">
@@ -609,7 +657,6 @@ export default function ClientsPage() {
             </DialogHeader>
             <div className="flex-1 overflow-y-auto p-10 bg-slate-100/50">
               <div id="client-report-preview" className="bg-white shadow-xl p-12 min-h-[1000px] border min-w-[700px] mx-auto text-slate-800">
-                {/* Contenuto del verbale già implementato */}
                 <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-8">
                   <div className="space-y-1">
                     <h2 className="text-2xl font-black text-primary uppercase">Chemichal S.p.A.</h2>
@@ -639,7 +686,6 @@ export default function ClientsPage() {
                       </div>
                     </div>
                   </div>
-                  {/* ... Altri dettagli del verbale ... */}
                   {viewingReport?.content && (
                     <div className="space-y-2">
                       <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b">Note Tecniche</h3>
@@ -673,7 +719,6 @@ export default function ClientsPage() {
             </DialogHeader>
             <div className="flex-1 overflow-y-auto p-10 bg-slate-100/50">
                <div id="client-contract-preview" className="bg-white shadow-xl p-12 min-h-[1000px] border max-w-[700px] mx-auto text-slate-800 flex flex-col">
-                  {/* Anteprima contratto già implementata */}
                   <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-8">
                     <div className="space-y-1">
                       {logo && <Image src={logo.imageUrl} alt={logo.description} width={180} height={60} className="mb-2 object-contain" />}
