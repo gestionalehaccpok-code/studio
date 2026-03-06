@@ -33,7 +33,9 @@ import {
   ArchiveRestore,
   Loader2,
   FileDown,
-  FileText
+  FileText,
+  AlertCircle,
+  Info
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { 
@@ -62,6 +64,12 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { suggestContractClauses } from "@/ai/flows/ai-contract-clause-suggester";
@@ -73,7 +81,7 @@ import { addMonths, format } from "date-fns";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
-import { Contract, Client, PaymentStatus, Installment, PaymentEntry, ContractLineItem } from "@/lib/types";
+import { Contract, Client, PaymentStatus, Installment, PaymentEntry, ContractLineItem, SuspensionInfo } from "@/lib/types";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients as useClientsV2 } from "@/lib/contexts/ClientsContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
@@ -84,6 +92,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import Image from "next/image";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { downloadPdf } from "@/lib/pdf-export";
+import { cn } from "@/lib/utils";
 
 export default function ContrattiPage() {
   const { jobs: allJobs, addJob, updateJob } = useJobs();
@@ -166,6 +175,11 @@ export default function ContrattiPage() {
   const [isInvoicePromptOpen, setIsInvoicePromptOpen] = useState(false);
   const [invoiceNumber, setInvoiceNumber] = useState("");
   const [invoiceDate, setInvoiceDate] = useState(format(new Date(), 'yyyy-MM-dd'));
+
+  // Suspension states
+  const [isSuspensionModalOpen, setIsSuspensionModalOpen] = useState(false);
+  const [pendingSuspensionItemId, setPendingSuspensionItemId] = useState<string | null>(null);
+  const [suspensionReason, setSuspensionReason] = useState("");
 
   const [signatureMethod, setSignatureMethod] = useState("grafica");
   const [hasSignature, setHasSignature] = useState(false);
@@ -500,11 +514,57 @@ export default function ContrattiPage() {
 
   const handleUpdateItemStatus = (serviceId: string, status: ContractLineItem['status']) => {
     if (!selectedJob) return;
+
+    if (status === 'suspended') {
+      setPendingSuspensionItemId(serviceId);
+      setIsSuspensionModalOpen(true);
+      return;
+    }
+
     const updatedItems = selectedJob.items?.map(item => 
-      item.serviceId === serviceId ? { ...item, status } : item
+      item.serviceId === serviceId ? { ...item, status, suspensionInfo: undefined } : item
     );
     updateJob(selectedJob.id, { items: updatedItems });
     toast({ title: "Stato Aggiornato", description: "Lo stato della lavorazione è stato modificato." });
+  };
+
+  const finalizeSuspension = () => {
+    if (!selectedJob || !pendingSuspensionItemId || !suspensionReason) return;
+
+    const suspensionInfo: SuspensionInfo = {
+      reason: suspensionReason,
+      date: format(new Date(), 'dd/MM/yyyy HH:mm'),
+      authorId: currentUser.id
+    };
+
+    const updatedItems = selectedJob.items?.map(item => 
+      item.serviceId === pendingSuspensionItemId ? { ...item, status: 'suspended' as const, suspensionInfo } : item
+    );
+
+    // Notification to author
+    const notificationMessage = {
+      id: `MSG-${Date.now()}`,
+      text: `SOSPENSIONE: La lavorazione "${selectedJob.items?.find(i => i.serviceId === pendingSuspensionItemId)?.name}" è stata sospesa. Motivazione: ${suspensionReason}`,
+      date: format(new Date(), 'dd/MM/yyyy HH:mm'),
+      authorId: currentUser.id
+    };
+
+    const updatedMessages = [...(selectedJob.internalMessages || []), notificationMessage];
+
+    updateJob(selectedJob.id, { 
+      items: updatedItems,
+      internalMessages: updatedMessages
+    });
+
+    toast({ 
+      title: "Lavorazione Sospesa", 
+      description: "Notifica inviata al referente del contratto.",
+      variant: "destructive"
+    });
+
+    setIsSuspensionModalOpen(false);
+    setPendingSuspensionItemId(null);
+    setSuspensionReason("");
   };
 
   const handleArchiveJob = () => {
@@ -1604,9 +1664,30 @@ export default function ContrattiPage() {
                             <TableBody>
                               {selectedJob?.items?.map((item, idx) => {
                                 const assignedUser = users.find(u => u.id === item.assignedTo);
+                                const isSuspended = item.status === 'suspended';
+                                
                                 return (
-                                  <TableRow key={idx}>
-                                    <TableCell className="text-sm font-bold">{item.name}</TableCell>
+                                  <TableRow key={idx} className={isSuspended ? "bg-red-50/30" : ""}>
+                                    <TableCell className="text-sm font-bold">
+                                      <div className="flex items-center gap-2">
+                                        {item.name}
+                                        {isSuspended && item.suspensionInfo && (
+                                          <TooltipProvider>
+                                            <Tooltip>
+                                              <TooltipTrigger asChild>
+                                                <Info className="h-3.5 w-3.5 text-red-500 cursor-help" />
+                                              </TooltipTrigger>
+                                              <TooltipContent className="p-3 max-w-xs space-y-1">
+                                                <p className="text-[10px] font-black uppercase text-red-600">Motivazione Sospensione</p>
+                                                <p className="text-xs italic">"{item.suspensionInfo.reason}"</p>
+                                                <Separator className="my-1" />
+                                                <p className="text-[9px] text-muted-foreground">Sospeso il {item.suspensionInfo.date}</p>
+                                              </TooltipContent>
+                                            </Tooltip>
+                                          </TooltipProvider>
+                                        )}
+                                      </div>
+                                    </TableCell>
                                     <TableCell>
                                       <Select value={item.assignedTo || ""} onValueChange={(val) => handleUpdateItemAssignment(item.serviceId, val)}>
                                         <SelectTrigger className="w-[160px] h-8 text-xs">
@@ -1622,9 +1703,10 @@ export default function ContrattiPage() {
                                     <TableCell>
                                       <Badge variant={
                                         item.status === 'completed' ? 'default' :
-                                        item.status === 'in_progress' ? 'secondary' : 'outline'
+                                        item.status === 'in_progress' ? 'secondary' : 
+                                        item.status === 'suspended' ? 'destructive' : 'outline'
                                       } className="text-[9px] uppercase">
-                                        {item.status?.replace('_', ' ')}
+                                        {item.status === 'suspended' ? 'SOSPESO' : item.status?.replace('_', ' ')}
                                       </Badge>
                                     </TableCell>
                                     <TableCell className="text-right">
@@ -1636,6 +1718,9 @@ export default function ContrattiPage() {
                                           <SelectItem value="pending">Pendente</SelectItem>
                                           <SelectItem value="in_progress">In Corso</SelectItem>
                                           <SelectItem value="completed">Completato</SelectItem>
+                                          {(currentUser.role === 'superadmin' || currentUser.role === 'ufficio') && (
+                                            <SelectItem value="suspended" className="text-red-600 font-bold">SOSPENDI</SelectItem>
+                                          )}
                                         </SelectContent>
                                       </Select>
                                     </TableCell>
@@ -1646,12 +1731,51 @@ export default function ContrattiPage() {
                           </Table>
                         </CardContent>
                       </Card>
+
+                      {/* Suspension Modal */}
+                      <Dialog open={isSuspensionModalOpen} onOpenChange={setIsSuspensionModalOpen}>
+                        <DialogContent className="sm:max-w-[450px]">
+                          <DialogHeader>
+                            <DialogTitle className="flex items-center gap-2 text-red-600">
+                              <AlertCircle className="h-5 w-5" /> Sospensione Lavorazione
+                            </DialogTitle>
+                            <DialogDescription>
+                              Stai sospendendo questa attività. Il referente riceverà una notifica automatica. Inserisci la motivazione.
+                            </DialogDescription>
+                          </DialogHeader>
+                          <div className="space-y-4 py-4">
+                            <div className="space-y-2">
+                              <Label className="text-xs uppercase font-black">Motivazione della Sospensione</Label>
+                              <Textarea 
+                                placeholder="es. Mancanza documentazione obbligatoria, sede inaccessibile..."
+                                value={suspensionReason}
+                                onChange={e => setSuspensionReason(e.target.value)}
+                                className="min-h-[100px]"
+                              />
+                            </div>
+                            <div className="grid grid-cols-2 gap-4">
+                              <div className="space-y-1">
+                                <span className="text-[10px] uppercase text-muted-foreground font-bold">Data/Ora Sistema</span>
+                                <p className="text-xs font-bold">{format(new Date(), 'dd/MM/yyyy HH:mm')}</p>
+                              </div>
+                              <div className="space-y-1">
+                                <span className="text-[10px] uppercase text-muted-foreground font-bold">Autore</span>
+                                <p className="text-xs font-bold">{currentUser.name}</p>
+                              </div>
+                            </div>
+                          </div>
+                          <DialogFooter>
+                            <Button variant="ghost" onClick={() => { setIsSuspensionModalOpen(false); setPendingSuspensionItemId(null); }}>Annulla</Button>
+                            <Button variant="destructive" onClick={finalizeSuspension} disabled={!suspensionReason}>Conferma Sospensione</Button>
+                          </DialogFooter>
+                        </DialogContent>
+                      </Dialog>
                     </TabsContent>
 
                     <TabsContent value="chat" className="m-0 w-full max-w-[850px]">
                       <Card className="bg-white shadow-sm border-none flex flex-col h-[500px]">
                         <CardHeader className="border-b">
-                          <CardTitle className="text-sm">Comunicazioni Interne</CardTitle>
+                          <CardTitle className="text-sm">Comunicazioni Interne e Notifiche</CardTitle>
                         </CardHeader>
                         <CardContent className="flex-1 overflow-y-auto p-6 space-y-4">
                           <div className="flex flex-col items-start">
@@ -1660,6 +1784,25 @@ export default function ContrattiPage() {
                             </div>
                             <span className="text-[9px] text-muted-foreground mt-1 ml-1">{selectedJob?.startDate}</span>
                           </div>
+                          
+                          {(selectedJob?.internalMessages || []).map((msg) => {
+                            const author = users.find(u => u.id === msg.authorId);
+                            const isSuspension = msg.text.startsWith('SOSPENSIONE:');
+                            return (
+                              <div key={msg.id} className="flex flex-col items-start">
+                                <div className={cn(
+                                  "p-3 rounded-2xl rounded-tl-none max-w-[80%] text-sm",
+                                  isSuspension ? "bg-red-50 text-red-700 border border-red-100 font-medium" : "bg-muted"
+                                )}>
+                                  {msg.text}
+                                </div>
+                                <div className="flex items-center gap-2 mt-1 ml-1">
+                                  <span className="text-[9px] font-bold">{author?.name || 'Sistema'}</span>
+                                  <span className="text-[9px] text-muted-foreground">{msg.date}</span>
+                                </div>
+                              </div>
+                            );
+                          })}
                         </CardContent>
                         <div className="p-4 border-t flex gap-2">
                           <Input placeholder="Invia un messaggio..." className="h-9" />

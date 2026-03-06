@@ -58,6 +58,12 @@ export interface PaymentEntry {
   note?: string;
 }
 
+export interface SuspensionInfo {
+  reason: string;
+  date: string;
+  authorId: string;
+}
+
 export interface ContractLineItem {
   serviceId: string;
   name: string;
@@ -65,7 +71,8 @@ export interface ContractLineItem {
   price: number;
   taxRate: number;
   assignedTo?: string; // ID dell'utente assegnato
-  status?: 'pending' | 'in_progress' | 'completed'; // Stato della lavorazione
+  status?: 'pending' | 'in_progress' | 'completed' | 'suspended'; // Stato della lavorazione
+  suspensionInfo?: SuspensionInfo;
 }
 
 export interface Contract {
@@ -103,6 +110,12 @@ export interface Contract {
     number: string;
     date: string;
   };
+  internalMessages?: Array<{
+    id: string;
+    text: string;
+    date: string;
+    authorId: string;
+  }>;
 }
 
 export interface WorkOrder {
