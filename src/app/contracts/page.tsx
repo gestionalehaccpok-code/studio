@@ -348,6 +348,7 @@ export default function ContrattiPage() {
         phone: newClientData.phone || "",
         contractIds: [],
         assignedUserIds: assignedIds,
+        createdAt: format(new Date(), 'yyyy-MM-dd'),
       };
       addClient(clientToRegister);
       finalClientId = newClientId;
@@ -1629,11 +1630,11 @@ export default function ContrattiPage() {
                               </TableRow>
                             </TableHeader>
                             <TableBody>
-                              {selectedJob?.initialPayment && selectedJob.initialPayment > 0 && (
+                              {Boolean((selectedJob?.initialPayment ?? 0) > 0) && (
                                 <TableRow>
-                                  <TableCell className="text-xs font-bold">{selectedJob.startDate}</TableCell>
-                                  <TableCell className="text-xs uppercase">{selectedJob.paymentMethod}</TableCell>
-                                  <TableCell className="text-xs text-right font-black">{formatEuro(selectedJob.initialPayment)}</TableCell>
+                                  <TableCell className="text-xs font-bold">{selectedJob?.startDate}</TableCell>
+                                  <TableCell className="text-xs uppercase">{selectedJob?.paymentMethod}</TableCell>
+                                  <TableCell className="text-xs text-right font-black">{formatEuro(selectedJob?.initialPayment || 0)}</TableCell>
                                   <TableCell className="text-xs italic text-muted-foreground">Acconto stipula</TableCell>
                                 </TableRow>
                               )}
