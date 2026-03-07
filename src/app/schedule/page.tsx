@@ -144,6 +144,11 @@ export default function ScadenzarioPage() {
     const baseDate = parseISO(deadlineDate);
     const sharedGroupId = `GRP-${Date.now()}`;
     
+    // Auto-assignment based on client's assigned users
+    const autoAssignedTo = client?.assignedUserIds && client.assignedUserIds.length > 0 
+      ? client.assignedUserIds[0] 
+      : undefined;
+    
     for (let i = 0; i < repetitions; i++) {
       const currentDeadlineDate = durationMonths > 0 
         ? format(addMonths(baseDate, i * durationMonths), 'yyyy-MM-dd')
@@ -166,6 +171,7 @@ export default function ScadenzarioPage() {
           price: servicePrice,
           taxRate: serviceTax,
           status: 'pending',
+          assignedTo: autoAssignedTo, // Automatic assignment
           trainees: isFormationSelected ? trainees : undefined
         }],
         clauses: [],
@@ -834,7 +840,7 @@ export default function ScadenzarioPage() {
                       <TableHead className="font-bold h-12">Scadenza</TableHead>
                       <TableHead className="font-bold h-12">Descrizione Servizio</TableHead>
                       <TableHead className="font-bold h-12">Cliente</TableHead>
-                      <TableHead className="font-bold h-12">Assegnato A</TableHead>
+                      <TableHead className="font-bold h-12">Consulente</TableHead>
                       <TableHead className="font-bold h-12">Protocollo</TableHead>
                       <TableHead className="font-bold h-12 text-center">Stato</TableHead>
                       <TableHead className="text-right font-bold h-12">Azioni</TableHead>
@@ -842,7 +848,7 @@ export default function ScadenzarioPage() {
                   </TableHeader>
                   <TableBody>
                     {filteredWorkItems.map((item, idx) => {
-                      const assignee = users.find(u => u.id === item.assignedTo);
+                      const clientData = clients.find(c => c.id === item.clientId);
                       const isExpired = isBefore(parseISO(item.deadline), new Date());
                       
                       return (
@@ -863,9 +869,19 @@ export default function ScadenzarioPage() {
                           </TableCell>
                           <TableCell className="text-xs font-medium">{item.client}</TableCell>
                           <TableCell>
-                            <div className="flex items-center gap-2 text-[11px]">
-                              <User className="h-3 w-3 text-muted-foreground" />
-                              <span className="font-bold text-slate-700">{assignee?.name || <span className="italic text-muted-foreground font-normal">Non assegnato</span>}</span>
+                            <div className="flex flex-col gap-0.5 text-[11px]">
+                              {clientData?.assignedUserIds?.map(userId => {
+                                const u = users.find(user => user.id === userId);
+                                return u ? (
+                                  <div key={userId} className="flex items-center gap-1.5">
+                                    <User className="h-2.5 w-2.5 text-muted-foreground" />
+                                    <span className="font-bold text-slate-700">{u.name}</span>
+                                  </div>
+                                ) : null;
+                              })}
+                              {(!clientData?.assignedUserIds || clientData.assignedUserIds.length === 0) && (
+                                <span className="italic text-muted-foreground font-normal">Non assegnato</span>
+                              )}
                             </div>
                           </TableCell>
                           <TableCell className="font-mono text-[10px] text-muted-foreground font-bold">{item.contractId}</TableCell>
@@ -1032,7 +1048,7 @@ export default function ScadenzarioPage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label className="text-xs uppercase font-bold text-muted-foreground">Assegnato A</Label>
+                <Label className="text-xs uppercase font-bold text-muted-foreground">Consulente Incaricato</Label>
                 <Select value={editFormData.assignedTo} onValueChange={v => setEditFormData({...editFormData, assignedTo: v})}>
                   <SelectTrigger>
                     <SelectValue placeholder="Seleziona utente..." />
