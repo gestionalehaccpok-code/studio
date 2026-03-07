@@ -17,7 +17,11 @@ import {
   Target,
   ClipboardList,
   Clock,
-  AlertCircle
+  AlertCircle,
+  TrendingUp,
+  TrendingDown,
+  ShieldCheck,
+  Star
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -29,6 +33,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { 
+  ChartContainer, 
+  ChartTooltip, 
+  ChartTooltipContent 
+} from "@/components/ui/chart";
+import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, CartesianGrid } from "recharts";
 
 export default function DashboardPage() {
   const { jobs } = useJobs();
@@ -51,6 +61,7 @@ export default function DashboardPage() {
   }, [authUser, users]);
 
   const isOfficeUser = currentUserProfile?.role === 'ufficio';
+  const isSuperadmin = currentUserProfile?.role === 'superadmin';
 
   const accessibleData = useMemo(() => {
     if (!currentUserProfile) return { jobs: [], clients: [] };
@@ -202,6 +213,43 @@ export default function DashboardPage() {
     return baseStats;
   }, [accessibleData, startDate, endDate, currentUserProfile, jobs, isOfficeUser]);
 
+  const analyticalData = useMemo(() => {
+    if (!isSuperadmin || !isMounted) return null;
+
+    const clientRevenue: Record<string, number> = {};
+    const serviceCounts: Record<string, number> = {};
+
+    accessibleData.jobs.forEach(job => {
+      // Client Revenue
+      if (job.clientId) {
+        clientRevenue[job.clientId] = (clientRevenue[job.clientId] || 0) + (job.value || 0);
+      }
+
+      // Service Counts
+      job.items?.forEach(item => {
+        serviceCounts[item.name] = (serviceCounts[item.name] || 0) + (item.qty || 1);
+      });
+    });
+
+    const sortedClients = Object.entries(clientRevenue)
+      .map(([id, total]) => ({
+        id,
+        client: clients.find(c => c.id === id),
+        total
+      }))
+      .sort((a, b) => b.total - a.total);
+
+    const topSpender = sortedClients[0] || null;
+    const lowSpender = sortedClients.filter(c => c.total > 0).pop() || null;
+
+    const topServices = Object.entries(serviceCounts)
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5);
+
+    return { topSpender, lowSpender, topServices };
+  }, [accessibleData, clients, isSuperadmin, isMounted]);
+
   const recentAcquisitions = useMemo(() => {
     return [...accessibleData.jobs]
       .sort((a, b) => b.startDate.localeCompare(a.startDate))
@@ -272,7 +320,108 @@ export default function DashboardPage() {
           ))}
         </div>
 
-        {!isOfficeUser && (
+        {/* Analytical Section for Superadmin */}
+        {isSuperadmin && analyticalData && (
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-7">
+            <Card className="col-span-4 shadow-sm border-none bg-white overflow-hidden">
+              <CardHeader className="bg-slate-50/50 border-b">
+                <CardTitle className="text-lg font-black flex items-center gap-2">
+                  <Star className="h-5 w-5 text-primary" /> Top 5 Servizi più Venduti
+                </CardTitle>
+                <CardDescription>Classifica basata sulla quantità di prestazioni a contratto.</CardDescription>
+              </CardHeader>
+              <CardContent className="pt-6">
+                <div className="h-[300px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={analyticalData.topServices} layout="vertical" margin={{ left: 40 }}>
+                      <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#f1f5f9" />
+                      <XAxis type="number" hide />
+                      <YAxis 
+                        dataKey="name" 
+                        type="category" 
+                        axisLine={false} 
+                        tickLine={false} 
+                        width={120} 
+                        style={{ fontSize: '10px', fontWeight: 'bold' }} 
+                      />
+                      <Bar 
+                        dataKey="count" 
+                        fill="hsl(var(--primary))" 
+                        radius={[0, 4, 4, 0]} 
+                        barSize={20}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </CardContent>
+            </Card>
+
+            <div className="col-span-3 space-y-6">
+              <Card className="shadow-sm border-none bg-white overflow-hidden">
+                <CardHeader className="bg-green-50/50 border-b border-green-100">
+                  <div className="flex items-center gap-2">
+                    <div className="p-1.5 bg-green-100 text-green-600 rounded-lg">
+                      <TrendingUp className="h-4 w-4" />
+                    </div>
+                    <CardTitle className="text-sm font-black uppercase tracking-widest text-green-700">Top Spender</CardTitle>
+                  </div>
+                </CardHeader>
+                <CardContent className="pt-6">
+                  {analyticalData.topSpender ? (
+                    <div className="space-y-4">
+                      <div className="flex flex-col">
+                        <span className="text-lg font-black text-slate-800">{analyticalData.topSpender.client?.name}</span>
+                        <span className="text-[10px] font-mono text-muted-foreground uppercase">{analyticalData.topSpender.client?.vatNumber}</span>
+                      </div>
+                      <div className="flex justify-between items-end">
+                        <div className="space-y-1">
+                          <p className="text-[9px] font-black uppercase text-muted-foreground">Volume d'affari totale</p>
+                          <p className="text-2xl font-black text-green-600">€{analyticalData.topSpender.total.toLocaleString('it-IT')}</p>
+                        </div>
+                        <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 font-bold uppercase text-[9px]">Cliente VIP</Badge>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground italic">Nessun dato disponibile.</p>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card className="shadow-sm border-none bg-white overflow-hidden">
+                <CardHeader className="bg-red-50/50 border-b border-red-100">
+                  <div className="flex items-center gap-2">
+                    <div className="p-1.5 bg-red-100 text-red-600 rounded-lg">
+                      <TrendingDown className="h-4 w-4" />
+                    </div>
+                    <CardTitle className="text-sm font-black uppercase tracking-widest text-red-700">Low Spender</CardTitle>
+                  </div>
+                </CardHeader>
+                <CardContent className="pt-6">
+                  {analyticalData.lowSpender ? (
+                    <div className="space-y-4">
+                      <div className="flex flex-col">
+                        <span className="text-lg font-black text-slate-800">{analyticalData.lowSpender.client?.name}</span>
+                        <span className="text-[10px] font-mono text-muted-foreground uppercase">{analyticalData.lowSpender.client?.vatNumber}</span>
+                      </div>
+                      <div className="flex justify-between items-end">
+                        <div className="space-y-1">
+                          <p className="text-[9px] font-black uppercase text-muted-foreground">Volume d'affari minimo</p>
+                          <p className="text-2xl font-black text-red-600">€{analyticalData.lowSpender.total.toLocaleString('it-IT')}</p>
+                        </div>
+                        <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200 font-bold uppercase text-[9px]">Potenziale Crescita</Badge>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground italic">Nessun dato disponibile.</p>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        )}
+
+        {/* Historical/Financial Section for Area Managers and Consultants */}
+        {(currentUserProfile?.role === 'capo area' || currentUserProfile?.role === 'consulente') && (
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-7">
             <Card className="col-span-4 shadow-sm border-none bg-white">
               <CardHeader className="border-b bg-slate-50/50">
