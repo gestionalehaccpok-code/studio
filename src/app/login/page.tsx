@@ -49,11 +49,13 @@ export default function LoginPage() {
         });
       }
     } catch (err: any) {
-      console.error("Auth error:", err);
+      // Rimuoviamo console.error per evitare che Next.js mostri l'overlay di errore 
+      // in fase di sviluppo per errori di autenticazione previsti (es. credenziali errate).
+      
       let message = "Si è verificato un errore durante l'autenticazione.";
       
-      // Mapping common Firebase Auth errors
-      if (err.code === 'auth/invalid-credential') {
+      // Mapping dei codici di errore comuni di Firebase Auth
+      if (err.code === 'auth/invalid-credential' || err.code === 'auth/invalid-login-credentials') {
         message = "Credenziali non valide. Controlla email e password.";
       } else if (err.code === 'auth/user-not-found') {
         message = "Utente non trovato.";
@@ -65,6 +67,8 @@ export default function LoginPage() {
         message = "La password deve contenere almeno 6 caratteri.";
       } else if (err.code === 'auth/invalid-email') {
         message = "L'indirizzo email inserito non è valido.";
+      } else if (err.code === 'auth/too-many-requests') {
+        message = "Troppi tentativi falliti. Riprova più tardi.";
       }
       
       setError(message);
