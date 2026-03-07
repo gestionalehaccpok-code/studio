@@ -1,8 +1,23 @@
+"use client";
+
 import { SidebarProvider, SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "./AppSidebar";
 import { Separator } from "@/components/ui/separator";
+import { Bell, Check, Trash2, Info, AlertTriangle, MessageSquare } from "lucide-react";
+import { 
+  Popover, 
+  PopoverContent, 
+  PopoverTrigger 
+} from "@/components/ui/popover";
+import { Button } from "@/components/ui/button";
+import { useNotifications } from "@/lib/contexts/NotificationsContext";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const { notifications, unreadCount, markAsRead, markAllAsRead, clearAll } = useNotifications();
+
   return (
     <SidebarProvider>
       <AppSidebar />
@@ -11,8 +26,94 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <SidebarTrigger className="-ml-1" />
           <Separator orientation="vertical" className="mr-2 h-4" />
           <div className="flex flex-1 items-center justify-between">
-            <div className="text-sm text-muted-foreground font-medium italic">
+            <div className="text-sm text-muted-foreground font-medium italic hidden md:block">
               Benvenuto nel portale di gestione Vinsystem 2.0 AI - Chemical SpA
+            </div>
+            
+            <div className="flex items-center gap-4 ml-auto">
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="ghost" size="icon" className="relative h-10 w-10 rounded-full hover:bg-slate-100">
+                    <Bell className="h-5 w-5 text-slate-600" />
+                    {unreadCount > 0 && (
+                      <span className="absolute top-2 right-2 h-4 w-4 bg-red-600 text-white text-[10px] font-black flex items-center justify-center rounded-full ring-2 ring-white animate-in zoom-in">
+                        {unreadCount}
+                      </span>
+                    )}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[380px] p-0 mr-4 mt-2 shadow-2xl border-none" align="end">
+                  <div className="p-4 border-b bg-slate-50/50 flex items-center justify-between">
+                    <div>
+                      <h3 className="font-black text-sm uppercase tracking-tight">Centro Notifiche</h3>
+                      <p className="text-[10px] text-muted-foreground font-bold">{unreadCount} messaggi non letti</p>
+                    </div>
+                    {notifications.length > 0 && (
+                      <div className="flex gap-1">
+                        <Button variant="ghost" size="sm" className="h-7 text-[9px] uppercase font-black" onClick={markAllAsRead}>
+                          <Check className="h-3 w-3 mr-1" /> Leggi tutto
+                        </Button>
+                        <Button variant="ghost" size="sm" className="h-7 text-[9px] uppercase font-black text-destructive hover:text-destructive" onClick={clearAll}>
+                          <Trash2 className="h-3 w-3 mr-1" /> Pulisci
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                  <ScrollArea className="h-[400px]">
+                    {notifications.length > 0 ? (
+                      <div className="divide-y">
+                        {notifications.map((n) => (
+                          <div 
+                            key={n.id} 
+                            className={cn(
+                              "p-4 hover:bg-slate-50 transition-colors cursor-pointer group relative",
+                              !n.read && "bg-blue-50/30"
+                            )}
+                            onClick={() => markAsRead(n.id)}
+                          >
+                            {!n.read && <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary" />}
+                            <div className="flex gap-3">
+                              <div className={cn(
+                                "mt-1 p-2 rounded-lg shrink-0",
+                                n.type === 'deadline' ? "bg-orange-100 text-orange-600" :
+                                n.type === 'suspension' ? "bg-red-100 text-red-600" :
+                                n.type === 'status_change' ? "bg-green-100 text-green-600" :
+                                "bg-blue-100 text-blue-600"
+                              )}>
+                                {n.type === 'deadline' ? <AlertTriangle className="h-4 w-4" /> :
+                                 n.type === 'suspension' ? <AlertTriangle className="h-4 w-4" /> :
+                                 n.type === 'status_change' ? <Check className="h-4 w-4" /> :
+                                 <Info className="h-4 w-4" />}
+                              </div>
+                              <div className="flex-1 space-y-1">
+                                <p className="text-xs font-bold leading-tight">{n.title}</p>
+                                <p className="text-[11px] text-muted-foreground leading-relaxed">{n.message}</p>
+                                <div className="flex items-center justify-between pt-1">
+                                  <span className="text-[9px] text-slate-400 font-bold uppercase">{n.createdAt}</span>
+                                  {!n.read && <Badge className="text-[8px] h-4 bg-primary/10 text-primary hover:bg-primary/10 border-none">NUOVA</Badge>}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="h-[300px] flex flex-col items-center justify-center text-center p-8 text-muted-foreground">
+                        <div className="p-4 bg-slate-50 rounded-full mb-4">
+                          <Bell className="h-8 w-8 opacity-20" />
+                        </div>
+                        <p className="text-sm font-bold">Nessuna notifica</p>
+                        <p className="text-xs italic">Sei in pari con tutte le attività!</p>
+                      </div>
+                    )}
+                  </ScrollArea>
+                  {notifications.length > 5 && (
+                    <div className="p-2 border-t bg-slate-50/50 text-center">
+                      <Button variant="link" className="text-[10px] uppercase font-black h-6">Vedi tutto lo storico</Button>
+                    </div>
+                  )}
+                </PopoverContent>
+              </Popover>
             </div>
           </div>
         </header>

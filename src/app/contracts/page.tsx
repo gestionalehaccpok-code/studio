@@ -112,6 +112,7 @@ import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients as useClientsV2 } from "@/lib/contexts/ClientsContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
+import { useNotifications } from "@/lib/contexts/NotificationsContext";
 import ClientForm from "@/components/clients/ClientForm";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -132,6 +133,7 @@ export default function ContrattiPage() {
   const { clients: allClients, addClient } = useClientsV2();
   const { services: catalogServices, categories: catalogCategories } = useServices();
   const { users } = useUsers();
+  const { addNotification } = useNotifications();
   const [isSuggesting, setIsSuggesting] = useState(false);
   const [aiContext, setAiContext] = useState("");
   const [isMounted, setIsMounted] = useState(false);
@@ -767,10 +769,24 @@ export default function ContrattiPage() {
       return;
     }
 
+    const item = selectedJob.items?.find(i => i.serviceId === serviceId);
     const updatedItems = selectedJob.items?.map(item => 
       item.serviceId === serviceId ? { ...item, status, suspensionInfo: undefined } : item
     );
+    
     updateJob(selectedJob.id, { items: updatedItems });
+
+    // Notifica automatica al creatore del contratto
+    if (selectedJob.createdBy && item) {
+      addNotification({
+        userId: selectedJob.createdBy,
+        title: "Avanzamento Lavorazione",
+        message: `La lavorazione "${item.name}" per il cliente ${selectedClient?.name} è passata allo stato: ${status?.replace('_', ' ').toUpperCase()}`,
+        type: 'status_change',
+        link: `/contracts?id=${selectedJob.id}`
+      });
+    }
+
     toast({ title: "Stato Aggiornato", description: "Lo stato della lavorazione è stato modificato." });
   };
 
@@ -783,6 +799,7 @@ export default function ContrattiPage() {
       authorId: currentUser.id
     };
 
+    const item = selectedJob.items?.find(i => i.serviceId === pendingSuspensionItemId);
     const updatedItems = selectedJob.items?.map(item => 
       item.serviceId === pendingSuspensionItemId ? { ...item, status: 'suspended' as const, suspensionInfo } : item
     );
@@ -790,7 +807,7 @@ export default function ContrattiPage() {
     // Notification to author
     const notificationMessage = {
       id: `MSG-${Date.now()}`,
-      text: `SOSPENSIONE: La lavorazione "${selectedJob.items?.find(i => i.serviceId === pendingSuspensionItemId)?.name}" è stata sospesa. Motivazione: ${suspensionReason}`,
+      text: `SOSPENSIONE: La lavorazione "${item?.name}" è stata sospesa. Motivazione: ${suspensionReason}`,
       date: format(new Date(), 'dd/MM/yyyy HH:mm'),
       authorId: currentUser.id
     };
@@ -801,6 +818,17 @@ export default function ContrattiPage() {
       items: updatedItems,
       internalMessages: updatedMessages
     });
+
+    // Notifica push/centro notifiche
+    if (selectedJob.createdBy) {
+      addNotification({
+        userId: selectedJob.createdBy,
+        title: "LAVORAZIONE SOSPESA",
+        message: `ATTENZIONE: Il servizio "${item?.name}" del cliente ${selectedClient?.name} è stato sospeso. Motivo: ${suspensionReason}`,
+        type: 'suspension',
+        link: `/contracts?id=${selectedJob.id}`
+      });
+    }
 
     toast({ 
       title: "Lavorazione Sospesa", 

@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -11,8 +10,9 @@ import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
+import { useNotifications } from "@/lib/contexts/NotificationsContext";
 import { useMemo, useState, useEffect, useRef } from "react";
-import { format, isAfter, isBefore, addDays, parseISO, addMonths } from "date-fns";
+import { format, isAfter, isBefore, addDays, parseISO, addMonths, startOfDay } from "date-fns";
 import { 
   CalendarDays, 
   Wallet, 
@@ -46,7 +46,7 @@ import {
   PlusCircle,
   Loader2,
   MessageSquare
-} from "lucide-react";
+} from "lucide-center";
 import { 
   Dialog, 
   DialogContent, 
@@ -79,7 +79,8 @@ export default function ScadenzarioPage() {
   const { jobs, addJob, updateJob, deleteJob, deleteJobs } = useJobs();
   const { clients } = useClients();
   const { users } = useUsers();
-  const { services: catalogServices, inspectionSettings } = useServices();
+  const { services: catalogServices } = useServices();
+  const { addNotification } = useNotifications();
   const { toast } = useToast();
   const [isMounted, setIsMounted] = useState(false);
 
@@ -143,6 +144,39 @@ export default function ScadenzarioPage() {
   useEffect(() => {
     setIsMounted(true);
   }, []);
+
+  // Controllo scadenze critiche all'avvio per generare notifiche
+  useEffect(() => {
+    if (!isMounted) return;
+
+    const checkCriticalDeadlines = () => {
+      const today = startOfDay(new Date());
+      const currentUserId = "1"; // Marco Rossi (Superadmin)
+
+      jobs.forEach(job => {
+        if (job.status !== 'active') return;
+        const endDate = parseISO(job.endDate);
+        const client = clients.find(c => c.id === job.clientId);
+        
+        // Verifica se il cliente è assegnato all'utente o se l'utente è superadmin
+        const isManagedByUser = client?.assignedUserIds?.includes(currentUserId) || currentUserId === "1";
+
+        if (isManagedByUser && isBefore(endDate, today)) {
+          addNotification({
+            userId: currentUserId,
+            title: "SCADENZA SUPERATA",
+            message: `L'attività "${job.title}" per il cliente ${client?.name} è scaduta il ${format(endDate, 'dd/MM/yyyy')}.`,
+            type: 'deadline',
+            link: `/schedule`
+          });
+        }
+      });
+    };
+
+    // Esegui il check dopo un breve ritardo per non appesantire il mount
+    const timeout = setTimeout(checkCriticalDeadlines, 2000);
+    return () => clearTimeout(timeout);
+  }, [isMounted, jobs, clients, addNotification]);
 
   const filteredClients = useMemo(() => {
     return clients.filter(c => 
@@ -427,7 +461,7 @@ export default function ScadenzarioPage() {
         const client = clients.find(c => c.id === job.clientId);
         job.installments.forEach(inst => {
           const instDate = parseISO(inst.date);
-          const now = new Date();
+          const now = startOfDay(new Date());
           
           if (job.paymentStatus !== 'saldato') {
             deadlines.push({
@@ -1115,7 +1149,7 @@ export default function ScadenzarioPage() {
                   <TableBody>
                     {filteredWorkItems.map((item, idx) => {
                       const clientData = clients.find(c => c.id === item.clientId);
-                      const isExpired = isBefore(parseISO(item.deadline), new Date());
+                      const isExpired = isBefore(parseISO(item.deadline), startOfDay(new Date()));
                       
                       return (
                         <TableRow key={idx} className="hover:bg-slate-50/30 group">

@@ -10,6 +10,17 @@ export interface User {
   managedConsultantIds?: string[]; // Per i Capi Area: lista dei consulenti associati
 }
 
+export interface Notification {
+  id: string;
+  userId: string;
+  title: string;
+  message: string;
+  type: 'deadline' | 'status_change' | 'system' | 'suspension';
+  read: boolean;
+  createdAt: string;
+  link?: string;
+}
+
 export interface OrgMember {
   id: string;
   role: string;

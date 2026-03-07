@@ -6,6 +6,7 @@ import { LabProvider } from "@/lib/contexts/LabContext";
 import { ClientsProvider } from "@/lib/contexts/ClientsContext";
 import { ServicesProvider } from "@/lib/contexts/ServicesContext";
 import { UsersProvider } from "@/lib/contexts/UsersContext";
+import { NotificationsProvider } from "@/lib/contexts/NotificationsContext";
 import { FirebaseClientProvider } from '@/firebase/client-provider';
 
 export const metadata: Metadata = {
@@ -32,8 +33,10 @@ export default function RootLayout({
               <ServicesProvider>
                 <JobsProvider>
                   <LabProvider>
-                    {children}
-                    <Toaster />
+                    <NotificationsProvider>
+                      {children}
+                      <Toaster />
+                    </NotificationsProvider>
                   </LabProvider>
                 </JobsProvider>
               </ServicesProvider>
