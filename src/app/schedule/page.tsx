@@ -25,6 +25,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
 
 export default function ScadenzarioPage() {
   const { jobs } = useJobs();
@@ -64,14 +65,14 @@ export default function ScadenzarioPage() {
     const items: any[] = [];
     
     // Filtriamo i lavori basandoci sui clienti accessibili
-    const accessibleJobs = jobs.filter(j => 
-      j.status === 'active' && 
-      accessibleClients.some(c => c.id === j.clientId)
+    const accessibleJobs = jobs.filter(job => 
+      job.status === 'active' && 
+      accessibleClients.some(c => c.id === job.clientId)
     );
 
     accessibleJobs.forEach(job => {
       if (job.items) {
-        const client = accessibleClients.find(c => c.id === j.clientId);
+        const client = accessibleClients.find(c => c.id === job.clientId);
         job.items.forEach(item => {
           if (item.status !== 'completed') {
             // Se ci sono corsisti, creiamo una riga per ognuno (per monitorare la formazione individuale)
