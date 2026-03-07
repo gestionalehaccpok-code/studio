@@ -91,6 +91,7 @@ export default function ContrattiPage() {
   });
   const [isExtractingTrainees, setIsExtractingTrainees] = useState(false);
   const traineeFileInputRef = useRef<HTMLInputElement>(null);
+  const attachmentFileInputRef = useRef<HTMLInputElement>(null);
 
   // Economic States
   const [discount, setDiscount] = useState(0);
@@ -387,6 +388,21 @@ export default function ContrattiPage() {
       }
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleAttachmentUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) {
+      const newFiles = Array.from(e.target.files).map(f => ({
+        name: f.name,
+        size: (f.size / 1024).toFixed(1) + ' KB'
+      }));
+      setAttachments(prev => [...prev, ...newFiles]);
+      toast({ title: "Documento Caricato", description: `Aggiunti ${newFiles.length} file agli allegati.` });
+    }
+  };
+
+  const removeAttachment = (index: number) => {
+    setAttachments(prev => prev.filter((_, i) => i !== index));
   };
 
   const startDrawing = (e: React.MouseEvent | React.TouchEvent) => {
@@ -722,119 +738,182 @@ export default function ContrattiPage() {
               )}
 
               {step === 4 && (
-                <div className="space-y-6">
-                  {selectedServiceIds.map(id => {
-                    const s = catalogServices.find(x => x.id === id);
-                    const config = serviceConfigs[id];
-                    const isTraining = s?.type === 'formazione';
+                <div className="space-y-10">
+                  <div className="space-y-6">
+                    {selectedServiceIds.map(id => {
+                      const s = catalogServices.find(x => x.id === id);
+                      const config = serviceConfigs[id];
+                      const isTraining = s?.type === 'formazione';
 
-                    return (
-                      <Card key={id} className="border-none shadow-sm bg-slate-50/50 overflow-hidden">
-                        <CardHeader className="bg-white border-b py-3 px-4 flex flex-row items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            {isTraining ? <GraduateIcon className="h-4 w-4 text-primary" /> : <Briefcase className="h-4 w-4 text-primary" />}
-                            <CardTitle className="text-sm font-bold">{s?.name}</CardTitle>
-                          </div>
-                          {isTraining && (
-                            <Badge variant="outline" className="text-[9px] uppercase font-black bg-primary/5 text-primary border-primary/20">
-                              Servizio Formativo
-                            </Badge>
-                          )}
-                        </CardHeader>
-                        <CardContent className="p-4 space-y-6">
-                          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <div className="space-y-1.5">
-                              <Label className="text-[10px] uppercase font-black text-muted-foreground">Quantità</Label>
-                              <Input 
-                                type="number" 
-                                min={1} 
-                                value={config.qty} 
-                                onChange={e => setServiceConfigs(prev => ({ ...prev, [id]: { ...prev[id], qty: parseInt(e.target.value) } }))} 
-                                className="bg-white h-9" 
-                                disabled={isTraining} // Bloque qty if training, sync with trainees
-                              />
-                              {isTraining && <p className="text-[9px] text-muted-foreground italic">Sync con elenco corsisti</p>}
+                      return (
+                        <Card key={id} className="border-none shadow-sm bg-slate-50/50 overflow-hidden">
+                          <CardHeader className="bg-white border-b py-3 px-4 flex flex-row items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              {isTraining ? <GraduateIcon className="h-4 w-4 text-primary" /> : <Briefcase className="h-4 w-4 text-primary" />}
+                              <CardTitle className="text-sm font-bold">{s?.name}</CardTitle>
                             </div>
-                            <div className="space-y-1.5">
-                              <Label className="text-[10px] uppercase font-black text-muted-foreground">Prezzo Unitario (€)</Label>
-                              <Input type="number" value={config.price} onChange={e => setServiceConfigs(prev => ({ ...prev, [id]: { ...prev[id], price: parseFloat(e.target.value) } }))} className="bg-white h-9" />
-                            </div>
-                            <div className="space-y-1.5">
-                              <Label className="text-[10px] uppercase font-black text-muted-foreground">Aliquota IVA (%)</Label>
-                              <Select value={config.taxRate.toString()} onValueChange={v => setServiceConfigs(prev => ({ ...prev, [id]: { ...prev[id], taxRate: parseInt(v) } }))}>
-                                <SelectTrigger className="bg-white h-9"><SelectValue /></SelectTrigger>
-                                <SelectContent><SelectItem value="22">22%</SelectItem><SelectItem value="10">10%</SelectItem></SelectContent>
-                              </Select>
-                            </div>
-                          </div>
-
-                          {/* Gestione Corsisti per Formazione */}
-                          {isTraining && (
-                            <div className="space-y-4 pt-4 border-t">
-                              <div className="flex items-center justify-between">
-                                <h4 className="text-[10px] font-black uppercase text-slate-500 tracking-widest">Elenco Partecipanti ({config.trainees.length})</h4>
-                                <div className="flex gap-2">
-                                  <Button 
-                                    variant="outline" 
-                                    size="sm" 
-                                    className="h-8 text-[10px] font-bold gap-2 rounded-lg"
-                                    onClick={() => traineeFileInputRef.current?.click()}
-                                    disabled={isExtractingTrainees}
-                                  >
-                                    {isExtractingTrainees ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scan className="h-3 w-3" />} Scansiona Elenco AI
-                                  </Button>
-                                  <Button 
-                                    size="sm" 
-                                    className="h-8 text-[10px] font-bold gap-2 rounded-lg"
-                                    onClick={() => {
-                                      setActiveServiceForTrainee(id);
-                                      setIsAddTraineeOpen(true);
-                                    }}
-                                  >
-                                    <Plus className="h-3 w-3" /> Aggiungi Corsista
-                                  </Button>
-                                  <input 
-                                    type="file" 
-                                    className="hidden" 
-                                    ref={traineeFileInputRef} 
-                                    accept="image/*" 
-                                    onChange={handleExtractTrainees} 
-                                  />
-                                </div>
+                            {isTraining && (
+                              <Badge variant="outline" className="text-[9px] uppercase font-black bg-primary/5 text-primary border-primary/20">
+                                Servizio Formativo
+                              </Badge>
+                            )}
+                          </CardHeader>
+                          <CardContent className="p-4 space-y-6">
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                              <div className="space-y-1.5">
+                                <Label className="text-[10px] uppercase font-black text-muted-foreground">Quantità</Label>
+                                <Input 
+                                  type="number" 
+                                  min={1} 
+                                  value={config.qty} 
+                                  onChange={e => setServiceConfigs(prev => ({ ...prev, [id]: { ...prev[id], qty: parseInt(e.target.value) } }))} 
+                                  className="bg-white h-9" 
+                                  disabled={isTraining} 
+                                />
+                                {isTraining && <p className="text-[9px] text-muted-foreground italic">Sync con elenco corsisti</p>}
                               </div>
-
-                              {config.trainees.length > 0 ? (
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                                  {config.trainees.map((t) => (
-                                    <div key={t.id} className="bg-white p-3 rounded-xl border flex items-center justify-between group">
-                                      <div className="flex items-center gap-3">
-                                        <div className="bg-slate-100 p-2 rounded-lg">
-                                          <User className="h-4 w-4 text-slate-500" />
-                                        </div>
-                                        <div>
-                                          <p className="text-xs font-bold text-slate-700 leading-none mb-1">{t.name}</p>
-                                          <p className="text-[10px] text-muted-foreground uppercase font-medium">{t.jobRole || 'Mansione non spec.'}</p>
-                                        </div>
-                                      </div>
-                                      <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleRemoveTrainee(id, t.id!)}>
-                                        <Trash2 className="h-3.5 w-3.5" />
-                                      </Button>
-                                    </div>
-                                  ))}
-                                </div>
-                              ) : (
-                                <div className="bg-white/50 border border-dashed rounded-xl py-8 flex flex-col items-center justify-center text-muted-foreground">
-                                  <GraduateIcon className="h-8 w-8 mb-2 opacity-20" />
-                                  <p className="text-[10px] font-bold uppercase tracking-widest">Nessun corsista inserito</p>
-                                  <p className="text-[9px] mt-1 italic">La quantità verrà incrementata automaticamente all'inserimento</p>
-                                </div>
-                              )}
+                              <div className="space-y-1.5">
+                                <Label className="text-[10px] uppercase font-black text-muted-foreground">Prezzo Unitario (€)</Label>
+                                <Input type="number" value={config.price} onChange={e => setServiceConfigs(prev => ({ ...prev, [id]: { ...prev[id], price: parseFloat(e.target.value) } }))} className="bg-white h-9" />
+                              </div>
+                              <div className="space-y-1.5">
+                                <Label className="text-[10px] uppercase font-black text-muted-foreground">Aliquota IVA (%)</Label>
+                                <Select value={config.taxRate.toString()} onValueChange={v => setServiceConfigs(prev => ({ ...prev, [id]: { ...prev[id], taxRate: parseInt(v) } }))}>
+                                  <SelectTrigger className="bg-white h-9"><SelectValue /></SelectTrigger>
+                                  <SelectContent><SelectItem value="22">22%</SelectItem><SelectItem value="10">10%</SelectItem></SelectContent>
+                                </Select>
+                              </div>
                             </div>
-                          )}
-                        </CardContent>
-                      </Card>
-                    );
-                  })}
+
+                            {/* Gestione Corsisti per Formazione */}
+                            {isTraining && (
+                              <div className="space-y-4 pt-4 border-t">
+                                <div className="flex items-center justify-between">
+                                  <h4 className="text-[10px] font-black uppercase text-slate-500 tracking-widest">Elenco Partecipanti ({config.trainees.length})</h4>
+                                  <div className="flex gap-2">
+                                    <Button 
+                                      variant="outline" 
+                                      size="sm" 
+                                      className="h-8 text-[10px] font-bold gap-2 rounded-lg"
+                                      onClick={() => traineeFileInputRef.current?.click()}
+                                      disabled={isExtractingTrainees}
+                                    >
+                                      {isExtractingTrainees ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scan className="h-3 w-3" />} Scansiona Elenco AI
+                                    </Button>
+                                    <Button 
+                                      size="sm" 
+                                      className="h-8 text-[10px] font-bold gap-2 rounded-lg"
+                                      onClick={() => {
+                                        setActiveServiceForTrainee(id);
+                                        setIsAddTraineeOpen(true);
+                                      }}
+                                    >
+                                      <Plus className="h-3 w-3" /> Aggiungi Corsista
+                                    </Button>
+                                    <input 
+                                      type="file" 
+                                      className="hidden" 
+                                      ref={traineeFileInputRef} 
+                                      accept="image/*" 
+                                      onChange={handleExtractTrainees} 
+                                    />
+                                  </div>
+                                </div>
+
+                                {config.trainees.length > 0 ? (
+                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                    {config.trainees.map((t) => (
+                                      <div key={t.id} className="bg-white p-3 rounded-xl border flex items-center justify-between group">
+                                        <div className="flex items-center gap-3">
+                                          <div className="bg-slate-100 p-2 rounded-lg">
+                                            <User className="h-4 w-4 text-slate-500" />
+                                          </div>
+                                          <div>
+                                            <p className="text-xs font-bold text-slate-700 leading-none mb-1">{t.name}</p>
+                                            <p className="text-[10px] text-muted-foreground uppercase font-medium">{t.jobRole || 'Mansione non spec.'}</p>
+                                          </div>
+                                        </div>
+                                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleRemoveTrainee(id, t.id!)}>
+                                          <Trash2 className="h-3.5 w-3.5" />
+                                        </Button>
+                                      </div>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <div className="bg-white/50 border border-dashed rounded-xl py-8 flex flex-col items-center justify-center text-muted-foreground">
+                                    <GraduateIcon className="h-8 w-8 mb-2 opacity-20" />
+                                    <p className="text-[10px] font-bold uppercase tracking-widest">Nessun corsista inserito</p>
+                                    <p className="text-[9px] mt-1 italic">La quantità verrà incrementata automaticamente all'inserimento</p>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </CardContent>
+                        </Card>
+                      );
+                    })}
+                  </div>
+
+                  <div className="mt-10 space-y-6 pt-6 border-t">
+                    <div className="flex items-center gap-2 mb-2">
+                      <div className="p-2 bg-primary/10 rounded-lg text-primary">
+                        <Paperclip className="h-5 w-5" />
+                      </div>
+                      <h3 className="text-lg font-black tracking-tight">Note e Allegati per l'Ufficio</h3>
+                    </div>
+                    
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                      <div className="space-y-3">
+                        <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Comunicazioni per la lavorazione</Label>
+                        <Textarea 
+                          placeholder="Inserisci qui eventuali note o istruzioni per l'ufficio..." 
+                          className="min-h-[150px] bg-white rounded-xl shadow-sm border-slate-200"
+                          value={officeNotes}
+                          onChange={e => setOfficeNotes(e.target.value)}
+                        />
+                      </div>
+                      
+                      <div className="space-y-3">
+                        <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Documenti e Allegati Contratto</Label>
+                        <div 
+                          className="border-2 border-dashed rounded-2xl p-8 flex flex-col items-center justify-center bg-white hover:bg-slate-50 transition-colors cursor-pointer group border-slate-200"
+                          onClick={() => attachmentFileInputRef.current?.click()}
+                        >
+                          <Upload className="h-10 w-10 text-muted-foreground mb-3 group-hover:text-primary transition-colors" />
+                          <p className="text-sm font-bold text-slate-600 text-center">Trascina o clicca per caricare i file</p>
+                          <p className="text-[10px] text-muted-foreground uppercase font-black mt-2 tracking-wider">PDF, Immagini, Word (Max 10MB)</p>
+                          <input 
+                            type="file" 
+                            multiple 
+                            className="hidden" 
+                            ref={attachmentFileInputRef} 
+                            onChange={handleAttachmentUpload} 
+                          />
+                        </div>
+                        
+                        {attachments.length > 0 && (
+                          <div className="grid grid-cols-1 gap-2 mt-4">
+                            {attachments.map((file, idx) => (
+                              <div key={idx} className="flex items-center justify-between p-3 bg-white border border-slate-100 rounded-xl shadow-sm animate-in fade-in slide-in-from-bottom-1">
+                                <div className="flex items-center gap-3">
+                                  <div className="p-2 bg-slate-50 rounded-lg">
+                                    <FileText className="h-4 w-4 text-primary" />
+                                  </div>
+                                  <div className="flex flex-col">
+                                    <span className="text-xs font-bold truncate max-w-[180px]">{file.name}</span>
+                                    <span className="text-[9px] text-muted-foreground uppercase font-black">{file.size}</span>
+                                  </div>
+                                </div>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-red-50 rounded-full" onClick={() => removeAttachment(idx)}>
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -874,25 +953,24 @@ export default function ContrattiPage() {
 
               {step === 6 && (
                 <div className="space-y-8">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                    <div className="space-y-4">
-                      <Label className="text-[10px] uppercase font-black tracking-widest flex items-center gap-2"><PenTool className="h-3 w-3" /> Note Interne</Label>
-                      <Textarea placeholder="Note aggiuntive..." value={officeNotes} onChange={e => setOfficeNotes(e.target.value)} className="min-h-[150px] bg-slate-50 border-none shadow-inner rounded-xl" />
-                    </div>
-                  </div>
-                  <div className="pt-8 border-t">
+                  <div className="pt-4">
                     <Label className="text-lg font-black tracking-tight flex items-center gap-3"><PenTool className="h-6 w-6 text-primary" /> Firma del Committente</Label>
-                    <div className="mt-4 flex flex-col items-center">
-                      <div className="bg-white border-2 rounded-2xl w-full max-w-[600px] h-[250px] relative overflow-hidden shadow-inner">
-                        <canvas ref={canvasRef} width={600} height={250} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={() => setIsDrawing(false)} onMouseLeave={() => setIsDrawing(false)} onTouchStart={startDrawing} onTouchMove={draw} onTouchEnd={() => setIsDrawing(false)} className="w-full cursor-crosshair touch-none" />
+                    <p className="text-sm text-muted-foreground mt-1 mb-6">Acquisisci la firma grafica del rappresentante legale per validare il contratto.</p>
+                    <div className="flex flex-col items-center">
+                      <div className="bg-white border-2 rounded-2xl w-full max-w-[600px] h-[300px] relative overflow-hidden shadow-inner border-slate-200">
+                        <canvas ref={canvasRef} width={600} height={300} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={() => setIsDrawing(false)} onMouseLeave={() => setIsDrawing(false)} onTouchStart={startDrawing} onTouchMove={draw} onTouchEnd={() => setIsDrawing(false)} className="w-full cursor-crosshair touch-none" />
                         {!hasSignature && (
                           <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-20 flex-col gap-2">
-                            <PenTool className="h-12 w-12" />
-                            <p className="text-sm font-black uppercase tracking-widest">Firma qui</p>
+                            <PenTool className="h-16 w-16" />
+                            <p className="text-sm font-black uppercase tracking-widest">Sottoscrivi qui</p>
                           </div>
                         )}
                       </div>
-                      <Button variant="ghost" size="sm" className="mt-2 text-destructive font-bold uppercase text-[10px]" onClick={clearCanvas}>Cancella Firma</Button>
+                      <div className="flex gap-4 mt-4">
+                        <Button variant="outline" size="sm" className="text-destructive font-bold uppercase text-[10px] border-destructive/20 hover:bg-red-50" onClick={clearCanvas}>
+                          <X className="h-3 w-3 mr-1" /> Cancella Firma
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -911,7 +989,7 @@ export default function ContrattiPage() {
                     setStep(step + 1);
                   }}>Prosegui</Button>
                 ) : (
-                  <Button className="rounded-xl px-10 font-black h-11" onClick={handleCreateJob} disabled={!hasSignature}>Finalizza Contratto</Button>
+                  <Button className="rounded-xl px-10 font-black h-11 shadow-lg shadow-primary/20" onClick={handleCreateJob} disabled={!hasSignature}>Finalizza Contratto</Button>
                 )}
               </div>
             </DialogFooter>
