@@ -428,6 +428,13 @@ export default function ContrattiPage() {
     return (viewingContract?.items || []).some(item => (item.trainees?.length || 0) > 0);
   }, [viewingContract]);
 
+  const contractFinancials = useMemo(() => {
+    if (!viewingContract) return { subtotal: 0, tax: 0, total: 0 };
+    const subtotal = viewingContract.items?.reduce((acc, item) => acc + (item.price * item.qty), 0) || 0;
+    const tax = viewingContract.items?.reduce((acc, item) => acc + ((item.price * item.qty) * (item.taxRate / 100)), 0) || 0;
+    return { subtotal, tax, total: subtotal + tax - (viewingContract.discount || 0) };
+  }, [viewingContract]);
+
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
 
   return (
@@ -887,10 +894,64 @@ export default function ContrattiPage() {
                           ))}
                         </TableBody>
                       </Table>
+
+                      {/* Riepilogo Economico Dettagliato */}
+                      <div className="mt-8 space-y-4 border-t-2 pt-6">
+                        <div className="grid grid-cols-2 gap-8">
+                          <div className="space-y-4">
+                            {viewingContract?.initialPayment! > 0 && (
+                              <div className="p-3 bg-green-50 border border-green-100 rounded-lg">
+                                <p className="text-[9px] font-black uppercase text-green-700 mb-1">Acconto Versato ({viewingContract?.paymentMethod})</p>
+                                <p className="text-sm font-black text-green-800">€{viewingContract?.initialPayment?.toLocaleString('it-IT')}</p>
+                              </div>
+                            )}
+                            {viewingContract?.installments && viewingContract.installments.length > 0 && (
+                              <div className="space-y-2">
+                                <h4 className="text-[9px] font-black uppercase text-primary border-b pb-1">Piano Rateale Pattuito</h4>
+                                <div className="space-y-1">
+                                  {viewingContract.installments.map((inst, idx) => (
+                                    <div key={idx} className="flex justify-between items-center text-[10px] font-medium py-1 border-b border-slate-50">
+                                      <span>Rata {idx + 1} ({format(parseISO(inst.date), 'dd/MM/yyyy')})</span>
+                                      <span className="font-bold">€{inst.amount.toLocaleString('it-IT')}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex flex-col gap-2 text-right">
+                            <div className="flex justify-between items-center text-xs">
+                              <span className="text-muted-foreground font-bold uppercase">Totale Servizi</span>
+                              <span className="font-bold">€{contractFinancials.subtotal.toLocaleString('it-IT')}</span>
+                            </div>
+                            <div className="flex justify-between items-center text-xs">
+                              <span className="text-muted-foreground font-bold uppercase">IVA Totale</span>
+                              <span className="font-bold">€{contractFinancials.tax.toLocaleString('it-IT')}</span>
+                            </div>
+                            <Separator className="my-1" />
+                            <div className="flex justify-between items-center">
+                              <span className="text-sm font-black uppercase">Totale Contratto</span>
+                              <span className="text-2xl font-black text-primary">€{contractFinancials.total.toLocaleString('it-IT')}</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
                     </div>
-                    <div className="mt-8 border-t-2 pt-4 flex justify-between items-center">
-                      <span className="text-sm font-black uppercase">Totale Contratto (Inc. IVA)</span>
-                      <span className="text-2xl font-black text-primary">€{viewingContract?.value.toLocaleString('it-IT')}</span>
+
+                    <div className="mt-12 pt-12 flex justify-between gap-12">
+                      <div className="flex-1 border-t-2 border-dashed pt-2">
+                        <p className="text-[8px] font-black uppercase text-muted-foreground mb-10">Firma Committente</p>
+                        {viewingContract?.signature?.data && (
+                          <img src={viewingContract.signature.data} alt="Firma" className="h-16 object-contain" />
+                        )}
+                        {viewingContract?.signature?.method === 'otp' && (
+                          <p className="text-[10px] font-bold text-green-600 italic">Sottoscritto via OTP WhatsApp</p>
+                        )}
+                      </div>
+                      <div className="flex-1 border-t-2 border-dashed pt-2 text-right">
+                        <p className="text-[8px] font-black uppercase text-muted-foreground mb-10">Firma Chemichal S.p.A.</p>
+                        <p className="text-[10px] font-bold">{users.find(u => u.id === viewingContract?.createdBy)?.name}</p>
+                      </div>
                     </div>
                   </div>
                 </TabsContent>
@@ -1058,7 +1119,7 @@ export default function ContrattiPage() {
               <>
                 <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-10">
                   <div className="space-y-1">
-                    {logo && <img src={logo.imageUrl} alt="Logo" width="180" className="mb-2" />}
+                    {logo && <img src={logo.imageUrl} alt="Logo" width={180} className="mb-2" />}
                     <h2 className="text-2xl font-black text-primary uppercase">Chemichal S.p.A.</h2>
                     <p className="text-[9px]">Vico III° Santa Sofia, snc 85032 Teana (PZ) - P.IVA 01787260767</p>
                   </div>
@@ -1087,10 +1148,48 @@ export default function ContrattiPage() {
                     ))}
                   </TableBody>
                 </Table>
-                <div className="mt-12 text-right space-y-1"><p className="text-[10px] font-black uppercase text-muted-foreground">Totale Contratto</p><p className="text-3xl font-black text-primary">€{viewingContract.value.toLocaleString()}</p></div>
+
+                {/* Riepilogo PDF Dettagliato */}
+                <div className="mt-8 grid grid-cols-2 gap-12">
+                  <div className="space-y-4">
+                    {viewingContract.initialPayment! > 0 && (
+                      <div className="p-3 bg-slate-50 border rounded-lg">
+                        <p className="text-[8px] font-black uppercase text-slate-500">Acconto alla sottoscrizione</p>
+                        <p className="text-xs font-black">€{viewingContract.initialPayment?.toLocaleString('it-IT')} ({viewingContract.paymentMethod})</p>
+                      </div>
+                    )}
+                    {viewingContract.installments && viewingContract.installments.length > 0 && (
+                      <div className="space-y-2">
+                        <p className="text-[8px] font-black uppercase text-primary border-b">Scadenze Rateali</p>
+                        {viewingContract.installments.map((inst, i) => (
+                          <div key={i} className="flex justify-between text-[9px] font-bold">
+                            <span>Rata {i + 1} del {format(parseISO(inst.date), 'dd/MM/yyyy')}</span>
+                            <span>€{inst.amount.toLocaleString('it-IT')}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <div className="text-right space-y-1">
+                    <div className="flex justify-between text-[9px] font-bold text-slate-500 uppercase"><span>Imponibile Servizi</span><span>€{contractFinancials.subtotal.toLocaleString('it-IT')}</span></div>
+                    <div className="flex justify-between text-[9px] font-bold text-slate-500 uppercase"><span>Imposta (IVA)</span><span>€{contractFinancials.tax.toLocaleString('it-IT')}</span></div>
+                    <div className="border-t border-slate-200 mt-2 pt-2">
+                      <p className="text-[9px] font-black uppercase text-muted-foreground">Totale Contratto</p>
+                      <p className="text-3xl font-black text-primary">€{contractFinancials.total.toLocaleString('it-IT')}</p>
+                    </div>
+                  </div>
+                </div>
+
                 <div className="mt-auto pt-12 flex justify-between gap-12">
-                  <div className="flex-1 border-t-2 border-dashed pt-2"><p className="text-[8px] font-black uppercase text-muted-foreground mb-10">Firma Committente</p>{viewingContract.signature?.data && <img src={viewingContract.signature.data} className="h-12" />}</div>
-                  <div className="flex-1 border-t-2 border-dashed pt-2 text-right"><p className="text-[8px] font-black uppercase text-muted-foreground mb-10">Firma Chemichal</p><p className="text-[10px] font-bold">{users.find(u => u.id === viewingContract.createdBy)?.name}</p></div>
+                  <div className="flex-1 border-t-2 border-dashed pt-2">
+                    <p className="text-[8px] font-black uppercase text-muted-foreground mb-10">Firma Committente</p>
+                    {viewingContract.signature?.data && <img src={viewingContract.signature.data} className="h-12" />}
+                    {viewingContract.signature?.method === 'otp' && <p className="text-[9px] font-bold text-green-600 italic">Firmato digitalmente via OTP</p>}
+                  </div>
+                  <div className="flex-1 border-t-2 border-dashed pt-2 text-right">
+                    <p className="text-[8px] font-black uppercase text-muted-foreground mb-10">Firma Chemichal S.p.A.</p>
+                    <p className="text-[10px] font-bold">{users.find(u => u.id === viewingContract.createdBy)?.name}</p>
+                  </div>
                 </div>
               </>
             )}
