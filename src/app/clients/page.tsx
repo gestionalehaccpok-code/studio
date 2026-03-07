@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -239,7 +240,12 @@ export default function ClientsPage() {
 
   const openManageModal = (client: Client) => {
     setSelectedClient(client);
-    setFormData({ ...client });
+    // Assicuriamo che orgChart e documents siano array inizializzati
+    setFormData({ 
+      ...client,
+      orgChart: client.orgChart || [],
+      documents: client.documents || []
+    });
     setIsManageModalOpen(true);
   };
 
@@ -332,7 +338,7 @@ export default function ClientsPage() {
       setNewOrgMember(prev => ({
         ...prev,
         trainingDocName: file.name,
-        trainingDocUrl: URL.createObjectURL(file) // Temporaneo per visualizzazione
+        trainingDocUrl: URL.createObjectURL(file) 
       }));
       toast({ title: "Attestato Acquisito", description: `File ${file.name} pronto per l'associazione.` });
     }
