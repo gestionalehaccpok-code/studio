@@ -4,9 +4,9 @@ import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, FlaskConical, Droplets, Pizza, Calendar, Thermometer, Printer, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Tag, Users as UsersIcon, Globe, ShieldCheck, Network, Trash2, UserPlus } from "lucide-react";
+import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, FlaskConical, Droplets, Pizza, Calendar, Thermometer, Printer, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Tag, Users as UsersIcon, Globe, ShieldCheck, Network, Trash2, UserPlus, FileCheck, GraduationCap, Upload } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
@@ -64,6 +64,7 @@ export default function ClientsPage() {
   const { users } = useUsers();
   const { services, categories: catalogCategories } = useServices();
   const { toast } = useToast();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   
   // States
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -120,7 +121,9 @@ export default function ClientsPage() {
     role: "",
     name: "",
     phone: "",
-    email: ""
+    email: "",
+    trainingDocName: "",
+    trainingDocUrl: ""
   });
 
   const getClientCategories = (clientId: string) => {
@@ -286,6 +289,42 @@ export default function ClientsPage() {
       })));
   }, [selectedClient, jobs]);
 
+  const getMemberTrainings = (name: string) => {
+    if (!selectedClient) return [];
+    const clientJobs = jobs.filter(j => j.clientId === selectedClient.id);
+    const trainingNames: string[] = [];
+    
+    clientJobs.forEach(job => {
+      job.items?.forEach(item => {
+        const isFormation = services.find(s => s.id === item.serviceId)?.type === 'formazione';
+        if (isFormation || (item.trainees && item.trainees.length > 0)) {
+          const match = item.trainees?.some(t => t.name.toLowerCase() === name.toLowerCase());
+          if (match) {
+            trainingNames.push(item.name);
+          }
+        }
+      });
+    });
+    
+    return Array.from(new Set(trainingNames));
+  };
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.type !== 'application/pdf') {
+        toast({ title: "Formato Errato", description: "Carica solo file PDF.", variant: "destructive" });
+        return;
+      }
+      setNewOrgMember(prev => ({
+        ...prev,
+        trainingDocName: file.name,
+        trainingDocUrl: URL.createObjectURL(file) // Temporaneo per visualizzazione
+      }));
+      toast({ title: "Attestato Acquisito", description: `File ${file.name} pronto per l'associazione.` });
+    }
+  };
+
   const handleAddOrgMember = () => {
     if (!newOrgMember.role || !newOrgMember.name) {
       toast({ title: "Errore", description: "Inserisci almeno ruolo e nome.", variant: "destructive" });
@@ -296,13 +335,15 @@ export default function ClientsPage() {
       role: newOrgMember.role!,
       name: newOrgMember.name!,
       phone: newOrgMember.phone || "",
-      email: newOrgMember.email || ""
+      email: newOrgMember.email || "",
+      trainingDocName: newOrgMember.trainingDocName,
+      trainingDocUrl: newOrgMember.trainingDocUrl
     };
     setFormData(prev => ({
       ...prev,
       orgChart: [...(prev.orgChart || []), member]
     }));
-    setNewOrgMember({ role: "", name: "", phone: "", email: "" });
+    setNewOrgMember({ role: "", name: "", phone: "", email: "", trainingDocName: "", trainingDocUrl: "" });
   };
 
   const handleRemoveOrgMember = (id: string) => {
@@ -594,7 +635,7 @@ export default function ClientsPage() {
                           </CardTitle>
                         </CardHeader>
                         <CardContent>
-                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                             <div className="space-y-1.5">
                               <Label className="text-[10px] uppercase font-bold text-muted-foreground">Ruolo (es. RSPP, RLS)</Label>
                               <Input 
@@ -614,6 +655,22 @@ export default function ClientsPage() {
                               />
                             </div>
                             <div className="space-y-1.5">
+                              <Label className="text-[10px] uppercase font-bold text-muted-foreground">Attestato Formazione (PDF)</Label>
+                              <div className="flex gap-2">
+                                <div 
+                                  className="flex-1 h-9 bg-white border rounded-md px-3 flex items-center gap-2 text-xs text-muted-foreground cursor-pointer hover:bg-slate-50 truncate"
+                                  onClick={() => fileInputRef.current?.click()}
+                                >
+                                  {newOrgMember.trainingDocName ? (
+                                    <><FileCheck className="h-3 w-3 text-green-600" /> {newOrgMember.trainingDocName}</>
+                                  ) : (
+                                    <><Upload className="h-3 w-3" /> Carica PDF...</>
+                                  )}
+                                </div>
+                                <input type="file" className="hidden" ref={fileInputRef} accept="application/pdf" onChange={handleFileUpload} />
+                              </div>
+                            </div>
+                            <div className="space-y-1.5">
                               <Label className="text-[10px] uppercase font-bold text-muted-foreground">Telefono</Label>
                               <Input 
                                 placeholder="Recapito..." 
@@ -622,7 +679,7 @@ export default function ClientsPage() {
                                 onChange={(e) => setNewOrgMember({...newOrgMember, phone: e.target.value})}
                               />
                             </div>
-                            <div className="space-y-1.5">
+                            <div className="space-y-1.5 lg:col-span-2">
                               <Label className="text-[10px] uppercase font-bold text-muted-foreground">Email</Label>
                               <div className="flex gap-2">
                                 <Input 
@@ -631,7 +688,7 @@ export default function ClientsPage() {
                                   value={newOrgMember.email}
                                   onChange={(e) => setNewOrgMember({...newOrgMember, email: e.target.value})}
                                 />
-                                <Button size="sm" className="h-9" onClick={handleAddOrgMember}>Aggiungi</Button>
+                                <Button size="sm" className="h-9 font-bold px-6" onClick={handleAddOrgMember}>Aggiungi Membro</Button>
                               </div>
                             </div>
                           </div>
@@ -639,38 +696,71 @@ export default function ClientsPage() {
                       </Card>
 
                       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {(formData.orgChart || []).map((member) => (
-                          <Card key={member.id} className="group relative overflow-hidden hover:ring-2 ring-primary/20 transition-all">
-                            <CardHeader className="pb-2 border-b bg-slate-50/50">
-                              <div className="flex items-center justify-between">
-                                <Badge className="bg-primary/10 text-primary border-primary/20 text-[9px] uppercase font-black px-2 py-0">
-                                  {member.role}
-                                </Badge>
-                                <Button 
-                                  variant="ghost" 
-                                  size="icon" 
-                                  className="h-6 w-6 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
-                                  onClick={() => handleRemoveOrgMember(member.id)}
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </Button>
-                              </div>
-                              <CardTitle className="text-base font-bold mt-2">{member.name}</CardTitle>
-                            </CardHeader>
-                            <CardContent className="pt-4 space-y-2">
-                              {member.phone && (
-                                <div className="flex items-center gap-2 text-xs text-slate-600">
-                                  <Phone className="h-3 w-3 text-muted-foreground" /> {member.phone}
+                        {(formData.orgChart || []).map((member) => {
+                          const memberTrainings = getMemberTrainings(member.name);
+                          return (
+                            <Card key={member.id} className="group relative overflow-hidden hover:ring-2 ring-primary/20 transition-all">
+                              <CardHeader className="pb-2 border-b bg-slate-50/50">
+                                <div className="flex items-center justify-between">
+                                  <Badge className="bg-primary/10 text-primary border-primary/20 text-[9px] uppercase font-black px-2 py-0">
+                                    {member.role}
+                                  </Badge>
+                                  <div className="flex gap-1">
+                                    {member.trainingDocUrl && (
+                                      <Button 
+                                        variant="ghost" 
+                                        size="icon" 
+                                        className="h-6 w-6 text-primary"
+                                        onClick={() => window.open(member.trainingDocUrl, '_blank')}
+                                        title="Vedi Attestato PDF"
+                                      >
+                                        <FileCheck className="h-3.5 w-3.5" />
+                                      </Button>
+                                    )}
+                                    <Button 
+                                      variant="ghost" 
+                                      size="icon" 
+                                      className="h-6 w-6 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
+                                      onClick={() => handleRemoveOrgMember(member.id)}
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </div>
                                 </div>
-                              )}
-                              {member.email && (
-                                <div className="flex items-center gap-2 text-xs text-slate-600">
-                                  <Mail className="h-3 w-3 text-muted-foreground" /> {member.email}
+                                <CardTitle className="text-base font-bold mt-2">{member.name}</CardTitle>
+                              </CardHeader>
+                              <CardContent className="pt-4 space-y-4">
+                                <div className="space-y-2">
+                                  {member.phone && (
+                                    <div className="flex items-center gap-2 text-xs text-slate-600">
+                                      <Phone className="h-3 w-3 text-muted-foreground" /> {member.phone}
+                                    </div>
+                                  )}
+                                  {member.email && (
+                                    <div className="flex items-center gap-2 text-xs text-slate-600">
+                                      <Mail className="h-3 w-3 text-muted-foreground" /> {member.email}
+                                    </div>
+                                  )}
                                 </div>
-                              )}
-                            </CardContent>
-                          </Card>
-                        ))}
+
+                                {memberTrainings.length > 0 && (
+                                  <div className="pt-3 border-t space-y-2">
+                                    <p className="text-[9px] font-black text-primary uppercase flex items-center gap-1.5 tracking-wider">
+                                      <GraduationCap className="h-3 w-3" /> Formazione Rilevata
+                                    </p>
+                                    <div className="flex flex-wrap gap-1">
+                                      {memberTrainings.map((t, i) => (
+                                        <Badge key={i} variant="secondary" className="text-[8px] bg-slate-100 text-slate-600 border-none h-4">
+                                          {t}
+                                        </Badge>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
+                              </CardContent>
+                            </Card>
+                          );
+                        })}
                         {(formData.orgChart || []).length === 0 && (
                           <div className="col-span-full py-12 flex flex-col items-center justify-center text-muted-foreground italic bg-slate-50 border border-dashed rounded-xl">
                             <Network className="h-8 w-8 mb-2 opacity-20" />

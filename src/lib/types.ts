@@ -16,6 +16,8 @@ export interface OrgMember {
   name: string;
   phone?: string;
   email?: string;
+  trainingDocName?: string; // Nome del file PDF caricato
+  trainingDocUrl?: string;  // Eventuale URL/Base64 del documento
 }
 
 export interface Client {
