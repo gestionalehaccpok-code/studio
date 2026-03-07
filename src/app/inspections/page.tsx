@@ -334,8 +334,16 @@ export default function InspectionsPage() {
                           onClick={() => { setSelectedClientId(c.id); setSelectedContractId(null); }}
                         >
                           <div className="flex items-center gap-3">
-                            <Building2 className="h-4 w-4 opacity-70" />
-                            <span className="font-bold text-sm">{c.name}</span>
+                            <Building2 className="h-4 w-4 opacity-70 shrink-0" />
+                            <div className="flex flex-col">
+                              <span className="font-bold text-sm">{c.name}</span>
+                              <span className={cn(
+                                "text-[10px] font-medium leading-none mt-1",
+                                selectedClientId === c.id ? "text-white/80" : "text-muted-foreground"
+                              )}>
+                                {c.address}, {c.city} ({c.province})
+                              </span>
+                            </div>
                           </div>
                           {selectedClientId === c.id && <Check className="h-4 w-4" />}
                         </div>
