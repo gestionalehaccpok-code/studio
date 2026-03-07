@@ -4,7 +4,7 @@ import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, FlaskConical, Droplets, Pizza, Calendar, Thermometer, Printer, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Tag, Users as UsersIcon, Globe, ShieldCheck, Network, Trash2, UserPlus, FileCheck, GraduationCap, Upload } from "lucide-react";
+import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, FlaskConical, Droplets, Pizza, Calendar, Thermometer, Printer, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Tag, Users as UsersIcon, Globe, ShieldCheck, Network, Trash2, UserPlus, FileCheck, GraduationCap, Upload, Edit2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -65,6 +65,7 @@ export default function ClientsPage() {
   const { services, categories: catalogCategories } = useServices();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const editFileInputRef = useRef<HTMLInputElement>(null);
   
   // States
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -75,6 +76,10 @@ export default function ClientsPage() {
   const [viewingReport, setViewingReport] = useState<InspectionReport | null>(null);
   const [viewingContract, setViewingContract] = useState<Contract | null>(null);
   const [isExporting, setIsExporting] = useState(false);
+
+  // Editing Org Member State
+  const [editingOrgMember, setEditingOrgMember] = useState<OrgMember | null>(null);
+  const [isEditOrgMemberOpen, setIsEditOrgMemberOpen] = useState(false);
 
   // Filters State
   const [searchQuery, setSearchQuery] = useState("");
@@ -325,6 +330,22 @@ export default function ClientsPage() {
     }
   };
 
+  const handleEditFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file && editingOrgMember) {
+      if (file.type !== 'application/pdf') {
+        toast({ title: "Formato Errato", description: "Carica solo file PDF.", variant: "destructive" });
+        return;
+      }
+      setEditingOrgMember({
+        ...editingOrgMember,
+        trainingDocName: file.name,
+        trainingDocUrl: URL.createObjectURL(file)
+      });
+      toast({ title: "Attestato Acquisito", description: `File ${file.name} pronto per l'aggiornamento.` });
+    }
+  };
+
   const handleAddOrgMember = () => {
     if (!newOrgMember.role || !newOrgMember.name) {
       toast({ title: "Errore", description: "Inserisci almeno ruolo e nome.", variant: "destructive" });
@@ -344,6 +365,22 @@ export default function ClientsPage() {
       orgChart: [...(prev.orgChart || []), member]
     }));
     setNewOrgMember({ role: "", name: "", phone: "", email: "", trainingDocName: "", trainingDocUrl: "" });
+  };
+
+  const handleOpenEditMember = (member: OrgMember) => {
+    setEditingOrgMember({ ...member });
+    setIsEditOrgMemberOpen(true);
+  };
+
+  const handleSaveOrgMemberEdit = () => {
+    if (!editingOrgMember) return;
+    setFormData(prev => ({
+      ...prev,
+      orgChart: (prev.orgChart || []).map(m => m.id === editingOrgMember.id ? editingOrgMember : m)
+    }));
+    setIsEditOrgMemberOpen(false);
+    setEditingOrgMember(null);
+    toast({ title: "Membro Aggiornato", description: "Le modifiche all'organigramma sono state salvate correttamente." });
   };
 
   const handleRemoveOrgMember = (id: string) => {
@@ -720,8 +757,18 @@ export default function ClientsPage() {
                                     <Button 
                                       variant="ghost" 
                                       size="icon" 
+                                      className="h-6 w-6 text-primary opacity-0 group-hover:opacity-100 transition-opacity"
+                                      onClick={() => handleOpenEditMember(member)}
+                                      title="Modifica"
+                                    >
+                                      <Edit2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                    <Button 
+                                      variant="ghost" 
+                                      size="icon" 
                                       className="h-6 w-6 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
                                       onClick={() => handleRemoveOrgMember(member.id)}
+                                      title="Rimuovi"
                                     >
                                       <Trash2 className="h-3.5 w-3.5" />
                                     </Button>
@@ -934,6 +981,73 @@ export default function ClientsPage() {
                 </TabsContent>
               </div>
             </Tabs>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Modifica Membro Organigramma */}
+        <Dialog open={isEditOrgMemberOpen} onOpenChange={setIsEditOrgMemberOpen}>
+          <DialogContent className="sm:max-w-[500px]">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Edit2 className="h-5 w-5 text-primary" /> Modifica Figura Organigramma
+              </DialogTitle>
+            </DialogHeader>
+            {editingOrgMember && (
+              <div className="space-y-4 py-4">
+                <div className="grid grid-cols-1 gap-4">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold uppercase text-muted-foreground">Ruolo</Label>
+                    <Input 
+                      value={editingOrgMember.role} 
+                      onChange={e => setEditingOrgMember({...editingOrgMember, role: e.target.value})} 
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold uppercase text-muted-foreground">Nome e Cognome</Label>
+                    <Input 
+                      value={editingOrgMember.name} 
+                      onChange={e => setEditingOrgMember({...editingOrgMember, name: e.target.value})} 
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold uppercase text-muted-foreground">Attestato Formazione (PDF)</Label>
+                    <div className="flex gap-2">
+                      <div 
+                        className="flex-1 h-10 bg-slate-50 border rounded-md px-3 flex items-center gap-2 text-xs text-muted-foreground cursor-pointer hover:bg-slate-100 truncate"
+                        onClick={() => editFileInputRef.current?.click()}
+                      >
+                        {editingOrgMember.trainingDocName ? (
+                          <><FileCheck className="h-4 w-4 text-green-600" /> {editingOrgMember.trainingDocName}</>
+                        ) : (
+                          <><Upload className="h-4 w-4" /> Carica PDF...</>
+                        )}
+                      </div>
+                      <input type="file" className="hidden" ref={editFileInputRef} accept="application/pdf" onChange={handleEditFileUpload} />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-bold uppercase text-muted-foreground">Telefono</Label>
+                      <Input 
+                        value={editingOrgMember.phone} 
+                        onChange={e => setEditingOrgMember({...editingOrgMember, phone: e.target.value})} 
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-bold uppercase text-muted-foreground">Email</Label>
+                      <Input 
+                        value={editingOrgMember.email} 
+                        onChange={e => setEditingOrgMember({...editingOrgMember, email: e.target.value})} 
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setIsEditOrgMemberOpen(false)}>Annulla</Button>
+              <Button onClick={handleSaveOrgMemberEdit} className="font-bold px-8">Salva Modifiche</Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
 
