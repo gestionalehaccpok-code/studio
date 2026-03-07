@@ -80,6 +80,7 @@ export interface InspectionData {
 export interface Installment {
   date: string;
   amount: number;
+  paid?: boolean; // Flag per indicare se la rata è stata incassata
 }
 
 export interface PaymentEntry {
