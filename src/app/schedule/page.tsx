@@ -105,21 +105,8 @@ export default function ScadenzarioPage() {
       if (job.items) {
         const client = accessibleClients.find(c => c.id === job.clientId);
         job.items.forEach((item, itemIndex) => {
-          if (item.status !== 'completed') {
-            if (item.trainees && item.trainees.length > 0) {
-              item.trainees.forEach((trainee) => {
-                items.push({ 
-                  jobId: job.id, 
-                  itemIndex,
-                  clientId: job.clientId,
-                  clientName: client?.name || "N/D",
-                  serviceName: item.name, 
-                  deadline: job.endDate, 
-                  status: item.status || 'pending', 
-                  traineeName: trainee.name 
-                });
-              });
-            } else {
+          if (item.trainees && item.trainees.length > 0) {
+            item.trainees.forEach((trainee) => {
               items.push({ 
                 jobId: job.id, 
                 itemIndex,
@@ -127,9 +114,20 @@ export default function ScadenzarioPage() {
                 clientName: client?.name || "N/D",
                 serviceName: item.name, 
                 deadline: job.endDate, 
-                status: item.status || 'pending'
+                status: item.status || 'pending', 
+                traineeName: trainee.name 
               });
-            }
+            });
+          } else {
+            items.push({ 
+              jobId: job.id, 
+              itemIndex,
+              clientId: job.clientId,
+              clientName: client?.name || "N/D",
+              serviceName: item.name, 
+              deadline: job.endDate, 
+              status: item.status || 'pending'
+            });
           }
         });
       }
@@ -165,7 +163,7 @@ export default function ScadenzarioPage() {
     newItems[itemIndex] = { ...newItems[itemIndex], status: 'completed' };
     
     updateJob(jobId, { items: newItems });
-    toast({ title: "Attività Completata", description: "L'attività è stata rimossa dallo scadenzario." });
+    toast({ title: "Attività Completata", description: "L'attività è stata aggiornata nello scadenzario." });
   };
 
   const handleDeleteDeadline = (jobId: string) => {
@@ -257,7 +255,7 @@ export default function ScadenzarioPage() {
       item.clientName,
       item.serviceName,
       item.traineeName ? `Corsista: ${item.traineeName}` : "Servizio Aziendale",
-      item.status === 'pending' ? 'In attesa' : item.status === 'in_progress' ? 'In lavorazione' : 'Sospeso',
+      item.status === 'pending' ? 'In attesa' : item.status === 'in_progress' ? 'In lavorazione' : item.status === 'completed' ? 'Completata' : 'Sospeso',
       item.jobId
     ]);
     const csvContent = [
@@ -347,6 +345,7 @@ export default function ScadenzarioPage() {
                     <SelectItem value="all">Tutti gli stati</SelectItem>
                     <SelectItem value="pending">In attesa</SelectItem>
                     <SelectItem value="in_progress">In lavorazione</SelectItem>
+                    <SelectItem value="completed">Completata</SelectItem>
                     <SelectItem value="suspended">Sospeso</SelectItem>
                   </SelectContent>
                 </Select>
@@ -400,7 +399,7 @@ export default function ScadenzarioPage() {
               </TableHeader>
               <TableBody>
                 {filteredItems.map((item, idx) => {
-                  const isOverdue = isMounted && parseISO(item.deadline) < new Date();
+                  const isOverdue = isMounted && parseISO(item.deadline) < new Date() && item.status !== 'completed';
                   return (
                     <TableRow key={idx} className="hover:bg-slate-50/50 transition-colors group">
                       <TableCell>
@@ -432,12 +431,14 @@ export default function ScadenzarioPage() {
                             "uppercase text-[9px] font-black px-2",
                             item.status === 'pending' ? "border-amber-200 text-orange-600 bg-orange-50" :
                             item.status === 'in_progress' ? "border-blue-200 text-blue-600 bg-blue-50" :
+                            item.status === 'completed' ? "border-green-200 text-green-600 bg-green-50" :
                             item.status === 'suspended' ? "border-red-200 text-red-600 bg-red-50" :
                             "border-slate-200 text-slate-600"
                           )}
                         >
                           {item.status === 'pending' ? 'In attesa' : 
                            item.status === 'in_progress' ? 'In lavorazione' : 
+                           item.status === 'completed' ? 'Completata' :
                            item.status === 'suspended' ? 'Sospeso' : item.status}
                         </Badge>
                       </TableCell>
@@ -445,15 +446,17 @@ export default function ScadenzarioPage() {
                         <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                           {isAdmin && (
                             <>
-                              <Button 
-                                variant="ghost" 
-                                size="icon" 
-                                className="h-8 w-8 text-green-600 hover:bg-green-50"
-                                title="Segna come Completato"
-                                onClick={() => handleToggleComplete(item.jobId, item.itemIndex)}
-                              >
-                                <CheckCircle2 className="h-4 w-4" />
-                              </Button>
+                              {item.status !== 'completed' && (
+                                <Button 
+                                  variant="ghost" 
+                                  size="icon" 
+                                  className="h-8 w-8 text-green-600 hover:bg-green-50"
+                                  title="Segna come Completato"
+                                  onClick={() => handleToggleComplete(item.jobId, item.itemIndex)}
+                                >
+                                  <CheckCircle2 className="h-4 w-4" />
+                                </Button>
+                              )}
                               <Button 
                                 variant="ghost" 
                                 size="icon" 
