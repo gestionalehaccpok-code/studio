@@ -1094,7 +1094,7 @@ export default function ClientsPage() {
                                       <div className="flex flex-wrap gap-1.5 mt-1">
                                         {service.trainees.map((t, tIdx) => (
                                           <Badge key={tIdx} variant="secondary" className="text-[9px] font-medium bg-blue-50 text-blue-700 border-blue-100 flex items-center gap-1">
-                                            <UserIcon className="h-2.5 w-2.5" />
+                                            <User className="h-2.5 w-2.5" />
                                             {t.name} {t.jobRole ? `(${t.jobRole})` : ''}
                                           </Badge>
                                         ))}
