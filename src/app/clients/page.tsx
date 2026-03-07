@@ -1087,7 +1087,21 @@ export default function ClientsPage() {
                           <TableBody>
                             {activeServices.map((service, idx) => (
                               <TableRow key={idx}>
-                                <TableCell className="font-bold text-sm text-slate-700">{service.name}</TableCell>
+                                <TableCell className="py-4">
+                                  <div className="flex flex-col gap-1">
+                                    <span className="font-bold text-sm text-slate-700">{service.name}</span>
+                                    {service.trainees && service.trainees.length > 0 && (
+                                      <div className="flex flex-wrap gap-1.5 mt-1">
+                                        {service.trainees.map((t, tIdx) => (
+                                          <Badge key={tIdx} variant="secondary" className="text-[9px] font-medium bg-blue-50 text-blue-700 border-blue-100 flex items-center gap-1">
+                                            <UserIcon className="h-2.5 w-2.5" />
+                                            {t.name} {t.jobRole ? `(${t.jobRole})` : ''}
+                                          </Badge>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
+                                </TableCell>
                                 <TableCell className="text-center text-xs font-medium">
                                   {format(parseISO(service.startDate), 'dd/MM/yyyy')}
                                 </TableCell>
