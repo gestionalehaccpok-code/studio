@@ -53,6 +53,13 @@ export default function ContrattiPage() {
   const { users } = useUsers();
   const { user: authUser } = useUser();
   const { addNotification } = useNotifications();
+
+  // Filters state - DEFINITI PRIMA DI ESSERE USATI IN useMemo
+  const [protocolFilter, setProtocolFilter] = useState("");
+  const [clientFilter, setClientFilter] = useState("");
+  const [paymentFilter, setPaymentFilter] = useState<string>("all");
+  const [workFilter, setWorkFilter] = useState<string>("all");
+
   const [isSuggesting, setIsSuggesting] = useState(false);
   const [aiContext, setAiContext] = useState("");
   const [isMounted, setIsMounted] = useState(false);
@@ -67,6 +74,16 @@ export default function ContrattiPage() {
     if (!authUser) return null;
     return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
   }, [authUser, users]);
+
+  const calculateJobProgress = (items?: ContractLineItem[]) => {
+    if (!items || items.length === 0) return 0;
+    const points = items.reduce((acc, item) => {
+      if (item.status === 'completed') return acc + 1;
+      if (item.status === 'in_progress') return acc + 0.5;
+      return acc;
+    }, 0);
+    return Math.round((points / items.length) * 100);
+  };
 
   // Filtro Contratti per Competenza
   const filteredAcquisitiJobs = useMemo(() => {
@@ -100,7 +117,7 @@ export default function ContrattiPage() {
 
       return matchesProtocol && matchesClient && matchesPayment && matchesWork;
     });
-  }, [allJobs, currentUserProfile, allClients]);
+  }, [allJobs, currentUserProfile, allClients, protocolFilter, clientFilter, paymentFilter, workFilter]);
 
   const accessibleClients = useMemo(() => {
     if (!currentUserProfile) return [];
@@ -115,12 +132,6 @@ export default function ContrattiPage() {
     }
     return allClients.filter(c => (c.assignedUserIds || []).includes(myId));
   }, [allClients, currentUserProfile]);
-
-  // Filters state
-  const [protocolFilter, setProtocolFilter] = useState("");
-  const [clientFilter, setClientFilter] = useState("");
-  const [paymentFilter, setPaymentFilter] = useState<string>("all");
-  const [workFilter, setWorkFilter] = useState<string>("all");
 
   // Wizard States
   const [isNewJobOpen, setIsNewJobOpen] = useState(false);
@@ -160,16 +171,6 @@ export default function ContrattiPage() {
     phone: "",
     assignedUserIds: [],
   });
-
-  const calculateJobProgress = (items?: ContractLineItem[]) => {
-    if (!items || items.length === 0) return 0;
-    const points = items.reduce((acc, item) => {
-      if (item.status === 'completed') return acc + 1;
-      if (item.status === 'in_progress') return acc + 0.5;
-      return acc;
-    }, 0);
-    return Math.round((points / items.length) * 100);
-  };
 
   const handleCreateJob = () => {
     if (!currentUserProfile) return;
