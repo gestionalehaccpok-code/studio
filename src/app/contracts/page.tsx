@@ -75,7 +75,7 @@ export default function ContrattiPage() {
   const [officeNotes, setOfficeNotes] = useState("");
   const [attachments, setAttachments] = useState<Array<{ name: string, size: string }>>([]);
   
-  // New: Proposed services from schedule for "Rinnovo"
+  // Proposed services
   const [proposedDeadlines, setProposedDeadlines] = useState<any[]>([]);
   const [activeCategory, setActiveCategory] = useState<string>("all");
 
@@ -136,7 +136,6 @@ export default function ContrattiPage() {
     return users.filter(u => u.role === 'ufficio' || u.role === 'superadmin');
   }, [users]);
 
-  // Propose deadlines logic when "Rinnovo" is selected
   useEffect(() => {
     if (selectedJobTypes.includes('rinnovo') && selectedClientId) {
       const pending = allJobs.filter(j => 
@@ -422,6 +421,20 @@ export default function ContrattiPage() {
     setViewingContract({ ...viewingContract, payments, paymentStatus: pStatus });
     setPaymentAmount(0); setPaymentNote("");
     toast({ title: "Pagamento Registrato" });
+  };
+
+  const handleToggleInstallmentPaid = (idx: number) => {
+    if (!viewingContract || !viewingContract.installments) return;
+    const newInstallments = [...viewingContract.installments];
+    newInstallments[idx] = { ...newInstallments[idx], paid: !newInstallments[idx].paid };
+    
+    updateJob(viewingContract.id, { installments: newInstallments });
+    setViewingContract({ ...viewingContract, installments: newInstallments });
+    
+    toast({ 
+      title: newInstallments[idx].paid ? "Rata Incassata" : "Rata ripristinata",
+      description: `La rata di €${newInstallments[idx].amount.toLocaleString('it-IT')} è stata aggiornata.`
+    });
   };
 
   const hasTrainingServices = useMemo(() => {
@@ -738,7 +751,7 @@ export default function ContrattiPage() {
                     </div>
                     {isInstallmentPlan && (
                       <div className="space-y-4 animate-in slide-in-from-top-2">
-                        <div className="flex justify-between items-center"><span className="text-xs font-black uppercase">Rate</span><Button size="sm" variant="outline" className="h-7 text-[10px]" onClick={() => setInstallments([...installments, { date: format(new Date(), 'yyyy-MM-dd'), amount: 0 }])}>Aggiungi Rata</Button></div>
+                        <div className="flex justify-between items-center"><span className="text-xs font-black uppercase">Rate</span><Button size="sm" variant="outline" className="h-7 text-[10px]" onClick={() => setInstallments([...installments, { date: format(new Date(), 'yyyy-MM-dd'), amount: 0, paid: false }])}>Aggiungi Rata</Button></div>
                         {installments.map((inst, idx) => (
                           <div key={idx} className="flex gap-2 items-end"><Input type="date" value={inst.date} onChange={e => { const ni = [...installments]; ni[idx].date = e.target.value; setInstallments(ni); }} className="h-9" /><Input type="number" value={inst.amount} onChange={e => { const ni = [...installments]; ni[idx].amount = parseFloat(e.target.value) || 0; setInstallments(ni); }} className="h-9 font-bold" /><Button variant="ghost" size="icon" onClick={() => setInstallments(installments.filter((_, i) => i !== idx))}><Trash2 className="h-4 w-4" /></Button></div>
                         ))}
@@ -895,7 +908,6 @@ export default function ContrattiPage() {
                         </TableBody>
                       </Table>
 
-                      {/* Riepilogo Economico Dettagliato */}
                       <div className="mt-8 space-y-4 border-t-2 pt-6">
                         <div className="grid grid-cols-2 gap-8">
                           <div className="space-y-4">
@@ -911,8 +923,8 @@ export default function ContrattiPage() {
                                 <div className="space-y-1">
                                   {viewingContract.installments.map((inst, idx) => (
                                     <div key={idx} className="flex justify-between items-center text-[10px] font-medium py-1 border-b border-slate-50">
-                                      <span>Rata {idx + 1} ({format(parseISO(inst.date), 'dd/MM/yyyy')})</span>
-                                      <span className="font-bold">€{inst.amount.toLocaleString('it-IT')}</span>
+                                      <span className={cn(inst.paid && "line-through text-muted-foreground")}>Rata {idx + 1} ({format(parseISO(inst.date), 'dd/MM/yyyy')})</span>
+                                      <span className={cn("font-bold", inst.paid ? "text-green-600" : "text-slate-700")}>€{inst.amount.toLocaleString('it-IT')}</span>
                                     </div>
                                   ))}
                                 </div>
@@ -1059,18 +1071,63 @@ export default function ContrattiPage() {
 
                 <TabsContent value="pagamenti" className="h-full m-0 p-8 overflow-y-auto">
                   <div className="grid grid-cols-3 gap-8">
-                    <div className="col-span-2 space-y-6">
-                      <div className="flex items-center justify-between"><h3 className="font-bold text-lg flex items-center gap-2"><Receipt className="h-5 w-5 text-primary" /> Storico Incassi</h3><Badge variant="outline" className="font-black uppercase text-[10px]">{viewingContract?.paymentStatus?.replace('_', ' ')}</Badge></div>
-                      <div className="bg-white border rounded-xl overflow-hidden shadow-sm">
-                        <Table>
-                          <TableHeader className="bg-slate-50"><TableRow><TableHead className="text-[10px] font-black uppercase">Data</TableHead><TableHead className="text-[10px] font-black uppercase">Metodo</TableHead><TableHead className="text-[10px] font-black uppercase">Note</TableHead><TableHead className="text-[10px] font-black uppercase text-right">Importo</TableHead></TableRow></TableHeader>
-                          <TableBody>
-                            {viewingContract?.payments?.map((p, i) => (
-                              <TableRow key={i}><TableCell className="text-xs font-medium">{p.date}</TableCell><TableCell><Badge variant="secondary" className="text-[9px] uppercase font-bold">{p.method}</Badge></TableCell><TableCell className="text-xs italic text-muted-foreground">{p.note}</TableCell><TableCell className="text-right font-black text-green-600">€{p.amount.toLocaleString()}</TableCell></TableRow>
-                            ))}
-                            {(!viewingContract?.payments || viewingContract.payments.length === 0) && <TableRow><TableCell colSpan={4} className="h-20 text-center text-muted-foreground italic text-xs">Nessun pagamento registrato.</TableCell></TableRow>}
-                          </TableBody>
-                        </Table>
+                    <div className="col-span-2 space-y-10">
+                      {/* Sezione Rate (Nuova) */}
+                      {viewingContract?.installments && viewingContract.installments.length > 0 && (
+                        <div className="space-y-4">
+                          <h3 className="font-bold text-lg flex items-center gap-2"><Calendar className="h-5 w-5 text-amber-600" /> Piano di Ammortamento</h3>
+                          <div className="bg-white border rounded-xl overflow-hidden shadow-sm">
+                            <Table>
+                              <TableHeader className="bg-amber-50/50">
+                                <TableRow>
+                                  <TableHead className="w-12 text-center">Spunta</TableHead>
+                                  <TableHead className="font-black uppercase text-[10px]">Scadenza Rata</TableHead>
+                                  <TableHead className="font-black uppercase text-[10px]">Stato</TableHead>
+                                  <TableHead className="text-right font-black uppercase text-[10px]">Importo</TableHead>
+                                </TableRow>
+                              </TableHeader>
+                              <TableBody>
+                                {viewingContract.installments.map((inst, i) => (
+                                  <TableRow key={i} className={cn("transition-colors", inst.paid ? "bg-green-50/30" : "hover:bg-slate-50")}>
+                                    <TableCell className="text-center">
+                                      <Checkbox 
+                                        checked={inst.paid} 
+                                        onCheckedChange={() => handleToggleInstallmentPaid(i)}
+                                        className="h-5 w-5"
+                                      />
+                                    </TableCell>
+                                    <TableCell className={cn("text-sm font-bold", inst.paid ? "text-slate-400" : "text-slate-700")}>
+                                      {format(parseISO(inst.date), 'dd/MM/yyyy')}
+                                    </TableCell>
+                                    <TableCell>
+                                      <Badge variant={inst.paid ? 'default' : 'outline'} className={cn("uppercase text-[8px] font-black", inst.paid ? "bg-green-600 border-none" : "border-amber-200 text-amber-700 bg-amber-50")}>
+                                        {inst.paid ? 'INCASSATA' : 'PENDENTE'}
+                                      </Badge>
+                                    </TableCell>
+                                    <TableCell className={cn("text-right font-black", inst.paid ? "text-slate-400" : "text-primary")}>
+                                      €{inst.amount.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                                    </TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="space-y-4">
+                        <div className="flex items-center justify-between"><h3 className="font-bold text-lg flex items-center gap-2"><Receipt className="h-5 w-5 text-primary" /> Storico Movimenti Cassa</h3><Badge variant="outline" className="font-black uppercase text-[10px]">{viewingContract?.paymentStatus?.replace('_', ' ')}</Badge></div>
+                        <div className="bg-white border rounded-xl overflow-hidden shadow-sm">
+                          <Table>
+                            <TableHeader className="bg-slate-50"><TableRow><TableHead className="text-[10px] font-black uppercase">Data</TableHead><TableHead className="text-[10px] font-black uppercase">Metodo</TableHead><TableHead className="text-[10px] font-black uppercase">Note</TableHead><TableHead className="text-[10px] font-black uppercase text-right">Importo</TableHead></TableRow></TableHeader>
+                            <TableBody>
+                              {viewingContract?.payments?.map((p, i) => (
+                                <TableRow key={i}><TableCell className="text-xs font-medium">{p.date}</TableCell><TableCell><Badge variant="secondary" className="text-[9px] uppercase font-bold">{p.method}</Badge></TableCell><TableCell className="text-xs italic text-muted-foreground">{p.note}</TableCell><TableCell className="text-right font-black text-green-600">€{p.amount.toLocaleString()}</TableCell></TableRow>
+                              ))}
+                              {(!viewingContract?.payments || viewingContract.payments.length === 0) && <TableRow><TableCell colSpan={4} className="h-20 text-center text-muted-foreground italic text-xs">Nessun pagamento registrato.</TableCell></TableRow>}
+                            </TableBody>
+                          </Table>
+                        </div>
                       </div>
                     </div>
                     <div className="space-y-6">
@@ -1163,8 +1220,8 @@ export default function ContrattiPage() {
                         <p className="text-[8px] font-black uppercase text-primary border-b">Scadenze Rateali</p>
                         {viewingContract.installments.map((inst, i) => (
                           <div key={i} className="flex justify-between text-[9px] font-bold">
-                            <span>Rata {i + 1} del {format(parseISO(inst.date), 'dd/MM/yyyy')}</span>
-                            <span>€{inst.amount.toLocaleString('it-IT')}</span>
+                            <span className={cn(inst.paid && "line-through opacity-50")}>Rata {i + 1} del {format(parseISO(inst.date), 'dd/MM/yyyy')}</span>
+                            <span className={cn(inst.paid && "text-green-600")}>€{inst.amount.toLocaleString('it-IT')}</span>
                           </div>
                         ))}
                       </div>
@@ -1199,7 +1256,7 @@ export default function ContrattiPage() {
               <>
                 <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-10">
                   <div className="space-y-1">
-                    {logo && <img src={logo.imageUrl} alt="Logo" width="180" className="mb-2" />}
+                    {logo && <img src={logo.imageUrl} alt="Logo" width={180} className="mb-2" />}
                     <h2 className="text-2xl font-black text-primary uppercase">Registro Formazione</h2>
                     <p className="text-[9px]">Chemichal S.p.A. - Protocollo Rif: {viewingContract.id}</p>
                   </div>
