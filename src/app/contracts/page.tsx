@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Plus, Search, Wand2, Check, Trash2, Euro, PenTool, Wallet, Receipt, Eye, Upload, PlusCircle, FileCheck, MessageSquare, Send, Building2, History, Briefcase, Filter, X, Archive, ArchiveRestore, Loader2, FileDown, FileText, AlertCircle, Info, Paperclip, GraduationCap, Calendar, Fingerprint, UserPlus, Users, ArrowLeft, LayoutGrid, ShieldCheck, ClipboardList, Scan, AlertTriangle, Layers, Settings2, ExternalLink } from "lucide-react";
+import { Plus, Search, Wand2, Check, Trash2, Euro, PenTool, Wallet, Receipt, Eye, Upload, PlusCircle, FileCheck, MessageSquare, Send, Building2, History, Briefcase, Filter, X, Archive, ArchiveRestore, Loader2, FileDown, FileText, AlertCircle, Info, Paperclip, GraduationCap, Calendar, Fingerprint, UserPlus, Users, ArrowLeft, LayoutGrid, ShieldCheck, ClipboardList, Scan, AlertTriangle, Layers, Settings2, ExternalLink, Mail, Phone, UserCheck } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -55,6 +55,12 @@ export default function ContrattiPage() {
   const { user: authUser } = useUser();
   const { addNotification } = useNotifications();
 
+  // Filters state - Moved up to avoid initialization errors
+  const [protocolFilter, setProtocolFilter] = useState("");
+  const [clientFilter, setClientFilter] = useState("");
+  const [paymentFilter, setPaymentFilter] = useState<string>("all");
+  const [workFilter, setWorkFilter] = useState<string>("all");
+
   // Wizard States
   const [isNewJobOpen, setIsNewJobOpen] = useState(false);
   const [step, setStep] = useState(1);
@@ -94,17 +100,10 @@ export default function ContrattiPage() {
     assignedUserIds: [],
   });
 
-  // Filters state
-  const [protocolFilter, setProtocolFilter] = useState("");
-  const [clientFilter, setClientFilter] = useState("");
-  const [paymentFilter, setPaymentFilter] = useState<string>("all");
-  const [workFilter, setWorkFilter] = useState<string>("all");
-
   // Viewing state
   const [viewingContract, setViewingContract] = useState<Contract | null>(null);
 
   const [isSuggesting, setIsSuggesting] = useState(false);
-  const [aiContext, setAiContext] = useState("");
   const [isMounted, setIsMounted] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const { toast } = useToast();
@@ -121,6 +120,10 @@ export default function ContrattiPage() {
   const isAdmin = useMemo(() => {
     return currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio';
   }, [currentUserProfile]);
+
+  const officeUsers = useMemo(() => {
+    return users.filter(u => u.role === 'ufficio');
+  }, [users]);
 
   const calculateJobProgress = (items?: ContractLineItem[]) => {
     if (!items || items.length === 0) return 0;
@@ -317,6 +320,21 @@ export default function ContrattiPage() {
     setIsExporting(true);
     await downloadPdf('viewing-contract-preview', `Contratto_${viewingContract.id}.pdf`);
     setIsExporting(false);
+  };
+
+  const handleAssignItem = (itemIndex: number, userId: string) => {
+    if (!viewingContract) return;
+    const newItems = [...(viewingContract.items || [])];
+    newItems[itemIndex] = { ...newItems[itemIndex], assignedTo: userId };
+    
+    updateJob(viewingContract.id, { items: newItems });
+    setViewingContract({ ...viewingContract, items: newItems });
+    
+    const assignedUser = users.find(u => u.id === userId);
+    toast({ 
+      title: "Lavorazione Assegnata", 
+      description: `Il servizio è stato assegnato a ${assignedUser?.name}.` 
+    });
   };
 
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
@@ -744,6 +762,9 @@ export default function ContrattiPage() {
                     <TabsTrigger value="anteprima" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 font-bold gap-2">
                       <Eye className="h-4 w-4" /> Anteprima
                     </TabsTrigger>
+                    <TabsTrigger value="lavorazioni" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 font-bold gap-2">
+                      <ClipboardList className="h-4 w-4" /> Lavorazioni
+                    </TabsTrigger>
                     <TabsTrigger value="pagamenti" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 font-bold gap-2">
                       <Wallet className="h-4 w-4" /> Pagamenti
                     </TabsTrigger>
@@ -761,7 +782,6 @@ export default function ContrattiPage() {
                 <div className="flex-1 overflow-hidden">
                   <TabsContent value="anteprima" className="h-full m-0 p-0 overflow-y-auto bg-slate-200/30">
                     <div className="p-8">
-                      {/* Document Preview for PDF Generation */}
                       <div id="viewing-contract-preview" className="bg-white shadow-xl mx-auto p-12 min-h-[1000px] border max-w-[800px] text-slate-800 flex flex-col">
                         <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-8">
                           <div className="space-y-1">
@@ -874,6 +894,79 @@ export default function ContrattiPage() {
                             </div>
                           </div>
                         </div>
+                      </div>
+                    </div>
+                  </TabsContent>
+
+                  <TabsContent value="lavorazioni" className="h-full m-0 p-8 overflow-y-auto">
+                    <div className="space-y-6">
+                      <div className="flex items-center justify-between border-b pb-4">
+                        <div className="flex items-center gap-3">
+                          <div className="p-2 bg-primary/10 rounded-lg text-primary">
+                            <UserCheck className="h-5 w-5" />
+                          </div>
+                          <div>
+                            <h3 className="font-bold text-lg">Pianificazione Servizi</h3>
+                            <p className="text-xs text-muted-foreground font-medium">Assegna le lavorazioni al personale dell'ufficio.</p>
+                          </div>
+                        </div>
+                        <Badge variant="outline" className="font-black text-[10px] uppercase">{viewingContract?.items?.length} Attività</Badge>
+                      </div>
+
+                      <div className="border rounded-xl overflow-hidden bg-white shadow-sm">
+                        <Table>
+                          <TableHeader className="bg-slate-50">
+                            <TableRow>
+                              <TableHead className="font-black text-[10px] uppercase text-slate-700">Servizio</TableHead>
+                              <TableHead className="font-black text-[10px] uppercase text-slate-700">Assegnato a (Ufficio)</TableHead>
+                              <TableHead className="font-black text-[10px] uppercase text-slate-700">Stato</TableHead>
+                              <TableHead className="font-black text-[10px] uppercase text-slate-700 text-center">Quantità</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {viewingContract?.items?.map((item, idx) => (
+                              <TableRow key={idx} className="hover:bg-slate-50/50">
+                                <TableCell className="font-bold text-sm text-slate-700">{item.name}</TableCell>
+                                <TableCell>
+                                  <Select 
+                                    value={item.assignedTo || ""} 
+                                    onValueChange={(val) => handleAssignItem(idx, val)}
+                                  >
+                                    <SelectTrigger className="h-9 w-[220px] bg-white border-slate-200 text-xs font-bold">
+                                      <SelectValue placeholder="Non assegnato" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {officeUsers.map(u => (
+                                        <SelectItem key={u.id} value={u.id} className="text-xs font-medium">
+                                          {u.name}
+                                        </SelectItem>
+                                      ))}
+                                      {officeUsers.length === 0 && (
+                                        <div className="p-2 text-[10px] italic text-muted-foreground">Nessun utente ufficio disponibile</div>
+                                      )}
+                                    </SelectContent>
+                                  </Select>
+                                </TableCell>
+                                <TableCell>
+                                  <Badge 
+                                    variant="outline" 
+                                    className={cn(
+                                      "uppercase text-[9px] font-black px-2",
+                                      item.status === 'completed' ? "bg-green-50 text-green-700 border-green-200" :
+                                      item.status === 'in_progress' ? "bg-blue-50 text-blue-700 border-blue-200" :
+                                      "bg-slate-50 text-slate-600 border-slate-200"
+                                    )}
+                                  >
+                                    {item.status === 'pending' ? 'In attesa' : 
+                                     item.status === 'in_progress' ? 'In corso' : 
+                                     item.status === 'completed' ? 'Completato' : item.status}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell className="text-center font-bold text-xs">{item.qty}</TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
                       </div>
                     </div>
                   </TabsContent>
