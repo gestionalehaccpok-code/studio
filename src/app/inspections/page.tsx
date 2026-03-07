@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Search, Eye, Calendar, Building2, ClipboardCheck, Check, PenTool, ChevronRight, ChevronLeft, FlaskConical, Droplets, Pizza, Trash2, MapPin, Beaker, Loader2, FileDown, MessageSquare, Wand2, Clock, Thermometer, ListChecks, Info } from "lucide-react";
+import { Plus, Search, Eye, Calendar, Building2, ClipboardCheck, Check, PenTool, ChevronRight, ChevronLeft, FlaskConical, Droplets, Pizza, Trash2, MapPin, Beaker, Loader2, FileDown, MessageSquare, Wand2, Clock, Thermometer, ListChecks, Info, FileText, ExternalLink } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useJobs } from "@/lib/contexts/JobsContext";
@@ -28,6 +28,8 @@ import { downloadPdf } from "@/lib/pdf-export";
 import { populateInspectionReport } from "@/ai/flows/ai-inspection-report-populator";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import Image from "next/image";
+import { PlaceHolderImages } from "@/lib/placeholder-images";
 
 const DEFAULT_CHECKLIST: ChecklistItem[] = [
   { label: "Rispetto delle procedure di autocontrollo e di sanificazione di attrezzature e locali", status: 'conforme', notes: "" },
@@ -49,9 +51,11 @@ export default function InspectionsPage() {
   // States
   const [reports, setReports] = useState<InspectionReport[]>([]);
   const [isNewReportOpen, setIsNewReportOpen] = useState(false);
+  const [viewingReport, setViewingReport] = useState<InspectionReport | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [isMounted, setIsMounted] = useState(false);
   const [isSuggesting, setIsSuggesting] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   
   // Wizard state
   const [step, setStep] = useState(1);
@@ -119,7 +123,7 @@ export default function InspectionsPage() {
   const filteredReports = useMemo(() => {
     return accessibleReports.filter(r => {
       const contract = allContracts.find(c => c.id === r.contractId);
-      const client = allClients.find(cl => cl.id === (contract?.clientId || r.id.split('-')[0])); // Fallback logic
+      const client = allClients.find(cl => cl.id === (contract?.clientId || r.id.split('-')[0]));
       const search = searchQuery.toLowerCase();
       return r.id.toLowerCase().includes(search) || 
              client?.name.toLowerCase().includes(search) ||
@@ -183,6 +187,21 @@ export default function InspectionsPage() {
     });
   };
 
+  const handleDownloadPdf = async () => {
+    if (!viewingReport) return;
+    setIsExporting(true);
+    await downloadPdf('viewing-report-export-container', `Verbale_${viewingReport.id}.pdf`);
+    setIsExporting(false);
+  };
+
+  const handleShareWhatsApp = () => {
+    if (!viewingReport) return;
+    const client = allClients.find(c => c.contractIds.includes(viewingReport.contractId) || viewingReport.id.startsWith(c.id));
+    const text = `Gentile cliente, le inviamo il verbale di ispezione ${viewingReport.id} del ${viewingReport.date}. Saluti Chemichal SpA`;
+    const url = `https://wa.me/${client?.phone.replace(/\s+/g, '') || ''}?text=${encodeURIComponent(text)}`;
+    window.open(url, '_blank');
+  };
+
   // Signature Canvas Helpers
   const startDrawing = (e: any) => {
     setIsDrawing(true);
@@ -215,6 +234,8 @@ export default function InspectionsPage() {
       setHasSignature(false);
     }
   };
+
+  const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
 
   return (
     <DashboardLayout>
@@ -272,7 +293,7 @@ export default function InspectionsPage() {
                       <TableCell className="font-mono text-[10px] text-muted-foreground uppercase">{r.contractId}</TableCell>
                       <TableCell className="text-xs">{inspector?.name}</TableCell>
                       <TableCell className="text-right">
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-primary">
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-primary hover:bg-primary/10" onClick={() => setViewingReport(r)}>
                           <Eye className="h-4 w-4" />
                         </Button>
                       </TableCell>
@@ -291,7 +312,223 @@ export default function InspectionsPage() {
           </CardContent>
         </Card>
 
-        {/* Wizard Nuovo Verbale Unificato */}
+        {/* Modal Visualizzazione Verbale */}
+        <Dialog open={!!viewingReport} onOpenChange={(open) => !open && setViewingReport(null)}>
+          <DialogContent className="sm:max-w-[900px] max-h-[90vh] flex flex-col p-0 overflow-hidden rounded-2xl">
+            <DialogHeader className="p-6 border-b bg-slate-50/50">
+              <div className="flex items-center justify-between">
+                <div>
+                  <DialogTitle className="text-2xl font-black tracking-tight flex items-center gap-3">
+                    <ClipboardCheck className="h-6 w-6 text-primary" />
+                    Verbale Ispezione {viewingReport?.id}
+                  </DialogTitle>
+                  <DialogDescription className="font-bold text-[10px] uppercase text-primary mt-1">
+                    Eseguito il {viewingReport?.date} da {users.find(u => u.id === viewingReport?.inspectorId)?.name}
+                  </DialogDescription>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="sm" className="gap-2 font-bold border-green-200 text-green-600" onClick={handleShareWhatsApp}>
+                    <MessageSquare className="h-4 w-4" /> WhatsApp
+                  </Button>
+                  <Button variant="outline" size="sm" className="gap-2 font-bold" onClick={handleDownloadPdf} disabled={isExporting}>
+                    {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} Scarica PDF
+                  </Button>
+                </div>
+              </div>
+            </DialogHeader>
+
+            <ScrollArea className="flex-1 p-8 bg-slate-100/30">
+              <div className="max-w-3xl mx-auto space-y-8">
+                {/* Anteprima Documento */}
+                <div className="bg-white shadow-xl border p-12 text-slate-800 space-y-10 min-h-[1000px] relative">
+                  <div className="flex justify-between items-start border-b-2 border-primary pb-6">
+                    <div className="space-y-1">
+                      {logo && <Image src={logo.imageUrl} alt="Logo" width={180} height={60} className="mb-2 object-contain" />}
+                      <h2 className="text-2xl font-black text-primary uppercase">Chemichal S.p.A.</h2>
+                      <p className="text-[10px] leading-relaxed">
+                        Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
+                        P.IVA 01787260767 - Numero Verde 800980404
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <h1 className="text-2xl font-black uppercase tracking-tighter">Verbale Ispezione</h1>
+                      <p className="text-xs font-bold text-muted-foreground">ID: {viewingReport?.id}</p>
+                      <p className="text-[10px]">Data: {viewingReport?.date}</p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-8">
+                    <div className="space-y-2">
+                      <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b">Dati Committente</h3>
+                      <div className="space-y-0.5">
+                        {(() => {
+                          const client = allClients.find(c => c.contractIds.includes(viewingReport?.contractId || '') || viewingReport?.id.startsWith(c.id));
+                          return (
+                            <>
+                              <p className="text-sm font-black">{client?.name || "N/D"}</p>
+                              <p className="text-xs">{client?.address}, {client?.city}</p>
+                              <p className="text-xs">P.IVA: {client?.vatNumber}</p>
+                            </>
+                          );
+                        })()}
+                      </div>
+                    </div>
+                    <div className="space-y-2 text-right">
+                      <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b">Riferimenti Tecnici</h3>
+                      <p className="text-xs">Protocollo: <span className="font-bold">{viewingReport?.contractId}</span></p>
+                      <p className="text-xs">Ispettore: <span className="font-bold">{users.find(u => u.id === viewingReport?.inspectorId)?.name}</span></p>
+                    </div>
+                  </div>
+
+                  {viewingReport?.inspectionData?.checklist && (
+                    <div className="space-y-4">
+                      <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b">Verifiche di Conformità</h3>
+                      <div className="grid gap-2">
+                        {viewingReport.inspectionData.checklist.map((item, i) => (
+                          <div key={i} className="flex items-center justify-between text-xs py-1 border-b border-slate-50 last:border-0">
+                            <span className="flex-1 pr-4">{item.label}</span>
+                            <Badge variant="outline" className={cn(
+                              "uppercase text-[8px] font-black px-2",
+                              item.status === 'conforme' ? "bg-green-50 text-green-700 border-green-200" :
+                              item.status === 'non_conforme' ? "bg-red-50 text-red-700 border-red-200" : "bg-slate-50"
+                            )}>
+                              {item.status.replace('_', ' ')}
+                            </Badge>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {(viewingReport?.inspectionData?.tamponi?.length || 0) > 0 && (
+                    <div className="space-y-4">
+                      <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b">Campionamenti Eseguiti</h3>
+                      <div className="space-y-4">
+                        {viewingReport?.inspectionData?.tamponi?.length! > 0 && (
+                          <div className="space-y-2">
+                            <p className="text-[9px] font-black uppercase text-muted-foreground flex items-center gap-2"><FlaskConical className="h-3 w-3" /> Tamponi Superficiali</p>
+                            <div className="grid grid-cols-3 gap-2">
+                              {viewingReport?.inspectionData?.tamponi.map((t, i) => (
+                                <div key={i} className="p-2 bg-slate-50 rounded border text-[10px]">
+                                  <p className="font-bold">{t.analysisName}</p>
+                                  <p className="italic text-muted-foreground">{t.pointDescription}</p>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                        {/* Similar sections for Water and Food could be added here if they exist in viewingReport */}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="space-y-4">
+                    <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b">Note ed Osservazioni</h3>
+                    <div className="whitespace-pre-wrap text-xs leading-relaxed text-slate-700 font-body">
+                      {viewingReport?.content}
+                    </div>
+                  </div>
+
+                  <div className="mt-auto pt-12 flex justify-between gap-12">
+                    <div className="flex-1 border-t border-dashed border-slate-300 pt-2">
+                      <p className="text-[8px] font-black uppercase text-muted-foreground mb-8">Firma Committente</p>
+                      {viewingReport?.signature?.data && <img src={viewingReport.signature.data} alt="Firma" className="h-12 object-contain" />}
+                      {viewingReport?.signature?.method === 'otp' && (
+                        <p className="text-[9px] font-bold text-green-600">Firmato digitalmente via OTP WhatsApp</p>
+                      )}
+                    </div>
+                    <div className="flex-1 border-t border-dashed border-slate-300 pt-2 text-right">
+                      <p className="text-[8px] font-black uppercase text-muted-foreground mb-8">Firma Ispettore</p>
+                      <p className="text-[10px] font-bold">{users.find(u => u.id === viewingReport?.inspectorId)?.name}</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </ScrollArea>
+
+            <DialogFooter className="p-6 border-t bg-slate-50/50">
+              <Button variant="outline" className="font-bold rounded-xl px-8" onClick={() => setViewingReport(null)}>
+                Chiudi
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Hidden Export Container per PDF */}
+        {viewingReport && (
+          <div className="fixed -left-[2000px] top-0 pointer-events-none">
+            <div id="viewing-report-export-container" className="bg-white p-12 w-[800px] text-slate-800 flex flex-col min-h-[1100px]">
+              <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-10">
+                <div className="space-y-1">
+                  {logo && <Image src={logo.imageUrl} alt="Logo" width={180} height={60} className="mb-2 object-contain" />}
+                  <h2 className="text-2xl font-black text-primary uppercase">Chemichal S.p.A.</h2>
+                  <p className="text-[9px] leading-relaxed">
+                    Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
+                    P.IVA 01787260767 - Numero Verde 800980404
+                  </p>
+                </div>
+                <div className="text-right">
+                  <h1 className="text-2xl font-black uppercase tracking-tighter">Verbale Ispezione</h1>
+                  <p className="text-sm font-bold text-muted-foreground">ID: {viewingReport.id}</p>
+                  <p className="text-xs">Data: {viewingReport.date}</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-12 mb-10">
+                <div className="space-y-3">
+                  <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b">Committente</h3>
+                  {(() => {
+                    const client = allClients.find(c => c.contractIds.includes(viewingReport.contractId) || viewingReport.id.startsWith(c.id));
+                    return (
+                      <div className="text-xs">
+                        <p className="font-black">{client?.name || "N/D"}</p>
+                        <p>{client?.address}, {client?.city}</p>
+                        <p>P.IVA: {client?.vatNumber}</p>
+                      </div>
+                    );
+                  })()}
+                </div>
+                <div className="space-y-3 text-right">
+                  <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b">Riferimenti</h3>
+                  <p className="text-xs">Protocollo: <span className="font-bold">{viewingReport.contractId}</span></p>
+                  <p className="text-xs">Ispettore: <span className="font-bold">{users.find(u => u.id === viewingReport.inspectorId)?.name}</span></p>
+                </div>
+              </div>
+
+              <div className="space-y-8 flex-1">
+                <div className="space-y-4">
+                  <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b">Esito Verifiche</h3>
+                  <div className="grid gap-1">
+                    {viewingReport.inspectionData?.checklist.map((item, i) => (
+                      <div key={i} className="flex items-center justify-between text-[10px] py-1 border-b border-slate-50">
+                        <span>{item.label}</span>
+                        <span className="font-black uppercase">{item.status}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b">Osservazioni e Prescrizioni</h3>
+                  <div className="text-xs leading-relaxed text-slate-700 whitespace-pre-wrap">{viewingReport.content}</div>
+                </div>
+              </div>
+
+              <div className="mt-12 grid grid-cols-2 gap-12 pt-12 border-t-2 border-dashed border-slate-300">
+                <div>
+                  <p className="text-[8px] font-black uppercase text-muted-foreground mb-10">Il Committente</p>
+                  {viewingReport.signature?.data && <img src={viewingReport.signature.data} alt="Firma" className="h-12 object-contain" />}
+                </div>
+                <div className="text-right">
+                  <p className="text-[8px] font-black uppercase text-muted-foreground mb-10">L'Ispettore Chemichal</p>
+                  <p className="text-xs font-bold">{users.find(u => u.id === viewingReport.inspectorId)?.name}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Wizard Nuovo Verbale */}
         <Dialog open={isNewReportOpen} onOpenChange={setIsNewReportOpen}>
           <DialogContent className="sm:max-w-[900px] max-h-[90vh] flex flex-col p-0 overflow-hidden rounded-2xl">
             <DialogHeader className="p-6 border-b bg-slate-50/50">
