@@ -14,7 +14,39 @@ import { useUser } from "@/firebase";
 import { useNotifications } from "@/lib/contexts/NotificationsContext";
 import { useMemo, useState, useEffect, useRef } from "react";
 import { format, isAfter, isBefore, addDays, parseISO, addMonths, startOfDay } from "date-fns";
-import { CalendarDays, Wallet, Briefcase, FileWarning, Clock, User, Plus, Search, Check, Info, FileText, MousePointer2, ArrowLeft, Layers, Trash2, AlertTriangle, Building2, Tag, Edit2, GraduationCap, Fingerprint, Mail, Phone, MapPin, UserPlus, Filter, X, Scan, PlusCircle, Loader2, MessageSquare } from "lucide-react";
+import { 
+  CalendarDays, 
+  Wallet, 
+  Briefcase, 
+  FileWarning, 
+  Clock, 
+  User, 
+  Plus, 
+  Search, 
+  Check, 
+  Info, 
+  FileText, 
+  MousePointer2, 
+  ArrowLeft, 
+  Layers, 
+  Trash2, 
+  AlertTriangle, 
+  Building2, 
+  Tag, 
+  Edit2, 
+  GraduationCap, 
+  Fingerprint, 
+  Mail, 
+  Phone, 
+  MapPin, 
+  UserPlus, 
+  Filter, 
+  X, 
+  Scan, 
+  PlusCircle, 
+  Loader2, 
+  MessageSquare 
+} from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
@@ -49,7 +81,7 @@ export default function ScadenzarioPage() {
     const { role, id: myId, managedConsultantIds = [] } = currentUserProfile;
     if (['superadmin', 'ufficio'].includes(role)) return clients;
     const myTeamIds = [myId, ...managedConsultantIds];
-    return clients.filter(c => (c.assignedUserIds || []).some(uid => myTeamIds.includes(id)));
+    return clients.filter(c => (c.assignedUserIds || []).some(uid => myTeamIds.includes(uid)));
   }, [clients, currentUserProfile]);
 
   const accessibleJobs = useMemo(() => {
@@ -96,9 +128,16 @@ export default function ScadenzarioPage() {
                   <TableCell className="font-bold text-primary">{item.deadline}</TableCell>
                   <TableCell>{item.name} {item.traineeName && <span className="text-xs text-muted-foreground">({item.traineeName})</span>}</TableCell>
                   <TableCell>{item.client}</TableCell>
-                  <TableCell><Badge variant="outline">{item.status}</Badge></TableCell>
+                  <TableCell><Badge variant="outline" className="capitalize">{item.status.replace('_', ' ')}</Badge></TableCell>
                 </TableRow>
               ))}
+              {pendingWorkItems.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={4} className="h-32 text-center text-muted-foreground italic">
+                    Nessuna scadenza imminente trovata per i criteri selezionati.
+                  </TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
         </CardContent></Card>
