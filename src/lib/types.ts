@@ -119,6 +119,8 @@ export interface ContractLineItem {
   status?: 'pending' | 'in_progress' | 'completed' | 'suspended'; // Stato della lavorazione
   suspensionInfo?: SuspensionInfo;
   trainees?: TraineeInfo[]; // Lista corsisti associati
+  completionNotes?: string; // Note inserite alla chiusura
+  completionAttachments?: Array<{ name: string, size: string, url?: string }>; // Documenti prodotti
 }
 
 export interface Contract {

@@ -17,19 +17,27 @@ import {
   PauseCircle,
   Search,
   Filter,
-  X
+  X,
+  Upload,
+  FileText,
+  Paperclip,
+  Trash2,
+  Check
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useUser } from "@/firebase";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { format, parseISO, isBefore } from "date-fns";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 export default function OfficeTasksPage() {
   const { jobs, updateJob } = useJobs();
@@ -37,10 +45,16 @@ export default function OfficeTasksPage() {
   const { users } = useUsers();
   const { user: authUser } = useUser();
   const { toast } = useToast();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   
   const [isMounted, setIsMounted] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+
+  // Completion Modal State
+  const [completingTask, setCompletingTask] = useState<any | null>(null);
+  const [completionNotes, setCompletionNotes] = useState("");
+  const [completionFiles, setCompletionFiles] = useState<Array<{ name: string, size: string, url?: string }>>([]);
 
   useEffect(() => {
     setIsMounted(true);
@@ -60,7 +74,6 @@ export default function OfficeTasksPage() {
     jobs.forEach(job => {
       if (job.items) {
         job.items.forEach((item, index) => {
-          // Controlla se l'utente corrente è tra gli assegnatari della lavorazione
           if (item.assignedToIds?.includes(profileId)) {
             const client = clients.find(c => c.id === job.clientId);
             tasks.push({
@@ -93,15 +106,61 @@ export default function OfficeTasksPage() {
     const job = jobs.find(j => j.id === contractId);
     if (!job || !job.items) return;
 
+    if (newStatus === 'completed') {
+      const task = myTasks.find(t => t.contractId === contractId && t.itemIndex === itemIndex);
+      setCompletingTask(task);
+      setCompletionNotes("");
+      setCompletionFiles([]);
+      return;
+    }
+
     const newItems = [...job.items];
     newItems[itemIndex] = { ...newItems[itemIndex], status: newStatus as any };
-
     updateJob(contractId, { items: newItems });
     
     toast({
       title: "Stato Aggiornato",
       description: `La lavorazione è stata segnata come ${newStatus.replace('_', ' ')}.`,
     });
+  };
+
+  const handleFinalizeCompletion = () => {
+    if (!completingTask) return;
+
+    const job = jobs.find(j => j.id === completingTask.contractId);
+    if (!job || !job.items) return;
+
+    const newItems = [...job.items];
+    newItems[completingTask.itemIndex] = { 
+      ...newItems[completingTask.itemIndex], 
+      status: 'completed',
+      completionNotes: completionNotes,
+      completionAttachments: completionFiles
+    };
+
+    updateJob(completingTask.contractId, { items: newItems });
+    
+    toast({
+      title: "Lavorazione Completata",
+      description: "Documentazione salvata e attività archiviata con successo.",
+    });
+
+    setCompletingTask(null);
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) {
+      const newFiles = Array.from(e.target.files).map(file => ({
+        name: file.name,
+        size: (file.size / 1024).toFixed(1) + " KB",
+        url: URL.createObjectURL(file)
+      }));
+      setCompletionFiles(prev => [...prev, ...newFiles]);
+    }
+  };
+
+  const removeFile = (idx: number) => {
+    setCompletionFiles(prev => prev.filter((_, i) => i !== idx));
   };
 
   const getStatusBadge = (status: string) => {
@@ -262,6 +321,83 @@ export default function OfficeTasksPage() {
             </Table>
           </CardContent>
         </Card>
+
+        {/* Modal Completamento Lavorazione */}
+        <Dialog open={!!completingTask} onOpenChange={(open) => !open && setCompletingTask(null)}>
+          <DialogContent className="sm:max-w-[600px] rounded-2xl overflow-hidden p-0">
+            <DialogHeader className="p-6 border-b bg-slate-50/50">
+              <div className="flex items-center gap-3">
+                <div className="p-3 bg-green-100 text-green-600 rounded-xl">
+                  <CheckCircle2 className="h-6 w-6" />
+                </div>
+                <div>
+                  <DialogTitle className="text-xl font-black tracking-tight">Chiudi Lavorazione</DialogTitle>
+                  <DialogDescription className="font-bold text-[10px] uppercase text-green-600 tracking-widest">
+                    {completingTask?.name} • {completingTask?.clientName}
+                  </DialogDescription>
+                </div>
+              </div>
+            </DialogHeader>
+
+            <div className="p-6 space-y-6">
+              <div className="space-y-2">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest flex items-center gap-2">
+                  <FileText className="h-3 w-3" /> Note di Completamento / Esito
+                </Label>
+                <Textarea 
+                  placeholder="Inserisci qui un riepilogo del lavoro svolto, eventuali osservazioni o istruzioni per il cliente..." 
+                  className="min-h-[120px] bg-slate-50 border-none shadow-inner rounded-xl text-sm"
+                  value={completionNotes}
+                  onChange={(e) => setCompletionNotes(e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-4">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest flex items-center gap-2">
+                  <Paperclip className="h-3 w-3" /> Documenti Prodotti (Allegati)
+                </Label>
+                
+                <div 
+                  className="border-2 border-dashed rounded-2xl p-6 flex flex-col items-center justify-center bg-slate-50/50 hover:bg-slate-50 transition-colors cursor-pointer group"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <Upload className="h-8 w-8 text-muted-foreground mb-2 group-hover:text-primary transition-colors" />
+                  <p className="text-xs font-bold text-slate-600">Trascina i file o clicca per sfogliare</p>
+                  <p className="text-[9px] text-muted-foreground uppercase font-black mt-1">PDF, Word, Immagini (Max 10MB)</p>
+                  <input type="file" multiple className="hidden" ref={fileInputRef} onChange={handleFileChange} />
+                </div>
+
+                {completionFiles.length > 0 && (
+                  <div className="grid grid-cols-1 gap-2">
+                    {completionFiles.map((file, idx) => (
+                      <div key={idx} className="flex items-center justify-between p-3 bg-white border rounded-xl shadow-sm animate-in fade-in slide-in-from-bottom-1">
+                        <div className="flex items-center gap-3">
+                          <div className="p-2 bg-primary/10 rounded-lg text-primary">
+                            <FileText className="h-4 w-4" />
+                          </div>
+                          <div className="flex flex-col">
+                            <span className="text-xs font-bold truncate max-w-[200px]">{file.name}</span>
+                            <span className="text-[9px] text-muted-foreground font-black uppercase">{file.size}</span>
+                          </div>
+                        </div>
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => removeFile(idx)}>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <DialogFooter className="p-6 border-t bg-slate-50/50 flex flex-row items-center justify-between">
+              <Button variant="ghost" onClick={() => setCompletingTask(null)} className="font-bold rounded-xl px-6">Annulla</Button>
+              <Button onClick={handleFinalizeCompletion} className="bg-green-600 hover:bg-green-700 text-white font-black px-8 rounded-xl shadow-lg shadow-green-200 gap-2">
+                Conferma Chiusura <Check className="h-4 w-4" />
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </DashboardLayout>
   );
