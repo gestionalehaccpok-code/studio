@@ -1,15 +1,14 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, FlaskConical, Droplets, Pizza, Calendar, Thermometer, Printer, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Tag, Users as UsersIcon, Globe, ShieldCheck, Network, Trash2, UserPlus, FileCheck, GraduationCap, Upload, Edit2, Clock, FileStack, Paperclip, ExternalLink } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, Calendar, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Users as UsersIcon, ShieldCheck, Network, Trash2, UserPlus, FileCheck, GraduationCap, Upload, Edit2, Clock, FileStack, Paperclip, ExternalLink } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
+import { useUser } from "@/firebase";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { Client, InspectionReport, Contract, OrgMember, ClientDocument } from "@/lib/types";
@@ -28,7 +27,6 @@ import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { downloadPdf } from "@/lib/pdf-export";
 import { format, parseISO } from "date-fns";
 
-// Mappatura Province -> Regioni
 const PROVINCE_TO_REGION: Record<string, string> = {
   'CH': 'Abruzzo', 'AQ': 'Abruzzo', 'PE': 'Abruzzo', 'TE': 'Abruzzo',
   'MT': 'Basilicata', 'PZ': 'Basilicata',
@@ -52,18 +50,14 @@ const PROVINCE_TO_REGION: Record<string, string> = {
   'BL': 'Veneto', 'PD': 'Veneto', 'RO': 'Veneto', 'TV': 'Veneto', 'VE': 'Veneto', 'VR': 'Veneto', 'VI': 'Veneto',
 };
 
-const REGIONS = [
-  "Abruzzo", "Basilicata", "Calabria", "Campania", "Emilia-Romagna", 
-  "Friuli-Venezia Giulia", "Lazio", "Liguria", "Lombardia", "Marche", 
-  "Molise", "Piemonte", "Puglia", "Sardegna", "Sicilia", "Toscana", 
-  "Trentino-Alto Adige", "Umbria", "Valle d'Aosta", "Veneto"
-].sort();
+const REGIONS = Object.values(PROVINCE_TO_REGION).filter((v, i, a) => a.indexOf(v) === i).sort();
 
 export default function ClientsPage() {
   const { clients, addClient, updateClient } = useClients();
   const { jobs } = useJobs();
   const { users } = useUsers();
   const { services, categories: catalogCategories } = useServices();
+  const { user: authUser } = useUser();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const editFileInputRef = useRef<HTMLInputElement>(null);
@@ -91,8 +85,6 @@ export default function ClientsPage() {
   const [userFilter, setUserFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
 
-  const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
-
   useEffect(() => {
     setIsMounted(true);
     const savedReports = localStorage.getItem('vinsystem_inspection_reports');
@@ -104,6 +96,31 @@ export default function ClientsPage() {
       }
     }
   }, []);
+
+  const currentUserProfile = useMemo(() => {
+    if (!authUser) return null;
+    return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
+  }, [authUser, users]);
+
+  const accessibleClients = useMemo(() => {
+    if (!currentUserProfile) return [];
+    
+    const role = currentUserProfile.role;
+    const myId = currentUserProfile.id;
+    const managedIds = currentUserProfile.managedConsultantIds || [];
+
+    if (role === 'superadmin' || role === 'ufficio') {
+      return clients;
+    }
+
+    if (role === 'capo area') {
+      const myTeamIds = [myId, ...managedIds];
+      return clients.filter(c => (c.assignedUserIds || []).some(id => myTeamIds.includes(id)));
+    }
+
+    // Consulente
+    return clients.filter(c => (c.assignedUserIds || []).includes(myId));
+  }, [clients, currentUserProfile]);
 
   const [formData, setFormData] = useState<Partial<Client>>({
     name: "",
@@ -151,12 +168,11 @@ export default function ClientsPage() {
   };
 
   const filteredClients = useMemo(() => {
-    return clients.filter(c => {
+    return accessibleClients.filter(c => {
       const matchesSearch = c.name.toLowerCase().includes(searchQuery.toLowerCase()) || c.vatNumber.includes(searchQuery);
       const matchesCity = !cityFilter || c.city.toLowerCase().includes(cityFilter.toLowerCase());
       const matchesProvince = !provinceFilter || c.province.toLowerCase().includes(provinceFilter.toLowerCase());
       
-      // Filtro Regione dedotta
       const clientRegion = PROVINCE_TO_REGION[c.province.toUpperCase()] || "";
       const matchesRegion = regionFilter === "all" || clientRegion === regionFilter;
       
@@ -167,7 +183,7 @@ export default function ClientsPage() {
 
       return matchesSearch && matchesCity && matchesProvince && matchesRegion && matchesUser && matchesCategory;
     });
-  }, [clients, searchQuery, cityFilter, provinceFilter, regionFilter, userFilter, categoryFilter, jobs, services]);
+  }, [accessibleClients, searchQuery, cityFilter, provinceFilter, regionFilter, userFilter, categoryFilter, jobs, services]);
 
   const handleSaveClient = () => {
     if (!formData.name || !formData.vatNumber || !formData.email) {
@@ -240,7 +256,6 @@ export default function ClientsPage() {
 
   const openManageModal = (client: Client) => {
     setSelectedClient(client);
-    // Assicuriamo che orgChart e documents siano array inizializzati
     setFormData({ 
       ...client,
       orgChart: client.orgChart || [],
@@ -311,16 +326,13 @@ export default function ClientsPage() {
     
     clientJobs.forEach(job => {
       job.items?.forEach(item => {
-        const isFormation = services.find(s => s.id === item.serviceId)?.type === 'formazione';
-        if (isFormation || (item.trainees && item.trainees.length > 0)) {
-          const match = item.trainees?.some(t => t.name.toLowerCase() === name.toLowerCase());
-          if (match) {
-            trainings.push({
-              name: item.name,
-              start: job.startDate,
-              end: job.endDate
-            });
-          }
+        const match = item.trainees?.some(t => t.name.toLowerCase() === name.toLowerCase());
+        if (match) {
+          trainings.push({
+            name: item.name,
+            start: job.startDate,
+            end: job.endDate
+          });
         }
       });
     });
@@ -429,13 +441,15 @@ export default function ClientsPage() {
     }));
   };
 
+  const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
+
   return (
     <DashboardLayout>
       <div className="space-y-8">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold tracking-tight mb-2">Anagrafica Clienti</h1>
-            <p className="text-muted-foreground">Gestisci il database centralizzato dei tuoi clienti e prospect.</p>
+            <p className="text-muted-foreground">Gestisci il database dei clienti di tua competenza.</p>
           </div>
 
           <Dialog open={isAddModalOpen} onOpenChange={(open) => { setIsAddModalOpen(open); if(!open) resetFormData(); }}>
@@ -559,7 +573,7 @@ export default function ClientsPage() {
         <Card className="shadow-sm border-none">
           <CardHeader className="border-b bg-slate-50/50">
             <CardTitle>Clienti Registrati</CardTitle>
-            <CardDescription>Elenco completo delle aziende e contatti nel sistema.</CardDescription>
+            <CardDescription>Elenco delle aziende nel sistema basato sui tuoi permessi di accesso.</CardDescription>
           </CardHeader>
           <CardContent className="p-0">
             <Table>
@@ -646,7 +660,7 @@ export default function ClientsPage() {
                     <TableCell colSpan={8} className="h-32 text-center">
                       <div className="flex flex-col items-center gap-2 text-muted-foreground italic">
                         <UsersIcon className="h-8 w-8 opacity-20" />
-                        <p>Nessun cliente corrisponde ai criteri di ricerca.</p>
+                        <p>Nessun cliente corrisponde ai criteri di ricerca o ai tuoi permessi.</p>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -656,7 +670,7 @@ export default function ClientsPage() {
           </CardContent>
         </Card>
 
-        {/* Modal Gestione Cliente (Actions) */}
+        {/* Modal Gestione Cliente */}
         <Dialog open={isManageModalOpen} onOpenChange={setIsManageModalOpen}>
           <DialogContent className="sm:max-w-[1000px] h-[85vh] flex flex-col p-0 overflow-hidden">
             <DialogHeader className="p-6 border-b">
@@ -944,7 +958,6 @@ export default function ClientsPage() {
                 <TabsContent value="lavorazioni" className="h-full m-0 p-0 overflow-hidden">
                   <ScrollArea className="h-full p-6">
                     <div className="space-y-10">
-                      {/* GRUPPO 1: CONTRATTI */}
                       <section className="space-y-4">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
@@ -1001,7 +1014,6 @@ export default function ClientsPage() {
                         </div>
                       </section>
 
-                      {/* GRUPPO 2: VERBALI ISPEZIONE */}
                       <section className="space-y-4">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">

@@ -6,21 +6,19 @@ import {
   FileText, 
   Users, 
   Briefcase, 
-  ClipboardCheck, 
-  TrendingUp, 
-  TrendingDown,
   Euro,
   UserPlus,
   ArrowUpRight,
   History,
   Calendar,
-  Filter,
   BarChart3,
   CreditCard,
   Target
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
+import { useUsers } from "@/lib/contexts/UsersContext";
+import { useUser } from "@/firebase";
 import { useMemo, useState, useEffect } from "react";
 import { format, isWithinInterval, parseISO, startOfMonth, endOfMonth } from "date-fns";
 import { Input } from "@/components/ui/input";
@@ -31,6 +29,8 @@ import { Button } from "@/components/ui/button";
 export default function DashboardPage() {
   const { jobs } = useJobs();
   const { clients } = useClients();
+  const { users } = useUsers();
+  const { user: authUser } = useUser();
   const [isMounted, setIsMounted] = useState(false);
 
   // Date Filter State (Default: Current Month)
@@ -41,53 +41,78 @@ export default function DashboardPage() {
     setIsMounted(true);
   }, []);
 
+  const currentUserProfile = useMemo(() => {
+    if (!authUser) return null;
+    return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
+  }, [authUser, users]);
+
+  const accessibleData = useMemo(() => {
+    if (!currentUserProfile) return { jobs: [], clients: [] };
+
+    const role = currentUserProfile.role;
+    const myId = currentUserProfile.id;
+    const managedIds = currentUserProfile.managedConsultantIds || [];
+
+    if (role === 'superadmin' || role === 'ufficio') {
+      return { jobs, clients };
+    }
+
+    if (role === 'capo area') {
+      const myTeamIds = [myId, ...managedIds];
+      const filteredClients = clients.filter(c => 
+        (c.assignedUserIds || []).some(id => myTeamIds.includes(id))
+      );
+      const filteredJobs = jobs.filter(j => 
+        myTeamIds.includes(j.createdBy || "") || 
+        filteredClients.some(c => c.id === j.clientId)
+      );
+      return { jobs: filteredJobs, clients: filteredClients };
+    }
+
+    // Consulente
+    const filteredClients = clients.filter(c => (c.assignedUserIds || []).includes(myId));
+    const filteredJobs = jobs.filter(j => j.createdBy === myId || filteredClients.some(c => c.id === j.clientId));
+    return { jobs: filteredJobs, clients: filteredClients };
+  }, [currentUserProfile, jobs, clients]);
+
   const stats = useMemo(() => {
     const start = parseISO(startDate);
     const end = parseISO(endDate);
 
-    // 1. Totale Fatturato (Contratti creati nel periodo)
-    const filteredJobs = jobs.filter(job => {
+    const filteredJobs = accessibleData.jobs.filter(job => {
       const jobDate = parseISO(job.startDate);
       return isWithinInterval(jobDate, { start, end });
     });
 
     const totalRevenue = filteredJobs.reduce((acc, job) => acc + (job.value || 0), 0);
+    const totalClientsCount = accessibleData.clients.length;
 
-    // 2. Totale Clienti in Anagrafica (Assoluto)
-    const totalClientsCount = clients.length;
-
-    // 3. Totale nuovi clienti (Registrati nel periodo)
-    const newClients = clients.filter(client => {
+    const newClients = accessibleData.clients.filter(client => {
       if (!client.createdAt) return false;
       const clientDate = parseISO(client.createdAt);
       return isWithinInterval(clientDate, { start, end });
     }).length;
 
-    // 4. Numero nuovi contratti (Tipo "nuovo")
     const newContractsCount = filteredJobs.filter(j => j.type?.toLowerCase().includes('nuovo')).length;
-
-    // 5. Numero Rinnovi Contratto (Tipo "rinnovo")
     const renewalsCount = filteredJobs.filter(j => j.type?.toLowerCase().includes('rinnovo')).length;
-
-    // 6. Valore medio lavorazioni acquisite
     const averageValue = filteredJobs.length > 0 ? totalRevenue / filteredJobs.length : 0;
 
     return [
       { 
-        name: "Totale Fatturato", 
+        name: "Fatturato", 
         value: `€${totalRevenue.toLocaleString('it-IT', { minimumFractionDigits: 2 })}`, 
         icon: Euro, 
         color: "text-green-600", 
         bg: "bg-green-100",
-        description: "Valore totale contratti nel periodo"
+        description: "Valore nel periodo"
       },
       { 
-        name: "Clienti Totali", 
+        name: "Clienti Gestiti", 
         value: totalClientsCount.toString(), 
         icon: Users, 
         color: "text-blue-600", 
         bg: "bg-blue-100",
-        description: "Database completo"
+        description: "In carico a te/team"
       },
       { 
         name: "Nuovi Clienti", 
@@ -114,7 +139,7 @@ export default function DashboardPage() {
         description: "Contratti rinnovati"
       },
       { 
-        name: "Valore Medio Commessa", 
+        name: "Valore Medio", 
         value: `€${averageValue.toLocaleString('it-IT', { minimumFractionDigits: 2 })}`, 
         icon: Target, 
         color: "text-rose-600", 
@@ -122,13 +147,13 @@ export default function DashboardPage() {
         description: "Ticket medio acquisizione"
       },
     ];
-  }, [jobs, clients, startDate, endDate]);
+  }, [accessibleData, startDate, endDate]);
 
   const recentAcquisitions = useMemo(() => {
-    return [...jobs]
+    return [...accessibleData.jobs]
       .sort((a, b) => b.startDate.localeCompare(a.startDate))
       .slice(0, 5);
-  }, [jobs]);
+  }, [accessibleData.jobs]);
 
   const resetFilters = () => {
     setStartDate(format(startOfMonth(new Date()), 'yyyy-MM-dd'));
@@ -140,8 +165,8 @@ export default function DashboardPage() {
       <div className="space-y-8">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div>
-            <h1 className="text-3xl font-black tracking-tighter mb-2">Dashboard Superadmin</h1>
-            <p className="text-muted-foreground font-medium">Monitoraggio performance aziendali e flussi operativi.</p>
+            <h1 className="text-3xl font-black tracking-tighter mb-2">Dashboard {currentUserProfile?.role || 'Utente'}</h1>
+            <p className="text-muted-foreground font-medium">Monitoraggio performance e flussi operativi.</p>
           </div>
 
           <Card className="p-4 shadow-sm border-none bg-white flex flex-col md:flex-row items-end gap-4">
@@ -202,7 +227,7 @@ export default function DashboardPage() {
                   <CardTitle className="text-lg font-black flex items-center gap-2">
                     <BarChart3 className="h-5 w-5 text-primary" /> Ultime Acquisizioni
                   </CardTitle>
-                  <CardDescription>Ultimi contratti registrati nel sistema.</CardDescription>
+                  <CardDescription>Ultimi contratti registrati di tua competenza.</CardDescription>
                 </div>
                 <Badge variant="outline" className="bg-white">Tempo Reale</Badge>
               </div>
@@ -211,7 +236,7 @@ export default function DashboardPage() {
               {recentAcquisitions.length > 0 ? (
                 <div className="divide-y">
                   {recentAcquisitions.map((job) => {
-                    const client = clients.find(c => c.id === job.clientId);
+                    const client = accessibleData.clients.find(c => c.id === job.clientId);
                     return (
                       <div key={job.id} className="p-4 flex items-center justify-between hover:bg-slate-50 transition-colors">
                         <div className="flex flex-col gap-0.5">
@@ -239,15 +264,13 @@ export default function DashboardPage() {
               <CardTitle className="text-lg font-black flex items-center gap-2">
                 <CreditCard className="h-5 w-5 text-primary" /> Stato Finanziario
               </CardTitle>
-              <CardDescription>Riepilogo flussi del periodo.</CardDescription>
+              <CardDescription>Riepilogo flussi di tua competenza.</CardDescription>
             </CardHeader>
             <CardContent className="pt-6 space-y-6">
               <div className="space-y-2">
                 <div className="flex justify-between text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   <span>Performance Fatturato</span>
-                  <span className="text-green-600 font-black flex items-center gap-1">
-                    <TrendingUp className="h-3 w-3" /> Target OK
-                  </span>
+                  <Badge className="bg-green-100 text-green-700">TARGET OK</Badge>
                 </div>
                 <div className="h-3 bg-slate-100 rounded-full overflow-hidden">
                   <div className="h-full bg-green-500 w-[75%]" />
@@ -257,11 +280,11 @@ export default function DashboardPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="p-4 bg-slate-50 rounded-2xl border">
                   <p className="text-[9px] uppercase font-black text-muted-foreground mb-1">In corso</p>
-                  <p className="text-lg font-black">{jobs.filter(j => j.status === 'active').length}</p>
+                  <p className="text-lg font-black">{accessibleData.jobs.filter(j => j.status === 'active').length}</p>
                 </div>
                 <div className="p-4 bg-slate-50 rounded-2xl border">
                   <p className="text-[9px] uppercase font-black text-muted-foreground mb-1">Completati</p>
-                  <p className="text-lg font-black">{jobs.filter(j => j.status === 'terminated').length}</p>
+                  <p className="text-lg font-black">{accessibleData.jobs.filter(j => j.status === 'terminated').length}</p>
                 </div>
               </div>
 

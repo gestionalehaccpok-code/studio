@@ -3,10 +3,8 @@
 import {
   LayoutDashboard,
   FileText,
-  Briefcase,
   Users,
   Settings,
-  ShieldCheck,
   ChevronRight,
   LogOut,
   FlaskConical,
@@ -32,28 +30,35 @@ import { usePathname, useRouter } from "next/navigation";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useAuth, useUser } from "@/firebase";
 import { signOut } from "firebase/auth";
-
-const navItems = [
-  { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { name: "Clienti", href: "/clients", icon: Users },
-  { name: "Contratti", href: "/contracts", icon: FileText },
-  { name: "Verbali Ispezione", href: "/inspections", icon: ClipboardCheck },
-  { name: "Scadenzario", href: "/schedule", icon: CalendarDays },
-  { name: "Laboratorio", href: "/laboratory", icon: Beaker },
-  { name: "Impostazioni", href: "/settings", icon: Settings },
-];
+import { useUsers } from "@/lib/contexts/UsersContext";
+import { useMemo } from "react";
 
 export function AppSidebar() {
   const pathname = usePathname();
   const { user } = useUser();
+  const { users } = useUsers();
   const auth = useAuth();
   const router = useRouter();
 
-  // Mocking role for UI demo purpose, should come from firestore User doc in real app
-  const currentUser = { 
-    name: user?.displayName || user?.email?.split('@')[0] || "Utente", 
-    role: "superadmin" 
-  };
+  const currentUserProfile = useMemo(() => {
+    if (!user) return null;
+    return users.find(u => u.id === user.uid) || users.find(u => u.email.toLowerCase() === user.email?.toLowerCase());
+  }, [user, users]);
+
+  const role = currentUserProfile?.role || 'consulente';
+
+  const navItems = useMemo(() => {
+    const items = [
+      { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
+      { name: "Clienti", href: "/clients", icon: Users, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
+      { name: "Contratti", href: "/contracts", icon: FileText, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
+      { name: "Verbali Ispezione", href: "/inspections", icon: ClipboardCheck, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
+      { name: "Scadenzario", href: "/schedule", icon: CalendarDays, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
+      { name: "Laboratorio", href: "/laboratory", icon: Beaker, roles: ['superadmin', 'ufficio'] },
+      { name: "Impostazioni", href: "/settings", icon: Settings, roles: ['superadmin', 'ufficio'] },
+    ];
+    return items.filter(item => item.roles.includes(role));
+  }, [role]);
 
   const handleLogout = async () => {
     await signOut(auth);
@@ -100,12 +105,12 @@ export function AppSidebar() {
       <SidebarFooter className="p-4">
         <div className="flex items-center gap-3 p-2 bg-sidebar-accent rounded-xl border">
           <Avatar className="h-10 w-10 border border-primary/20">
-            <AvatarImage src={`https://picsum.photos/seed/${currentUser.name}/100/100`} />
-            <AvatarFallback>{currentUser.name[0]}</AvatarFallback>
+            <AvatarImage src={`https://picsum.photos/seed/${currentUserProfile?.name || 'user'}/100/100`} />
+            <AvatarFallback>{currentUserProfile?.name?.[0] || 'U'}</AvatarFallback>
           </Avatar>
           <div className="flex flex-col min-w-0">
-            <span className="text-sm font-bold truncate">{currentUser.name}</span>
-            <span className="text-[10px] text-muted-foreground uppercase font-bold">{currentUser.role}</span>
+            <span className="text-sm font-bold truncate">{currentUserProfile?.name || "Utente"}</span>
+            <span className="text-[10px] text-muted-foreground uppercase font-bold">{role}</span>
           </div>
           <button 
             className="ml-auto text-muted-foreground hover:text-destructive transition-colors"
