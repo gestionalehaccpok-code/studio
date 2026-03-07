@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
+import { useUsers } from "@/lib/contexts/UsersContext";
 import { useUser } from "@/firebase";
 import { useState, useMemo, useEffect } from "react";
 import { format, parseISO, isBefore } from "date-fns";
@@ -33,6 +34,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 export default function OfficeTasksPage() {
   const { jobs, updateJob } = useJobs();
   const { clients } = useClients();
+  const { users } = useUsers();
   const { user: authUser } = useUser();
   const { toast } = useToast();
   
@@ -44,14 +46,23 @@ export default function OfficeTasksPage() {
     setIsMounted(true);
   }, []);
 
-  const myTasks = useMemo(() => {
-    if (!authUser || !isMounted) return [];
+  const currentUserProfile = useMemo(() => {
+    if (!authUser) return null;
+    // Trova il profilo cercando per ID Firebase o per Email (per gestire dati mock)
+    return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
+  }, [authUser, users]);
 
+  const myTasks = useMemo(() => {
+    if (!currentUserProfile || !isMounted) return [];
+
+    const profileId = currentUserProfile.id;
     const tasks: any[] = [];
+    
     jobs.forEach(job => {
       if (job.items) {
         job.items.forEach((item, index) => {
-          if (item.assignedTo === authUser.uid) {
+          // Controlla se la lavorazione è assegnata all'ID del profilo corrente
+          if (item.assignedTo === profileId) {
             const client = clients.find(c => c.id === job.clientId);
             tasks.push({
               ...item,
@@ -67,7 +78,7 @@ export default function OfficeTasksPage() {
     });
 
     return tasks.sort((a, b) => a.deadline.localeCompare(b.deadline));
-  }, [jobs, authUser, clients, isMounted]);
+  }, [jobs, currentUserProfile, clients, isMounted]);
 
   const filteredTasks = useMemo(() => {
     return myTasks.filter(t => {
