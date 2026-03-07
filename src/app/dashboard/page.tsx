@@ -50,6 +50,8 @@ export default function DashboardPage() {
     return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
   }, [authUser, users]);
 
+  const isOfficeUser = currentUserProfile?.role === 'ufficio';
+
   const accessibleData = useMemo(() => {
     if (!currentUserProfile) return { jobs: [], clients: [] };
 
@@ -161,7 +163,7 @@ export default function DashboardPage() {
       const inProgress = myAssignedItems.filter(i => i.status === 'in_progress').length;
       const suspended = myAssignedItems.filter(i => i.status === 'suspended').length;
 
-      return [
+      const adminStats = [
         { 
           name: "Lavorazioni Assegnate", 
           value: totalAssigned.toString(), 
@@ -185,13 +187,20 @@ export default function DashboardPage() {
           color: "text-red-600", 
           bg: "bg-red-100",
           description: "Task in attesa di sblocco"
-        },
-        ...baseStats.slice(0, 3)
+        }
       ];
+
+      // Se è utente ufficio, nascondi i baseStats economici
+      if (isOfficeUser) {
+        return adminStats;
+      }
+
+      // Se è superadmin, mostra tutto
+      return [...adminStats, ...baseStats.slice(0, 3)];
     }
 
     return baseStats;
-  }, [accessibleData, startDate, endDate, currentUserProfile, jobs]);
+  }, [accessibleData, startDate, endDate, currentUserProfile, jobs, isOfficeUser]);
 
   const recentAcquisitions = useMemo(() => {
     return [...accessibleData.jobs]
@@ -263,87 +272,89 @@ export default function DashboardPage() {
           ))}
         </div>
 
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-7">
-          <Card className="col-span-4 shadow-sm border-none bg-white">
-            <CardHeader className="border-b bg-slate-50/50">
-              <div className="flex items-center justify-between">
-                <div>
-                  <CardTitle className="text-lg font-black flex items-center gap-2">
-                    <BarChart3 className="h-5 w-5 text-primary" /> Ultime Acquisizioni
-                  </CardTitle>
-                  <CardDescription>Ultimi contratti registrati di tua competenza.</CardDescription>
+        {!isOfficeUser && (
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-7">
+            <Card className="col-span-4 shadow-sm border-none bg-white">
+              <CardHeader className="border-b bg-slate-50/50">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle className="text-lg font-black flex items-center gap-2">
+                      <BarChart3 className="h-5 w-5 text-primary" /> Ultime Acquisizioni
+                    </CardTitle>
+                    <CardDescription>Ultimi contratti registrati di tua competenza.</CardDescription>
+                  </div>
+                  <Badge variant="outline" className="bg-white">Tempo Reale</Badge>
                 </div>
-                <Badge variant="outline" className="bg-white">Tempo Reale</Badge>
-              </div>
-            </CardHeader>
-            <CardContent className="p-0">
-              {recentAcquisitions.length > 0 ? (
-                <div className="divide-y">
-                  {recentAcquisitions.map((job) => {
-                    const client = accessibleData.clients.find(c => c.id === job.clientId);
-                    return (
-                      <div key={job.id} className="p-4 flex items-center justify-between hover:bg-slate-50 transition-colors">
-                        <div className="flex flex-col gap-0.5">
-                          <span className="font-bold text-sm">{client?.name || "Cliente"}</span>
-                          <span className="text-[10px] font-mono text-muted-foreground uppercase">{job.id} • {job.type}</span>
+              </CardHeader>
+              <CardContent className="p-0">
+                {recentAcquisitions.length > 0 ? (
+                  <div className="divide-y">
+                    {recentAcquisitions.map((job) => {
+                      const client = accessibleData.clients.find(c => c.id === job.clientId);
+                      return (
+                        <div key={job.id} className="p-4 flex items-center justify-between hover:bg-slate-50 transition-colors">
+                          <div className="flex flex-col gap-0.5">
+                            <span className="font-bold text-sm">{client?.name || "Cliente"}</span>
+                            <span className="text-[10px] font-mono text-muted-foreground uppercase">{job.id} • {job.type}</span>
+                          </div>
+                          <div className="text-right flex flex-col gap-1">
+                            <span className="font-black text-primary">€{job.value.toLocaleString('it-IT')}</span>
+                            <span className="text-[9px] text-muted-foreground">{job.startDate}</span>
+                          </div>
                         </div>
-                        <div className="text-right flex flex-col gap-1">
-                          <span className="font-black text-primary">€{job.value.toLocaleString('it-IT')}</span>
-                          <span className="text-[9px] text-muted-foreground">{job.startDate}</span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="h-[200px] flex items-center justify-center text-muted-foreground italic text-sm">
-                  Nessun contratto registrato.
-                </div>
-              )}
-            </CardContent>
-          </Card>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="h-[200px] flex items-center justify-center text-muted-foreground italic text-sm">
+                    Nessun contratto registrato.
+                  </div>
+                )}
+              </CardContent>
+            </Card>
 
-          <Card className="col-span-3 shadow-sm border-none bg-white">
-            <CardHeader className="border-b bg-slate-50/50">
-              <CardTitle className="text-lg font-black flex items-center gap-2">
-                <CreditCard className="h-5 w-5 text-primary" /> Stato Finanziario
-              </CardTitle>
-              <CardDescription>Riepilogo flussi di tua competenza.</CardDescription>
-            </CardHeader>
-            <CardContent className="pt-6 space-y-6">
-              <div className="space-y-2">
-                <div className="flex justify-between text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  <span>Performance Fatturato</span>
-                  <Badge className="bg-green-100 text-green-700">TARGET OK</Badge>
+            <Card className="col-span-3 shadow-sm border-none bg-white">
+              <CardHeader className="border-b bg-slate-50/50">
+                <CardTitle className="text-lg font-black flex items-center gap-2">
+                  <CreditCard className="h-5 w-5 text-primary" /> Stato Finanziario
+                </CardTitle>
+                <CardDescription>Riepilogo flussi di tua competenza.</CardDescription>
+              </CardHeader>
+              <CardContent className="pt-6 space-y-6">
+                <div className="space-y-2">
+                  <div className="flex justify-between text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    <span>Performance Fatturato</span>
+                    <Badge className="bg-green-100 text-green-700">TARGET OK</Badge>
+                  </div>
+                  <div className="h-3 bg-slate-100 rounded-full overflow-hidden">
+                    <div className="h-full bg-green-500 w-[75%]" />
+                  </div>
                 </div>
-                <div className="h-3 bg-slate-100 rounded-full overflow-hidden">
-                  <div className="h-full bg-green-500 w-[75%]" />
-                </div>
-              </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div className="p-4 bg-slate-50 rounded-2xl border">
-                  <p className="text-[9px] uppercase font-black text-muted-foreground mb-1">In corso</p>
-                  <p className="text-lg font-black">{accessibleData.jobs.filter(j => j.status === 'active').length}</p>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="p-4 bg-slate-50 rounded-2xl border">
+                    <p className="text-[9px] uppercase font-black text-muted-foreground mb-1">In corso</p>
+                    <p className="text-lg font-black">{accessibleData.jobs.filter(j => j.status === 'active').length}</p>
+                  </div>
+                  <div className="p-4 bg-slate-50 rounded-2xl border">
+                    <p className="text-[9px] uppercase font-black text-muted-foreground mb-1">Completati</p>
+                    <p className="text-lg font-black">{accessibleData.jobs.filter(j => j.status === 'terminated').length}</p>
+                  </div>
                 </div>
-                <div className="p-4 bg-slate-50 rounded-2xl border">
-                  <p className="text-[9px] uppercase font-black text-muted-foreground mb-1">Completati</p>
-                  <p className="text-lg font-black">{accessibleData.jobs.filter(j => j.status === 'terminated').length}</p>
-                </div>
-              </div>
 
-              <div className="bg-primary/5 p-4 rounded-2xl border border-primary/10 flex items-center gap-3">
-                <div className="p-2 bg-primary/10 rounded-lg text-primary">
-                  <ArrowUpRight className="h-5 w-5" />
+                <div className="bg-primary/5 p-4 rounded-2xl border border-primary/10 flex items-center gap-3">
+                  <div className="p-2 bg-primary/10 rounded-lg text-primary">
+                    <ArrowUpRight className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <p className="text-[10px] uppercase font-black text-primary tracking-widest">Trend Periodo</p>
+                    <p className="text-sm font-medium leading-tight">Il volume d'affari è allineato alle previsioni mensili.</p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-[10px] uppercase font-black text-primary tracking-widest">Trend Periodo</p>
-                  <p className="text-sm font-medium leading-tight">Il volume d'affari è allineato alle previsioni mensili.</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+              </CardContent>
+            </Card>
+          </div>
+        )}
       </div>
     </DashboardLayout>
   );
