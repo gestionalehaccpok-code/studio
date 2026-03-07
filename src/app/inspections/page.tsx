@@ -563,6 +563,66 @@ export default function InspectionsPage() {
                       ))}
                     </div>
                   </div>
+
+                  <Separator />
+
+                  {/* Alimenti */}
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-sm font-black uppercase text-orange-600 flex items-center gap-2">
+                        <Pizza className="h-4 w-4" /> Prelievi Alimenti ({inspectionData.prelieviAlimenti.length})
+                      </Label>
+                      <Button variant="outline" size="sm" className="h-8 gap-2 border-orange-200 text-orange-600 hover:bg-orange-50" onClick={() => {
+                        setInspectionData({
+                          ...inspectionData,
+                          prelieviAlimenti: [...inspectionData.prelieviAlimenti, { id: `A-${Date.now()}`, analysisId: "", analysisName: "", time: format(new Date(), 'HH:mm'), description: "", pointDescription: "" }]
+                        });
+                      }}>
+                        <Plus className="h-3 w-3" /> Aggiungi Alimento
+                      </Button>
+                    </div>
+                    <div className="grid gap-3">
+                      {inspectionData.prelieviAlimenti.map((a, i) => (
+                        <div key={a.id} className="p-4 bg-orange-50/30 border border-orange-100 rounded-xl grid grid-cols-1 md:grid-cols-3 gap-4 relative group">
+                          <div className="space-y-1.5">
+                            <Label className="text-[9px] uppercase font-black text-muted-foreground">Matrice / Analisi</Label>
+                            <Select value={a.analysisId} onValueChange={(v) => {
+                              const name = inspectionSettings.alimenti.find(x => x.id === v)?.name || "";
+                              const newList = [...inspectionData.prelieviAlimenti];
+                              newList[i] = { ...newList[i], analysisId: v, analysisName: name };
+                              setInspectionData({ ...inspectionData, prelieviAlimenti: newList });
+                            }}>
+                              <SelectTrigger className="h-9 bg-white"><SelectValue placeholder="Scegli..." /></SelectTrigger>
+                              <SelectContent>
+                                {inspectionSettings.alimenti.map(opt => <SelectItem key={opt.id} value={opt.id}>{opt.name}</SelectItem>)}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label className="text-[9px] uppercase font-black text-muted-foreground">Descrizione Campione</Label>
+                            <Input value={a.pointDescription} onChange={(e) => {
+                              const newList = [...inspectionData.prelieviAlimenti];
+                              newList[i].pointDescription = e.target.value;
+                              setInspectionData({ ...inspectionData, prelieviAlimenti: newList });
+                            }} placeholder="es. Lotto, Scadenza, Tipo..." className="h-9 bg-white" />
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label className="text-[9px] uppercase font-black text-muted-foreground">Ora</Label>
+                            <div className="flex gap-2">
+                              <Input type="time" value={a.time} onChange={(e) => {
+                                const newList = [...inspectionData.prelieviAlimenti];
+                                newList[i].time = e.target.value;
+                                setInspectionData({ ...inspectionData, prelieviAlimenti: newList });
+                              }} className="h-9 bg-white" />
+                              <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => setInspectionData({ ...inspectionData, prelieviAlimenti: inspectionData.prelieviAlimenti.filter((_, idx) => idx !== i) })}>
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -610,7 +670,7 @@ export default function InspectionsPage() {
 
                   <div className="bg-slate-50 rounded-2xl p-6 border space-y-4">
                     <h4 className="text-xs font-black uppercase text-primary tracking-widest">Riepilogo Attività</h4>
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
                       <div className="bg-white p-3 rounded-xl border flex items-center gap-3">
                         <ListChecks className="h-5 w-5 text-green-600" />
                         <div>
@@ -622,14 +682,21 @@ export default function InspectionsPage() {
                         <FlaskConical className="h-5 w-5 text-primary" />
                         <div>
                           <p className="text-[10px] font-black text-muted-foreground uppercase">Tamponi</p>
-                          <p className="text-sm font-bold">{inspectionData.tamponi.length} Campioni</p>
+                          <p className="text-sm font-bold">{inspectionData.tamponi.length}</p>
                         </div>
                       </div>
                       <div className="bg-white p-3 rounded-xl border flex items-center gap-3">
                         <Droplets className="h-5 w-5 text-blue-500" />
                         <div>
                           <p className="text-[10px] font-black text-muted-foreground uppercase">Acqua</p>
-                          <p className="text-sm font-bold">{inspectionData.prelieviAcqua.length} Campioni</p>
+                          <p className="text-sm font-bold">{inspectionData.prelieviAcqua.length}</p>
+                        </div>
+                      </div>
+                      <div className="bg-white p-3 rounded-xl border flex items-center gap-3">
+                        <Pizza className="h-5 w-5 text-orange-500" />
+                        <div>
+                          <p className="text-[10px] font-black text-muted-foreground uppercase">Alimenti</p>
+                          <p className="text-sm font-bold">{inspectionData.prelieviAlimenti.length}</p>
                         </div>
                       </div>
                       <div className="bg-white p-3 rounded-xl border flex items-center gap-3">
