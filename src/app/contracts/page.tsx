@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -54,7 +55,7 @@ export default function ContrattiPage() {
   const { user: authUser } = useUser();
   const { addNotification } = useNotifications();
 
-  // Filters state
+  // Filters state (DEFINITI PRIMA DEI MEMO PER EVITARE REFERENCE ERROR)
   const [protocolFilter, setProtocolFilter] = useState("");
   const [clientFilter, setClientFilter] = useState("");
   const [paymentFilter, setPaymentFilter] = useState<string>("all");
@@ -319,7 +320,8 @@ export default function ContrattiPage() {
   const handleDownloadPdf = async () => {
     if (!viewingContract) return;
     setIsExporting(true);
-    await downloadPdf('viewing-contract-preview', `Contratto_${viewingContract.id}.pdf`);
+    // Usiamo il contenitore dedicato all'esportazione che è sempre nel DOM
+    await downloadPdf('viewing-contract-export-container', `Contratto_${viewingContract.id}.pdf`);
     setIsExporting(false);
   };
 
@@ -1367,6 +1369,93 @@ export default function ContrattiPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        {/* Hidden Export Container per Generazione PDF (Sempre nel DOM quando viewingContract esiste) */}
+        {viewingContract && (
+          <div className="fixed -left-[2000px] top-0 pointer-events-none">
+            <div id="viewing-contract-export-container" className="bg-white p-12 min-h-[1000px] border max-w-[800px] text-slate-800 flex flex-col">
+              <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-8">
+                <div className="space-y-1">
+                  {logo && <Image src={logo.imageUrl} alt="Logo" width={180} height={60} className="mb-2 object-contain" />}
+                  <h2 className="text-2xl font-black text-primary uppercase">Chemichal S.p.A.</h2>
+                  <p className="text-[10px] leading-relaxed">
+                    Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
+                    P.IVA 01787260767 - Numero Verde 800980404
+                  </p>
+                </div>
+                <div className="text-right">
+                  <h1 className="text-3xl font-black tracking-tighter uppercase">Contratto</h1>
+                  <p className="text-sm font-bold text-muted-foreground">ID: {viewingContract.id}</p>
+                  <p className="text-xs">Data Stipula: {viewingContract.startDate}</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-12 mb-12">
+                <div className="space-y-3">
+                  <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b">Dati Committente</h3>
+                  <div className="space-y-1">
+                    {(() => {
+                      const client = allClients.find(c => c.id === viewingContract.clientId);
+                      return (
+                        <>
+                          <p className="text-sm font-black">{client?.name}</p>
+                          <p className="text-xs">{client?.address}</p>
+                          <p className="text-xs">{client?.city} ({client?.province})</p>
+                          <p className="text-xs">P.IVA: {client?.vatNumber}</p>
+                        </>
+                      );
+                    })()}
+                  </div>
+                </div>
+                <div className="space-y-3">
+                  <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b">Riferimenti</h3>
+                  <div className="space-y-1">
+                    <p className="text-xs">Tipo: <span className="font-bold capitalize">{viewingContract.type}</span></p>
+                    <p className="text-xs">Scadenza: <span className="font-bold">{viewingContract.endDate}</span></p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex-1">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="border-b-2 border-slate-300">
+                      <TableHead className="h-8 text-[10px] font-black text-slate-700">DESCRIZIONE SERVIZIO</TableHead>
+                      <TableHead className="h-8 text-[10px] font-black text-slate-700 text-center">QTÀ</TableHead>
+                      <TableHead className="h-8 text-[10px] font-black text-slate-700 text-right">TOTALE</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {viewingContract.items?.map((item, idx) => (
+                      <TableRow key={idx} className="border-b border-slate-100">
+                        <TableCell className="text-xs font-bold py-4">{item.name}</TableCell>
+                        <TableCell className="text-xs text-center">{item.qty}</TableCell>
+                        <TableCell className="text-xs text-right font-black">€{(item.price * item.qty * (1 + item.taxRate / 100)).toLocaleString('it-IT', { minimumFractionDigits: 2 })}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+
+              <div className="mt-12 space-y-4 bg-slate-50 p-6 border-t-2 border-primary">
+                <div className="flex justify-between items-center pt-2">
+                  <span className="text-sm font-black uppercase">Totale Documento:</span>
+                  <span className="text-2xl font-black text-primary">€{(viewingContract.value || 0).toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                </div>
+              </div>
+
+              <div className="mt-auto pt-12 flex justify-between gap-12">
+                <div className="flex-1 border-t border-dashed border-slate-300 pt-2">
+                  <p className="text-[8px] font-black uppercase text-muted-foreground mb-8">Il Cliente</p>
+                  {viewingContract.signature?.data && <img src={viewingContract.signature.data} alt="Firma" className="h-12 object-contain" />}
+                </div>
+                <div className="flex-1 border-t border-dashed border-slate-300 pt-2 text-right">
+                  <p className="text-[8px] font-black uppercase text-muted-foreground mb-8">Per Chemichal S.p.A.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </DashboardLayout>
   );
