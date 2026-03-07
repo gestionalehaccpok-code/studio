@@ -4,7 +4,7 @@ import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, FlaskConical, Droplets, Pizza, Calendar, Thermometer, Printer, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Tag, Users as UsersIcon, Globe, ShieldCheck, Network, Trash2, UserPlus, FileCheck, GraduationCap, Upload, Edit2 } from "lucide-react";
+import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, FlaskConical, Droplets, Pizza, Calendar, Thermometer, Printer, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Tag, Users as UsersIcon, Globe, ShieldCheck, Network, Trash2, UserPlus, FileCheck, GraduationCap, Upload, Edit2, Clock } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -297,7 +297,7 @@ export default function ClientsPage() {
   const getMemberTrainings = (name: string) => {
     if (!selectedClient) return [];
     const clientJobs = jobs.filter(j => j.clientId === selectedClient.id);
-    const trainingNames: string[] = [];
+    const trainings: Array<{name: string, start: string, end: string}> = [];
     
     clientJobs.forEach(job => {
       job.items?.forEach(item => {
@@ -305,13 +305,17 @@ export default function ClientsPage() {
         if (isFormation || (item.trainees && item.trainees.length > 0)) {
           const match = item.trainees?.some(t => t.name.toLowerCase() === name.toLowerCase());
           if (match) {
-            trainingNames.push(item.name);
+            trainings.push({
+              name: item.name,
+              start: job.startDate,
+              end: job.endDate
+            });
           }
         }
       });
     });
     
-    return Array.from(new Set(trainingNames));
+    return trainings;
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -791,15 +795,22 @@ export default function ClientsPage() {
                                 </div>
 
                                 {memberTrainings.length > 0 && (
-                                  <div className="pt-3 border-t space-y-2">
+                                  <div className="pt-3 border-t space-y-3">
                                     <p className="text-[9px] font-black text-primary uppercase flex items-center gap-1.5 tracking-wider">
                                       <GraduationCap className="h-3 w-3" /> Formazione Rilevata
                                     </p>
-                                    <div className="flex flex-wrap gap-1">
+                                    <div className="space-y-2">
                                       {memberTrainings.map((t, i) => (
-                                        <Badge key={i} variant="secondary" className="text-[8px] bg-slate-100 text-slate-600 border-none h-4">
-                                          {t}
-                                        </Badge>
+                                        <div key={i} className="bg-slate-50 p-2 rounded-lg border border-slate-100 flex flex-col gap-1">
+                                          <div className="flex items-center justify-between">
+                                            <span className="text-[10px] font-bold text-slate-700 truncate max-w-[120px]">{t.name}</span>
+                                            <Badge variant="outline" className="text-[8px] h-4 font-black uppercase bg-white">VALIDE</Badge>
+                                          </div>
+                                          <div className="flex items-center justify-between text-[9px] text-muted-foreground font-semibold">
+                                            <span className="flex items-center gap-1"><Calendar className="h-2.5 w-2.5" /> {format(parseISO(t.start), 'dd/MM/yyyy')}</span>
+                                            <span className="text-primary font-black flex items-center gap-1"><Clock className="h-2.5 w-2.5" /> {format(parseISO(t.end), 'dd/MM/yyyy')}</span>
+                                          </div>
+                                        </div>
                                       ))}
                                     </div>
                                   </div>
