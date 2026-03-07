@@ -1052,12 +1052,28 @@ export default function ContrattiPage() {
                                     <div className="space-y-1">
                                       <p className="text-[10px] font-black uppercase text-muted-foreground px-2 py-1 border-b mb-1">Incaricati Ufficio/Admin</p>
                                       <ScrollArea className="h-[200px]">
-                                        {officeAndAdminUsers.map(u => (
-                                          <div key={u.id} className="flex items-center space-x-2 p-2 hover:bg-slate-50 rounded-md cursor-pointer" onClick={() => handleToggleAssignItem(idx, u.id)}>
-                                            <Checkbox checked={item.assignedToIds?.includes(u.id)} />
-                                            <Label className="text-xs font-medium cursor-pointer flex-1">{u.name}</Label>
-                                          </div>
-                                        ))}
+                                        <div className="space-y-1">
+                                          {officeAndAdminUsers.map(u => (
+                                            <div 
+                                              key={u.id} 
+                                              className="flex items-center space-x-3 p-2 hover:bg-slate-100 rounded-lg cursor-pointer transition-colors"
+                                              onClick={() => handleToggleAssignItem(idx, u.id)}
+                                            >
+                                              <Checkbox 
+                                                id={`user-${u.id}`}
+                                                checked={(item.assignedToIds || []).includes(u.id)} 
+                                                className="pointer-events-none"
+                                              />
+                                              <Label 
+                                                htmlFor={`user-${u.id}`} 
+                                                className="flex-1 cursor-pointer text-xs font-bold"
+                                                onClick={(e) => e.preventDefault()}
+                                              >
+                                                {u.name}
+                                              </Label>
+                                            </div>
+                                          ))}
+                                        </div>
                                       </ScrollArea>
                                     </div>
                                   </PopoverContent>
