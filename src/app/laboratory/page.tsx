@@ -28,7 +28,9 @@ import {
   Loader2,
   Share2,
   Archive,
-  History
+  History,
+  Filter,
+  X
 } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -77,6 +79,10 @@ export default function LaboratoryPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [activeAnalysisTab, setActiveAnalysisTab] = useState<AnalysisType>('tampone');
   const [isExporting, setIsExporting] = useState(false);
+  
+  // Shipment List Filters State
+  const [listSearchQuery, setListSearchQuery] = useState("");
+  const [listTypeFilter, setListTypeFilter] = useState<string>("all");
   
   const [targetListId, setTargetListId] = useState<string>("new");
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
@@ -166,13 +172,32 @@ export default function LaboratoryPage() {
     );
   }, [allSamples, shipmentLists, searchQuery]);
 
-  const activeShipmentLists = useMemo(() => {
-    return shipmentLists.filter(l => l.status !== 'archiviata');
-  }, [shipmentLists]);
+  // Filtering logic for shipment lists (reading inside samples for client name)
+  const filteredActiveShipmentLists = useMemo(() => {
+    return shipmentLists.filter(l => {
+      if (l.status === 'archiviata') return false;
+      
+      const matchesType = listTypeFilter === "all" || l.type === listTypeFilter;
+      const matchesClient = !listSearchQuery || l.samples.some(s => 
+        s.clientName.toLowerCase().includes(listSearchQuery.toLowerCase())
+      );
+      
+      return matchesType && matchesClient;
+    });
+  }, [shipmentLists, listTypeFilter, listSearchQuery]);
 
-  const archivedShipmentLists = useMemo(() => {
-    return shipmentLists.filter(l => l.status === 'archiviata');
-  }, [shipmentLists]);
+  const filteredArchivedShipmentLists = useMemo(() => {
+    return shipmentLists.filter(l => {
+      if (l.status !== 'archiviata') return false;
+      
+      const matchesType = listTypeFilter === "all" || l.type === listTypeFilter;
+      const matchesClient = !listSearchQuery || l.samples.some(s => 
+        s.clientName.toLowerCase().includes(listSearchQuery.toLowerCase())
+      );
+      
+      return matchesType && matchesClient;
+    });
+  }, [shipmentLists, listTypeFilter, listSearchQuery]);
 
   const openListsOfCurrentType = useMemo(() => {
     return shipmentLists.filter(l => l.type === activeAnalysisTab && l.status === 'aperta');
@@ -286,6 +311,11 @@ export default function LaboratoryPage() {
     }
   };
 
+  const resetListFilters = () => {
+    setListSearchQuery("");
+    setListTypeFilter("all");
+  };
+
   if (!isMounted) return null;
 
   return (
@@ -317,7 +347,7 @@ export default function LaboratoryPage() {
             </TabsTrigger>
             <TabsTrigger value="shipments" className="gap-2">
               <ListChecks className="h-4 w-4" /> Archivio Liste di Invio
-              <Badge variant="secondary" className="ml-1 h-5 px-1.5">{activeShipmentLists.length}</Badge>
+              <Badge variant="secondary" className="ml-1 h-5 px-1.5">{filteredActiveShipmentLists.length}</Badge>
             </TabsTrigger>
           </TabsList>
 
@@ -452,6 +482,50 @@ export default function LaboratoryPage() {
           </TabsContent>
 
           <TabsContent value="shipments" className="space-y-8">
+            {/* Shipment List Filters */}
+            <Card className="shadow-sm border-none bg-white">
+              <CardHeader className="pb-4">
+                <CardTitle className="text-sm font-black uppercase flex items-center gap-2 text-primary">
+                  <Filter className="h-4 w-4" /> Filtri Ricerca Liste
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] uppercase font-black text-muted-foreground">Cerca Cliente nelle liste</Label>
+                    <div className="relative">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                      <Input 
+                        placeholder="Ragione sociale..." 
+                        className="pl-9 h-9 text-xs" 
+                        value={listSearchQuery}
+                        onChange={(e) => setListSearchQuery(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] uppercase font-black text-muted-foreground">Tipologia Prelievo</Label>
+                    <Select value={listTypeFilter} onValueChange={setListTypeFilter}>
+                      <SelectTrigger className="h-9 text-xs">
+                        <SelectValue placeholder="Tutte le tipologie" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">Tutte le tipologie</SelectItem>
+                        <SelectItem value="tampone">Tampone</SelectItem>
+                        <SelectItem value="acqua">Acqua</SelectItem>
+                        <SelectItem value="alimento">Alimento</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="flex items-end">
+                    <Button variant="ghost" size="sm" onClick={resetListFilters} className="text-xs gap-2 h-9">
+                      <X className="h-3 w-3" /> Reset Filtri
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
             <Card className="border-none shadow-sm overflow-hidden bg-white">
               <CardHeader className="border-b bg-muted/10">
                 <CardTitle className="text-lg">Liste Operative</CardTitle>
@@ -470,7 +544,7 @@ export default function LaboratoryPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {activeShipmentLists.map((list) => (
+                    {filteredActiveShipmentLists.map((list) => (
                       <TableRow key={list.id} className="hover:bg-muted/30">
                         <TableCell className="font-mono text-xs font-bold text-primary">{list.id}</TableCell>
                         <TableCell>
@@ -522,10 +596,10 @@ export default function LaboratoryPage() {
                         </TableCell>
                       </TableRow>
                     ))}
-                    {activeShipmentLists.length === 0 && (
+                    {filteredActiveShipmentLists.length === 0 && (
                       <TableRow>
                         <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
-                          <p className="text-sm italic">Nessuna lista operativa presente.</p>
+                          <p className="text-sm italic">Nessuna lista trovata con i criteri di ricerca.</p>
                         </TableCell>
                       </TableRow>
                     )}
@@ -554,7 +628,7 @@ export default function LaboratoryPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {archivedShipmentLists.map((list) => (
+                    {filteredArchivedShipmentLists.map((list) => (
                       <TableRow key={list.id} className="opacity-70 grayscale-[0.3]">
                         <TableCell className="font-mono text-xs font-bold">{list.id}</TableCell>
                         <TableCell>
@@ -587,10 +661,10 @@ export default function LaboratoryPage() {
                         </TableCell>
                       </TableRow>
                     ))}
-                    {archivedShipmentLists.length === 0 && (
+                    {filteredArchivedShipmentLists.length === 0 && (
                       <TableRow>
                         <TableCell colSpan={5} className="h-24 text-center text-muted-foreground italic text-xs">
-                          L'archivio storico è vuoto.
+                          Nessuna lista archiviata corrispondente ai filtri.
                         </TableCell>
                       </TableRow>
                     )}
