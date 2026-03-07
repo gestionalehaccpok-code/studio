@@ -11,6 +11,7 @@ import {
   Beaker,
   ClipboardCheck,
   CalendarDays,
+  ClipboardList,
 } from "lucide-react";
 import {
   Sidebar,
@@ -50,6 +51,7 @@ export function AppSidebar() {
   const navItems = useMemo(() => {
     const items = [
       { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
+      { name: "Le mie Lavorazioni", href: "/office-tasks", icon: ClipboardList, roles: ['superadmin', 'ufficio'] },
       { name: "Clienti", href: "/clients", icon: Users, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
       { name: "Contratti", href: "/contracts", icon: FileText, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
       { name: "Verbali Ispezione", href: "/inspections", icon: ClipboardCheck, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
