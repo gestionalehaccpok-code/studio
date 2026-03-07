@@ -412,11 +412,40 @@ export default function ContrattiPage() {
     setChatMessage("");
   };
 
+  const contractFinancials = useMemo(() => {
+    if (!viewingContract) return { subtotal: 0, tax: 0, total: 0, paid: 0, remaining: 0 };
+    const subtotal = viewingContract.items?.reduce((acc, item) => acc + (item.price * item.qty), 0) || 0;
+    const tax = viewingContract.items?.reduce((acc, item) => acc + ((item.price * item.qty) * (item.taxRate / 100)), 0) || 0;
+    const total = subtotal + tax - (viewingContract.discount || 0);
+    
+    // Manual payments registered
+    const manualPayments = viewingContract.payments?.reduce((acc, p) => acc + p.amount, 0) || 0;
+    
+    // Sum of paid installments
+    const paidInstallments = viewingContract.installments?.reduce((acc, i) => i.paid ? acc + i.amount : acc, 0) || 0;
+    
+    const totalPaid = manualPayments + paidInstallments;
+    
+    return { 
+      subtotal, 
+      tax, 
+      total, 
+      paid: totalPaid, 
+      remaining: Math.max(0, total - totalPaid) 
+    };
+  }, [viewingContract]);
+
   const handleRegisterPayment = () => {
     if (!viewingContract || paymentAmount <= 0) return;
     const payments = [...(viewingContract.payments || []), { id: `P-${Date.now()}`, amount: paymentAmount, date: paymentDate, method: 'registrato', note: paymentNote }];
-    const totalPaid = payments.reduce((acc, p) => acc + p.amount, 0);
+    
+    // Recalculate total paid including existing installments and new payments
+    const manualTotal = payments.reduce((acc, p) => acc + p.amount, 0);
+    const paidInstallments = viewingContract.installments?.reduce((acc, i) => i.paid ? acc + i.amount : acc, 0) || 0;
+    const totalPaid = manualTotal + paidInstallments;
+    
     const pStatus: PaymentStatus = totalPaid >= viewingContract.value ? 'saldato' : 'parziale';
+    
     updateJob(viewingContract.id, { payments, paymentStatus: pStatus });
     setViewingContract({ ...viewingContract, payments, paymentStatus: pStatus });
     setPaymentAmount(0); setPaymentNote("");
@@ -428,8 +457,21 @@ export default function ContrattiPage() {
     const newInstallments = [...viewingContract.installments];
     newInstallments[idx] = { ...newInstallments[idx], paid: !newInstallments[idx].paid };
     
-    updateJob(viewingContract.id, { installments: newInstallments });
-    setViewingContract({ ...viewingContract, installments: newInstallments });
+    // Update payment status based on combined paid amount
+    const manualTotal = viewingContract.payments?.reduce((acc, p) => acc + p.amount, 0) || 0;
+    const paidInstallments = newInstallments.reduce((acc, i) => i.paid ? acc + i.amount : acc, 0);
+    const totalPaid = manualTotal + paidInstallments;
+    const pStatus: PaymentStatus = totalPaid >= viewingContract.value ? 'saldato' : 'parziale';
+
+    updateJob(viewingContract.id, { 
+      installments: newInstallments,
+      paymentStatus: pStatus
+    });
+    setViewingContract({ 
+      ...viewingContract, 
+      installments: newInstallments,
+      paymentStatus: pStatus 
+    });
     
     toast({ 
       title: newInstallments[idx].paid ? "Rata Incassata" : "Rata ripristinata",
@@ -439,13 +481,6 @@ export default function ContrattiPage() {
 
   const hasTrainingServices = useMemo(() => {
     return (viewingContract?.items || []).some(item => (item.trainees?.length || 0) > 0);
-  }, [viewingContract]);
-
-  const contractFinancials = useMemo(() => {
-    if (!viewingContract) return { subtotal: 0, tax: 0, total: 0 };
-    const subtotal = viewingContract.items?.reduce((acc, item) => acc + (item.price * item.qty), 0) || 0;
-    const tax = viewingContract.items?.reduce((acc, item) => acc + ((item.price * item.qty) * (item.taxRate / 100)), 0) || 0;
-    return { subtotal, tax, total: subtotal + tax - (viewingContract.discount || 0) };
   }, [viewingContract]);
 
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
@@ -1072,7 +1107,7 @@ export default function ContrattiPage() {
                 <TabsContent value="pagamenti" className="h-full m-0 p-8 overflow-y-auto">
                   <div className="grid grid-cols-3 gap-8">
                     <div className="col-span-2 space-y-10">
-                      {/* Sezione Rate (Nuova) */}
+                      {/* Sezione Rate */}
                       {viewingContract?.installments && viewingContract.installments.length > 0 && (
                         <div className="space-y-4">
                           <h3 className="font-bold text-lg flex items-center gap-2"><Calendar className="h-5 w-5 text-amber-600" /> Piano di Ammortamento</h3>
@@ -1138,9 +1173,12 @@ export default function ContrattiPage() {
                         <Button className="w-full h-10 font-bold" disabled={paymentAmount <= 0} onClick={handleRegisterPayment}>Conferma Incasso</Button>
                       </CardContent></Card>
                       <Card className="bg-white border-2 shadow-sm"><CardContent className="p-6 space-y-4">
-                        <div className="flex flex-col items-center text-center space-y-1"><span className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Residuo a Saldo</span><span className="text-3xl font-black text-primary">€{(viewingContract?.value || 0) - (viewingContract?.payments?.reduce((acc, p) => acc + p.amount, 0) || 0)}</span></div>
+                        <div className="flex flex-col items-center text-center space-y-1">
+                          <span className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Residuo a Saldo</span>
+                          <span className="text-3xl font-black text-primary">€{contractFinancials.remaining.toLocaleString('it-IT')}</span>
+                        </div>
                         <Separator />
-                        <div className="flex justify-between text-xs font-bold"><span>Totale Contratto</span><span>€{viewingContract?.value.toLocaleString()}</span></div>
+                        <div className="flex justify-between text-xs font-bold"><span>Totale Contratto</span><span>€{viewingContract?.value.toLocaleString('it-IT')}</span></div>
                       </CardContent></Card>
                     </div>
                   </div>
