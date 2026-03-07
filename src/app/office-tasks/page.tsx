@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -22,7 +23,8 @@ import {
   FileText,
   Paperclip,
   Trash2,
-  Check
+  Check,
+  RefreshCw
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -219,6 +221,7 @@ export default function OfficeTasksPage() {
                     <SelectItem value="all">Tutti gli stati</SelectItem>
                     <SelectItem value="pending">In attesa</SelectItem>
                     <SelectItem value="in_progress">In corso</SelectItem>
+                    <SelectItem value="suspended">Sospesi</SelectItem>
                     <SelectItem value="completed">Completati</SelectItem>
                   </SelectContent>
                 </Select>
@@ -283,13 +286,33 @@ export default function OfficeTasksPage() {
                             </Button>
                           )}
                           {task.status === 'in_progress' && (
+                            <>
+                              <Button 
+                                size="sm" 
+                                variant="outline" 
+                                className="h-8 gap-2 border-red-200 text-red-600 hover:bg-red-50 font-bold text-[10px] uppercase"
+                                onClick={() => handleUpdateStatus(task.contractId, task.itemIndex, 'suspended')}
+                              >
+                                <PauseCircle className="h-3.5 w-3.5" /> Sospendi
+                              </Button>
+                              <Button 
+                                size="sm" 
+                                variant="outline" 
+                                className="h-8 gap-2 border-green-200 text-green-600 hover:bg-green-50 font-bold text-[10px] uppercase"
+                                onClick={() => handleUpdateStatus(task.contractId, task.itemIndex, 'completed')}
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5" /> Completa
+                              </Button>
+                            </>
+                          )}
+                          {task.status === 'suspended' && (
                             <Button 
                               size="sm" 
                               variant="outline" 
-                              className="h-8 gap-2 border-green-200 text-green-600 hover:bg-green-50 font-bold text-[10px] uppercase"
-                              onClick={() => handleUpdateStatus(task.contractId, task.itemIndex, 'completed')}
+                              className="h-8 gap-2 border-primary/20 text-primary hover:bg-primary/5 font-bold text-[10px] uppercase"
+                              onClick={() => handleUpdateStatus(task.contractId, task.itemIndex, 'in_progress')}
                             >
-                              <CheckCircle2 className="h-3.5 w-3.5" /> Completa
+                              <RefreshCw className="h-3.5 w-3.5" /> Riprendi
                             </Button>
                           )}
                           {task.status === 'completed' && (
