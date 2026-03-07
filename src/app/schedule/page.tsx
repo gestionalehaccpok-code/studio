@@ -33,7 +33,7 @@ import {
   Building2, 
   Tag, 
   Edit2, 
-  UserSquare2, 
+  UserCheck, 
   GraduationCap, 
   Fingerprint, 
   Mail, 
@@ -46,7 +46,7 @@ import {
   PlusCircle,
   Loader2,
   MessageSquare
-} from "lucide-center";
+} from "lucide-react";
 import { 
   Dialog, 
   DialogContent, 
@@ -790,7 +790,7 @@ export default function ScadenzarioPage() {
                             <div className="space-y-4 bg-white/50 p-4 rounded-2xl border border-primary/5 shadow-sm">
                               <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-2 text-primary font-black text-[11px] uppercase tracking-widest">
-                                  <GraduationCap className="h-4 w-4" /> Elenco Corsisti
+                                  <GraduationCap className="h-4 w-4 text-primary" /> Elenco Corsisti
                                 </div>
                                 <Button 
                                   variant="default" 
