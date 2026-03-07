@@ -5,67 +5,41 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useUser } from "@/firebase";
-import { useNotifications } from "@/lib/contexts/NotificationsContext";
-import { useMemo, useState, useEffect, useRef } from "react";
-import { format, isAfter, isBefore, addDays, parseISO, addMonths, startOfDay } from "date-fns";
+import { useMemo, useState, useEffect } from "react";
+import { format, isWithinInterval, parseISO, startOfMonth, endOfMonth, addMonths } from "date-fns";
 import { 
   CalendarDays, 
-  Wallet, 
-  Briefcase, 
-  FileWarning, 
-  Clock, 
-  User, 
-  Plus, 
   Search, 
-  Check, 
-  Info, 
-  FileText, 
-  MousePointer2, 
-  ArrowLeft, 
-  Layers, 
-  Trash2, 
-  AlertTriangle, 
-  Building2, 
-  Tag, 
-  Edit2, 
-  GraduationCap, 
-  Fingerprint, 
-  Mail, 
-  Phone, 
-  MapPin, 
-  UserPlus, 
   Filter, 
   X, 
-  Scan, 
-  PlusCircle, 
-  Loader2, 
-  MessageSquare 
+  Building2, 
+  ClipboardList,
+  Clock,
+  AlertTriangle
 } from "lucide-react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useToast } from "@/hooks/use-toast";
-import { Contract, ContractLineItem, TraineeInfo } from "@/lib/types";
-import { Separator } from "@/components/ui/separator";
-import { extractTraineeData } from "@/ai/flows/ai-trainee-data-extractor";
 
 export default function ScadenzarioPage() {
-  const { jobs, addJob, updateJob, deleteJob, deleteJobs } = useJobs();
+  const { jobs } = useJobs();
   const { clients } = useClients();
   const { users } = useUsers();
   const { user: authUser } = useUser();
-  const { services: catalogServices } = useServices();
-  const { toast } = useToast();
+  
   const [isMounted, setIsMounted] = useState(false);
+
+  // Filter States
+  const [searchClient, setSearchClient] = useState("");
+  const [searchService, setSearchService] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [dateFrom, setDateFrom] = useState(format(new Date(), 'yyyy-MM-dd'));
+  const [dateTo, setDateTo] = useState(format(addMonths(new Date(), 3), 'yyyy-MM-dd'));
 
   useEffect(() => {
     setIsMounted(true);
@@ -79,68 +53,257 @@ export default function ScadenzarioPage() {
   const accessibleClients = useMemo(() => {
     if (!currentUserProfile) return [];
     const { role, id: myId, managedConsultantIds = [] } = currentUserProfile;
+    
     if (['superadmin', 'ufficio'].includes(role)) return clients;
+    
     const myTeamIds = [myId, ...managedConsultantIds];
     return clients.filter(c => (c.assignedUserIds || []).some(uid => myTeamIds.includes(uid)));
   }, [clients, currentUserProfile]);
 
-  const accessibleJobs = useMemo(() => {
-    if (!currentUserProfile) return [];
-    const { role, id: myId, managedConsultantIds = [] } = currentUserProfile;
-    if (['superadmin', 'ufficio'].includes(role)) return jobs;
-    const myTeamIds = [myId, ...managedConsultantIds];
-    return jobs.filter(j => myTeamIds.includes(j.createdBy || ""));
-  }, [jobs, currentUserProfile]);
-
-  const pendingWorkItems = useMemo(() => {
+  const allPendingItems = useMemo(() => {
     const items: any[] = [];
+    
+    // Filtriamo i lavori basandoci sui clienti accessibili
+    const accessibleJobs = jobs.filter(j => 
+      j.status === 'active' && 
+      accessibleClients.some(c => c.id === j.clientId)
+    );
+
     accessibleJobs.forEach(job => {
-      if (job.status === 'active' && job.items) {
-        const client = accessibleClients.find(c => c.id === job.clientId);
+      if (job.items) {
+        const client = accessibleClients.find(c => c.id === j.clientId);
         job.items.forEach(item => {
           if (item.status !== 'completed') {
+            // Se ci sono corsisti, creiamo una riga per ognuno (per monitorare la formazione individuale)
             if (item.trainees && item.trainees.length > 0) {
-              item.trainees.forEach((trainee, tIdx) => {
-                items.push({ id: job.id, serviceId: item.serviceId, traineeIdx: tIdx, name: item.name, client: client?.name || "N/D", deadline: job.endDate, status: item.status || 'pending', traineeName: trainee.name });
+              item.trainees.forEach((trainee) => {
+                items.push({ 
+                  jobId: job.id, 
+                  clientId: job.clientId,
+                  clientName: client?.name || "N/D",
+                  serviceName: item.name, 
+                  deadline: job.endDate, 
+                  status: item.status || 'pending', 
+                  traineeName: trainee.name 
+                });
               });
             } else {
-              items.push({ id: job.id, serviceId: item.serviceId, name: item.name, client: client?.name || "N/D", deadline: job.endDate, status: item.status || 'pending' });
+              items.push({ 
+                jobId: job.id, 
+                clientId: job.clientId,
+                clientName: client?.name || "N/D",
+                serviceName: item.name, 
+                deadline: job.endDate, 
+                status: item.status || 'pending'
+              });
             }
           }
         });
       }
     });
-    return items.sort((a, b) => a.deadline.localeCompare(b.deadline));
-  }, [accessibleJobs, accessibleClients]);
+    return items;
+  }, [jobs, accessibleClients]);
+
+  const filteredItems = useMemo(() => {
+    return allPendingItems.filter(item => {
+      const matchesClient = item.clientName.toLowerCase().includes(searchClient.toLowerCase());
+      const matchesService = item.serviceName.toLowerCase().includes(searchService.toLowerCase());
+      const matchesStatus = statusFilter === "all" || item.status === statusFilter;
+      
+      let matchesDate = true;
+      try {
+        const itemDate = parseISO(item.deadline);
+        const start = parseISO(dateFrom);
+        const end = parseISO(dateTo);
+        matchesDate = isWithinInterval(itemDate, { start, end });
+      } catch (e) {
+        matchesDate = true;
+      }
+
+      return matchesClient && matchesService && matchesStatus && matchesDate;
+    }).sort((a, b) => a.deadline.localeCompare(b.deadline));
+  }, [allPendingItems, searchClient, searchService, statusFilter, dateFrom, dateTo]);
+
+  const resetFilters = () => {
+    setSearchClient("");
+    setSearchService("");
+    setStatusFilter("all");
+    setDateFrom(format(new Date(), 'yyyy-MM-dd'));
+    setDateTo(format(addMonths(new Date(), 3), 'yyyy-MM-dd'));
+  };
 
   if (!isMounted) return null;
 
   return (
     <DashboardLayout>
       <div className="space-y-8">
-        <h1 className="text-3xl font-bold">Scadenzario Centrale</h1>
-        <Card><CardContent className="p-0">
-          <Table>
-            <TableHeader><TableRow><TableHead>Scadenza</TableHead><TableHead>Servizio</TableHead><TableHead>Cliente</TableHead><TableHead>Stato</TableHead></TableRow></TableHeader>
-            <TableBody>
-              {pendingWorkItems.map((item, idx) => (
-                <TableRow key={idx}>
-                  <TableCell className="font-bold text-primary">{item.deadline}</TableCell>
-                  <TableCell>{item.name} {item.traineeName && <span className="text-xs text-muted-foreground">({item.traineeName})</span>}</TableCell>
-                  <TableCell>{item.client}</TableCell>
-                  <TableCell><Badge variant="outline" className="capitalize">{item.status.replace('_', ' ')}</Badge></TableCell>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-black tracking-tighter mb-2">Scadenzario Centrale</h1>
+            <p className="text-muted-foreground font-medium">Monitoraggio delle scadenze operative per i clienti assegnati.</p>
+          </div>
+        </div>
+
+        {/* Filters Card */}
+        <Card className="shadow-sm border-none bg-white">
+          <CardHeader className="pb-4">
+            <CardTitle className="text-lg font-bold flex items-center gap-2">
+              <Filter className="h-4 w-4" /> Filtri di Ricerca
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Ragione Sociale</Label>
+                <div className="relative">
+                  <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input 
+                    placeholder="Cerca cliente..." 
+                    className="pl-9 h-9 text-xs" 
+                    value={searchClient}
+                    onChange={(e) => setSearchClient(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Servizio / Prestazione</Label>
+                <div className="relative">
+                  <ClipboardList className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input 
+                    placeholder="es. DVR, Analisi..." 
+                    className="pl-9 h-9 text-xs" 
+                    value={searchService}
+                    onChange={(e) => setSearchService(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Stato</Label>
+                <Select value={statusFilter} onValueChange={setStatusFilter}>
+                  <SelectTrigger className="h-9 text-xs">
+                    <SelectValue placeholder="Tutti" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tutti gli stati</SelectItem>
+                    <SelectItem value="pending">In attesa</SelectItem>
+                    <SelectItem value="in_progress">In lavorazione</SelectItem>
+                    <SelectItem value="suspended">Sospeso</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Scadenza Dal</Label>
+                <Input 
+                  type="date" 
+                  className="h-9 text-xs" 
+                  value={dateFrom}
+                  onChange={(e) => setDateFrom(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Scadenza Al</Label>
+                <Input 
+                  type="date" 
+                  className="h-9 text-xs" 
+                  value={dateTo}
+                  onChange={(e) => setDateTo(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="flex justify-end mt-4">
+              <Button variant="ghost" size="sm" onClick={resetFilters} className="text-[10px] uppercase font-bold gap-2">
+                <X className="h-3 w-3" /> Resetta Filtri
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Results Table */}
+        <Card className="shadow-sm border-none bg-white overflow-hidden">
+          <CardHeader className="bg-slate-50/50 border-b">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-base font-bold">Attività Operative in Scadenza</CardTitle>
+              <Badge variant="secondary" className="font-black">{filteredItems.length} Record</Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-slate-50/50">
+                  <TableHead className="font-bold uppercase text-[10px]">Data Scadenza</TableHead>
+                  <TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead>
+                  <TableHead className="font-bold uppercase text-[10px]">Servizio / Oggetto</TableHead>
+                  <TableHead className="font-bold uppercase text-[10px]">Dettagli</TableHead>
+                  <TableHead className="font-bold uppercase text-[10px]">Stato</TableHead>
+                  <TableHead className="text-right font-bold uppercase text-[10px]">Protocollo</TableHead>
                 </TableRow>
-              ))}
-              {pendingWorkItems.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={4} className="h-32 text-center text-muted-foreground italic">
-                    Nessuna scadenza imminente trovata per i criteri selezionati.
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </CardContent></Card>
+              </TableHeader>
+              <TableBody>
+                {filteredItems.map((item, idx) => {
+                  const isOverdue = isMounted && parseISO(item.deadline) < new Date();
+                  return (
+                    <TableRow key={idx} className="hover:bg-slate-50/50 transition-colors">
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <CalendarDays className={cn("h-4 w-4", isOverdue ? "text-red-500" : "text-primary")} />
+                          <span className={cn("font-bold text-sm", isOverdue ? "text-red-600" : "text-slate-700")}>
+                            {format(parseISO(item.deadline), 'dd/MM/yyyy')}
+                          </span>
+                          {isOverdue && <AlertTriangle className="h-3 w-3 text-red-500 animate-pulse" />}
+                        </div>
+                      </TableCell>
+                      <TableCell className="font-bold text-sm text-slate-700">{item.clientName}</TableCell>
+                      <TableCell className="font-medium text-sm">{item.serviceName}</TableCell>
+                      <TableCell>
+                        {item.traineeName ? (
+                          <div className="flex items-center gap-1.5">
+                            <Badge variant="outline" className="text-[10px] font-medium bg-slate-50">
+                              Corsista: {item.traineeName}
+                            </Badge>
+                          </div>
+                        ) : (
+                          <span className="text-[10px] text-muted-foreground italic">Servizio Aziendale</span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <Badge 
+                          variant="outline" 
+                          className={cn(
+                            "uppercase text-[9px] font-black px-2",
+                            item.status === 'pending' ? "border-amber-200 text-orange-600 bg-orange-50" :
+                            item.status === 'in_progress' ? "border-blue-200 text-blue-600 bg-blue-50" :
+                            item.status === 'suspended' ? "border-red-200 text-red-600 bg-red-50" :
+                            "border-slate-200 text-slate-600"
+                          )}
+                        >
+                          {item.status === 'pending' ? 'In attesa' : 
+                           item.status === 'in_progress' ? 'In lavorazione' : 
+                           item.status === 'suspended' ? 'Sospeso' : item.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right font-mono text-[10px] font-bold text-muted-foreground uppercase">
+                        {item.jobId}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+                {filteredItems.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={6} className="h-48 text-center">
+                      <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground italic">
+                        <Clock className="h-10 w-10 opacity-10 mb-2" />
+                        <p>Nessuna scadenza trovata per i criteri selezionati.</p>
+                        <Button variant="link" size="sm" onClick={resetFilters} className="text-primary font-bold">
+                          Azzera i filtri di ricerca
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
       </div>
     </DashboardLayout>
   );
