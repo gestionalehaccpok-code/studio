@@ -1241,6 +1241,8 @@ export default function ContrattiPage() {
                               <TableHead className="font-bold uppercase text-[10px]">Data e Luogo Nascita</TableHead>
                               <TableHead className="font-bold uppercase text-[10px]">Mansione</TableHead>
                               <TableHead className="font-bold uppercase text-[10px]">Corso Associato</TableHead>
+                              <TableHead className="font-bold uppercase text-[10px]">Data Rilascio</TableHead>
+                              <TableHead className="font-bold uppercase text-[10px]">Scadenza</TableHead>
                               <TableHead className="font-bold uppercase text-[10px]">Contatti</TableHead>
                             </TableRow>
                           </TableHeader>
@@ -1257,6 +1259,12 @@ export default function ContrattiPage() {
                                 <TableCell className="text-xs">{t.jobRole || '—'}</TableCell>
                                 <TableCell>
                                   <Badge variant="outline" className="text-[9px] uppercase font-bold text-primary border-primary/20">{t.serviceName}</Badge>
+                                </TableCell>
+                                <TableCell className="text-xs font-bold text-slate-600">
+                                  {viewingContract?.startDate ? format(parseISO(viewingContract.startDate), 'dd/MM/yyyy') : '—'}
+                                </TableCell>
+                                <TableCell className="text-xs font-black text-primary">
+                                  {viewingContract?.endDate ? format(parseISO(viewingContract.endDate), 'dd/MM/yyyy') : '—'}
                                 </TableCell>
                                 <TableCell>
                                   <div className="flex flex-col gap-0.5">
