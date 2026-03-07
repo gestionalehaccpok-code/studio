@@ -28,7 +28,9 @@ import {
   Briefcase,
   FlaskConical,
   Layers,
-  Repeat
+  Repeat,
+  Trash2,
+  CheckCircle2
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -41,7 +43,7 @@ import { cn } from "@/lib/utils";
 import { Contract, ContractLineItem } from "@/lib/types";
 
 export default function ScadenzarioPage() {
-  const { jobs, addJob } = useJobs();
+  const { jobs, addJob, updateJob, deleteJob } = useJobs();
   const { clients } = useClients();
   const { users } = useUsers();
   const { services: catalogServices, inspectionSettings } = useServices();
@@ -102,12 +104,13 @@ export default function ScadenzarioPage() {
     accessibleJobs.forEach(job => {
       if (job.items) {
         const client = accessibleClients.find(c => c.id === job.clientId);
-        job.items.forEach(item => {
+        job.items.forEach((item, itemIndex) => {
           if (item.status !== 'completed') {
             if (item.trainees && item.trainees.length > 0) {
               item.trainees.forEach((trainee) => {
                 items.push({ 
                   jobId: job.id, 
+                  itemIndex,
                   clientId: job.clientId,
                   clientName: client?.name || "N/D",
                   serviceName: item.name, 
@@ -119,6 +122,7 @@ export default function ScadenzarioPage() {
             } else {
               items.push({ 
                 jobId: job.id, 
+                itemIndex,
                 clientId: job.clientId,
                 clientName: client?.name || "N/D",
                 serviceName: item.name, 
@@ -152,6 +156,22 @@ export default function ScadenzarioPage() {
       return matchesClient && matchesService && matchesStatus && matchesDate;
     }).sort((a, b) => a.deadline.localeCompare(b.deadline));
   }, [allPendingItems, searchClient, searchService, statusFilter, dateFrom, dateTo]);
+
+  const handleToggleComplete = (jobId: string, itemIndex: number) => {
+    const job = jobs.find(j => j.id === jobId);
+    if (!job || !job.items) return;
+
+    const newItems = [...job.items];
+    newItems[itemIndex] = { ...newItems[itemIndex], status: 'completed' };
+    
+    updateJob(jobId, { items: newItems });
+    toast({ title: "Attività Completata", description: "L'attività è stata rimossa dallo scadenzario." });
+  };
+
+  const handleDeleteDeadline = (jobId: string) => {
+    deleteJob(jobId);
+    toast({ title: "Scadenza Eliminata", description: "Il record è stato rimosso definitivamente." });
+  };
 
   const handleSaveManualDeadline = () => {
     if (!selectedClientId || !deadlineSubjectName || !deadlineDate || !currentUserProfile) {
@@ -215,7 +235,6 @@ export default function ScadenzarioPage() {
     if (deadlineType === 'servizio') {
       return catalogServices.map(s => ({ id: s.id, name: s.name }));
     } else {
-      // Uniamo tutte le analisi da inspectionSettings
       const allAnalyses = [
         ...inspectionSettings.tamponi.map(a => ({ id: a.id, name: `Tampone: ${a.name}` })),
         ...inspectionSettings.acqua.map(a => ({ id: a.id, name: `Acqua: ${a.name}` })),
@@ -376,14 +395,14 @@ export default function ScadenzarioPage() {
                   <TableHead className="font-bold uppercase text-[10px]">Servizio / Oggetto</TableHead>
                   <TableHead className="font-bold uppercase text-[10px]">Dettagli</TableHead>
                   <TableHead className="font-bold uppercase text-[10px]">Stato</TableHead>
-                  <TableHead className="text-right font-bold uppercase text-[10px]">Protocollo</TableHead>
+                  <TableHead className="text-right font-bold uppercase text-[10px]">Azioni</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filteredItems.map((item, idx) => {
                   const isOverdue = isMounted && parseISO(item.deadline) < new Date();
                   return (
-                    <TableRow key={idx} className="hover:bg-slate-50/50 transition-colors">
+                    <TableRow key={idx} className="hover:bg-slate-50/50 transition-colors group">
                       <TableCell>
                         <div className="flex items-center gap-2">
                           <CalendarDays className={cn("h-4 w-4", isOverdue ? "text-red-500" : "text-primary")} />
@@ -422,8 +441,34 @@ export default function ScadenzarioPage() {
                            item.status === 'suspended' ? 'Sospeso' : item.status}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-right font-mono text-[10px] font-bold text-muted-foreground uppercase">
-                        {item.jobId}
+                      <TableCell className="text-right">
+                        <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                          {isAdmin && (
+                            <>
+                              <Button 
+                                variant="ghost" 
+                                size="icon" 
+                                className="h-8 w-8 text-green-600 hover:bg-green-50"
+                                title="Segna come Completato"
+                                onClick={() => handleToggleComplete(item.jobId, item.itemIndex)}
+                              >
+                                <CheckCircle2 className="h-4 w-4" />
+                              </Button>
+                              <Button 
+                                variant="ghost" 
+                                size="icon" 
+                                className="h-8 w-8 text-destructive hover:bg-red-50"
+                                title="Elimina Scadenza"
+                                onClick={() => handleDeleteDeadline(item.jobId)}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </>
+                          )}
+                          <Badge variant="outline" className="font-mono text-[9px] text-muted-foreground uppercase h-6">
+                            {item.jobId.split('-').pop()}
+                          </Badge>
+                        </div>
                       </TableCell>
                     </TableRow>
                   );
