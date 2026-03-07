@@ -127,7 +127,8 @@ export default function ContrattiPage() {
   }, [currentUserProfile]);
 
   const officeUsers = useMemo(() => {
-    return users.filter(u => u.role === 'ufficio');
+    // Include sia ufficio che superadmin nelle persone assegnabili alle lavorazioni
+    return users.filter(u => u.role === 'ufficio' || u.role === 'superadmin');
   }, [users]);
 
   const calculateJobProgress = (items?: ContractLineItem[]) => {
@@ -967,7 +968,7 @@ export default function ContrattiPage() {
                           </div>
                           <div>
                             <h3 className="font-bold text-lg">Pianificazione Servizi</h3>
-                            <p className="text-xs text-muted-foreground font-medium">Assegna le lavorazioni al personale dell'ufficio.</p>
+                            <p className="text-xs text-muted-foreground font-medium">Assegna le lavorazioni al personale autorizzato.</p>
                           </div>
                         </div>
                         <Badge variant="outline" className="font-black text-[10px] uppercase">{viewingContract?.items?.length} Attività</Badge>
@@ -978,7 +979,7 @@ export default function ContrattiPage() {
                           <TableHeader className="bg-slate-50">
                             <TableRow>
                               <TableHead className="font-black text-[10px] uppercase text-slate-700">Servizio</TableHead>
-                              <TableHead className="font-black text-[10px] uppercase text-slate-700">Assegnato a (Ufficio)</TableHead>
+                              <TableHead className="font-black text-[10px] uppercase text-slate-700">Assegnato a (Ufficio / Superadmin)</TableHead>
                               <TableHead className="font-black text-[10px] uppercase text-slate-700">Stato</TableHead>
                               <TableHead className="font-black text-[10px] uppercase text-slate-700 text-center">Quantità</TableHead>
                             </TableRow>
@@ -1014,7 +1015,10 @@ export default function ContrattiPage() {
                                                 checked={item.assignedToIds?.includes(u.id)}
                                                 onCheckedChange={() => handleToggleAssignItem(idx, u.id)}
                                               />
-                                              <Label htmlFor={`u-${u.id}-${idx}`} className="text-xs font-medium cursor-pointer flex-1">{u.name}</Label>
+                                              <Label htmlFor={`u-${u.id}-${idx}`} className="text-xs font-medium cursor-pointer flex-1">
+                                                {u.name} 
+                                                <span className="ml-1 text-[8px] font-bold text-muted-foreground uppercase">({u.role === 'superadmin' ? 'ADMIN' : 'OFFICE'})</span>
+                                              </Label>
                                             </div>
                                           ))}
                                           {officeUsers.length === 0 && (
