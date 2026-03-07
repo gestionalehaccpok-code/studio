@@ -3,7 +3,7 @@
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Beaker, FlaskConical, Droplets, Pizza, Search, Plus, ListChecks, Save, Trash2, Eye, Calendar, MapPin, Clock, Thermometer, AlertCircle, FileText, Loader2, Share2, Archive, History, Filter, X, CheckCircle2, Send, FileDown, MessageSquare, ChevronRight, LayoutGrid } from "lucide-react";
+import { Beaker, FlaskConical, Droplets, Pizza, Search, Plus, ListChecks, Save, Trash2, Eye, Calendar, MapPin, Clock, Thermometer, AlertCircle, FileText, Loader2, Share2, Archive, History, Filter, X, CheckCircle2, Send, FileDown, MessageSquare, ChevronRight, LayoutGrid, PackagePlus } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
@@ -29,13 +29,14 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { downloadPdf } from "@/lib/pdf-export";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 export default function LaboratoryPage() {
   const { jobs: allJobs } = useJobs();
   const { clients: allClients } = useClients();
   const { users } = useUsers();
   const { user: authUser } = useUser();
-  const { shipmentLists, addShipmentList, updateShipmentList, deleteShipmentList } = useLab();
+  const { shipmentLists, addShipmentList, updateShipmentList, deleteShipmentList, addSamplesToList } = useLab();
   const { toast } = useToast();
   const router = useRouter();
   
@@ -49,7 +50,9 @@ export default function LaboratoryPage() {
   const [activeAnalysisTab, setActiveAnalysisTab] = useState<AnalysisType>('tampone');
   const [isExporting, setIsExporting] = useState(false);
 
-  // New List Form
+  // New List Form / Append logic
+  const [listCreationMode, setListCreationMode] = useState<"new" | "append">("new");
+  const [targetListId, setTargetListId] = useState<string>("");
   const [newListData, setNewListData] = useState({
     id: "",
     type: 'tampone' as AnalysisType
@@ -144,29 +147,44 @@ export default function LaboratoryPage() {
     });
   }, [pendingSamples, activeAnalysisTab, searchQuery]);
 
-  const handleCreateList = () => {
+  const openListsOfCurrentType = useMemo(() => {
+    return shipmentLists.filter(l => l.status === 'aperta' && l.type === activeAnalysisTab);
+  }, [shipmentLists, activeAnalysisTab]);
+
+  const handleCreateOrUpdateList = () => {
     if (selectedSamples.length === 0) return;
     
     const samplesToShip = pendingSamples.filter(s => selectedSamples.includes(s.id));
     
-    const newList: ShipmentList = {
-      id: newListData.id || `LST-${format(new Date(), 'yyyyMMdd')}-${Math.floor(Math.random() * 1000)}`,
-      type: activeAnalysisTab,
-      date: format(new Date(), 'dd/MM/yyyy'),
-      samples: samplesToShip,
-      status: 'aperta'
-    };
+    if (listCreationMode === "new") {
+      const newList: ShipmentList = {
+        id: newListData.id || `LST-${format(new Date(), 'yyyyMMdd')}-${Math.floor(Math.random() * 1000)}`,
+        type: activeAnalysisTab,
+        date: format(new Date(), 'dd/MM/yyyy'),
+        samples: samplesToShip,
+        status: 'aperta'
+      };
+      addShipmentList(newList);
+      toast({ title: "Lista Spedizione Creata", description: `Aggiunti ${samplesToShip.length} campioni alla nuova lista ${newList.id}` });
+    } else {
+      if (!targetListId) {
+        toast({ title: "Attenzione", description: "Seleziona una lista di destinazione.", variant: "destructive" });
+        return;
+      }
+      addSamplesToList(targetListId, samplesToShip);
+      toast({ title: "Lista Aggiornata", description: `Aggiunti ${samplesToShip.length} campioni alla lista esistente ${targetListId}` });
+    }
 
-    addShipmentList(newList);
     setSelectedSamples([]);
     setIsListModalOpen(false);
-    toast({ title: "Lista Spedizione Creata", description: `Aggiunti ${samplesToShip.length} campioni alla lista ${newList.id}` });
+    setListCreationMode("new");
+    setTargetListId("");
+    setNewListData({ id: "", type: activeAnalysisTab });
   };
 
   const handleExportPdf = async (list: ShipmentList) => {
     setSelectedList(list);
     setIsExporting(true);
-    // Timeout per permettere il rendering del div nascosto
     setTimeout(async () => {
       await downloadPdf('shipment-list-pdf', `Lista_Spedizione_${list.id}.pdf`);
       setIsExporting(false);
@@ -248,7 +266,7 @@ export default function LaboratoryPage() {
                 className="gap-2 rounded-xl h-11 px-8 font-bold shadow-lg shadow-primary/20"
                 onClick={() => setIsListModalOpen(true)}
               >
-                <Plus className="h-4 w-4" /> Crea Lista Spedizione ({selectedSamples.length})
+                <PackagePlus className="h-4 w-4" /> Gestisci Spedizione ({selectedSamples.length})
               </Button>
             </div>
 
@@ -395,40 +413,84 @@ export default function LaboratoryPage() {
           </TabsContent>
         </Tabs>
 
-        {/* Modal Crea Lista */}
+        {/* Modal Gestisci Spedizione */}
         <Dialog open={isListModalOpen} onOpenChange={setIsListModalOpen}>
           <DialogContent className="sm:max-w-[500px]">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-2xl font-black">
-                <Plus className="h-6 w-6 text-primary" /> Nuova Lista Spedizione
+                <PackagePlus className="h-6 w-6 text-primary" /> Gestione Spedizione
               </DialogTitle>
               <DialogDescription>
-                Stai raggruppando {selectedSamples.length} campioni di tipo <strong>{activeAnalysisTab.toUpperCase()}</strong>.
+                Stai processando {selectedSamples.length} campioni di tipo <strong>{activeAnalysisTab.toUpperCase()}</strong>.
               </DialogDescription>
             </DialogHeader>
+            
             <div className="space-y-6 py-4">
-              <div className="space-y-2">
-                <Label className="text-[10px] uppercase font-black text-muted-foreground">ID / Protocollo Lista (Opzionale)</Label>
-                <Input 
-                  placeholder="Generato automaticamente se vuoto..." 
-                  className="h-11 rounded-xl"
-                  value={newListData.id}
-                  onChange={(e) => setNewListData({...newListData, id: e.target.value})}
-                />
-              </div>
+              <RadioGroup value={listCreationMode} onValueChange={(v: any) => setListCreationMode(v)} className="grid grid-cols-2 gap-4">
+                <div className={cn("p-4 border rounded-xl cursor-pointer transition-all", listCreationMode === 'new' ? "bg-primary/5 border-primary shadow-sm" : "bg-white hover:border-slate-300")} onClick={() => setListCreationMode('new')}>
+                  <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="new" id="new" />
+                    <Label htmlFor="new" className="font-bold cursor-pointer">Nuova Lista</Label>
+                  </div>
+                </div>
+                <div className={cn("p-4 border rounded-xl cursor-pointer transition-all", listCreationMode === 'append' ? "bg-primary/5 border-primary shadow-sm" : "bg-white hover:border-slate-300", openListsOfCurrentType.length === 0 && "opacity-50 pointer-events-none")} onClick={() => setListCreationMode('append')}>
+                  <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="append" id="append" disabled={openListsOfCurrentType.length === 0} />
+                    <Label htmlFor="append" className="font-bold cursor-pointer">Aggiungi a Esistente</Label>
+                  </div>
+                </div>
+              </RadioGroup>
+
+              {listCreationMode === 'new' ? (
+                <div className="space-y-2 animate-in fade-in slide-in-from-top-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Protocollo Nuova Lista (Opzionale)</Label>
+                  <Input 
+                    placeholder="Generato automaticamente se vuoto..." 
+                    className="h-11 rounded-xl"
+                    value={newListData.id}
+                    onChange={(e) => setNewListData({...newListData, id: e.target.value})}
+                  />
+                </div>
+              ) : (
+                <div className="space-y-2 animate-in fade-in slide-in-from-top-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Seleziona Lista Aperta ({activeAnalysisTab})</Label>
+                  <Select value={targetListId} onValueChange={setTargetListId}>
+                    <SelectTrigger className="h-11 rounded-xl">
+                      <SelectValue placeholder="Scegli la lista..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {openListsOfCurrentType.map(list => (
+                        <SelectItem key={list.id} value={list.id}>
+                          {list.id} ({list.samples.length} campioni - {list.date})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
               <div className="bg-slate-50 p-4 rounded-2xl border border-dashed flex items-center gap-4">
-                <div className="bg-white p-3 rounded-xl shadow-sm">
-                  <Archive className="h-6 w-6 text-primary" />
+                <div className="bg-white p-3 rounded-xl shadow-sm text-primary">
+                  {listCreationMode === 'new' ? <Archive className="h-6 w-6" /> : <PackagePlus className="h-6 w-6" />}
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-slate-700">Conferma Spedizione</p>
-                  <p className="text-[10px] text-muted-foreground leading-tight">Verrà generato un documento di accompagnamento per il laboratorio.</p>
+                  <p className="text-xs font-bold text-slate-700">
+                    {listCreationMode === 'new' ? "Conferma Nuova Spedizione" : "Integrazione Lista Esistente"}
+                  </p>
+                  <p className="text-[10px] text-muted-foreground leading-tight">
+                    {listCreationMode === 'new' 
+                      ? "Verrà generato un nuovo documento di accompagnamento." 
+                      : "I campioni verranno aggiunti alla lista selezionata."}
+                  </p>
                 </div>
               </div>
             </div>
+            
             <DialogFooter>
               <Button variant="ghost" onClick={() => setIsListModalOpen(false)}>Annulla</Button>
-              <Button onClick={handleCreateList} className="px-8 font-bold rounded-xl">Conferma e Crea</Button>
+              <Button onClick={handleCreateOrUpdateList} className="px-8 font-bold rounded-xl">
+                {listCreationMode === 'new' ? "Conferma e Crea" : "Aggiorna Lista"}
+              </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
