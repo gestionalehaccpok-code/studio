@@ -24,6 +24,7 @@ import { useRouter } from "next/navigation";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { cn } from "@/lib/utils";
 
 export default function SettingsPage() {
   const { services, categories, inspectionSettings, addService, updateService, deleteService, setCategories, setInspectionSettings } = useServices();
