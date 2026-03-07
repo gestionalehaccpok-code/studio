@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -5,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Search, Eye, Calendar, Building2, ClipboardCheck, Check, PenTool, ChevronRight, ChevronLeft, FlaskConical, Droplets, Pizza, Trash2, MapPin, Beaker, Loader2, FileDown, MessageSquare } from "lucide-react";
+import { Plus, Search, Eye, Calendar, Building2, ClipboardCheck, Check, PenTool, ChevronRight, ChevronLeft, FlaskConical, Droplets, Pizza, Trash2, MapPin, Beaker, Loader2, FileDown, MessageSquare, Wand2, Clock, Thermometer, ListChecks, Info } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useJobs } from "@/lib/contexts/JobsContext";
@@ -18,12 +19,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
-import { InspectionReport, InspectionData, ChecklistItem } from "@/lib/types";
+import { InspectionReport, InspectionData, ChecklistItem, Contract } from "@/lib/types";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { downloadPdf } from "@/lib/pdf-export";
+import { populateInspectionReport } from "@/ai/flows/ai-inspection-report-populator";
+import { Separator } from "@/components/ui/separator";
 
 const DEFAULT_CHECKLIST: ChecklistItem[] = [
   { label: "Rispetto delle procedure di autocontrollo e di sanificazione di attrezzature e locali", status: 'conforme', notes: "" },
@@ -42,26 +45,52 @@ export default function InspectionsPage() {
   const { inspectionSettings } = useServices();
   const { toast } = useToast();
   
+  // States
   const [reports, setReports] = useState<InspectionReport[]>([]);
   const [isNewReportOpen, setIsNewReportOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [isMounted, setIsMounted] = useState(false);
-  const [isExporting, setIsExporting] = useState(false);
-
+  const [isSuggesting, setIsSuggesting] = useState(false);
+  
   // Wizard state
   const [step, setStep] = useState(1);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
+  const [selectedContractId, setSelectedContractId] = useState<string | null>(null);
   const [clientSearch, setClientSearch] = useState("");
   const [reportNotes, setReportNotes] = useState("");
+  const [isDrawing, setIsDrawing] = useState(false);
+  const [hasSignature, setHasSignature] = useState(false);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   
   const [inspectionData, setInspectionData] = useState<InspectionData>({
-    tamponi: [], prelieviAcqua: [], prelieviAlimenti: [], checklist: DEFAULT_CHECKLIST
+    tamponi: [], 
+    prelieviAcqua: [], 
+    prelieviAlimenti: [], 
+    checklist: [...DEFAULT_CHECKLIST]
   });
 
   const currentUserProfile = useMemo(() => {
     if (!authUser) return null;
     return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
   }, [authUser, users]);
+
+  useEffect(() => {
+    setIsMounted(true);
+    const saved = localStorage.getItem('vinsystem_inspection_reports');
+    if (saved) {
+      try {
+        setReports(JSON.parse(saved));
+      } catch (e) {
+        console.error("Errore caricamento verbali", e);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isMounted) {
+      localStorage.setItem('vinsystem_inspection_reports', JSON.stringify(reports));
+    }
+  }, [reports, isMounted]);
 
   const accessibleReports = useMemo(() => {
     if (!currentUserProfile) return [];
@@ -70,122 +99,598 @@ export default function InspectionsPage() {
     const managedIds = currentUserProfile.managedConsultantIds || [];
 
     if (role === 'superadmin' || role === 'ufficio') return reports;
-
     if (role === 'capo area') {
       const myTeamIds = [myId, ...managedIds];
       return reports.filter(r => myTeamIds.includes(r.inspectorId));
     }
-
     return reports.filter(r => r.inspectorId === myId);
   }, [reports, currentUserProfile]);
 
   const accessibleClients = useMemo(() => {
     if (!currentUserProfile) return [];
-    const role = currentUserProfile.role;
-    const myId = currentUserProfile.id;
-    const managedIds = currentUserProfile.managedConsultantIds || [];
-
-    if (role === 'superadmin' || role === 'ufficio') return allClients;
-
-    if (role === 'capo area') {
-      const myTeamIds = [myId, ...managedIds];
-      return allClients.filter(c => (c.assignedUserIds || []).some(id => myTeamIds.includes(id)));
-    }
-
-    return allClients.filter(c => (c.assignedUserIds || []).includes(myId));
+    const { role, id: myId, managedConsultantIds = [] } = currentUserProfile;
+    if (['superadmin', 'ufficio'].includes(role)) return allClients;
+    const myTeamIds = [myId, ...managedConsultantIds];
+    return allClients.filter(c => (c.assignedUserIds || []).some(uid => myTeamIds.includes(uid)));
   }, [allClients, currentUserProfile]);
-
-  useEffect(() => {
-    setIsMounted(true);
-    const saved = localStorage.getItem('vinsystem_inspection_reports');
-    if (saved) setReports(JSON.parse(saved));
-  }, []);
-
-  useEffect(() => {
-    if (isMounted) localStorage.setItem('vinsystem_inspection_reports', JSON.stringify(reports));
-  }, [reports, isMounted]);
 
   const filteredReports = useMemo(() => {
     return accessibleReports.filter(r => {
       const contract = allContracts.find(c => c.id === r.contractId);
       const client = allClients.find(cl => cl.id === contract?.clientId);
-      return r.id.toLowerCase().includes(searchQuery.toLowerCase()) || client?.name.toLowerCase().includes(searchQuery.toLowerCase());
+      const search = searchQuery.toLowerCase();
+      return r.id.toLowerCase().includes(search) || 
+             client?.name.toLowerCase().includes(search) ||
+             contract?.id.toLowerCase().includes(search);
     });
   }, [accessibleReports, allContracts, allClients, searchQuery]);
 
+  const activeContractsForSelectedClient = useMemo(() => {
+    if (!selectedClientId) return [];
+    return allContracts.filter(c => c.clientId === selectedClientId && c.status === 'active');
+  }, [selectedClientId, allContracts]);
+
+  const handleAiPopulate = async () => {
+    if (!reportNotes) {
+      toast({ title: "Attenzione", description: "Inserisci qualche appunto nelle note per permettere all'AI di lavorare.", variant: "destructive" });
+      return;
+    }
+    setIsSuggesting(true);
+    try {
+      const result = await populateInspectionReport({ reportDetails: reportNotes });
+      setReportNotes(result.populatedReport);
+      toast({ title: "Report Ottimizzato", description: "L'AI ha formattato i tuoi appunti in un verbale professionale." });
+    } catch (error) {
+      toast({ title: "Errore AI", description: "Impossibile contattare l'assistente digitale.", variant: "destructive" });
+    } finally {
+      setIsSuggesting(false);
+    }
+  };
+
   const handleSaveReport = () => {
-    if (!selectedClientId || !currentUserProfile) return;
-    const contract = allContracts.find(c => c.clientId === selectedClientId && c.status === 'active');
+    if (!selectedClientId || !selectedContractId || !currentUserProfile) return;
+    
     const newReport: InspectionReport = {
       id: `VRB-${format(new Date(), 'yyyy')}-${(reports.length + 1).toString().padStart(3, '0')}`,
-      contractId: contract?.id || `PRT-GEN-${Date.now()}`,
+      contractId: selectedContractId,
       date: format(new Date(), 'dd/MM/yyyy'),
       inspectorId: currentUserProfile.id,
       content: reportNotes,
       status: 'finalized',
-      inspectionData: inspectionData
+      inspectionData: inspectionData,
+      signature: hasSignature ? { method: 'grafica', data: canvasRef.current?.toDataURL() } : undefined
     };
+
     setReports([newReport, ...reports]);
     setIsNewReportOpen(false);
     resetForm();
-    toast({ title: "Verbale Salvato" });
+    toast({ title: "Verbale Tecnico Finalizzato", description: `Il verbale ${newReport.id} è stato salvato e archiviato.` });
   };
 
-  const resetForm = () => { setStep(1); setSelectedClientId(null); setReportNotes(""); setInspectionData({ tamponi: [], prelieviAcqua: [], prelieviAlimenti: [], checklist: DEFAULT_CHECKLIST }); };
+  const resetForm = () => {
+    setStep(1);
+    setSelectedClientId(null);
+    setSelectedContractId(null);
+    setReportNotes("");
+    setHasSignature(false);
+    setInspectionData({
+      tamponi: [], 
+      prelieviAcqua: [], 
+      prelieviAlimenti: [], 
+      checklist: [...DEFAULT_CHECKLIST]
+    });
+  };
+
+  // Signature Canvas Helpers
+  const startDrawing = (e: any) => {
+    setIsDrawing(true);
+    draw(e);
+  };
+
+  const draw = (e: any) => {
+    if (!isDrawing || !canvasRef.current) return;
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = (e.clientX || e.touches?.[0]?.clientX) - rect.left;
+    const y = (e.clientY || e.touches?.[0]?.clientY) - rect.top;
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#000';
+    ctx.lineTo(x, y);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    setHasSignature(true);
+  };
+
+  const clearCanvas = () => {
+    const canvas = canvasRef.current;
+    if (canvas) {
+      const ctx = canvas.getContext('2d');
+      ctx?.clearRect(0, 0, canvas.width, canvas.height);
+      setHasSignature(false);
+    }
+  };
 
   return (
     <DashboardLayout>
       <div className="space-y-8">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight mb-2">Verbali Ispezione</h1>
-            <p className="text-muted-foreground">Emetti verbali tecnici per i clienti a te assegnati.</p>
+            <h1 className="text-3xl font-black tracking-tighter mb-2">Verbali Ispezione</h1>
+            <p className="text-muted-foreground font-medium">Gestione ed emissione verbali tecnici e campionamenti.</p>
           </div>
-          <Button onClick={() => setIsNewReportOpen(true)} className="gap-2"><Plus className="h-4 w-4" /> Nuovo Verbale</Button>
+          <Button onClick={() => setIsNewReportOpen(true)} className="gap-2 rounded-xl shadow-lg">
+            <Plus className="h-4 w-4" /> Nuovo Verbale
+          </Button>
         </div>
 
-        <Card className="shadow-sm border-none bg-white">
+        {/* Ricerca */}
+        <Card className="p-4 shadow-sm border-none bg-white">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input 
+              placeholder="Cerca per ID verbale, cliente o protocollo..." 
+              className="pl-10 h-11 border-none bg-slate-50 shadow-inner rounded-xl"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+        </Card>
+
+        {/* Tabella Verbali */}
+        <Card className="shadow-sm border-none bg-white overflow-hidden">
+          <CardHeader className="bg-slate-50/50 border-b">
+            <CardTitle className="text-base font-bold">Archivio Verbali Emessi</CardTitle>
+          </CardHeader>
           <CardContent className="p-0">
             <Table>
               <TableHeader>
-                <TableRow>
-                  <TableHead>ID Verbale</TableHead>
-                  <TableHead>Data</TableHead>
-                  <TableHead>Cliente</TableHead>
-                  <TableHead className="text-right">Azioni</TableHead>
+                <TableRow className="bg-slate-50/50">
+                  <TableHead className="font-bold">ID Verbale</TableHead>
+                  <TableHead className="font-bold">Data</TableHead>
+                  <TableHead className="font-bold">Cliente</TableHead>
+                  <TableHead className="font-bold">Rif. Contratto</TableHead>
+                  <TableHead className="font-bold">Ispettore</TableHead>
+                  <TableHead className="text-right font-bold">Azioni</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredReports.map(r => (
-                  <TableRow key={r.id}>
-                    <TableCell className="font-mono text-xs font-black text-primary">{r.id}</TableCell>
-                    <TableCell>{r.date}</TableCell>
-                    <TableCell className="font-bold">{allClients.find(c => c.id === allContracts.find(con => con.id === r.contractId)?.clientId)?.name}</TableCell>
-                    <TableCell className="text-right"><Button variant="ghost" size="sm"><Eye className="h-4 w-4" /></Button></TableCell>
+                {filteredReports.map(r => {
+                  const contract = allContracts.find(c => c.id === r.contractId);
+                  const client = allClients.find(cl => cl.id === contract?.clientId);
+                  const inspector = users.find(u => u.id === r.inspectorId);
+                  return (
+                    <TableRow key={r.id} className="hover:bg-slate-50/50 transition-colors">
+                      <TableCell className="font-mono text-xs font-black text-primary">{r.id}</TableCell>
+                      <TableCell className="text-sm font-medium">{r.date}</TableCell>
+                      <TableCell className="font-bold text-sm text-slate-700">{client?.name || 'N/D'}</TableCell>
+                      <TableCell className="font-mono text-[10px] text-muted-foreground uppercase">{r.contractId}</TableCell>
+                      <TableCell className="text-xs">{inspector?.name}</TableCell>
+                      <TableCell className="text-right">
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-primary">
+                          <Eye className="h-4 w-4" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+                {filteredReports.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={6} className="h-32 text-center text-muted-foreground italic">
+                      Nessun verbale trovato.
+                    </TableCell>
                   </TableRow>
-                ))}
+                )}
               </TableBody>
             </Table>
           </CardContent>
         </Card>
 
-        {/* Wizard semplificato per brevità */}
+        {/* Wizard Nuovo Verbale Unificato */}
         <Dialog open={isNewReportOpen} onOpenChange={setIsNewReportOpen}>
-          <DialogContent className="sm:max-w-[800px]">
-            <DialogHeader><DialogTitle>Nuovo Verbale</DialogTitle></DialogHeader>
-            <div className="p-4">
-              {step === 1 && (
-                <ScrollArea className="h-[300px]">
-                  {accessibleClients.map(c => (
-                    <button key={c.id} className="w-full text-left p-3 hover:bg-muted" onClick={() => setSelectedClientId(c.id)}>{c.name}</button>
+          <DialogContent className="sm:max-w-[900px] max-h-[90vh] flex flex-col p-0 overflow-hidden rounded-2xl">
+            <DialogHeader className="p-6 border-b bg-slate-50/50">
+              <div className="flex items-center justify-between">
+                <div>
+                  <DialogTitle className="text-2xl font-black tracking-tight">Emissione Verbale Tecnico</DialogTitle>
+                  <DialogDescription className="font-bold text-[10px] uppercase text-primary tracking-widest">Step {step} di 5</DialogDescription>
+                </div>
+                <div className="flex gap-1">
+                  {[1,2,3,4,5].map(s => (
+                    <div key={s} className={cn("h-1.5 w-8 rounded-full transition-all", s <= step ? "bg-primary" : "bg-slate-200")} />
                   ))}
-                </ScrollArea>
+                </div>
+              </div>
+            </DialogHeader>
+
+            <div className="flex-1 overflow-y-auto p-8">
+              {/* Step 1: Cliente e Contratto */}
+              {step === 1 && (
+                <div className="space-y-6">
+                  <div className="space-y-4">
+                    <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">1. Seleziona Azienda Committente</Label>
+                    <div className="relative">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                      <Input 
+                        placeholder="Cerca cliente per nome..." 
+                        value={clientSearch} 
+                        onChange={e => setClientSearch(e.target.value)} 
+                        className="pl-10 h-11 rounded-xl" 
+                      />
+                    </div>
+                    <ScrollArea className="h-[200px] border rounded-xl p-2 bg-slate-50/50">
+                      {accessibleClients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).map(c => (
+                        <div 
+                          key={c.id} 
+                          className={cn(
+                            "p-3 rounded-lg cursor-pointer transition-all border mb-2 flex items-center justify-between",
+                            selectedClientId === c.id ? "bg-primary text-white border-primary shadow-md" : "bg-white hover:bg-slate-50"
+                          )} 
+                          onClick={() => { setSelectedClientId(c.id); setSelectedContractId(null); }}
+                        >
+                          <div className="flex items-center gap-3">
+                            <Building2 className="h-4 w-4 opacity-70" />
+                            <span className="font-bold text-sm">{c.name}</span>
+                          </div>
+                          {selectedClientId === c.id && <Check className="h-4 w-4" />}
+                        </div>
+                      ))}
+                    </ScrollArea>
+                  </div>
+
+                  {selectedClientId && (
+                    <div className="space-y-4 animate-in fade-in slide-in-from-top-2">
+                      <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">2. Seleziona Protocollo Contratto Attivo</Label>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {activeContractsForSelectedClient.map(contract => (
+                          <div 
+                            key={contract.id}
+                            className={cn(
+                              "p-4 rounded-xl border-2 cursor-pointer transition-all",
+                              selectedContractId === contract.id ? "border-primary bg-primary/5 shadow-inner" : "bg-white hover:border-slate-300"
+                            )}
+                            onClick={() => setSelectedContractId(contract.id)}
+                          >
+                            <p className="font-mono text-xs font-black text-primary uppercase mb-1">{contract.id}</p>
+                            <p className="text-sm font-bold text-slate-700 leading-tight">{contract.title}</p>
+                            <p className="text-[10px] text-muted-foreground mt-2 flex items-center gap-1">
+                              <Calendar className="h-3 w-3" /> Scadenza: {contract.endDate}
+                            </p>
+                          </div>
+                        ))}
+                        {activeContractsForSelectedClient.length === 0 && (
+                          <div className="col-span-2 p-6 bg-orange-50 border border-orange-100 rounded-xl flex items-center gap-3 text-orange-700">
+                            <Info className="h-5 w-5" />
+                            <p className="text-sm font-medium">Nessun contratto attivo trovato. Verrà creato un verbale generico.</p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
               )}
-              {step === 2 && <Textarea value={reportNotes} onChange={e => setReportNotes(e.target.value)} />}
+
+              {/* Step 2: Checklist */}
+              {step === 2 && (
+                <div className="space-y-6">
+                  <div className="flex items-center justify-between border-b pb-4">
+                    <div>
+                      <h3 className="text-lg font-black tracking-tight">Checklist di Ispezione</h3>
+                      <p className="text-xs text-muted-foreground">Verifica i punti di conformità igienico-sanitaria.</p>
+                    </div>
+                    <Badge variant="outline" className="font-black bg-primary/5 text-primary border-primary/20">HACCP / SICUREZZA</Badge>
+                  </div>
+                  <div className="space-y-4">
+                    {inspectionData.checklist.map((item, idx) => (
+                      <div key={idx} className="p-4 bg-slate-50 border rounded-xl space-y-3">
+                        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                          <p className="text-sm font-bold text-slate-700 leading-snug flex-1">{item.label}</p>
+                          <RadioGroup 
+                            value={item.status} 
+                            onValueChange={(v: any) => {
+                              const newChecklist = [...inspectionData.checklist];
+                              newChecklist[idx].status = v;
+                              setInspectionData({ ...inspectionData, checklist: newChecklist });
+                            }}
+                            className="flex items-center gap-4 shrink-0"
+                          >
+                            <div className="flex items-center space-x-2">
+                              <RadioGroupItem value="conforme" id={`c-${idx}`} className="text-green-600" />
+                              <Label htmlFor={`c-${idx}`} className="text-[10px] font-black text-green-700 uppercase cursor-pointer">Conforme</Label>
+                            </div>
+                            <div className="flex items-center space-x-2">
+                              <RadioGroupItem value="non_conforme" id={`nc-${idx}`} className="text-red-600" />
+                              <Label htmlFor={`nc-${idx}`} className="text-[10px] font-black text-red-700 uppercase cursor-pointer">N.C.</Label>
+                            </div>
+                            <div className="flex items-center space-x-2">
+                              <RadioGroupItem value="na" id={`na-${idx}`} />
+                              <Label htmlFor={`na-${idx}`} className="text-[10px] font-black text-slate-500 uppercase cursor-pointer">N.A.</Label>
+                            </div>
+                          </RadioGroup>
+                        </div>
+                        <Input 
+                          placeholder="Eventuali note specifiche..." 
+                          className="h-8 text-xs bg-white border-none shadow-sm"
+                          value={item.notes}
+                          onChange={(e) => {
+                            const newChecklist = [...inspectionData.checklist];
+                            newChecklist[idx].notes = e.target.value;
+                            setInspectionData({ ...inspectionData, checklist: newChecklist });
+                          }}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Step 3: Campionamenti */}
+              {step === 3 && (
+                <div className="space-y-8">
+                  <div className="flex items-center justify-between border-b pb-4">
+                    <div>
+                      <h3 className="text-lg font-black tracking-tight">Campionamenti Tecnici</h3>
+                      <p className="text-xs text-muted-foreground">Inserisci i prelievi effettuati per l'analisi di laboratorio.</p>
+                    </div>
+                    <Badge variant="secondary" className="font-black">LABORATORIO</Badge>
+                  </div>
+
+                  {/* Tamponi */}
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-sm font-black uppercase text-primary flex items-center gap-2">
+                        <FlaskConical className="h-4 w-4" /> Tamponi Superficiali ({inspectionData.tamponi.length})
+                      </Label>
+                      <Button variant="outline" size="sm" className="h-8 gap-2 border-primary/20 text-primary hover:bg-primary/5" onClick={() => {
+                        setInspectionData({
+                          ...inspectionData,
+                          tamponi: [...inspectionData.tamponi, { id: `T-${Date.now()}`, analysisId: "", analysisName: "", time: format(new Date(), 'HH:mm'), description: "", pointDescription: "" }]
+                        });
+                      }}>
+                        <Plus className="h-3 w-3" /> Aggiungi Tampone
+                      </Button>
+                    </div>
+                    <div className="grid gap-3">
+                      {inspectionData.tamponi.map((t, i) => (
+                        <div key={t.id} className="p-4 bg-slate-50 border rounded-xl grid grid-cols-1 md:grid-cols-3 gap-4 relative group">
+                          <div className="space-y-1.5">
+                            <Label className="text-[9px] uppercase font-black text-muted-foreground">Analisi Richiesta</Label>
+                            <Select value={t.analysisId} onValueChange={(v) => {
+                              const name = inspectionSettings.tamponi.find(x => x.id === v)?.name || "";
+                              const newList = [...inspectionData.tamponi];
+                              newList[i] = { ...newList[i], analysisId: v, analysisName: name };
+                              setInspectionData({ ...inspectionData, tamponi: newList });
+                            }}>
+                              <SelectTrigger className="h-9 bg-white"><SelectValue placeholder="Scegli..." /></SelectTrigger>
+                              <SelectContent>
+                                {inspectionSettings.tamponi.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label className="text-[9px] uppercase font-black text-muted-foreground">Punto di Prelievo</Label>
+                            <Input value={t.pointDescription} onChange={(e) => {
+                              const newList = [...inspectionData.tamponi];
+                              newList[i].pointDescription = e.target.value;
+                              setInspectionData({ ...inspectionData, tamponi: newList });
+                            }} placeholder="es. Affettatrice, Tagliere..." className="h-9 bg-white" />
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label className="text-[9px] uppercase font-black text-muted-foreground">Ora</Label>
+                            <div className="flex gap-2">
+                              <Input type="time" value={t.time} onChange={(e) => {
+                                const newList = [...inspectionData.tamponi];
+                                newList[i].time = e.target.value;
+                                setInspectionData({ ...inspectionData, tamponi: newList });
+                              }} className="h-9 bg-white" />
+                              <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => setInspectionData({ ...inspectionData, tamponi: inspectionData.tamponi.filter((_, idx) => idx !== i) })}>
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <Separator />
+
+                  {/* Acqua */}
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-sm font-black uppercase text-blue-600 flex items-center gap-2">
+                        <Droplets className="h-4 w-4" /> Prelievi Acqua ({inspectionData.prelieviAcqua.length})
+                      </Label>
+                      <Button variant="outline" size="sm" className="h-8 gap-2 border-blue-200 text-blue-600 hover:bg-blue-50" onClick={() => {
+                        setInspectionData({
+                          ...inspectionData,
+                          prelieviAcqua: [...inspectionData.prelieviAcqua, { id: `W-${Date.now()}`, analysisId: "", analysisName: "", time: format(new Date(), 'HH:mm'), temperature: "15", description: "", pointDescription: "" }]
+                        });
+                      }}>
+                        <Plus className="h-3 w-3" /> Aggiungi Acqua
+                      </Button>
+                    </div>
+                    <div className="grid gap-3">
+                      {inspectionData.prelieviAcqua.map((w, i) => (
+                        <div key={w.id} className="p-4 bg-blue-50/30 border border-blue-100 rounded-xl grid grid-cols-1 md:grid-cols-4 gap-4 relative group">
+                          <div className="space-y-1.5">
+                            <Label className="text-[9px] uppercase font-black text-muted-foreground">Parametri</Label>
+                            <Select value={w.analysisId} onValueChange={(v) => {
+                              const name = inspectionSettings.acqua.find(x => x.id === v)?.name || "";
+                              const newList = [...inspectionData.prelieviAcqua];
+                              newList[i] = { ...newList[i], analysisId: v, analysisName: name };
+                              setInspectionData({ ...inspectionData, prelieviAcqua: newList });
+                            }}>
+                              <SelectTrigger className="h-9 bg-white"><SelectValue placeholder="Scegli..." /></SelectTrigger>
+                              <SelectContent>
+                                {inspectionSettings.acqua.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label className="text-[9px] uppercase font-black text-muted-foreground">Punto Prelievo</Label>
+                            <Input value={w.pointDescription} onChange={(e) => {
+                              const newList = [...inspectionData.prelieviAcqua];
+                              newList[i].pointDescription = e.target.value;
+                              setInspectionData({ ...inspectionData, prelieviAcqua: newList });
+                            }} placeholder="es. Rubinetto cucina..." className="h-9 bg-white" />
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label className="text-[9px] uppercase font-black text-muted-foreground">Temp. (°C)</Label>
+                            <Input type="number" value={w.temperature} onChange={(e) => {
+                              const newList = [...inspectionData.prelieviAcqua];
+                              newList[i].temperature = e.target.value;
+                              setInspectionData({ ...inspectionData, prelieviAcqua: newList });
+                            }} className="h-9 bg-white" />
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label className="text-[9px] uppercase font-black text-muted-foreground">Ora</Label>
+                            <div className="flex gap-2">
+                              <Input type="time" value={w.time} onChange={(e) => {
+                                const newList = [...inspectionData.prelieviAcqua];
+                                newList[i].time = e.target.value;
+                                setInspectionData({ ...inspectionData, prelieviAcqua: newList });
+                              }} className="h-9 bg-white" />
+                              <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => setInspectionData({ ...inspectionData, prelieviAcqua: inspectionData.prelieviAcqua.filter((_, idx) => idx !== i) })}>
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Step 4: Note e AI */}
+              {step === 4 && (
+                <div className="space-y-6">
+                  <div className="flex items-center justify-between border-b pb-4">
+                    <div>
+                      <h3 className="text-lg font-black tracking-tight">Osservazioni Tecniche</h3>
+                      <p className="text-xs text-muted-foreground">Inserisci le note generali emerse durante l'ispezione.</p>
+                    </div>
+                    <Button 
+                      variant="outline" 
+                      className="gap-2 border-primary/20 text-primary hover:bg-primary/5 font-bold"
+                      onClick={handleAiPopulate}
+                      disabled={isSuggesting}
+                    >
+                      {isSuggesting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}
+                      Ottimizza con AI
+                    </Button>
+                  </div>
+                  <div className="relative">
+                    <Textarea 
+                      placeholder="Inserisci qui i tuoi appunti o l'esito dell'ispezione. Usa il tasto AI per formattarli professionalmente..." 
+                      className="min-h-[400px] text-sm leading-relaxed p-6 bg-slate-50 border-none shadow-inner rounded-2xl"
+                      value={reportNotes}
+                      onChange={(e) => setReportNotes(e.target.value)}
+                    />
+                    <div className="absolute bottom-4 right-4 text-[10px] font-bold text-muted-foreground uppercase bg-white/80 px-2 py-1 rounded-md border">
+                      {reportNotes.length} caratteri
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Step 5: Firma */}
+              {step === 5 && (
+                <div className="space-y-8">
+                  <div className="flex items-center justify-between border-b pb-4">
+                    <div>
+                      <h3 className="text-lg font-black tracking-tight">Finalizzazione e Firma</h3>
+                      <p className="text-xs text-muted-foreground">Verifica i dati e acquisisci la firma del committente.</p>
+                    </div>
+                  </div>
+
+                  <div className="bg-slate-50 rounded-2xl p-6 border space-y-4">
+                    <h4 className="text-xs font-black uppercase text-primary tracking-widest">Riepilogo Attività</h4>
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                      <div className="bg-white p-3 rounded-xl border flex items-center gap-3">
+                        <ListChecks className="h-5 w-5 text-green-600" />
+                        <div>
+                          <p className="text-[10px] font-black text-muted-foreground uppercase">Checklist</p>
+                          <p className="text-sm font-bold">{inspectionData.checklist.filter(x => x.status === 'conforme').length} OK</p>
+                        </div>
+                      </div>
+                      <div className="bg-white p-3 rounded-xl border flex items-center gap-3">
+                        <FlaskConical className="h-5 w-5 text-primary" />
+                        <div>
+                          <p className="text-[10px] font-black text-muted-foreground uppercase">Tamponi</p>
+                          <p className="text-sm font-bold">{inspectionData.tamponi.length} Campioni</p>
+                        </div>
+                      </div>
+                      <div className="bg-white p-3 rounded-xl border flex items-center gap-3">
+                        <Droplets className="h-5 w-5 text-blue-500" />
+                        <div>
+                          <p className="text-[10px] font-black text-muted-foreground uppercase">Acqua</p>
+                          <p className="text-sm font-bold">{inspectionData.prelieviAcqua.length} Campioni</p>
+                        </div>
+                      </div>
+                      <div className="bg-white p-3 rounded-xl border flex items-center gap-3">
+                        <Clock className="h-5 w-5 text-slate-500" />
+                        <div>
+                          <p className="text-[10px] font-black text-muted-foreground uppercase">Data</p>
+                          <p className="text-sm font-bold">{format(new Date(), 'dd/MM/yyyy')}</p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-4 flex flex-col items-center">
+                    <Label className="text-lg font-black tracking-tight self-start">Firma del Committente</Label>
+                    <div className="relative bg-white border-2 rounded-2xl shadow-inner w-full max-w-[600px] overflow-hidden">
+                      <canvas 
+                        ref={canvasRef} 
+                        width={600} 
+                        height={250} 
+                        onMouseDown={startDrawing} 
+                        onMouseMove={draw} 
+                        onMouseUp={() => setIsDrawing(false)} 
+                        onMouseLeave={() => setIsDrawing(false)}
+                        onTouchStart={startDrawing}
+                        onTouchMove={draw}
+                        onTouchEnd={() => setIsDrawing(false)}
+                        className="w-full cursor-crosshair touch-none" 
+                      />
+                      {!hasSignature && (
+                        <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-20 flex-col gap-2">
+                          <PenTool className="h-12 w-12" />
+                          <p className="text-sm font-black uppercase tracking-widest">Firma qui per accettazione</p>
+                        </div>
+                      )}
+                    </div>
+                    <Button variant="ghost" size="sm" className="text-destructive font-bold uppercase text-[10px]" onClick={clearCanvas}>
+                      <Trash2 className="h-3 w-3 mr-2" /> Cancella Firma
+                    </Button>
+                  </div>
+                </div>
+              )}
             </div>
-            <DialogFooter>
-              <Button variant="ghost" onClick={() => step > 1 ? setStep(step - 1) : setIsNewReportOpen(false)}>Indietro</Button>
-              <Button onClick={() => step < 2 ? setStep(step + 1) : handleSaveReport()}>Avanti</Button>
+
+            <DialogFooter className="p-6 border-t bg-slate-50/50 flex flex-row items-center justify-between sm:justify-between">
+              <Button variant="ghost" className="font-bold text-slate-500 rounded-xl px-6" onClick={() => step > 1 ? setStep(step - 1) : setIsNewReportOpen(false)}>
+                {step === 1 ? "Annulla" : "Indietro"}
+              </Button>
+              <div className="flex gap-3">
+                {step < 5 ? (
+                  <Button className="rounded-xl px-8 font-bold h-11 shadow-lg shadow-primary/20" onClick={() => {
+                    if (step === 1 && !selectedClientId) return;
+                    setStep(step + 1);
+                  }}>
+                    Prosegui <ChevronRight className="h-4 w-4 ml-2" />
+                  </Button>
+                ) : (
+                  <Button className="rounded-xl px-10 font-black h-11 shadow-lg shadow-primary/20" onClick={handleSaveReport} disabled={!hasSignature}>
+                    Finalizza e Archivia <Check className="h-4 w-4 ml-2" />
+                  </Button>
+                )}
+              </div>
             </DialogFooter>
           </DialogContent>
         </Dialog>
