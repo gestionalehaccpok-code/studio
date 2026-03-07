@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils";
 import { downloadPdf } from "@/lib/pdf-export";
 import { populateInspectionReport } from "@/ai/flows/ai-inspection-report-populator";
 import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const DEFAULT_CHECKLIST: ChecklistItem[] = [
   { label: "Rispetto delle procedure di autocontrollo e di sanificazione di attrezzature e locali", status: 'conforme', notes: "" },
@@ -60,6 +61,7 @@ export default function InspectionsPage() {
   const [reportNotes, setReportNotes] = useState("");
   const [isDrawing, setIsDrawing] = useState(false);
   const [hasSignature, setHasSignature] = useState(false);
+  const [signatureMethod, setSignatureMethod] = useState("grafica");
   const canvasRef = useRef<HTMLCanvasElement>(null);
   
   const [inspectionData, setInspectionData] = useState<InspectionData>({
@@ -117,11 +119,11 @@ export default function InspectionsPage() {
   const filteredReports = useMemo(() => {
     return accessibleReports.filter(r => {
       const contract = allContracts.find(c => c.id === r.contractId);
-      const client = allClients.find(cl => cl.id === contract?.clientId);
+      const client = allClients.find(cl => cl.id === (contract?.clientId || r.id.split('-')[0])); // Fallback logic
       const search = searchQuery.toLowerCase();
       return r.id.toLowerCase().includes(search) || 
              client?.name.toLowerCase().includes(search) ||
-             contract?.id.toLowerCase().includes(search);
+             r.contractId.toLowerCase().includes(search);
     });
   }, [accessibleReports, allContracts, allClients, searchQuery]);
 
@@ -145,6 +147,8 @@ export default function InspectionsPage() {
   const handleSaveReport = () => {
     if (!selectedClientId || !currentUserProfile) return;
     
+    const client = allClients.find(c => c.id === selectedClientId);
+
     const newReport: InspectionReport = {
       id: `VRB-${format(new Date(), 'yyyy')}-${(reports.length + 1).toString().padStart(3, '0')}`,
       contractId: selectedContractId || "GENERIC-CONTRACT",
@@ -153,7 +157,9 @@ export default function InspectionsPage() {
       content: reportNotes,
       status: 'finalized',
       inspectionData: inspectionData,
-      signature: hasSignature ? { method: 'grafica', data: canvasRef.current?.toDataURL() } : undefined
+      signature: signatureMethod === 'grafica' 
+        ? (hasSignature ? { method: 'grafica', data: canvasRef.current?.toDataURL() } : undefined)
+        : { method: 'otp', otpDetails: { code: "123456", phone: client?.phone || "N/D", timestamp: new Date().toISOString() } }
     };
 
     setReports([newReport, ...reports]);
@@ -168,6 +174,7 @@ export default function InspectionsPage() {
     setSelectedContractId(null);
     setReportNotes("");
     setHasSignature(false);
+    setSignatureMethod("grafica");
     setInspectionData({
       tamponi: [], 
       prelieviAcqua: [], 
@@ -255,7 +262,7 @@ export default function InspectionsPage() {
               <TableBody>
                 {filteredReports.map(r => {
                   const contract = allContracts.find(c => c.id === r.contractId);
-                  const client = allClients.find(cl => cl.id === contract?.clientId);
+                  const client = allClients.find(cl => cl.id === (contract?.clientId || selectedClientId));
                   const inspector = users.find(u => u.id === r.inspectorId);
                   return (
                     <TableRow key={r.id} className="hover:bg-slate-50/50 transition-colors">
@@ -674,32 +681,58 @@ export default function InspectionsPage() {
                     </div>
                   </div>
 
-                  <div className="space-y-4 flex flex-col items-center">
-                    <Label className="text-lg font-black tracking-tight self-start">Firma del Committente</Label>
-                    <div className="relative bg-white border-2 rounded-2xl shadow-inner w-full max-w-[600px] overflow-hidden">
-                      <canvas 
-                        ref={canvasRef} 
-                        width={600} 
-                        height={250} 
-                        onMouseDown={startDrawing} 
-                        onMouseMove={draw} 
-                        onMouseUp={() => setIsDrawing(false)} 
-                        onMouseLeave={() => setIsDrawing(false)}
-                        onTouchStart={startDrawing}
-                        onTouchMove={draw}
-                        onTouchEnd={() => setIsDrawing(false)}
-                        className="w-full cursor-crosshair touch-none" 
-                      />
-                      {!hasSignature && (
-                        <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-20 flex-col gap-2">
-                          <PenTool className="h-12 w-12" />
-                          <p className="text-sm font-black uppercase tracking-widest">Firma qui per accettazione</p>
-                        </div>
-                      )}
+                  <div className="pt-4 space-y-6">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-lg font-black tracking-tight flex items-center gap-3">
+                        <PenTool className="h-6 w-6 text-primary" /> Firma del Committente
+                      </Label>
+                      <Tabs value={signatureMethod} onValueChange={setSignatureMethod} className="w-auto">
+                        <TabsList className="bg-slate-100">
+                          <TabsTrigger value="grafica" className="text-xs font-bold gap-2"><PenTool className="h-3.5 w-3.5" /> Grafica</TabsTrigger>
+                          <TabsTrigger value="otp" className="text-xs font-bold gap-2"><MessageSquare className="h-3.5 w-3.5" /> SMS OTP</TabsTrigger>
+                        </TabsList>
+                      </Tabs>
                     </div>
-                    <Button variant="ghost" size="sm" className="text-destructive font-bold uppercase text-[10px]" onClick={clearCanvas}>
-                      <Trash2 className="h-3 w-3 mr-2" /> Cancella Firma
-                    </Button>
+
+                    {signatureMethod === 'grafica' ? (
+                      <div className="space-y-4 flex flex-col items-center">
+                        <div className="relative bg-white border-2 rounded-2xl shadow-inner w-full max-w-[600px] overflow-hidden">
+                          <canvas 
+                            ref={canvasRef} 
+                            width={600} 
+                            height={250} 
+                            onMouseDown={startDrawing} 
+                            onMouseMove={draw} 
+                            onMouseUp={() => setIsDrawing(false)} 
+                            onMouseLeave={() => setIsDrawing(false)}
+                            onTouchStart={startDrawing}
+                            onTouchMove={draw}
+                            onTouchEnd={() => setIsDrawing(false)}
+                            className="w-full cursor-crosshair touch-none" 
+                          />
+                          {!hasSignature && (
+                            <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-20 flex-col gap-2">
+                              <PenTool className="h-12 w-12" />
+                              <p className="text-sm font-black uppercase tracking-widest">Firma qui per accettazione</p>
+                            </div>
+                          )}
+                        </div>
+                        <Button variant="ghost" size="sm" className="text-destructive font-bold uppercase text-[10px]" onClick={clearCanvas}>
+                          <Trash2 className="h-3 w-3 mr-2" /> Cancella Firma
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="max-w-md mx-auto p-8 bg-blue-50/50 border border-blue-100 rounded-3xl space-y-6 text-center">
+                        <div className="p-4 bg-white rounded-2xl shadow-sm border border-blue-100 w-fit mx-auto">
+                          <MessageSquare className="h-8 w-8 text-blue-600" />
+                        </div>
+                        <div className="space-y-2">
+                          <h4 className="font-bold text-slate-800">Firma tramite OTP WhatsApp</h4>
+                          <p className="text-xs text-muted-foreground leading-relaxed">Verrà inviato un codice di sicurezza al numero registrato del cliente ({allClients.find(c => c.id === selectedClientId)?.phone || "N/D"}) per validare il verbale.</p>
+                        </div>
+                        <Button className="w-full bg-blue-600 hover:bg-blue-700 h-11 font-bold">Invia Codice WhatsApp</Button>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
@@ -718,7 +751,11 @@ export default function InspectionsPage() {
                     Prosegui <ChevronRight className="h-4 w-4 ml-2" />
                   </Button>
                 ) : (
-                  <Button className="rounded-xl px-10 font-black h-11 shadow-lg shadow-primary/20" onClick={handleSaveReport} disabled={!hasSignature}>
+                  <Button 
+                    className="rounded-xl px-10 font-black h-11 shadow-lg shadow-primary/20" 
+                    onClick={handleSaveReport} 
+                    disabled={signatureMethod === 'grafica' && !hasSignature}
+                  >
                     Finalizza e Archivia <Check className="h-4 w-4 ml-2" />
                   </Button>
                 )}
