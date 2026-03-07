@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from "react";
@@ -8,20 +9,23 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
-import { FlaskConical, Loader2, AlertCircle, UserPlus, LogIn } from "lucide-react";
+import { FlaskConical, Loader2, AlertCircle, UserPlus, LogIn, Info } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useUsers } from "@/lib/contexts/UsersContext";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [name, setName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<"login" | "signup">("login");
   
   const auth = useAuth();
   const { user, isUserLoading } = useUser();
+  const { users, addUser } = useUsers();
   const router = useRouter();
   const { toast } = useToast();
 
@@ -34,6 +38,10 @@ export default function LoginPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !password) return;
+    if (mode === "signup" && !name) {
+      setError("Inserisci il tuo nome e cognome.");
+      return;
+    }
 
     setLoading(true);
     setError(null);
@@ -42,33 +50,39 @@ export default function LoginPage() {
       if (mode === "login") {
         await initiateEmailSignIn(auth, email, password);
       } else {
-        await initiateEmailSignUp(auth, email, password);
+        // Registrazione su Firebase Auth
+        const userCredential = await initiateEmailSignUp(auth, email, password);
+        
+        // Creazione automatica del profilo di sistema se non esiste
+        const exists = users.find(u => u.email.toLowerCase() === email.toLowerCase());
+        if (!exists && userCredential.user) {
+          addUser({
+            id: userCredential.user.uid,
+            name: name,
+            email: email,
+            role: "consulente", // Ruolo predefinito per nuovi registrati
+            managedConsultantIds: []
+          });
+        }
+
         toast({
           title: "Account creato",
-          description: "Registrazione avvenuta con successo. Verrai reindirizzato...",
+          description: "Registrazione avvenuta con successo. Accesso in corso...",
         });
       }
     } catch (err: any) {
-      // Rimuoviamo console.error per evitare che Next.js mostri l'overlay di errore 
-      // in fase di sviluppo per errori di autenticazione previsti (es. credenziali errate).
-      
       let message = "Si è verificato un errore durante l'autenticazione.";
       
-      // Mapping dei codici di errore comuni di Firebase Auth
       if (err.code === 'auth/invalid-credential' || err.code === 'auth/invalid-login-credentials') {
         message = "Credenziali non valide. Controlla email e password.";
       } else if (err.code === 'auth/user-not-found') {
-        message = "Utente non trovato.";
+        message = "Utente non trovato. Registrati se non hai un account.";
       } else if (err.code === 'auth/wrong-password') {
         message = "Password errata.";
       } else if (err.code === 'auth/email-already-in-use') {
         message = "Questa email è già associata a un account.";
       } else if (err.code === 'auth/weak-password') {
         message = "La password deve contenere almeno 6 caratteri.";
-      } else if (err.code === 'auth/invalid-email') {
-        message = "L'indirizzo email inserito non è valido.";
-      } else if (err.code === 'auth/too-many-requests') {
-        message = "Troppi tentativi falliti. Riprova più tardi.";
       }
       
       setError(message);
@@ -103,7 +117,7 @@ export default function LoginPage() {
         </CardHeader>
         
         <CardContent>
-          <Tabs value={mode} onValueChange={(v) => setMode(v as any)} className="w-full mb-6">
+          <Tabs value={mode} onValueChange={(v) => { setMode(v as any); setError(null); }} className="w-full mb-6">
             <TabsList className="grid w-full grid-cols-2">
               <TabsTrigger value="login" className="gap-2">
                 <LogIn className="h-4 w-4" /> Accedi
@@ -116,12 +130,27 @@ export default function LoginPage() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             {error && (
-              <Alert variant="destructive">
+              <Alert variant="destructive" className="animate-in fade-in slide-in-from-top-1">
                 <AlertCircle className="h-4 w-4" />
                 <AlertTitle>Attenzione</AlertTitle>
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
             )}
+
+            {mode === "signup" && (
+              <div className="space-y-2 animate-in fade-in">
+                <Label htmlFor="name">Nome e Cognome</Label>
+                <Input 
+                  id="name" 
+                  placeholder="Mario Rossi" 
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required 
+                  className="bg-muted/30"
+                />
+              </div>
+            )}
+
             <div className="space-y-2">
               <Label htmlFor="email">Email Aziendale</Label>
               <Input 
@@ -153,6 +182,7 @@ export default function LoginPage() {
                 placeholder="Almeno 6 caratteri"
               />
             </div>
+
             <Button type="submit" className="w-full h-11 font-bold text-base" disabled={loading}>
               {loading ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -162,6 +192,16 @@ export default function LoginPage() {
                 "Crea Account"
               )}
             </Button>
+
+            {mode === "login" && (
+              <div className="bg-blue-50 p-3 rounded-lg border border-blue-100 flex gap-3 mt-4">
+                <Info className="h-5 w-5 text-blue-600 shrink-0" />
+                <p className="text-[10px] text-blue-700 leading-tight">
+                  Se è il tuo primo accesso, utilizza la tab <strong>Registrati</strong> per creare le tue credenziali. 
+                  L'inserimento nel Team da parte dell'amministratore crea solo il profilo, non l'account di accesso.
+                </p>
+              </div>
+            )}
           </form>
         </CardContent>
         <CardFooter className="flex flex-col border-t bg-muted/10 p-6">

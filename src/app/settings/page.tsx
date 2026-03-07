@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -28,7 +29,9 @@ import {
   EyeOff,
   User as UserIcon,
   Lock,
-  Check
+  Check,
+  AlertCircle,
+  Info
 } from "lucide-react";
 import { useState, useEffect, useMemo } from "react";
 import { Service, ServiceType, PredefinedAnalysis, InspectionSettings, User, UserRole, Category } from "@/lib/types";
@@ -52,6 +55,7 @@ import { useServices } from "@/lib/contexts/ServicesContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 const DURATION_OPTIONS = [
   "Una tantum",
@@ -277,8 +281,8 @@ export default function SettingsPage() {
     addUser(newUser);
     
     toast({ 
-      title: "Utente Aggiunto", 
-      description: `L'utente ${newUser.name} è stato registrato come ${newUser.role}.` 
+      title: "Profilo Creato", 
+      description: `L'utente ${newUser.name} è stato registrato nel sistema. Ricordagli di registrarsi nella pagina di Login per impostare l'accesso.` 
     });
     setIsUserAddOpen(false);
     setNewUserData({
@@ -535,10 +539,17 @@ export default function SettingsPage() {
                     <DialogContent className="sm:max-w-[550px] max-h-[90vh] flex flex-col p-0">
                       <DialogHeader className="p-6 border-b">
                         <DialogTitle className="flex items-center gap-2">
-                          <UserPlus className="h-5 w-5 text-primary" /> Registrazione Nuovo Utente
+                          <UserPlus className="h-5 w-5 text-primary" /> Registrazione Profilo Utente
                         </DialogTitle>
                       </DialogHeader>
                       <div className="flex-1 overflow-y-auto p-6 space-y-6">
+                        <Alert className="bg-amber-50 border-amber-200">
+                          <Info className="h-4 w-4 text-amber-600" />
+                          <AlertDescription className="text-amber-800 text-[11px]">
+                            <strong>Nota importante:</strong> Questa funzione crea il profilo anagrafico nel sistema. L'utente dovrà comunque registrarsi autonomamente tramite la tab "Registrati" nella pagina di Login per impostare la sua password ed entrare.
+                          </AlertDescription>
+                        </Alert>
+
                         <div className="space-y-4">
                           <div className="grid gap-2">
                             <Label htmlFor="userName">Nome e Cognome</Label>
@@ -565,27 +576,6 @@ export default function SettingsPage() {
                                 value={newUserData.email}
                                 onChange={e => setNewUserData({...newUserData, email: e.target.value})}
                               />
-                            </div>
-                          </div>
-                          <div className="grid gap-2">
-                            <Label htmlFor="userPass">Password di Accesso</Label>
-                            <div className="relative">
-                              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                              <Input 
-                                id="userPass" 
-                                type={showPassword ? "text" : "password"} 
-                                placeholder="••••••••" 
-                                className="pl-9 pr-10"
-                                value={newUserData.password}
-                                onChange={e => setNewUserData({...newUserData, password: e.target.value})}
-                              />
-                              <button 
-                                type="button"
-                                onClick={() => setShowPassword(!showPassword)}
-                                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary"
-                              >
-                                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                              </button>
                             </div>
                           </div>
                           <div className="grid gap-2">
@@ -646,7 +636,7 @@ export default function SettingsPage() {
                       </div>
                       <DialogFooter className="p-6 border-t bg-muted/10">
                         <Button variant="ghost" onClick={() => setIsUserAddOpen(false)}>Annulla</Button>
-                        <Button onClick={handleAddUser} className="px-8 font-bold">Crea Utente</Button>
+                        <Button onClick={handleAddUser} className="px-8 font-bold">Crea Profilo</Button>
                       </DialogFooter>
                     </DialogContent>
                   </Dialog>
@@ -705,7 +695,7 @@ export default function SettingsPage() {
                               <Button 
                                 variant="ghost" 
                                 size="icon" 
-                                className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                                className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
                                 onClick={() => {
                                   deleteUser(user.id);
                                   toast({ title: "Utente Rimosso", description: `${user.name} è stato eliminato dal sistema.` });
@@ -755,26 +745,6 @@ export default function SettingsPage() {
                                 value={editingUserData.email}
                                 onChange={e => setEditingUserData({...editingUserData, email: e.target.value})}
                               />
-                            </div>
-                          </div>
-                          <div className="grid gap-2">
-                            <Label>Nuova Password (opzionale)</Label>
-                            <div className="relative">
-                              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                              <Input 
-                                type={showPassword ? "text" : "password"} 
-                                placeholder="Lascia vuoto per non cambiare" 
-                                className="pl-9 pr-10"
-                                value={editingUserData.password || ""}
-                                onChange={e => setEditingUserData({...editingUserData, password: e.target.value})}
-                              />
-                              <button 
-                                type="button"
-                                onClick={() => setShowPassword(!showPassword)}
-                                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-                              >
-                                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                              </button>
                             </div>
                           </div>
                           <div className="grid gap-2">
@@ -985,7 +955,11 @@ export default function SettingsPage() {
                       <div key={cat.id} className={`group flex items-center justify-between p-2 rounded-md cursor-pointer transition-colors ${newCategory.id === cat.id ? 'bg-primary/10 text-primary' : 'hover:bg-muted'}`} onClick={() => setNewCategory({...cat})}>
                         <span className="text-sm font-medium truncate">{cat.name}</span>
                         <div className="flex items-center opacity-0 group-hover:opacity-100 transition-opacity">
-                          {isSuperadmin && (<Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={(e) => { e.stopPropagation(); handleDeleteCategoryAction(cat.id); }}><Trash2 className="h-3 w-3" /></Button>)}
+                          {isSuperadmin && (
+                            <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={(e) => { e.stopPropagation(); handleDeleteCategoryAction(cat.id); }}>
+                              <Trash2 className="h-3 w-3" />
+                            </Button>
+                          )}
                           <ChevronRight className="h-4 w-4" />
                         </div>
                       </div>
