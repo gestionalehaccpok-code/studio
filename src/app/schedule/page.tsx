@@ -7,11 +7,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
-import { useServices } from "@/lib/contexts/ServicesContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useUser } from "@/firebase";
 import { useMemo, useState, useEffect } from "react";
-import { format, isWithinInterval, parseISO, startOfMonth, endOfMonth, addMonths } from "date-fns";
+import { format, isWithinInterval, parseISO, addMonths } from "date-fns";
 import { 
   CalendarDays, 
   Search, 
@@ -20,7 +19,8 @@ import {
   Building2, 
   ClipboardList,
   Clock,
-  AlertTriangle
+  AlertTriangle,
+  FileDown
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -125,6 +125,39 @@ export default function ScadenzarioPage() {
     }).sort((a, b) => a.deadline.localeCompare(b.deadline));
   }, [allPendingItems, searchClient, searchService, statusFilter, dateFrom, dateTo]);
 
+  const handleExportExcel = () => {
+    if (filteredItems.length === 0) return;
+
+    // Header del file
+    const headers = ["Data Scadenza", "Cliente", "Servizio", "Dettagli", "Stato", "Protocollo"];
+    
+    // Righe di dati
+    const rows = filteredItems.map(item => [
+      format(parseISO(item.deadline), 'dd/MM/yyyy'),
+      item.clientName,
+      item.serviceName,
+      item.traineeName ? `Corsista: ${item.traineeName}` : "Servizio Aziendale",
+      item.status === 'pending' ? 'In attesa' : item.status === 'in_progress' ? 'In lavorazione' : 'Sospeso',
+      item.jobId
+    ]);
+
+    // Costruzione contenuto CSV
+    const csvContent = [
+      headers.join(";"),
+      ...rows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(";"))
+    ].join("\n");
+
+    // Creazione Blob e download (BOM per supporto UTF-8 in Excel)
+    const blob = new Blob(["\ufeff" + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `scadenzario_${format(new Date(), 'dd_MM_yyyy')}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   const resetFilters = () => {
     setSearchClient("");
     setSearchService("");
@@ -143,6 +176,9 @@ export default function ScadenzarioPage() {
             <h1 className="text-3xl font-black tracking-tighter mb-2">Scadenzario Centrale</h1>
             <p className="text-muted-foreground font-medium">Monitoraggio delle scadenze operative per i clienti assegnati.</p>
           </div>
+          <Button variant="outline" className="gap-2 border-primary/20 text-primary hover:bg-primary/5" onClick={handleExportExcel}>
+            <FileDown className="h-4 w-4" /> Esporta Excel
+          </Button>
         </div>
 
         {/* Filters Card */}
