@@ -116,8 +116,9 @@ export interface ContractLineItem {
   price: number;
   taxRate: number;
   assignedToIds?: string[]; // IDs degli utenti assegnati (multiplo)
-  status?: 'pending' | 'in_progress' | 'completed' | 'suspended'; // Stato della lavorazione
+  status?: 'pending' | 'in_progress' | 'completed' | 'suspended' | 'not_renewed'; // Stato della lavorazione
   suspensionInfo?: SuspensionInfo;
+  nonRenewalReason?: string; // Motivazione del non rinnovo
   trainees?: TraineeInfo[]; // Lista corsisti associati
   completionNotes?: string; // Note inserite alla chiusura
   completionAttachments?: Array<{ name: string, size: string, url?: string }>; // Documenti prodotti

@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Plus, Search, Wand2, Check, Trash2, Euro, PenTool, Wallet, Receipt, Eye, Upload, PlusCircle, FileCheck, MessageSquare, Send, Building2, History, Briefcase, Filter, X, Archive, ArchiveRestore, Loader2, FileDown, FileText, AlertCircle, Info, Paperclip, GraduationCap, Calendar, Fingerprint, UserPlus, Users, ArrowLeft, LayoutGrid, ShieldCheck, ClipboardList, Scan, AlertTriangle, Layers, Settings2, ExternalLink, Mail, Phone, UserCheck, HandCoins, User, GraduationCap as GraduateIcon } from "lucide-react";
+import { Plus, Search, Wand2, Check, Trash2, Euro, PenTool, Wallet, Receipt, Eye, Upload, PlusCircle, FileCheck, MessageSquare, Send, Building2, History, Briefcase, Filter, X, Archive, ArchiveRestore, Loader2, FileDown, FileText, AlertCircle, Info, Paperclip, GraduationCap, Calendar, Fingerprint, UserPlus, Users, ArrowLeft, LayoutGrid, ShieldCheck, ClipboardList, Scan, AlertTriangle, Layers, Settings2, ExternalLink, Mail, Phone, UserCheck, HandCoins, User, GraduationCap as GraduateIcon, MinusCircle } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -21,7 +21,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { addMonths, format, parseISO, isBefore } from "date-fns";
+import { addMonths, format, parseISO, isBefore, startOfYear, endOfYear, isWithinInterval } from "date-fns";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
@@ -50,7 +50,7 @@ interface ServiceConfig {
 }
 
 export default function ContrattiPage() {
-  const { jobs: allJobs, addJob, updateJob, deleteJob } = useJobs();
+  const { jobs: allJobs, addJob, updateJob, deleteJob, deleteJobs } = useJobs();
   const { clients: allClients, addClient } = useClientsV2();
   const { services: catalogServices, categories: catalogCategories } = useServices();
   const { users } = useUsers();
@@ -78,6 +78,10 @@ export default function ContrattiPage() {
   // Proposed services
   const [proposedDeadlines, setProposedDeadlines] = useState<any[]>([]);
   const [activeCategory, setActiveCategory] = useState<string>("all");
+
+  // Non-renewal state
+  const [nonRenewalTarget, setNonRenewalTarget] = useState<any | null>(null);
+  const [nonRenewalReason, setNonRenewalReason] = useState("");
 
   // Trainee Management States
   const [isAddTraineeOpen, setIsAddTraineeOpen] = useState(false);
@@ -138,11 +142,22 @@ export default function ContrattiPage() {
 
   useEffect(() => {
     if (selectedJobTypes.includes('rinnovo') && selectedClientId) {
-      const pending = allJobs.filter(j => 
-        j.clientId === selectedClientId && 
-        j.status === 'active' &&
-        (j.items || []).some(i => i.status !== 'completed')
-      ).flatMap(j => (j.items || []).filter(i => i.status !== 'completed').map(i => ({...i, jobId: j.id})));
+      const now = new Date();
+      const yearStart = startOfYear(now);
+      const yearEnd = endOfYear(now);
+
+      const pending = allJobs.filter(j => {
+        if (j.clientId !== selectedClientId) return false;
+        const jobDate = parseISO(j.endDate);
+        // Filtra scadenze passate o dell'anno in corso
+        const isPastOrCurrentYear = isBefore(jobDate, now) || isWithinInterval(jobDate, { start: yearStart, end: yearEnd });
+        return isPastOrCurrentYear && j.status === 'active' && (j.items || []).some(i => i.status !== 'completed' && i.status !== 'not_renewed');
+      }).flatMap(j => (j.items || []).filter(i => i.status !== 'completed' && i.status !== 'not_renewed').map(i => ({
+        ...i, 
+        jobId: j.id, 
+        endDate: j.endDate,
+        groupId: j.groupId 
+      })));
       
       setProposedDeadlines(pending);
     } else {
@@ -152,12 +167,15 @@ export default function ContrattiPage() {
 
   const calculateJobProgress = (items?: ContractLineItem[]) => {
     if (!items || items.length === 0) return 0;
-    const points = items.reduce((acc, item) => {
+    const itemsToConsider = items.filter(i => i.status !== 'not_renewed');
+    if (itemsToConsider.length === 0) return 100;
+
+    const points = itemsToConsider.reduce((acc, item) => {
       if (item.status === 'completed') return acc + 1;
       if (item.status === 'in_progress') return acc + 0.5;
       return acc;
     }, 0);
-    return Math.round((points / items.length) * 100);
+    return Math.round((points / itemsToConsider.length) * 100);
   };
 
   const filteredAcquisitiJobs = useMemo(() => {
@@ -298,6 +316,43 @@ export default function ContrattiPage() {
     toast({ title: "Contratto Creato", description: `Protocollo ${newJob.id} attivato con successo.` });
     setIsNewJobOpen(false);
     resetWizard();
+  };
+
+  const handleNonRenewalConfirm = () => {
+    if (!nonRenewalTarget || !nonRenewalReason.trim()) {
+      toast({ title: "Attenzione", description: "Inserisci la motivazione del mancato rinnovo.", variant: "destructive" });
+      return;
+    }
+
+    const { jobId, serviceId, groupId } = nonRenewalTarget;
+    const job = allJobs.find(j => j.id === jobId);
+    
+    if (job && job.items) {
+      const newItems = job.items.map(item => {
+        if (item.serviceId === serviceId) {
+          return { ...item, status: 'not_renewed', nonRenewalReason: nonRenewalReason };
+        }
+        return item;
+      });
+      updateJob(jobId, { items: newItems as any });
+    }
+
+    // Se fa parte di un gruppo, cancella le future scadenze identiche
+    if (groupId) {
+      const futureJobs = allJobs.filter(j => 
+        j.groupId === groupId && 
+        j.id !== jobId && 
+        isBefore(new Date(), parseISO(j.endDate))
+      );
+      if (futureJobs.length > 0) {
+        deleteJobs(futureJobs.map(j => j.id));
+        toast({ title: "Scadenze Future Rimosse", description: `Cancellate ${futureJobs.length} occorrenze ricorrenti del servizio.` });
+      }
+    }
+
+    toast({ title: "Mancato Rinnovo Registrato", description: "L'attività è stata marcata come NON RINNOVATA." });
+    setNonRenewalTarget(null);
+    setNonRenewalReason("");
   };
 
   const resetWizard = () => {
@@ -638,11 +693,19 @@ export default function ContrattiPage() {
                       </div>
                       <div className="space-y-2">
                         {proposedDeadlines.map((ps, idx) => (
-                          <div key={idx} className="flex items-center justify-between p-3 bg-white rounded-xl border border-amber-100">
-                            <span className="text-sm font-bold text-slate-700">{ps.name}</span>
-                            <Button size="sm" variant={selectedServiceIds.includes(ps.serviceId) ? "secondary" : "outline"} onClick={() => toggleService(ps.serviceId)}>
-                              {selectedServiceIds.includes(ps.serviceId) ? "Incluso" : "Includi"}
-                            </Button>
+                          <div key={idx} className="flex items-center justify-between p-3 bg-white rounded-xl border border-amber-100 group">
+                            <div className="flex flex-col">
+                              <span className="text-sm font-bold text-slate-700">{ps.name}</span>
+                              <span className="text-[10px] text-muted-foreground uppercase font-bold">Scadenza: {format(parseISO(ps.endDate), 'dd/MM/yyyy')}</span>
+                            </div>
+                            <div className="flex gap-2">
+                              <Button size="sm" variant={selectedServiceIds.includes(ps.serviceId) ? "secondary" : "outline"} onClick={() => toggleService(ps.serviceId)}>
+                                {selectedServiceIds.includes(ps.serviceId) ? "Incluso" : "Includi"}
+                              </Button>
+                              <Button size="sm" variant="ghost" className="text-destructive hover:bg-destructive/10" onClick={() => setNonRenewalTarget(ps)}>
+                                <MinusCircle className="h-4 w-4" />
+                              </Button>
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -838,6 +901,45 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
+        {/* Modal Motivazione Mancato Rinnovo */}
+        <AlertDialog open={!!nonRenewalTarget} onOpenChange={(open) => !open && setNonRenewalTarget(null)}>
+          <AlertDialogContent className="sm:max-w-[500px]">
+            <AlertDialogHeader>
+              <AlertDialogTitle className="flex items-center gap-2 text-destructive">
+                <AlertCircle className="h-5 w-5" /> Registra Mancato Rinnovo
+              </AlertDialogTitle>
+              <AlertDialogDescription className="space-y-4 pt-2">
+                <p>Stai marcando il servizio <strong>{nonRenewalTarget?.name}</strong> come non rinnovato per questo cliente.</p>
+                <div className="bg-amber-50 p-3 rounded-lg border border-amber-200 flex gap-3">
+                  <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0" />
+                  <p className="text-xs text-amber-800">
+                    <strong>Attenzione:</strong> Se esistono scadenze future ricorrenti per questo servizio, verranno rimosse dallo scadenzario.
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-xs font-bold uppercase">Motivazione Obbligatoria</Label>
+                  <Textarea 
+                    placeholder="Indica il motivo (es. cambio fornitore, cessata attività, servizio non più necessario...)" 
+                    value={nonRenewalReason}
+                    onChange={(e) => setNonRenewalReason(e.target.value)}
+                    className="min-h-[100px]"
+                  />
+                </div>
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel onClick={() => { setNonRenewalTarget(null); setNonRenewalReason(""); }}>Annulla</AlertDialogCancel>
+              <AlertDialogAction 
+                onClick={handleNonRenewalConfirm}
+                className="bg-destructive hover:bg-destructive/90"
+                disabled={!nonRenewalReason.trim()}
+              >
+                Conferma NON RINNOVO
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
         {/* Modal Aggiungi Corsista */}
         <Dialog open={isAddTraineeOpen} onOpenChange={setIsAddTraineeOpen}>
           <DialogContent className="sm:max-w-[500px]">
@@ -935,7 +1037,15 @@ export default function ContrattiPage() {
                         <TableBody>
                           {viewingContract?.items?.map((item, idx) => (
                             <TableRow key={idx} className="border-b">
-                              <TableCell className="text-xs font-bold py-4">{item.name}</TableCell>
+                              <TableCell className="text-xs font-bold py-4">
+                                {item.name}
+                                {item.status === 'not_renewed' && (
+                                  <div className="mt-1">
+                                    <Badge variant="outline" className="text-[8px] border-destructive text-destructive font-black uppercase">NON RINNOVATO</Badge>
+                                    <p className="text-[9px] text-muted-foreground italic mt-0.5">Motivo: {item.nonRenewalReason}</p>
+                                  </div>
+                                )}
+                              </TableCell>
                               <TableCell className="text-xs text-center">{item.qty}</TableCell>
                               <TableCell className="text-xs text-right font-black">€{(item.price * item.qty).toLocaleString('it-IT')}</TableCell>
                             </TableRow>
@@ -1039,11 +1149,14 @@ export default function ContrattiPage() {
                         <TableBody>
                           {viewingContract?.items?.map((item, idx) => (
                             <TableRow key={idx}>
-                              <TableCell className="font-bold text-sm text-slate-700">{item.name}</TableCell>
+                              <TableCell className="font-bold text-sm text-slate-700">
+                                {item.name}
+                                {item.status === 'not_renewed' && <Badge variant="destructive" className="ml-2 text-[8px] h-4">NON RINNOVATO</Badge>}
+                              </TableCell>
                               <TableCell>
                                 <Popover>
                                   <PopoverTrigger asChild>
-                                    <Button variant="outline" size="sm" className="h-9 w-[200px] justify-between text-xs font-bold" disabled={!isAdmin}>
+                                    <Button variant="outline" size="sm" className="h-9 w-[200px] justify-between text-xs font-bold" disabled={!isAdmin || item.status === 'not_renewed'}>
                                       <span className="truncate">{item.assignedToIds && item.assignedToIds.length > 0 ? `${item.assignedToIds.length} Assegnati` : "Seleziona..."}</span>
                                       <Plus className="h-3 w-3 ml-2 opacity-50" />
                                     </Button>
@@ -1080,13 +1193,14 @@ export default function ContrattiPage() {
                                 </Popover>
                               </TableCell>
                               <TableCell>
-                                <Select value={item.status || 'pending'} onValueChange={(v) => handleUpdateItemStatus(idx, v)} disabled={!isAdmin}>
+                                <Select value={item.status || 'pending'} onValueChange={(v) => handleUpdateItemStatus(idx, v)} disabled={!isAdmin || item.status === 'not_renewed'}>
                                   <SelectTrigger className="h-8 text-[9px] font-black uppercase px-3 w-[130px]"><SelectValue /></SelectTrigger>
                                   <SelectContent>
                                     <SelectItem value="pending" className="text-[9px] font-bold">IN ATTESA</SelectItem>
                                     <SelectItem value="in_progress" className="text-[9px] font-bold">IN CORSO</SelectItem>
                                     <SelectItem value="completed" className="text-[9px] font-bold text-green-600">COMPLETATA</SelectItem>
                                     <SelectItem value="suspended" className="text-[9px] font-bold text-red-600">SOSPESA</SelectItem>
+                                    <SelectItem value="not_renewed" className="text-[9px] font-bold text-destructive">NON RINNOVATO</SelectItem>
                                   </SelectContent>
                                 </Select>
                               </TableCell>
@@ -1255,7 +1369,14 @@ export default function ContrattiPage() {
                   <TableHeader className="bg-slate-50"><TableRow><TableHead className="text-[10px] font-black uppercase">Descrizione</TableHead><TableHead className="text-[10px] font-black uppercase text-center">Qtà</TableHead><TableHead className="text-[10px] font-black uppercase text-right">Totale</TableHead></TableRow></TableHeader>
                   <TableBody>
                     {viewingContract.items?.map((item, i) => (
-                      <TableRow key={i}><TableCell className="text-xs font-bold py-4">{item.name}</TableCell><TableCell className="text-xs text-center">{item.qty}</TableCell><TableCell className="text-xs text-right font-black">€{(item.price * item.qty).toLocaleString()}</TableCell></TableRow>
+                      <TableRow key={i}>
+                        <TableCell className="text-xs font-bold py-4">
+                          {item.name}
+                          {item.status === 'not_renewed' && <span className="block text-[8px] text-destructive font-black">NON RINNOVATO</span>}
+                        </TableCell>
+                        <TableCell className="text-xs text-center">{item.qty}</TableCell>
+                        <TableCell className="text-xs text-right font-black">€{(item.price * item.qty).toLocaleString()}</TableCell>
+                      </TableRow>
                     ))}
                   </TableBody>
                 </Table>
