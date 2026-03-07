@@ -69,7 +69,7 @@ export function AppSidebar() {
           </div>
           <div className="flex flex-col">
             <span className="font-headline font-black text-lg leading-tight tracking-tight">Vinsystem 2.0 AI</span>
-            <span className="text-[10px] text-muted-foreground uppercase tracking-[0.2em] font-bold">Chemical SpA</span>
+            <span className="text-[10px] text-muted-foreground uppercase tracking-[0.2em] font-bold">Chemichal SpA</span>
           </div>
         </div>
       </SidebarHeader>

@@ -10,8 +10,8 @@ import { NotificationsProvider } from "@/lib/contexts/NotificationsContext";
 import { FirebaseClientProvider } from '@/firebase/client-provider';
 
 export const metadata: Metadata = {
-  title: 'Vinsystem 2.0 AI - Chemical SpA Solutions',
-  description: 'Gestione intelligente di lavorazioni, contratti e verbali tecnici per Chemical SpA.',
+  title: 'Vinsystem 2.0 AI - Chemichal SpA Solutions',
+  description: 'Gestione intelligente di lavorazioni, contratti e verbali tecnici per Chemichal SpA.',
 };
 
 export default function RootLayout({

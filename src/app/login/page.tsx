@@ -80,7 +80,7 @@ export default function LoginPage() {
           <div className="space-y-1">
             <CardTitle className="text-3xl font-black tracking-tighter">Vinsystem 2.0 AI</CardTitle>
             <CardDescription className="font-bold text-muted-foreground uppercase tracking-widest text-[10px]">
-              Chemical SpA Solutions
+              Chemichal SpA Solutions
             </CardDescription>
           </div>
         </CardHeader>
@@ -149,7 +149,7 @@ export default function LoginPage() {
         </CardContent>
         <CardFooter className="flex flex-col border-t bg-muted/10 p-6">
           <p className="text-[10px] text-center text-muted-foreground">
-            © {new Date().getFullYear()} Chemical S.p.A. - Tutti i diritti riservati.<br />
+            © {new Date().getFullYear()} Chemichal S.p.A. - Tutti i diritti riservati.<br />
             L'accesso è riservato esclusivamente al personale autorizzato.
           </p>
         </CardFooter>

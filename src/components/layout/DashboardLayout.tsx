@@ -27,7 +27,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <Separator orientation="vertical" className="mr-2 h-4" />
           <div className="flex flex-1 items-center justify-between">
             <div className="text-sm text-muted-foreground font-medium italic hidden md:block">
-              Benvenuto nel portale di gestione Vinsystem 2.0 AI - Chemical SpA
+              Benvenuto nel portale di gestione Vinsystem 2.0 AI - Chemichal SpA
             </div>
             
             <div className="flex items-center gap-4 ml-auto">
