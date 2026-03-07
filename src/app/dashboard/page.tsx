@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -13,7 +14,10 @@ import {
   Calendar,
   BarChart3,
   CreditCard,
-  Target
+  Target,
+  ClipboardList,
+  Clock,
+  AlertCircle
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -97,7 +101,7 @@ export default function DashboardPage() {
     const renewalsCount = filteredJobs.filter(j => j.type?.toLowerCase().includes('rinnovo')).length;
     const averageValue = filteredJobs.length > 0 ? totalRevenue / filteredJobs.length : 0;
 
-    return [
+    const baseStats = [
       { 
         name: "Fatturato", 
         value: `€${totalRevenue.toLocaleString('it-IT', { minimumFractionDigits: 2 })}`, 
@@ -147,7 +151,47 @@ export default function DashboardPage() {
         description: "Ticket medio acquisizione"
       },
     ];
-  }, [accessibleData, startDate, endDate]);
+
+    if (currentUserProfile && (currentUserProfile.role === 'ufficio' || currentUserProfile.role === 'superadmin')) {
+      const myId = currentUserProfile.id;
+      const myAssignedItems = jobs.flatMap(j => (j.items || []))
+        .filter(item => item.assignedToIds?.includes(myId));
+
+      const totalAssigned = myAssignedItems.length;
+      const inProgress = myAssignedItems.filter(i => i.status === 'in_progress').length;
+      const suspended = myAssignedItems.filter(i => i.status === 'suspended').length;
+
+      return [
+        { 
+          name: "Lavorazioni Assegnate", 
+          value: totalAssigned.toString(), 
+          icon: ClipboardList, 
+          color: "text-primary", 
+          bg: "bg-primary/10",
+          description: "Totale servizi a tuo carico"
+        },
+        { 
+          name: "Lavorazioni in Corso", 
+          value: inProgress.toString(), 
+          icon: Clock, 
+          color: "text-blue-600", 
+          bg: "bg-blue-100",
+          description: "Task attualmente aperti"
+        },
+        { 
+          name: "Lavorazioni Sospese", 
+          value: suspended.toString(), 
+          icon: AlertCircle, 
+          color: "text-red-600", 
+          bg: "bg-red-100",
+          description: "Task in attesa di sblocco"
+        },
+        ...baseStats.slice(0, 3)
+      ];
+    }
+
+    return baseStats;
+  }, [accessibleData, startDate, endDate, currentUserProfile, jobs]);
 
   const recentAcquisitions = useMemo(() => {
     return [...accessibleData.jobs]
