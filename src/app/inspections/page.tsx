@@ -125,11 +125,6 @@ export default function InspectionsPage() {
     });
   }, [accessibleReports, allContracts, allClients, searchQuery]);
 
-  const activeContractsForSelectedClient = useMemo(() => {
-    if (!selectedClientId) return [];
-    return allContracts.filter(c => c.clientId === selectedClientId && c.status === 'active');
-  }, [selectedClientId, allContracts]);
-
   const handleAiPopulate = async () => {
     if (!reportNotes) {
       toast({ title: "Attenzione", description: "Inserisci qualche appunto nelle note per permettere all'AI di lavorare.", variant: "destructive" });
@@ -148,11 +143,11 @@ export default function InspectionsPage() {
   };
 
   const handleSaveReport = () => {
-    if (!selectedClientId || !selectedContractId || !currentUserProfile) return;
+    if (!selectedClientId || !currentUserProfile) return;
     
     const newReport: InspectionReport = {
       id: `VRB-${format(new Date(), 'yyyy')}-${(reports.length + 1).toString().padStart(3, '0')}`,
-      contractId: selectedContractId,
+      contractId: selectedContractId || "GENERIC-CONTRACT",
       date: format(new Date(), 'dd/MM/yyyy'),
       inspectorId: currentUserProfile.id,
       content: reportNotes,
@@ -307,7 +302,7 @@ export default function InspectionsPage() {
             </DialogHeader>
 
             <div className="flex-1 overflow-y-auto p-8">
-              {/* Step 1: Cliente e Contratto */}
+              {/* Step 1: Cliente */}
               {step === 1 && (
                 <div className="space-y-6">
                   <div className="space-y-4">
@@ -340,36 +335,6 @@ export default function InspectionsPage() {
                       ))}
                     </ScrollArea>
                   </div>
-
-                  {selectedClientId && (
-                    <div className="space-y-4 animate-in fade-in slide-in-from-top-2">
-                      <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">2. Seleziona Protocollo Contratto Attivo</Label>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        {activeContractsForSelectedClient.map(contract => (
-                          <div 
-                            key={contract.id}
-                            className={cn(
-                              "p-4 rounded-xl border-2 cursor-pointer transition-all",
-                              selectedContractId === contract.id ? "border-primary bg-primary/5 shadow-inner" : "bg-white hover:border-slate-300"
-                            )}
-                            onClick={() => setSelectedContractId(contract.id)}
-                          >
-                            <p className="font-mono text-xs font-black text-primary uppercase mb-1">{contract.id}</p>
-                            <p className="text-sm font-bold text-slate-700 leading-tight">{contract.title}</p>
-                            <p className="text-[10px] text-muted-foreground mt-2 flex items-center gap-1">
-                              <Calendar className="h-3 w-3" /> Scadenza: {contract.endDate}
-                            </p>
-                          </div>
-                        ))}
-                        {activeContractsForSelectedClient.length === 0 && (
-                          <div className="col-span-2 p-6 bg-orange-50 border border-orange-100 rounded-xl flex items-center gap-3 text-orange-700">
-                            <Info className="h-5 w-5" />
-                            <p className="text-sm font-medium">Nessun contratto attivo trovato. Verrà creato un verbale generico.</p>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  )}
                 </div>
               )}
 
