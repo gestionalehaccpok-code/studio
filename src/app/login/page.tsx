@@ -40,21 +40,34 @@ export default function LoginPage() {
 
     try {
       if (mode === "login") {
-        initiateEmailSignIn(auth, email, password);
+        await initiateEmailSignIn(auth, email, password);
       } else {
-        initiateEmailSignUp(auth, email, password);
+        await initiateEmailSignUp(auth, email, password);
         toast({
           title: "Account creato",
           description: "Registrazione avvenuta con successo. Verrai reindirizzato...",
         });
       }
     } catch (err: any) {
-      console.error(err);
-      setError(
-        mode === "login" 
-          ? "Credenziali non valide o utente non trovato." 
-          : "Errore durante la registrazione. Assicurati che l'email sia valida e la password di almeno 6 caratteri."
-      );
+      console.error("Auth error:", err);
+      let message = "Si è verificato un errore durante l'autenticazione.";
+      
+      // Mapping common Firebase Auth errors
+      if (err.code === 'auth/invalid-credential') {
+        message = "Credenziali non valide. Controlla email e password.";
+      } else if (err.code === 'auth/user-not-found') {
+        message = "Utente non trovato.";
+      } else if (err.code === 'auth/wrong-password') {
+        message = "Password errata.";
+      } else if (err.code === 'auth/email-already-in-use') {
+        message = "Questa email è già associata a un account.";
+      } else if (err.code === 'auth/weak-password') {
+        message = "La password deve contenere almeno 6 caratteri.";
+      } else if (err.code === 'auth/invalid-email') {
+        message = "L'indirizzo email inserito non è valido.";
+      }
+      
+      setError(message);
       setLoading(false);
     }
   };
