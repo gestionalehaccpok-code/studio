@@ -165,7 +165,7 @@ export default function InspectionsPage() {
     setReports([newReport, ...reports]);
     setIsNewReportOpen(false);
     resetForm();
-    toast({ title: "Verbale Tecnico Finalizzato", description: `Il verbale ${newReport.id} è stato salvato e archiviato.` });
+    toast({ title: "Verbale Ispezione Finalizzato", description: `Il verbale ${newReport.id} è stato salvato e archiviato.` });
   };
 
   const resetForm = () => {
@@ -297,7 +297,7 @@ export default function InspectionsPage() {
             <DialogHeader className="p-6 border-b bg-slate-50/50">
               <div className="flex items-center justify-between">
                 <div>
-                  <DialogTitle className="text-2xl font-black tracking-tight">Emissione Verbale Tecnico</DialogTitle>
+                  <DialogTitle className="text-2xl font-black tracking-tight">Emissione Verbale Ispezione</DialogTitle>
                   <DialogDescription className="font-bold text-[10px] uppercase text-primary tracking-widest">Step {step} di 5</DialogDescription>
                 </div>
                 <div className="flex gap-1">
