@@ -54,11 +54,14 @@ export default function ContrattiPage() {
   const { user: authUser } = useUser();
   const { addNotification } = useNotifications();
 
-  // Filters state - DEFINITI PRIMA DI ESSERE USATI IN useMemo
+  // Filters state
   const [protocolFilter, setProtocolFilter] = useState("");
   const [clientFilter, setClientFilter] = useState("");
   const [paymentFilter, setPaymentFilter] = useState<string>("all");
   const [workFilter, setWorkFilter] = useState<string>("all");
+
+  // Viewing state
+  const [viewingContract, setViewingContract] = useState<Contract | null>(null);
 
   const [isSuggesting, setIsSuggesting] = useState(false);
   const [aiContext, setAiContext] = useState("");
@@ -357,7 +360,12 @@ export default function ContrattiPage() {
                         €{contract.value.toLocaleString('it-IT')}
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-primary">
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="h-8 w-8 text-primary"
+                          onClick={() => setViewingContract(contract)}
+                        >
                           <Eye className="h-4 w-4" />
                         </Button>
                       </TableCell>
@@ -709,6 +717,142 @@ export default function ContrattiPage() {
                   </Button>
                 )}
               </div>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Visualizzazione Contratto */}
+        <Dialog open={!!viewingContract} onOpenChange={(open) => !open && setViewingContract(null)}>
+          <DialogContent className="sm:max-w-[800px] max-h-[90vh] flex flex-col p-0 overflow-hidden rounded-2xl">
+            <DialogHeader className="p-6 border-b bg-slate-50/50">
+              <div className="flex items-center justify-between">
+                <div>
+                  <DialogTitle className="text-2xl font-black tracking-tight flex items-center gap-3">
+                    <Briefcase className="h-6 w-6 text-primary" />
+                    Dettagli Contratto {viewingContract?.id}
+                  </DialogTitle>
+                  <DialogDescription className="font-bold text-[10px] uppercase text-primary tracking-widest mt-1">
+                    {allClients.find(c => c.id === viewingContract?.clientId)?.name}
+                  </DialogDescription>
+                </div>
+                <Badge variant="outline" className="bg-white px-3 py-1 font-bold text-xs">ATTIVO</Badge>
+              </div>
+            </DialogHeader>
+            
+            <ScrollArea className="flex-1 p-8">
+              {viewingContract && (
+                <div className="space-y-10">
+                  {/* Sezione Info Generali */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <div className="space-y-1">
+                      <Label className="text-[10px] uppercase font-black text-muted-foreground">Protocollo</Label>
+                      <p className="font-mono font-bold text-sm text-primary">{viewingContract.id}</p>
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[10px] uppercase font-black text-muted-foreground">Tipo Lavorazione</Label>
+                      <p className="font-bold text-sm capitalize">{viewingContract.type}</p>
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[10px] uppercase font-black text-muted-foreground">Data Stipula</Label>
+                      <p className="font-bold text-sm">{viewingContract.startDate}</p>
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[10px] uppercase font-black text-muted-foreground">Scadenza</Label>
+                      <p className="font-bold text-sm">{viewingContract.endDate}</p>
+                    </div>
+                  </div>
+
+                  <Separator />
+
+                  {/* Sezione Finanziaria */}
+                  <div className="space-y-4">
+                    <h3 className="text-sm font-black uppercase tracking-widest text-slate-700 flex items-center gap-2">
+                      <Euro className="h-4 w-4 text-green-600" /> Riepilogo Economico
+                    </h3>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div className="p-4 bg-slate-50 rounded-xl border">
+                        <Label className="text-[9px] uppercase font-black text-muted-foreground">Valore Totale (Lordo)</Label>
+                        <p className="text-xl font-black text-primary">€{viewingContract.value.toLocaleString('it-IT')}</p>
+                      </div>
+                      <div className="p-4 bg-slate-50 rounded-xl border">
+                        <Label className="text-[9px] uppercase font-black text-muted-foreground">Sconto Applicato</Label>
+                        <p className="text-xl font-black text-green-600">€{(viewingContract.discount || 0).toLocaleString('it-IT')}</p>
+                      </div>
+                      <div className="p-4 bg-slate-50 rounded-xl border">
+                        <Label className="text-[9px] uppercase font-black text-muted-foreground">Stato Pagamento</Label>
+                        <div className="mt-1">
+                          <Badge className="uppercase text-[10px] font-black">{viewingContract.paymentStatus?.replace('_', ' ')}</Badge>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Sezione Servizi */}
+                  <div className="space-y-4">
+                    <h3 className="text-sm font-black uppercase tracking-widest text-slate-700 flex items-center gap-2">
+                      <Layers className="h-4 w-4 text-blue-600" /> Prestazioni Incluse
+                    </h3>
+                    <div className="border rounded-xl overflow-hidden shadow-sm">
+                      <Table>
+                        <TableHeader className="bg-slate-50">
+                          <TableRow>
+                            <TableHead className="font-black text-[10px] uppercase">Servizio</TableHead>
+                            <TableHead className="font-black text-[10px] uppercase text-center">Qtà</TableHead>
+                            <TableHead className="font-black text-[10px] uppercase text-right">Prezzo Unit.</TableHead>
+                            <TableHead className="font-black text-[10px] uppercase text-right">IVA</TableHead>
+                            <TableHead className="font-black text-[10px] uppercase text-right">Totale</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {viewingContract.items?.map((item, idx) => (
+                            <TableRow key={idx}>
+                              <TableCell className="font-bold text-xs">{item.name}</TableCell>
+                              <TableCell className="text-center font-medium text-xs">{item.qty}</TableCell>
+                              <TableCell className="text-right font-medium text-xs">€{item.price.toLocaleString('it-IT')}</TableCell>
+                              <TableCell className="text-right font-medium text-[10px] text-muted-foreground">{item.taxRate}%</TableCell>
+                              <TableCell className="text-right font-black text-xs text-primary">
+                                €{(item.price * item.qty * (1 + item.taxRate / 100)).toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </div>
+
+                  {/* Note e Firma */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pt-4">
+                    <div className="space-y-2">
+                      <Label className="text-[10px] uppercase font-black text-muted-foreground">Note Interne</Label>
+                      <div className="p-4 bg-slate-50 rounded-xl text-xs text-slate-600 leading-relaxed border min-h-[80px]">
+                        {viewingContract.officeNotes || <span className="italic text-muted-foreground opacity-50">Nessuna nota aggiuntiva.</span>}
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-[10px] uppercase font-black text-muted-foreground">Firma Committente</Label>
+                      <div className="p-4 bg-slate-50 rounded-xl border flex items-center justify-center min-h-[80px]">
+                        {viewingContract.signature ? (
+                          <div className="flex items-center gap-2 text-green-600 font-bold">
+                            <FileCheck className="h-5 w-5" /> 
+                            <span className="text-xs uppercase tracking-tight">Documento Firmato ({viewingContract.signature.method})</span>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-2 text-orange-500 font-bold">
+                            <AlertTriangle className="h-5 w-5" /> 
+                            <span className="text-xs uppercase tracking-tight">In attesa di firma</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </ScrollArea>
+            
+            <DialogFooter className="p-6 border-t bg-slate-50/50 flex flex-row items-center justify-end">
+              <Button variant="outline" className="font-bold rounded-xl px-8" onClick={() => setViewingContract(null)}>
+                Chiudi
+              </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
