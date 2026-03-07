@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -35,6 +34,7 @@ import { useNotifications } from "@/lib/contexts/NotificationsContext";
 import ClientForm from "@/components/clients/ClientForm";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import Image from "next/image";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { downloadPdf } from "@/lib/pdf-export";
@@ -55,7 +55,7 @@ export default function ContrattiPage() {
   const { user: authUser } = useUser();
   const { addNotification } = useNotifications();
 
-  // Filters state (DEFINITI PRIMA DEI MEMO PER EVITARE REFERENCE ERROR)
+  // Filters state
   const [protocolFilter, setProtocolFilter] = useState("");
   const [clientFilter, setClientFilter] = useState("");
   const [paymentFilter, setPaymentFilter] = useState<string>("all");
@@ -225,7 +225,8 @@ export default function ContrattiPage() {
         price: c.price,
         taxRate: c.taxRate,
         status: 'pending',
-        trainees: c.trainees
+        trainees: c.trainees,
+        assignedToIds: []
       };
     });
 
@@ -320,23 +321,31 @@ export default function ContrattiPage() {
   const handleDownloadPdf = async () => {
     if (!viewingContract) return;
     setIsExporting(true);
-    // Usiamo il contenitore dedicato all'esportazione che è sempre nel DOM
     await downloadPdf('viewing-contract-export-container', `Contratto_${viewingContract.id}.pdf`);
     setIsExporting(false);
   };
 
-  const handleAssignItem = (itemIndex: number, userId: string) => {
+  const handleToggleAssignItem = (itemIndex: number, userId: string) => {
     if (!viewingContract) return;
     const newItems = [...(viewingContract.items || [])];
-    newItems[itemIndex] = { ...newItems[itemIndex], assignedTo: userId };
+    const currentIds = newItems[itemIndex].assignedToIds || [];
+    
+    let nextIds;
+    if (currentIds.includes(userId)) {
+      nextIds = currentIds.filter(id => id !== userId);
+    } else {
+      nextIds = [...currentIds, userId];
+    }
+    
+    newItems[itemIndex] = { ...newItems[itemIndex], assignedToIds: nextIds };
     
     updateJob(viewingContract.id, { items: newItems });
     setViewingContract({ ...viewingContract, items: newItems });
     
     const assignedUser = users.find(u => u.id === userId);
     toast({ 
-      title: "Lavorazione Assegnata", 
-      description: `Il servizio è stato assegnato a ${assignedUser?.name}.` 
+      title: "Assegnazione Aggiornata", 
+      description: `Il servizio è stato ${currentIds.includes(userId) ? 'rimosso da' : 'assegnato a'} ${assignedUser?.name}.` 
     });
   };
 
@@ -979,24 +988,42 @@ export default function ContrattiPage() {
                               <TableRow key={idx} className="hover:bg-slate-50/50">
                                 <TableCell className="font-bold text-sm text-slate-700">{item.name}</TableCell>
                                 <TableCell>
-                                  <Select 
-                                    value={item.assignedTo || ""} 
-                                    onValueChange={(val) => handleAssignItem(idx, val)}
-                                  >
-                                    <SelectTrigger className="h-9 w-[220px] bg-white border-slate-200 text-xs font-bold">
-                                      <SelectValue placeholder="Non assegnato" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      {officeUsers.map(u => (
-                                        <SelectItem key={u.id} value={u.id} className="text-xs font-medium">
-                                          {u.name}
-                                        </SelectItem>
-                                      ))}
-                                      {officeUsers.length === 0 && (
-                                        <div className="p-2 text-[10px] italic text-muted-foreground">Nessun utente ufficio disponibile</div>
-                                      )}
-                                    </SelectContent>
-                                  </Select>
+                                  <Popover>
+                                    <PopoverTrigger asChild>
+                                      <Button variant="outline" size="sm" className="h-9 w-[220px] justify-between bg-white border-slate-200 text-xs font-bold">
+                                        <span className="truncate">
+                                          {item.assignedToIds && item.assignedToIds.length > 0 
+                                            ? `${item.assignedToIds.length} Assegnati` 
+                                            : "Nessun assegnatario"}
+                                        </span>
+                                        <Plus className="h-3 w-3 ml-2 opacity-50" />
+                                      </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-[250px] p-2" align="start">
+                                      <div className="space-y-1">
+                                        <p className="text-[10px] font-black uppercase text-muted-foreground px-2 py-1 border-b mb-1">Seleziona Operatori</p>
+                                        <ScrollArea className="h-[200px]">
+                                          {officeUsers.map(u => (
+                                            <div 
+                                              key={u.id} 
+                                              className="flex items-center space-x-2 p-2 hover:bg-slate-50 rounded-md cursor-pointer transition-colors"
+                                              onClick={() => handleToggleAssignItem(idx, u.id)}
+                                            >
+                                              <Checkbox 
+                                                id={`u-${u.id}-${idx}`} 
+                                                checked={item.assignedToIds?.includes(u.id)}
+                                                onCheckedChange={() => handleToggleAssignItem(idx, u.id)}
+                                              />
+                                              <Label htmlFor={`u-${u.id}-${idx}`} className="text-xs font-medium cursor-pointer flex-1">{u.name}</Label>
+                                            </div>
+                                          ))}
+                                          {officeUsers.length === 0 && (
+                                            <div className="p-4 text-center text-[10px] italic text-muted-foreground">Nessun utente ufficio disponibile</div>
+                                          )}
+                                        </ScrollArea>
+                                      </div>
+                                    </PopoverContent>
+                                  </Popover>
                                 </TableCell>
                                 <TableCell>
                                   <Badge 
@@ -1419,7 +1446,7 @@ export default function ContrattiPage() {
               <div className="flex-1">
                 <Table>
                   <TableHeader>
-                    <TableRow className="border-b-2 border-slate-300">
+                    <TableRow className="border-b-2 border-slate-300 bg-slate-100/50">
                       <TableHead className="h-8 text-[10px] font-black text-slate-700">DESCRIZIONE SERVIZIO</TableHead>
                       <TableHead className="h-8 text-[10px] font-black text-slate-700 text-center">QTÀ</TableHead>
                       <TableHead className="h-8 text-[10px] font-black text-slate-700 text-right">TOTALE</TableHead>

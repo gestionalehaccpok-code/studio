@@ -48,7 +48,6 @@ export default function OfficeTasksPage() {
 
   const currentUserProfile = useMemo(() => {
     if (!authUser) return null;
-    // Trova il profilo cercando per ID Firebase o per Email (per gestire dati mock)
     return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
   }, [authUser, users]);
 
@@ -61,8 +60,8 @@ export default function OfficeTasksPage() {
     jobs.forEach(job => {
       if (job.items) {
         job.items.forEach((item, index) => {
-          // Controlla se la lavorazione è assegnata all'ID del profilo corrente
-          if (item.assignedTo === profileId) {
+          // Controlla se l'utente corrente è tra gli assegnatari della lavorazione
+          if (item.assignedToIds?.includes(profileId)) {
             const client = clients.find(c => c.id === job.clientId);
             tasks.push({
               ...item,

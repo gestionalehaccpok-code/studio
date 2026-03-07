@@ -115,7 +115,7 @@ export interface ContractLineItem {
   qty: number;
   price: number;
   taxRate: number;
-  assignedTo?: string; // ID dell'utente assegnato
+  assignedToIds?: string[]; // IDs degli utenti assegnati (multiplo)
   status?: 'pending' | 'in_progress' | 'completed' | 'suspended'; // Stato della lavorazione
   suspensionInfo?: SuspensionInfo;
   trainees?: TraineeInfo[]; // Lista corsisti associati
