@@ -4,14 +4,14 @@ import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, FlaskConical, Droplets, Pizza, Calendar, Thermometer, Printer, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Tag, Users as UsersIcon, Globe, ShieldCheck, Network, Trash2, UserPlus, FileCheck, GraduationCap, Upload, Edit2, Clock } from "lucide-react";
+import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, FlaskConical, Droplets, Pizza, Calendar, Thermometer, Printer, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Tag, Users as UsersIcon, Globe, ShieldCheck, Network, Trash2, UserPlus, FileCheck, GraduationCap, Upload, Edit2, Clock, FileStack, Paperclip, ExternalLink } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Client, InspectionReport, Contract, OrgMember } from "@/lib/types";
+import { Client, InspectionReport, Contract, OrgMember, ClientDocument } from "@/lib/types";
 import ClientForm from "@/components/clients/ClientForm";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -66,6 +66,7 @@ export default function ClientsPage() {
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const editFileInputRef = useRef<HTMLInputElement>(null);
+  const clientDocsInputRef = useRef<HTMLInputElement>(null);
   
   // States
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -120,6 +121,7 @@ export default function ClientsPage() {
     phone: "",
     assignedUserIds: [],
     orgChart: [],
+    documents: [],
   });
 
   const [newOrgMember, setNewOrgMember] = useState<Partial<OrgMember>>({
@@ -196,6 +198,7 @@ export default function ClientsPage() {
       assignedUserIds: formData.assignedUserIds || [],
       createdAt: selectedClient?.createdAt || format(new Date(), 'yyyy-MM-dd'),
       orgChart: formData.orgChart || [],
+      documents: formData.documents || [],
     };
 
     if (selectedClient) {
@@ -229,6 +232,7 @@ export default function ClientsPage() {
       phone: "",
       assignedUserIds: [],
       orgChart: [],
+      documents: [],
     });
     setSelectedClient(null);
   };
@@ -350,6 +354,31 @@ export default function ClientsPage() {
     }
   };
 
+  const handleClientDocUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (files) {
+      const newDocs: ClientDocument[] = Array.from(files).map(file => ({
+        id: Date.now().toString() + Math.random().toString(36).substr(2, 5),
+        name: file.name,
+        size: (file.size / 1024).toFixed(1) + ' KB',
+        url: URL.createObjectURL(file),
+        uploadedAt: format(new Date(), 'dd/MM/yyyy HH:mm')
+      }));
+      setFormData(prev => ({
+        ...prev,
+        documents: [...(prev.documents || []), ...newDocs]
+      }));
+      toast({ title: "Documenti Caricati", description: `Aggiunti ${newDocs.length} file al fascicolo cliente.` });
+    }
+  };
+
+  const handleRemoveClientDoc = (docId: string) => {
+    setFormData(prev => ({
+      ...prev,
+      documents: (prev.documents || []).filter(d => d.id !== docId)
+    }));
+  };
+
   const handleAddOrgMember = () => {
     if (!newOrgMember.role || !newOrgMember.name) {
       toast({ title: "Errore", description: "Inserisci almeno ruolo e nome.", variant: "destructive" });
@@ -439,8 +468,8 @@ export default function ClientsPage() {
                 <Label className="text-[10px] uppercase font-black text-muted-foreground">Ragione Sociale / P.IVA</Label>
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input 
-                    className="pl-9 h-9 text-xs" 
+                  <input 
+                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-xs shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 pl-9" 
                     placeholder="Cerca..." 
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
@@ -465,8 +494,8 @@ export default function ClientsPage() {
                 <Label className="text-[10px] uppercase font-black text-muted-foreground">Città</Label>
                 <div className="relative">
                   <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input 
-                    className="pl-9 h-9 text-xs" 
+                  <input 
+                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-xs shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 pl-9" 
                     placeholder="Comune..." 
                     value={cityFilter}
                     onChange={(e) => setCityFilter(e.target.value)}
@@ -475,8 +504,8 @@ export default function ClientsPage() {
               </div>
               <div className="space-y-1.5">
                 <Label className="text-[10px] uppercase font-black text-muted-foreground">Provincia</Label>
-                <Input 
-                  className="h-9 text-xs" 
+                <input 
+                  className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-xs shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50" 
                   placeholder="Sigla (es. MI)" 
                   maxLength={2}
                   value={provinceFilter}
@@ -639,6 +668,9 @@ export default function ClientsPage() {
                   </TabsTrigger>
                   <TabsTrigger value="organigramma" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2 font-bold">
                     <Network className="h-4 w-4" /> Organigramma
+                  </TabsTrigger>
+                  <TabsTrigger value="documenti" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2 font-bold">
+                    <FileStack className="h-4 w-4" /> Documenti Cliente
                   </TabsTrigger>
                   <TabsTrigger value="lavorazioni" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2 font-bold">
                     <Briefcase className="h-4 w-4" /> Lavorazioni e Verbali
@@ -823,6 +855,79 @@ export default function ClientsPage() {
                           <div className="col-span-full py-12 flex flex-col items-center justify-center text-muted-foreground italic bg-slate-50 border border-dashed rounded-xl">
                             <Network className="h-8 w-8 mb-2 opacity-20" />
                             <p className="text-sm">Nessuna figura chiave registrata per l'organigramma.</p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </ScrollArea>
+                </TabsContent>
+
+                <TabsContent value="documenti" className="h-full m-0 p-0 overflow-hidden">
+                  <ScrollArea className="h-full p-6">
+                    <div className="space-y-8">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <FileStack className="h-5 w-5 text-primary" />
+                          <h3 className="text-lg font-bold">Fascicolo Documenti Cliente</h3>
+                        </div>
+                        <Badge variant="secondary" className="font-black">{(formData.documents || []).length} Allegati</Badge>
+                      </div>
+
+                      <Card className="border-dashed border-2 bg-slate-50/50 hover:bg-slate-50 transition-colors cursor-pointer" onClick={() => clientDocsInputRef.current?.click()}>
+                        <CardContent className="py-10 flex flex-col items-center justify-center gap-3">
+                          <div className="p-4 bg-primary/10 rounded-full text-primary">
+                            <Upload className="h-8 w-8" />
+                          </div>
+                          <div className="text-center">
+                            <p className="font-bold text-sm">Trascina qui i file o clicca per sfogliare</p>
+                            <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-widest mt-1">PDF, Immagini, Documenti Word (Max 10MB)</p>
+                          </div>
+                          <input type="file" multiple className="hidden" ref={clientDocsInputRef} onChange={handleClientDocUpload} />
+                        </CardContent>
+                      </Card>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {(formData.documents || []).map((doc) => (
+                          <div key={doc.id} className="flex items-center justify-between p-4 bg-white rounded-xl border border-slate-200 shadow-sm hover:border-primary/30 transition-all group">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className="p-2 bg-slate-100 rounded-lg group-hover:bg-primary/10 transition-colors">
+                                <Paperclip className="h-5 w-5 text-slate-500 group-hover:text-primary" />
+                              </div>
+                              <div className="flex flex-col min-w-0">
+                                <span className="text-sm font-bold text-slate-700 truncate">{doc.name}</span>
+                                <div className="flex items-center gap-2 text-[10px] text-muted-foreground font-semibold">
+                                  <span>{doc.size}</span>
+                                  <Separator orientation="vertical" className="h-2" />
+                                  <span>Caricato il {doc.uploadedAt}</span>
+                                </div>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <Button 
+                                variant="ghost" 
+                                size="icon" 
+                                className="h-8 w-8 text-primary"
+                                onClick={() => window.open(doc.url, '_blank')}
+                                title="Apri Documento"
+                              >
+                                <ExternalLink className="h-4 w-4" />
+                              </Button>
+                              <Button 
+                                variant="ghost" 
+                                size="icon" 
+                                className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
+                                onClick={() => handleRemoveClientDoc(doc.id)}
+                                title="Elimina"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </div>
+                        ))}
+                        {(formData.documents || []).length === 0 && (
+                          <div className="col-span-full py-16 flex flex-col items-center justify-center text-muted-foreground italic bg-slate-50/50 border border-dashed rounded-2xl">
+                            <FileStack className="h-10 w-10 mb-2 opacity-10" />
+                            <p className="text-sm">Nessun documento allegato al fascicolo cliente.</p>
                           </div>
                         )}
                       </div>

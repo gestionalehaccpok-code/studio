@@ -20,6 +20,14 @@ export interface OrgMember {
   trainingDocUrl?: string;  // Eventuale URL/Base64 del documento
 }
 
+export interface ClientDocument {
+  id: string;
+  name: string;
+  size: string;
+  url: string;
+  uploadedAt: string;
+}
+
 export interface Client {
   id: string;
   name: string;
@@ -40,6 +48,7 @@ export interface Client {
   assignedUserIds?: string[]; // Referenti assegnati
   createdAt?: string; // Data di creazione per statistiche
   orgChart?: OrgMember[]; // Organigramma aziendale
+  documents?: ClientDocument[]; // Allegati liberi del cliente
 }
 
 export type PaymentStatus = 'saldato' | 'parziale' | 'non_saldato' | 'pagamento_rateale';
