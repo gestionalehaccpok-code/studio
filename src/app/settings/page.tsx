@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Settings2, BookOpen, Trash2, Edit2, Tag, FolderPlus, X, ChevronRight, ClipboardCheck, FlaskConical, Droplets, Pizza, Users, ShieldCheck, Mail, UserPlus, User as UserIcon, Check, Info, MoreVertical } from "lucide-react";
+import { Plus, Settings2, BookOpen, Trash2, Edit2, Tag, FolderPlus, X, ChevronRight, ClipboardCheck, FlaskConical, Droplets, Pizza, Users, ShieldCheck, Mail, UserPlus, User as UserIcon, Check, Info, MoreVertical, Layers } from "lucide-react";
 import { useState, useEffect, useMemo } from "react";
 import { Service, ServiceType, PredefinedAnalysis, InspectionSettings, User, UserRole, Category } from "@/lib/types";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -50,6 +50,7 @@ export default function SettingsPage() {
   // Modals States
   const [isServiceModalOpen, setIsServiceModalOpen] = useState(false);
   const [isUserModalOpen, setIsUserModalOpen] = useState(false);
+  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
   const [editingService, setEditingService] = useState<Service | null>(null);
   const [editingUser, setEditingUser] = useState<User | null>(null);
 
@@ -70,6 +71,9 @@ export default function SettingsPage() {
     role: "consulente",
     managedConsultantIds: []
   });
+
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [newSubcategoryName, setNewSubcategoryName] = useState<Record<string, string>>({});
 
   const handleSaveService = () => {
     if (!serviceForm.name || !serviceForm.type) return;
@@ -121,6 +125,50 @@ export default function SettingsPage() {
     setEditingService(s);
     setServiceForm({ ...s });
     setIsServiceModalOpen(true);
+  };
+
+  const handleAddCategory = () => {
+    if (!newCategoryName.trim()) return;
+    const newCat: Category = {
+      id: `cat-${Date.now()}`,
+      name: newCategoryName.trim(),
+      subcategories: []
+    };
+    setCategories([...categories, newCat]);
+    setNewCategoryName("");
+    toast({ title: "Categoria Aggiunta" });
+  };
+
+  const handleRemoveCategory = (id: string) => {
+    setCategories(categories.filter(c => c.id !== id));
+    toast({ title: "Categoria Rimossa" });
+  };
+
+  const handleAddSubcategory = (catId: string) => {
+    const subName = newSubcategoryName[catId];
+    if (!subName?.trim()) return;
+    
+    const updatedCats = categories.map(c => {
+      if (c.id === catId) {
+        return { ...c, subcategories: [...c.subcategories, subName.trim()] };
+      }
+      return c;
+    });
+    
+    setCategories(updatedCats);
+    setNewSubcategoryName({ ...newSubcategoryName, [catId]: "" });
+    toast({ title: "Sottocategoria Aggiunta" });
+  };
+
+  const handleRemoveSubcategory = (catId: string, subIdx: number) => {
+    const updatedCats = categories.map(c => {
+      if (c.id === catId) {
+        return { ...c, subcategories: c.subcategories.filter((_, i) => i !== subIdx) };
+      }
+      return c;
+    });
+    setCategories(updatedCats);
+    toast({ title: "Sottocategoria Rimossa" });
   };
 
   if (!isMounted || (currentUserProfile && !['superadmin', 'ufficio'].includes(currentUserProfile.role))) return null;
@@ -230,9 +278,14 @@ export default function SettingsPage() {
                   <CardTitle className="text-lg font-bold">Catalogo Servizi</CardTitle>
                   <CardDescription>Definisci le prestazioni offerte e i relativi prezzi.</CardDescription>
                 </div>
-                <Button onClick={() => setIsServiceModalOpen(true)} className="gap-2 rounded-xl">
-                  <Plus className="h-4 w-4" /> Nuovo Servizio
-                </Button>
+                <div className="flex gap-2">
+                  <Button variant="outline" onClick={() => setIsCategoryModalOpen(true)} className="gap-2 rounded-xl">
+                    <Layers className="h-4 w-4" /> Gestione Categorie
+                  </Button>
+                  <Button onClick={() => setIsServiceModalOpen(true)} className="gap-2 rounded-xl">
+                    <Plus className="h-4 w-4" /> Nuovo Servizio
+                  </Button>
+                </div>
               </CardHeader>
               <CardContent className="p-0">
                 <Table>
@@ -452,6 +505,88 @@ export default function SettingsPage() {
             <DialogFooter>
               <Button variant="ghost" onClick={() => setIsServiceModalOpen(false)}>Annulla</Button>
               <Button onClick={handleSaveService} className="font-bold px-8">Salva Servizio</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* MODALE GESTIONE CATEGORIE */}
+        <Dialog open={isCategoryModalOpen} onOpenChange={setIsCategoryModalOpen}>
+          <DialogContent className="sm:max-w-[700px] h-[80vh] flex flex-col p-0 overflow-hidden">
+            <DialogHeader className="p-6 border-b bg-slate-50/50">
+              <DialogTitle className="flex items-center gap-2 text-2xl font-black">
+                <Layers className="h-6 w-6 text-primary" /> Gestione Categorie e Sottocategorie
+              </DialogTitle>
+              <DialogDescription>Configura l'organizzazione gerarchica del catalogo servizi.</DialogDescription>
+            </DialogHeader>
+            
+            <div className="flex-1 overflow-hidden flex flex-col">
+              <div className="p-6 border-b space-y-4">
+                <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Aggiungi Nuova Categoria Principale</Label>
+                <div className="flex gap-2">
+                  <Input 
+                    placeholder="es. Consulenza Tecnica" 
+                    value={newCategoryName}
+                    onChange={(e) => setNewCategoryName(e.target.value)}
+                    className="h-11 rounded-xl"
+                  />
+                  <Button onClick={handleAddCategory} className="rounded-xl px-6 font-bold h-11">
+                    <Plus className="h-4 w-4 mr-2" /> Aggiungi
+                  </Button>
+                </div>
+              </div>
+
+              <ScrollArea className="flex-1 p-6">
+                <div className="space-y-6">
+                  {categories.map((cat) => (
+                    <div key={cat.id} className="p-4 rounded-2xl border bg-white shadow-sm space-y-4 group">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <div className="p-2 bg-primary/5 rounded-lg text-primary">
+                            <Tag className="h-5 w-5" />
+                          </div>
+                          <span className="font-black text-lg text-slate-800">{cat.name}</span>
+                        </div>
+                        <Button variant="ghost" size="icon" className="text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleRemoveCategory(cat.id)}>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+
+                      <div className="pl-10 space-y-3">
+                        <div className="flex flex-wrap gap-2">
+                          {cat.subcategories.map((sub, idx) => (
+                            <Badge key={idx} variant="secondary" className="pl-3 pr-1 py-1 rounded-full gap-1 bg-slate-100 text-slate-600 font-bold border-none">
+                              {sub}
+                              <Button variant="ghost" size="icon" className="h-4 w-4 hover:bg-slate-200 rounded-full" onClick={() => handleRemoveSubcategory(cat.id, idx)}>
+                                <X className="h-2.5 w-2.5" />
+                              </Button>
+                            </Badge>
+                          ))}
+                          {cat.subcategories.length === 0 && (
+                            <span className="text-xs italic text-muted-foreground">Nessuna sottocategoria inserita.</span>
+                          )}
+                        </div>
+
+                        <div className="flex gap-2 pt-2">
+                          <Input 
+                            placeholder="Nuova sottocategoria..." 
+                            className="h-8 text-xs bg-slate-50 border-none shadow-inner"
+                            value={newSubcategoryName[cat.id] || ""}
+                            onChange={(e) => setNewSubcategoryName({ ...newSubcategoryName, [cat.id]: e.target.value })}
+                            onKeyDown={(e) => e.key === 'Enter' && handleAddSubcategory(cat.id)}
+                          />
+                          <Button size="sm" variant="outline" className="h-8 px-3 font-bold text-[10px] uppercase" onClick={() => handleAddSubcategory(cat.id)}>
+                            <Plus className="h-3 w-3 mr-1" /> Add
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </ScrollArea>
+            </div>
+
+            <DialogFooter className="p-6 border-t bg-slate-50/50">
+              <Button variant="outline" onClick={() => setIsCategoryModalOpen(false)} className="rounded-xl px-8 font-bold">Chiudi</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
