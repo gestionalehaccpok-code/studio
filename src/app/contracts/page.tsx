@@ -6,16 +6,13 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Plus, Search, Wand2, Check, Trash2, Euro, PenTool, Wallet, Receipt, Eye, Upload, PlusCircle, FileCheck, MessageSquare, Send, Building2, History, Briefcase, Filter, X, Archive, ArchiveRestore, Loader2, FileDown, FileText, AlertCircle, Info, Paperclip, GraduationCap, Calendar, Fingerprint, UserPlus, Users, ArrowLeft, LayoutGrid, ShieldCheck, ClipboardList, Scan, AlertTriangle, Layers, Settings2, ExternalLink, Mail, Phone, UserCheck, HandCoins, User, GraduationCap as GraduateIcon, MinusCircle, Smartphone, CheckCircle2 } from "lucide-react";
+import { Plus, Search, Check, Trash2, Euro, PenTool, Wallet, Receipt, Eye, Upload, PlusCircle, FileCheck, MessageSquare, Send, Building2, History, Briefcase, Filter, X, Archive, Loader2, FileDown, FileText, AlertCircle, Info, Paperclip, GraduationCap, Calendar, Scan, AlertTriangle, Layers, Smartphone, CheckCircle2, UserPlus, UserCheck, Mail, Phone, User, GraduationCap as GraduateIcon, MinusCircle } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
-import { suggestContractClauses } from "@/ai/flows/ai-contract-clause-suggester";
-import { extractTraineeData } from "@/ai/flows/ai-trainee-data-extractor";
 import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -23,8 +20,7 @@ import { Label } from "@/components/ui/label";
 import { addMonths, format, parseISO, isBefore, startOfYear, endOfYear, isWithinInterval } from "date-fns";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
-import { Switch } from "@/components/ui/switch";
-import { Contract, Client, PaymentStatus, Installment, PaymentEntry, ContractLineItem, SuspensionInfo, TraineeInfo } from "@/lib/types";
+import { Contract, PaymentStatus, Installment, ContractLineItem, TraineeInfo, Client } from "@/lib/types";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients as useClientsV2 } from "@/lib/contexts/ClientsContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
@@ -33,9 +29,7 @@ import { useUser } from "@/firebase";
 import { useNotifications } from "@/lib/contexts/NotificationsContext";
 import ClientForm from "@/components/clients/ClientForm";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { extractTraineeData } from "@/ai/flows/ai-trainee-data-extractor";
 import Image from "next/image";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { downloadPdf } from "@/lib/pdf-export";
@@ -49,12 +43,11 @@ interface ServiceConfig {
 }
 
 export default function ContrattiPage() {
-  const { jobs: allJobs, addJob, updateJob, deleteJob, deleteJobs } = useJobs();
+  const { jobs: allJobs, addJob, updateJob, deleteJobs } = useJobs();
   const { clients: allClients, addClient } = useClientsV2();
   const { services: catalogServices, categories: catalogCategories } = useServices();
   const { users } = useUsers();
   const { user: authUser } = useUser();
-  const { addNotification } = useNotifications();
 
   // Filters state
   const [protocolFilter, setProtocolFilter] = useState("");
@@ -1085,9 +1078,6 @@ export default function ContrattiPage() {
                       <GraduateIcon className="h-4 w-4" /> Formazione
                     </TabsTrigger>
                   )}
-                  <TabsTrigger value="lavorazioni" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 font-bold gap-2">
-                    <ClipboardList className="h-4 w-4" /> Lavorazioni
-                  </TabsTrigger>
                   <TabsTrigger value="allegati" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 font-bold gap-2">
                     <Paperclip className="h-4 w-4" /> Note e Allegati
                   </TabsTrigger>
@@ -1232,82 +1222,6 @@ export default function ContrattiPage() {
                               <TableCell><Badge variant="outline" className="text-[9px] uppercase bg-primary/5 text-primary border-primary/10">{item.name}</Badge></TableCell>
                             </TableRow>
                           )))}
-                        </TableBody>
-                      </Table>
-                    </div>
-                  </div>
-                </TabsContent>
-
-                <TabsContent value="lavorazioni" className="h-full m-0 p-8 overflow-y-auto">
-                  <div className="space-y-6">
-                    <div className="flex items-center justify-between border-b pb-4">
-                      <div className="flex items-center gap-3"><div className="p-2 bg-primary/10 rounded-lg text-primary"><UserCheck className="h-5 w-5" /></div><h3 className="font-bold text-lg">Pianificazione Servizi</h3></div>
-                    </div>
-                    <div className="border rounded-xl overflow-hidden bg-white shadow-sm">
-                      <Table>
-                        <TableHeader className="bg-slate-50"><TableRow><TableHead className="text-[10px] font-black uppercase">Servizio</TableHead><TableHead className="text-[10px] font-black uppercase">Assegnazione</TableHead><TableHead className="text-[10px] font-black uppercase">Stato</TableHead><TableHead className="text-[10px] font-black uppercase text-center">Qtà</TableHead></TableRow></TableHeader>
-                        <TableBody>
-                          {viewingContract?.items?.map((item, idx) => (
-                            <TableRow key={idx}>
-                              <TableCell className="font-bold text-sm text-slate-700">
-                                {item.name}
-                                {item.status === 'not_renewed' && <Badge variant="destructive" className="ml-2 text-[8px] h-4">NON RINNOVATO</Badge>}
-                              </TableCell>
-                              <TableCell>
-                                <Popover>
-                                  <PopoverTrigger asChild>
-                                    <Button variant="outline" size="sm" className="h-9 w-[200px] justify-between text-xs font-bold" disabled={!isAdmin || item.status === 'not_renewed'}>
-                                      <span className="truncate">{(item.assignedToIds || []).length > 0 ? `${item.assignedToIds.length} Assegnati` : "Seleziona..."}</span>
-                                      <Plus className="h-3 w-3 ml-2 opacity-50" />
-                                    </Button>
-                                  </PopoverTrigger>
-                                  <PopoverContent className="w-[250px] p-2" align="start">
-                                    <div className="space-y-1">
-                                      <p className="text-[10px] font-black uppercase text-muted-foreground px-2 py-1 border-b mb-1">Incaricati Ufficio/Admin</p>
-                                      <ScrollArea className="h-[200px]">
-                                        <div className="space-y-1 p-1">
-                                          {officeAndAdminUsers.map(u => (
-                                            <div 
-                                              key={u.id} 
-                                              className="flex items-center space-x-3 p-2 hover:bg-slate-100 rounded-lg transition-colors"
-                                            >
-                                              <Checkbox 
-                                                id={`user-${u.id}-${idx}`}
-                                                checked={(item.assignedToIds || []).includes(u.id)} 
-                                                onCheckedChange={() => handleToggleAssignItem(idx, u.id)}
-                                              />
-                                              <Label 
-                                                htmlFor={`user-${u.id}-${idx}`} 
-                                                className="flex-1 cursor-pointer text-xs font-bold"
-                                              >
-                                                {u.name}
-                                              </Label>
-                                            </div>
-                                          ))}
-                                          {officeAndAdminUsers.length === 0 && (
-                                            <p className="text-[10px] text-center text-muted-foreground py-4 italic">Nessun operatore disponibile.</p>
-                                          )}
-                                        </div>
-                                      </ScrollArea>
-                                    </div>
-                                  </PopoverContent>
-                                </Popover>
-                              </TableCell>
-                              <TableCell>
-                                <Select value={item.status || 'pending'} onValueChange={(v) => handleUpdateItemStatus(idx, v)} disabled={!isAdmin || item.status === 'not_renewed'}>
-                                  <SelectTrigger className="h-8 text-[9px] font-black uppercase px-3 w-[130px]"><SelectValue /></SelectTrigger>
-                                  <SelectContent>
-                                    <SelectItem value="pending" className="text-[9px] font-bold">IN ATTESA</SelectItem>
-                                    <SelectItem value="in_progress" className="text-[9px] font-bold">IN CORSO</SelectItem>
-                                    <SelectItem value="completed" className="text-[9px] font-bold text-green-600">COMPLETATA</SelectItem>
-                                    <SelectItem value="suspended" className="text-[9px] font-bold text-red-600">SOSPESA</SelectItem>
-                                    <SelectItem value="not_renewed" className="text-[9px] font-bold text-destructive">NON RINNOVATO</SelectItem>
-                                  </SelectContent>
-                                </Select>
-                              </TableCell>
-                              <TableCell className="text-center font-bold text-xs">{item.qty}</TableCell>
-                            </TableRow>
-                          ))}
                         </TableBody>
                       </Table>
                     </div>
