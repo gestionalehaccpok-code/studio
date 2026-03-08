@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Plus, Search, Check, Trash2, Euro, PenTool, Wallet, Receipt, Eye, Upload, PlusCircle, FileCheck, MessageSquare, Send, Building2, History, Briefcase, Filter, X, Archive, Loader2, FileDown, FileText, AlertCircle, Info, Paperclip, GraduationCap, Calendar, Scan, AlertTriangle, Layers, Smartphone, CheckCircle2, UserPlus, UserCheck, Mail, Phone, User, GraduationCap as GraduateIcon, MinusCircle } from "lucide-react";
+import { Plus, Search, Check, Trash2, Euro, PenTool, Wallet, Receipt, Eye, Upload, PlusCircle, FileCheck, MessageSquare, Send, Building2, History, Briefcase, Filter, X, Archive, Loader2, FileDown, FileText, AlertCircle, Info, Paperclip, GraduationCap, Calendar, Scan, AlertTriangle, Layers, Smartphone, CheckCircle2, UserPlus, UserCheck, Mail, Phone, User, GraduationCap as GraduateIcon, MinusCircle, UserCog, ClipboardList, ExternalLink } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -34,6 +34,7 @@ import Image from "next/image";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { downloadPdf } from "@/lib/pdf-export";
 import { cn } from "@/lib/utils";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 interface ServiceConfig {
   qty: number;
@@ -1084,6 +1085,9 @@ export default function ContrattiPage() {
                   <TabsTrigger value="pagamenti" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 font-bold gap-2">
                     <Wallet className="h-4 w-4" /> Pagamenti
                   </TabsTrigger>
+                  <TabsTrigger value="lavorazioni" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 font-bold gap-2">
+                    <ClipboardList className="h-4 w-4" /> Lavorazioni
+                  </TabsTrigger>
                   <TabsTrigger value="chat" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 font-bold gap-2">
                     <MessageSquare className="h-4 w-4" /> Chat Interna
                   </TabsTrigger>
@@ -1324,6 +1328,130 @@ export default function ContrattiPage() {
                         <Separator />
                         <div className="flex justify-between text-xs font-bold"><span>Totale Contratto</span><span>€{viewingContract?.value.toLocaleString('it-IT')}</span></div>
                       </CardContent></Card>
+                    </div>
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="lavorazioni" className="h-full m-0 p-8 overflow-y-auto">
+                  <div className="space-y-6">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <ClipboardList className="h-5 w-5 text-primary" />
+                        <h3 className="font-bold text-lg">Pianificazione e Assegnazione Servizi</h3>
+                      </div>
+                      <Badge variant="outline" className="font-bold">{viewingContract?.items?.length || 0} Servizi a Contratto</Badge>
+                    </div>
+
+                    <div className="bg-white border rounded-xl overflow-hidden shadow-sm">
+                      <Table>
+                        <TableHeader className="bg-slate-50/50">
+                          <TableRow>
+                            <TableHead className="font-black text-[10px] uppercase">Servizio</TableHead>
+                            <TableHead className="font-black text-[10px] uppercase">Incaricato</TableHead>
+                            <TableHead className="font-black text-[10px] uppercase">Stato</TableHead>
+                            <TableHead className="text-right font-black text-[10px] uppercase">Azioni</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {viewingContract?.items?.map((item, idx) => {
+                            const assignedUsers = users.filter(u => item.assignedToIds?.includes(u.id));
+                            const isNotRenewed = item.status === 'not_renewed';
+                            
+                            return (
+                              <TableRow key={idx} className={cn(isNotRenewed && "bg-slate-50/50 opacity-60")}>
+                                <TableCell className="py-4">
+                                  <div className="flex flex-col gap-0.5">
+                                    <span className="font-bold text-sm text-slate-700">{item.name}</span>
+                                    <span className="text-[10px] text-muted-foreground uppercase font-medium">Qtà: {item.qty}</span>
+                                  </div>
+                                </TableCell>
+                                <TableCell>
+                                  <div className="flex flex-wrap gap-1">
+                                    {assignedUsers.map(u => (
+                                      <Badge key={u.id} variant="secondary" className="text-[10px] bg-blue-50 text-blue-700 border-blue-100 py-0 px-2">
+                                        {u.name}
+                                      </Badge>
+                                    ))}
+                                    {assignedUsers.length === 0 && !isNotRenewed && (
+                                      <span className="text-[10px] text-muted-foreground italic">Non assegnato</span>
+                                    )}
+                                    {isNotRenewed && (
+                                      <span className="text-[10px] text-destructive font-bold uppercase">—</span>
+                                    )}
+                                  </div>
+                                </TableCell>
+                                <TableCell>
+                                  <Badge 
+                                    variant="outline" 
+                                    className={cn(
+                                      "uppercase text-[9px] font-black px-2",
+                                      item.status === 'pending' ? "border-slate-200 text-slate-600 bg-slate-50" :
+                                      item.status === 'in_progress' ? "border-blue-200 text-blue-600 bg-blue-50" :
+                                      item.status === 'completed' ? "border-green-200 text-green-600 bg-green-50" :
+                                      item.status === 'suspended' ? "border-red-200 text-red-600 bg-red-50" :
+                                      item.status === 'not_renewed' ? "border-destructive/20 text-destructive bg-destructive/5" :
+                                      "border-slate-200 text-slate-600"
+                                    )}
+                                  >
+                                    {item.status?.replace('_', ' ') || 'in attesa'}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell className="text-right">
+                                  <div className="flex justify-end gap-2">
+                                    {!isNotRenewed && (
+                                      <>
+                                        <Popover>
+                                          <PopoverTrigger asChild>
+                                            <Button variant="ghost" size="icon" className="h-8 w-8 text-primary hover:bg-primary/10" title="Assegna a...">
+                                              <UserCog className="h-4 w-4" />
+                                            </Button>
+                                          </PopoverTrigger>
+                                          <PopoverContent className="w-64 p-0 shadow-xl border-none" align="end">
+                                            <div className="p-3 border-b bg-slate-50/50">
+                                              <p className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Assegna lavorazione</p>
+                                            </div>
+                                            <div className="max-h-[250px] overflow-y-auto p-2 space-y-1">
+                                              {officeAndAdminUsers.map(user => (
+                                                <div 
+                                                  key={user.id} 
+                                                  className="flex items-center space-x-3 p-2 rounded-lg hover:bg-slate-50 cursor-pointer transition-colors"
+                                                  onClick={() => handleToggleAssignItem(idx, user.id)}
+                                                >
+                                                  <Checkbox 
+                                                    id={`assign-${idx}-${user.id}`} 
+                                                    checked={item.assignedToIds?.includes(user.id)}
+                                                    onCheckedChange={() => {}} // Gestito dal click sul div
+                                                  />
+                                                  <Label htmlFor={`assign-${idx}-${user.id}`} className="flex-1 cursor-pointer text-xs font-bold">{user.name}</Label>
+                                                </div>
+                                              ))}
+                                            </div>
+                                          </PopoverContent>
+                                        </Popover>
+
+                                        <Select 
+                                          value={item.status || 'pending'} 
+                                          onValueChange={(v) => handleUpdateItemStatus(idx, v)}
+                                        >
+                                          <SelectTrigger className="h-8 w-[130px] text-[10px] font-bold uppercase">
+                                            <SelectValue />
+                                          </SelectTrigger>
+                                          <SelectContent>
+                                            <SelectItem value="pending">In attesa</SelectItem>
+                                            <SelectItem value="in_progress">In corso</SelectItem>
+                                            <SelectItem value="completed">Completata</SelectItem>
+                                            <SelectItem value="suspended">Sospesa</SelectItem>
+                                          </SelectContent>
+                                        </Select>
+                                      </>
+                                    )}
+                                  </div>
+                                </TableCell>
+                              </TableRow>
+                            );
+                          })}
+                        </TableBody>
+                      </Table>
                     </div>
                   </div>
                 </TabsContent>
