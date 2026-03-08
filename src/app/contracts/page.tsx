@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -6,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Plus, Search, Check, Trash2, Euro, PenTool, Wallet, Receipt, Eye, Upload, PlusCircle, FileCheck, MessageSquare, Send, Building2, History, Briefcase, Filter, X, Archive, Loader2, FileDown, FileText, AlertCircle, Info, Paperclip, GraduationCap, Calendar, Scan, AlertTriangle, Layers, Smartphone, CheckCircle2, UserPlus, UserCheck, Mail, Phone, User, GraduationCap as GraduateIcon, MinusCircle, UserCog, ClipboardList, ExternalLink } from "lucide-react";
+import { Plus, Search, Check, Trash2, Euro, PenTool, Wallet, Receipt, Eye, Upload, PlusCircle, FileCheck, MessageSquare, Send, Building2, History, Briefcase, Filter, X, Archive, Loader2, FileDown, FileText, AlertCircle, Info, Paperclip, GraduationCap, Calendar, Scan, AlertTriangle, Layers, Smartphone, CheckCircle2, UserPlus, UserCheck, Mail, Phone, User, GraduationCap as GraduateIcon, MinusCircle, UserCog, ClipboardList, ExternalLink, PauseCircle } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -585,11 +586,18 @@ export default function ContrattiPage() {
                   const client = allClients.find(c => c.id === contract.clientId);
                   const progressValue = calculateJobProgress(contract.items);
                   const isRateale = contract.paymentStatus === 'pagamento_rateale';
+                  const isSuspended = (contract.items || []).some(item => item.status === 'suspended');
+                  
                   return (
-                    <TableRow key={contract.id} className={cn("hover:bg-slate-50/50 transition-colors", isRateale && "bg-amber-50/30")}>
+                    <TableRow key={contract.id} className={cn(
+                      "hover:bg-slate-50/50 transition-colors", 
+                      isRateale && "bg-amber-50/30",
+                      isSuspended && "bg-red-50/40"
+                    )}>
                       <TableCell className="font-mono text-xs font-black text-primary uppercase">
                         <div className="flex items-center gap-2">
                           {isRateale && <AlertTriangle className="h-3 w-3 text-amber-600" />}
+                          {isSuspended && <PauseCircle className="h-3 w-3 text-red-600 animate-pulse" />}
                           {contract.id}
                         </div>
                       </TableCell>
@@ -601,8 +609,8 @@ export default function ContrattiPage() {
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-3">
-                          <Progress value={progressValue} className="h-1.5 w-24" />
-                          <span className="text-[10px] font-bold text-muted-foreground">{progressValue}%</span>
+                          <Progress value={progressValue} className={cn("h-1.5 w-24", isSuspended && "[&>div]:bg-red-500")} />
+                          <span className={cn("text-[10px] font-bold", isSuspended ? "text-red-600" : "text-muted-foreground")}>{progressValue}%</span>
                         </div>
                       </TableCell>
                       <TableCell className="text-right font-black text-primary">
