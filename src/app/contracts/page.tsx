@@ -1257,7 +1257,7 @@ export default function ContrattiPage() {
                                 <Popover>
                                   <PopoverTrigger asChild>
                                     <Button variant="outline" size="sm" className="h-9 w-[200px] justify-between text-xs font-bold" disabled={!isAdmin || item.status === 'not_renewed'}>
-                                      <span className="truncate">{item.assignedToIds && item.assignedToIds.length > 0 ? `${item.assignedToIds.length} Assegnati` : "Seleziona..."}</span>
+                                      <span className="truncate">{(item.assignedToIds || []).length > 0 ? `${item.assignedToIds.length} Assegnati` : "Seleziona..."}</span>
                                       <Plus className="h-3 w-3 ml-2 opacity-50" />
                                     </Button>
                                   </PopoverTrigger>
@@ -1265,27 +1265,28 @@ export default function ContrattiPage() {
                                     <div className="space-y-1">
                                       <p className="text-[10px] font-black uppercase text-muted-foreground px-2 py-1 border-b mb-1">Incaricati Ufficio/Admin</p>
                                       <ScrollArea className="h-[200px]">
-                                        <div className="space-y-1">
+                                        <div className="space-y-1 p-1">
                                           {officeAndAdminUsers.map(u => (
                                             <div 
                                               key={u.id} 
-                                              className="flex items-center space-x-3 p-2 hover:bg-slate-100 rounded-lg cursor-pointer transition-colors"
-                                              onClick={() => handleToggleAssignItem(idx, u.id)}
+                                              className="flex items-center space-x-3 p-2 hover:bg-slate-100 rounded-lg transition-colors"
                                             >
                                               <Checkbox 
-                                                id={`user-${u.id}`}
+                                                id={`user-${u.id}-${idx}`}
                                                 checked={(item.assignedToIds || []).includes(u.id)} 
-                                                className="pointer-events-none"
+                                                onCheckedChange={() => handleToggleAssignItem(idx, u.id)}
                                               />
                                               <Label 
-                                                htmlFor={`user-${u.id}`} 
+                                                htmlFor={`user-${u.id}-${idx}`} 
                                                 className="flex-1 cursor-pointer text-xs font-bold"
-                                                onClick={(e) => e.preventDefault()}
                                               >
                                                 {u.name}
                                               </Label>
                                             </div>
                                           ))}
+                                          {officeAndAdminUsers.length === 0 && (
+                                            <p className="text-[10px] text-center text-muted-foreground py-4 italic">Nessun operatore disponibile.</p>
+                                          )}
                                         </div>
                                       </ScrollArea>
                                     </div>
