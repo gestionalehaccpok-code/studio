@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -7,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Plus, Search, Wand2, Check, Trash2, Euro, PenTool, Wallet, Receipt, Eye, Upload, PlusCircle, FileCheck, MessageSquare, Send, Building2, History, Briefcase, Filter, X, Archive, ArchiveRestore, Loader2, FileDown, FileText, AlertCircle, Info, Paperclip, GraduationCap, Calendar, Fingerprint, UserPlus, Users, ArrowLeft, LayoutGrid, ShieldCheck, ClipboardList, Scan, AlertTriangle, Layers, Settings2, ExternalLink, Mail, Phone, UserCheck, HandCoins, User, GraduationCap as GraduateIcon, MinusCircle } from "lucide-react";
+import { Plus, Search, Wand2, Check, Trash2, Euro, PenTool, Wallet, Receipt, Eye, Upload, PlusCircle, FileCheck, MessageSquare, Send, Building2, History, Briefcase, Filter, X, Archive, ArchiveRestore, Loader2, FileDown, FileText, AlertCircle, Info, Paperclip, GraduationCap, Calendar, Fingerprint, UserPlus, Users, ArrowLeft, LayoutGrid, ShieldCheck, ClipboardList, Scan, AlertTriangle, Layers, Settings2, ExternalLink, Mail, Phone, UserCheck, HandCoins, User, GraduationCap as GraduateIcon, MinusCircle, Smartphone } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -111,6 +110,11 @@ export default function ContrattiPage() {
   const [hasSignature, setHasSignature] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isDrawing, setIsDrawing] = useState(false);
+  
+  // OTP States
+  const [randomOtpCode, setRandomOtpCode] = useState("");
+  const [enteredOtpCode, setEnteredOtpCode] = useState("");
+  const [isOtpSent, setIsOtpSent] = useState(false);
 
   // Viewing state
   const [viewingContract, setViewingContract] = useState<Contract | null>(null);
@@ -149,7 +153,6 @@ export default function ContrattiPage() {
       const pending = allJobs.filter(j => {
         if (j.clientId !== selectedClientId) return false;
         const jobDate = parseISO(j.endDate);
-        // Filtra scadenze passate o dell'anno in corso
         const isPastOrCurrentYear = isBefore(jobDate, now) || isWithinInterval(jobDate, { start: yearStart, end: yearEnd });
         return isPastOrCurrentYear && j.status === 'active' && (j.items || []).some(i => i.status !== 'completed' && i.status !== 'not_renewed');
       }).flatMap(j => (j.items || []).filter(i => i.status !== 'completed' && i.status !== 'not_renewed').map(i => ({
@@ -263,7 +266,8 @@ export default function ContrattiPage() {
       finalClientId = newId;
       clientName = clientToRegister.name;
     } else {
-      clientName = allClients.find(c => c.id === selectedClientId)?.name || "Cliente";
+      const client = allClients.find(c => c.id === selectedClientId);
+      clientName = client?.name || "Cliente";
     }
 
     const items: ContractLineItem[] = selectedServiceIds.map(id => {
@@ -309,7 +313,9 @@ export default function ContrattiPage() {
       officeNotes: officeNotes,
       attachments: attachments,
       internalMessages: [],
-      signature: signatureMethod === 'grafica' ? { method: 'grafica', data: canvasRef.current?.toDataURL() } : undefined
+      signature: signatureMethod === 'grafica' 
+        ? { method: 'grafica', data: canvasRef.current?.toDataURL() } 
+        : { method: 'otp', otpDetails: { code: randomOtpCode, phone: allClients.find(c => c.id === selectedClientId)?.phone || "", timestamp: new Date().toISOString() } }
     };
 
     addJob(newJob);
@@ -337,7 +343,6 @@ export default function ContrattiPage() {
       updateJob(jobId, { items: newItems as any });
     }
 
-    // Se fa parte di un gruppo, cancella le future scadenze identiche
     if (groupId) {
       const futureJobs = allJobs.filter(j => 
         j.groupId === groupId && 
@@ -360,6 +365,7 @@ export default function ContrattiPage() {
     setSelectedJobTypes([]); setSelectedServiceIds([]); setServiceConfigs({});
     setDiscount(0); setInitialPayment(0); setIsInstallmentPlan(false); setInstallments([]);
     setOfficeNotes(""); setAttachments([]); setHasSignature(false); setActiveCategory("all");
+    setRandomOtpCode(""); setEnteredOtpCode(""); setIsOtpSent(false);
   };
 
   const toggleService = (id: string) => {
@@ -472,35 +478,19 @@ export default function ContrattiPage() {
     const subtotal = viewingContract.items?.reduce((acc, item) => acc + (item.price * item.qty), 0) || 0;
     const tax = viewingContract.items?.reduce((acc, item) => acc + ((item.price * item.qty) * (item.taxRate / 100)), 0) || 0;
     const total = subtotal + tax - (viewingContract.discount || 0);
-    
-    // Manual payments registered
     const manualPayments = viewingContract.payments?.reduce((acc, p) => acc + p.amount, 0) || 0;
-    
-    // Sum of paid installments
     const paidInstallments = viewingContract.installments?.reduce((acc, i) => i.paid ? acc + i.amount : acc, 0) || 0;
-    
     const totalPaid = manualPayments + paidInstallments;
-    
-    return { 
-      subtotal, 
-      tax, 
-      total, 
-      paid: totalPaid, 
-      remaining: Math.max(0, total - totalPaid) 
-    };
+    return { subtotal, tax, total, paid: totalPaid, remaining: Math.max(0, total - totalPaid) };
   }, [viewingContract]);
 
   const handleRegisterPayment = () => {
     if (!viewingContract || paymentAmount <= 0) return;
     const payments = [...(viewingContract.payments || []), { id: `P-${Date.now()}`, amount: paymentAmount, date: paymentDate, method: 'registrato', note: paymentNote }];
-    
-    // Recalculate total paid including existing installments and new payments
     const manualTotal = payments.reduce((acc, p) => acc + p.amount, 0);
     const paidInstallments = viewingContract.installments?.reduce((acc, i) => i.paid ? acc + i.amount : acc, 0) || 0;
     const totalPaid = manualTotal + paidInstallments;
-    
     const pStatus: PaymentStatus = totalPaid >= viewingContract.value ? 'saldato' : 'parziale';
-    
     updateJob(viewingContract.id, { payments, paymentStatus: pStatus });
     setViewingContract({ ...viewingContract, payments, paymentStatus: pStatus });
     setPaymentAmount(0); setPaymentNote("");
@@ -511,28 +501,35 @@ export default function ContrattiPage() {
     if (!viewingContract || !viewingContract.installments) return;
     const newInstallments = [...viewingContract.installments];
     newInstallments[idx] = { ...newInstallments[idx], paid: !newInstallments[idx].paid };
-    
-    // Update payment status based on combined paid amount
     const manualTotal = viewingContract.payments?.reduce((acc, p) => acc + p.amount, 0) || 0;
     const paidInstallments = newInstallments.reduce((acc, i) => i.paid ? acc + i.amount : acc, 0);
     const totalPaid = manualTotal + paidInstallments;
     const pStatus: PaymentStatus = totalPaid >= viewingContract.value ? 'saldato' : 'parziale';
-
-    updateJob(viewingContract.id, { 
-      installments: newInstallments,
-      paymentStatus: pStatus
-    });
-    setViewingContract({ 
-      ...viewingContract, 
-      installments: newInstallments,
-      paymentStatus: pStatus 
-    });
-    
-    toast({ 
-      title: newInstallments[idx].paid ? "Rata Incassata" : "Rata ripristinata",
-      description: `La rata di €${newInstallments[idx].amount.toLocaleString('it-IT')} è stata aggiornata.`
-    });
+    updateJob(viewingContract.id, { installments: newInstallments, paymentStatus: pStatus });
+    setViewingContract({ ...viewingContract, installments: newInstallments, paymentStatus: pStatus });
+    toast({ title: newInstallments[idx].paid ? "Rata Incassata" : "Rata ripristinata" });
   };
+
+  const handleSendOtpViaWhatsApp = () => {
+    const client = allClients.find(c => c.id === selectedClientId);
+    if (!client || !client.phone) {
+      toast({ title: "Errore", description: "Il cliente non ha un numero di cellulare registrato.", variant: "destructive" });
+      return;
+    }
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    setRandomOtpCode(code);
+    setIsOtpSent(true);
+    const message = `Gentile cliente, il tuo codice di validazione per il contratto Chemichal S.p.A. è: ${code}. Inseriscilo nel portale per completare la firma.`;
+    const url = `https://wa.me/${client.phone.replace(/\s+/g, '')}?text=${encodeURIComponent(message)}`;
+    window.open(url, '_blank');
+    toast({ title: "Codice Inviato", description: `Controlla il dispositivo con WhatsApp per il codice: ${code}` });
+  };
+
+  const isStep6Valid = useMemo(() => {
+    if (signatureMethod === 'grafica') return hasSignature;
+    if (signatureMethod === 'otp') return isOtpSent && enteredOtpCode === randomOtpCode;
+    return false;
+  }, [signatureMethod, hasSignature, isOtpSent, enteredOtpCode, randomOtpCode]);
 
   const hasTrainingServices = useMemo(() => {
     return (viewingContract?.items || []).some(item => (item.trainees?.length || 0) > 0);
@@ -879,13 +876,96 @@ export default function ContrattiPage() {
                 </div>
               )}
               {step === 6 && (
-                <div className="space-y-6">
-                  <Label className="text-lg font-black flex items-center gap-2"><PenTool className="h-6 w-6 text-primary" /> Firma Committente</Label>
-                  <div className="bg-white border-2 rounded-2xl h-[300px] relative overflow-hidden">
-                    <canvas ref={canvasRef} width={600} height={300} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={() => setIsDrawing(false)} className="w-full h-full cursor-crosshair touch-none" />
-                    {!hasSignature && <div className="absolute inset-0 flex items-center justify-center opacity-20 font-black uppercase tracking-widest pointer-events-none">Sottoscrivi Qui</div>}
+                <div className="space-y-8">
+                  <div className="flex items-center justify-between border-b pb-4">
+                    <div>
+                      <h3 className="text-xl font-black tracking-tight flex items-center gap-3">
+                        <PenTool className="h-6 w-6 text-primary" />
+                        Sottoscrizione Contratto
+                      </h3>
+                      <p className="text-xs text-muted-foreground">Scegli la modalità di firma del committente.</p>
+                    </div>
                   </div>
-                  <Button variant="ghost" size="sm" className="text-destructive font-bold uppercase text-[10px]" onClick={() => { const ctx = canvasRef.current?.getContext('2d'); ctx?.clearRect(0, 0, 600, 300); setHasSignature(false); }}><X className="h-3 w-3 mr-1" /> Cancella</Button>
+
+                  <Tabs value={signatureMethod} onValueChange={(v: any) => setSignatureMethod(v)} className="w-full">
+                    <TabsList className="grid w-full grid-cols-2 bg-slate-100 p-1 mb-8">
+                      <TabsTrigger value="grafica" className="font-bold gap-2"><PenTool className="h-4 w-4" /> Firma Grafica</TabsTrigger>
+                      <TabsTrigger value="otp" className="font-bold gap-2"><Smartphone className="h-4 w-4" /> WhatsApp OTP</TabsTrigger>
+                    </TabsList>
+
+                    <TabsContent value="grafica" className="space-y-6 animate-in fade-in">
+                      <div className="bg-white border-2 rounded-2xl h-[300px] relative overflow-hidden shadow-inner">
+                        <canvas 
+                          ref={canvasRef} 
+                          width={600} 
+                          height={300} 
+                          onMouseDown={startDrawing} 
+                          onMouseMove={draw} 
+                          onMouseUp={() => setIsDrawing(false)} 
+                          onMouseLeave={() => setIsDrawing(false)}
+                          onTouchStart={startDrawing}
+                          onTouchMove={draw}
+                          onTouchEnd={() => setIsDrawing(false)}
+                          className="w-full h-full cursor-crosshair touch-none" 
+                        />
+                        {!hasSignature && (
+                          <div className="absolute inset-0 flex flex-col items-center justify-center opacity-20 font-black uppercase tracking-widest pointer-events-none gap-2">
+                            <PenTool className="h-12 w-12" />
+                            <span>Sottoscrivi qui</span>
+                          </div>
+                        )}
+                      </div>
+                      <Button variant="ghost" size="sm" className="text-destructive font-bold uppercase text-[10px]" onClick={() => { const ctx = canvasRef.current?.getContext('2d'); ctx?.clearRect(0, 0, 600, 300); setHasSignature(false); }}>
+                        <X className="h-3 w-3 mr-1" /> Cancella Firma
+                      </Button>
+                    </TabsContent>
+
+                    <TabsContent value="otp" className="space-y-6 animate-in fade-in">
+                      <div className="max-w-md mx-auto p-8 bg-blue-50/50 border border-blue-100 rounded-3xl space-y-6 text-center shadow-sm">
+                        <div className="p-4 bg-white rounded-2xl shadow-sm border border-blue-100 w-fit mx-auto">
+                          <MessageSquare className="h-8 w-8 text-blue-600" />
+                        </div>
+                        <div className="space-y-2">
+                          <h4 className="font-bold text-slate-800">Sottoscrizione via WhatsApp</h4>
+                          <p className="text-xs text-muted-foreground leading-relaxed">
+                            Genera un codice casuale da inviare al cliente ({allClients.find(c => c.id === selectedClientId)?.phone || "N/D"}).
+                            Il cliente dovrà comunicarti il codice ricevuto per validare la firma.
+                          </p>
+                        </div>
+
+                        {!isOtpSent ? (
+                          <Button 
+                            className="w-full bg-blue-600 hover:bg-blue-700 h-11 font-bold rounded-xl gap-2 shadow-lg shadow-blue-100"
+                            onClick={handleSendOtpViaWhatsApp}
+                            disabled={!selectedClientId}
+                          >
+                            <Send className="h-4 w-4" /> Invia Codice di Sottoscrizione
+                          </Button>
+                        ) : (
+                          <div className="space-y-4 animate-in zoom-in duration-300">
+                            <div className="space-y-2">
+                              <Label className="text-[10px] font-black uppercase text-muted-foreground">Inserisci il codice ricevuto dal cliente</Label>
+                              <Input 
+                                placeholder="Esempio: 123456" 
+                                className="h-12 text-center text-xl font-black tracking-[0.5em] rounded-xl border-2 focus:border-blue-500"
+                                value={enteredOtpCode}
+                                onChange={(e) => setEnteredOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                                maxLength={6}
+                              />
+                            </div>
+                            <Button variant="ghost" size="sm" className="text-blue-600 font-bold" onClick={() => setIsOtpSent(false)}>
+                              <History className="h-3 w-3 mr-2" /> Invia nuovamente
+                            </Button>
+                            {enteredOtpCode.length === 6 && enteredOtpCode === randomOtpCode && (
+                              <div className="flex items-center justify-center gap-2 text-green-600 font-bold animate-in fade-in">
+                                <CheckCircle2 className="h-5 w-5" /> Codice Validato
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </TabsContent>
+                  </Tabs>
                 </div>
               )}
             </div>
@@ -895,7 +975,7 @@ export default function ContrattiPage() {
               {step < 6 ? (
                 <Button className="px-8 font-bold" onClick={() => setStep(step + 1)}>Prosegui</Button>
               ) : (
-                <Button className="px-10 font-black" onClick={handleCreateJob} disabled={!hasSignature}>Finalizza Contratto</Button>
+                <Button className="px-10 font-black" onClick={handleCreateJob} disabled={!isStep6Valid}>Finalizza Contratto</Button>
               )}
             </DialogFooter>
           </DialogContent>
@@ -1102,7 +1182,12 @@ export default function ContrattiPage() {
                           <img src={viewingContract.signature.data} alt="Firma" className="h-16 object-contain" />
                         )}
                         {viewingContract?.signature?.method === 'otp' && (
-                          <p className="text-[10px] font-bold text-green-600 italic">Sottoscritto via OTP WhatsApp</p>
+                          <div className="space-y-1">
+                            <p className="text-[10px] font-bold text-green-600 italic flex items-center gap-2">
+                              <Smartphone className="h-3 w-3" /> Sottoscritto tramite WhatsApp OTP
+                            </p>
+                            <p className="text-[8px] text-muted-foreground uppercase font-black">Codice validato: {viewingContract.signature.otpDetails?.code}</p>
+                          </div>
                         )}
                       </div>
                       <div className="flex-1 border-t-2 border-dashed pt-2 text-right">
@@ -1237,7 +1322,6 @@ export default function ContrattiPage() {
                 <TabsContent value="pagamenti" className="h-full m-0 p-8 overflow-y-auto">
                   <div className="grid grid-cols-3 gap-8">
                     <div className="col-span-2 space-y-10">
-                      {/* Sezione Rate */}
                       {viewingContract?.installments && viewingContract.installments.length > 0 && (
                         <div className="space-y-4">
                           <h3 className="font-bold text-lg flex items-center gap-2"><Calendar className="h-5 w-5 text-amber-600" /> Piano di Ammortamento</h3>
@@ -1381,7 +1465,6 @@ export default function ContrattiPage() {
                   </TableBody>
                 </Table>
 
-                {/* Riepilogo PDF Dettagliato */}
                 <div className="mt-8 grid grid-cols-2 gap-12">
                   <div className="space-y-4">
                     {viewingContract.initialPayment! > 0 && (
@@ -1416,7 +1499,12 @@ export default function ContrattiPage() {
                   <div className="flex-1 border-t-2 border-dashed pt-2">
                     <p className="text-[8px] font-black uppercase text-muted-foreground mb-10">Firma Committente</p>
                     {viewingContract.signature?.data && <img src={viewingContract.signature.data} className="h-12" />}
-                    {viewingContract.signature?.method === 'otp' && <p className="text-[9px] font-bold text-green-600 italic">Firmato digitalmente via OTP</p>}
+                    {viewingContract.signature?.method === 'otp' && (
+                      <p className="text-[9px] font-bold text-green-600 italic">
+                        Firmato digitalmente tramite WhatsApp OTP<br/>
+                        (Codice: {viewingContract.signature.otpDetails?.code})
+                      </p>
+                    )}
                   </div>
                   <div className="flex-1 border-t-2 border-dashed pt-2 text-right">
                     <p className="text-[8px] font-black uppercase text-muted-foreground mb-10">Firma Chemichal S.p.A.</p>
