@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Plus, Search, Wand2, Check, Trash2, Euro, PenTool, Wallet, Receipt, Eye, Upload, PlusCircle, FileCheck, MessageSquare, Send, Building2, History, Briefcase, Filter, X, Archive, ArchiveRestore, Loader2, FileDown, FileText, AlertCircle, Info, Paperclip, GraduationCap, Calendar, Fingerprint, UserPlus, Users, ArrowLeft, LayoutGrid, ShieldCheck, ClipboardList, Scan, AlertTriangle, Layers, Settings2, ExternalLink, Mail, Phone, UserCheck, HandCoins, User, GraduationCap as GraduateIcon, MinusCircle, Smartphone } from "lucide-react";
+import { Plus, Search, Wand2, Check, Trash2, Euro, PenTool, Wallet, Receipt, Eye, Upload, PlusCircle, FileCheck, MessageSquare, Send, Building2, History, Briefcase, Filter, X, Archive, ArchiveRestore, Loader2, FileDown, FileText, AlertCircle, Info, Paperclip, GraduationCap, Calendar, Fingerprint, UserPlus, Users, ArrowLeft, LayoutGrid, ShieldCheck, ClipboardList, Scan, AlertTriangle, Layers, Settings2, ExternalLink, Mail, Phone, UserCheck, HandCoins, User, GraduationCap as GraduateIcon, MinusCircle, Smartphone, CheckCircle2 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -109,12 +109,12 @@ export default function ContrattiPage() {
   const [signatureMethod, setSignatureMethod] = useState("grafica");
   const [hasSignature, setHasSignature] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [isDrawing, setIsDrawing] = useState(false);
   
   // OTP States
   const [randomOtpCode, setRandomOtpCode] = useState("");
   const [enteredOtpCode, setEnteredOtpCode] = useState("");
   const [isOtpSent, setIsOtpSent] = useState(false);
+  const [otpTimestamp, setOtpTimestamp] = useState<string | null>(null);
 
   // Viewing state
   const [viewingContract, setViewingContract] = useState<Contract | null>(null);
@@ -315,7 +315,7 @@ export default function ContrattiPage() {
       internalMessages: [],
       signature: signatureMethod === 'grafica' 
         ? { method: 'grafica', data: canvasRef.current?.toDataURL() } 
-        : { method: 'otp', otpDetails: { code: randomOtpCode, phone: allClients.find(c => c.id === selectedClientId)?.phone || "", timestamp: new Date().toISOString() } }
+        : { method: 'otp', otpDetails: { code: randomOtpCode, phone: allClients.find(c => c.id === selectedClientId)?.phone || "", timestamp: otpTimestamp || new Date().toISOString() } }
     };
 
     addJob(newJob);
@@ -365,7 +365,7 @@ export default function ContrattiPage() {
     setSelectedJobTypes([]); setSelectedServiceIds([]); setServiceConfigs({});
     setDiscount(0); setInitialPayment(0); setIsInstallmentPlan(false); setInstallments([]);
     setOfficeNotes(""); setAttachments([]); setHasSignature(false); setActiveCategory("all");
-    setRandomOtpCode(""); setEnteredOtpCode(""); setIsOtpSent(false);
+    setRandomOtpCode(""); setEnteredOtpCode(""); setIsOtpSent(false); setOtpTimestamp(null);
   };
 
   const toggleService = (id: string) => {
@@ -440,6 +440,12 @@ export default function ContrattiPage() {
     setIsExporting(false);
   };
 
+  const handleDownloadWizardPreview = async () => {
+    setIsExporting(true);
+    await downloadPdf('wizard-preview-container', `Anteprima_Contratto_${format(new Date(), 'yyyyMMdd_HHmm')}.pdf`);
+    setIsExporting(false);
+  };
+
   const handleDownloadTraineesPdf = async () => {
     if (!viewingContract) return;
     setIsExporting(true);
@@ -484,6 +490,13 @@ export default function ContrattiPage() {
     return { subtotal, tax, total, paid: totalPaid, remaining: Math.max(0, total - totalPaid) };
   }, [viewingContract]);
 
+  const wizardFinancials = useMemo(() => {
+    const subtotal = selectedServiceIds.reduce((acc, id) => acc + (serviceConfigs[id].price * serviceConfigs[id].qty), 0);
+    const tax = selectedServiceIds.reduce((acc, id) => acc + ((serviceConfigs[id].price * serviceConfigs[id].qty) * (serviceConfigs[id].taxRate / 100)), 0);
+    const total = subtotal + tax - discount;
+    return { subtotal, tax, total };
+  }, [selectedServiceIds, serviceConfigs, discount]);
+
   const handleRegisterPayment = () => {
     if (!viewingContract || paymentAmount <= 0) return;
     const payments = [...(viewingContract.payments || []), { id: `P-${Date.now()}`, amount: paymentAmount, date: paymentDate, method: 'registrato', note: paymentNote }];
@@ -519,6 +532,7 @@ export default function ContrattiPage() {
     const code = Math.floor(100000 + Math.random() * 900000).toString();
     setRandomOtpCode(code);
     setIsOtpSent(true);
+    setOtpTimestamp(new Date().toISOString());
     const message = `Gentile cliente, il tuo codice di validazione per il contratto Chemichal S.p.A. è: ${code}. Inseriscilo nel portale per completare la firma.`;
     const url = `https://wa.me/${client.phone.replace(/\s+/g, '')}?text=${encodeURIComponent(message)}`;
     window.open(url, '_blank');
@@ -855,23 +869,20 @@ export default function ContrattiPage() {
                   </div>
                   <div className="bg-slate-50 p-6 rounded-2xl border-2">
                     <h3 className="font-black text-xs uppercase mb-4 border-b pb-2">Riepilogo</h3>
-                    {(() => {
-                      const subtotal = selectedServiceIds.reduce((acc, id) => acc + (serviceConfigs[id].price * serviceConfigs[id].qty), 0);
-                      const tax = selectedServiceIds.reduce((acc, id) => acc + ((serviceConfigs[id].price * serviceConfigs[id].qty) * (serviceConfigs[id].taxRate / 100)), 0);
-                      const total = subtotal + tax - discount;
-                      const installmentsSum = installments.reduce((acc, i) => acc + i.amount, 0);
-                      const remaining = total - initialPayment - installmentsSum;
-                      return (
-                        <div className="space-y-4">
-                          <div className="flex justify-between text-xs"><span>Totale:</span><span className="font-black">€{total.toLocaleString()}</span></div>
-                          <div className="flex justify-between text-xs text-green-600"><span>Acconto:</span><span>- €{initialPayment.toLocaleString()}</span></div>
+                    <div className="space-y-4">
+                      <div className="flex justify-between text-xs"><span>Totale:</span><span className="font-black">€{wizardFinancials.total.toLocaleString()}</span></div>
+                      <div className="flex justify-between text-xs text-green-600"><span>Acconto:</span><span>- €{initialPayment.toLocaleString()}</span></div>
+                      {(() => {
+                        const installmentsSum = installments.reduce((acc, i) => acc + i.amount, 0);
+                        const remaining = wizardFinancials.total - initialPayment - installmentsSum;
+                        return (
                           <div className={cn("p-4 rounded-xl border-2 flex flex-col items-center", remaining === 0 ? "bg-green-50 border-green-200" : "bg-white")}>
                             <span className="text-[10px] font-black uppercase text-muted-foreground">Residuo</span>
                             <span className="text-2xl font-black">€{remaining.toLocaleString()}</span>
                           </div>
-                        </div>
-                      );
-                    })()}
+                        );
+                      })()}
+                    </div>
                   </div>
                 </div>
               )}
@@ -885,6 +896,9 @@ export default function ContrattiPage() {
                       </h3>
                       <p className="text-xs text-muted-foreground">Scegli la modalità di firma del committente.</p>
                     </div>
+                    <Button variant="outline" size="sm" className="gap-2 font-bold" onClick={handleDownloadWizardPreview}>
+                      <FileDown className="h-4 w-4" /> Scarica Anteprima Contratto
+                    </Button>
                   </div>
 
                   <Tabs value={signatureMethod} onValueChange={(v: any) => setSignatureMethod(v)} className="w-full">
@@ -1037,7 +1051,7 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Dettaglio Contratto Potenziato */}
+        {/* Modal Dettaglio Contratto */}
         <Dialog open={!!viewingContract} onOpenChange={(open) => !open && setViewingContract(null)}>
           <DialogContent className="sm:max-w-[1000px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-2xl">
             <DialogHeader className="p-6 border-b bg-slate-50/50">
@@ -1181,12 +1195,12 @@ export default function ContrattiPage() {
                         {viewingContract?.signature?.data && (
                           <img src={viewingContract.signature.data} alt="Firma" className="h-16 object-contain" />
                         )}
-                        {viewingContract?.signature?.method === 'otp' && (
-                          <div className="space-y-1">
-                            <p className="text-[10px] font-bold text-green-600 italic flex items-center gap-2">
-                              <Smartphone className="h-3 w-3" /> Sottoscritto tramite WhatsApp OTP
-                            </p>
-                            <p className="text-[8px] text-muted-foreground uppercase font-black">Codice validato: {viewingContract.signature.otpDetails?.code}</p>
+                        {viewingContract?.signature?.method === 'otp' && viewingContract.signature.otpDetails && (
+                          <div className="text-[9px] font-bold text-green-600 italic space-y-0.5">
+                            <p className="flex items-center gap-2"><Smartphone className="h-3 w-3" /> Sottoscritto tramite WhatsApp OTP</p>
+                            <p className="text-slate-500 font-medium">Cell: {viewingContract.signature.otpDetails.phone}</p>
+                            <p className="text-slate-500 font-medium">Data/Ora: {format(parseISO(viewingContract.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}</p>
+                            <p className="text-[8px] text-muted-foreground uppercase font-black">Codice validato: {viewingContract.signature.otpDetails.code}</p>
                           </div>
                         )}
                       </div>
@@ -1421,7 +1435,7 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Hidden Export Container per PDF */}
+        {/* Hidden Export Container per PDF (Dettaglio) */}
         <div className="fixed -left-[2000px] top-0 pointer-events-none">
           <div id="export-contract-container" className="bg-white p-12 w-[800px] text-slate-800 flex flex-col min-h-[1100px]">
             {viewingContract && (
@@ -1499,11 +1513,13 @@ export default function ContrattiPage() {
                   <div className="flex-1 border-t-2 border-dashed pt-2">
                     <p className="text-[8px] font-black uppercase text-muted-foreground mb-10">Firma Committente</p>
                     {viewingContract.signature?.data && <img src={viewingContract.signature.data} className="h-12" />}
-                    {viewingContract.signature?.method === 'otp' && (
-                      <p className="text-[9px] font-bold text-green-600 italic">
-                        Firmato digitalmente tramite WhatsApp OTP<br/>
-                        (Codice: {viewingContract.signature.otpDetails?.code})
-                      </p>
+                    {viewingContract.signature?.method === 'otp' && viewingContract.signature.otpDetails && (
+                      <div className="text-[9px] font-bold text-green-600 italic">
+                        <p>Sottoscritto tramite WhatsApp OTP</p>
+                        <p className="text-slate-500">Cell: {viewingContract.signature.otpDetails.phone}</p>
+                        <p className="text-slate-500">Data/Ora: {format(parseISO(viewingContract.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}</p>
+                        <p className="text-muted-foreground text-[7px] uppercase font-black">Codice: {viewingContract.signature.otpDetails.code}</p>
+                      </div>
                     )}
                   </div>
                   <div className="flex-1 border-t-2 border-dashed pt-2 text-right">
@@ -1514,6 +1530,86 @@ export default function ContrattiPage() {
               </>
             )}
           </div>
+
+          {/* Hidden Container per Anteprima Wizard */}
+          <div id="wizard-preview-container" className="bg-white p-12 w-[800px] text-slate-800 flex flex-col min-h-[1100px]">
+            <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-10">
+              <div className="space-y-1">
+                {logo && <img src={logo.imageUrl} alt="Logo" width={180} className="mb-2" />}
+                <h2 className="text-2xl font-black text-primary uppercase">Chemichal S.p.A.</h2>
+                <p className="text-[9px]">Anteprima Contratto - Bozza non definitiva</p>
+              </div>
+              <div className="text-right">
+                <h1 className="text-2xl font-black uppercase tracking-tighter">Bozza Contratto</h1>
+                <p className="text-xs">Data: {format(new Date(), 'dd/MM/yyyy')}</p>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-12 mb-10">
+              <div className="space-y-3">
+                <h3 className="text-[10px] font-black uppercase text-primary border-b">Committente</h3>
+                <div className="text-xs">
+                  <p className="font-black">{allClients.find(c => c.id === selectedClientId)?.name || "N/D"}</p>
+                  <p>{allClients.find(c => c.id === selectedClientId)?.address}</p>
+                  <p>{allClients.find(c => c.id === selectedClientId)?.city}</p>
+                </div>
+              </div>
+            </div>
+            <Table>
+              <TableHeader className="bg-slate-50"><TableRow><TableHead className="text-[10px] font-black uppercase">Descrizione</TableHead><TableHead className="text-[10px] font-black uppercase text-center">Qtà</TableHead><TableHead className="text-[10px] font-black uppercase text-right">Totale</TableHead></TableRow></TableHeader>
+              <TableBody>
+                {selectedServiceIds.map((id, i) => {
+                  const s = catalogServices.find(x => x.id === id);
+                  const c = serviceConfigs[id];
+                  return (
+                    <TableRow key={i}>
+                      <TableCell className="text-xs font-bold py-4">{s?.name}</TableCell>
+                      <TableCell className="text-xs text-center">{c.qty}</TableCell>
+                      <TableCell className="text-xs text-right font-black">€{(c.price * c.qty).toLocaleString()}</TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+            <div className="mt-8 grid grid-cols-2 gap-12">
+              <div className="space-y-4">
+                {initialPayment > 0 && <div className="p-3 bg-slate-50 border rounded-lg text-xs font-bold">Acconto Pattuito: €{initialPayment.toLocaleString()} ({paymentMethod})</div>}
+                {isInstallmentPlan && installments.length > 0 && (
+                  <div className="space-y-1">
+                    <p className="text-[8px] font-black uppercase text-primary border-b">Piano Rateale</p>
+                    {installments.map((inst, i) => (
+                      <div key={i} className="flex justify-between text-[9px] font-bold"><span>Rata {i + 1} del {format(parseISO(inst.date), 'dd/MM/yyyy')}</span><span>€{inst.amount.toLocaleString()}</span></div>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div className="text-right space-y-1">
+                <div className="flex justify-between text-[9px] font-bold text-slate-500 uppercase"><span>Imponibile</span><span>€{wizardFinancials.subtotal.toLocaleString()}</span></div>
+                <div className="flex justify-between text-[9px] font-bold text-slate-500 uppercase"><span>IVA</span><span>€{wizardFinancials.tax.toLocaleString()}</span></div>
+                <div className="border-t border-slate-200 mt-2 pt-2">
+                  <p className="text-[9px] font-black uppercase text-muted-foreground">Totale</p>
+                  <p className="text-3xl font-black text-primary">€{wizardFinancials.total.toLocaleString()}</p>
+                </div>
+              </div>
+            </div>
+            <div className="mt-auto pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-200">
+              <div className="flex-1">
+                <p className="text-[8px] font-black uppercase text-muted-foreground mb-10">Firma Committente</p>
+                {signatureMethod === 'grafica' && hasSignature && canvasRef.current && <img src={canvasRef.current.toDataURL()} className="h-12" />}
+                {signatureMethod === 'otp' && enteredOtpCode === randomOtpCode && (
+                  <div className="text-[9px] font-bold text-green-600 italic">
+                    <p>Sottoscritto tramite WhatsApp OTP</p>
+                    <p className="text-slate-500">Cell: {allClients.find(c => c.id === selectedClientId)?.phone}</p>
+                    <p className="text-slate-500">Data/Ora: {format(parseISO(otpTimestamp || new Date().toISOString()), 'dd/MM/yyyy HH:mm')}</p>
+                  </div>
+                )}
+              </div>
+              <div className="flex-1 text-right">
+                <p className="text-[8px] font-black uppercase text-muted-foreground mb-10">Firma Chemichal S.p.A.</p>
+                <p className="text-[10px] font-bold">{currentUserProfile?.name}</p>
+              </div>
+            </div>
+          </div>
+
           <div id="export-training-container" className="bg-white p-12 w-[800px] text-slate-800 flex flex-col min-h-[1100px]">
             {viewingContract && (
               <>
