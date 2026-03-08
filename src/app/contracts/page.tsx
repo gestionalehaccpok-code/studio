@@ -1442,7 +1442,10 @@ export default function ContrattiPage() {
                                                   <Checkbox 
                                                     id={`assign-${idx}-${user.id}`} 
                                                     checked={item.assignedToIds?.includes(user.id)}
-                                                    onCheckedChange={() => handleToggleAssignItem(idx, user.id)}
+                                                    onCheckedChange={(checked) => {
+                                                      // The Row click handles the toggle, but onCheckedChange ensures standard behavior
+                                                      // If called here, make sure Row click doesn't double call
+                                                    }}
                                                   />
                                                   <Label htmlFor={`assign-${idx}-${user.id}`} className="flex-1 cursor-pointer text-xs font-bold">{user.name}</Label>
                                                 </div>
