@@ -108,6 +108,7 @@ export default function ContrattiPage() {
   // Signature States
   const [signatureMethod, setSignatureMethod] = useState("grafica");
   const [hasSignature, setHasSignature] = useState(false);
+  const [isDrawing, setIsDrawing] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   
   // OTP States
@@ -364,7 +365,7 @@ export default function ContrattiPage() {
     setStep(1); setClientSearch(""); setSelectedClientId(null); setIsAddingNewClient(false);
     setSelectedJobTypes([]); setSelectedServiceIds([]); setServiceConfigs({});
     setDiscount(0); setInitialPayment(0); setIsInstallmentPlan(false); setInstallments([]);
-    setOfficeNotes(""); setAttachments([]); setHasSignature(false); setActiveCategory("all");
+    setOfficeNotes(""); setAttachments([]); setHasSignature(false); setIsDrawing(false); setActiveCategory("all");
     setRandomOtpCode(""); setEnteredOtpCode(""); setIsOtpSent(false); setOtpTimestamp(null);
   };
 
