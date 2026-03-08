@@ -4,7 +4,7 @@ import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, Calendar, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Users as UsersIcon, ShieldCheck, Network, Trash2, UserPlus, FileCheck, GraduationCap, Upload, Edit2, Clock, FileStack, Paperclip, ExternalLink } from "lucide-react";
+import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, Calendar, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Users as UsersIcon, ShieldCheck, Network, Trash2, UserPlus, FileCheck, GraduationCap, Upload, Edit2, Clock, FileStack, Paperclip, ExternalLink, FlaskConical, Droplets, Pizza } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
@@ -595,7 +595,7 @@ export default function ClientsPage() {
                   const clientCats = getClientCategories(client.id);
                   const region = PROVINCE_TO_REGION[client.province.toUpperCase()] || "N/D";
                   return (
-                    <TableRow key={client.id} className="hover:bg-slate-50/50">
+                    <TableRow key={client.id} className="hover:bg-slate-50/50 transition-colors">
                       <TableCell>
                         <div className="flex flex-col">
                           <span className="font-bold text-sm">{client.name}</span>
@@ -1247,6 +1247,34 @@ export default function ClientsPage() {
                       </div>
                     </div>
                   </div>
+
+                  {/* Campionamenti Section */}
+                  {viewingReport?.inspectionData && ((viewingReport.inspectionData.tamponi?.length || 0) > 0 || (viewingReport.inspectionData.prelieviAcqua?.length || 0) > 0 || (viewingReport.inspectionData.prelieviAlimenti?.length || 0) > 0) && (
+                    <div className="space-y-4">
+                      <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b">Campionamenti Eseguiti</h3>
+                      <div className="space-y-4">
+                        {viewingReport.inspectionData.tamponi?.map((t, i) => (
+                          <div key={i} className="flex justify-between items-center text-[10px] border-b border-slate-50 pb-1">
+                            <span className="flex items-center gap-2 font-bold"><FlaskConical className="h-3 w-3" /> TAMPONE: {t.analysisName} ({t.pointDescription})</span>
+                            <span className="text-[9px]">Ora: {t.time}</span>
+                          </div>
+                        ))}
+                        {viewingReport.inspectionData.prelieviAcqua?.map((w, i) => (
+                          <div key={i} className="flex justify-between items-center text-[10px] border-b border-slate-50 pb-1">
+                            <span className="flex items-center gap-2 font-bold text-blue-600"><Droplets className="h-3 w-3" /> ACQUA: {w.analysisName} ({w.pointDescription})</span>
+                            <span className="text-[9px]">{w.temperature}°C | Ora: {w.time}</span>
+                          </div>
+                        ))}
+                        {viewingReport.inspectionData.prelieviAlimenti?.map((a, i) => (
+                          <div key={i} className="flex justify-between items-center text-[10px] border-b border-slate-50 pb-1">
+                            <span className="flex items-center gap-2 font-bold text-orange-600"><Pizza className="h-3 w-3" /> ALIMENTO: {a.analysisName} ({a.pointDescription})</span>
+                            <span className="text-[9px]">Ora: {a.time}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   {viewingReport?.content && (
                     <div className="space-y-2">
                       <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b">Note Tecniche</h3>

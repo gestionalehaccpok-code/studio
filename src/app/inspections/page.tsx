@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -400,24 +399,62 @@ export default function InspectionsPage() {
                     </div>
                   )}
 
-                  {(viewingReport?.inspectionData?.tamponi?.length || 0) > 0 && (
+                  {((viewingReport?.inspectionData?.tamponi?.length || 0) > 0 || 
+                    (viewingReport?.inspectionData?.prelieviAcqua?.length || 0) > 0 || 
+                    (viewingReport?.inspectionData?.prelieviAlimenti?.length || 0) > 0) && (
                     <div className="space-y-4">
                       <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b">Campionamenti Eseguiti</h3>
-                      <div className="space-y-4">
-                        {viewingReport?.inspectionData?.tamponi?.length! > 0 && (
+                      <div className="space-y-6">
+                        {/* Tamponi */}
+                        {(viewingReport?.inspectionData?.tamponi?.length || 0) > 0 && (
                           <div className="space-y-2">
                             <p className="text-[9px] font-black uppercase text-muted-foreground flex items-center gap-2"><FlaskConical className="h-3 w-3" /> Tamponi Superficiali</p>
-                            <div className="grid grid-cols-3 gap-2">
+                            <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
                               {viewingReport?.inspectionData?.tamponi.map((t, i) => (
-                                <div key={i} className="p-2 bg-slate-50 rounded border text-[10px]">
-                                  <p className="font-bold">{t.analysisName}</p>
-                                  <p className="italic text-muted-foreground">{t.pointDescription}</p>
+                                <div key={i} className="p-2 bg-slate-50 rounded border text-[10px] shadow-sm">
+                                  <p className="font-bold text-primary">{t.analysisName}</p>
+                                  <p className="italic text-muted-foreground mt-0.5">{t.pointDescription}</p>
+                                  <p className="text-[8px] mt-1 font-bold">Ora: {t.time}</p>
                                 </div>
                               ))}
                             </div>
                           </div>
                         )}
-                        {/* Similar sections for Water and Food could be added here if they exist in viewingReport */}
+
+                        {/* Acqua */}
+                        {(viewingReport?.inspectionData?.prelieviAcqua?.length || 0) > 0 && (
+                          <div className="space-y-2">
+                            <p className="text-[9px] font-black uppercase text-blue-600 flex items-center gap-2"><Droplets className="h-3 w-3" /> Analisi Acqua</p>
+                            <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                              {viewingReport?.inspectionData?.prelieviAcqua.map((w, i) => (
+                                <div key={i} className="p-2 bg-blue-50/30 rounded border border-blue-100 text-[10px] shadow-sm">
+                                  <p className="font-bold text-blue-700">{w.analysisName}</p>
+                                  <p className="italic text-muted-foreground mt-0.5">{w.pointDescription}</p>
+                                  <div className="flex items-center justify-between mt-1 text-[8px] font-bold">
+                                    <span>Ora: {w.time}</span>
+                                    <span className="text-blue-600">{w.temperature}°C</span>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Alimenti */}
+                        {(viewingReport?.inspectionData?.prelieviAlimenti?.length || 0) > 0 && (
+                          <div className="space-y-2">
+                            <p className="text-[9px] font-black uppercase text-orange-600 flex items-center gap-2"><Pizza className="h-3 w-3" /> Matrici Alimentari</p>
+                            <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                              {viewingReport?.inspectionData?.prelieviAlimenti.map((a, i) => (
+                                <div key={i} className="p-2 bg-orange-50/30 rounded border border-orange-100 text-[10px] shadow-sm">
+                                  <p className="font-bold text-orange-700">{a.analysisName}</p>
+                                  <p className="italic text-muted-foreground mt-0.5">{a.pointDescription}</p>
+                                  <p className="text-[8px] mt-1 font-bold">Ora: {a.time}</p>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </div>
                   )}
@@ -507,6 +544,34 @@ export default function InspectionsPage() {
                     ))}
                   </div>
                 </div>
+
+                {((viewingReport?.inspectionData?.tamponi?.length || 0) > 0 || 
+                  (viewingReport?.inspectionData?.prelieviAcqua?.length || 0) > 0 || 
+                  (viewingReport?.inspectionData?.prelieviAlimenti?.length || 0) > 0) && (
+                  <div className="space-y-4">
+                    <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b">Campionamenti Eseguiti</h3>
+                    <div className="space-y-4">
+                      {viewingReport.inspectionData?.tamponi.map((t, i) => (
+                        <div key={i} className="flex justify-between items-center text-[9px] border-b border-slate-50 pb-1">
+                          <span>TAMPONE: {t.analysisName} ({t.pointDescription})</span>
+                          <span>Ora: {t.time}</span>
+                        </div>
+                      ))}
+                      {viewingReport.inspectionData?.prelieviAcqua.map((w, i) => (
+                        <div key={i} className="flex justify-between items-center text-[9px] border-b border-slate-50 pb-1">
+                          <span>ACQUA: {w.analysisName} ({w.pointDescription})</span>
+                          <span>{w.temperature}°C | Ora: {w.time}</span>
+                        </div>
+                      ))}
+                      {viewingReport.inspectionData?.prelieviAlimenti.map((a, i) => (
+                        <div key={i} className="flex justify-between items-center text-[9px] border-b border-slate-50 pb-1">
+                          <span>ALIMENTO: {a.analysisName} ({a.pointDescription})</span>
+                          <span>Ora: {a.time}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 <div className="space-y-4">
                   <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b">Osservazioni e Prescrizioni</h3>
