@@ -1105,7 +1105,10 @@ export default function ContrattiPage() {
                       <div className="space-y-1">
                         {logo && <Image src={logo.imageUrl} alt="Logo" width={180} height={60} className="mb-2 object-contain" />}
                         <h2 className="text-2xl font-black text-primary uppercase">Chemichal S.p.A.</h2>
-                        <p className="text-[10px] leading-relaxed italic">Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)</p>
+                        <p className="text-[10px] leading-relaxed">
+                          Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
+                          P.IVA 01787260767 - Numero Verde 800980404
+                        </p>
                       </div>
                       <div className="text-right">
                         <h1 className="text-3xl font-black tracking-tighter uppercase">Contratto</h1>
@@ -1502,7 +1505,10 @@ export default function ContrattiPage() {
                   <div className="space-y-1">
                     {logo && <img src={logo.imageUrl} alt="Logo" width={180} className="mb-2" />}
                     <h2 className="text-2xl font-black text-primary uppercase">Chemichal S.p.A.</h2>
-                    <p className="text-[9px]">Vico III° Santa Sofia, snc 85032 Teana (PZ) - P.IVA 01787260767</p>
+                    <p className="text-[9px]">
+                      Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
+                      P.IVA 01787260767 - Numero Verde 800980404
+                    </p>
                   </div>
                   <div className="text-right">
                     <h1 className="text-2xl font-black uppercase tracking-tighter">Contratto</h1>
@@ -1551,7 +1557,7 @@ export default function ContrattiPage() {
                         {viewingContract.installments.map((inst, i) => (
                           <div key={i} className="flex justify-between text-[9px] font-bold">
                             <span className={cn(inst.paid && "line-through opacity-50")}>Rata {i + 1} del {format(parseISO(inst.date), 'dd/MM/yyyy')}</span>
-                            <span className={cn(inst.paid && "text-green-600")}>€{inst.amount.toLocaleString('it-IT')}</span>
+                            <span className={cn("inst.paid" && "text-green-600")}>€{inst.amount.toLocaleString('it-IT')}</span>
                           </div>
                         ))}
                       </div>
@@ -1595,7 +1601,10 @@ export default function ContrattiPage() {
               <div className="space-y-1">
                 {logo && <img src={logo.imageUrl} alt="Logo" width={180} className="mb-2" />}
                 <h2 className="text-2xl font-black text-primary uppercase">Chemichal S.p.A.</h2>
-                <p className="text-[9px]">Anteprima Contratto - Bozza non definitiva</p>
+                <p className="text-[9px]">
+                  Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
+                  P.IVA 01787260767 - Numero Verde 800980404
+                </p>
               </div>
               <div className="text-right">
                 <h1 className="text-2xl font-black uppercase tracking-tighter">Bozza Contratto</h1>
@@ -1674,12 +1683,15 @@ export default function ContrattiPage() {
                 <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-10">
                   <div className="space-y-1">
                     {logo && <img src={logo.imageUrl} alt="Logo" width={180} className="mb-2" />}
-                    <h2 className="text-2xl font-black text-primary uppercase">Registro Formazione</h2>
-                    <p className="text-[9px]">Chemichal S.p.A. - Protocollo Rif: {viewingContract.id}</p>
+                    <h2 className="text-2xl font-black text-primary uppercase">Chemichal S.p.A.</h2>
+                    <p className="text-[9px]">
+                      Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
+                      P.IVA 01787260767 - Numero Verde 800980404
+                    </p>
                   </div>
                   <div className="text-right">
-                    <h1 className="text-xl font-black uppercase tracking-tighter">Elenco Partecipanti</h1>
-                    <p className="text-xs font-bold text-muted-foreground">Cliente: {allClients.find(c => c.id === viewingContract.clientId)?.name}</p>
+                    <h1 className="text-xl font-black uppercase tracking-tighter">Registro Formazione</h1>
+                    <p className="text-xs font-bold text-muted-foreground">Protocollo Rif: {viewingContract.id}</p>
                   </div>
                 </div>
                 <Table>

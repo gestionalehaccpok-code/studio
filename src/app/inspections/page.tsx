@@ -424,7 +424,7 @@ export default function InspectionsPage() {
                         {/* Acqua */}
                         {(viewingReport?.inspectionData?.prelieviAcqua?.length || 0) > 0 && (
                           <div className="space-y-2">
-                            <p className="text-[9px] font-black uppercase text-blue-600 flex items-center gap-2"><Droplets className="h-3 w-3" /> Analisi Acqua</p>
+                            <p className="text-[9px] font-black uppercase text-blue-600 flex items-center gap-2"><Droplets className="h-4 w-4" /> Analisi Acqua</p>
                             <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
                               {viewingReport?.inspectionData?.prelieviAcqua.map((w, i) => (
                                 <div key={i} className="p-2 bg-blue-50/30 rounded border border-blue-100 text-[10px] shadow-sm">

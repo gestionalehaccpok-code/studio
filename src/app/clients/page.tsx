@@ -293,7 +293,7 @@ export default function ClientsPage() {
     setIsExporting(true);
     await downloadPdf('client-report-preview', `Verbale_${viewingReport.id}.pdf`);
     setIsExporting(false);
-    const text = `Gentile cliente, le inviamo il verbale tecnico ${viewingReport.id} del ${viewingReport.date}. Saluti Chemichal SpA`;
+    const text = `Gentile cliente, le inviamo il verbale tecnico ${viewingReport.id} del ${viewingReport.date}. Saluti Chemichal S.p.A.`;
     const url = `https://wa.me/${selectedClient.phone.replace(/\s+/g, '')}?text=${encodeURIComponent(text)}`;
     window.open(url, '_blank');
   };
@@ -303,7 +303,7 @@ export default function ClientsPage() {
     setIsExporting(true);
     await downloadPdf('client-contract-preview', `Contratto_${viewingContract.id}.pdf`);
     setIsExporting(false);
-    const text = `Gentile cliente, le inviamo il contratto ${viewingContract.id}. Saluti Chemichal SpA`;
+    const text = `Gentile cliente, le inviamo il contratto ${viewingContract.id}. Saluti Chemichal S.p.A.`;
     const url = `https://wa.me/${selectedClient.phone.replace(/\s+/g, '')}?text=${encodeURIComponent(text)}`;
     window.open(url, '_blank');
   };
@@ -1314,7 +1314,7 @@ export default function ClientsPage() {
                       <h2 className="text-2xl font-black text-primary uppercase">Chemichal S.p.A.</h2>
                       <p className="text-[10px] leading-relaxed">
                         Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
-                        P.IVA 01787260767
+                        P.IVA 01787260767 - Numero Verde 800980404
                       </p>
                     </div>
                     <div className="text-right">
