@@ -135,6 +135,10 @@ export default function ContrattiPage() {
     return currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio';
   }, [currentUserProfile]);
 
+  const isSuperAdmin = useMemo(() => {
+    return currentUserProfile?.role === 'superadmin';
+  }, [currentUserProfile]);
+
   const officeAndAdminUsers = useMemo(() => {
     return users.filter(u => u.role === 'ufficio' || u.role === 'superadmin');
   }, [users]);
@@ -449,7 +453,7 @@ export default function ContrattiPage() {
   };
 
   const handleToggleAssignItem = (itemIdx: number, userId: string) => {
-    if (!viewingContract) return;
+    if (!viewingContract || !isSuperAdmin) return;
     const items = [...(viewingContract.items || [])];
     const current = items[itemIdx].assignedToIds || [];
     const next = current.includes(userId) ? current.filter(id => id !== userId) : [...current, userId];
@@ -459,7 +463,7 @@ export default function ContrattiPage() {
   };
 
   const handleUpdateItemStatus = (itemIdx: number, status: string) => {
-    if (!viewingContract) return;
+    if (!viewingContract || !isSuperAdmin) return;
     const items = [...(viewingContract.items || [])];
     items[itemIdx] = { ...items[itemIdx], status: status as any };
     updateJob(viewingContract.id, { items });
@@ -1339,7 +1343,14 @@ export default function ContrattiPage() {
                         <ClipboardList className="h-5 w-5 text-primary" />
                         <h3 className="font-bold text-lg">Pianificazione e Assegnazione Servizi</h3>
                       </div>
-                      <Badge variant="outline" className="font-bold">{viewingContract?.items?.length || 0} Servizi a Contratto</Badge>
+                      <div className="flex items-center gap-4">
+                        <Badge variant="outline" className="font-bold">{viewingContract?.items?.length || 0} Servizi a Contratto</Badge>
+                        {!isSuperAdmin && (
+                          <Badge className="bg-amber-100 text-amber-700 border-none flex items-center gap-1">
+                            <Info className="h-3 w-3" /> Solo Superadmin
+                          </Badge>
+                        )}
+                      </div>
                     </div>
 
                     <div className="bg-white border rounded-xl overflow-hidden shadow-sm">
@@ -1398,7 +1409,7 @@ export default function ContrattiPage() {
                                 </TableCell>
                                 <TableCell className="text-right">
                                   <div className="flex justify-end gap-2">
-                                    {!isNotRenewed && (
+                                    {!isNotRenewed && isSuperAdmin && (
                                       <>
                                         <Popover>
                                           <PopoverTrigger asChild>
@@ -1420,7 +1431,7 @@ export default function ContrattiPage() {
                                                   <Checkbox 
                                                     id={`assign-${idx}-${user.id}`} 
                                                     checked={item.assignedToIds?.includes(user.id)}
-                                                    onCheckedChange={() => {}} // Gestito dal click sul div
+                                                    onCheckedChange={() => handleToggleAssignItem(idx, user.id)}
                                                   />
                                                   <Label htmlFor={`assign-${idx}-${user.id}`} className="flex-1 cursor-pointer text-xs font-bold">{user.name}</Label>
                                                 </div>
@@ -1444,6 +1455,9 @@ export default function ContrattiPage() {
                                           </SelectContent>
                                         </Select>
                                       </>
+                                    )}
+                                    {!isSuperAdmin && (
+                                      <span className="text-[10px] text-muted-foreground italic px-2">Sola Lettura</span>
                                     )}
                                   </div>
                                 </TableCell>
