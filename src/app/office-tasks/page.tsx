@@ -34,7 +34,8 @@ import {
   ExternalLink,
   Smartphone,
   Send,
-  AlertTriangle
+  AlertTriangle,
+  ListTodo
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -57,6 +58,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { downloadPdf } from "@/lib/pdf-export";
 import Image from "next/image";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
+import { Checkbox } from "@/components/ui/checkbox";
 
 export default function OfficeTasksPage() {
   const { jobs, updateJob } = useJobs();
@@ -129,7 +131,8 @@ export default function OfficeTasksPage() {
               deadline: item.plannedDeadline || job.endDate,
               contractStartDate: job.startDate,
               assignmentNotes: item.assignmentNotes,
-              contractCreatedBy: job.createdBy
+              contractCreatedBy: job.createdBy,
+              operationalChecklist: item.operationalChecklist || []
             });
           }
         });
@@ -176,6 +179,27 @@ export default function OfficeTasksPage() {
       title: "Stato Aggiornato",
       description: `La lavorazione è stata segnata come ${newStatus.replace('_', ' ')}.`,
     });
+  };
+
+  const handleToggleChecklistItem = (contractId: string, itemIndex: number, checklistId: string) => {
+    const job = jobs.find(j => j.id === contractId);
+    if (!job || !job.items || !currentUserProfile) return;
+
+    const newItems = [...job.items];
+    const checklist = [...(newItems[itemIndex].operationalChecklist || [])];
+    const checkIndex = checklist.findIndex(i => i.id === checklistId);
+    
+    if (checkIndex !== -1) {
+      const isCompleted = !checklist[checkIndex].completed;
+      checklist[checkIndex] = {
+        ...checklist[checkIndex],
+        completed: isCompleted,
+        completedAt: isCompleted ? format(new Date(), 'dd/MM/yyyy HH:mm') : undefined,
+        completedBy: isCompleted ? currentUserProfile.name : undefined
+      };
+      newItems[itemIndex].operationalChecklist = checklist;
+      updateJob(contractId, { items: newItems });
+    }
   };
 
   const handleFinalizeCompletion = () => {
@@ -354,6 +378,9 @@ export default function OfficeTasksPage() {
               <TableBody>
                 {filteredTasks.map((task, idx) => {
                   const isOverdue = parseISO(task.deadline) < new Date() && task.status !== 'completed';
+                  const checklistCount = task.operationalChecklist?.length || 0;
+                  const completedCount = task.operationalChecklist?.filter((i: any) => i.completed).length || 0;
+
                   return (
                     <TableRow key={`${task.contractId}-${task.itemIndex}`} className="hover:bg-slate-50/50 transition-colors group">
                       <TableCell>{getStatusBadge(task.status)}</TableCell>
@@ -361,10 +388,41 @@ export default function OfficeTasksPage() {
                         <div className="flex flex-col">
                           <span className="font-bold text-sm text-slate-700">{task.name}</span>
                           <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-widest mt-0.5">Quantità: {task.qty}</span>
+                          
+                          {/* Operative Checklist Summary */}
+                          {checklistCount > 0 && (
+                            <div className="mt-3 space-y-2">
+                              <p className="text-[9px] font-black uppercase text-primary tracking-widest flex items-center gap-1.5">
+                                <ListTodo className="h-3 w-3" /> Avanzamento Checklist ({completedCount}/{checklistCount})
+                              </p>
+                              <div className="grid grid-cols-1 gap-1.5">
+                                {task.operationalChecklist.map((item: any) => (
+                                  <div key={item.id} className="flex items-center space-x-2 p-1.5 bg-slate-50 rounded border border-slate-100 group/check">
+                                    <Checkbox 
+                                      checked={item.completed} 
+                                      onCheckedChange={() => handleToggleChecklistItem(task.contractId, task.itemIndex, item.id)}
+                                      className="h-3.5 w-3.5"
+                                    />
+                                    <div className="flex flex-col">
+                                      <span className={cn("text-[10px] font-bold leading-tight", item.completed ? "line-through text-muted-foreground" : "text-slate-700")}>
+                                        {item.label}
+                                      </span>
+                                      {item.completed && item.completedAt && (
+                                        <span className="text-[8px] text-green-600 font-medium">
+                                          Fatto da {item.completedBy} il {item.completedAt}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
                           {task.assignmentNotes && (
-                            <div className="flex items-center gap-1.5 mt-1.5 p-1.5 bg-blue-50/50 rounded border border-blue-100/50 max-w-[250px]">
-                              <Info className="h-3 w-3 text-blue-600 shrink-0" />
-                              <span className="text-[9px] text-blue-800 italic leading-tight truncate">{task.assignmentNotes}</span>
+                            <div className="flex items-center gap-1.5 mt-2.5 p-2 bg-blue-50/50 rounded border border-blue-100/50 max-w-[250px]">
+                              <Info className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                              <span className="text-[10px] text-blue-800 italic leading-snug">{task.assignmentNotes}</span>
                             </div>
                           )}
                           {task.status === 'suspended' && task.suspensionInfo && (
@@ -497,7 +555,7 @@ export default function OfficeTasksPage() {
                   <FileText className="h-3 w-3" /> Note di Completamento / Esito
                 </Label>
                 <Textarea 
-                  placeholder="Inserisci qui un riepilogo del lavoro svolto, eventuali osservazioni o istruzioni per il cliente..." 
+                  placeholder="Inserisci qui un riepilogo del lavoro svolto..." 
                   className="min-h-[120px] bg-slate-50 border-none shadow-inner rounded-xl text-sm"
                   value={completionNotes}
                   onChange={(e) => setCompletionNotes(e.target.value)}
@@ -603,7 +661,7 @@ export default function OfficeTasksPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Dettaglio Contratto (Gestione Principale) */}
+        {/* Modal Dettaglio Contratto */}
         <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
           <DialogContent className="sm:max-w-[1000px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-2xl">
             <DialogHeader className="p-6 border-b bg-slate-50/50">

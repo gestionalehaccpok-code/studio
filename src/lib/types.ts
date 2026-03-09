@@ -109,6 +109,14 @@ export interface TraineeInfo {
   phone?: string;
 }
 
+export interface OperationalChecklistItem {
+  id: string;
+  label: string;
+  completed: boolean;
+  completedAt?: string;
+  completedBy?: string;
+}
+
 export interface ContractLineItem {
   serviceId: string;
   name: string;
@@ -124,6 +132,7 @@ export interface ContractLineItem {
   completionAttachments?: Array<{ name: string, size: string, url?: string }>; // Documenti prodotti
   plannedDeadline?: string; // Data di scadenza pianificata per la lavorazione
   assignmentNotes?: string; // Note/Istruzioni per l'incaricato
+  operationalChecklist?: OperationalChecklistItem[]; // Checklist di lavorazione
 }
 
 export interface Contract {
@@ -198,31 +207,6 @@ export interface InspectionReport {
       timestamp: string;
     };
   };
-}
-
-export type ServiceType = 'visita ispettiva' | 'formazione' | 'servizio standard';
-
-export interface Service {
-  id: string;
-  name: string;
-  description?: string;
-  price: number;
-  taxRate: number; // IVA
-  duration: string;
-  type: ServiceType;
-  category?: string;
-  subcategory?: string;
-}
-
-export interface PredefinedAnalysis {
-  id: string;
-  name: string;
-}
-
-export interface InspectionSettings {
-  tamponi: PredefinedAnalysis[];
-  acqua: PredefinedAnalysis[];
-  alimenti: PredefinedAnalysis[];
 }
 
 export type AnalysisType = 'tampone' | 'acqua' | 'alimento';
