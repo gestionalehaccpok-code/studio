@@ -454,12 +454,21 @@ export default function ContrattiPage() {
 
   const handleToggleAssignItem = (itemIdx: number, userId: string) => {
     if (!viewingContract || !isSuperAdmin) return;
-    const items = Array.from(viewingContract.items || []);
-    const current = Array.from(items[itemIdx].assignedToIds || []);
-    const next = current.includes(userId) ? current.filter(id => id !== userId) : [...current, userId];
-    items[itemIdx] = { ...items[itemIdx], assignedToIds: next };
-    updateJob(viewingContract.id, { items });
-    setViewingContract({ ...viewingContract, items });
+    
+    // Proper immutable state update for nested arrays
+    const newItems = [...(viewingContract.items || [])];
+    const itemToUpdate = { ...newItems[itemIdx] };
+    const currentAssignments = [...(itemToUpdate.assignedToIds || [])];
+    
+    const nextAssignments = currentAssignments.includes(userId) 
+      ? currentAssignments.filter(id => id !== userId) 
+      : [...currentAssignments, userId];
+    
+    itemToUpdate.assignedToIds = nextAssignments;
+    newItems[itemIdx] = itemToUpdate;
+    
+    updateJob(viewingContract.id, { items: newItems });
+    setViewingContract({ ...viewingContract, items: newItems });
   };
 
   const handleUpdateItemStatus = (itemIdx: number, status: string) => {
@@ -1435,13 +1444,10 @@ export default function ContrattiPage() {
                                               {officeAndAdminUsers.map(user => {
                                                 const isAssigned = (item.assignedToIds || []).includes(user.id);
                                                 return (
-                                                  <div 
+                                                  <button 
                                                     key={user.id} 
-                                                    className="flex items-center space-x-3 p-3 rounded-xl hover:bg-slate-100 cursor-pointer transition-all active:scale-95"
-                                                    onClick={(e) => {
-                                                      e.preventDefault();
-                                                      handleToggleAssignItem(idx, user.id);
-                                                    }}
+                                                    className="w-full flex items-center space-x-3 p-3 rounded-xl hover:bg-slate-100 transition-all active:scale-95 text-left"
+                                                    onClick={() => handleToggleAssignItem(idx, user.id)}
                                                   >
                                                     <div className={cn(
                                                       "h-5 w-5 rounded border-2 flex items-center justify-center transition-colors shrink-0",
@@ -1450,7 +1456,7 @@ export default function ContrattiPage() {
                                                       {isAssigned && <Check className="h-3.5 w-3.5" />}
                                                     </div>
                                                     <span className="flex-1 text-xs font-bold text-slate-700">{user.name}</span>
-                                                  </div>
+                                                  </button>
                                                 );
                                               })}
                                             </div>
