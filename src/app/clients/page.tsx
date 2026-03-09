@@ -878,15 +878,17 @@ export default function ClientsPage() {
                                         </div>
                                         <AlertDialogTitle className="text-2xl font-black tracking-tight">Eliminazione Definitiva</AlertDialogTitle>
                                       </div>
-                                      <AlertDialogDescription className="text-sm font-medium text-slate-600 leading-relaxed">
-                                        Sei assolutamente sicuro di voler eliminare l'anagrafica di <strong className="text-slate-900">{client.name}</strong>?<br /><br />
-                                        Questa azione rimuoverà <strong className="text-red-600">PERMANENTEMENTE</strong>:
-                                        <ul className="list-disc list-inside mt-2 space-y-1">
-                                          <li>Tutti i contratti e protocolli associati</li>
-                                          <li>Tutti i verbali di ispezione e campionamenti</li>
-                                          <li>Tutta la documentazione allegata</li>
-                                        </ul>
-                                        <span className="block mt-4 font-bold text-slate-800">L'azione è irreversibile e i dati non potranno essere recuperati.</span>
+                                      <AlertDialogDescription asChild>
+                                        <div className="text-sm font-medium text-slate-600 leading-relaxed">
+                                          Sei assolutamente sicuro di voler eliminare l'anagrafica di <strong className="text-slate-900">{client.name}</strong>?<br /><br />
+                                          Questa azione rimuoverà <strong className="text-red-600">PERMANENTEMENTE</strong>:
+                                          <ul className="list-disc list-inside mt-2 space-y-1">
+                                            <li>Tutti i contratti e protocolli associati</li>
+                                            <li>Tutti i verbali di ispezione e campionamenti</li>
+                                            <li>Tutta la documentazione allegata</li>
+                                          </ul>
+                                          <span className="block mt-4 font-bold text-slate-800">L'azione è irreversibile e i dati non potranno essere recuperati.</span>
+                                        </div>
                                       </AlertDialogDescription>
                                     </AlertDialogHeader>
                                     <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-2xl border-t flex gap-2">
