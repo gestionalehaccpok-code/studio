@@ -687,23 +687,18 @@ export default function ScadenzarioPage() {
                       <Label className={cn("text-[10px] uppercase font-black flex items-center gap-2", isIntervalSynced ? "text-primary" : "text-muted-foreground")}>
                         <History className="h-3 w-3" /> Intervallo (Mesi) {isIntervalSynced && <Badge className="h-3.5 px-1.5 bg-primary/10 text-primary border-none text-[8px]">CATALOGO</Badge>}
                       </Label>
-                      <Select value={repeatInterval.toString()} onValueChange={v => {
-                        setRepeatInterval(parseInt(v));
-                        setIsIntervalSynced(false); // Manually overridden
-                      }}>
-                        <SelectTrigger className="h-11 rounded-xl font-bold">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="1">Ogni mese</SelectItem>
-                          <SelectItem value="3">Ogni 3 mesi (Trim.)</SelectItem>
-                          <SelectItem value="6">Ogni 6 mesi (Semestr.)</SelectItem>
-                          <SelectItem value="12">Ogni 12 mesi (Annuale)</SelectItem>
-                          <SelectItem value="24">Ogni 24 mesi (Biennale)</SelectItem>
-                          <SelectItem value="36">Ogni 36 mesi (Triennale)</SelectItem>
-                          <SelectItem value="60">Ogni 60 mesi (Quinquenn.)</SelectItem>
-                        </SelectContent>
-                      </Select>
+                      <Input 
+                        type="number" 
+                        min={1}
+                        max={60}
+                        value={repeatInterval ?? 12}
+                        onChange={e => {
+                          const val = parseInt(e.target.value);
+                          setRepeatInterval(isNaN(val) ? 1 : Math.min(60, Math.max(1, val)));
+                          setIsIntervalSynced(false); 
+                        }}
+                        className="h-11 rounded-xl font-bold"
+                      />
                     </div>
                   </div>
 
