@@ -302,8 +302,11 @@ export default function ClientsPage() {
         let count = 0;
         for (let i = 0; i < rows.length; i++) {
           try {
+            // Sanitizza l'oggetto della riga per rimuovere prototipi o metodi non serializzabili
+            const sanitizedRow = JSON.parse(JSON.stringify(rows[i]));
+            
             // Usa l'AI per mappare la riga
-            const result = await processExcelRow({ rawData: rows[i] });
+            const result = await processExcelRow({ rawData: sanitizedRow });
             
             if (result.name && result.email) {
               const newClientObj: Client = {
