@@ -276,6 +276,8 @@ export default function ClientsPage() {
     });
   };
 
+  const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
   const handleImportExcelAI = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -302,8 +304,11 @@ export default function ClientsPage() {
         let count = 0;
         for (let i = 0; i < rows.length; i++) {
           try {
-            // Sanitizza l'oggetto della riga per rimuovere prototipi o metodi non serializzabili
+            // Sanitizzazione profonda per evitare errori di fetch/serializzazione
             const sanitizedRow = JSON.parse(JSON.stringify(rows[i]));
+            
+            // Ritardo per stabilizzare le chiamate Server Action consecutive
+            await sleep(350);
             
             // Usa l'AI per mappare la riga
             const result = await processExcelRow({ rawData: sanitizedRow });

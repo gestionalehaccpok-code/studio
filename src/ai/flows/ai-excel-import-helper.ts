@@ -62,8 +62,10 @@ const processExcelRowFlow = ai.defineFlow(
     outputSchema: ProcessedClientOutputSchema,
   },
   async input => {
-    // Stringify the data here in the logic, not in the template
-    const rowJson = JSON.stringify(input.rawData);
+    // Stringify the data here in the logic to ensure a plain string is sent to the prompt
+    // We sanitize again just to be safe
+    const sanitizedData = JSON.parse(JSON.stringify(input.rawData));
+    const rowJson = JSON.stringify(sanitizedData);
     const {output} = await prompt({ rowJson });
     return output!;
   }
