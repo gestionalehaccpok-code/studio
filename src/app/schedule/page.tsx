@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -73,21 +74,33 @@ export default function ScadenzarioPage() {
   const [repeatInterval, setRepeatInterval] = useState(12);
   const [clientSearch, setClientSearch] = useState("");
   const [selectedWorkId, setSelectedWorkId] = useState<string>("");
+  const [isIntervalSynced, setIsIntervalSynced] = useState(false);
 
   useEffect(() => {
     setIsMounted(true);
   }, []);
 
-  // Auto-update interval based on selected service duration
+  // Auto-update interval based on selected service duration from catalog
   useEffect(() => {
     if (deadlineSubjectId && deadlineType === 'servizio') {
       const service = catalogServices.find(s => s.id === deadlineSubjectId);
-      if (service && service.duration && service.duration !== 'none') {
-        const durationNum = parseInt(service.duration);
-        if (!isNaN(durationNum)) {
-          setRepeatInterval(durationNum);
+      if (service) {
+        if (service.duration && service.duration !== 'none') {
+          const durationNum = parseInt(service.duration);
+          if (!isNaN(durationNum)) {
+            setRepeatInterval(durationNum);
+            setIsIntervalSynced(true);
+          }
+        } else if (service.duration === 'none') {
+          setRepetitions(1);
+          setRepeatInterval(12);
+          setIsIntervalSynced(true);
         }
+      } else {
+        setIsIntervalSynced(false);
       }
+    } else {
+      setIsIntervalSynced(false);
     }
   }, [deadlineSubjectId, deadlineType, catalogServices]);
 
@@ -242,6 +255,7 @@ export default function ScadenzarioPage() {
     setRepeatInterval(12);
     setClientSearch("");
     setSelectedWorkId("");
+    setIsIntervalSynced(false);
   };
 
   const availableSubjectOptions = useMemo(() => {
@@ -670,10 +684,13 @@ export default function ScadenzarioPage() {
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-2">
-                        <History className="h-3 w-3" /> Intervallo (Mesi)
+                      <Label className={cn("text-[10px] uppercase font-black flex items-center gap-2", isIntervalSynced ? "text-primary" : "text-muted-foreground")}>
+                        <History className="h-3 w-3" /> Intervallo (Mesi) {isIntervalSynced && <Badge className="h-3.5 px-1.5 bg-primary/10 text-primary border-none text-[8px]">CATALOGO</Badge>}
                       </Label>
-                      <Select value={repeatInterval.toString()} onValueChange={v => setRepeatInterval(parseInt(v))}>
+                      <Select value={repeatInterval.toString()} onValueChange={v => {
+                        setRepeatInterval(parseInt(v));
+                        setIsIntervalSynced(false); // Manually overridden
+                      }}>
                         <SelectTrigger className="h-11 rounded-xl font-bold">
                           <SelectValue />
                         </SelectTrigger>
@@ -701,9 +718,11 @@ export default function ScadenzarioPage() {
                           ? `Verranno generate ${repetitions} scadenze ricorrenti ogni ${repeatInterval} mesi, partendo dal ${format(parseISO(deadlineDate), 'dd/MM/yyyy')}.` 
                           : `L'attività verrà pianificata come singola scadenza il ${format(parseISO(deadlineDate), 'dd/MM/yyyy')}.`}
                       </p>
-                      <p className="text-[10px] text-muted-foreground font-bold italic">
-                        La durata del servizio è stata recuperata dal catalogo ufficiale Chemichal.
-                      </p>
+                      {isIntervalSynced && (
+                        <p className="text-[10px] text-muted-foreground font-bold italic">
+                          La durata del servizio è stata sincronizzata automaticamente con il catalogo ufficiale Chemichal.
+                        </p>
+                      )}
                     </div>
                   </div>
                 </div>
