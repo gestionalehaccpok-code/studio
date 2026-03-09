@@ -25,19 +25,24 @@ const ProcessedClientOutputSchema = z.object({
 });
 export type ProcessedClientOutput = z.infer<typeof ProcessedClientOutputSchema>;
 
+// Internal schema for prompt input
+const PromptInputSchema = z.object({
+  rowJson: z.string().describe('JSON string of the row data'),
+});
+
 export async function processExcelRow(input: ExcelRowInput): Promise<ProcessedClientOutput> {
   return processExcelRowFlow(input);
 }
 
 const prompt = ai.definePrompt({
   name: 'processExcelRowPrompt',
-  input: {schema: ExcelRowInputSchema},
+  input: {schema: PromptInputSchema},
   output: {schema: ProcessedClientOutputSchema},
   prompt: `You are an expert data migration specialist. 
 Your task is to analyze a raw row of data from an Excel export and extract structured company information.
 
 The input is a JSON object representing one row:
-{{{JSON.stringify rawData}}}
+{{{rowJson}}}
 
 Please map the fields correctly:
 - "name" should be the Company Name (Ragione Sociale).
@@ -57,7 +62,9 @@ const processExcelRowFlow = ai.defineFlow(
     outputSchema: ProcessedClientOutputSchema,
   },
   async input => {
-    const {output} = await prompt(input);
+    // Stringify the data here in the logic, not in the template
+    const rowJson = JSON.stringify(input.rawData);
+    const {output} = await prompt({ rowJson });
     return output!;
   }
 );
