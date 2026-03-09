@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -284,7 +283,6 @@ export default function ContrattiPage() {
         : { method: 'otp', otpDetails: { code: randomOtpCode, phone: allClients.find(c => c.id === selectedClientId)?.phone || "", timestamp: otpTimestamp || new Date().toISOString() } }
     };
 
-    allJobs.push(newJob); // Using push for immediate update in this context
     addJob(newJob);
     toast({ title: "Contratto Creato", description: `Protocollo ${newJob.id} attivato con successo.` });
     setIsNewJobOpen(false);
@@ -349,7 +347,7 @@ export default function ContrattiPage() {
       try {
         const { trainees } = await extractTraineeData({ imageDataUri: base64 });
         const currentConfig = serviceConfigs[activeServiceForTrainee];
-        const newTrainees = trainees.map(t => ({ ...t, id: `TRN-AI-${Math.random().toString(36).substr(2, 9)}`, jobRole: "", hireDate: "" }));
+        const newTrainees = trainees.map(t => ({ ...t, id: `TRN-AI-${Math.random().toString(36).substr(2, 9)}`, jobRole: "", hireDate: "", email: "", phone: "" }));
         setServiceConfigs(prev => ({ ...prev, [activeServiceForTrainee]: { ...currentConfig, trainees: [...(currentConfig?.trainees || []), ...newTrainees], qty: (currentConfig?.trainees.length || 0) + newTrainees.length } }));
         toast({ title: "AI: Estrazione Completata", description: `Rilevati ${trainees.length} corsisti.` });
       } catch (err) {
@@ -449,6 +447,15 @@ export default function ContrattiPage() {
     const messages = [...(contract.internalMessages || []), { id: Date.now().toString(), text: chatMessage, date: format(new Date(), 'dd/MM HH:mm'), authorId: currentUserProfile.id }];
     updateJob(viewingContractId, { internalMessages: messages });
     setChatMessage("");
+  };
+
+  const formatDateSafe = (dateStr?: string) => {
+    if (!dateStr || dateStr.trim() === '') return '—';
+    try {
+      return format(parseISO(dateStr), 'dd/MM/yyyy');
+    } catch (e) {
+      return '—';
+    }
   };
 
   const contractFinancials = useMemo(() => {
@@ -1199,8 +1206,8 @@ export default function ContrattiPage() {
                                   <TableRow key={tIdx}>
                                     <TableCell className="text-xs font-bold py-3">{t.name}</TableCell>
                                     <TableCell className="text-xs text-center text-slate-600">{t.birthPlace || '—'}</TableCell>
-                                    <TableCell className="text-xs text-center text-slate-600">{t.birthDate ? format(parseISO(t.birthDate), 'dd/MM/yyyy') : '—'}</TableCell>
-                                    <TableCell className="text-xs text-center text-slate-600">{t.hireDate ? format(parseISO(t.hireDate), 'dd/MM/yyyy') : '—'}</TableCell>
+                                    <TableCell className="text-xs text-center text-slate-600">{formatDateSafe(t.birthDate)}</TableCell>
+                                    <TableCell className="text-xs text-center text-slate-600">{formatDateSafe(t.hireDate)}</TableCell>
                                     <TableCell className="text-[10px] text-center text-slate-500">
                                       <div className="flex flex-col">
                                         <span>{t.email || '—'}</span>
@@ -1522,7 +1529,7 @@ export default function ContrattiPage() {
                 <div className="mt-auto pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-300">
                   <div>
                     <p className="text-[8px] font-black uppercase text-muted-foreground mb-10">Il Committente (Timbro e Firma)</p>
-                    {viewingContract.signature?.data && <img src={viewingContract.signature.data} className="h-12" />}
+                    {viewingContract.signature?.data && <img src={viewingContract.signature.data} className="h-12" alt="Firma" />}
                   </div>
                   <div className="text-right">
                     <p className="text-[8px] font-black uppercase text-muted-foreground mb-10">Firma Chemichal S.p.A.</p>
