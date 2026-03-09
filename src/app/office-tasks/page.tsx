@@ -31,7 +31,8 @@ import {
   Loader2,
   MessageSquare,
   ExternalLink,
-  Smartphone
+  Smartphone,
+  Send
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
