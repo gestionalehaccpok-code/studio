@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -5,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Settings2, BookOpen, Trash2, Edit2, Tag, FolderPlus, X, ChevronRight, ClipboardCheck, FlaskConical, Droplets, Pizza, Users, ShieldCheck, Mail, UserPlus, User as UserIcon, Check, Info, MoreVertical, Layers } from "lucide-react";
+import { Plus, Settings2, BookOpen, Trash2, Edit2, Tag, FolderPlus, X, ChevronRight, ClipboardCheck, FlaskConical, Droplets, Pizza, Users, ShieldCheck, Mail, UserPlus, User as UserIcon, Check, Info, MoreVertical, Layers, Clock } from "lucide-react";
 import { useState, useEffect, useMemo } from "react";
 import { Service, ServiceType, PredefinedAnalysis, InspectionSettings, User, UserRole, Category } from "@/lib/types";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -59,7 +60,7 @@ export default function SettingsPage() {
     price: 0,
     taxRate: 22,
     type: 'servizio standard',
-    duration: "12 mesi",
+    duration: "12",
     category: "",
     subcategory: "",
     description: ""
@@ -92,7 +93,7 @@ export default function SettingsPage() {
     }
     setIsServiceModalOpen(false);
     setEditingService(null);
-    setServiceForm({ name: "", price: 0, taxRate: 22, type: 'servizio standard', duration: "12 mesi", category: "", subcategory: "", description: "" });
+    setServiceForm({ name: "", price: 0, taxRate: 22, type: 'servizio standard', duration: "12", category: "", subcategory: "", description: "" });
   };
 
   const handleSaveUser = () => {
@@ -296,6 +297,7 @@ export default function SettingsPage() {
                       <TableHead className="font-bold uppercase text-[10px]">Servizio</TableHead>
                       <TableHead className="font-bold uppercase text-[10px]">Gerarchia Categoria</TableHead>
                       <TableHead className="font-bold uppercase text-[10px]">Tipo</TableHead>
+                      <TableHead className="font-bold uppercase text-[10px]">Durata</TableHead>
                       <TableHead className="font-bold uppercase text-[10px] text-right">Prezzo Base</TableHead>
                       <TableHead className="font-bold uppercase text-[10px] text-right">Azioni</TableHead>
                     </TableRow>
@@ -320,6 +322,12 @@ export default function SettingsPage() {
                           </div>
                         </TableCell>
                         <TableCell className="text-xs capitalize text-muted-foreground">{s.type}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
+                            <Clock className="h-3 w-3 text-muted-foreground" />
+                            {s.duration || "12"} mesi
+                          </div>
+                        </TableCell>
                         <TableCell className="text-right font-black text-primary">€{s.price.toLocaleString('it-IT')}</TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-1">
@@ -488,6 +496,22 @@ export default function SettingsPage() {
                       <SelectItem value="servizio standard">Servizio Standard</SelectItem>
                     </SelectContent>
                   </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Durata Prestazione (Mesi)</Label>
+                  <Input 
+                    type="number" 
+                    min={1}
+                    max={60}
+                    placeholder="es. 12"
+                    value={serviceForm.duration || "12"} 
+                    onChange={(e) => {
+                      const val = parseInt(e.target.value);
+                      const safeVal = isNaN(val) ? "1" : Math.min(60, Math.max(1, val)).toString();
+                      setServiceForm({...serviceForm, duration: safeVal});
+                    }} 
+                  />
+                  <p className="text-[10px] text-muted-foreground italic">Range consentito: 1 - 60 mesi.</p>
                 </div>
                 <div className="space-y-2">
                   <Label>Categoria Principale</Label>
