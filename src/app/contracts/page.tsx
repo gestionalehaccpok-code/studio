@@ -31,6 +31,7 @@ import { useNotifications } from "@/lib/contexts/NotificationsContext";
 import ClientForm from "@/components/clients/ClientForm";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { extractTraineeData } from "@/ai/flows/ai-trainee-data-extractor";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import Image from "next/image";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { downloadPdf } from "@/lib/pdf-export";
@@ -70,7 +71,6 @@ export default function ContrattiPage() {
   const [attachments, setAttachments] = useState<Array<{ name: string, size: string, url?: string }>>([]);
   
   // Proposed services
-  const [proposedDeadlines, setProposedDeadlines] = useState<any[]>([]);
   const [activeCategory, setActiveCategory] = useState<string>("all");
 
   // Trainee Management States
@@ -400,10 +400,10 @@ export default function ContrattiPage() {
   };
 
   const openAssignmentModal = (idx: number) => {
-    if (!viewingContract || !viewingContract.items) return;
-    const item = viewingContract.items[idx];
+    const item = viewingContract?.items?.[idx];
+    if (!item) return;
     setAssignmentTargetIdx(idx);
-    setAssignDeadline(item.plannedDeadline || viewingContract.endDate);
+    setAssignDeadline(item.plannedDeadline || viewingContract?.endDate || "");
     setAssignNotes(item.assignmentNotes || "");
     setAssignUsers(item.assignedToIds || []);
     setAssignChecklist(item.operationalChecklist || []);
@@ -411,9 +411,11 @@ export default function ContrattiPage() {
   };
 
   const handleSaveAssignment = () => {
-    if (!viewingContract || assignmentTargetIdx === null) return;
+    if (!viewingContractId || assignmentTargetIdx === null) return;
+    const contract = allJobs.find(j => j.id === viewingContractId);
+    if (!contract || !contract.items) return;
     
-    const newItems = [...(viewingContract.items || [])];
+    const newItems = [...contract.items];
     newItems[assignmentTargetIdx] = {
       ...newItems[assignmentTargetIdx],
       assignedToIds: assignUsers,
@@ -422,7 +424,7 @@ export default function ContrattiPage() {
       operationalChecklist: assignChecklist
     };
     
-    updateJob(viewingContract.id, { items: newItems });
+    updateJob(viewingContractId, { items: newItems });
     setIsAssignmentModalOpen(false);
     setAssignmentTargetIdx(null);
     toast({ title: "Pianificazione Salvata", description: "Lavorazione aggiornata correttamente." });
@@ -440,9 +442,11 @@ export default function ContrattiPage() {
   };
 
   const handleSendMessage = () => {
-    if (!viewingContract || !chatMessage.trim() || !currentUserProfile) return;
-    const messages = [...(viewingContract.internalMessages || []), { id: Date.now().toString(), text: chatMessage, date: format(new Date(), 'dd/MM HH:mm'), authorId: currentUserProfile.id }];
-    updateJob(viewingContract.id, { internalMessages: messages });
+    if (!viewingContractId || !chatMessage.trim() || !currentUserProfile) return;
+    const contract = allJobs.find(j => j.id === viewingContractId);
+    if (!contract) return;
+    const messages = [...(contract.internalMessages || []), { id: Date.now().toString(), text: chatMessage, date: format(new Date(), 'dd/MM HH:mm'), authorId: currentUserProfile.id }];
+    updateJob(viewingContractId, { internalMessages: messages });
     setChatMessage("");
   };
 
@@ -911,7 +915,7 @@ export default function ContrattiPage() {
                               <Label className="text-[10px] font-black uppercase text-muted-foreground">Codice Ricevuto dal Cliente</Label>
                               <Input placeholder="123456" className="h-12 text-center text-xl font-black tracking-widest" value={enteredOtpCode} onChange={(e) => setEnteredOtpCode(e.target.value)} maxLength={6} />
                             </div>
-                            {enteredOtpCode === randomOtpCode && <div className="flex items-center justify-center gap-2 text-green-600 font-bold"><CheckCircle2 className="h-5 w-5" /> Codice Validato</div>}
+                            {enteredOtpCode === randomOtpCode && <div className="flex items-center justify-center gap-2 text-green-600 font-bold animate-in fade-in"><CheckCircle2 className="h-5 w-5" /> Codice Validato</div>}
                           </div>
                         )}
                       </div>
@@ -934,36 +938,52 @@ export default function ContrattiPage() {
 
         {/* Modal Aggiungi Corsista */}
         <Dialog open={isAddTraineeOpen} onOpenChange={setIsAddTraineeOpen}>
-          <DialogContent className="sm:max-w-[500px]">
+          <DialogContent className="sm:max-w-[550px] rounded-2xl">
             <DialogHeader>
-              <DialogTitle className="flex items-center gap-2">
-                <UserPlus className="h-5 w-5 text-primary" /> Aggiungi Corsista
+              <DialogTitle className="flex items-center gap-2 text-xl font-black">
+                <UserPlus className="h-5 w-5 text-primary" /> Aggiungi Partecipante Corso
               </DialogTitle>
-              <DialogDescription>Inserisci i dati anagrafici del partecipante al corso.</DialogDescription>
+              <DialogDescription className="text-xs font-medium">Inserisci i dati anagrafici e contrattuali del corsista.</DialogDescription>
             </DialogHeader>
-            <div className="grid gap-4 py-4">
+            <div className="grid gap-6 py-4">
               <div className="space-y-2">
-                <Label>Nome e Cognome</Label>
-                <Input value={newTrainee.name} onChange={e => setNewTrainee({...newTrainee, name: e.target.value})} placeholder="es. Mario Rossi" />
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Nominativo Completo</Label>
+                <Input value={newTrainee.name} onChange={e => setNewTrainee({...newTrainee, name: e.target.value})} placeholder="Nome e Cognome" className="h-10 rounded-xl" />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>Luogo di Nascita</Label>
-                  <Input value={newTrainee.birthPlace} onChange={e => setNewTrainee({...newTrainee, birthPlace: e.target.value})} />
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Luogo di Nascita</Label>
+                  <Input value={newTrainee.birthPlace} onChange={e => setNewTrainee({...newTrainee, birthPlace: e.target.value})} className="h-10 rounded-xl" />
                 </div>
                 <div className="space-y-2">
-                  <Label>Data di Nascita</Label>
-                  <Input type="date" value={newTrainee.birthDate} onChange={e => setNewTrainee({...newTrainee, birthDate: e.target.value})} />
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Data di Nascita</Label>
+                  <Input type="date" value={newTrainee.birthDate} onChange={e => setNewTrainee({...newTrainee, birthDate: e.target.value})} className="h-10 rounded-xl" />
                 </div>
               </div>
-              <div className="space-y-2">
-                <Label>Ruolo Aziendale</Label>
-                <Input value={newTrainee.jobRole} onChange={e => setNewTrainee({...newTrainee, jobRole: e.target.value})} placeholder="es. Operaio, Impiegato..." />
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Ruolo Aziendale</Label>
+                  <Input value={newTrainee.jobRole} onChange={e => setNewTrainee({...newTrainee, jobRole: e.target.value})} placeholder="es. Operaio, Impiegato..." className="h-10 rounded-xl" />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Data Assunzione</Label>
+                  <Input type="date" value={newTrainee.hireDate} onChange={e => setNewTrainee({...newTrainee, hireDate: e.target.value})} className="h-10 rounded-xl" />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4 border-t pt-4">
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Email</Label>
+                  <Input type="email" value={newTrainee.email} onChange={e => setNewTrainee({...newTrainee, email: e.target.value})} placeholder="email@esempio.it" className="h-10 rounded-xl" />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Telefono</Label>
+                  <Input type="tel" value={newTrainee.phone} onChange={e => setNewTrainee({...newTrainee, phone: e.target.value})} placeholder="+39 ..." className="h-10 rounded-xl" />
+                </div>
               </div>
             </div>
-            <DialogFooter>
-              <Button variant="ghost" onClick={() => setIsAddTraineeOpen(false)}>Annulla</Button>
-              <Button onClick={handleAddTrainee} className="font-bold">Aggiungi</Button>
+            <DialogFooter className="bg-slate-50 p-4 -m-6 mt-2 rounded-b-2xl border-t">
+              <Button variant="ghost" onClick={() => setIsAddTraineeOpen(false)} className="font-bold">Annulla</Button>
+              <Button onClick={handleAddTrainee} className="font-black px-8 rounded-xl shadow-lg shadow-primary/20">Registra Corsista</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -1343,6 +1363,84 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
+        {/* Modal Pianificazione Servizio (Assegnazione Checklist e Scadenza) */}
+        <Dialog open={isAssignmentModalOpen} onOpenChange={setIsAssignmentModalOpen}>
+          <DialogContent className="sm:max-w-[650px] rounded-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-6 border-b bg-slate-50/50">
+              <DialogTitle className="flex items-center gap-2 text-xl font-black">
+                <ListTodo className="h-6 w-6 text-primary" /> Pianificazione Operativa Servizio
+              </DialogTitle>
+              <DialogDescription className="font-medium text-xs">Assegna collaboratori e definisci i passi della checklist.</DialogDescription>
+            </DialogHeader>
+            <div className="p-6 space-y-6">
+              <div className="grid grid-cols-2 gap-6">
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Scadenza Lavorazione</Label>
+                  <Input type="date" value={assignDeadline} onChange={e => setAssignDeadline(e.target.value)} className="h-10 rounded-xl" />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Incaricati (Multipli)</Label>
+                  <ScrollArea className="h-[100px] border rounded-xl p-2 bg-white">
+                    {officeAndAdminUsers.map(u => (
+                      <div key={u.id} className="flex items-center space-x-2 p-1 hover:bg-slate-50 rounded transition-colors">
+                        <Checkbox 
+                          id={`assign-${u.id}`} 
+                          checked={assignUsers.includes(u.id)}
+                          onCheckedChange={(checked) => {
+                            setAssignUsers(prev => checked ? [...prev, u.id] : prev.filter(id => id !== u.id));
+                          }}
+                        />
+                        <Label htmlFor={`assign-${u.id}`} className="flex-1 cursor-pointer text-xs font-bold">{u.name}</Label>
+                      </div>
+                    ))}
+                  </ScrollArea>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Note ed Istruzioni Operative</Label>
+                <Textarea 
+                  placeholder="Inserisci note per l'incaricato..." 
+                  value={assignNotes} 
+                  onChange={e => setAssignNotes(e.target.value)}
+                  className="min-h-[80px] rounded-xl bg-slate-50 border-none shadow-inner"
+                />
+              </div>
+
+              <div className="space-y-4 pt-4 border-t">
+                <Label className="text-[10px] uppercase font-black text-primary tracking-widest flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4" /> Checklist di Lavorazione
+                </Label>
+                <div className="flex gap-2">
+                  <Input 
+                    placeholder="Aggiungi passo operativo (es. Inviata bozza...)" 
+                    value={newChecklistItem}
+                    onChange={e => setNewChecklistItem(e.target.value)}
+                    onKeyDown={e => e.key === 'Enter' && handleAddChecklistItem()}
+                    className="h-10 rounded-xl"
+                  />
+                  <Button size="icon" onClick={handleAddChecklistItem} className="rounded-xl shrink-0"><Plus className="h-4 w-4" /></Button>
+                </div>
+                <ScrollArea className="h-[150px] border rounded-xl p-2 bg-slate-50/30">
+                  {assignChecklist.map((item, i) => (
+                    <div key={item.id} className="flex items-center justify-between p-2 mb-1 bg-white rounded-lg border group animate-in slide-in-from-left-1">
+                      <span className="text-xs font-bold text-slate-700">{item.label}</span>
+                      <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive opacity-0 group-hover:opacity-100" onClick={() => setAssignChecklist(assignChecklist.filter((_, idx) => idx !== i))}>
+                        <X className="h-3 w-3" />
+                      </Button>
+                    </div>
+                  ))}
+                  {assignChecklist.length === 0 && <p className="text-[10px] italic text-muted-foreground text-center py-8">Nessun punto di controllo definito.</p>}
+                </ScrollArea>
+              </div>
+            </div>
+            <DialogFooter className="p-6 border-t bg-slate-50/50">
+              <Button variant="ghost" onClick={() => setIsAssignmentModalOpen(false)}>Annulla</Button>
+              <Button onClick={handleSaveAssignment} className="font-black px-10 rounded-xl shadow-lg shadow-primary/20">Salva Pianificazione</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
         {/* Hidden Container per Anteprima PDF (Contratto Standard) */}
         <div className="fixed -left-[2000px] top-0 pointer-events-none">
           <div id="export-contract-container" className="bg-white p-12 w-[800px] text-slate-800 flex flex-col min-h-[1100px]">
@@ -1361,7 +1459,7 @@ export default function ContrattiPage() {
                   </div>
                 </div>
                 <Table>
-                  <TableHeader className="bg-slate-50"><TableRow><TableHead className="text-[10px] font-black uppercase">Descrizione</TableHead><TableHead className="text-[10px] font-black uppercase text-center">Qtà</TableHead><TableHead className="text-[10px) font-black uppercase text-right">Totale</TableHead></TableRow></TableHeader>
+                  <TableHeader className="bg-slate-50"><TableRow><TableHead className="text-[10px] font-black uppercase">Descrizione</TableHead><TableHead className="text-[10px] font-black uppercase text-center">Qtà</TableHead><TableHead className="text-[10px] font-black uppercase text-right">Totale</TableHead></TableRow></TableHeader>
                   <TableBody>
                     {viewingContract.items?.map((item, i) => (
                       <TableRow key={i}>
