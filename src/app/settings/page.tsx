@@ -21,7 +21,6 @@ import { useServices } from "@/lib/contexts/ServicesContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useUser } from "@/firebase";
 import { useRouter } from "next/navigation";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
@@ -224,10 +223,9 @@ export default function SettingsPage() {
                       <TableRow key={u.id} className="hover:bg-slate-50/50 transition-colors">
                         <TableCell>
                           <div className="flex items-center gap-3">
-                            <Avatar className="h-9 w-9 border-2 border-primary/10">
-                              <AvatarImage src={`https://picsum.photos/seed/${u.name}/100/100`} />
-                              <AvatarFallback className="font-bold">{u.name[0]}</AvatarFallback>
-                            </Avatar>
+                            <div className="p-2 bg-slate-100 rounded-lg text-slate-400">
+                              <UserIcon className="h-4 w-4" />
+                            </div>
                             <span className="font-bold text-sm text-slate-700">{u.name}</span>
                           </div>
                         </TableCell>
