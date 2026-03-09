@@ -42,7 +42,7 @@ export default function SettingsPage() {
 
   useEffect(() => {
     setIsMounted(true);
-    if (isMounted && currentUserProfile && !['superadmin', 'ufficio'].includes(currentUserProfile.role)) {
+    if (isMounted && currentUserProfile && !['superadmin'].includes(currentUserProfile.role)) {
       router.push('/dashboard');
     }
   }, [isMounted, currentUserProfile, router]);
@@ -171,7 +171,7 @@ export default function SettingsPage() {
     toast({ title: "Sottocategoria Rimossa" });
   };
 
-  if (!isMounted || (currentUserProfile && !['superadmin', 'ufficio'].includes(currentUserProfile.role))) return null;
+  if (!isMounted || (currentUserProfile && !['superadmin'].includes(currentUserProfile.role))) return null;
 
   return (
     <DashboardLayout>

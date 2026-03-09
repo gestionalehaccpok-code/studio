@@ -18,7 +18,6 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
-  SidebarGroupContent,
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
@@ -57,7 +56,7 @@ export function AppSidebar() {
       { name: "Verbali Ispezione", href: "/inspections", icon: ClipboardCheck, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
       { name: "Scadenzario", href: "/schedule", icon: CalendarDays, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
       { name: "Laboratorio", href: "/laboratory", icon: Beaker, roles: ['superadmin', 'ufficio'] },
-      { name: "Impostazioni", href: "/settings", icon: Settings, roles: ['superadmin', 'ufficio'] },
+      { name: "Impostazioni", href: "/settings", icon: Settings, roles: ['superadmin'] },
     ];
     return items.filter(item => item.roles.includes(role));
   }, [role]);
