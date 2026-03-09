@@ -56,7 +56,7 @@ import { Separator } from "@/components/ui/separator";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { downloadPdf } from "@/lib/pdf-export";
 import Image from "next/image";
-import { PlaceHolderImages } from "@/placeholder-images";
+import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { Checkbox } from "@/components/ui/checkbox";
 
 export default function OfficeTasksPage() {
@@ -426,7 +426,7 @@ export default function OfficeTasksPage() {
                           )}
                           {task.status === 'suspended' && task.suspensionInfo && (
                             <div className="flex items-center gap-1.5 mt-1.5 p-1.5 bg-red-50/50 rounded border border-red-100/50 max-w-[250px]">
-                              <AlertCircle className="h-3 w-3 text-red-600 shrink-0" />
+                              <AlertCircle className="h-3.5 w-3.5 text-red-600 shrink-0" />
                               <span className="text-[9px] text-red-800 italic leading-tight truncate">Sospeso: {task.suspensionInfo.reason}</span>
                             </div>
                           )}
