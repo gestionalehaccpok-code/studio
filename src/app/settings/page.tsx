@@ -61,6 +61,7 @@ export default function SettingsPage() {
     type: 'servizio standard',
     duration: "12 mesi",
     category: "",
+    subcategory: "",
     description: ""
   });
 
@@ -91,7 +92,7 @@ export default function SettingsPage() {
     }
     setIsServiceModalOpen(false);
     setEditingService(null);
-    setServiceForm({ name: "", price: 0, taxRate: 22, type: 'servizio standard', duration: "12 mesi", category: "", description: "" });
+    setServiceForm({ name: "", price: 0, taxRate: 22, type: 'servizio standard', duration: "12 mesi", category: "", subcategory: "", description: "" });
   };
 
   const handleSaveUser = () => {
@@ -170,6 +171,9 @@ export default function SettingsPage() {
     toast({ title: "Sottocategoria Rimossa" });
   };
 
+  const currentCategoryObj = categories.find(c => c.name === serviceForm.category);
+  const availableSubcategories = currentCategoryObj?.subcategories || [];
+
   if (!isMounted || (currentUserProfile && !['superadmin'].includes(currentUserProfile.role))) return null;
 
   return (
@@ -209,7 +213,7 @@ export default function SettingsPage() {
               </CardHeader>
               <CardContent className="p-0">
                 <Table>
-                  <TableHeader className="bg-slate-50/50">
+                  <TableHeader>
                     <TableRow>
                       <TableHead className="font-bold uppercase text-[10px]">Utente</TableHead>
                       <TableHead className="font-bold uppercase text-[10px]">Email</TableHead>
@@ -287,10 +291,10 @@ export default function SettingsPage() {
               </CardHeader>
               <CardContent className="p-0">
                 <Table>
-                  <TableHeader className="bg-slate-50/50">
-                    <TableRow>
+                  <TableHeader>
+                    <TableRow className="bg-slate-50/50">
                       <TableHead className="font-bold uppercase text-[10px]">Servizio</TableHead>
-                      <TableHead className="font-bold uppercase text-[10px]">Categoria</TableHead>
+                      <TableHead className="font-bold uppercase text-[10px]">Gerarchia Categoria</TableHead>
                       <TableHead className="font-bold uppercase text-[10px]">Tipo</TableHead>
                       <TableHead className="font-bold uppercase text-[10px] text-right">Prezzo Base</TableHead>
                       <TableHead className="font-bold uppercase text-[10px] text-right">Azioni</TableHead>
@@ -301,9 +305,19 @@ export default function SettingsPage() {
                       <TableRow key={s.id} className="hover:bg-slate-50/50 transition-colors">
                         <TableCell className="font-bold text-sm text-slate-700">{s.name}</TableCell>
                         <TableCell>
-                          <Badge variant="secondary" className="text-[10px] uppercase font-bold bg-slate-100 text-slate-600 border-none">
-                            {s.category || 'Generale'}
-                          </Badge>
+                          <div className="flex items-center gap-1.5">
+                            <Badge variant="secondary" className="text-[9px] uppercase font-bold bg-slate-100 text-slate-600 border-none">
+                              {s.category || 'Generale'}
+                            </Badge>
+                            {s.subcategory && (
+                              <>
+                                <ChevronRight className="h-3 w-3 text-muted-foreground" />
+                                <Badge variant="outline" className="text-[9px] uppercase font-black border-primary/20 text-primary bg-primary/5">
+                                  {s.subcategory}
+                                </Badge>
+                              </>
+                            )}
+                          </div>
                         </TableCell>
                         <TableCell className="text-xs capitalize text-muted-foreground">{s.type}</TableCell>
                         <TableCell className="text-right font-black text-primary">€{s.price.toLocaleString('it-IT')}</TableCell>
@@ -476,13 +490,30 @@ export default function SettingsPage() {
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label>Categoria</Label>
-                  <Select value={serviceForm.category} onValueChange={(v) => setServiceForm({...serviceForm, category: v})}>
+                  <Label>Categoria Principale</Label>
+                  <Select value={serviceForm.category} onValueChange={(v) => setServiceForm({...serviceForm, category: v, subcategory: ""})}>
                     <SelectTrigger>
                       <SelectValue placeholder="Scegli categoria" />
                     </SelectTrigger>
                     <SelectContent>
                       {categories.map(c => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Sottocategoria</Label>
+                  <Select 
+                    value={serviceForm.subcategory} 
+                    onValueChange={(v) => setServiceForm({...serviceForm, subcategory: v})}
+                    disabled={!serviceForm.category}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder={serviceForm.category ? "Scegli sottocategoria" : "Seleziona prima una categoria"} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {availableSubcategories.map((sub, idx) => (
+                        <SelectItem key={idx} value={sub}>{sub}</SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>

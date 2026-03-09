@@ -233,3 +233,34 @@ export interface ShipmentList {
   samples: LabSample[];
   status: ListStatus;
 }
+
+export type ServiceType = 'visita ispettiva' | 'formazione' | 'servizio standard';
+
+export interface Service {
+  id: string;
+  name: string;
+  price: number;
+  taxRate: number;
+  type: ServiceType;
+  duration?: string;
+  category?: string;
+  subcategory?: string;
+  description?: string;
+}
+
+export interface PredefinedAnalysis {
+  id: string;
+  name: string;
+}
+
+export interface InspectionSettings {
+  tamponi: PredefinedAnalysis[];
+  acqua: PredefinedAnalysis[];
+  alimenti: PredefinedAnalysis[];
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  subcategories: string[];
+}
