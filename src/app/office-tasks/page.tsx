@@ -34,7 +34,8 @@ import {
   Smartphone,
   Send,
   AlertTriangle,
-  ListTodo
+  ListTodo,
+  Wallet
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -734,17 +735,63 @@ export default function OfficeTasksPage() {
                             <TableRow key={idx} className="border-b">
                               <TableCell className="text-xs font-bold py-4">{item.name}</TableCell>
                               <TableCell className="text-xs text-center">{item.qty}</TableCell>
-                              <TableCell className="text-xs text-right font-black">€{(item.price * item.qty).toLocaleString('it-IT')}</TableCell>
+                              <TableCell className="text-xs text-right font-black">€{(item.price * item.qty).toLocaleString('it-IT', { minimumFractionDigits: 2 })}</TableCell>
                             </TableRow>
                           ))}
                         </TableBody>
                       </Table>
 
-                      <div className="mt-8 space-y-4 border-t-2 pt-6">
-                        <div className="flex justify-between items-center">
-                          <span className="text-sm font-black uppercase">Totale Contratto</span>
-                          <span className="text-2xl font-black text-primary">€{contractFinancials.total.toLocaleString('it-IT')}</span>
+                      <div className="mt-8 space-y-2 border-t-2 pt-6">
+                        <div className="flex justify-between items-center text-xs font-medium text-slate-600">
+                          <span>Totale Imponibile Servizi</span>
+                          <span>€{contractFinancials.subtotal.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
                         </div>
+                        <div className="flex justify-between items-center text-xs font-medium text-slate-600">
+                          <span>IVA</span>
+                          <span>€{contractFinancials.tax.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                        </div>
+                        {viewingContract && viewingContract.discount > 0 && (
+                          <div className="flex justify-between items-center text-xs font-medium text-red-600">
+                            <span>Sconto Applicato</span>
+                            <span>- €{viewingContract.discount.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                          </div>
+                        )}
+                        <Separator className="my-2" />
+                        <div className="flex justify-between items-center">
+                          <span className="text-sm font-black uppercase">Totale Contratto (IVA incl.)</span>
+                          <span className="text-2xl font-black text-primary">€{contractFinancials.total.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                        </div>
+                      </div>
+
+                      <div className="mt-10 bg-slate-50 p-6 rounded-2xl border space-y-4">
+                        <h4 className="text-[10px] font-black uppercase text-primary tracking-widest flex items-center gap-2">
+                          <Wallet className="h-3 w-3" /> Condizioni di Pagamento
+                        </h4>
+                        <div className="grid grid-cols-2 gap-8">
+                          <div className="space-y-1">
+                            <p className="text-[9px] font-black text-muted-foreground uppercase">Metodica</p>
+                            <p className="text-sm font-bold capitalize text-slate-700">{viewingContract?.paymentMethod?.replace('_', ' ')}</p>
+                          </div>
+                          {viewingContract?.initialPayment > 0 && (
+                            <div className="space-y-1">
+                              <p className="text-[9px] font-black text-muted-foreground uppercase">Acconto alla Firma</p>
+                              <p className="text-sm font-black text-green-600">€{viewingContract.initialPayment.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</p>
+                            </div>
+                          )}
+                        </div>
+                        {viewingContract?.installments && viewingContract.installments.length > 0 && (
+                          <div className="pt-4 border-t border-slate-200">
+                            <p className="text-[9px] font-black text-muted-foreground uppercase mb-3">Piano di Ammortamento / Rateazione</p>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                              {viewingContract.installments.map((inst, i) => (
+                                <div key={i} className="flex justify-between items-center p-2 bg-white rounded-lg border text-[10px]">
+                                  <span className="font-bold text-slate-600">Rata {i+1} ({format(parseISO(inst.date), 'dd/MM/yyyy')})</span>
+                                  <span className="font-black text-slate-800">€{inst.amount.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </div>
 
