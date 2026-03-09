@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Settings2, BookOpen, Trash2, Edit2, Tag, FolderPlus, X, ChevronRight, ClipboardCheck, FlaskConical, Droplets, Pizza, Users, ShieldCheck, Mail, UserPlus, User as UserIcon, Check, Info, MoreVertical, Layers, Clock } from "lucide-react";
+import { Plus, Settings2, BookOpen, Trash2, Edit2, Tag, FolderPlus, X, ChevronRight, ClipboardCheck, FlaskConical, Droplets, Pizza, Users, ShieldCheck, Mail, UserPlus, User as UserIcon, Check, Info, MoreVertical, Layers, Clock, Infinity } from "lucide-react";
 import { useState, useEffect, useMemo } from "react";
 import { Service, ServiceType, PredefinedAnalysis, InspectionSettings, User, UserRole, Category } from "@/lib/types";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -324,8 +324,17 @@ export default function SettingsPage() {
                         <TableCell className="text-xs capitalize text-muted-foreground">{s.type}</TableCell>
                         <TableCell>
                           <div className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
-                            <Clock className="h-3 w-3 text-muted-foreground" />
-                            {s.duration || "12"} mesi
+                            {s.duration === 'none' ? (
+                              <>
+                                <Infinity className="h-3 w-3 text-primary" />
+                                Nessuna Scadenza
+                              </>
+                            ) : (
+                              <>
+                                <Clock className="h-3 w-3 text-muted-foreground" />
+                                {s.duration || "12"} mesi
+                              </>
+                            )}
                           </div>
                         </TableCell>
                         <TableCell className="text-right font-black text-primary">€{s.price.toLocaleString('it-IT')}</TableCell>
@@ -497,21 +506,44 @@ export default function SettingsPage() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-2">
-                  <Label>Durata Prestazione (Mesi)</Label>
-                  <Input 
-                    type="number" 
-                    min={1}
-                    max={60}
-                    placeholder="es. 12"
-                    value={serviceForm.duration || "12"} 
-                    onChange={(e) => {
-                      const val = parseInt(e.target.value);
-                      const safeVal = isNaN(val) ? "1" : Math.min(60, Math.max(1, val)).toString();
-                      setServiceForm({...serviceForm, duration: safeVal});
-                    }} 
-                  />
-                  <p className="text-[10px] text-muted-foreground italic">Range consentito: 1 - 60 mesi.</p>
+                <div className="space-y-3">
+                  <Label>Durata Servizio</Label>
+                  <Select 
+                    value={serviceForm.duration === 'none' ? 'none' : 'months'} 
+                    onValueChange={(v) => {
+                      if (v === 'none') {
+                        setServiceForm({...serviceForm, duration: 'none'});
+                      } else {
+                        setServiceForm({...serviceForm, duration: '12'});
+                      }
+                    }}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="months">Tempo Determinato (Mesi)</SelectItem>
+                      <SelectItem value="none">Nessuna Scadenza</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  
+                  {serviceForm.duration !== 'none' && (
+                    <div className="pt-2 animate-in fade-in slide-in-from-top-1">
+                      <Input 
+                        type="number" 
+                        min={1}
+                        max={60}
+                        placeholder="Mesi..."
+                        value={serviceForm.duration && !isNaN(parseInt(serviceForm.duration)) ? serviceForm.duration : "12"} 
+                        onChange={(e) => {
+                          const val = parseInt(e.target.value);
+                          const safeVal = isNaN(val) ? "1" : Math.min(60, Math.max(1, val)).toString();
+                          setServiceForm({...serviceForm, duration: safeVal});
+                        }} 
+                      />
+                      <p className="text-[10px] text-muted-foreground italic mt-1">Inserisci la durata da 1 a 60 mesi.</p>
+                    </div>
+                  )}
                 </div>
                 <div className="space-y-2">
                   <Label>Categoria Principale</Label>
