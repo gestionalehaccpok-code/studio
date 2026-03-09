@@ -8,6 +8,7 @@ interface ClientsContextType {
   clients: Client[];
   addClient: (client: Client) => void;
   updateClient: (id: string, updates: Partial<Client>) => void;
+  deleteClient: (id: string) => void;
 }
 
 const ClientsContext = createContext<ClientsContextType | undefined>(undefined);
@@ -45,8 +46,12 @@ export function ClientsProvider({ children }: { children: React.ReactNode }) {
     setClients(prev => prev.map(c => c.id === id ? { ...c, ...updates } : c));
   };
 
+  const deleteClient = (id: string) => {
+    setClients(prev => prev.filter(c => c.id !== id));
+  };
+
   return (
-    <ClientsContext.Provider value={{ clients, addClient, updateClient }}>
+    <ClientsContext.Provider value={{ clients, addClient, updateClient, deleteClient }}>
       {children}
     </ClientsContext.Provider>
   );

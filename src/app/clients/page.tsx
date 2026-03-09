@@ -4,12 +4,13 @@ import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, Calendar, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Users as UsersIcon, ShieldCheck, Network, Trash2, UserPlus, FileCheck, GraduationCap, Upload, Edit2, Clock, FileStack, Paperclip, ExternalLink, FlaskConical, Droplets, Pizza, Check, Wallet, TableProperties, Archive, ArchiveRestore } from "lucide-react";
+import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, Calendar, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Users as UsersIcon, ShieldCheck, Network, Trash2, UserPlus, FileCheck, GraduationCap, Upload, Edit2, Clock, FileStack, Paperclip, ExternalLink, FlaskConical, Droplets, Pizza, Check, Wallet, TableProperties, Archive, ArchiveRestore, AlertTriangle } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useUser } from "@/firebase";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { Client, InspectionReport, Contract, OrgMember, ClientDocument } from "@/lib/types";
 import ClientForm from "@/components/clients/ClientForm";
@@ -56,8 +57,8 @@ const PROVINCE_TO_REGION: Record<string, string> = {
 const REGIONS = Object.values(PROVINCE_TO_REGION).filter((v, i, a) => a.indexOf(v) === i).sort();
 
 export default function ClientsPage() {
-  const { clients, addClient, updateClient } = useClients();
-  const { jobs } = useJobs();
+  const { clients, addClient, updateClient, deleteClient } = useClients();
+  const { jobs, deleteJobs } = useJobs();
   const { users } = useUsers();
   const { services, categories: catalogCategories } = useServices();
   const { user: authUser } = useUser();
@@ -253,6 +254,31 @@ export default function ClientsPage() {
     toast({ 
       title: nextStatus ? "Cliente Archiviato" : "Cliente Ripristinato", 
       description: `L'anagrafica di ${client.name} è stata spostata ${nextStatus ? 'nell\'archivio' : 'negli attivi'}.` 
+    });
+  };
+
+  const handleDeletePermanent = (client: Client) => {
+    // 1. Find all jobs associated with this client
+    const clientJobs = jobs.filter(j => j.clientId === client.id);
+    const jobIds = clientJobs.map(j => j.id);
+
+    // 2. Delete the client
+    deleteClient(client.id);
+
+    // 3. Delete all associated jobs
+    if (jobIds.length > 0) {
+      deleteJobs(jobIds);
+    }
+
+    // 4. Delete all associated reports from local state and localStorage
+    const remainingReports = reports.filter(r => !jobIds.includes(r.contractId));
+    setReports(remainingReports);
+    localStorage.setItem('vinsystem_inspection_reports', JSON.stringify(remainingReports));
+
+    toast({
+      title: "Cliente Eliminato",
+      description: `L'anagrafica di ${client.name} e tutti i dati correlati (contratti, verbali) sono stati rimossi dal sistema.`,
+      variant: "destructive"
     });
   };
 
@@ -834,9 +860,47 @@ export default function ClientsPage() {
                               <Eye className="h-4 w-4" />
                             </Button>
                             {isSuperadmin && (
-                              <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600 hover:bg-green-50" onClick={() => handleToggleArchive(client)} title="Ripristina Cliente">
-                                <ArchiveRestore className="h-4 w-4" />
-                              </Button>
+                              <>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600 hover:bg-green-50" onClick={() => handleToggleArchive(client)} title="Ripristina Cliente">
+                                  <ArchiveRestore className="h-4 w-4" />
+                                </Button>
+                                <AlertDialog>
+                                  <AlertDialogTrigger asChild>
+                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-red-50" title="Elimina Definitivamente">
+                                      <Trash2 className="h-4 w-4" />
+                                    </Button>
+                                  </AlertDialogTrigger>
+                                  <AlertDialogContent className="rounded-2xl border-none shadow-2xl">
+                                    <AlertDialogHeader>
+                                      <div className="flex items-center gap-3 text-destructive mb-2">
+                                        <div className="p-3 bg-red-100 rounded-2xl">
+                                          <AlertTriangle className="h-6 w-6" />
+                                        </div>
+                                        <AlertDialogTitle className="text-2xl font-black tracking-tight">Eliminazione Definitiva</AlertDialogTitle>
+                                      </div>
+                                      <AlertDialogDescription className="text-sm font-medium text-slate-600 leading-relaxed">
+                                        Sei assolutamente sicuro di voler eliminare l'anagrafica di <strong className="text-slate-900">{client.name}</strong>?<br /><br />
+                                        Questa azione rimuoverà <strong className="text-red-600">PERMANENTEMENTE</strong>:
+                                        <ul className="list-disc list-inside mt-2 space-y-1">
+                                          <li>Tutti i contratti e protocolli associati</li>
+                                          <li>Tutti i verbali di ispezione e campionamenti</li>
+                                          <li>Tutta la documentazione allegata</li>
+                                        </ul>
+                                        <span className="block mt-4 font-bold text-slate-800">L'azione è irreversibile e i dati non potranno essere recuperati.</span>
+                                      </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-2xl border-t flex gap-2">
+                                      <AlertDialogCancel className="rounded-xl font-bold border-none shadow-none bg-transparent hover:bg-slate-200">Annulla</AlertDialogCancel>
+                                      <AlertDialogAction 
+                                        className="rounded-xl font-black bg-red-600 hover:bg-red-700 shadow-lg shadow-red-100 px-8"
+                                        onClick={() => handleDeletePermanent(client)}
+                                      >
+                                        Elimina Tutto
+                                      </AlertDialogAction>
+                                    </AlertDialogFooter>
+                                  </AlertDialogContent>
+                                </AlertDialog>
+                              </>
                             )}
                           </div>
                         </TableCell>
@@ -882,7 +946,7 @@ export default function ClientsPage() {
                   <TabsTrigger value="lavorazioni" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2 font-bold">
                     <Briefcase className="h-4 w-4" /> Lavorazioni e Verbali
                   </TabsTrigger>
-                  <TabsTrigger value="servizi" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2 font-bold">
+                  <TabsTrigger value="servizi" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 font-bold gap-2">
                     <ShieldCheck className="h-4 w-4" /> Servizi Attivi
                   </TabsTrigger>
                 </TabsList>
