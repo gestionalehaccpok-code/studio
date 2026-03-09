@@ -516,6 +516,26 @@ export default function ContrattiPage() {
     return false;
   }, [signatureMethod, hasSignature, isOtpSent, enteredOtpCode, randomOtpCode]);
 
+  const isStepValid = useMemo(() => {
+    switch (step) {
+      case 1:
+        if (isAddingNewClient) return !!(newClientData.name && newClientData.vatNumber && newClientData.email);
+        return !!selectedClientId;
+      case 2:
+        return selectedJobTypes.length === 1;
+      case 3:
+        return selectedServiceIds.length > 0;
+      case 4:
+        return selectedServiceIds.every(id => (serviceConfigs[id]?.price ?? 0) >= 0);
+      case 5:
+        return true;
+      case 6:
+        return isStep6Valid;
+      default:
+        return true;
+    }
+  }, [step, selectedClientId, isAddingNewClient, newClientData, selectedJobTypes, selectedServiceIds, serviceConfigs, isStep6Valid]);
+
   // Payment Logic Functions
   const handleSaveManualPayment = () => {
     if (!viewingContractId || manualPayAmount <= 0) return;
@@ -841,7 +861,7 @@ export default function ContrattiPage() {
               {step === 2 && (
                 <div className="grid grid-cols-2 gap-6">
                   {['nuovo', 'rinnovo'].map(type => (
-                    <button key={type} className={cn("p-8 rounded-2xl border-2 text-left transition-all group relative overflow-hidden", selectedJobTypes.includes(type) ? "border-primary bg-primary/5 shadow-inner" : "hover:border-slate-300 bg-white")} onClick={() => setSelectedJobTypes(prev => prev.includes(type) ? prev.filter(t => t !== type) : [...prev, type])}>
+                    <button key={type} className={cn("p-8 rounded-2xl border-2 text-left transition-all group relative overflow-hidden", selectedJobTypes.includes(type) ? "border-primary bg-primary/5 shadow-inner" : "hover:border-slate-300 bg-white")} onClick={() => setSelectedJobTypes([type])}>
                       <div className={cn("p-3 rounded-xl w-fit mb-4 transition-colors", selectedJobTypes.includes(type) ? "bg-primary text-white" : "bg-slate-100 text-slate-500 group-hover:bg-slate-200")}>
                         {type === 'nuovo' ? <PlusCircle className="h-6 w-6" /> : <History className="h-6 w-6" />}
                       </div>
@@ -1123,7 +1143,7 @@ export default function ContrattiPage() {
             <DialogFooter className="p-6 border-t bg-slate-50/50 flex flex-row items-center justify-between">
               <Button variant="ghost" onClick={() => step > 1 ? setStep(step - 1) : setIsNewJobOpen(false)}>{step === 1 ? "Annulla" : "Indietro"}</Button>
               {step < 6 ? (
-                <Button className="px-8 font-bold" onClick={() => setStep(step + 1)}>Prosegui</Button>
+                <Button className="px-8 font-bold" onClick={() => setStep(step + 1)} disabled={!isStepValid}>Prosegui</Button>
               ) : (
                 <Button className="px-10 font-black" onClick={handleCreateJob} disabled={!isStep6Valid}>Finalizza Contratto</Button>
               )}
