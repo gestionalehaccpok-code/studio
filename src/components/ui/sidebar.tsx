@@ -557,7 +557,8 @@ const SidebarMenuButton = React.forwardRef<
       className,
       ...props
     },
-    ref => {
+    ref
+  ) => {
     const Comp = asChild ? Slot : "button"
     const { isMobile, state } = useSidebar()
 
@@ -626,7 +627,7 @@ const SidebarMenuAction = React.forwardRef<
     />
   )
 })
-SidebarGroupAction.displayName = "SidebarMenuAction"
+SidebarMenuAction.displayName = "SidebarMenuAction"
 
 const SidebarMenuBadge = React.forwardRef<
   HTMLDivElement,
