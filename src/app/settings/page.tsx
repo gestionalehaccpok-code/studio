@@ -519,11 +519,25 @@ export default function SettingsPage() {
                 </div>
                 <div className="space-y-2">
                   <Label>Prezzo (€)</Label>
-                  <Input type="number" value={serviceForm.price} onChange={(e) => setServiceForm({...serviceForm, price: parseFloat(e.target.value)})} />
+                  <Input 
+                    type="number" 
+                    value={serviceForm.price ?? 0} 
+                    onChange={(e) => {
+                      const val = parseFloat(e.target.value);
+                      setServiceForm({...serviceForm, price: isNaN(val) ? 0 : val});
+                    }} 
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label>Aliquota IVA (%)</Label>
-                  <Input type="number" value={serviceForm.taxRate} onChange={(e) => setServiceForm({...serviceForm, taxRate: parseInt(e.target.value)})} />
+                  <Input 
+                    type="number" 
+                    value={serviceForm.taxRate ?? 22} 
+                    onChange={(e) => {
+                      const val = parseInt(e.target.value);
+                      setServiceForm({...serviceForm, taxRate: isNaN(val) ? 22 : val});
+                    }} 
+                  />
                 </div>
               </div>
               <div className="space-y-2">

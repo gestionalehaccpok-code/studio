@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -603,8 +602,11 @@ export default function ScadenzarioPage() {
                           type="number" 
                           min={1}
                           max={24}
-                          value={repetitions}
-                          onChange={e => setRepetitions(parseInt(e.target.value))}
+                          value={repetitions ?? 1}
+                          onChange={e => {
+                            const val = parseInt(e.target.value);
+                            setRepetitions(isNaN(val) ? 1 : val);
+                          }}
                           className="h-11 rounded-xl font-bold"
                         />
                       </div>

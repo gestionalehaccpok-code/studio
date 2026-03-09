@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -948,8 +947,24 @@ export default function ContrattiPage() {
                         </CardHeader>
                         <CardContent className="p-4 space-y-4">
                           <div className="grid grid-cols-3 gap-4">
-                            <Input type="number" min={1} value={config.qty} onChange={e => setServiceConfigs(prev => ({ ...prev, [id]: { ...prev[id], qty: parseInt(e.target.value) } }))} disabled={isTraining} />
-                            <Input type="number" value={config.price} onChange={e => setServiceConfigs(prev => ({ ...prev, [id]: { ...prev[id], price: parseFloat(e.target.value) } }))} />
+                            <Input 
+                              type="number" 
+                              min={1} 
+                              value={config.qty ?? 1} 
+                              onChange={e => {
+                                const val = parseInt(e.target.value);
+                                setServiceConfigs(prev => ({ ...prev, [id]: { ...prev[id], qty: isNaN(val) ? 1 : val } }));
+                              }} 
+                              disabled={isTraining} 
+                            />
+                            <Input 
+                              type="number" 
+                              value={config.price ?? 0} 
+                              onChange={e => {
+                                const val = parseFloat(e.target.value);
+                                setServiceConfigs(prev => ({ ...prev, [id]: { ...prev[id], price: isNaN(val) ? 0 : val } }));
+                              }} 
+                            />
                             <Select value={config.taxRate.toString()} onValueChange={v => setServiceConfigs(prev => ({ ...prev, [id]: { ...prev[id], taxRate: parseInt(v) } }))}>
                               <SelectTrigger><SelectValue /></SelectTrigger>
                               <SelectContent><SelectItem value="22">22%</SelectItem><SelectItem value="10">10%</SelectItem></SelectContent>
@@ -991,7 +1006,14 @@ export default function ContrattiPage() {
                     <div className="grid grid-cols-2 gap-4">
                       <div className="space-y-1.5">
                         <Label className="text-xs font-bold">Acconto (€)</Label>
-                        <Input type="number" value={initialPayment} onChange={e => setInitialPayment(parseFloat(e.target.value) || 0)} />
+                        <Input 
+                          type="number" 
+                          value={initialPayment ?? 0} 
+                          onChange={e => {
+                            const val = parseFloat(e.target.value);
+                            setInitialPayment(isNaN(val) ? 0 : val);
+                          }} 
+                        />
                       </div>
                       <div className="space-y-1.5">
                         <Label className="text-xs font-bold">Metodo</Label>
@@ -1019,7 +1041,20 @@ export default function ContrattiPage() {
                     {isInstallmentPlan && (
                       <div className="space-y-4">
                         {installments.map((inst, idx) => (
-                          <div key={idx} className="flex gap-2 items-end"><Input type="date" value={inst.date} onChange={e => { const ni = [...installments]; ni[idx].date = e.target.value; setInstallments(ni); }} /><Input type="number" value={inst.amount} onChange={e => { const ni = [...installments]; ni[idx].amount = parseFloat(e.target.value) || 0; setInstallments(ni); }} /><Button variant="ghost" size="icon" onClick={() => setInstallments(installments.filter((_, i) => i !== idx))}><Trash2 className="h-4 w-4" /></Button></div>
+                          <div key={idx} className="flex gap-2 items-end">
+                            <Input type="date" value={inst.date} onChange={e => { const ni = [...installments]; ni[idx].date = e.target.value; setInstallments(ni); }} />
+                            <Input 
+                              type="number" 
+                              value={inst.amount ?? 0} 
+                              onChange={e => {
+                                const ni = [...installments];
+                                const val = parseFloat(e.target.value);
+                                ni[idx].amount = isNaN(val) ? 0 : val;
+                                setInstallments(ni);
+                              }} 
+                            />
+                            <Button variant="ghost" size="icon" onClick={() => setInstallments(installments.filter((_, i) => i !== idx))}><Trash2 className="h-4 w-4" /></Button>
+                          </div>
                         ))}
                         <Button variant="outline" size="sm" onClick={() => setInstallments([...installments, { date: format(new Date(), 'yyyy-MM-dd'), amount: 0 }])}>Aggiungi Rata</Button>
                       </div>
@@ -1725,8 +1760,11 @@ export default function ContrattiPage() {
                 <Label className="text-[10px] uppercase font-black text-muted-foreground">Importo Versato (€)</Label>
                 <Input 
                   type="number" 
-                  value={manualPayAmount} 
-                  onChange={e => setManualPayAmount(parseFloat(e.target.value) || 0)} 
+                  value={manualPayAmount ?? 0} 
+                  onChange={e => {
+                    const val = parseFloat(e.target.value);
+                    setManualPayAmount(isNaN(val) ? 0 : val);
+                  }} 
                   className="h-12 text-lg font-black text-primary rounded-xl"
                 />
               </div>
