@@ -4,7 +4,7 @@ import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, Calendar, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Users as UsersIcon, ShieldCheck, Network, Trash2, UserPlus, FileCheck, GraduationCap, Upload, Edit2, Clock, FileStack, Paperclip, ExternalLink, FlaskConical, Droplets, Pizza, Check, Wallet } from "lucide-react";
+import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, Calendar, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Users as UsersIcon, ShieldCheck, Network, Trash2, UserPlus, FileCheck, GraduationCap, Upload, Edit2, Clock, FileStack, Paperclip, ExternalLink, FlaskConical, Droplets, Pizza, Check, Wallet, TableProperties } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
@@ -28,6 +28,7 @@ import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { downloadPdf } from "@/lib/pdf-export";
 import { format, parseISO } from "date-fns";
 import { cn } from "@/lib/utils";
+import * as XLSX from "xlsx";
 
 const PROVINCE_TO_REGION: Record<string, string> = {
   'CH': 'Abruzzo', 'AQ': 'Abruzzo', 'PE': 'Abruzzo', 'TE': 'Abruzzo',
@@ -62,6 +63,7 @@ export default function ClientsPage() {
   const { user: authUser } = useUser();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const excelImportInputRef = useRef<HTMLInputElement>(null);
   const editFileInputRef = useRef<HTMLInputElement>(null);
   const clientDocsInputRef = useRef<HTMLInputElement>(null);
   
@@ -74,6 +76,7 @@ export default function ClientsPage() {
   const [viewingReport, setViewingReport] = useState<InspectionReport | null>(null);
   const [viewingContract, setViewingContract] = useState<Contract | null>(null);
   const [isExporting, setIsExporting] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
 
   // Editing Org Member State
   const [editingOrgMember, setEditingOrgMember] = useState<OrgMember | null>(null);
@@ -103,6 +106,8 @@ export default function ClientsPage() {
     if (!authUser) return null;
     return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
   }, [authUser, users]);
+
+  const isSuperadmin = currentUserProfile?.role === 'superadmin';
 
   const accessibleClients = useMemo(() => {
     if (!currentUserProfile) return [];
@@ -231,6 +236,78 @@ export default function ClientsPage() {
     }
     
     resetFormData();
+  };
+
+  const handleImportExcel = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsImporting(true);
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      try {
+        const bstr = evt.target?.result;
+        const wb = XLSX.read(bstr, { type: "binary" });
+        const wsname = wb.SheetNames[0];
+        const ws = wb.Sheets[wsname];
+        const data = XLSX.utils.sheet_to_json(ws, { header: 1 }) as any[][];
+
+        if (data.length < 2) {
+          toast({ title: "File vuoto", description: "Il file non contiene righe di dati.", variant: "destructive" });
+          setIsImporting(false);
+          return;
+        }
+
+        const headers = data[0].map(h => String(h).toLowerCase().trim());
+        const rows = data.slice(1);
+        let count = 0;
+
+        rows.forEach((row, index) => {
+          // Mappatura flessibile
+          const getValue = (labels: string[]) => {
+            const idx = headers.findIndex(h => labels.some(l => h.includes(l)));
+            return idx !== -1 ? String(row[idx] || "").trim() : "";
+          };
+
+          const name = getValue(["ragione", "nome", "azienda", "company"]);
+          const vat = getValue(["p.iva", "partita", "vat", "piva"]);
+          const email = getValue(["email", "mail", "posta"]);
+
+          if (name && vat && email) {
+            const newClientObj: Client = {
+              id: `CLI-IMP-${Date.now()}-${index}`,
+              name: name,
+              legalRepresentative: getValue(["rappresentante", "legale", "titolare"]),
+              vatNumber: vat,
+              address: getValue(["indirizzo", "via", "sede"]),
+              city: getValue(["città", "comune", "city"]),
+              province: getValue(["provincia", "prov", "sigla"]).substring(0, 2).toUpperCase(),
+              isLegalSameAsOperating: true,
+              pec: getValue(["pec"]),
+              sdi: getValue(["sdi", "univoco"]),
+              email: email,
+              phone: getValue(["telefono", "tel", "cell"]),
+              contractIds: [],
+              assignedUserIds: currentUserProfile ? [currentUserProfile.id] : [],
+              createdAt: format(new Date(), 'yyyy-MM-dd'),
+              orgChart: [],
+              documents: []
+            };
+            addClient(newClientObj);
+            count++;
+          }
+        });
+
+        toast({ title: "Importazione completata", description: `Caricate ${count} nuove anagrafiche.` });
+      } catch (err) {
+        console.error(err);
+        toast({ title: "Errore importazione", description: "Si è verificato un errore durante la lettura del file.", variant: "destructive" });
+      } finally {
+        setIsImporting(false);
+        if (excelImportInputRef.current) excelImportInputRef.current.value = "";
+      }
+    };
+    reader.readAsBinaryString(file);
   };
 
   const resetFormData = () => {
@@ -462,27 +539,37 @@ export default function ClientsPage() {
             <p className="text-muted-foreground">Gestisci il database dei clienti di tua competenza.</p>
           </div>
 
-          <Dialog open={isAddModalOpen} onOpenChange={(open) => { setIsAddModalOpen(open); if(!open) resetFormData(); }}>
-            <DialogTrigger asChild>
-              <Button className="gap-2">
-                <Plus className="h-4 w-4" /> Nuovo Cliente
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-[800px] max-h-[90vh] flex flex-col p-0 overflow-hidden">
-              <DialogHeader className="p-6 border-b">
-                <DialogTitle className="flex items-center gap-2 text-2xl">
-                  <Building2 className="h-6 w-6 text-primary" /> Nuova Anagrafica Cliente
-                </DialogTitle>
-              </DialogHeader>
-              <div className="flex-1 overflow-y-auto p-6">
-                <ClientForm formData={formData} setFormData={setFormData} />
-              </div>
-              <DialogFooter className="p-6 border-t bg-muted/20">
-                <Button variant="ghost" onClick={() => setIsAddModalOpen(false)}>Annulla</Button>
-                <Button className="px-8 font-bold" onClick={handleSaveClient}>Salva Cliente</Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
+          <div className="flex gap-2">
+            {isSuperadmin && (
+              <>
+                <Button variant="outline" className="gap-2" onClick={() => excelImportInputRef.current?.click()} disabled={isImporting}>
+                  {isImporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <TableProperties className="h-4 w-4" />} Importa Excel
+                </Button>
+                <input type="file" className="hidden" ref={excelImportInputRef} accept=".xlsx, .xls, .csv" onChange={handleImportExcel} />
+              </>
+            )}
+            <Dialog open={isAddModalOpen} onOpenChange={(open) => { setIsAddModalOpen(open); if(!open) resetFormData(); }}>
+              <DialogTrigger asChild>
+                <Button className="gap-2">
+                  <Plus className="h-4 w-4" /> Nuovo Cliente
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-[800px] max-h-[90vh] flex flex-col p-0 overflow-hidden">
+                <DialogHeader className="p-6 border-b">
+                  <DialogTitle className="flex items-center gap-2 text-2xl">
+                    <Building2 className="h-6 w-6 text-primary" /> Nuova Anagrafica Cliente
+                  </DialogTitle>
+                </DialogHeader>
+                <div className="flex-1 overflow-y-auto p-6">
+                  <ClientForm formData={formData} setFormData={setFormData} />
+                </div>
+                <DialogFooter className="p-6 border-t bg-muted/20">
+                  <Button variant="ghost" onClick={() => setIsAddModalOpen(false)}>Annulla</Button>
+                  <Button className="px-8 font-bold" onClick={handleSaveClient}>Salva Cliente</Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          </div>
         </div>
 
         {/* Filters Section */}
