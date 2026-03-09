@@ -4,7 +4,7 @@ import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, Calendar, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Users as UsersIcon, ShieldCheck, Network, Trash2, UserPlus, FileCheck, GraduationCap, Upload, Edit2, Clock, FileStack, Paperclip, ExternalLink, FlaskConical, Droplets, Pizza, Check, Wallet, TableProperties, Archive, ArchiveRestore, AlertTriangle } from "lucide-react";
+import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, Calendar, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Users as UsersIcon, ShieldCheck, Network, Trash2, UserPlus, FileCheck, GraduationCap, Upload, Edit2, Clock, FileStack, Paperclip, ExternalLink, FlaskConical, Droplets, Pizza, Check, Wallet, TableProperties, Archive, ArchiveRestore, AlertTriangle, Wand2 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
@@ -30,6 +30,7 @@ import { downloadPdf } from "@/lib/pdf-export";
 import { format, parseISO } from "date-fns";
 import { cn } from "@/lib/utils";
 import * as XLSX from "xlsx";
+import { processExcelRow } from "@/ai/flows/ai-excel-import-helper";
 
 const PROVINCE_TO_REGION: Record<string, string> = {
   'CH': 'Abruzzo', 'AQ': 'Abruzzo', 'PE': 'Abruzzo', 'TE': 'Abruzzo',
@@ -78,6 +79,7 @@ export default function ClientsPage() {
   const [viewingContract, setViewingContract] = useState<Contract | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
+  const [importProgress, setImportProgress] = useState(0);
   const [activeTab, setActiveTab] = useState<"active" | "archived">("active");
 
   // Editing Org Member State
@@ -258,97 +260,88 @@ export default function ClientsPage() {
   };
 
   const handleDeletePermanent = (client: Client) => {
-    // 1. Find all jobs associated with this client
     const clientJobs = jobs.filter(j => j.clientId === client.id);
     const jobIds = clientJobs.map(j => j.id);
-
-    // 2. Delete the client
     deleteClient(client.id);
-
-    // 3. Delete all associated jobs
     if (jobIds.length > 0) {
       deleteJobs(jobIds);
     }
-
-    // 4. Delete all associated reports from local state and localStorage
     const remainingReports = reports.filter(r => !jobIds.includes(r.contractId));
     setReports(remainingReports);
     localStorage.setItem('vinsystem_inspection_reports', JSON.stringify(remainingReports));
-
     toast({
       title: "Cliente Eliminato",
-      description: `L'anagrafica di ${client.name} e tutti i dati correlati (contratti, verbali) sono stati rimossi dal sistema.`,
+      description: `L'anagrafica di ${client.name} e tutti i dati correlati sono stati rimossi dal sistema.`,
       variant: "destructive"
     });
   };
 
-  const handleImportExcel = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImportExcelAI = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     setIsImporting(true);
+    setImportProgress(0);
     const reader = new FileReader();
-    reader.onload = (evt) => {
+    reader.onload = async (evt) => {
       try {
         const bstr = evt.target?.result;
         const wb = XLSX.read(bstr, { type: "binary" });
         const wsname = wb.SheetNames[0];
         const ws = wb.Sheets[wsname];
-        const data = XLSX.utils.sheet_to_json(ws, { header: 1 }) as any[][];
+        const rows = XLSX.utils.sheet_to_json(ws);
 
-        if (data.length < 2) {
-          toast({ title: "File vuoto", description: "Il file non contiene righe di dati.", variant: "destructive" });
+        if (rows.length === 0) {
+          toast({ title: "File vuoto", description: "Il file non contiene dati.", variant: "destructive" });
           setIsImporting(false);
           return;
         }
 
-        const headers = data[0].map(h => String(h).toLowerCase().trim());
-        const rows = data.slice(1);
+        toast({ title: "Analisi AI avviata", description: `Elaborazione di ${rows.length} righe in corso...` });
+
         let count = 0;
-
-        rows.forEach((row, index) => {
-          // Mappatura flessibile
-          const getValue = (labels: string[]) => {
-            const idx = headers.findIndex(h => labels.some(l => h.includes(l)));
-            return idx !== -1 ? String(row[idx] || "").trim() : "";
-          };
-
-          const name = getValue(["ragione", "nome", "azienda", "company"]);
-          const vat = getValue(["p.iva", "partita", "vat", "piva"]);
-          const email = getValue(["email", "mail", "posta"]);
-
-          if (name && vat && email) {
-            const newClientObj: Client = {
-              id: `CLI-IMP-${Date.now()}-${index}`,
-              name: name,
-              legalRepresentative: getValue(["rappresentante", "legale", "titolare"]),
-              vatNumber: vat,
-              address: getValue(["indirizzo", "via", "sede"]),
-              city: getValue(["città", "comune", "city"]),
-              province: getValue(["provincia", "prov", "sigla"]).substring(0, 2).toUpperCase(),
-              isLegalSameAsOperating: true,
-              pec: getValue(["pec"]),
-              sdi: getValue(["sdi", "univoco"]),
-              email: email,
-              phone: getValue(["telefono", "tel", "cell"]),
-              contractIds: [],
-              assignedUserIds: currentUserProfile ? [currentUserProfile.id] : [],
-              createdAt: format(new Date(), 'yyyy-MM-dd'),
-              orgChart: [],
-              documents: [],
-              isArchived: false
-            };
-            addClient(newClientObj);
-            count++;
+        for (let i = 0; i < rows.length; i++) {
+          try {
+            // Usa l'AI per mappare la riga
+            const result = await processExcelRow({ rawData: rows[i] });
+            
+            if (result.name && result.email) {
+              const newClientObj: Client = {
+                id: `CLI-AI-IMP-${Date.now()}-${i}`,
+                name: result.name,
+                legalRepresentative: result.legalRepresentative || "",
+                vatNumber: result.vatNumber || "",
+                address: result.address || "",
+                city: result.city || "",
+                province: (result.province || "").toUpperCase().substring(0, 2),
+                isLegalSameAsOperating: true,
+                pec: result.pec || "",
+                sdi: result.sdi || "",
+                email: result.email,
+                phone: result.phone || "",
+                contractIds: [],
+                assignedUserIds: currentUserProfile ? [currentUserProfile.id] : [],
+                createdAt: format(new Date(), 'yyyy-MM-dd'),
+                orgChart: [],
+                documents: [],
+                isArchived: false
+              };
+              addClient(newClientObj);
+              count++;
+            }
+          } catch (err) {
+            console.error("Errore riga", i, err);
           }
-        });
+          setImportProgress(Math.round(((i + 1) / rows.length) * 100));
+        }
 
-        toast({ title: "Importazione completata", description: `Caricate ${count} nuove anagrafiche.` });
+        toast({ title: "Importazione completata", description: `Caricate con successo ${count} nuove anagrafiche analizzate dall'AI.` });
       } catch (err) {
         console.error(err);
-        toast({ title: "Errore importazione", description: "Si è verificato un errore durante la lettura del file.", variant: "destructive" });
+        toast({ title: "Errore importazione", description: "Impossibile elaborare il file Excel.", variant: "destructive" });
       } finally {
         setIsImporting(false);
+        setImportProgress(0);
         if (excelImportInputRef.current) excelImportInputRef.current.value = "";
       }
     };
@@ -586,12 +579,17 @@ export default function ClientsPage() {
 
           <div className="flex gap-2">
             {isSuperadmin && (
-              <>
-                <Button variant="outline" className="gap-2" onClick={() => excelImportInputRef.current?.click()} disabled={isImporting}>
-                  {isImporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <TableProperties className="h-4 w-4" />} Importa Excel
+              <div className="flex flex-col items-end gap-1">
+                <Button variant="outline" className="gap-2 border-primary/20 text-primary hover:bg-primary/5" onClick={() => excelImportInputRef.current?.click()} disabled={isImporting}>
+                  {isImporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />} Importa Excel AI
                 </Button>
-                <input type="file" className="hidden" ref={excelImportInputRef} accept=".xlsx, .xls, .csv" onChange={handleImportExcel} />
-              </>
+                {isImporting && (
+                  <div className="w-full h-1 bg-slate-100 rounded-full overflow-hidden">
+                    <div className="h-full bg-primary transition-all duration-300" style={{ width: `${importProgress}%` }} />
+                  </div>
+                )}
+                <input type="file" className="hidden" ref={excelImportInputRef} accept=".xlsx, .xls, .csv" onChange={handleImportExcelAI} />
+              </div>
             )}
             <Dialog open={isAddModalOpen} onOpenChange={(open) => { setIsAddModalOpen(open); if(!open) resetFormData(); }}>
               <DialogTrigger asChild>
