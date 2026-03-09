@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Plus, Search, Check, Trash2, Euro, PenTool, Wallet, Receipt, Eye, Upload, PlusCircle, FileCheck, MessageSquare, Send, Building2, History, Briefcase, Filter, X, Archive, Loader2, FileDown, FileText, AlertCircle, Info, Paperclip, GraduationCap, Calendar, Scan, AlertTriangle, Layers, Smartphone, CheckCircle2, UserPlus, UserCheck, Mail, Phone, User, GraduationCap as GraduateIcon, MinusCircle, UserCog, ClipboardList, ExternalLink, PauseCircle, Clock, ShieldCheck, ListTodo, Banknote, Calculator } from "lucide-react";
+import { Plus, Search, Check, Trash2, Euro, PenTool, Wallet, Receipt, Eye, Upload, PlusCircle, FileCheck, MessageSquare, Send, Building2, History, Briefcase, Filter, X, Archive, Loader2, FileDown, FileText, AlertCircle, Info, Paperclip, GraduationCap, Calendar, Scan, AlertTriangle, Layers, Smartphone, CheckCircle2, UserPlus, UserCheck, Mail, Phone, User, GraduationCap as GraduateIcon, MinusCircle, UserCog, ClipboardList, ExternalLink, PauseCircle, Clock, ShieldCheck, ListTodo, Banknote, Calculator, ChevronRight } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -70,8 +70,9 @@ export default function ContrattiPage() {
   const [officeNotes, setOfficeNotes] = useState("");
   const [attachments, setAttachments] = useState<Array<{ name: string, size: string, url?: string }>>([]);
   
-  // Proposed services
+  // Proposed services filtering
   const [activeCategory, setActiveCategory] = useState<string>("all");
+  const [activeSubcategory, setActiveSubcategory] = useState<string>("all");
 
   // Trainee Management States
   const [isAddTraineeOpen, setIsAddTraineeOpen] = useState(false);
@@ -327,7 +328,7 @@ export default function ContrattiPage() {
     setStep(1); setClientSearch(""); setSelectedClientId(null); setIsAddingNewClient(false);
     setSelectedJobTypes([]); setSelectedServiceIds([]); setServiceConfigs({});
     setDiscount(0); setInitialPayment(0); setIsInstallmentPlan(false); setInstallments([]);
-    setOfficeNotes(""); setAttachments([]); setHasSignature(false); setIsDrawing(false); setActiveCategory("all");
+    setOfficeNotes(""); setAttachments([]); setHasSignature(false); setIsDrawing(false); setActiveCategory("all"); setActiveSubcategory("all");
     setRandomOtpCode(""); setEnteredOtpCode(""); setIsOtpSent(false); setOtpTimestamp(null);
   };
 
@@ -853,30 +854,82 @@ export default function ContrattiPage() {
               )}
               {step === 3 && (
                 <div className="flex gap-6 h-[500px]">
+                  {/* Left Sidebar: Categories */}
                   <div className="w-64 flex flex-col gap-2 pr-4 border-r overflow-y-auto">
-                    <button className={cn("text-left px-4 py-3 rounded-xl text-xs font-bold transition-all border", activeCategory === 'all' ? "bg-primary text-white border-primary" : "bg-white border-transparent")} onClick={() => setActiveCategory('all')}>Tutti</button>
+                    <button 
+                      className={cn("text-left px-4 py-3 rounded-xl text-xs font-bold transition-all border", activeCategory === 'all' ? "bg-primary text-white border-primary" : "bg-white border-transparent")} 
+                      onClick={() => { setActiveCategory('all'); setActiveSubcategory('all'); }}
+                    >
+                      Tutte le Categorie
+                    </button>
                     {catalogCategories.map(cat => (
-                      <button key={cat.id} className={cn("text-left px-4 py-3 rounded-xl text-xs font-bold transition-all border", activeCategory === cat.name ? "bg-primary text-white border-primary" : "bg-white border-transparent")} onClick={() => setActiveCategory(cat.name)}>{cat.name}</button>
+                      <button 
+                        key={cat.id} 
+                        className={cn("text-left px-4 py-3 rounded-xl text-xs font-bold transition-all border", activeCategory === cat.name ? "bg-primary text-white border-primary" : "bg-white border-transparent")} 
+                        onClick={() => { setActiveCategory(cat.name); setActiveSubcategory('all'); }}
+                      >
+                        {cat.name}
+                      </button>
                     ))}
                   </div>
-                  <ScrollArea className="flex-1 pr-2">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {catalogServices.filter(s => activeCategory === 'all' || s.category === activeCategory).map(service => (
-                        <div key={service.id} className={cn("p-4 border rounded-xl cursor-pointer transition-all flex items-center justify-between group", selectedServiceIds.includes(service.id) ? "border-primary bg-primary/5" : "bg-white hover:border-slate-300")} onClick={() => toggleService(service.id)}>
-                          <div className="flex items-center gap-3">
-                            <div className={cn("p-2 rounded-lg", selectedServiceIds.includes(service.id) ? "bg-primary text-white" : "bg-slate-100")}>
-                              <ShieldCheck className="h-4 w-4" />
+
+                  {/* Main Area: Subcategories + Services */}
+                  <div className="flex-1 flex flex-col gap-6 overflow-hidden">
+                    {/* Subcategory Pills (only if category is selected) */}
+                    {activeCategory !== 'all' && (
+                      <div className="flex flex-wrap gap-2 animate-in fade-in slide-in-from-left-2">
+                        <button 
+                          className={cn("px-3 py-1.5 rounded-full text-[10px] font-black uppercase transition-all border", activeSubcategory === 'all' ? "bg-primary text-white border-primary" : "bg-white text-slate-500 hover:bg-slate-50")}
+                          onClick={() => setActiveSubcategory('all')}
+                        >
+                          Tutte le Sottocategorie
+                        </button>
+                        {catalogCategories.find(c => c.name === activeCategory)?.subcategories.map((sub, idx) => (
+                          <button 
+                            key={idx}
+                            className={cn("px-3 py-1.5 rounded-full text-[10px] font-black uppercase transition-all border", activeSubcategory === sub ? "bg-primary text-white border-primary" : "bg-white text-slate-500 hover:bg-slate-50")}
+                            onClick={() => setActiveSubcategory(sub)}
+                          >
+                            {sub}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    <ScrollArea className="flex-1 pr-2">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {catalogServices.filter(s => {
+                          const matchesCat = activeCategory === 'all' || s.category === activeCategory;
+                          const matchesSub = activeSubcategory === 'all' || s.subcategory === activeSubcategory;
+                          return matchesCat && matchesSub;
+                        }).map(service => (
+                          <div 
+                            key={service.id} 
+                            className={cn("p-4 border rounded-xl cursor-pointer transition-all flex items-center justify-between group", selectedServiceIds.includes(service.id) ? "border-primary bg-primary/5" : "bg-white hover:border-slate-300")} 
+                            onClick={() => toggleService(service.id)}
+                          >
+                            <div className="flex items-center gap-3">
+                              <div className={cn("p-2 rounded-lg", selectedServiceIds.includes(service.id) ? "bg-primary text-white" : "bg-slate-100")}>
+                                <ShieldCheck className="h-4 w-4" />
+                              </div>
+                              <div>
+                                <p className="text-sm font-bold text-slate-700 leading-tight">{service.name}</p>
+                                <div className="flex items-center gap-2 mt-1">
+                                  <span className="text-[9px] font-black text-primary uppercase">€{service.price.toLocaleString('it-IT')}</span>
+                                  {service.subcategory && (
+                                    <Badge variant="outline" className="text-[8px] font-bold uppercase px-1 py-0 h-3.5 bg-slate-50 text-slate-400 border-slate-200">
+                                      {service.subcategory}
+                                    </Badge>
+                                  )}
+                                </div>
+                              </div>
                             </div>
-                            <div>
-                              <p className="text-sm font-bold text-slate-700 leading-tight">{service.name}</p>
-                              <p className="text-[10px] font-black text-primary mt-0.5">€{service.price}</p>
-                            </div>
+                            <Checkbox checked={selectedServiceIds.includes(service.id)} className="rounded-full" />
                           </div>
-                          <Checkbox checked={selectedServiceIds.includes(service.id)} className="rounded-full" />
-                        </div>
-                      ))}
-                    </div>
-                  </ScrollArea>
+                        ))}
+                      </div>
+                    </ScrollArea>
+                  </div>
                 </div>
               )}
               {step === 4 && (
