@@ -376,7 +376,7 @@ export default function ContrattiPage() {
   const handleAddTrainee = () => {
     if (!activeServiceForTrainee || !newTrainee.name) return;
     const currentConfig = serviceConfigs[activeServiceForTrainee];
-    const updatedTrainees = [...currentConfig.trainees, { ...newTrainee, id: `TRN-${Date.now()}` }];
+    const updatedTrainees = [...(currentConfig?.trainees || []), { ...newTrainee, id: `TRN-${Date.now()}` }];
     setServiceConfigs(prev => ({ ...prev, [activeServiceForTrainee]: { ...currentConfig, trainees: updatedTrainees, qty: updatedTrainees.length } }));
     setNewTrainee({ name: "", birthPlace: "", birthDate: "", jobRole: "", hireDate: "", phone: "", email: "" });
     setIsAddTraineeOpen(false);
@@ -393,7 +393,7 @@ export default function ContrattiPage() {
         const { trainees } = await extractTraineeData({ imageDataUri: base64 });
         const currentConfig = serviceConfigs[activeServiceForTrainee];
         const newTrainees = trainees.map(t => ({ ...t, id: `TRN-AI-${Math.random().toString(36).substr(2, 9)}`, jobRole: "", hireDate: "" }));
-        setServiceConfigs(prev => ({ ...prev, [activeServiceForTrainee]: { ...currentConfig, trainees: [...currentConfig.trainees, ...newTrainees], qty: currentConfig.trainees.length + newTrainees.length } }));
+        setServiceConfigs(prev => ({ ...prev, [activeServiceForTrainee]: { ...currentConfig, trainees: [...(currentConfig?.trainees || []), ...newTrainees], qty: (currentConfig?.trainees.length || 0) + newTrainees.length } }));
         toast({ title: "AI: Estrazione Completata", description: `Rilevati ${trainees.length} corsisti.` });
       } catch (err) {
         toast({ title: "Errore Estrazione", description: "L'AI non è riuscita a leggere il documento.", variant: "destructive" });
@@ -1056,7 +1056,6 @@ export default function ContrattiPage() {
                           <Button className="w-full bg-blue-600 hover:bg-blue-700 h-11 font-bold rounded-xl gap-2 shadow-lg shadow-blue-100" onClick={handleSendOtpViaWhatsApp} disabled={!selectedClientId}><Send className="h-4 w-4" /> Invia Codice di Sottoscrizione</Button>
                         ) : (
                           <div className="space-y-4 animate-in zoom-in duration-300">
-                            <div className="space-y-4 animate-in zoom-in duration-300">
                             <div className="space-y-2">
                               <Label className="text-[10px] font-black uppercase text-muted-foreground">Inserisci il codice ricevuto dal cliente</Label>
                               <Input placeholder="Esempio: 123456" className="h-12 text-center text-xl font-black tracking-[0.5em] rounded-xl border-2 focus:border-blue-500" value={enteredOtpCode} onChange={(e) => setEnteredOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))} maxLength={6} />
