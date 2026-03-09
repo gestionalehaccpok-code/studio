@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -24,7 +23,8 @@ import {
   Paperclip,
   Trash2,
   Check,
-  RefreshCw
+  RefreshCw,
+  Info
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -83,8 +83,9 @@ export default function OfficeTasksPage() {
               itemIndex: index,
               contractId: job.id,
               clientName: client?.name || "N/D",
-              deadline: job.endDate,
-              contractStartDate: job.startDate
+              deadline: item.plannedDeadline || job.endDate,
+              contractStartDate: job.startDate,
+              assignmentNotes: item.assignmentNotes
             });
           }
         });
@@ -240,7 +241,7 @@ export default function OfficeTasksPage() {
                   <TableHead className="font-bold uppercase text-[10px]">Stato</TableHead>
                   <TableHead className="font-bold uppercase text-[10px]">Servizio / Prestazione</TableHead>
                   <TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead>
-                  <TableHead className="font-bold uppercase text-[10px]">Scadenza Contratto</TableHead>
+                  <TableHead className="font-bold uppercase text-[10px]">Pianificazione</TableHead>
                   <TableHead className="font-bold uppercase text-[10px]">Rif. Protocollo</TableHead>
                   <TableHead className="text-right font-bold uppercase text-[10px]">Azioni</TableHead>
                 </TableRow>
@@ -255,6 +256,12 @@ export default function OfficeTasksPage() {
                         <div className="flex flex-col">
                           <span className="font-bold text-sm text-slate-700">{task.name}</span>
                           <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-widest mt-0.5">Quantità: {task.qty}</span>
+                          {task.assignmentNotes && (
+                            <div className="flex items-center gap-1.5 mt-1.5 p-1.5 bg-blue-50/50 rounded border border-blue-100/50 max-w-[250px]">
+                              <Info className="h-3 w-3 text-blue-600 shrink-0" />
+                              <span className="text-[9px] text-blue-800 italic leading-tight truncate">{task.assignmentNotes}</span>
+                            </div>
+                          )}
                         </div>
                       </TableCell>
                       <TableCell>

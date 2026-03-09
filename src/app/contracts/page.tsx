@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Plus, Search, Check, Trash2, Euro, PenTool, Wallet, Receipt, Eye, Upload, PlusCircle, FileCheck, MessageSquare, Send, Building2, History, Briefcase, Filter, X, Archive, Loader2, FileDown, FileText, AlertCircle, Info, Paperclip, GraduationCap, Calendar, Scan, AlertTriangle, Layers, Smartphone, CheckCircle2, UserPlus, UserCheck, Mail, Phone, User, GraduationCap as GraduateIcon, MinusCircle, UserCog, ClipboardList, ExternalLink, PauseCircle, ShieldCheck } from "lucide-react";
+import { Plus, Search, Check, Trash2, Euro, PenTool, Wallet, Receipt, Eye, Upload, PlusCircle, FileCheck, MessageSquare, Send, Building2, History, Briefcase, Filter, X, Archive, Loader2, FileDown, FileText, AlertCircle, Info, Paperclip, GraduationCap, Calendar, Scan, AlertTriangle, Layers, Smartphone, CheckCircle2, UserPlus, UserCheck, Mail, Phone, User, GraduationCap as GraduateIcon, MinusCircle, UserCog, ClipboardList, ExternalLink, PauseCircle, ShieldCheck, Clock } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -89,6 +89,7 @@ export default function ContrattiPage() {
     email: ""
   });
   const [isExtractingTrainees, setIsExtractingTrainees] = useState(false);
+  const [isDrawing, setIsDrawing] = useState(false);
   const traineeFileInputRef = useRef<HTMLInputElement>(null);
   const attachmentFileInputRef = useRef<HTMLInputElement>(null);
 
@@ -102,7 +103,6 @@ export default function ContrattiPage() {
   // Signature States
   const [signatureMethod, setSignatureMethod] = useState("grafica");
   const [hasSignature, setHasSignature] = useState(false);
-  const [isDrawing, setIsDrawing] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   
   // OTP States
@@ -126,6 +126,13 @@ export default function ContrattiPage() {
   const [isMounted, setIsMounted] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const { toast } = useToast();
+
+  // Assignment Modal States
+  const [isAssignmentModalOpen, setIsAssignmentModalOpen] = useState(false);
+  const [assignmentTargetIdx, setAssignmentTargetIdx] = useState<number | null>(null);
+  const [assignDeadline, setAssignDeadline] = useState("");
+  const [assignNotes, setAssignNotes] = useState("");
+  const [assignUsers, setAssignUsers] = useState<string[]>([]);
 
   useEffect(() => {
     setIsMounted(true);
@@ -457,22 +464,31 @@ export default function ContrattiPage() {
     setIsExporting(false);
   };
 
-  const handleToggleAssignItem = (itemIdx: number, userId: string) => {
-    if (!viewingContract || !isSuperAdmin) return;
+  const openAssignmentModal = (idx: number) => {
+    if (!viewingContract || !viewingContract.items) return;
+    const item = viewingContract.items[idx];
+    setAssignmentTargetIdx(idx);
+    setAssignDeadline(item.plannedDeadline || viewingContract.endDate);
+    setAssignNotes(item.assignmentNotes || "");
+    setAssignUsers(item.assignedToIds || []);
+    setIsAssignmentModalOpen(true);
+  };
+
+  const handleSaveAssignment = () => {
+    if (!viewingContract || assignmentTargetIdx === null) return;
     
     const newItems = [...(viewingContract.items || [])];
-    const itemToUpdate = { ...newItems[itemIdx] };
-    const currentAssignments = [...(itemToUpdate.assignedToIds || [])];
-    
-    const nextAssignments = currentAssignments.includes(userId) 
-      ? currentAssignments.filter(id => id !== userId) 
-      : [...currentAssignments, userId];
-    
-    itemToUpdate.assignedToIds = nextAssignments;
-    newItems[itemIdx] = itemToUpdate;
+    newItems[assignmentTargetIdx] = {
+      ...newItems[assignmentTargetIdx],
+      assignedToIds: assignUsers,
+      plannedDeadline: assignDeadline,
+      assignmentNotes: assignNotes
+    };
     
     updateJob(viewingContract.id, { items: newItems });
-    // Not calling setViewingContract since it's derived from jobs
+    setIsAssignmentModalOpen(false);
+    setAssignmentTargetIdx(null);
+    toast({ title: "Pianificazione Salvata", description: "Lavorazione aggiornata correttamente." });
   };
 
   const handleUpdateItemStatus = (itemIdx: number, status: string) => {
@@ -1305,11 +1321,7 @@ export default function ContrattiPage() {
                                     <TableCell className={cn("text-sm font-bold", inst.paid ? "text-slate-400" : "text-slate-700")}>
                                       {format(parseISO(inst.date), 'dd/MM/yyyy')}
                                     </TableCell>
-                                    <TableCell>
-                                      <Badge variant={inst.paid ? 'default' : 'outline'} className={cn("uppercase text-[8px] font-black", inst.paid ? "bg-green-600 border-none" : "border-amber-200 text-amber-700 bg-amber-50")}>
-                                        {inst.paid ? 'INCASSATA' : 'PENDENTE'}
-                                      </Badge>
-                                    </TableCell>
+                                    <TableCell>{getStatusBadge(inst.paid ? 'saldato' : 'non_saldato')}</TableCell>
                                     <TableCell className={cn("text-right font-black", inst.paid ? "text-slate-400" : "text-primary")}>
                                       €{inst.amount.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
                                     </TableCell>
@@ -1325,7 +1337,7 @@ export default function ContrattiPage() {
                         <div className="flex items-center justify-between"><h3 className="font-bold text-lg flex items-center gap-2"><Receipt className="h-5 w-5 text-primary" /> Storico Movimenti Cassa</h3><Badge variant="outline" className="font-black uppercase text-[10px]">{viewingContract?.paymentStatus?.replace('_', ' ')}</Badge></div>
                         <div className="bg-white border rounded-xl overflow-hidden shadow-sm">
                           <Table>
-                            <TableHeader className="bg-slate-50"><TableRow><TableHead className="text-[10px] font-black uppercase">Data</TableHead><TableHead className="text-[10px] font-black uppercase">Metodo</TableHead><TableHead className="text-[10px] font-black uppercase">Note</TableHead><TableHead className="text-[10px] font-black uppercase text-right">Importo</TableHead></TableRow></TableHeader>
+                            <TableHeader className="bg-slate-50"><TableRow><TableHead className="text-[10px] font-black uppercase">Data</TableHead><TableHead className="text-[10px] font-black uppercase">Metodo</TableHead><TableHead className="text-[10px) font-black uppercase">Note</TableHead><TableHead className="text-[10px] font-black uppercase text-right">Importo</TableHead></TableRow></TableHeader>
                             <TableBody>
                               {viewingContract?.payments?.map((p, i) => (
                                 <TableRow key={i}><TableCell className="text-xs font-medium">{p.date}</TableCell><TableCell><Badge variant="secondary" className="text-[9px] uppercase font-bold">{p.method}</Badge></TableCell><TableCell className="text-xs italic text-muted-foreground">{p.note}</TableCell><TableCell className="text-right font-black text-green-600">€{p.amount.toLocaleString()}</TableCell></TableRow>
@@ -1377,7 +1389,7 @@ export default function ContrattiPage() {
                         <TableHeader className="bg-slate-50/50">
                           <TableRow>
                             <TableHead className="font-black text-[10px] uppercase">Servizio</TableHead>
-                            <TableHead className="font-black text-[10px] uppercase">Incaricato</TableHead>
+                            <TableHead className="font-black text-[10px] uppercase">Pianificazione</TableHead>
                             <TableHead className="font-black text-[10px] uppercase">Stato</TableHead>
                             <TableHead className="text-right font-black text-[10px] uppercase">Azioni</TableHead>
                           </TableRow>
@@ -1396,17 +1408,21 @@ export default function ContrattiPage() {
                                   </div>
                                 </TableCell>
                                 <TableCell>
-                                  <div className="flex flex-wrap gap-1">
-                                    {assignedUsers.map(u => (
-                                      <Badge key={u.id} variant="secondary" className="text-[10px] bg-blue-50 text-blue-700 border-blue-100 py-0 px-2">
-                                        {u.name}
-                                      </Badge>
-                                    ))}
-                                    {assignedUsers.length === 0 && !isNotRenewed && (
-                                      <span className="text-[10px] text-muted-foreground italic">Non assegnato</span>
-                                    )}
-                                    {isNotRenewed && (
-                                      <span className="text-[10px] text-destructive font-bold uppercase">—</span>
+                                  <div className="flex flex-col gap-1">
+                                    <div className="flex flex-wrap gap-1">
+                                      {assignedUsers.map(u => (
+                                        <Badge key={u.id} variant="secondary" className="text-[10px] bg-blue-50 text-blue-700 border-blue-100 py-0 px-2">
+                                          {u.name}
+                                        </Badge>
+                                      ))}
+                                      {assignedUsers.length === 0 && !isNotRenewed && (
+                                        <span className="text-[10px] text-muted-foreground italic">Non assegnato</span>
+                                      )}
+                                    </div>
+                                    {item.plannedDeadline && (
+                                      <span className="text-[9px] font-black text-primary uppercase flex items-center gap-1">
+                                        <Clock className="h-2.5 w-2.5" /> Scade il: {format(parseISO(item.plannedDeadline), 'dd/MM/yyyy')}
+                                      </span>
                                     )}
                                   </div>
                                 </TableCell>
@@ -1430,43 +1446,15 @@ export default function ContrattiPage() {
                                   <div className="flex justify-end gap-2">
                                     {!isNotRenewed && isSuperAdmin && (
                                       <>
-                                        <Popover>
-                                          <PopoverTrigger asChild>
-                                            <Button variant="ghost" size="icon" className="h-8 w-8 text-primary hover:bg-primary/10" title="Assegna a...">
-                                              <UserCog className="h-4 w-4" />
-                                            </Button>
-                                          </PopoverTrigger>
-                                          <PopoverContent className="w-64 p-0 shadow-xl border-none" align="end">
-                                            <div className="p-3 border-b bg-slate-50/50">
-                                              <p className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Assegna lavorazione</p>
-                                            </div>
-                                            <div className="max-h-[250px] overflow-y-auto p-2 space-y-1">
-                                              {officeAndAdminUsers.map(user => {
-                                                const isAssigned = (item.assignedToIds || []).includes(user.id);
-                                                return (
-                                                  <button 
-                                                    key={user.id} 
-                                                    type="button"
-                                                    className="w-full flex items-center space-x-3 p-3 rounded-xl hover:bg-slate-100 transition-all text-left"
-                                                    onClick={(e) => {
-                                                      e.preventDefault();
-                                                      e.stopPropagation();
-                                                      handleToggleAssignItem(idx, user.id);
-                                                    }}
-                                                  >
-                                                    <div className={cn(
-                                                      "h-5 w-5 rounded border-2 flex items-center justify-center transition-colors shrink-0",
-                                                      isAssigned ? "bg-primary border-primary text-white" : "border-slate-300 bg-white"
-                                                    )}>
-                                                      {isAssigned && <Check className="h-3.5 w-3.5" />}
-                                                    </div>
-                                                    <span className="flex-1 text-xs font-bold text-slate-700">{user.name}</span>
-                                                  </button>
-                                                );
-                                              })}
-                                            </div>
-                                          </PopoverContent>
-                                        </Popover>
+                                        <Button 
+                                          variant="ghost" 
+                                          size="icon" 
+                                          className="h-8 w-8 text-primary hover:bg-primary/10" 
+                                          title="Gestisci Assegnazione e Note"
+                                          onClick={() => openAssignmentModal(idx)}
+                                        >
+                                          <UserCog className="h-4 w-4" />
+                                        </Button>
 
                                         <Select 
                                           value={item.status || 'pending'} 
@@ -1521,7 +1509,99 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Hidden Export Container per PDF (Dettaglio) */}
+        {/* Modal Gestione Assegnazione (Dialog) */}
+        <Dialog open={isAssignmentModalOpen} onOpenChange={setIsAssignmentModalOpen}>
+          <DialogContent className="sm:max-w-[550px] rounded-2xl overflow-hidden p-0">
+            <DialogHeader className="p-6 border-b bg-slate-50/50">
+              <div className="flex items-center gap-3">
+                <div className="p-3 bg-primary/10 text-primary rounded-xl">
+                  <UserCog className="h-6 w-6" />
+                </div>
+                <div>
+                  <DialogTitle className="text-xl font-black tracking-tight">Gestione Incaricati</DialogTitle>
+                  <DialogDescription className="font-bold text-[10px] uppercase text-primary tracking-widest">
+                    {assignmentTargetIdx !== null && viewingContract?.items?.[assignmentTargetIdx].name}
+                  </DialogDescription>
+                </div>
+              </div>
+            </DialogHeader>
+
+            <div className="p-6 space-y-6">
+              <div className="space-y-3">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">1. Seleziona Incaricati (Team Ufficio)</Label>
+                <div className="grid grid-cols-1 gap-2 p-3 bg-slate-50 border rounded-xl max-h-[180px] overflow-y-auto">
+                  {officeAndAdminUsers.map(user => {
+                    const isSelected = assignUsers.includes(user.id);
+                    return (
+                      <button 
+                        key={user.id}
+                        type="button"
+                        className={cn(
+                          "w-full flex items-center space-x-3 p-2.5 rounded-lg transition-all text-left border",
+                          isSelected ? "bg-white border-primary shadow-sm" : "bg-transparent border-transparent hover:bg-white hover:border-slate-200"
+                        )}
+                        onClick={() => {
+                          setAssignUsers(prev => prev.includes(user.id) ? prev.filter(id => id !== user.id) : [...prev, user.id]);
+                        }}
+                      >
+                        <div className={cn(
+                          "h-5 w-5 rounded border-2 flex items-center justify-center transition-colors shrink-0",
+                          isSelected ? "bg-primary border-primary text-white" : "border-slate-300 bg-white"
+                        )}>
+                          {isSelected && <Check className="h-3.5 w-3.5" />}
+                        </div>
+                        <div className="flex flex-col">
+                          <span className="text-xs font-bold text-slate-700 leading-none">{user.name}</span>
+                          <span className="text-[9px] text-muted-foreground font-medium uppercase mt-1">{user.role}</span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">2. Scadenza Lavorazione</Label>
+                  <div className="relative">
+                    <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                    <Input 
+                      type="date" 
+                      className="h-11 rounded-xl pl-10"
+                      value={assignDeadline}
+                      onChange={(e) => setAssignDeadline(e.target.value)}
+                    />
+                  </div>
+                </div>
+                <div className="bg-amber-50 p-3 rounded-xl border border-amber-100 flex items-start gap-2">
+                  <Info className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                  <p className="text-[10px] text-amber-800 leading-tight">
+                    Questa data verrà visualizzata nello scadenzario dell'operatore come termine massimo per la chiusura del task.
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">3. Note ed Istruzioni per il Team</Label>
+                <Textarea 
+                  placeholder="Inserisci dettagli tecnici, priorità o specifiche per l'esecuzione di questo servizio..."
+                  className="min-h-[100px] bg-slate-50 border-none shadow-inner rounded-xl text-sm"
+                  value={assignNotes}
+                  onChange={(e) => setAssignNotes(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <DialogFooter className="p-6 border-t bg-slate-50/50 flex flex-row items-center justify-between">
+              <Button variant="ghost" onClick={() => setIsAssignmentModalOpen(false)} className="font-bold rounded-xl px-6">Annulla</Button>
+              <Button onClick={handleSaveAssignment} className="font-black px-10 rounded-xl shadow-lg shadow-primary/20 h-11">
+                Conferma Assegnazione
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Hidden Export Containers (PDF) */}
         <div className="fixed -left-[2000px] top-0 pointer-events-none">
           <div id="export-contract-container" className="bg-white p-12 w-[800px] text-slate-800 flex flex-col min-h-[1100px]">
             {viewingContract && (

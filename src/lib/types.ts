@@ -122,6 +122,8 @@ export interface ContractLineItem {
   trainees?: TraineeInfo[]; // Lista corsisti associati
   completionNotes?: string; // Note inserite alla chiusura
   completionAttachments?: Array<{ name: string, size: string, url?: string }>; // Documenti prodotti
+  plannedDeadline?: string; // Data di scadenza pianificata per la lavorazione
+  assignmentNotes?: string; // Note/Istruzioni per l'incaricato
 }
 
 export interface Contract {
