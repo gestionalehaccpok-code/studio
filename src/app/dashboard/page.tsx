@@ -62,6 +62,7 @@ export default function DashboardPage() {
 
   const isOfficeUser = currentUserProfile?.role === 'ufficio';
   const isSuperadmin = currentUserProfile?.role === 'superadmin';
+  const isConsultant = currentUserProfile?.role === 'consulente';
 
   const accessibleData = useMemo(() => {
     if (!currentUserProfile) return { jobs: [], clients: [] };
@@ -214,7 +215,7 @@ export default function DashboardPage() {
   }, [accessibleData, startDate, endDate, currentUserProfile, jobs, isOfficeUser]);
 
   const analyticalData = useMemo(() => {
-    if (!isSuperadmin || !isMounted) return null;
+    if (!isMounted) return null;
 
     const clientRevenue: Record<string, number> = {};
     const serviceCounts: Record<string, number> = {};
@@ -248,7 +249,7 @@ export default function DashboardPage() {
       .slice(0, 5);
 
     return { topSpender, lowSpender, topServices };
-  }, [accessibleData, clients, isSuperadmin, isMounted]);
+  }, [accessibleData, clients, isMounted]);
 
   const recentAcquisitions = useMemo(() => {
     return [...accessibleData.jobs]
@@ -320,8 +321,8 @@ export default function DashboardPage() {
           ))}
         </div>
 
-        {/* Analytical Section for Superadmin */}
-        {isSuperadmin && analyticalData && (
+        {/* Analytical Section for Superadmin and Consultant */}
+        {(isSuperadmin || isConsultant) && analyticalData && (
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-7">
             <Card className="col-span-4 shadow-sm border-none bg-white overflow-hidden">
               <CardHeader className="bg-slate-50/50 border-b">
@@ -393,7 +394,7 @@ export default function DashboardPage() {
                     <div className="p-1.5 bg-red-100 text-red-600 rounded-lg">
                       <TrendingDown className="h-4 w-4" />
                     </div>
-                    <CardTitle className="text-sm font-black uppercase tracking-widest text-red-700">Low Spender</CardTitle>
+                    <CardTitle className="text-sm font-black uppercase tracking-widest text-green-700">Low Spender</CardTitle>
                   </div>
                 </CardHeader>
                 <CardContent className="pt-6">
@@ -420,8 +421,8 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* Historical/Financial Section for Area Managers and Consultants */}
-        {(currentUserProfile?.role === 'capo area' || currentUserProfile?.role === 'consulente') && (
+        {/* Historical/Financial Section ONLY for Area Managers */}
+        {(currentUserProfile?.role === 'capo area') && (
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-7">
             <Card className="col-span-4 shadow-sm border-none bg-white">
               <CardHeader className="border-b bg-slate-50/50">
