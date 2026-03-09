@@ -4,7 +4,7 @@ import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, Calendar, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Users as UsersIcon, ShieldCheck, Network, Trash2, UserPlus, FileCheck, GraduationCap, Upload, Edit2, Clock, FileStack, Paperclip, ExternalLink, FlaskConical, Droplets, Pizza } from "lucide-react";
+import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, Calendar, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Users as UsersIcon, ShieldCheck, Network, Trash2, UserPlus, FileCheck, GraduationCap, Upload, Edit2, Clock, FileStack, Paperclip, ExternalLink, FlaskConical, Droplets, Pizza, Check } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
@@ -1202,10 +1202,10 @@ export default function ClientsPage() {
 
         {/* Modal Visualizzazione Verbale */}
         <Dialog open={!!viewingReport} onOpenChange={(open) => !open && setViewingReport(null)}>
-          <DialogContent className="sm:max-w-[850px] max-h-[90vh] flex flex-col p-0 overflow-hidden">
+          <DialogContent className="sm:max-w-[950px] max-h-[90vh] flex flex-col p-0 overflow-hidden rounded-2xl">
             <DialogHeader className="p-6 border-b bg-card">
               <div className="flex items-center justify-between">
-                <DialogTitle className="text-2xl font-black">Verbale {viewingReport?.id}</DialogTitle>
+                <DialogTitle className="text-2xl font-black">Verbale Ispezione {viewingReport?.id}</DialogTitle>
                 <div className="flex gap-2">
                   <Button variant="outline" size="sm" className="gap-2" onClick={handleShareReportWhatsApp} disabled={isExporting}>
                     {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <MessageSquare className="h-4 w-4" />} WhatsApp
@@ -1217,75 +1217,143 @@ export default function ClientsPage() {
               </div>
             </DialogHeader>
             <div className="flex-1 overflow-y-auto p-10 bg-slate-100/50">
-              <div id="client-report-preview" className="bg-white shadow-xl p-12 min-h-[1000px] border min-w-[700px] mx-auto text-slate-800">
+              <div id="client-report-preview" className="bg-white shadow-xl p-12 min-h-[1000px] border max-w-4xl mx-auto text-slate-800 rounded-lg">
                 <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-8">
                   <div className="space-y-1">
-                    <h2 className="text-2xl font-black text-primary uppercase">Chemichal S.p.A.</h2>
-                    <p className="text-[9px] leading-relaxed">
+                    {logo && <Image src={logo.imageUrl} alt="Logo" width={180} height={60} className="mb-2 object-contain" />}
+                    <h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2>
+                    <p className="text-[10px] leading-relaxed font-medium">
                       Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
                       P.IVA 01787260767 - Numero Verde 800980404
                     </p>
                   </div>
                   <div className="text-right">
                     <h1 className="text-2xl font-black uppercase tracking-tighter">Verbale Tecnico</h1>
-                    <p className="text-xs font-bold text-muted-foreground">ID: {viewingReport?.id}</p>
-                    <p className="text-[10px]">Data: {viewingReport?.date}</p>
+                    <p className="text-sm font-bold text-muted-foreground">ID: {viewingReport?.id}</p>
+                    <p className="text-[10px] font-bold">Data: {viewingReport?.date}</p>
                   </div>
                 </div>
-                <div className="space-y-8">
-                  <div className="p-4 bg-slate-50 border rounded-lg">
-                    <h3 className="text-[10px] font-black uppercase tracking-widest text-primary mb-2 border-b">Riferimenti</h3>
-                    <div className="grid grid-cols-2 gap-4 text-xs">
-                      <div>
-                        <p className="text-muted-foreground uppercase text-[8px] font-bold">Cliente</p>
-                        <p className="font-bold">{selectedClient?.name}</p>
-                        <p className="text-[9px] text-muted-foreground">{selectedClient?.address}, {selectedClient?.city}</p>
-                      </div>
-                      <div>
-                        <p className="text-muted-foreground uppercase text-[8px] font-bold">Protocollo</p>
-                        <p className="font-mono font-bold text-primary">{viewingReport?.contractId}</p>
-                      </div>
+                <div className="space-y-10">
+                  <div className="grid grid-cols-2 gap-12">
+                    <div className="space-y-2">
+                      <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b pb-1">Dati Cliente</h3>
+                      <p className="text-sm font-black text-slate-800">{selectedClient?.name}</p>
+                      <p className="text-xs text-slate-600">{selectedClient?.address}, {selectedClient?.city}</p>
+                      <p className="text-[10px] font-mono text-muted-foreground">P.IVA: {selectedClient?.vatNumber}</p>
+                    </div>
+                    <div className="space-y-2 text-right">
+                      <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b pb-1">Riferimenti</h3>
+                      <p className="text-xs font-medium">Protocollo Rif: <span className="font-mono font-bold text-primary">{viewingReport?.contractId}</span></p>
                     </div>
                   </div>
 
+                  {/* Checklist Section */}
+                  {viewingReport?.inspectionData?.checklist && (
+                    <div className="space-y-4">
+                      <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b pb-1">Esito Verifiche</h3>
+                      <div className="grid gap-2">
+                        {viewingReport.inspectionData.checklist.map((item, i) => (
+                          <div key={i} className="flex items-center justify-between text-xs py-2 px-3 bg-slate-50/50 border rounded-lg">
+                            <span className="flex-1 pr-4 font-medium text-slate-700">{item.label}</span>
+                            <Badge variant="outline" className={cn(
+                              "uppercase text-[8px] font-black px-3 py-0.5",
+                              item.status === 'conforme' ? "bg-green-100 text-green-700 border-green-200" :
+                              item.status === 'non_conforme' ? "bg-red-100 text-red-700 border-red-200" : "bg-slate-100 text-slate-500"
+                            )}>
+                              {item.status.replace('_', ' ')}
+                            </Badge>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   {/* Campionamenti Section */}
                   {viewingReport?.inspectionData && ((viewingReport.inspectionData.tamponi?.length || 0) > 0 || (viewingReport.inspectionData.prelieviAcqua?.length || 0) > 0 || (viewingReport.inspectionData.prelieviAlimenti?.length || 0) > 0) && (
-                    <div className="space-y-4">
-                      <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b">Campionamenti Eseguiti</h3>
-                      <div className="space-y-4">
-                        {viewingReport.inspectionData.tamponi?.map((t, i) => (
-                          <div key={i} className="flex justify-between items-center text-[10px] border-b border-slate-50 pb-1">
-                            <span className="flex items-center gap-2 font-bold"><FlaskConical className="h-3 w-3" /> TAMPONE: {t.analysisName} ({t.pointDescription})</span>
-                            <span className="text-[9px]">Ora: {t.time}</span>
+                    <div className="space-y-6">
+                      <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b pb-1">Campionamenti Eseguiti</h3>
+                      <div className="space-y-6">
+                        {viewingReport.inspectionData.tamponi?.length > 0 && (
+                          <div className="space-y-2">
+                            <p className="text-[9px] font-black uppercase text-muted-foreground flex items-center gap-2"><FlaskConical className="h-3 w-3 text-primary" /> Tamponi Superficiali</p>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                              {viewingReport.inspectionData.tamponi.map((t, i) => (
+                                <div key={i} className="flex justify-between items-center text-[10px] bg-slate-50 border p-3 rounded-xl">
+                                  <div className="font-bold text-slate-800">
+                                    <p>{t.analysisName}</p>
+                                    <p className="text-[9px] text-muted-foreground italic font-medium">{t.pointDescription}</p>
+                                  </div>
+                                  <span className="bg-white px-2 py-0.5 rounded border text-[8px] font-black">Ore {t.time}</span>
+                                </div>
+                              ))}
+                            </div>
                           </div>
-                        ))}
-                        {viewingReport.inspectionData.prelieviAcqua?.map((w, i) => (
-                          <div key={i} className="flex justify-between items-center text-[10px] border-b border-slate-50 pb-1">
-                            <span className="flex items-center gap-2 font-bold text-blue-600"><Droplets className="h-3 w-3" /> ACQUA: {w.analysisName} ({w.pointDescription})</span>
-                            <span className="text-[9px]">{w.temperature}°C | Ora: {w.time}</span>
+                        )}
+                        {viewingReport.inspectionData.prelieviAcqua?.length > 0 && (
+                          <div className="space-y-2">
+                            <p className="text-[9px] font-black uppercase text-blue-600 flex items-center gap-2"><Droplets className="h-4 w-4" /> Analisi Acqua</p>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                              {viewingReport.inspectionData.prelieviAcqua.map((w, i) => (
+                                <div key={i} className="flex justify-between items-center text-[10px] bg-blue-50/30 border border-blue-100 p-3 rounded-xl">
+                                  <div className="font-bold text-blue-800">
+                                    <p>{w.analysisName}</p>
+                                    <p className="text-[9px] text-blue-600/70 italic font-medium">{w.pointDescription}</p>
+                                  </div>
+                                  <div className="flex flex-col items-end gap-1">
+                                    <span className="bg-white px-2 py-0.5 rounded border border-blue-100 text-[8px] font-black text-blue-600">{w.temperature}°C</span>
+                                    <span className="text-[8px] font-bold text-blue-500">Ore {w.time}</span>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
                           </div>
-                        ))}
-                        {viewingReport.inspectionData.prelieviAlimenti?.map((a, i) => (
-                          <div key={i} className="flex justify-between items-center text-[10px] border-b border-slate-50 pb-1">
-                            <span className="flex items-center gap-2 font-bold text-orange-600"><Pizza className="h-3 w-3" /> ALIMENTO: {a.analysisName} ({a.pointDescription})</span>
-                            <span className="text-[9px]">Ora: {a.time}</span>
+                        )}
+                        {viewingReport.inspectionData.prelieviAlimenti?.length > 0 && (
+                          <div className="space-y-2">
+                            <p className="text-[9px] font-black uppercase text-orange-600 flex items-center gap-2"><Pizza className="h-3 w-3" /> Matrici Alimentari</p>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                              {viewingReport.inspectionData.prelieviAlimenti.map((a, i) => (
+                                <div key={i} className="flex justify-between items-center text-[10px] bg-orange-50/30 border border-orange-100 p-3 rounded-xl">
+                                  <div className="font-bold text-orange-800">
+                                    <p>{a.analysisName}</p>
+                                    <p className="text-[9px] text-orange-600/70 italic font-medium">{a.pointDescription}</p>
+                                  </div>
+                                  <span className="bg-white px-2 py-0.5 rounded border border-orange-100 text-[8px] font-bold text-orange-600">Ore {a.time}</span>
+                                </div>
+                              ))}
+                            </div>
                           </div>
-                        ))}
+                        )}
                       </div>
                     </div>
                   )}
 
                   {viewingReport?.content && (
-                    <div className="space-y-2">
-                      <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b">Note Tecniche</h3>
-                      <div className="whitespace-pre-wrap text-[11px] leading-relaxed font-body text-slate-700">{viewingReport.content}</div>
+                    <div className="space-y-4">
+                      <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b pb-1">Note ed Osservazioni</h3>
+                      <div className="whitespace-pre-wrap text-xs leading-relaxed text-slate-700 font-medium bg-slate-50/30 p-4 rounded-xl border border-dashed">
+                        {viewingReport.content}
+                      </div>
                     </div>
                   )}
+
+                  <div className="mt-12 pt-12 flex justify-between gap-12 border-t border-dashed border-slate-300">
+                    <div className="flex-1 pt-2">
+                      <p className="text-[8px] font-black uppercase text-muted-foreground mb-8">Firma del Committente</p>
+                      {viewingReport?.signature?.data && (
+                        <img src={viewingReport.signature.data} alt="Firma" className="h-16 object-contain" />
+                      )}
+                    </div>
+                    <div className="flex-1 pt-2 text-right">
+                      <p className="text-[8px] font-black uppercase text-muted-foreground mb-8">L'Ispettore Chemichal S.p.A.</p>
+                      <p className="text-[10px] font-bold text-slate-800">{users.find(u => u.id === viewingReport?.inspectorId)?.name}</p>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
             <DialogFooter className="p-6 border-t bg-card">
-              <Button variant="ghost" onClick={() => setViewingReport(null)}>Chiudi</Button>
+              <Button variant="ghost" onClick={() => setViewingReport(null)}>Chiudi Anteprima</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -1311,8 +1379,8 @@ export default function ClientsPage() {
                   <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-8">
                     <div className="space-y-1">
                       {logo && <Image src={logo.imageUrl} alt={logo.description} width={180} height={60} className="mb-2 object-contain" />}
-                      <h2 className="text-2xl font-black text-primary uppercase">Chemichal S.p.A.</h2>
-                      <p className="text-[10px] leading-relaxed">
+                      <h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2>
+                      <p className="text-[10px] leading-relaxed font-medium">
                         Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
                         P.IVA 01787260767 - Numero Verde 800980404
                       </p>
@@ -1320,45 +1388,45 @@ export default function ClientsPage() {
                     <div className="text-right">
                       <h1 className="text-3xl font-black tracking-tighter uppercase">Contratto</h1>
                       <p className="text-sm font-bold text-muted-foreground">ID: {viewingContract?.id}</p>
-                      <p className="text-xs">Data: {viewingContract?.startDate}</p>
+                      <p className="text-xs font-bold">Data: {viewingContract?.startDate}</p>
                     </div>
                   </div>
                   <div className="grid grid-cols-1 gap-12 mb-12">
                     <div className="space-y-3">
-                      <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b">Dati Committente</h3>
+                      <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b pb-1">Dati Committente</h3>
                       <div className="space-y-1">
-                        <p className="text-sm font-black">{selectedClient?.name}</p>
-                        <p className="text-xs">{selectedClient?.address}</p>
-                        <p className="text-xs">{selectedClient?.city} ({selectedClient?.province})</p>
-                        <p className="text-xs">P.IVA: {selectedClient?.vatNumber}</p>
+                        <p className="text-sm font-black text-slate-800">{selectedClient?.name}</p>
+                        <p className="text-xs text-slate-600">{selectedClient?.address}</p>
+                        <p className="text-xs text-slate-600">{selectedClient?.city} ({selectedClient?.province})</p>
+                        <p className="text-xs font-mono text-muted-foreground uppercase">P.IVA: {selectedClient?.vatNumber}</p>
                       </div>
                     </div>
                   </div>
                   <div className="flex-1">
                     <Table>
-                      <TableHeader><TableRow className="border-b-2"><TableHead className="h-8 text-[10px] font-black">DESCRIZIONE</TableHead><TableHead className="h-8 text-[10px] font-black text-center">QTÀ</TableHead><TableHead className="h-8 text-[10px] font-black text-right">TOTALE</TableHead></TableRow></TableHeader>
+                      <TableHeader><TableRow className="border-b-2 border-slate-200"><TableHead className="h-8 text-[10px] font-black uppercase">DESCRIZIONE</TableHead><TableHead className="h-8 text-[10px] font-black text-center uppercase">QTÀ</TableHead><TableHead className="h-8 text-[10px] font-black text-right uppercase">TOTALE</TableHead></TableRow></TableHeader>
                       <TableBody>
                         {viewingContract?.items?.map((item, idx) => (
-                          <TableRow key={idx} className="border-b">
-                            <TableCell className="text-xs font-bold py-4">{item.name}</TableCell>
-                            <TableCell className="text-xs text-center">{item.qty}</TableCell>
-                            <TableCell className="text-xs text-right font-black">€{(item.price * item.qty * (1 + item.taxRate / 100)).toLocaleString('it-IT', { minimumFractionDigits: 2 })}</TableCell>
+                          <TableRow key={idx} className="border-b border-slate-100">
+                            <TableCell className="text-xs font-bold py-4 text-slate-700">{item.name}</TableCell>
+                            <TableCell className="text-xs text-center font-medium">{item.qty}</TableCell>
+                            <TableCell className="text-xs text-right font-black text-primary">€{(item.price * item.qty * (1 + item.taxRate / 100)).toLocaleString('it-IT', { minimumFractionDigits: 2 })}</TableCell>
                           </TableRow>
                         ))}
                       </TableBody>
                     </Table>
                   </div>
-                  <div className="mt-12 space-y-4 bg-slate-50 p-6 border-t-2">
-                    <Separator />
+                  <div className="mt-12 space-y-4 bg-slate-50/50 p-6 border-t-2 border-slate-200">
+                    <Separator className="bg-slate-200" />
                     <div className="flex justify-between items-center">
-                      <span className="text-sm font-black uppercase">Totale Contratto</span>
+                      <span className="text-sm font-black uppercase text-slate-600">Totale Contratto (IVA incl.)</span>
                       <span className="text-2xl font-black text-primary">€{isMounted ? (viewingContract?.value || 0).toLocaleString('it-IT', { minimumFractionDigits: 2 }) : "..."}</span>
                     </div>
                   </div>
                </div>
             </div>
             <DialogFooter className="p-6 border-t bg-card">
-              <Button variant="ghost" onClick={() => setViewingContract(null)}>Chiudi</Button>
+              <Button variant="ghost" onClick={() => setViewingContract(null)}>Chiudi Anteprima</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
