@@ -3,10 +3,14 @@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Building2, User, MapPin, Fingerprint, Hash, Mail, Phone, Users } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Building2, User, MapPin, Fingerprint, Hash, Mail, Phone, Users, Scan, Loader2 } from "lucide-react";
 import { Client, User as SystemUser } from "@/lib/types";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { Badge } from "@/components/ui/badge";
+import { useRef, useState } from "react";
+import { useToast } from "@/hooks/use-toast";
+import { extractClientData } from "@/ai/flows/ai-client-data-extractor";
 
 interface ClientFormProps {
   formData: Partial<Client>;
@@ -16,9 +20,57 @@ interface ClientFormProps {
 
 export default function ClientForm({ formData, setFormData, isEdit = false }: ClientFormProps) {
   const { users } = useUsers();
+  const { toast } = useToast();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isScanning, setIsScanning] = useState(false);
   
   const handleInputChange = (field: keyof Client, value: any) => {
     setFormData((prev: any) => ({ ...prev, [field]: value }));
+  };
+
+  const handleAiScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsScanning(true);
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      const base64 = event.target?.result as string;
+      try {
+        const extractedData = await extractClientData({ imageDataUri: base64 });
+        
+        // Merge extracted data with current form data
+        setFormData((prev: any) => ({
+          ...prev,
+          name: extractedData.name || prev.name,
+          vatNumber: extractedData.vatNumber || prev.vatNumber,
+          legalRepresentative: extractedData.legalRepresentative || prev.legalRepresentative,
+          address: extractedData.address || prev.address,
+          city: extractedData.city || prev.city,
+          province: (extractedData.province || prev.province || "").toUpperCase().substring(0, 2),
+          email: extractedData.email || prev.email,
+          phone: extractedData.phone || prev.phone,
+          pec: extractedData.pec || prev.pec,
+          sdi: extractedData.sdi || prev.sdi,
+        }));
+
+        toast({
+          title: "Scansione Completata",
+          description: "I dati rilevati sono stati inseriti nel modulo. Verifica la correttezza prima di salvare.",
+        });
+      } catch (err) {
+        console.error(err);
+        toast({
+          title: "Errore Scansione",
+          description: "L'AI non è riuscita ad analizzare il documento. Riprova con una foto più nitida.",
+          variant: "destructive"
+        });
+      } finally {
+        setIsScanning(false);
+        if (fileInputRef.current) fileInputRef.current.value = "";
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   const internalStaff = users.filter(u => u.role === 'capo area' || u.role === 'consulente');
@@ -34,6 +86,36 @@ export default function ClientForm({ formData, setFormData, isEdit = false }: Cl
 
   return (
     <div className="grid gap-8">
+      {/* AI Scan Header */}
+      {!isEdit && (
+        <div className="bg-primary/5 border border-primary/10 rounded-2xl p-6 flex flex-col md:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div className="p-3 bg-primary text-white rounded-xl shadow-lg shadow-primary/20">
+              {isScanning ? <Loader2 className="h-6 w-6 animate-spin" /> : <Scan className="h-6 w-6" />}
+            </div>
+            <div>
+              <h4 className="font-black text-sm uppercase tracking-tight">Compilazione Rapida AI</h4>
+              <p className="text-xs text-muted-foreground font-medium">Carica una foto del biglietto da visita o di un documento per compilare i dati automaticamente.</p>
+            </div>
+          </div>
+          <Button 
+            variant="outline" 
+            className="w-full md:w-auto h-11 px-8 gap-2 font-bold border-primary text-primary hover:bg-primary/5 rounded-xl transition-all"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={isScanning}
+          >
+            {isScanning ? "Analisi in corso..." : "Scansiona Documento"}
+          </Button>
+          <input 
+            type="file" 
+            className="hidden" 
+            ref={fileInputRef} 
+            accept="image/*" 
+            onChange={handleAiScan} 
+          />
+        </div>
+      )}
+
       {/* Sezione 1: Dati Generali */}
       <div className="space-y-4">
         <h3 className="text-sm font-bold uppercase tracking-widest text-muted-foreground border-b pb-2">Dati Generali</h3>
