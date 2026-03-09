@@ -111,8 +111,13 @@ export default function ContrattiPage() {
   const [isOtpSent, setIsOtpSent] = useState(false);
   const [otpTimestamp, setOtpTimestamp] = useState<string | null>(null);
 
-  // Viewing state
-  const [viewingContract, setViewingContract] = useState<Contract | null>(null);
+  // Viewing state (Synced with context via ID)
+  const [viewingContractId, setViewingContractId] = useState<string | null>(null);
+  const viewingContract = useMemo(() => 
+    allJobs.find(j => j.id === viewingContractId) || null, 
+    [allJobs, viewingContractId]
+  );
+
   const [chatMessage, setChatMessage] = useState("");
   const [paymentAmount, setPaymentAmount] = useState(0);
   const [paymentDate, setPaymentDate] = useState(format(new Date(), 'yyyy-MM-dd'));
@@ -455,7 +460,6 @@ export default function ContrattiPage() {
   const handleToggleAssignItem = (itemIdx: number, userId: string) => {
     if (!viewingContract || !isSuperAdmin) return;
     
-    // Proper immutable state update for nested arrays
     const newItems = [...(viewingContract.items || [])];
     const itemToUpdate = { ...newItems[itemIdx] };
     const currentAssignments = [...(itemToUpdate.assignedToIds || [])];
@@ -468,7 +472,7 @@ export default function ContrattiPage() {
     newItems[itemIdx] = itemToUpdate;
     
     updateJob(viewingContract.id, { items: newItems });
-    setViewingContract({ ...viewingContract, items: newItems });
+    // Not calling setViewingContract since it's derived from jobs
   };
 
   const handleUpdateItemStatus = (itemIdx: number, status: string) => {
@@ -476,14 +480,12 @@ export default function ContrattiPage() {
     const items = [...(viewingContract.items || [])];
     items[itemIdx] = { ...items[itemIdx], status: status as any };
     updateJob(viewingContract.id, { items });
-    setViewingContract({ ...viewingContract, items });
   };
 
   const handleSendMessage = () => {
     if (!viewingContract || !chatMessage.trim() || !currentUserProfile) return;
     const messages = [...(viewingContract.internalMessages || []), { id: Date.now().toString(), text: chatMessage, date: format(new Date(), 'dd/MM HH:mm'), authorId: currentUserProfile.id }];
     updateJob(viewingContract.id, { internalMessages: messages });
-    setViewingContract({ ...viewingContract, internalMessages: messages });
     setChatMessage("");
   };
 
@@ -513,7 +515,6 @@ export default function ContrattiPage() {
     const totalPaid = manualTotal + paidInstallments;
     const pStatus: PaymentStatus = totalPaid >= viewingContract.value ? 'saldato' : 'parziale';
     updateJob(viewingContract.id, { payments, paymentStatus: pStatus });
-    setViewingContract({ ...viewingContract, payments, paymentStatus: pStatus });
     setPaymentAmount(0); setPaymentNote("");
     toast({ title: "Pagamento Registrato" });
   };
@@ -527,7 +528,6 @@ export default function ContrattiPage() {
     const totalPaid = manualTotal + paidInstallments;
     const pStatus: PaymentStatus = totalPaid >= viewingContract.value ? 'saldato' : 'parziale';
     updateJob(viewingContract.id, { installments: newInstallments, paymentStatus: pStatus });
-    setViewingContract({ ...viewingContract, installments: newInstallments, paymentStatus: pStatus });
     toast({ title: newInstallments[idx].paid ? "Rata Incassata" : "Rata ripristinata" });
   };
 
@@ -629,7 +629,7 @@ export default function ContrattiPage() {
                           variant="ghost" 
                           size="icon" 
                           className="h-8 w-8 text-primary"
-                          onClick={() => setViewingContract(contract)}
+                          onClick={() => setViewingContractId(contract.id)}
                         >
                           <Eye className="h-4 w-4" />
                         </Button>
@@ -1067,7 +1067,7 @@ export default function ContrattiPage() {
         </Dialog>
 
         {/* Modal Dettaglio Contratto */}
-        <Dialog open={!!viewingContract} onOpenChange={(open) => !open && setViewingContract(null)}>
+        <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
           <DialogContent className="sm:max-w-[1000px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-2xl">
             <DialogHeader className="p-6 border-b bg-slate-50/50">
               <div className="flex items-center justify-between">
@@ -1446,8 +1446,13 @@ export default function ContrattiPage() {
                                                 return (
                                                   <button 
                                                     key={user.id} 
-                                                    className="w-full flex items-center space-x-3 p-3 rounded-xl hover:bg-slate-100 transition-all active:scale-95 text-left"
-                                                    onClick={() => handleToggleAssignItem(idx, user.id)}
+                                                    type="button"
+                                                    className="w-full flex items-center space-x-3 p-3 rounded-xl hover:bg-slate-100 transition-all text-left"
+                                                    onClick={(e) => {
+                                                      e.preventDefault();
+                                                      e.stopPropagation();
+                                                      handleToggleAssignItem(idx, user.id);
+                                                    }}
                                                   >
                                                     <div className={cn(
                                                       "h-5 w-5 rounded border-2 flex items-center justify-center transition-colors shrink-0",
@@ -1512,7 +1517,7 @@ export default function ContrattiPage() {
               </div>
             </Tabs>
             
-            <DialogFooter className="p-6 border-t bg-slate-50/50"><Button variant="outline" className="font-bold rounded-xl px-8" onClick={() => setViewingContract(null)}>Chiudi</Button></DialogFooter>
+            <DialogFooter className="p-6 border-t bg-slate-50/50"><Button variant="outline" className="font-bold rounded-xl px-8" onClick={() => setViewingContractId(null)}>Chiudi</Button></DialogFooter>
           </DialogContent>
         </Dialog>
 
