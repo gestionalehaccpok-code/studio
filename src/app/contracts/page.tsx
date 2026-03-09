@@ -1056,6 +1056,7 @@ export default function ContrattiPage() {
                           <Button className="w-full bg-blue-600 hover:bg-blue-700 h-11 font-bold rounded-xl gap-2 shadow-lg shadow-blue-100" onClick={handleSendOtpViaWhatsApp} disabled={!selectedClientId}><Send className="h-4 w-4" /> Invia Codice di Sottoscrizione</Button>
                         ) : (
                           <div className="space-y-4 animate-in zoom-in duration-300">
+                            <div className="space-y-4 animate-in zoom-in duration-300">
                             <div className="space-y-2">
                               <Label className="text-[10px] font-black uppercase text-muted-foreground">Inserisci il codice ricevuto dal cliente</Label>
                               <Input placeholder="Esempio: 123456" className="h-12 text-center text-xl font-black tracking-[0.5em] rounded-xl border-2 focus:border-blue-500" value={enteredOtpCode} onChange={(e) => setEnteredOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))} maxLength={6} />
@@ -1078,6 +1079,52 @@ export default function ContrattiPage() {
               ) : (
                 <Button className="px-10 font-black" onClick={handleCreateJob} disabled={!isStep6Valid}>Finalizza Contratto</Button>
               )}
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Aggiungi Corsista */}
+        <Dialog open={isAddTraineeOpen} onOpenChange={setIsAddTraineeOpen}>
+          <DialogContent className="sm:max-w-[500px]">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <UserPlus className="h-5 w-5 text-primary" /> Aggiungi Corsista
+              </DialogTitle>
+              <DialogDescription>Inserisci i dati anagrafici del partecipante al corso.</DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-4 py-4">
+              <div className="space-y-2">
+                <Label>Nome e Cognome</Label>
+                <Input value={newTrainee.name} onChange={e => setNewTrainee({...newTrainee, name: e.target.value})} placeholder="es. Mario Rossi" />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Luogo di Nascita</Label>
+                  <Input value={newTrainee.birthPlace} onChange={e => setNewTrainee({...newTrainee, birthPlace: e.target.value})} />
+                </div>
+                <div className="space-y-2">
+                  <Label>Data di Nascita</Label>
+                  <Input type="date" value={newTrainee.birthDate} onChange={e => setNewTrainee({...newTrainee, birthDate: e.target.value})} />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label>Ruolo Aziendale</Label>
+                <Input value={newTrainee.jobRole} onChange={e => setNewTrainee({...newTrainee, jobRole: e.target.value})} placeholder="es. Operaio, Impiegato..." />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Email (Opzionale)</Label>
+                  <Input value={newTrainee.email} onChange={e => setNewTrainee({...newTrainee, email: e.target.value})} />
+                </div>
+                <div className="space-y-2">
+                  <Label>Telefono (Opzionale)</Label>
+                  <Input value={newTrainee.phone} onChange={e => setNewTrainee({...newTrainee, phone: e.target.value})} />
+                </div>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setIsAddTraineeOpen(false)}>Annulla</Button>
+              <Button onClick={handleAddTrainee} className="font-bold">Aggiungi al Corso</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
