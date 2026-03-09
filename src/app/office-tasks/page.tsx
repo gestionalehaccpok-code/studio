@@ -24,7 +24,14 @@ import {
   Trash2,
   Check,
   RefreshCw,
-  Info
+  Info,
+  Eye,
+  Briefcase,
+  FileDown,
+  Loader2,
+  MessageSquare,
+  ExternalLink,
+  Smartphone
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -40,6 +47,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Separator } from "@/components/ui/separator";
+import { downloadPdf } from "@/lib/pdf-export";
+import Image from "next/image";
+import { PlaceHolderImages } from "@/lib/placeholder-images";
 
 export default function OfficeTasksPage() {
   const { jobs, updateJob } = useJobs();
@@ -58,6 +70,11 @@ export default function OfficeTasksPage() {
   const [completionNotes, setCompletionNotes] = useState("");
   const [completionFiles, setCompletionFiles] = useState<Array<{ name: string, size: string, url?: string }>>([]);
 
+  // Contract View State
+  const [viewingContractId, setViewingContractId] = useState<string | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
+  const [chatMessage, setChatMessage] = useState("");
+
   useEffect(() => {
     setIsMounted(true);
   }, []);
@@ -66,6 +83,22 @@ export default function OfficeTasksPage() {
     if (!authUser) return null;
     return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
   }, [authUser, users]);
+
+  const viewingContract = useMemo(() => 
+    jobs.find(j => j.id === viewingContractId) || null, 
+    [jobs, viewingContractId]
+  );
+
+  const contractFinancials = useMemo(() => {
+    if (!viewingContract) return { subtotal: 0, tax: 0, total: 0, paid: 0, remaining: 0 };
+    const subtotal = viewingContract.items?.reduce((acc, item) => acc + (item.price * item.qty), 0) || 0;
+    const tax = viewingContract.items?.reduce((acc, item) => acc + ((item.price * item.qty) * (item.taxRate / 100)), 0) || 0;
+    const total = subtotal + tax - (viewingContract.discount || 0);
+    const manualPayments = viewingContract.payments?.reduce((acc, p) => acc + p.amount, 0) || 0;
+    const paidInstallments = viewingContract.installments?.reduce((acc, i) => i.paid ? acc + i.amount : acc, 0) || 0;
+    const totalPaid = manualPayments + paidInstallments;
+    return { subtotal, tax, total, paid: totalPaid, remaining: Math.max(0, total - totalPaid) };
+  }, [viewingContract]);
 
   const myTasks = useMemo(() => {
     if (!currentUserProfile || !isMounted) return [];
@@ -151,6 +184,20 @@ export default function OfficeTasksPage() {
     setCompletingTask(null);
   };
 
+  const handleSendMessage = () => {
+    if (!viewingContract || !chatMessage.trim() || !currentUserProfile) return;
+    const messages = [...(viewingContract.internalMessages || []), { id: Date.now().toString(), text: chatMessage, date: format(new Date(), 'dd/MM HH:mm'), authorId: currentUserProfile.id }];
+    updateJob(viewingContract.id, { internalMessages: messages });
+    setChatMessage("");
+  };
+
+  const handleDownloadPdf = async () => {
+    if (!viewingContract) return;
+    setIsExporting(true);
+    await downloadPdf('office-tasks-contract-pdf-export', `Contratto_${viewingContract.id}.pdf`);
+    setIsExporting(false);
+  };
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
       const newFiles = Array.from(e.target.files).map(file => ({
@@ -180,6 +227,8 @@ export default function OfficeTasksPage() {
         return <Badge variant="secondary">{status}</Badge>;
     }
   };
+
+  const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
 
   if (!isMounted) return null;
 
@@ -278,7 +327,18 @@ export default function OfficeTasksPage() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <span className="font-mono text-[10px] font-bold text-muted-foreground uppercase">{task.contractId}</span>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-[10px] font-bold text-muted-foreground uppercase">{task.contractId}</span>
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-6 w-6 text-primary"
+                            onClick={() => setViewingContractId(task.contractId)}
+                            title="Vedi Dettaglio Contratto"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
@@ -426,6 +486,160 @@ export default function OfficeTasksPage() {
                 Conferma Chiusura <Check className="h-4 w-4" />
               </Button>
             </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Dettaglio Contratto (Gestione Principale) */}
+        <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
+          <DialogContent className="sm:max-w-[1000px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-2xl">
+            <DialogHeader className="p-6 border-b bg-slate-50/50">
+              <div className="flex items-center justify-between">
+                <div>
+                  <DialogTitle className="text-2xl font-black tracking-tight flex items-center gap-3">
+                    <Briefcase className="h-6 w-6 text-primary" />
+                    Gestione Contratto {viewingContract?.id}
+                  </DialogTitle>
+                  <DialogDescription className="font-bold text-[10px] uppercase text-primary mt-1">
+                    {clients.find(c => c.id === viewingContract?.clientId)?.name}
+                  </DialogDescription>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Button variant="outline" size="sm" className="gap-2 font-bold" onClick={handleDownloadPdf} disabled={isExporting}>
+                    {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} Scarica PDF
+                  </Button>
+                </div>
+              </div>
+            </DialogHeader>
+            
+            <Tabs defaultValue="anteprima" className="flex-1 flex flex-col overflow-hidden">
+              <div className="px-6 bg-slate-100/50 border-b">
+                <TabsList className="bg-transparent h-12 p-0 gap-6">
+                  <TabsTrigger value="anteprima" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 font-bold gap-2">
+                    <Eye className="h-4 w-4" /> Anteprima
+                  </TabsTrigger>
+                  <TabsTrigger value="allegati" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 font-bold gap-2">
+                    <Paperclip className="h-4 w-4" /> Note e Allegati
+                  </TabsTrigger>
+                  <TabsTrigger value="chat" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 font-bold gap-2">
+                    <MessageSquare className="h-4 w-4" /> Chat Interna
+                  </TabsTrigger>
+                </TabsList>
+              </div>
+
+              <div className="flex-1 overflow-hidden bg-slate-50/50">
+                <TabsContent value="anteprima" className="h-full m-0 p-8 overflow-y-auto">
+                  <div id="office-tasks-contract-pdf-export" className="bg-white shadow-xl mx-auto p-12 min-h-[1000px] border max-w-[800px] text-slate-800 flex flex-col">
+                    <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-8">
+                      <div className="space-y-1">
+                        {logo && <Image src={logo.imageUrl} alt="Logo" width={180} height={60} className="mb-2 object-contain" />}
+                        <h2 className="text-2xl font-black text-primary uppercase">Chemichal S.p.A.</h2>
+                        <p className="text-[10px] leading-relaxed">
+                          Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
+                          P.IVA 01787260767 - Numero Verde 800980404
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <h1 className="text-3xl font-black tracking-tighter uppercase">Contratto</h1>
+                        <p className="text-sm font-bold text-muted-foreground">ID: {viewingContract?.id}</p>
+                        <p className="text-xs">Data: {viewingContract?.startDate}</p>
+                      </div>
+                    </div>
+                    <div className="space-y-8 flex-1">
+                      <div className="grid grid-cols-2 gap-8">
+                        <div className="space-y-2">
+                          <h3 className="text-[10px] font-black uppercase text-primary border-b">Committente</h3>
+                          <p className="text-sm font-black">{clients.find(c => c.id === viewingContract?.clientId)?.name}</p>
+                          <p className="text-xs text-muted-foreground">{clients.find(c => c.id === viewingContract?.clientId)?.address}, {clients.find(c => c.id === viewingContract?.clientId)?.city}</p>
+                        </div>
+                        <div className="space-y-2 text-right">
+                          <h3 className="text-[10px] font-black uppercase text-primary border-b">Consulente Rif.</h3>
+                          <p className="text-xs font-bold">{users.find(u => u.id === viewingContract?.createdBy)?.name}</p>
+                        </div>
+                      </div>
+                      <Table>
+                        <TableHeader><TableRow><TableHead className="text-[10px] font-black">DESCRIZIONE</TableHead><TableHead className="text-[10px] font-black text-center">QTÀ</TableHead><TableHead className="text-[10px] font-black text-right">TOTALE</TableHead></TableRow></TableHeader>
+                        <TableBody>
+                          {viewingContract?.items?.map((item, idx) => (
+                            <TableRow key={idx} className="border-b">
+                              <TableCell className="text-xs font-bold py-4">{item.name}</TableCell>
+                              <TableCell className="text-xs text-center">{item.qty}</TableCell>
+                              <TableCell className="text-xs text-right font-black">€{(item.price * item.qty).toLocaleString('it-IT')}</TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+
+                      <div className="mt-8 space-y-4 border-t-2 pt-6">
+                        <div className="flex justify-between items-center">
+                          <span className="text-sm font-black uppercase">Totale Contratto</span>
+                          <span className="text-2xl font-black text-primary">€{contractFinancials.total.toLocaleString('it-IT')}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-12 pt-12 flex justify-between gap-12">
+                      <div className="flex-1 border-t-2 border-dashed pt-2">
+                        <p className="text-[8px] font-black uppercase text-muted-foreground mb-10">Firma Committente</p>
+                        {viewingContract?.signature?.data && (
+                          <img src={viewingContract.signature.data} alt="Firma" className="h-16 object-contain" />
+                        )}
+                        {viewingContract?.signature?.method === 'otp' && viewingContract.signature.otpDetails && (
+                          <div className="text-[9px] font-bold text-green-600 italic space-y-0.5">
+                            <p className="flex items-center gap-2"><Smartphone className="h-3 w-3" /> Sottoscritto tramite WhatsApp OTP</p>
+                            <p className="text-slate-500 font-medium">Cell: {viewingContract.signature.otpDetails.phone}</p>
+                            <p className="text-slate-500 font-medium">Data/Ora: {format(parseISO(viewingContract.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}</p>
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex-1 border-t-2 border-dashed pt-2 text-right">
+                        <p className="text-[8px] font-black uppercase text-muted-foreground mb-10">Firma Chemichal S.p.A.</p>
+                        <p className="text-[10px] font-bold">{users.find(u => u.id === viewingContract?.createdBy)?.name}</p>
+                      </div>
+                    </div>
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="allegati" className="h-full m-0 p-8 overflow-y-auto">
+                  <div className="space-y-8">
+                    <div className="space-y-4">
+                      <div className="flex items-center gap-2 text-primary"><Info className="h-5 w-5" /><h3 className="font-bold text-lg">Istruzioni del Consulente</h3></div>
+                      <Card className="bg-white border-primary/10 shadow-inner"><CardContent className="p-6 text-sm text-slate-700 leading-relaxed italic">{viewingContract?.officeNotes || "Nessuna istruzione aggiuntiva inserita dal consulente."}</CardContent></Card>
+                    </div>
+                    <div className="space-y-4">
+                      <div className="flex items-center gap-2 text-primary"><Paperclip className="h-5 w-5" /><h3 className="font-bold text-lg">Documentazione Allegata</h3></div>
+                      <div className="grid grid-cols-2 gap-4">
+                        {viewingContract?.attachments?.map((file, i) => (
+                          <div key={i} className="flex items-center justify-between p-4 bg-white border rounded-xl shadow-sm hover:ring-2 ring-primary/10 transition-all group">
+                            <div className="flex items-center gap-3"><div className="p-2 bg-slate-50 rounded-lg"><FileText className="h-5 w-5 text-slate-500" /></div><div className="flex flex-col"><span className="text-sm font-bold text-slate-700 truncate max-w-[150px]">{file.name}</span><span className="text-[9px] text-muted-foreground uppercase font-black">{file.size}</span></div></div>
+                            <Button variant="ghost" size="icon" className="text-primary opacity-0 group-hover:opacity-100 transition-opacity"><ExternalLink className="h-4 w-4" /></Button>
+                          </div>
+                        ))}
+                        {(!viewingContract?.attachments || viewingContract.attachments.length === 0) && <div className="col-span-2 py-12 flex flex-col items-center justify-center text-muted-foreground italic bg-white border border-dashed rounded-xl"><Paperclip className="h-8 w-8 mb-2 opacity-10" /><p className="text-sm">Nessun allegato presente.</p></div>}
+                      </div>
+                    </div>
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="chat" className="h-full m-0 p-8 flex flex-col overflow-hidden">
+                  <div className="flex-1 overflow-y-auto mb-6 pr-4 space-y-4">
+                    {viewingContract?.internalMessages?.map((msg, i) => {
+                      const isMe = msg.authorId === currentUserProfile?.id;
+                      const author = users.find(u => u.id === msg.authorId);
+                      return (
+                        <div key={i} className={cn("flex flex-col max-w-[80%]", isMe ? "ml-auto items-end" : "mr-auto items-start")}>
+                          <div className={cn("px-4 py-3 rounded-2xl shadow-sm text-sm", isMe ? "bg-primary text-white rounded-tr-none" : "bg-white border text-slate-700 rounded-tl-none")}>{msg.text}</div>
+                          <div className="flex items-center gap-2 mt-1 px-1"><span className="text-[9px] font-black uppercase text-muted-foreground">{author?.name}</span><span className="text-[9px] text-slate-400">{msg.date}</span></div>
+                        </div>
+                      );
+                    })}
+                    {(!viewingContract?.internalMessages || viewingContract.internalMessages.length === 0) && <div className="h-full flex flex-col items-center justify-center text-muted-foreground italic"><MessageSquare className="h-10 w-10 opacity-10 mb-2" /><p className="text-sm">Inizia una conversazione con il consulente per questa lavorazione.</p></div>}
+                  </div>
+                  <div className="flex gap-2 items-center bg-white p-2 rounded-2xl border shadow-sm"><Input placeholder="Scrivi un messaggio interno..." className="border-none shadow-none focus-visible:ring-0" value={chatMessage} onChange={e => setChatMessage(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleSendMessage()} /><Button size="icon" className="rounded-xl h-10 w-10 shrink-0" onClick={handleSendMessage} disabled={!chatMessage.trim()}><Send className="h-4 w-4" /></Button></div>
+                </TabsContent>
+              </div>
+            </Tabs>
+            
+            <DialogFooter className="p-6 border-t bg-slate-50/50"><Button variant="outline" className="font-bold rounded-xl px-8" onClick={() => setViewingContractId(null)}>Chiudi</Button></DialogFooter>
           </DialogContent>
         </Dialog>
       </div>
