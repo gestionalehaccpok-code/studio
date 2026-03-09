@@ -60,6 +60,7 @@ export interface Client {
   createdAt?: string; // Data di creazione per statistiche
   orgChart?: OrgMember[]; // Organigramma aziendale
   documents?: ClientDocument[]; // Allegati liberi del cliente
+  isArchived?: boolean; // Stato di archiviazione dell'anagrafica
 }
 
 export type PaymentStatus = 'saldato' | 'parziale' | 'non_saldato' | 'pagamento_rateale';

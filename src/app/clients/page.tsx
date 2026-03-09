@@ -4,7 +4,7 @@ import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, Calendar, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Users as UsersIcon, ShieldCheck, Network, Trash2, UserPlus, FileCheck, GraduationCap, Upload, Edit2, Clock, FileStack, Paperclip, ExternalLink, FlaskConical, Droplets, Pizza, Check, Wallet, TableProperties } from "lucide-react";
+import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, Calendar, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Users as UsersIcon, ShieldCheck, Network, Trash2, UserPlus, FileCheck, GraduationCap, Upload, Edit2, Clock, FileStack, Paperclip, ExternalLink, FlaskConical, Droplets, Pizza, Check, Wallet, TableProperties, Archive, ArchiveRestore } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
@@ -77,6 +77,7 @@ export default function ClientsPage() {
   const [viewingContract, setViewingContract] = useState<Contract | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
+  const [activeTab, setActiveTab] = useState<"active" | "archived">("active");
 
   // Editing Org Member State
   const [editingOrgMember, setEditingOrgMember] = useState<OrgMember | null>(null);
@@ -116,18 +117,25 @@ export default function ClientsPage() {
     const myId = currentUserProfile.id;
     const managedIds = currentUserProfile.managedConsultantIds || [];
 
+    let filtered = clients;
+
     if (role === 'superadmin' || role === 'ufficio') {
-      return clients;
-    }
-
-    if (role === 'capo area') {
+      // No extra user-based filtering
+    } else if (role === 'capo area') {
       const myTeamIds = [myId, ...managedIds];
-      return clients.filter(c => (c.assignedUserIds || []).some(id => myTeamIds.includes(id)));
+      filtered = clients.filter(c => (c.assignedUserIds || []).some(id => myTeamIds.includes(id)));
+    } else {
+      // Consulente
+      filtered = clients.filter(c => (c.assignedUserIds || []).includes(myId));
     }
 
-    // Consulente
-    return clients.filter(c => (c.assignedUserIds || []).includes(myId));
-  }, [clients, currentUserProfile]);
+    // Tab based filtering
+    if (activeTab === 'active') {
+      return filtered.filter(c => !c.isArchived);
+    } else {
+      return filtered.filter(c => c.isArchived);
+    }
+  }, [clients, currentUserProfile, activeTab]);
 
   const [formData, setFormData] = useState<Partial<Client>>({
     name: "",
@@ -223,6 +231,7 @@ export default function ClientsPage() {
       createdAt: selectedClient?.createdAt || format(new Date(), 'yyyy-MM-dd'),
       orgChart: formData.orgChart || [],
       documents: formData.documents || [],
+      isArchived: selectedClient?.isArchived || false
     };
 
     if (selectedClient) {
@@ -236,6 +245,15 @@ export default function ClientsPage() {
     }
     
     resetFormData();
+  };
+
+  const handleToggleArchive = (client: Client) => {
+    const nextStatus = !client.isArchived;
+    updateClient(client.id, { isArchived: nextStatus });
+    toast({ 
+      title: nextStatus ? "Cliente Archiviato" : "Cliente Ripristinato", 
+      description: `L'anagrafica di ${client.name} è stata spostata ${nextStatus ? 'nell\'archivio' : 'negli attivi'}.` 
+    });
   };
 
   const handleImportExcel = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -291,7 +309,8 @@ export default function ClientsPage() {
               assignedUserIds: currentUserProfile ? [currentUserProfile.id] : [],
               createdAt: format(new Date(), 'yyyy-MM-dd'),
               orgChart: [],
-              documents: []
+              documents: [],
+              isArchived: false
             };
             addClient(newClientObj);
             count++;
@@ -666,106 +685,176 @@ export default function ClientsPage() {
           </CardContent>
         </Card>
 
-        {/* Clients Table */}
-        <Card className="shadow-sm border-none">
-          <CardHeader className="border-b bg-slate-50/50">
-            <CardTitle>Clienti Registrati</CardTitle>
-            <CardDescription>Elenco delle aziende nel sistema basato sui tuoi permessi di accesso.</CardDescription>
-          </CardHeader>
-          <CardContent className="p-0">
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-slate-50/50 h-12">
-                  <TableHead className="font-bold">Nome Azienda</TableHead>
-                  <TableHead className="font-bold">Indirizzo</TableHead>
-                  <TableHead className="font-bold">Città / Reg.</TableHead>
-                  <TableHead className="font-bold">Prov.</TableHead>
-                  <TableHead className="font-bold">Contatti</TableHead>
-                  <TableHead className="font-bold">Utente Assegnato</TableHead>
-                  <TableHead className="font-bold">Categorie Servizio</TableHead>
-                  <TableHead className="text-right font-bold">Azioni</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredClients.map((client) => {
-                  const clientCats = getClientCategories(client.id);
-                  const region = PROVINCE_TO_REGION[client.province.toUpperCase()] || "N/D";
-                  return (
-                    <TableRow key={client.id} className="hover:bg-slate-50/50 transition-colors">
-                      <TableCell>
-                        <div className="flex flex-col">
-                          <span className="font-bold text-sm">{client.name}</span>
-                          <span className="text-[10px] font-mono text-muted-foreground uppercase">{client.vatNumber}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-xs font-medium text-slate-600">{client.address}</TableCell>
-                      <TableCell>
-                        <div className="flex flex-col">
-                          <span className="text-xs font-medium text-slate-600">{client.city}</span>
-                          <span className="text-[9px] font-black text-muted-foreground uppercase">{region}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-xs font-black text-primary uppercase">{client.province}</TableCell>
-                      <TableCell>
-                        <div className="flex flex-col gap-1">
-                          <span className="flex items-center gap-1.5 text-[10px] text-muted-foreground font-medium">
-                            <Mail className="h-3 w-3" /> {client.email}
-                          </span>
-                          <span className="flex items-center gap-1.5 text-[10px] text-muted-foreground font-medium">
-                            <Phone className="h-3 w-3" /> {client.phone}
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-col gap-0.5">
-                          {(client.assignedUserIds || []).map(userId => {
-                            const user = users.find(u => u.id === userId);
-                            if (!user) return null;
-                            return (
-                              <span key={userId} className="text-xs font-medium text-slate-700">
-                                {user.name}
-                              </span>
-                            );
-                          })}
-                          {(!client.assignedUserIds || client.assignedUserIds.length === 0) && (
-                            <span className="text-[10px] text-muted-foreground italic">Non assegnato</span>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap gap-1 max-w-[200px]">
-                          {clientCats.map((cat, i) => (
-                            <Badge key={i} variant="outline" className="text-[8px] uppercase font-black border-primary/20 text-primary bg-primary/5 px-1.5 py-0">
-                              {cat}
-                            </Badge>
-                          ))}
-                          {clientCats.length === 0 && (
-                            <span className="text-[9px] text-muted-foreground italic">Nessun acquisto</span>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-primary hover:bg-primary/10" onClick={() => openManageModal(client)}>
-                          <Settings2 className="h-4 w-4" />
-                        </Button>
-                      </TableCell>
+        {/* Clients Tabs */}
+        <Tabs value={activeTab} onValueChange={(v: any) => setActiveTab(v)} className="space-y-6">
+          <TabsList className="bg-white border p-1 h-12 shadow-sm rounded-xl">
+            <TabsTrigger value="active" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
+              <UsersIcon className="h-4 w-4" /> Clienti Attivi ({clients.filter(c => !c.isArchived).length})
+            </TabsTrigger>
+            <TabsTrigger value="archived" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
+              <Archive className="h-4 w-4" /> Archivio Clienti ({clients.filter(c => c.isArchived).length})
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="active" className="space-y-6 m-0 animate-in fade-in duration-500">
+            <Card className="shadow-sm border-none">
+              <CardHeader className="border-b bg-slate-50/50">
+                <CardTitle>Anagrafiche Attive</CardTitle>
+                <CardDescription>Elenco delle aziende operative basato sui tuoi permessi di accesso.</CardDescription>
+              </CardHeader>
+              <CardContent className="p-0">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-slate-50/50 h-12">
+                      <TableHead className="font-bold">Nome Azienda</TableHead>
+                      <TableHead className="font-bold">Indirizzo</TableHead>
+                      <TableHead className="font-bold">Città / Reg.</TableHead>
+                      <TableHead className="font-bold">Prov.</TableHead>
+                      <TableHead className="font-bold">Contatti</TableHead>
+                      <TableHead className="font-bold">Utente Assegnato</TableHead>
+                      <TableHead className="font-bold">Categorie</TableHead>
+                      <TableHead className="text-right font-bold">Azioni</TableHead>
                     </TableRow>
-                  );
-                })}
-                {filteredClients.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={8} className="h-32 text-center">
-                      <div className="flex flex-col items-center gap-2 text-muted-foreground italic">
-                        <UsersIcon className="h-8 w-8 opacity-20" />
-                        <p>Nessun cliente corrisponde ai criteri di ricerca o ai tuoi permessi.</p>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredClients.map((client) => {
+                      const clientCats = getClientCategories(client.id);
+                      const region = PROVINCE_TO_REGION[client.province.toUpperCase()] || "N/D";
+                      return (
+                        <TableRow key={client.id} className="hover:bg-slate-50/50 transition-colors">
+                          <TableCell>
+                            <div className="flex flex-col">
+                              <span className="font-bold text-sm">{client.name}</span>
+                              <span className="text-[10px] font-mono text-muted-foreground uppercase">{client.vatNumber}</span>
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-xs font-medium text-slate-600">{client.address}</TableCell>
+                          <TableCell>
+                            <div className="flex flex-col">
+                              <span className="text-xs font-medium text-slate-600">{client.city}</span>
+                              <span className="text-[9px] font-black text-muted-foreground uppercase">{region}</span>
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-xs font-black text-primary uppercase">{client.province}</TableCell>
+                          <TableCell>
+                            <div className="flex flex-col gap-1">
+                              <span className="flex items-center gap-1.5 text-[10px] text-muted-foreground font-medium">
+                                <Mail className="h-3 w-3" /> {client.email}
+                              </span>
+                              <span className="flex items-center gap-1.5 text-[10px] text-muted-foreground font-medium">
+                                <Phone className="h-3 w-3" /> {client.phone}
+                              </span>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex flex-col gap-0.5">
+                              {(client.assignedUserIds || []).map(userId => {
+                                const user = users.find(u => u.id === userId);
+                                if (!user) return null;
+                                return (
+                                  <span key={userId} className="text-xs font-medium text-slate-700">
+                                    {user.name}
+                                  </span>
+                                );
+                              })}
+                              {(!client.assignedUserIds || client.assignedUserIds.length === 0) && (
+                                <span className="text-[10px] text-muted-foreground italic">Non assegnato</span>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex flex-wrap gap-1 max-w-[200px]">
+                              {clientCats.map((cat, i) => (
+                                <Badge key={i} variant="outline" className="text-[8px] uppercase font-black border-primary/20 text-primary bg-primary/5 px-1.5 py-0">
+                                  {cat}
+                                </Badge>
+                              ))}
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex justify-end gap-1">
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-primary hover:bg-primary/10" onClick={() => openManageModal(client)}>
+                                <Settings2 className="h-4 w-4" />
+                              </Button>
+                              {isSuperadmin && (
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-orange-600 hover:bg-orange-50" onClick={() => handleToggleArchive(client)} title="Archivia Cliente">
+                                  <Archive className="h-4 w-4" />
+                                </Button>
+                              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="archived" className="space-y-6 m-0 animate-in fade-in duration-500">
+            <Card className="shadow-sm border-none">
+              <CardHeader className="border-b bg-slate-50/50">
+                <CardTitle>Archivio Storico Clienti</CardTitle>
+                <CardDescription>Anagrafiche rimosse dal ciclo operativo. I dati rimangono consultabili.</CardDescription>
+              </CardHeader>
+              <CardContent className="p-0">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-slate-50/50 h-12">
+                      <TableHead className="font-bold">Nome Azienda</TableHead>
+                      <TableHead className="font-bold">Indirizzo</TableHead>
+                      <TableHead className="font-bold">Città</TableHead>
+                      <TableHead className="font-bold">Prov.</TableHead>
+                      <TableHead className="font-bold">Contatti</TableHead>
+                      <TableHead className="text-right font-bold">Azioni</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredClients.map((client) => (
+                      <TableRow key={client.id} className="opacity-70 grayscale-[0.5]">
+                        <TableCell>
+                          <div className="flex flex-col">
+                            <span className="font-bold text-sm">{client.name}</span>
+                            <span className="text-[10px] font-mono text-muted-foreground uppercase">{client.vatNumber}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-xs">{client.address}</TableCell>
+                        <TableCell className="text-xs">{client.city}</TableCell>
+                        <TableCell className="text-xs font-black uppercase">{client.province}</TableCell>
+                        <TableCell>
+                          <div className="flex flex-col gap-1">
+                            <span className="text-[10px]">{client.email}</span>
+                            <span className="text-[10px]">{client.phone}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-1">
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => openManageModal(client)}>
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                            {isSuperadmin && (
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600 hover:bg-green-50" onClick={() => handleToggleArchive(client)} title="Ripristina Cliente">
+                                <ArchiveRestore className="h-4 w-4" />
+                              </Button>
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                    {filteredClients.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={6} className="h-32 text-center text-muted-foreground italic">
+                          Nessun cliente archiviato trovato.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
 
         {/* Modal Gestione Cliente */}
         <Dialog open={isManageModalOpen} onOpenChange={setIsManageModalOpen}>
@@ -774,6 +863,7 @@ export default function ClientsPage() {
               <DialogTitle className="flex items-center gap-2 text-2xl">
                 <Building2 className="h-6 w-6 text-primary" /> 
                 Gestione Cliente: {selectedClient?.name}
+                {selectedClient?.isArchived && <Badge className="bg-orange-100 text-orange-700 ml-2">ARCHIVIATO</Badge>}
               </DialogTitle>
             </DialogHeader>
             
