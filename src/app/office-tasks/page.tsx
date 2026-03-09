@@ -53,6 +53,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { downloadPdf } from "@/lib/pdf-export";
 import Image from "next/image";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
