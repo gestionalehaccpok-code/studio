@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -455,8 +454,8 @@ export default function ContrattiPage() {
 
   const handleToggleAssignItem = (itemIdx: number, userId: string) => {
     if (!viewingContract || !isSuperAdmin) return;
-    const items = [...(viewingContract.items || [])];
-    const current = items[itemIdx].assignedToIds || [];
+    const items = Array.from(viewingContract.items || []);
+    const current = Array.from(items[itemIdx].assignedToIds || []);
     const next = current.includes(userId) ? current.filter(id => id !== userId) : [...current, userId];
     items[itemIdx] = { ...items[itemIdx], assignedToIds: next };
     updateJob(viewingContract.id, { items });
@@ -1433,23 +1432,27 @@ export default function ContrattiPage() {
                                               <p className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Assegna lavorazione</p>
                                             </div>
                                             <div className="max-h-[250px] overflow-y-auto p-2 space-y-1">
-                                              {officeAndAdminUsers.map(user => (
-                                                <div 
-                                                  key={user.id} 
-                                                  className="flex items-center space-x-3 p-2 rounded-lg hover:bg-slate-50 cursor-pointer transition-colors"
-                                                  onClick={() => handleToggleAssignItem(idx, user.id)}
-                                                >
-                                                  <Checkbox 
-                                                    id={`assign-${idx}-${user.id}`} 
-                                                    checked={item.assignedToIds?.includes(user.id)}
-                                                    onCheckedChange={(checked) => {
-                                                      // The Row click handles the toggle, but onCheckedChange ensures standard behavior
-                                                      // If called here, make sure Row click doesn't double call
+                                              {officeAndAdminUsers.map(user => {
+                                                const isAssigned = (item.assignedToIds || []).includes(user.id);
+                                                return (
+                                                  <div 
+                                                    key={user.id} 
+                                                    className="flex items-center space-x-3 p-3 rounded-xl hover:bg-slate-100 cursor-pointer transition-all active:scale-95"
+                                                    onClick={(e) => {
+                                                      e.preventDefault();
+                                                      handleToggleAssignItem(idx, user.id);
                                                     }}
-                                                  />
-                                                  <Label htmlFor={`assign-${idx}-${user.id}`} className="flex-1 cursor-pointer text-xs font-bold">{user.name}</Label>
-                                                </div>
-                                              ))}
+                                                  >
+                                                    <div className={cn(
+                                                      "h-5 w-5 rounded border-2 flex items-center justify-center transition-colors shrink-0",
+                                                      isAssigned ? "bg-primary border-primary text-white" : "border-slate-300 bg-white"
+                                                    )}>
+                                                      {isAssigned && <Check className="h-3.5 w-3.5" />}
+                                                    </div>
+                                                    <span className="flex-1 text-xs font-bold text-slate-700">{user.name}</span>
+                                                  </div>
+                                                );
+                                              })}
                                             </div>
                                           </PopoverContent>
                                         </Popover>
