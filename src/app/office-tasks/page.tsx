@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -57,7 +56,7 @@ import { Separator } from "@/components/ui/separator";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { downloadPdf } from "@/lib/pdf-export";
 import Image from "next/image";
-import { PlaceHolderImages } from "@/lib/placeholder-images";
+import { PlaceHolderImages } from "@/placeholder-images";
 import { Checkbox } from "@/components/ui/checkbox";
 
 export default function OfficeTasksPage() {
@@ -534,7 +533,7 @@ export default function OfficeTasksPage() {
 
         {/* Modal Completamento Lavorazione */}
         <Dialog open={!!completingTask} onOpenChange={(open) => !open && setCompletingTask(null)}>
-          <DialogContent className="sm:max-w-[600px] rounded-2xl overflow-hidden p-0">
+          <DialogContent className="sm:max-w-[650px] rounded-2xl overflow-hidden p-0">
             <DialogHeader className="p-6 border-b bg-slate-50/50">
               <div className="flex items-center gap-3">
                 <div className="p-3 bg-green-100 text-green-600 rounded-xl">
@@ -783,7 +782,21 @@ export default function OfficeTasksPage() {
                         {viewingContract?.attachments?.map((file, i) => (
                           <div key={i} className="flex items-center justify-between p-4 bg-white border rounded-xl shadow-sm hover:ring-2 ring-primary/10 transition-all group">
                             <div className="flex items-center gap-3"><div className="p-2 bg-slate-50 rounded-lg"><FileText className="h-5 w-5 text-slate-500" /></div><div className="flex flex-col"><span className="text-sm font-bold text-slate-700 truncate max-w-[150px]">{file.name}</span><span className="text-[9px] text-muted-foreground uppercase font-black">{file.size}</span></div></div>
-                            <Button variant="ghost" size="icon" className="text-primary opacity-0 group-hover:opacity-100 transition-opacity"><ExternalLink className="h-4 w-4" /></Button>
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="text-primary opacity-0 group-hover:opacity-100 transition-opacity"
+                              onClick={() => {
+                                if (file.url) {
+                                  const link = document.createElement('a');
+                                  link.href = file.url;
+                                  link.download = file.name;
+                                  link.click();
+                                }
+                              }}
+                            >
+                              <FileDown className="h-4 w-4" />
+                            </Button>
                           </div>
                         ))}
                         {(!viewingContract?.attachments || viewingContract.attachments.length === 0) && <div className="col-span-2 py-12 flex flex-col items-center justify-center text-muted-foreground italic bg-white border border-dashed rounded-xl"><Paperclip className="h-8 w-8 mb-2 opacity-10" /><p className="text-sm">Nessun allegato presente.</p></div>}

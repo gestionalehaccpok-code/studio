@@ -177,7 +177,7 @@ export interface Contract {
     authorId: string;
   }>;
   officeNotes?: string;
-  attachments?: Array<{ name: string, size: string }>;
+  attachments?: Array<{ name: string, size: string, url?: string }>;
 }
 
 export interface WorkOrder {

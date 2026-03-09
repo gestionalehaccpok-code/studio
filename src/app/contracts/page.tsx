@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -67,7 +66,7 @@ export default function ContrattiPage() {
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const [serviceConfigs, setServiceConfigs] = useState<Record<string, ServiceConfig>>({});
   const [officeNotes, setOfficeNotes] = useState("");
-  const [attachments, setAttachments] = useState<Array<{ name: string, size: string }>>([]);
+  const [attachments, setAttachments] = useState<Array<{ name: string, size: string, url?: string }>>([]);
   
   // Proposed services
   const [proposedDeadlines, setProposedDeadlines] = useState<any[]>([]);
@@ -407,7 +406,11 @@ export default function ContrattiPage() {
 
   const handleAttachmentUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
-      const newFiles = Array.from(e.target.files).map(f => ({ name: f.name, size: (f.size / 1024).toFixed(1) + ' KB' }));
+      const newFiles = Array.from(e.target.files).map(f => ({ 
+        name: f.name, 
+        size: (f.size / 1024).toFixed(1) + ' KB',
+        url: URL.createObjectURL(f)
+      }));
       setAttachments(prev => [...prev, ...newFiles]);
     }
   };
@@ -1197,7 +1200,21 @@ export default function ContrattiPage() {
                         {viewingContract?.attachments?.map((file, i) => (
                           <div key={i} className="flex items-center justify-between p-4 bg-white border rounded-xl shadow-sm hover:ring-2 ring-primary/10 transition-all group">
                             <div className="flex items-center gap-3"><div className="p-2 bg-slate-50 rounded-lg"><FileText className="h-5 w-5 text-slate-500" /></div><div className="flex flex-col"><span className="text-sm font-bold text-slate-700 truncate max-w-[150px]">{file.name}</span><span className="text-[9px] text-muted-foreground uppercase font-black">{file.size}</span></div></div>
-                            <Button variant="ghost" size="icon" className="text-primary opacity-0 group-hover:opacity-100 transition-opacity"><ExternalLink className="h-4 w-4" /></Button>
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="text-primary opacity-0 group-hover:opacity-100 transition-opacity"
+                              onClick={() => {
+                                if (file.url) {
+                                  const link = document.createElement('a');
+                                  link.href = file.url;
+                                  link.download = file.name;
+                                  link.click();
+                                }
+                              }}
+                            >
+                              <FileDown className="h-4 w-4" />
+                            </Button>
                           </div>
                         ))}
                       </div>
