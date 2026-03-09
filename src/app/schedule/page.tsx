@@ -29,7 +29,10 @@ import {
   Layers,
   Repeat,
   Trash2,
-  CheckCircle2
+  CheckCircle2,
+  ChevronRight,
+  Info,
+  History
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -74,6 +77,19 @@ export default function ScadenzarioPage() {
   useEffect(() => {
     setIsMounted(true);
   }, []);
+
+  // Auto-update interval based on selected service duration
+  useEffect(() => {
+    if (deadlineSubjectId && deadlineType === 'servizio') {
+      const service = catalogServices.find(s => s.id === deadlineSubjectId);
+      if (service && service.duration && service.duration !== 'none') {
+        const durationNum = parseInt(service.duration);
+        if (!isNaN(durationNum)) {
+          setRepeatInterval(durationNum);
+        }
+      }
+    }
+  }, [deadlineSubjectId, deadlineType, catalogServices]);
 
   const currentUserProfile = useMemo(() => {
     if (!authUser) return null;
@@ -495,13 +511,13 @@ export default function ScadenzarioPage() {
 
         {/* Modal Nuova Scadenza */}
         <Dialog open={isNewDeadlineOpen} onOpenChange={setIsNewDeadlineOpen}>
-          <DialogContent className="sm:max-w-[650px] rounded-2xl overflow-hidden p-0">
+          <DialogContent className="sm:max-w-[700px] rounded-2xl overflow-hidden p-0">
             <DialogHeader className="p-6 border-b bg-slate-50/50">
               <DialogTitle className="text-2xl font-black tracking-tight flex items-center gap-3">
                 <CalendarDays className="h-6 w-6 text-primary" />
                 Nuova Scadenza Programmata
               </DialogTitle>
-              <DialogDescription>Pianifica attività ricorrenti o manuali per il cliente.</DialogDescription>
+              <DialogDescription>Pianifica attività ricorrenti o manuali per il cliente, basate sulle durate del catalogo.</DialogDescription>
             </DialogHeader>
 
             <Tabs value={deadlineTab} onValueChange={(v: any) => setDeadlineTab(v)} className="space-y-0">
@@ -512,179 +528,192 @@ export default function ScadenzarioPage() {
                 </TabsList>
               </div>
 
-              <div className="p-6">
-                <div className="space-y-6">
-                  {/* Selezione Cliente Comune a entrambi */}
-                  <div className="space-y-3">
-                    <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">1. Azienda Committente</Label>
-                    <div className="relative">
-                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      <Input 
-                        placeholder="Cerca cliente per nome..." 
-                        value={clientSearch} 
-                        onChange={e => setClientSearch(e.target.value)} 
-                        className="pl-10 h-11 rounded-xl" 
-                      />
-                    </div>
-                    <ScrollArea className="h-[120px] border rounded-xl p-2 bg-slate-50/50">
-                      {clients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).map(c => (
-                        <div 
-                          key={c.id} 
-                          className={cn(
-                            "p-2.5 rounded-lg cursor-pointer transition-all border mb-1.5 flex items-center justify-between",
-                            selectedClientId === c.id ? "bg-primary text-white border-primary shadow-sm" : "bg-white hover:bg-slate-50"
-                          )} 
-                          onClick={() => setSelectedClientId(c.id)}
-                        >
-                          <div className="flex items-center gap-2">
-                            <Building2 className="h-4 w-4 opacity-70" />
-                            <span className="font-bold text-xs">{c.name}</span>
-                          </div>
-                          {selectedClientId === c.id && <Check className="h-4 w-4" />}
+              <div className="px-6 pt-6 space-y-6">
+                {/* Selezione Cliente Comune a entrambi */}
+                <div className="space-y-3">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">1. Azienda Committente</Label>
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input 
+                      placeholder="Cerca cliente per nome..." 
+                      value={clientSearch} 
+                      onChange={e => setClientSearch(e.target.value)} 
+                      className="pl-10 h-11 rounded-xl" 
+                    />
+                  </div>
+                  <ScrollArea className="h-[120px] border rounded-xl p-2 bg-slate-50/50">
+                    {clients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).map(c => (
+                      <div 
+                        key={c.id} 
+                        className={cn(
+                          "p-2.5 rounded-lg cursor-pointer transition-all border mb-1.5 flex items-center justify-between",
+                          selectedClientId === c.id ? "bg-primary text-white border-primary shadow-sm" : "bg-white hover:bg-slate-50"
+                        )} 
+                        onClick={() => setSelectedClientId(c.id)}
+                      >
+                        <div className="flex items-center gap-2">
+                          <Building2 className="h-4 w-4 opacity-70" />
+                          <span className="font-bold text-xs">{c.name}</span>
                         </div>
-                      ))}
+                        {selectedClientId === c.id && <Check className="h-4 w-4" />}
+                      </div>
+                    ))}
+                  </ScrollArea>
+                </div>
+
+                <TabsContent value="manual" className="space-y-6 m-0 animate-in fade-in">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="space-y-2">
+                      <Label className="text-[10px] uppercase font-black text-muted-foreground">Tipologia Attività</Label>
+                      <Select value={deadlineType} onValueChange={(v: any) => {
+                        setDeadlineType(v);
+                        setDeadlineSubjectId("");
+                        setDeadlineSubjectName("");
+                      }}>
+                        <SelectTrigger className="h-11 rounded-xl">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="servizio"><div className="flex items-center gap-2 font-bold"><Briefcase className="h-3 w-3 text-primary" /> Servizio da Catalogo</div></SelectItem>
+                          <SelectItem value="campionamento"><div className="flex items-center gap-2 font-bold"><FlaskConical className="h-3 w-3 text-blue-500" /> Campionamento Tecnico</div></SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label className="text-[10px] uppercase font-black text-muted-foreground">Oggetto della Scadenza</Label>
+                      <Select value={deadlineSubjectId} onValueChange={(v) => {
+                        const opt = availableSubjectOptions.find(o => o.id === v);
+                        setDeadlineSubjectId(v);
+                        setDeadlineSubjectName(opt?.name || "");
+                      }}>
+                        <SelectTrigger className="h-11 rounded-xl">
+                          <SelectValue placeholder={`Seleziona ${deadlineType}...`} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {availableSubjectOptions.map(opt => (
+                            <SelectItem key={opt.id} value={opt.id} className="text-xs font-medium">{opt.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="import" className="space-y-6 m-0 animate-in fade-in">
+                  <div className="space-y-4">
+                    <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">2. Seleziona Servizio da Contratto Attivo</Label>
+                    <ScrollArea className="h-[150px] border rounded-xl p-2 bg-slate-50/50">
+                      {!selectedClientId && (
+                        <div className="flex items-center justify-center h-full text-xs text-muted-foreground italic">
+                          Seleziona prima un cliente per vedere i suoi contratti...
+                        </div>
+                      )}
+                      {selectedClientId && availableWorksForClient.length === 0 && (
+                        <div className="flex items-center justify-center h-full text-xs text-muted-foreground italic">
+                          Nessuna lavorazione attiva trovata per questo cliente.
+                        </div>
+                      )}
+                      {availableWorksForClient.flatMap(job => (job.items || []).map((item, idx) => (
+                        <div 
+                          key={`${job.id}-${idx}`} 
+                          className={cn(
+                            "p-3 rounded-lg cursor-pointer transition-all border mb-2 flex items-center justify-between group",
+                            selectedWorkId === `${job.id}-${idx}` ? "bg-primary text-white border-primary shadow-md" : "bg-white hover:bg-slate-50"
+                          )} 
+                          onClick={() => {
+                            setSelectedWorkId(`${job.id}-${idx}`);
+                            setDeadlineSubjectId(item.serviceId);
+                            setDeadlineSubjectName(item.name);
+                            setDeadlineDate(job.endDate);
+                          }}
+                        >
+                          <div className="flex flex-col">
+                            <span className="font-bold text-sm">{item.name}</span>
+                            <span className={cn("text-[10px] font-medium", selectedWorkId === `${job.id}-${idx}` ? "text-white/70" : "text-muted-foreground")}>
+                              Rif: {job.id} • Scadenza attuale: {format(parseISO(job.endDate), 'dd/MM/yyyy')}
+                            </span>
+                          </div>
+                          {selectedWorkId === `${job.id}-${idx}` && <Check className="h-4 w-4" />}
+                        </div>
+                      )))}
                     </ScrollArea>
                   </div>
+                </TabsContent>
 
-                  <TabsContent value="manual" className="space-y-6 m-0 animate-in fade-in">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      <div className="space-y-2">
-                        <Label className="text-[10px] uppercase font-black text-muted-foreground">Tipologia Attività</Label>
-                        <Select value={deadlineType} onValueChange={(v: any) => {
-                          setDeadlineType(v);
-                          setDeadlineSubjectId("");
-                          setDeadlineSubjectName("");
-                        }}>
-                          <SelectTrigger className="h-11 rounded-xl">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="servizio"><div className="flex items-center gap-2 font-bold"><Briefcase className="h-3 w-3 text-primary" /> Servizio da Catalogo</div></SelectItem>
-                            <SelectItem value="campionamento"><div className="flex items-center gap-2 font-bold"><FlaskConical className="h-3 w-3 text-blue-500" /> Campionamento Tecnico</div></SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-
-                      <div className="space-y-2">
-                        <Label className="text-[10px] uppercase font-black text-muted-foreground">Oggetto della Scadenza</Label>
-                        <Select value={deadlineSubjectId} onValueChange={(v) => {
-                          const opt = availableSubjectOptions.find(o => o.id === v);
-                          setDeadlineSubjectId(v);
-                          setDeadlineSubjectName(opt?.name || "");
-                        }}>
-                          <SelectTrigger className="h-11 rounded-xl">
-                            <SelectValue placeholder={`Seleziona ${deadlineType}...`} />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {availableSubjectOptions.map(opt => (
-                              <SelectItem key={opt.id} value={opt.id} className="text-xs font-medium">{opt.name}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
+                {/* Common Planning Area */}
+                <div className="space-y-6 pt-6 border-t animate-in fade-in slide-in-from-bottom-2">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div className="space-y-2">
+                      <Label className="text-[10px] uppercase font-black text-muted-foreground">Data Prima Scadenza</Label>
+                      <Input 
+                        type="date" 
+                        value={deadlineDate}
+                        onChange={e => setDeadlineDate(e.target.value)}
+                        className="h-11 rounded-xl"
+                      />
                     </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4 border-t">
-                      <div className="space-y-2">
-                        <Label className="text-[10px] uppercase font-black text-muted-foreground">Data Prima Scadenza</Label>
-                        <Input 
-                          type="date" 
-                          value={deadlineDate}
-                          onChange={e => setDeadlineDate(e.target.value)}
-                          className="h-11 rounded-xl"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-2">
-                          <Repeat className="h-3 w-3" /> Ripetizioni
-                        </Label>
-                        <Input 
-                          type="number" 
-                          min={1}
-                          max={24}
-                          value={repetitions ?? 1}
-                          onChange={e => {
-                            const val = parseInt(e.target.value);
-                            setRepetitions(isNaN(val) ? 1 : val);
-                          }}
-                          className="h-11 rounded-xl font-bold"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label className="text-[10px] uppercase font-black text-muted-foreground">Intervallo (Mesi)</Label>
-                        <Select value={repeatInterval.toString()} onValueChange={v => setRepeatInterval(parseInt(v))}>
-                          <SelectTrigger className="h-11 rounded-xl font-bold">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="1">Ogni mese</SelectItem>
-                            <SelectItem value="3">Ogni 3 mesi (Trim.)</SelectItem>
-                            <SelectItem value="6">Ogni 6 mesi (Semestr.)</SelectItem>
-                            <SelectItem value="12">Ogni 12 mesi (Annuale)</SelectItem>
-                            <SelectItem value="24">Ogni 24 mesi (Biennale)</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
+                    <div className="space-y-2">
+                      <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-2">
+                        <Repeat className="h-3 w-3" /> Numero Ripetizioni
+                      </Label>
+                      <Input 
+                        type="number" 
+                        min={1}
+                        max={24}
+                        value={repetitions ?? 1}
+                        onChange={e => {
+                          const val = parseInt(e.target.value);
+                          setRepetitions(isNaN(val) ? 1 : val);
+                        }}
+                        className="h-11 rounded-xl font-bold"
+                      />
                     </div>
-                  </TabsContent>
-
-                  <TabsContent value="import" className="space-y-6 m-0 animate-in fade-in">
-                    <div className="space-y-4">
-                      <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">2. Seleziona Servizio da Contratto Attivo</Label>
-                      <ScrollArea className="h-[200px] border rounded-xl p-2 bg-slate-50/50">
-                        {!selectedClientId && (
-                          <div className="flex items-center justify-center h-full text-xs text-muted-foreground italic">
-                            Seleziona prima un cliente per vedere i suoi contratti...
-                          </div>
-                        )}
-                        {selectedClientId && availableWorksForClient.length === 0 && (
-                          <div className="flex items-center justify-center h-full text-xs text-muted-foreground italic">
-                            Nessuna lavorazione attiva trovata per questo cliente.
-                          </div>
-                        )}
-                        {availableWorksForClient.flatMap(job => (job.items || []).map((item, idx) => (
-                          <div 
-                            key={`${job.id}-${idx}`} 
-                            className={cn(
-                              "p-3 rounded-lg cursor-pointer transition-all border mb-2 flex items-center justify-between group",
-                              selectedWorkId === `${job.id}-${idx}` ? "bg-primary text-white border-primary shadow-md" : "bg-white hover:bg-slate-50"
-                            )} 
-                            onClick={() => {
-                              setSelectedWorkId(`${job.id}-${idx}`);
-                              setDeadlineSubjectId(item.serviceId);
-                              setDeadlineSubjectName(item.name);
-                              setDeadlineDate(job.endDate);
-                            }}
-                          >
-                            <div className="flex flex-col">
-                              <span className="font-bold text-sm">{item.name}</span>
-                              <span className={cn("text-[10px] font-medium", selectedWorkId === `${job.id}-${idx}` ? "text-white/70" : "text-muted-foreground")}>
-                                Rif: {job.id} • Scadenza attuale: {format(parseISO(job.endDate), 'dd/MM/yyyy')}
-                              </span>
-                            </div>
-                            {selectedWorkId === `${job.id}-${idx}` && <Check className="h-4 w-4" />}
-                          </div>
-                        )))}
-                      </ScrollArea>
-                      <div className="pt-2">
-                        <Label className="text-[10px] uppercase font-black text-muted-foreground">Nuova Data Scadenza (Opzionale)</Label>
-                        <Input 
-                          type="date" 
-                          value={deadlineDate}
-                          onChange={e => setDeadlineDate(e.target.value)}
-                          className="h-11 rounded-xl mt-1"
-                        />
-                      </div>
+                    <div className="space-y-2">
+                      <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-2">
+                        <History className="h-3 w-3" /> Intervallo (Mesi)
+                      </Label>
+                      <Select value={repeatInterval.toString()} onValueChange={v => setRepeatInterval(parseInt(v))}>
+                        <SelectTrigger className="h-11 rounded-xl font-bold">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="1">Ogni mese</SelectItem>
+                          <SelectItem value="3">Ogni 3 mesi (Trim.)</SelectItem>
+                          <SelectItem value="6">Ogni 6 mesi (Semestr.)</SelectItem>
+                          <SelectItem value="12">Ogni 12 mesi (Annuale)</SelectItem>
+                          <SelectItem value="24">Ogni 24 mesi (Biennale)</SelectItem>
+                          <SelectItem value="36">Ogni 36 mesi (Triennale)</SelectItem>
+                          <SelectItem value="60">Ogni 60 mesi (Quinquenn.)</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </div>
-                  </TabsContent>
+                  </div>
+
+                  <div className="bg-primary/5 p-4 rounded-2xl border border-primary/10 flex items-start gap-4">
+                    <div className="p-2 bg-primary/10 rounded-lg text-primary mt-1">
+                      <Info className="h-5 w-5" />
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-xs font-black uppercase text-primary tracking-widest">Riepilogo Piano Operativo</p>
+                      <p className="text-sm font-medium text-slate-700 leading-snug">
+                        {repetitions > 1 
+                          ? `Verranno generate ${repetitions} scadenze ricorrenti ogni ${repeatInterval} mesi, partendo dal ${format(parseISO(deadlineDate), 'dd/MM/yyyy')}.` 
+                          : `L'attività verrà pianificata come singola scadenza il ${format(parseISO(deadlineDate), 'dd/MM/yyyy')}.`}
+                      </p>
+                      <p className="text-[10px] text-muted-foreground font-bold italic">
+                        La durata del servizio è stata recuperata dal catalogo ufficiale Chemichal.
+                      </p>
+                    </div>
+                  </div>
                 </div>
               </div>
             </Tabs>
 
-            <DialogFooter className="p-6 border-t bg-slate-50/50">
+            <DialogFooter className="p-6 border-t bg-slate-50/50 mt-6">
               <Button variant="ghost" onClick={() => setIsNewDeadlineOpen(false)} className="font-bold rounded-xl px-6">Annulla</Button>
-              <Button onClick={handleSaveManualDeadline} className="font-bold px-10 rounded-xl shadow-lg shadow-primary/20 h-11">
-                {repetitions > 1 ? `Genera ${repetitions} Scadenze` : 'Salva Scadenza'}
+              <Button onClick={handleSaveManualDeadline} disabled={!selectedClientId || !deadlineSubjectName} className="font-bold px-10 rounded-xl shadow-lg shadow-primary/20 h-11">
+                {repetitions > 1 ? `Genera Ciclo Attività` : 'Salva Scadenza'}
               </Button>
             </DialogFooter>
           </DialogContent>
