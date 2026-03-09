@@ -33,7 +33,8 @@ import {
   CheckCircle2,
   ChevronRight,
   Info,
-  History
+  History,
+  Infinity
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -70,7 +71,7 @@ export default function ScadenzarioPage() {
   const [deadlineSubjectName, setDeadlineSubjectName] = useState("");
   const [deadlineType, setDeadlineType] = useState<"servizio" | "campionamento">("servizio");
   const [deadlineDate, setDeadlineDate] = useState(format(new Date(), 'yyyy-MM-dd'));
-  const [repetitions, setRepetitions] = useState(1);
+  const [repetitions, setRepetitions] = useState(2); // Valore di default ora impostato a 2
   const [repeatInterval, setRepeatInterval] = useState(12);
   const [clientSearch, setClientSearch] = useState("");
   const [selectedWorkId, setSelectedWorkId] = useState<string>("");
@@ -251,7 +252,7 @@ export default function ScadenzarioPage() {
     setDeadlineSubjectName("");
     setDeadlineType("servizio");
     setDeadlineDate(format(new Date(), 'yyyy-MM-dd'));
-    setRepetitions(1);
+    setRepetitions(2); // Reset a 2 come richiesto
     setRepeatInterval(12);
     setClientSearch("");
     setSelectedWorkId("");
@@ -675,7 +676,7 @@ export default function ScadenzarioPage() {
                         type="number" 
                         min={1}
                         max={24}
-                        value={repetitions ?? 1}
+                        value={repetitions ?? 2}
                         onChange={e => {
                           const val = parseInt(e.target.value);
                           setRepetitions(isNaN(val) ? 1 : val);
@@ -689,7 +690,7 @@ export default function ScadenzarioPage() {
                       </Label>
                       <Input 
                         type="number" 
-                        min={1}
+                        min={1} 
                         max={60}
                         value={repeatInterval ?? 12}
                         onChange={e => {
