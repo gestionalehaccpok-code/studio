@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -32,12 +33,14 @@ import {
   MessageSquare,
   ExternalLink,
   Smartphone,
-  Send
+  Send,
+  AlertTriangle
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useUser } from "@/firebase";
+import { useNotifications } from "@/lib/contexts/NotificationsContext";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { format, parseISO, isBefore } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -59,6 +62,7 @@ export default function OfficeTasksPage() {
   const { clients } = useClients();
   const { users } = useUsers();
   const { user: authUser } = useUser();
+  const { addNotification } = useNotifications();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   
@@ -70,6 +74,10 @@ export default function OfficeTasksPage() {
   const [completingTask, setCompletingTask] = useState<any | null>(null);
   const [completionNotes, setCompletionNotes] = useState("");
   const [completionFiles, setCompletionFiles] = useState<Array<{ name: string, size: string, url?: string }>>([]);
+
+  // Suspension Modal State
+  const [suspendingTask, setSuspendingTask] = useState<any | null>(null);
+  const [suspensionReason, setSuspensionReason] = useState("");
 
   // Contract View State
   const [viewingContractId, setViewingContractId] = useState<string | null>(null);
@@ -119,7 +127,8 @@ export default function OfficeTasksPage() {
               clientName: client?.name || "N/D",
               deadline: item.plannedDeadline || job.endDate,
               contractStartDate: job.startDate,
-              assignmentNotes: item.assignmentNotes
+              assignmentNotes: item.assignmentNotes,
+              contractCreatedBy: job.createdBy
             });
           }
         });
@@ -143,11 +152,18 @@ export default function OfficeTasksPage() {
     const job = jobs.find(j => j.id === contractId);
     if (!job || !job.items) return;
 
+    const task = myTasks.find(t => t.contractId === contractId && t.itemIndex === itemIndex);
+
     if (newStatus === 'completed') {
-      const task = myTasks.find(t => t.contractId === contractId && t.itemIndex === itemIndex);
       setCompletingTask(task);
       setCompletionNotes("");
       setCompletionFiles([]);
+      return;
+    }
+
+    if (newStatus === 'suspended') {
+      setSuspendingTask(task);
+      setSuspensionReason("");
       return;
     }
 
@@ -183,6 +199,44 @@ export default function OfficeTasksPage() {
     });
 
     setCompletingTask(null);
+  };
+
+  const handleFinalizeSuspension = () => {
+    if (!suspendingTask || !suspensionReason.trim() || !currentUserProfile) return;
+
+    const job = jobs.find(j => j.id === suspendingTask.contractId);
+    if (!job || !job.items) return;
+
+    const newItems = [...job.items];
+    newItems[suspendingTask.itemIndex] = { 
+      ...newItems[suspendingTask.itemIndex], 
+      status: 'suspended',
+      suspensionInfo: {
+        reason: suspensionReason,
+        date: format(new Date(), 'dd/MM/yyyy HH:mm'),
+        authorId: currentUserProfile.id
+      }
+    };
+
+    updateJob(suspendingTask.contractId, { items: newItems });
+
+    // Notifica al consulente
+    if (job.createdBy) {
+      addNotification({
+        userId: job.createdBy,
+        title: "Lavorazione Sospesa",
+        message: `L'ufficio ha sospeso il servizio "${suspendingTask.name}" per il cliente ${suspendingTask.clientName}. Motivo: ${suspensionReason}`,
+        type: 'suspension'
+      });
+    }
+    
+    toast({
+      title: "Lavorazione Sospesa",
+      description: "La motivazione è stata salvata e il consulente è stato notificato.",
+    });
+
+    setSuspendingTask(null);
+    setSuspensionReason("");
   };
 
   const handleSendMessage = () => {
@@ -310,6 +364,12 @@ export default function OfficeTasksPage() {
                             <div className="flex items-center gap-1.5 mt-1.5 p-1.5 bg-blue-50/50 rounded border border-blue-100/50 max-w-[250px]">
                               <Info className="h-3 w-3 text-blue-600 shrink-0" />
                               <span className="text-[9px] text-blue-800 italic leading-tight truncate">{task.assignmentNotes}</span>
+                            </div>
+                          )}
+                          {task.status === 'suspended' && task.suspensionInfo && (
+                            <div className="flex items-center gap-1.5 mt-1.5 p-1.5 bg-red-50/50 rounded border border-red-100/50 max-w-[250px]">
+                              <AlertCircle className="h-3 w-3 text-red-600 shrink-0" />
+                              <span className="text-[9px] text-red-800 italic leading-tight truncate">Sospeso: {task.suspensionInfo.reason}</span>
                             </div>
                           )}
                         </div>
@@ -485,6 +545,58 @@ export default function OfficeTasksPage() {
               <Button variant="ghost" onClick={() => setCompletingTask(null)} className="font-bold rounded-xl px-6">Annulla</Button>
               <Button onClick={handleFinalizeCompletion} className="bg-green-600 hover:bg-green-700 text-white font-black px-8 rounded-xl shadow-lg shadow-green-200 gap-2">
                 Conferma Chiusura <Check className="h-4 w-4" />
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Sospensione Lavorazione */}
+        <Dialog open={!!suspendingTask} onOpenChange={(open) => !open && setSuspendingTask(null)}>
+          <DialogContent className="sm:max-w-[500px] rounded-2xl overflow-hidden p-0">
+            <DialogHeader className="p-6 border-b bg-red-50/50">
+              <div className="flex items-center gap-3">
+                <div className="p-3 bg-red-100 text-red-600 rounded-xl">
+                  <PauseCircle className="h-6 w-6" />
+                </div>
+                <div>
+                  <DialogTitle className="text-xl font-black tracking-tight text-red-700">Sospendi Lavorazione</DialogTitle>
+                  <DialogDescription className="font-bold text-[10px] uppercase text-red-600 tracking-widest">
+                    {suspendingTask?.name}
+                  </DialogDescription>
+                </div>
+              </div>
+            </DialogHeader>
+
+            <div className="p-6 space-y-6">
+              <Alert className="bg-amber-50 border-amber-200">
+                <AlertTriangle className="h-4 w-4 text-amber-600" />
+                <AlertDescription className="text-xs text-amber-800">
+                  La sospensione invierà una notifica automatica al consulente referente del contratto.
+                </AlertDescription>
+              </Alert>
+
+              <div className="space-y-2">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Motivazione Sospensione (Obbligatoria)</Label>
+                <Textarea 
+                  placeholder="Indica chiaramente perché l'attività è bloccata..." 
+                  className="min-h-[150px] bg-slate-50 border-none shadow-inner rounded-xl text-sm"
+                  value={suspensionReason}
+                  onChange={(e) => setSuspensionReason(e.target.value)}
+                />
+                <p className="text-[9px] text-muted-foreground italic">
+                  Data e ora corrente: {format(new Date(), 'dd/MM/yyyy HH:mm')}
+                </p>
+              </div>
+            </div>
+
+            <DialogFooter className="p-6 border-t bg-slate-50/50 flex flex-row items-center justify-between">
+              <Button variant="ghost" onClick={() => setSuspendingTask(null)} className="font-bold rounded-xl px-6">Annulla</Button>
+              <Button 
+                onClick={handleFinalizeSuspension} 
+                disabled={!suspensionReason.trim()}
+                className="bg-red-600 hover:bg-red-700 text-white font-black px-8 rounded-xl shadow-lg shadow-red-200 gap-2"
+              >
+                Sospendi Attività <PauseCircle className="h-4 w-4" />
               </Button>
             </DialogFooter>
           </DialogContent>

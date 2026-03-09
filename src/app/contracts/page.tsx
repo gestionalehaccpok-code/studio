@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -6,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Plus, Search, Check, Trash2, Euro, PenTool, Wallet, Receipt, Eye, Upload, PlusCircle, FileCheck, MessageSquare, Send, Building2, History, Briefcase, Filter, X, Archive, Loader2, FileDown, FileText, AlertCircle, Info, Paperclip, GraduationCap, Calendar, Scan, AlertTriangle, Layers, Smartphone, CheckCircle2, UserPlus, UserCheck, Mail, Phone, User, GraduationCap as GraduateIcon, MinusCircle, UserCog, ClipboardList, ExternalLink, PauseCircle, ShieldCheck, Clock } from "lucide-react";
+import { Plus, Search, Check, Trash2, Euro, PenTool, Wallet, Receipt, Eye, Upload, PlusCircle, FileCheck, MessageSquare, Send, Building2, History, Briefcase, Filter, X, Archive, Loader2, FileDown, FileText, AlertCircle, Info, Paperclip, GraduationCap, Calendar, Scan, AlertTriangle, Layers, Smartphone, CheckCircle2, UserPlus, UserCheck, Mail, Phone, User, GraduationCap as GraduateIcon, MinusCircle, UserCog, ClipboardList, ExternalLink, PauseCircle, Clock } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -1398,13 +1399,24 @@ export default function ContrattiPage() {
                           {viewingContract?.items?.map((item, idx) => {
                             const assignedUsers = users.filter(u => item.assignedToIds?.includes(u.id));
                             const isNotRenewed = item.status === 'not_renewed';
+                            const isSuspended = item.status === 'suspended';
                             
                             return (
-                              <TableRow key={idx} className={cn(isNotRenewed && "bg-slate-50/50 opacity-60")}>
+                              <TableRow key={idx} className={cn(isNotRenewed && "bg-slate-50/50 opacity-60", isSuspended && "bg-red-50/20")}>
                                 <TableCell className="py-4">
                                   <div className="flex flex-col gap-0.5">
                                     <span className="font-bold text-sm text-slate-700">{item.name}</span>
                                     <span className="text-[10px] text-muted-foreground uppercase font-medium">Qtà: {item.qty}</span>
+                                    {isSuspended && item.suspensionInfo && (
+                                      <div className="mt-2 p-2 bg-white border border-red-100 rounded-lg shadow-sm">
+                                        <p className="text-[9px] font-black text-red-600 uppercase flex items-center gap-1">
+                                          <AlertCircle className="h-2.5 w-2.5" /> Sospeso il {item.suspensionInfo.date}
+                                        </p>
+                                        <p className="text-[10px] text-slate-700 italic mt-1 font-medium leading-tight">
+                                          "{item.suspensionInfo.reason}"
+                                        </p>
+                                      </div>
+                                    )}
                                   </div>
                                 </TableCell>
                                 <TableCell>
