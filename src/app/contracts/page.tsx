@@ -284,6 +284,7 @@ export default function ContrattiPage() {
         : { method: 'otp', otpDetails: { code: randomOtpCode, phone: allClients.find(c => c.id === selectedClientId)?.phone || "", timestamp: otpTimestamp || new Date().toISOString() } }
     };
 
+    allJobs.push(newJob); // Using push for immediate update in this context
     addJob(newJob);
     toast({ title: "Contratto Creato", description: `Protocollo ${newJob.id} attivato con successo.` });
     setIsNewJobOpen(false);
@@ -1188,6 +1189,8 @@ export default function ContrattiPage() {
                                   <TableHead className="text-[10px] font-black uppercase">Nominativo Corsista</TableHead>
                                   <TableHead className="text-[10px] font-black uppercase text-center">Nato a</TableHead>
                                   <TableHead className="text-[10px] font-black uppercase text-center">Data Nascita</TableHead>
+                                  <TableHead className="text-[10px] font-black uppercase text-center">Assunto il</TableHead>
+                                  <TableHead className="text-[10px] font-black uppercase text-center">Contatti</TableHead>
                                   <TableHead className="text-[10px] font-black uppercase text-right">Ruolo</TableHead>
                                 </TableRow>
                               </TableHeader>
@@ -1197,11 +1200,18 @@ export default function ContrattiPage() {
                                     <TableCell className="text-xs font-bold py-3">{t.name}</TableCell>
                                     <TableCell className="text-xs text-center text-slate-600">{t.birthPlace || '—'}</TableCell>
                                     <TableCell className="text-xs text-center text-slate-600">{t.birthDate ? format(parseISO(t.birthDate), 'dd/MM/yyyy') : '—'}</TableCell>
+                                    <TableCell className="text-xs text-center text-slate-600">{t.hireDate ? format(parseISO(t.hireDate), 'dd/MM/yyyy') : '—'}</TableCell>
+                                    <TableCell className="text-[10px] text-center text-slate-500">
+                                      <div className="flex flex-col">
+                                        <span>{t.email || '—'}</span>
+                                        <span>{t.phone || '—'}</span>
+                                      </div>
+                                    </TableCell>
                                     <TableCell className="text-xs text-right font-medium text-primary uppercase">{t.jobRole || '—'}</TableCell>
                                   </TableRow>
                                 ))}
                                 {(!item.trainees || item.trainees.length === 0) && (
-                                  <TableRow><TableCell colSpan={4} className="text-center italic text-xs text-muted-foreground py-4">Nessun corsista registrato per questo corso.</TableCell></TableRow>
+                                  <TableRow><TableCell colSpan={6} className="text-center italic text-xs text-muted-foreground py-4">Nessun corsista registrato per questo corso.</TableCell></TableRow>
                                 )}
                               </TableBody>
                             </Table>
