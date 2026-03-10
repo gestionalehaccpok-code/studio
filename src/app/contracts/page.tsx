@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -7,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Plus, Search, Check, Trash2, Euro, PenTool, Wallet, Receipt, Eye, Upload, PlusCircle, FileCheck, MessageSquare, Send, Building2, History, Briefcase, Filter, X, Archive, Loader2, FileDown, FileText, AlertCircle, Info, Paperclip, GraduationCap, Calendar, Scan, AlertTriangle, Layers, Smartphone, CheckCircle2, UserPlus, UserCheck, Mail, Phone, User, GraduationCap as GraduateIcon, MinusCircle, UserCog, ClipboardList, ExternalLink, PauseCircle, Clock, ShieldCheck, ListTodo, Banknote, Calculator, ChevronRight, Sparkles } from "lucide-react";
+import { Plus, Search, Check, Trash2, Euro, PenTool, Wallet, Receipt, Eye, Upload, PlusCircle, FileCheck, MessageSquare, Send, Building2, History, Briefcase, Filter, X, Archive, Loader2, FileDown, FileText, AlertCircle, Info, Paperclip, GraduationCap, Calendar, Scan, AlertTriangle, Layers, Smartphone, CheckCircle2, UserPlus, UserCheck, Mail, Phone, User, GraduationCap as GraduateIcon, MinusCircle, UserCog, ClipboardList, ExternalLink, PauseCircle, Clock, ShieldCheck, ListTodo, Banknote, Calculator, ChevronRight, Sparkles, Users } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -181,7 +180,7 @@ export default function ContrattiPage() {
       const srvs: SuggestedService[] = Object.entries(suggestionsMap).map(([id, info]) => ({
         serviceId: id,
         lastEndDate: info.date,
-        isOverdue: isBefore(parseISO(info.date), today),
+        isOverdue: info.date ? isBefore(parseISO(info.date), today) : false,
         trainees: info.trainees
       }));
 
@@ -372,7 +371,7 @@ export default function ContrattiPage() {
     setStep(1); setClientSearch(""); setSelectedClientId(null); setIsAddingNewClient(false);
     setSelectedJobTypes([]); setSelectedServiceIds([]); setServiceConfigs({});
     setDiscount(0); setInitialPayment(0); setIsInstallmentPlan(false); setInstallments([]);
-    setOfficeNotes(""); setAttachments([]); setHasSignature(false); setIsDrawing(false); setActiveCategory("all"); setActiveSubcategory("all");
+    setOfficeNotes(""); setAttachments(""); setHasSignature(false); setIsDrawing(false); setActiveCategory("all"); setActiveSubcategory("all");
     setRandomOtpCode(""); setEnteredOtpCode(""); setIsOtpSent(false); setOtpTimestamp(null);
     setSuggestedServices([]);
   };
@@ -1003,7 +1002,7 @@ export default function ContrattiPage() {
                                   <div className="flex flex-col">
                                     <span className="text-[9px] font-black uppercase text-muted-foreground">Scadenza Precedente</span>
                                     <span className={cn("text-[10px] font-bold", sugg.isOverdue ? "text-red-600" : "text-slate-600")}>
-                                      {format(parseISO(sugg.lastEndDate), 'dd/MM/yyyy')}
+                                      {sugg.lastEndDate ? format(parseISO(sugg.lastEndDate), 'dd/MM/yyyy') : 'N/D'}
                                     </span>
                                   </div>
                                   {sugg.isOverdue && (
@@ -1306,7 +1305,7 @@ export default function ContrattiPage() {
                 </div>
                 <div className="space-y-2">
                   <Label className="text-[10px] uppercase font-black text-muted-foreground">Data Assunzione</Label>
-                  <Input type="date" value={newTrainee.birthDate} onChange={e => setNewTrainee({...newTrainee, birthDate: e.target.value})} className="h-10 rounded-xl" />
+                  <Input type="date" value={newTrainee.hireDate} onChange={e => setNewTrainee({...newTrainee, hireDate: e.target.value})} className="h-10 rounded-xl" />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4 border-t pt-4">
@@ -1891,172 +1890,54 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Registra Pagamento Manuale */}
-        <Dialog open={isAddManualPaymentOpen} onOpenChange={setIsAddPaymentOpen}>
-          <DialogContent className="sm:max-w-[450px] rounded-2xl">
+        {/* Modal Aggiungi Corsista */}
+        <Dialog open={isAddTraineeOpen} onOpenChange={setIsAddTraineeOpen}>
+          <DialogContent className="sm:max-w-[550px] rounded-2xl">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-xl font-black">
-                <Banknote className="h-5 w-5 text-primary" /> Registra Pagamento
+                <UserPlus className="h-5 w-5 text-primary" /> Aggiungi Partecipante Corso
               </DialogTitle>
-              <DialogDescription>Inserisci i dettagli del movimento finanziario.</DialogDescription>
+              <DialogDescription className="text-xs font-medium">Inserisci i dati anagrafici e contrattuali del corsista.</DialogDescription>
             </DialogHeader>
             <div className="grid gap-6 py-4">
+              <div className="space-y-2">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Nominativo Completo</Label>
+                <Input value={newTrainee.name} onChange={e => setNewTrainee({...newTrainee, name: e.target.value})} placeholder="Nome e Cognome" className="h-10 rounded-xl" />
+              </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Data Incasso</Label>
-                  <Input type="date" value={manualPayDate} onChange={e => setManualPayDate(e.target.value)} className="h-10 rounded-xl" />
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Luogo di Nascita</Label>
+                  <Input value={newTrainee.birthPlace} onChange={e => setNewTrainee({...newTrainee, birthPlace: e.target.value})} className="h-10 rounded-xl" />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Metodo</Label>
-                  <Select value={manualPayMethod} onValueChange={setManualPayMethod}>
-                    <SelectTrigger className="h-10 rounded-xl"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="bonifico">Bonifico</SelectItem>
-                      <SelectItem value="contanti">Contanti</SelectItem>
-                      <SelectItem value="assegno">Assegno</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Data di Nascita</Label>
+                  <Input type="date" value={newTrainee.birthDate} onChange={e => setNewTrainee({...newTrainee, birthDate: e.target.value})} className="h-10 rounded-xl" />
                 </div>
               </div>
-              <div className="space-y-2">
-                <Label className="text-[10px] uppercase font-black text-muted-foreground">Importo Versato (€)</Label>
-                <Input 
-                  type="number" 
-                  value={manualPayAmount ?? 0} 
-                  onChange={e => {
-                    const val = parseFloat(e.target.value);
-                    setManualPayAmount(isNaN(val) ? 0 : val);
-                  }} 
-                  className="h-12 text-lg font-black text-primary rounded-xl"
-                />
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Ruolo Aziendale</Label>
+                  <Input value={newTrainee.jobRole} onChange={e => setNewTrainee({...newTrainee, jobRole: e.target.value})} placeholder="es. Operaio, Impiegato..." className="h-10 rounded-xl" />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Data Assunzione</Label>
+                  <Input type="date" value={newTrainee.hireDate} onChange={e => setNewTrainee({...newTrainee, hireDate: e.target.value})} className="h-10 rounded-xl" />
+                </div>
               </div>
-              <div className="space-y-2">
-                <Label className="text-[10px] uppercase font-black text-muted-foreground">Note / Causale</Label>
-                <Textarea 
-                  value={manualPayNote} 
-                  onChange={e => setManualPayNote(e.target.value)} 
-                  placeholder="es. Saldo acconto, Extra..."
-                  className="rounded-xl bg-slate-50 border-none shadow-inner"
-                />
+              <div className="grid grid-cols-2 gap-4 border-t pt-4">
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Email</Label>
+                  <Input type="email" value={newTrainee.email} onChange={e => setNewTrainee({...newTrainee, email: e.target.value})} placeholder="email@esempio.it" className="h-10 rounded-xl" />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Telefono</Label>
+                  <Input type="tel" value={newTrainee.phone} onChange={e => setNewTrainee({...newTrainee, phone: e.target.value})} placeholder="+39 ..." className="h-10 rounded-xl" />
+                </div>
               </div>
             </div>
             <DialogFooter className="bg-slate-50 p-4 -m-6 mt-2 rounded-b-2xl border-t">
-              <Button variant="ghost" onClick={() => setIsAddManualPaymentOpen(false)} className="font-bold">Annulla</Button>
-              <Button onClick={handleSaveManualPayment} className="font-black px-8 rounded-xl shadow-lg shadow-primary/20">Registra Movimento</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-
-        {/* Modal Conferma Incasso Rata (Superadmin) */}
-        <Dialog open={isConfirmInstallmentOpen} onOpenChange={setIsConfirmInstallmentOpen}>
-          <DialogContent className="sm:max-w-[400px] rounded-2xl">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 text-xl font-black">
-                <CheckCircle2 className="h-5 w-5 text-green-600" /> Conferma Incasso Rata
-              </DialogTitle>
-              <DialogDescription>Conferma la ricezione del pagamento per la rata selezionata.</DialogDescription>
-            </DialogHeader>
-            <div className="py-6 space-y-6">
-              <div className="p-4 bg-green-50 border border-green-100 rounded-2xl text-center">
-                <p className="text-[10px] font-black uppercase text-green-600 tracking-widest mb-1">Importo da Incassare</p>
-                <p className="text-3xl font-black text-green-700">
-                  €{selectedInstallmentIdx !== null && viewingContract?.installments ? viewingContract.installments[selectedInstallmentIdx].amount.toLocaleString('it-IT', { minimumFractionDigits: 2 }) : '0,00'}
-                </p>
-              </div>
-              <div className="space-y-2">
-                <Label className="text-[10px] uppercase font-black text-muted-foreground">Data di Incasso Effettiva</Label>
-                <Input 
-                  type="date" 
-                  value={actualCollectionDate} 
-                  onChange={e => setActualCollectionDate(e.target.value)} 
-                  className="h-11 rounded-xl text-center font-bold"
-                />
-                <p className="text-[9px] text-muted-foreground italic text-center">Modifica la data se l'incasso è avvenuto in un giorno diverso da quello previsto.</p>
-              </div>
-            </div>
-            <DialogFooter className="bg-slate-50 p-4 -m-6 mt-2 rounded-b-2xl border-t">
-              <Button variant="ghost" onClick={() => setIsConfirmInstallmentOpen(false)} className="font-bold">Annulla</Button>
-              <Button onClick={handleConfirmInstallment} className="bg-green-600 hover:bg-green-700 text-white font-black px-8 rounded-xl shadow-lg shadow-green-200">
-                Conferma e Registra
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-
-        {/* Modal Pianificazione Servizio */}
-        <Dialog open={isAssignmentModalOpen} onOpenChange={setIsAssignmentModalOpen}>
-          <DialogContent className="sm:max-w-[650px] rounded-2xl p-0 overflow-hidden">
-            <DialogHeader className="p-6 border-b bg-slate-50/50">
-              <DialogTitle className="flex items-center gap-2 text-xl font-black">
-                <ListTodo className="h-6 w-6 text-primary" /> Pianificazione Operativa Servizio
-              </DialogTitle>
-              <DialogDescription className="font-medium text-xs">Assegna collaboratori e definisci i passi della checklist.</DialogDescription>
-            </DialogHeader>
-            <div className="p-6 space-y-6">
-              <div className="grid grid-cols-2 gap-6">
-                <div className="space-y-2">
-                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Scadenza Lavorazione</Label>
-                  <Input type="date" value={assignDeadline} onChange={e => setAssignDeadline(e.target.value)} className="h-10 rounded-xl" />
-                </div>
-                <div className="space-y-2">
-                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Incaricati (Multipli)</Label>
-                  <ScrollArea className="h-[100px] border rounded-xl p-2 bg-white">
-                    {officeAndAdminUsers.map(u => (
-                      <div key={u.id} className="flex items-center space-x-2 p-1 hover:bg-slate-50 rounded transition-colors">
-                        <Checkbox 
-                          id={`assign-${u.id}`} 
-                          checked={assignUsers.includes(u.id)}
-                          onCheckedChange={(checked) => {
-                            setAssignUsers(prev => checked ? [...prev, u.id] : prev.filter(id => id !== u.id));
-                          }}
-                        />
-                        <Label htmlFor={`assign-${u.id}`} className="flex-1 cursor-pointer text-xs font-bold">{u.name}</Label>
-                      </div>
-                    ))}
-                  </ScrollArea>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label className="text-[10px] uppercase font-black text-muted-foreground">Note ed Istruzioni Operative</Label>
-                <Textarea 
-                  placeholder="Inserisci note per l'incaricato..." 
-                  value={assignNotes} 
-                  onChange={e => setAssignNotes(e.target.value)}
-                  className="min-h-[80px] rounded-xl bg-slate-50 border-none shadow-inner"
-                />
-              </div>
-
-              <div className="space-y-4 pt-4 border-t">
-                <Label className="text-[10px] uppercase font-black text-primary tracking-widest flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4" /> Checklist di Lavorazione
-                </Label>
-                <div className="flex gap-2">
-                  <Input 
-                    placeholder="Aggiungi passo operativo (es. Inviata bozza...)" 
-                    value={newChecklistItem}
-                    onChange={e => setNewChecklistItem(e.target.value)}
-                    onKeyDown={e => e.key === 'Enter' && handleAddChecklistItem()}
-                    className="h-10 rounded-xl"
-                  />
-                  <Button size="icon" onClick={handleAddChecklistItem} className="rounded-xl shrink-0"><Plus className="h-4 w-4" /></Button>
-                </div>
-                <ScrollArea className="h-[150px] border rounded-xl p-2 bg-slate-50/30">
-                  {assignChecklist.map((item, i) => (
-                    <div key={item.id} className="flex items-center justify-between p-2 mb-1 bg-white rounded-lg border group animate-in slide-in-from-left-1">
-                      <span className="text-xs font-bold text-slate-700">{item.label}</span>
-                      <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive opacity-0 group-hover:opacity-100" onClick={() => setAssignChecklist(assignChecklist.filter((_, idx) => idx !== i))}>
-                        <X className="h-3 w-3" />
-                      </Button>
-                    </div>
-                  ))}
-                  {assignChecklist.length === 0 && <p className="text-[10px] italic text-muted-foreground text-center py-8">Nessun punto di controllo definito.</p>}
-                </ScrollArea>
-              </div>
-            </div>
-            <DialogFooter className="p-6 border-t bg-slate-50/50">
-              <Button variant="ghost" onClick={() => setIsAssignmentModalOpen(false)}>Annulla</Button>
-              <Button onClick={handleSaveAssignment} className="font-black px-10 rounded-xl shadow-lg shadow-primary/20">Salva Pianificazione</Button>
+              <Button variant="ghost" onClick={() => setIsAddTraineeOpen(false)} className="font-bold">Annulla</Button>
+              <Button onClick={handleAddTrainee} className="font-black px-8 rounded-xl shadow-lg shadow-primary/20">Registra Corsista</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -2213,6 +2094,7 @@ export default function ContrattiPage() {
                               <TableHead className="text-[10px] font-black uppercase text-center">Nato a</TableHead>
                               <TableHead className="text-[10px] font-black uppercase text-center">Data Nascita</TableHead>
                               <TableHead className="text-[10px] font-black uppercase text-center">Assunto il</TableHead>
+                              <TableHead className="text-[10px] font-black uppercase text-center">Contatti</TableHead>
                               <TableHead className="text-[10px] font-black uppercase text-right">Ruolo</TableHead>
                             </TableRow>
                           </TableHeader>
@@ -2223,6 +2105,12 @@ export default function ContrattiPage() {
                                 <TableCell className="text-xs text-center text-slate-600">{t.birthPlace || '—'}</TableCell>
                                 <TableCell className="text-xs text-center text-slate-600">{formatDateSafe(t.birthDate)}</TableCell>
                                 <TableCell className="text-xs text-center text-slate-600">{formatDateSafe(t.hireDate)}</TableCell>
+                                <TableCell className="text-[10px] text-center text-slate-500">
+                                  <div className="flex flex-col">
+                                    <span>{t.email || '—'}</span>
+                                    <span>{t.phone || '—'}</span>
+                                  </div>
+                                </TableCell>
                                 <TableCell className="text-xs text-right font-medium text-primary uppercase">{t.jobRole || '—'}</TableCell>
                               </TableRow>
                             ))}
