@@ -91,6 +91,7 @@ export default function ScadenzarioPage() {
   const [clientSearch, setClientSearch] = useState("");
   const [selectedWorkId, setSelectedWorkId] = useState<string>("");
   const [isIntervalSynced, setIsIntervalSynced] = useState(false);
+  const [viewingContractId, setViewingContractId] = useState<string | null>(null);
 
   // Trainee Management States for Deadline
   const [deadlineTrainees, setDeadlineTrainees] = useState<TraineeInfo[]>([]);
@@ -1032,7 +1033,7 @@ export default function ScadenzarioPage() {
                 <div>
                   <DialogTitle className="text-2xl font-black tracking-tight flex items-center gap-3">
                     <Briefcase className="h-6 w-6 text-primary" />
-                    Dettaglio Contratto {allJobs.find(j => j.id === viewingContractId)?.id}
+                    Dettaglio Contratto {jobs.find(j => j.id === viewingContractId)?.id}
                   </DialogTitle>
                   <DialogDescription className="font-bold text-[10px] uppercase text-primary mt-1">
                     Gestione delle attività e dei pagamenti
@@ -1055,7 +1056,7 @@ export default function ScadenzarioPage() {
                   <div className="space-y-4">
                     <h3 className="text-sm font-black uppercase text-primary tracking-widest border-b pb-2">Dati Cliente</h3>
                     {(() => {
-                      const contract = allJobs.find(j => j.id === viewingContractId);
+                      const contract = jobs.find(j => j.id === viewingContractId);
                       const client = clients.find(c => c.id === contract?.clientId);
                       return (
                         <div className="space-y-1">
@@ -1069,8 +1070,8 @@ export default function ScadenzarioPage() {
                   <div className="space-y-4">
                     <h3 className="text-sm font-black uppercase text-primary tracking-widest border-b pb-2 text-right">Riferimenti</h3>
                     <div className="text-right space-y-1">
-                      <p className="text-sm font-bold text-slate-700">Responsabile: <span className="text-primary">{users.find(u => u.id === allJobs.find(j => j.id === viewingContractId)?.createdBy)?.name}</span></p>
-                      <p className="text-xs text-muted-foreground">Creato il: {allJobs.find(j => j.id === viewingContractId)?.startDate}</p>
+                      <p className="text-sm font-bold text-slate-700">Responsabile: <span className="text-primary">{users.find(u => u.id === jobs.find(j => j.id === viewingContractId)?.createdBy)?.name}</span></p>
+                      <p className="text-xs text-muted-foreground">Creato il: {jobs.find(j => j.id === viewingContractId)?.startDate}</p>
                     </div>
                   </div>
                 </div>
@@ -1087,7 +1088,7 @@ export default function ScadenzarioPage() {
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {allJobs.find(j => j.id === viewingContractId)?.items?.map((item, idx) => (
+                        {jobs.find(j => j.id === viewingContractId)?.items?.map((item, idx) => (
                           <TableRow key={idx}>
                             <TableCell className="font-bold text-sm text-slate-700">{item.name}</TableCell>
                             <TableCell className="text-center">
@@ -1107,16 +1108,7 @@ export default function ScadenzarioPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
-
-        {/* Viewing Contract State Holder (Needed for Detail Modal logic) */}
-        <div className="hidden">
-          {viewingContractId && (
-            <div id="viewing-contract-id-ref">{viewingContractId}</div>
-          )}
-        </div>
       </div>
     </DashboardLayout>
   );
 }
-
-const [viewingContractId, setViewingContractId] = useState<string | null>(null);
