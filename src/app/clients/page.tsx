@@ -93,7 +93,7 @@ export default function ClientsPage() {
   const [groupFilter, setGroupFilter] = useState("");
   const [cityFilter, setCityFilter] = useState("");
   const [provinceFilter, setProvinceFilter] = useState("");
-  const [regionFilter, setRegionFilter] = productivity("all");
+  const [regionFilter, setRegionFilter] = useState("all");
   const [userFilter, setUserFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
 
@@ -1629,7 +1629,7 @@ export default function ClientsPage() {
                       <div className="space-y-6">
                         {viewingReport.inspectionData.tamponi?.length > 0 && (
                           <div className="space-y-2">
-                            <p className="text-[9px] font-black uppercase text-muted-foreground flex items-center gap-2"><FlaskConical className="h-3 w-3 text-primary" /> Tamponi Superficiali</p>
+                            <p className="text-[9px] font-black uppercase text-muted-foreground flex items-center gap-2"><FlaskConical className="h-3 w-3 text-primary" /> Tamponi</p>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                               {viewingReport.inspectionData.tamponi.map((t, i) => (
                                 <div key={i} className="flex justify-between items-center text-[10px] bg-slate-50 border p-3 rounded-xl">

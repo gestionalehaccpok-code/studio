@@ -573,7 +573,7 @@ export default function InspectionsPage() {
                       <div className="space-y-6">
                         {(viewingReport?.inspectionData?.tamponi?.length || 0) > 0 && (
                           <div className="space-y-2">
-                            <p className="text-[9px] font-black uppercase text-muted-foreground flex items-center gap-2"><FlaskConical className="h-3 w-3 text-primary" /> Tamponi Superficiali</p>
+                            <p className="text-[9px] font-black uppercase text-muted-foreground flex items-center gap-2"><FlaskConical className="h-3 w-3 text-primary" /> Tamponi</p>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                               {viewingReport?.inspectionData?.tamponi.map((t, i) => (
                                 <div key={i} className="p-3 bg-slate-50/50 rounded-xl border text-[10px] flex justify-between items-start">
@@ -891,7 +891,7 @@ export default function InspectionsPage() {
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
                       <Label className="text-sm font-black uppercase text-primary flex items-center gap-2">
-                        <FlaskConical className="h-4 w-4" /> Tamponi Superficiali ({inspectionData.tamponi.length})
+                        <FlaskConical className="h-4 w-4" /> Tamponi ({inspectionData.tamponi.length})
                       </Label>
                       <Button variant="outline" size="sm" className="h-8 gap-2 border-primary/20 text-primary hover:bg-primary/5" onClick={() => {
                         setInspectionData({
@@ -1177,7 +1177,7 @@ export default function InspectionsPage() {
                             onMouseDown={startDrawing} 
                             onMouseMove={draw} 
                             onMouseUp={() => setIsDrawing(false)} 
-                            onMouseLeave={() => setIsDrawing(false)}
+                            onMouseLeave={() => setIsDrawing(false)} 
                             onTouchStart={startDrawing}
                             onTouchMove={draw}
                             onTouchEnd={() => setIsDrawing(false)}

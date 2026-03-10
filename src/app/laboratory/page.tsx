@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -99,7 +100,7 @@ export default function LaboratoryPage() {
             date: report.date,
             time: t.time,
             type: 'tampone',
-            analysis: t.analysisName || "Tampone Superficiale",
+            analysis: t.analysisName || "Tampone",
             point: t.pointDescription,
             inspectorId: report.inspectorId
           });
