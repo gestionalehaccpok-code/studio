@@ -868,39 +868,37 @@ export default function ContrattiPage() {
                                       <Trash2 className="h-4 w-4" />
                                     </Button>
                                   </AlertDialogTrigger>
-                                  <AlertDialogContent className="rounded-2xl border-none shadow-2xl" asChild>
-                                    <div className="bg-white p-6 rounded-2xl shadow-xl">
-                                      <AlertDialogHeader>
-                                        <div className="flex items-center gap-3 text-destructive mb-2">
-                                          <div className="p-3 bg-red-100 rounded-2xl">
-                                            <AlertTriangle className="h-6 w-6" />
-                                          </div>
-                                          <AlertDialogTitle className="text-2xl font-black tracking-tight">Eliminazione Definitiva</AlertDialogTitle>
+                                  <AlertDialogContent className="rounded-2xl border-none shadow-2xl bg-white p-6">
+                                    <AlertDialogHeader>
+                                      <div className="flex items-center gap-3 text-destructive mb-2">
+                                        <div className="p-3 bg-red-100 rounded-2xl">
+                                          <AlertTriangle className="h-6 w-6" />
                                         </div>
-                                        <AlertDialogDescription asChild>
-                                          <div className="text-sm font-medium text-slate-600 leading-relaxed">
-                                            Sei assolutamente sicuro di voler eliminare il contratto <strong className="text-slate-900">{contract.id}</strong>?<br /><br />
-                                            Questa azione rimuoverà <strong className="text-red-600">PERMANENTEMENTE</strong>:
-                                            <ul className="list-disc list-inside mt-2 space-y-1 font-bold">
-                                              <li>Tutti i servizi e le prestazioni incluse</li>
-                                              <li>L'elenco dei corsisti e dei documenti di adesione</li>
-                                              <li>Lo storico dei pagamenti e delle rate</li>
-                                              <li>Tutti i messaggi e gli allegati interni</li>
-                                            </ul>
-                                            <span className="block mt-4 font-bold text-slate-800 italic bg-amber-50 p-2 rounded border border-amber-100">L'azione è irreversibile e i dati non potranno essere recuperati.</span>
-                                          </div>
-                                        </AlertDialogDescription>
-                                      </AlertDialogHeader>
-                                      <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-2xl border-t flex gap-2">
-                                        <AlertDialogCancel className="rounded-xl font-bold border-none shadow-none bg-transparent hover:bg-slate-200">Annulla</AlertDialogCancel>
-                                        <AlertDialogAction 
-                                          className="rounded-xl font-black bg-red-600 hover:bg-red-700 shadow-lg shadow-red-100 px-8"
-                                          onClick={() => handleDeletePermanent(contract.id)}
-                                        >
-                                          Elimina Tutto
-                                        </AlertDialogAction>
-                                      </AlertDialogFooter>
-                                    </div>
+                                        <AlertDialogTitle className="text-2xl font-black tracking-tight">Eliminazione Definitiva</AlertDialogTitle>
+                                      </div>
+                                      <AlertDialogDescription asChild>
+                                        <div className="text-sm font-medium text-slate-600 leading-relaxed">
+                                          Sei assolutamente sicuro di voler eliminare il contratto <strong className="text-slate-900">{contract.id}</strong>?<br /><br />
+                                          Questa azione rimuoverà <strong className="text-red-600">PERMANENTEMENTE</strong>:
+                                          <ul className="list-disc list-inside mt-2 space-y-1 font-bold">
+                                            <li>Tutti i servizi e le prestazioni incluse</li>
+                                            <li>L'elenco dei corsisti e dei documenti di adesione</li>
+                                            <li>Lo storico dei pagamenti e delle rate</li>
+                                            <li>Tutti i messaggi e gli allegati interni</li>
+                                          </ul>
+                                          <span className="block mt-4 font-bold text-slate-800 italic bg-amber-50 p-2 rounded border border-amber-100">L'azione è irreversibile e i dati non potranno essere recuperati.</span>
+                                        </div>
+                                      </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-2xl border-t flex gap-2">
+                                      <AlertDialogCancel className="rounded-xl font-bold border-none shadow-none bg-transparent hover:bg-slate-200">Annulla</AlertDialogCancel>
+                                      <AlertDialogAction 
+                                        className="rounded-xl font-black bg-red-600 hover:bg-red-700 shadow-lg shadow-red-100 px-8"
+                                        onClick={() => handleDeletePermanent(contract.id)}
+                                      >
+                                        Elimina Tutto
+                                      </AlertDialogAction>
+                                    </AlertDialogFooter>
                                   </AlertDialogContent>
                                 </AlertDialog>
                               )}

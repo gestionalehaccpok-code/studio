@@ -414,38 +414,36 @@ export default function InspectionsPage() {
                                 <Trash2 className="h-4 w-4" />
                               </Button>
                             </AlertDialogTrigger>
-                            <AlertDialogContent className="rounded-2xl border-none shadow-2xl" asChild>
-                              <div className="bg-white p-6 rounded-2xl shadow-xl">
-                                <AlertDialogHeader>
-                                  <div className="flex items-center gap-3 text-destructive mb-2">
-                                    <div className="p-3 bg-red-100 rounded-2xl">
-                                      <AlertTriangle className="h-6 w-6" />
-                                    </div>
-                                    <AlertDialogTitle className="text-2xl font-black tracking-tight">Eliminazione Definitiva</AlertDialogTitle>
+                            <AlertDialogContent className="rounded-2xl border-none shadow-2xl bg-white p-6">
+                              <AlertDialogHeader>
+                                <div className="flex items-center gap-3 text-destructive mb-2">
+                                  <div className="p-3 bg-red-100 rounded-2xl">
+                                    <AlertTriangle className="h-6 w-6" />
                                   </div>
-                                  <AlertDialogDescription asChild>
-                                    <div className="text-sm font-medium text-slate-600 leading-relaxed">
-                                      Sei sicuro di voler eliminare il verbale <strong className="text-slate-900">{r.id}</strong>?<br /><br />
-                                      Questa azione rimuoverà <strong className="text-red-600">PERMANENTEMENTE</strong>:
-                                      <ul className="list-disc list-inside mt-2 space-y-1">
-                                        <li>Il documento tecnico dall'archivio verbali</li>
-                                        <li>Tutti i campionamenti associati dalla sezione Laboratorio</li>
-                                        <li>Eventuali referti già inseriti in liste di spedizione</li>
-                                      </ul>
-                                      <span className="block mt-4 font-bold text-slate-800">L'azione è irreversibile.</span>
-                                    </div>
-                                  </AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-2xl border-t flex gap-2">
-                                  <AlertDialogCancel className="rounded-xl font-bold border-none shadow-none bg-transparent hover:bg-slate-200">Annulla</AlertDialogCancel>
-                                  <AlertDialogAction 
-                                    className="rounded-xl font-black bg-red-600 hover:bg-red-700 shadow-lg shadow-red-100 px-8"
-                                    onClick={() => handleDeleteReport(r.id)}
-                                  >
-                                    Elimina Definitivamente
-                                  </AlertDialogAction>
-                                </AlertDialogFooter>
-                              </div>
+                                  <AlertDialogTitle className="text-2xl font-black tracking-tight">Eliminazione Definitiva</AlertDialogTitle>
+                                </div>
+                                <AlertDialogDescription asChild>
+                                  <div className="text-sm font-medium text-slate-600 leading-relaxed">
+                                    Sei sicuro di voler eliminare il verbale <strong className="text-slate-900">{r.id}</strong>?<br /><br />
+                                    Questa azione rimuoverà <strong className="text-red-600">PERMANENTEMENTE</strong>:
+                                    <ul className="list-disc list-inside mt-2 space-y-1">
+                                      <li>Il documento tecnico dall'archivio verbali</li>
+                                      <li>Tutti i campionamenti associati dalla sezione Laboratorio</li>
+                                      <li>Eventuali referti già inseriti in liste di spedizione</li>
+                                    </ul>
+                                    <span className="block mt-4 font-bold text-slate-800">L'azione è irreversibile.</span>
+                                  </div>
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-2xl border-t flex gap-2">
+                                <AlertDialogCancel className="rounded-xl font-bold border-none shadow-none bg-transparent hover:bg-slate-200">Annulla</AlertDialogCancel>
+                                <AlertDialogAction 
+                                  className="rounded-xl font-black bg-red-600 hover:bg-red-700 shadow-lg shadow-red-100 px-8"
+                                  onClick={() => handleDeleteReport(r.id)}
+                                >
+                                  Elimina Definitivamente
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
                             </AlertDialogContent>
                           </AlertDialog>
                         </div>
