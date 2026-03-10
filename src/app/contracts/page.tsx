@@ -18,7 +18,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { addMonths, format, parseISO, isBefore, startOfYear, endOfYear, isWithinInterval } from "date-fns";
+import { addMonths, format, parseISO, isBefore, startOfYear, endOfYear, isWithinInterval, startOfDay } from "date-fns";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
 import { Contract, PaymentStatus, Installment, ContractLineItem, TraineeInfo, Client, OperationalChecklistItem, PaymentEntry } from "@/lib/types";
@@ -42,6 +42,12 @@ interface ServiceConfig {
   price: number;
   taxRate: number;
   trainees: TraineeInfo[];
+}
+
+interface SuggestedService {
+  serviceId: string;
+  lastEndDate: string;
+  isOverdue: boolean;
 }
 
 export default function ContrattiPage() {
@@ -75,7 +81,7 @@ export default function ContrattiPage() {
   const [activeSubcategory, setActiveSubcategory] = useState<string>("all");
 
   // Suggested services for renewal
-  const [suggestedServiceIds, setSuggestedServiceIds] = useState<string[]>([]);
+  const [suggestedServices, setSuggestedServices] = useState<SuggestedService[]>([]);
 
   // Trainee Management States
   const [isAddTraineeOpen, setIsAddTraineeOpen] = useState(false);
@@ -150,19 +156,33 @@ export default function ContrattiPage() {
     setIsMounted(true);
   }, []);
 
-  // Effect to find suggestions for renewal
+  // Effect to find suggestions for renewal with dates
   useEffect(() => {
     if (selectedClientId && selectedJobTypes.includes('rinnovo')) {
       const clientJobs = allJobs.filter(j => j.clientId === selectedClientId);
-      const sIds = new Set<string>();
+      const suggestionsMap: Record<string, string> = {};
+      
       clientJobs.forEach(j => {
         j.items?.forEach(item => {
-          if (item.serviceId) sIds.add(item.serviceId);
+          if (item.serviceId) {
+            const currentMaxDate = suggestionsMap[item.serviceId];
+            if (!currentMaxDate || isBefore(parseISO(currentMaxDate), parseISO(j.endDate))) {
+              suggestionsMap[item.serviceId] = j.endDate;
+            }
+          }
         });
       });
-      setSuggestedServiceIds(Array.from(sIds));
+
+      const today = startOfDay(new Date());
+      const srvs: SuggestedService[] = Object.entries(suggestionsMap).map(([id, date]) => ({
+        serviceId: id,
+        lastEndDate: date,
+        isOverdue: isBefore(parseISO(date), today)
+      }));
+
+      setSuggestedServices(srvs);
     } else {
-      setSuggestedServiceIds([]);
+      setSuggestedServices([]);
     }
   }, [selectedClientId, selectedJobTypes, allJobs]);
 
@@ -349,7 +369,7 @@ export default function ContrattiPage() {
     setDiscount(0); setInitialPayment(0); setIsInstallmentPlan(false); setInstallments([]);
     setOfficeNotes(""); setAttachments([]); setHasSignature(false); setIsDrawing(false); setActiveCategory("all"); setActiveSubcategory("all");
     setRandomOtpCode(""); setEnteredOtpCode(""); setIsOtpSent(false); setOtpTimestamp(null);
-    setSuggestedServiceIds([]);
+    setSuggestedServices([]);
   };
 
   const toggleService = (id: string) => {
@@ -921,32 +941,46 @@ export default function ContrattiPage() {
                   {/* Main Area: Subcategories + Services */}
                   <div className="flex-1 flex flex-col gap-6 overflow-hidden">
                     {/* Suggested Services for Renewal */}
-                    {selectedJobTypes.includes('rinnovo') && suggestedServiceIds.length > 0 && activeCategory === 'all' && (
+                    {selectedJobTypes.includes('rinnovo') && suggestedServices.length > 0 && activeCategory === 'all' && (
                       <div className="animate-in fade-in slide-in-from-top-4 duration-500 mb-2">
                         <div className="flex items-center gap-2 mb-3">
                           <Sparkles className="h-4 w-4 text-primary animate-pulse" />
                           <h4 className="text-[10px] font-black uppercase text-primary tracking-widest">Servizi Suggeriti dal Sistema (Storico Cliente)</h4>
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                          {suggestedServiceIds.map(id => {
-                            const service = catalogServices.find(s => s.id === id);
+                          {suggestedServices.map(sugg => {
+                            const service = catalogServices.find(s => s.id === sugg.serviceId);
                             if (!service) return null;
                             return (
                               <div 
-                                key={`suggested-${id}`} 
-                                className={cn("p-4 border-2 rounded-xl cursor-pointer transition-all flex items-center justify-between group", selectedServiceIds.includes(id) ? "border-primary bg-primary/5" : "bg-white border-primary/20 hover:border-primary shadow-sm")} 
-                                onClick={() => toggleService(id)}
+                                key={`suggested-${sugg.serviceId}`} 
+                                className={cn("p-4 border-2 rounded-xl cursor-pointer transition-all flex flex-col justify-between group h-full", selectedServiceIds.includes(sugg.serviceId) ? "border-primary bg-primary/5" : "bg-white border-primary/20 hover:border-primary shadow-sm")} 
+                                onClick={() => toggleService(sugg.serviceId)}
                               >
-                                <div className="flex items-center gap-3">
-                                  <div className={cn("p-2 rounded-lg", selectedServiceIds.includes(id) ? "bg-primary text-white" : "bg-primary/10 text-primary")}>
-                                    <ShieldCheck className="h-4 w-4" />
+                                <div className="flex items-start justify-between mb-2">
+                                  <div className="flex items-center gap-3">
+                                    <div className={cn("p-2 rounded-lg", selectedServiceIds.includes(sugg.serviceId) ? "bg-primary text-white" : "bg-primary/10 text-primary")}>
+                                      <ShieldCheck className="h-4 w-4" />
+                                    </div>
+                                    <div>
+                                      <p className="text-sm font-bold text-slate-700 leading-tight">{service.name}</p>
+                                      <Badge variant="outline" className="text-[8px] font-black uppercase mt-1 bg-primary text-white border-none">Rinnovo Consigliato</Badge>
+                                    </div>
                                   </div>
-                                  <div>
-                                    <p className="text-sm font-bold text-slate-700 leading-tight">{service.name}</p>
-                                    <Badge variant="outline" className="text-[8px] font-black uppercase mt-1 bg-primary text-white border-none">Rinnovo Consigliato</Badge>
-                                  </div>
+                                  <Checkbox checked={selectedServiceIds.includes(sugg.serviceId)} className="rounded-full h-5 w-5" />
                                 </div>
-                                <Checkbox checked={selectedServiceIds.includes(id)} className="rounded-full h-5 w-5" />
+                                
+                                <div className="mt-2 pt-2 border-t flex items-center justify-between">
+                                  <div className="flex flex-col">
+                                    <span className="text-[9px] font-black uppercase text-muted-foreground">Scadenza Precedente</span>
+                                    <span className={cn("text-[10px] font-bold", sugg.isOverdue ? "text-red-600" : "text-slate-600")}>
+                                      {format(parseISO(sugg.lastEndDate), 'dd/MM/yyyy')}
+                                    </span>
+                                  </div>
+                                  {sugg.isOverdue && (
+                                    <Badge className="bg-red-100 text-red-700 border-red-200 text-[8px] font-black px-1.5 h-4">SCADUTA</Badge>
+                                  )}
+                                </div>
                               </div>
                             );
                           })}
@@ -2173,7 +2207,7 @@ export default function ContrattiPage() {
                 <div className="mt-auto pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-300">
                   <div>
                     <p className="text-[8px] font-black uppercase text-muted-foreground mb-10">Timbro e Firma Committente</p>
-                    {viewingContract.signature?.data && <img src={viewingContract.signature.data} alt="Firma" className="h-12 object-contain" />}
+                    {viewingContract.signature?.data && <img src={viewingContract.signature.data} alt="Firma" />}
                   </div>
                   <div className="text-right">
                     <p className="text-[8px] font-black uppercase text-muted-foreground mb-10">Firma Chemichal S.p.A.</p>
