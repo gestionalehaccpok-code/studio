@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -88,6 +89,7 @@ export default function ClientsPage() {
 
   // Filters State
   const [searchQuery, setSearchQuery] = useState("");
+  const [groupFilter, setGroupFilter] = useState("");
   const [cityFilter, setCityFilter] = useState("");
   const [provinceFilter, setProvinceFilter] = useState("");
   const [regionFilter, setRegionFilter] = useState("all");
@@ -189,8 +191,8 @@ export default function ClientsPage() {
   const filteredClients = useMemo(() => {
     return accessibleClients.filter(c => {
       const matchesSearch = c.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                           c.vatNumber.includes(searchQuery) || 
-                           (c.groupName || "").toLowerCase().includes(searchQuery.toLowerCase());
+                           c.vatNumber.includes(searchQuery);
+      const matchesGroup = !groupFilter || (c.groupName || "").toLowerCase().includes(groupFilter.toLowerCase());
       const matchesCity = !cityFilter || c.city.toLowerCase().includes(cityFilter.toLowerCase());
       const matchesProvince = !provinceFilter || c.province.toLowerCase().includes(provinceFilter.toLowerCase());
       
@@ -202,9 +204,9 @@ export default function ClientsPage() {
       const clientCats = getClientCategories(c.id);
       const matchesCategory = categoryFilter === "all" || clientCats.includes(categoryFilter);
 
-      return matchesSearch && matchesCity && matchesProvince && matchesRegion && matchesUser && matchesCategory;
+      return matchesSearch && matchesGroup && matchesCity && matchesProvince && matchesRegion && matchesUser && matchesCategory;
     });
-  }, [accessibleClients, searchQuery, cityFilter, provinceFilter, regionFilter, userFilter, categoryFilter, jobs, services]);
+  }, [accessibleClients, searchQuery, groupFilter, cityFilter, provinceFilter, regionFilter, userFilter, categoryFilter, jobs, services]);
 
   const handleSaveClient = () => {
     if (!formData.name || !formData.vatNumber || !formData.email) {
@@ -397,6 +399,7 @@ export default function ClientsPage() {
 
   const resetFilters = () => {
     setSearchQuery("");
+    setGroupFilter("");
     setCityFilter("");
     setProvinceFilter("");
     setRegionFilter("all");
@@ -637,9 +640,9 @@ export default function ClientsPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-4">
               <div className="space-y-1.5">
-                <Label className="text-[10px] uppercase font-black text-muted-foreground">Ragione Sociale / P.IVA / Gruppo</Label>
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Ragione Sociale / P.IVA</Label>
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <input 
@@ -647,6 +650,18 @@ export default function ClientsPage() {
                     placeholder="Cerca..." 
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Gruppo / Holding</Label>
+                <div className="relative">
+                  <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <input 
+                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-xs shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 pl-9" 
+                    placeholder="Filtra per gruppo..." 
+                    value={groupFilter}
+                    onChange={(e) => setGroupFilter(e.target.value)}
                   />
                 </div>
               </div>
