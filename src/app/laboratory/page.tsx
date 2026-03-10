@@ -221,6 +221,21 @@ export default function LaboratoryPage() {
     setInspectorFilter("all");
   };
 
+  const handleToggleSampleFlag = (sampleId: string, flag: 'stuart' | 'referto' | 'haccpok' | 'invio', value: boolean) => {
+    if (!selectedList) return;
+    
+    const updatedSamples = selectedList.samples.map(s => {
+      if (s.id === sampleId) {
+        return { ...s, [flag]: value };
+      }
+      return s;
+    });
+    
+    const updatedList = { ...selectedList, samples: updatedSamples };
+    setSelectedList(updatedList);
+    updateShipmentList(selectedList.id, { samples: updatedSamples });
+  };
+
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
 
   if (!isMounted || (currentUserProfile && !['superadmin', 'ufficio'].includes(currentUserProfile.role))) return null;
@@ -588,25 +603,63 @@ export default function LaboratoryPage() {
               <ScrollArea className="flex-1 p-6">
                 <div className="space-y-4">
                   {selectedList?.samples.map((s, idx) => (
-                    <div key={idx} className="p-4 rounded-2xl border bg-slate-50/50 flex items-center justify-between group hover:bg-white transition-all hover:ring-2 ring-primary/5">
-                      <div className="flex items-center gap-4">
-                        <div className="bg-white p-2.5 rounded-xl shadow-sm border group-hover:border-primary/20 transition-colors">
-                          {s.type === 'tampone' ? <FlaskConical className="h-5 w-5 text-primary" /> :
-                           s.type === 'acqua' ? <Droplets className="h-5 w-5 text-blue-500" /> :
-                           <Pizza className="h-5 w-5 text-orange-500" />}
-                        </div>
-                        <div className="space-y-0.5">
-                          <p className="font-bold text-sm text-slate-700">{s.clientName}</p>
-                          <div className="flex items-center gap-2 text-[10px] font-bold text-muted-foreground uppercase">
-                            <span className="text-primary">{s.analysis}</span>
-                            <span>•</span>
-                            <span>{s.point}</span>
+                    <div key={idx} className="p-4 rounded-2xl border bg-slate-50/50 flex flex-col group hover:bg-white transition-all hover:ring-2 ring-primary/5">
+                      <div className="flex items-center justify-between mb-4">
+                        <div className="flex items-center gap-4">
+                          <div className="bg-white p-2.5 rounded-xl shadow-sm border group-hover:border-primary/20 transition-colors">
+                            {s.type === 'tampone' ? <FlaskConical className="h-5 w-5 text-primary" /> :
+                             s.type === 'acqua' ? <Droplets className="h-5 w-5 text-blue-500" /> :
+                             <Pizza className="h-5 w-5 text-orange-500" />}
+                          </div>
+                          <div className="space-y-0.5">
+                            <p className="font-bold text-sm text-slate-700">{s.clientName}</p>
+                            <div className="flex items-center gap-2 text-[10px] font-bold text-muted-foreground uppercase">
+                              <span className="text-primary">{s.analysis}</span>
+                              <span>•</span>
+                              <span>{s.point}</span>
+                            </div>
                           </div>
                         </div>
+                        <div className="text-right space-y-1">
+                          <p className="text-[10px] font-black text-muted-foreground uppercase">{s.date}</p>
+                          <Badge variant="outline" className="font-mono text-[9px] bg-white border-slate-200">{s.id}</Badge>
+                        </div>
                       </div>
-                      <div className="text-right space-y-1">
-                        <p className="text-[10px] font-black text-muted-foreground uppercase">{s.date}</p>
-                        <Badge variant="outline" className="font-mono text-[9px] bg-white border-slate-200">{s.id}</Badge>
+                      
+                      {/* Flag Opzioni Analisi */}
+                      <div className="pt-3 border-t border-slate-100 flex flex-wrap gap-6">
+                        <div className="flex items-center space-x-2">
+                          <Checkbox 
+                            id={`stuart-${s.id}`} 
+                            checked={s.stuart || false} 
+                            onCheckedChange={(checked) => handleToggleSampleFlag(s.id, 'stuart', !!checked)}
+                          />
+                          <Label htmlFor={`stuart-${s.id}`} className="text-[10px] font-bold uppercase cursor-pointer text-slate-600">Stuart</Label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <Checkbox 
+                            id={`referto-${s.id}`} 
+                            checked={s.referto || false} 
+                            onCheckedChange={(checked) => handleToggleSampleFlag(s.id, 'referto', !!checked)}
+                          />
+                          <Label htmlFor={`referto-${s.id}`} className="text-[10px] font-bold uppercase cursor-pointer text-slate-600">Referto</Label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <Checkbox 
+                            id={`haccpok-${s.id}`} 
+                            checked={s.haccpok || false} 
+                            onCheckedChange={(checked) => handleToggleSampleFlag(s.id, 'haccpok', !!checked)}
+                          />
+                          <Label htmlFor={`haccpok-${s.id}`} className="text-[10px] font-bold uppercase cursor-pointer text-slate-600">Haccpok</Label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <Checkbox 
+                            id={`invio-${s.id}`} 
+                            checked={s.invio || false} 
+                            onCheckedChange={(checked) => handleToggleSampleFlag(s.id, 'invio', !!checked)}
+                          />
+                          <Label htmlFor={`invio-${s.id}`} className="text-[10px] font-bold uppercase cursor-pointer text-slate-600">Invio</Label>
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -697,7 +750,17 @@ export default function LaboratoryPage() {
                       </TableCell>
                       <TableCell className="text-right">
                         {s.type === 'acqua' && <p className="text-[9px] font-black text-blue-600">{s.temp}°C</p>}
-                        <p className="text-[8px] font-bold text-muted-foreground uppercase">{s.type}</p>
+                        <div className="flex flex-col items-end gap-0.5 mt-1">
+                          <p className="text-[8px] font-bold text-muted-foreground uppercase">{s.type}</p>
+                          {(s.stuart || s.referto || s.haccpok || s.invio) && (
+                            <div className="flex gap-1">
+                              {s.stuart && <Badge className="h-3 px-1 text-[6px] font-black">STUART</Badge>}
+                              {s.referto && <Badge className="h-3 px-1 text-[6px] font-black">REF</Badge>}
+                              {s.haccpok && <Badge className="h-3 px-1 text-[6px] font-black">HOK</Badge>}
+                              {s.invio && <Badge className="h-3 px-1 text-[6px] font-black">INV</Badge>}
+                            </div>
+                          )}
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}

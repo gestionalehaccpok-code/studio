@@ -227,6 +227,10 @@ export interface LabSample {
   point: string;
   temp?: string;
   inspectorId: string;
+  stuart?: boolean;
+  referto?: boolean;
+  haccpok?: boolean;
+  invio?: boolean;
 }
 
 export interface ShipmentList {
