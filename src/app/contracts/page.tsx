@@ -845,7 +845,12 @@ export default function ContrattiPage() {
                               </div>
                               <div>
                                 <p className="font-bold text-sm leading-none mb-1">{c.name}</p>
-                                <p className={cn("text-[10px] font-mono", selectedClientId === c.id ? "text-white/70" : "text-muted-foreground")}>{c.vatNumber}</p>
+                                <div className="flex flex-col gap-0.5">
+                                  <p className={cn("text-[10px] font-mono", selectedClientId === c.id ? "text-white/70" : "text-muted-foreground")}>P.IVA: {c.vatNumber}</p>
+                                  <p className={cn("text-[10px] italic", selectedClientId === c.id ? "text-white/60" : "text-muted-foreground/80")}>
+                                    {c.address}, {c.city} ({c.province})
+                                  </p>
+                                </div>
                               </div>
                             </div>
                             {selectedClientId === c.id && <Check className="h-5 w-5" />}
