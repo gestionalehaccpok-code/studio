@@ -44,7 +44,9 @@ import {
   UserCheck,
   MessageSquare,
   AlertCircle,
-  User
+  User,
+  ListTodo,
+  Calendar
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -79,6 +81,9 @@ export default function ScadenzarioPage() {
   const [dateFrom, setDateFrom] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [dateTo, setDateTo] = useState(format(addMonths(new Date(), 3), 'yyyy-MM-dd'));
 
+  // Detail Modal State
+  const [viewingContractId, setViewingContractId] = useState<string | null>(null);
+
   // New Deadline State
   const [isNewDeadlineOpen, setIsNewDeadlineOpen] = useState(false);
   const [deadlineTab, setDeadlineTab] = useState<"manual" | "import">("manual");
@@ -93,7 +98,6 @@ export default function ScadenzarioPage() {
   const [clientSearch, setClientSearch] = useState("");
   const [selectedWorkId, setSelectedWorkId] = useState<string>("");
   const [isIntervalSynced, setIsIntervalSynced] = useState(false);
-  const [viewingContractId, setViewingContractId] = useState<string | null>(null);
 
   // Trainee Management States for Deadline
   const [deadlineTrainees, setDeadlineTrainees] = useState<TraineeInfo[]>([]);
@@ -457,22 +461,22 @@ export default function ScadenzarioPage() {
           </div>
         </div>
 
-        {/* Filters Card */}
+        {/* Improved Filters Card */}
         <Card className="shadow-sm border-none bg-white">
           <CardHeader className="pb-4">
             <CardTitle className="text-lg font-bold flex items-center gap-2">
-              <Filter className="h-4 w-4" /> Filtri di Ricerca
+              <Filter className="h-4 w-4 text-primary" /> Filtri di Ricerca Avanzata
             </CardTitle>
           </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4">
+          <CardContent className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               <div className="space-y-1.5">
-                <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Ragione Sociale</Label>
+                <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Azienda Committente</Label>
                 <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input 
-                    placeholder="Cerca cliente..." 
-                    className="pl-9 h-10 text-xs border-none bg-slate-50 shadow-inner rounded-xl" 
+                    placeholder="Ragione sociale o P.IVA..." 
+                    className="pl-9 h-10 text-xs border-none bg-slate-50 shadow-inner rounded-xl focus-visible:ring-primary/20" 
                     value={searchClient}
                     onChange={(e) => setSearchClient(e.target.value)}
                   />
@@ -483,18 +487,21 @@ export default function ScadenzarioPage() {
                 <div className="relative">
                   <ClipboardList className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input 
-                    placeholder="es. DVR, Analisi..." 
-                    className="pl-9 h-10 text-xs border-none bg-slate-50 shadow-inner rounded-xl" 
+                    placeholder="Cerca per tipo di prestazione..." 
+                    className="pl-9 h-10 text-xs border-none bg-slate-50 shadow-inner rounded-xl focus-visible:ring-primary/20" 
                     value={searchService}
                     onChange={(e) => setSearchService(e.target.value)}
                   />
                 </div>
               </div>
               <div className="space-y-1.5">
-                <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Stato Lavorazione</Label>
+                <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Avanzamento Lavorazione</Label>
                 <Select value={statusFilter} onValueChange={setStatusFilter}>
                   <SelectTrigger className="h-10 text-xs border-none bg-slate-50 shadow-inner rounded-xl">
-                    <SelectValue placeholder="Tutti" />
+                    <div className="flex items-center gap-2">
+                      <Clock className="h-3.5 w-3.5 opacity-50" />
+                      <SelectValue placeholder="Tutti gli stati" />
+                    </div>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">Tutti gli stati</SelectItem>
@@ -505,19 +512,20 @@ export default function ScadenzarioPage() {
                   </SelectContent>
                 </Select>
               </div>
-              
-              {/* Nuovo Filtro Incaricato (Consulente) */}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-end pt-2 border-t border-dashed">
               <div className="space-y-1.5">
-                <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Incaricato (Consulente)</Label>
+                <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Referente (Consulente)</Label>
                 <Select value={consultantFilter} onValueChange={setConsultantFilter}>
                   <SelectTrigger className="h-10 text-xs border-none bg-slate-50 shadow-inner rounded-xl">
                     <div className="flex items-center gap-2">
-                      <User className="h-3 w-3 opacity-50" />
-                      <SelectValue placeholder="Tutti" />
+                      <User className="h-3.5 w-3.5 opacity-50" />
+                      <SelectValue placeholder="Tutti i consulenti" />
                     </div>
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">Tutti i consulenti</SelectItem>
+                    <SelectItem value="all">Tutti i membri del team</SelectItem>
                     {teamConsultants.map(u => (
                       <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
                     ))}
@@ -525,29 +533,38 @@ export default function ScadenzarioPage() {
                 </Select>
               </div>
 
-              <div className="space-y-1.5">
-                <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Scadenza Dal</Label>
-                <Input 
-                  type="date" 
-                  className="h-10 text-xs border-none bg-slate-50 shadow-inner rounded-xl" 
-                  value={dateFrom}
-                  onChange={(e) => setDateFrom(e.target.value)}
-                />
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Periodo Dal</Label>
+                  <div className="relative">
+                    <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                    <Input 
+                      type="date" 
+                      className="pl-9 h-10 text-xs border-none bg-slate-50 shadow-inner rounded-xl" 
+                      value={dateFrom}
+                      onChange={(e) => setDateFrom(e.target.value)}
+                    />
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Periodo Al</Label>
+                  <div className="relative">
+                    <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                    <Input 
+                      type="date" 
+                      className="pl-9 h-10 text-xs border-none bg-slate-50 shadow-inner rounded-xl" 
+                      value={dateTo}
+                      onChange={(e) => setDateTo(e.target.value)}
+                    />
+                  </div>
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Scadenza Al</Label>
-                <Input 
-                  type="date" 
-                  className="h-10 text-xs border-none bg-slate-50 shadow-inner rounded-xl" 
-                  value={dateTo}
-                  onChange={(e) => setDateTo(e.target.value)}
-                />
+
+              <div className="flex justify-end gap-2">
+                <Button variant="ghost" size="sm" onClick={resetFilters} className="text-[10px] uppercase font-black gap-2 h-10 text-muted-foreground hover:text-primary transition-colors">
+                  <X className="h-3.5 w-3.5" /> Azzera Filtri
+                </Button>
               </div>
-            </div>
-            <div className="flex justify-end mt-4">
-              <Button variant="ghost" size="sm" onClick={resetFilters} className="text-[10px] uppercase font-black gap-2 h-9 text-muted-foreground hover:text-primary">
-                <X className="h-3.5 w-3.5" /> Resetta Filtri
-              </Button>
             </div>
           </CardContent>
         </Card>
