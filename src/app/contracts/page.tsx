@@ -200,6 +200,7 @@ export default function ContrattiPage() {
   }, [currentUserProfile]);
 
   const isSuperadmin = currentUserProfile?.role === 'superadmin';
+  const isConsultant = currentUserProfile?.role === 'consulente';
 
   const officeAndAdminUsers = useMemo(() => {
     return users.filter(u => u.role === 'ufficio' || u.role === 'superadmin');
@@ -222,6 +223,14 @@ export default function ContrattiPage() {
     if (!currentUserProfile) return [];
     return allJobs.filter(job => {
       if (job.status !== 'active') return false;
+      
+      // Role-based filtering
+      if (currentUserProfile.role === 'consulente' && job.createdBy !== currentUserProfile.id) return false;
+      if (currentUserProfile.role === 'capo area') {
+        const teamIds = [currentUserProfile.id, ...(currentUserProfile.managedConsultantIds || [])];
+        if (!teamIds.includes(job.createdBy || "")) return false;
+      }
+
       const client = allClients.find(c => c.id === job.clientId);
       const matchesProtocol = job.id.toLowerCase().includes(protocolFilter.toLowerCase());
       const matchesClient = client?.name.toLowerCase().includes(clientFilter.toLowerCase());
@@ -242,6 +251,14 @@ export default function ContrattiPage() {
     if (!currentUserProfile) return [];
     return allJobs.filter(job => {
       if (job.status !== 'terminated') return false;
+
+      // Role-based filtering
+      if (currentUserProfile.role === 'consulente' && job.createdBy !== currentUserProfile.id) return false;
+      if (currentUserProfile.role === 'capo area') {
+        const teamIds = [currentUserProfile.id, ...(currentUserProfile.managedConsultantIds || [])];
+        if (!teamIds.includes(job.createdBy || "")) return false;
+      }
+
       const client = allClients.find(c => c.id === job.clientId);
       const matchesProtocol = job.id.toLowerCase().includes(protocolFilter.toLowerCase());
       const matchesClient = client?.name.toLowerCase().includes(clientFilter.toLowerCase());
@@ -753,18 +770,20 @@ export default function ContrattiPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-1.5">
-              <Label className="text-[10px] font-black text-muted-foreground uppercase">Referente</Label>
-              <Select value={createdByFilter} onValueChange={setCreatedByFilter}>
-                <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Tutti</SelectItem>
-                  {users.filter(u => u.role === 'consulente' || u.role === 'capo area').map(u => (
-                    <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            {!isConsultant && (
+              <div className="space-y-1.5">
+                <Label className="text-[10px] font-black text-muted-foreground uppercase">Referente</Label>
+                <Select value={createdByFilter} onValueChange={setCreatedByFilter}>
+                  <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tutti</SelectItem>
+                    {users.filter(u => u.role === 'consulente' || u.role === 'capo area').map(u => (
+                      <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
           </div>
         </Card>
 

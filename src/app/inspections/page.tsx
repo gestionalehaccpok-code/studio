@@ -87,6 +87,8 @@ export default function InspectionsPage() {
     return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
   }, [authUser, users]);
 
+  const isConsultant = currentUserProfile?.role === 'consulente';
+
   useEffect(() => {
     setIsMounted(true);
     const saved = localStorage.getItem('vinsystem_inspection_reports');
@@ -331,20 +333,22 @@ export default function InspectionsPage() {
                   />
                 </div>
               </div>
-              <div className="space-y-1.5">
-                <Label className="text-[10px] uppercase font-black text-muted-foreground">Ispettore</Label>
-                <Select value={inspectorFilter} onValueChange={setInspectorFilter}>
-                  <SelectTrigger className="h-9 text-xs">
-                    <SelectValue placeholder="Tutti" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Tutti gli ispettori</SelectItem>
-                    {users.map(u => (
-                      <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              {!isConsultant && (
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Ispettore</Label>
+                  <Select value={inspectorFilter} onValueChange={setInspectorFilter}>
+                    <SelectTrigger className="h-9 text-xs">
+                      <SelectValue placeholder="Tutti" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Tutti gli ispettori</SelectItem>
+                      {users.map(u => (
+                        <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
               <div className="space-y-1.5">
                 <Label className="text-[10px] uppercase font-black text-muted-foreground">Data Dal</Label>
                 <Input 
@@ -595,7 +599,7 @@ export default function InspectionsPage() {
 
                         {(viewingReport?.inspectionData?.prelieviAlimenti?.length || 0) > 0 && (
                           <div className="space-y-2">
-                            <p className="text-[9px] font-black uppercase text-orange-600 flex items-center gap-2"><Pizza className="h-3 w-3" /> Matrici Alimentari</p>
+                            <p className="text-[9px] font-black uppercase text-orange-600 flex items-center gap-2"><Pizza className="h-4 w-4" /> Matrici Alimentari</p>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                               {viewingReport?.inspectionData?.prelieviAlimenti.map((a, i) => (
                                 <div key={i} className="p-3 bg-orange-50/30 rounded-xl border border-orange-100 text-[10px] flex justify-between items-start">
