@@ -634,7 +634,7 @@ export default function LaboratoryPage() {
                             checked={s.stuart || false} 
                             onCheckedChange={(checked) => handleToggleSampleFlag(s.id, 'stuart', !!checked)}
                           />
-                          <Label htmlFor={`stuart-${s.id}`} className="text-[10px] font-bold uppercase cursor-pointer text-slate-600">Stuart</Label>
+                          <Label htmlFor={`stuart-${s.id}`} className="text-[10px] font-bold uppercase cursor-pointer text-slate-600">Stuart/Campione</Label>
                         </div>
                         <div className="flex items-center space-x-2">
                           <Checkbox 
@@ -754,7 +754,7 @@ export default function LaboratoryPage() {
                           <p className="text-[8px] font-bold text-muted-foreground uppercase">{s.type}</p>
                           {(s.stuart || s.referto || s.haccpok || s.invio) && (
                             <div className="flex gap-1">
-                              {s.stuart && <Badge className="h-3 px-1 text-[6px] font-black">STUART</Badge>}
+                              {s.stuart && <Badge className="h-3 px-1 text-[6px] font-black">STUART/CAMPIONE</Badge>}
                               {s.referto && <Badge className="h-3 px-1 text-[6px] font-black">REF</Badge>}
                               {s.haccpok && <Badge className="h-3 px-1 text-[6px] font-black">HOK</Badge>}
                               {s.invio && <Badge className="h-3 px-1 text-[6px] font-black">INV</Badge>}
