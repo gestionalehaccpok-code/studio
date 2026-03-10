@@ -632,22 +632,22 @@ export default function ClientsPage() {
           </div>
         </div>
 
-        {/* Filters Section */}
+        {/* Filters Section Optimized */}
         <Card className="shadow-sm border-none bg-white">
           <CardHeader className="pb-4">
             <CardTitle className="text-lg font-bold flex items-center gap-2">
-              <Filter className="h-4 w-4" /> Filtri Ricerca
+              <Filter className="h-4 w-4" /> Filtri di Ricerca
             </CardTitle>
           </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-4">
+          <CardContent className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
               <div className="space-y-1.5">
                 <Label className="text-[10px] uppercase font-black text-muted-foreground">Ragione Sociale / P.IVA</Label>
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <input 
-                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-xs shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 pl-9" 
-                    placeholder="Cerca..." 
+                  <Input 
+                    className="pl-9 h-9 text-xs" 
+                    placeholder="Cerca azienda..." 
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                   />
@@ -657,49 +657,13 @@ export default function ClientsPage() {
                 <Label className="text-[10px] uppercase font-black text-muted-foreground">Gruppo Aziendale / Holding</Label>
                 <div className="relative">
                   <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <input 
-                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-xs shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 pl-9" 
+                  <Input 
+                    className="pl-9 h-9 text-xs" 
                     placeholder="Filtra per gruppo..." 
                     value={groupFilter}
                     onChange={(e) => setGroupFilter(e.target.value)}
                   />
                 </div>
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-[10px] uppercase font-black text-muted-foreground">Regione</Label>
-                <Select value={regionFilter} onValueChange={setRegionFilter}>
-                  <SelectTrigger className="h-9 text-xs">
-                    <SelectValue placeholder="Tutte" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Tutte le regioni</SelectItem>
-                    {REGIONS.map(reg => (
-                      <SelectItem key={reg} value={reg}>{reg}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-[10px] uppercase font-black text-muted-foreground">Città</Label>
-                <div className="relative">
-                  <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <input 
-                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-xs shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 pl-9" 
-                    placeholder="Comune..." 
-                    value={cityFilter}
-                    onChange={(e) => setCityFilter(e.target.value)}
-                  />
-                </div>
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-[10px] uppercase font-black text-muted-foreground">Provincia</Label>
-                <input 
-                  className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-xs shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50" 
-                  placeholder="Sigla (es. MI)" 
-                  maxLength={2}
-                  value={provinceFilter}
-                  onChange={(e) => setProvinceFilter(e.target.value)}
-                />
               </div>
               <div className="space-y-1.5">
                 <Label className="text-[10px] uppercase font-black text-muted-foreground">Utente Assegnato</Label>
@@ -730,10 +694,49 @@ export default function ClientsPage() {
                 </Select>
               </div>
             </div>
-            <div className="flex justify-end mt-4">
-              <Button variant="ghost" size="sm" onClick={resetFilters} className="text-xs gap-2">
-                <X className="h-3 w-3" /> Resetta Filtri
-              </Button>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Regione</Label>
+                <Select value={regionFilter} onValueChange={setRegionFilter}>
+                  <SelectTrigger className="h-9 text-xs">
+                    <SelectValue placeholder="Tutte" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tutte le regioni</SelectItem>
+                    {REGIONS.map(reg => (
+                      <SelectItem key={reg} value={reg}>{reg}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Provincia</Label>
+                <Input 
+                  className="h-9 text-xs" 
+                  placeholder="Sigla (es. MI)" 
+                  maxLength={2}
+                  value={provinceFilter}
+                  onChange={(e) => setProvinceFilter(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Città</Label>
+                <div className="relative">
+                  <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input 
+                    className="pl-9 h-9 text-xs" 
+                    placeholder="Comune..." 
+                    value={cityFilter}
+                    onChange={(e) => setCityFilter(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="flex items-end">
+                <Button variant="ghost" size="sm" onClick={resetFilters} className="text-[10px] font-black uppercase gap-2 h-9">
+                  <X className="h-3 w-3" /> Resetta Filtri
+                </Button>
+              </div>
             </div>
           </CardContent>
         </Card>
