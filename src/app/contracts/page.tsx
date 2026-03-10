@@ -287,6 +287,11 @@ export default function ContrattiPage() {
 
     if (isAddingNewClient) {
       const newId = `CLI-${Date.now()}`;
+      
+      // Auto-assegnazione per Consulente
+      const superAdminIds = users.filter(u => u.role === 'superadmin').map(u => u.id);
+      let clientAssignedIds = Array.from(new Set([...superAdminIds, currentUserProfile.id]));
+
       const clientToRegister: Client = {
         id: newId,
         name: newClientData.name!,
@@ -300,7 +305,7 @@ export default function ContrattiPage() {
         email: newClientData.email!,
         phone: newClientData.phone || "",
         contractIds: [],
-        assignedUserIds: [currentUserProfile.id],
+        assignedUserIds: clientAssignedIds,
         createdAt: format(new Date(), 'yyyy-MM-dd'),
       };
       addClient(clientToRegister);

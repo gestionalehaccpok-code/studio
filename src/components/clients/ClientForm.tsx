@@ -8,9 +8,10 @@ import { Building2, User, MapPin, Fingerprint, Hash, Mail, Phone, Users, Scan, L
 import { Client, User as SystemUser } from "@/lib/types";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { Badge } from "@/components/ui/badge";
-import { useRef, useState } from "react";
+import { useRef, useState, useMemo } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { extractClientData } from "@/ai/flows/ai-client-data-extractor";
+import { useUser } from "@/firebase";
 
 interface ClientFormProps {
   formData: Partial<Client>;
@@ -20,10 +21,18 @@ interface ClientFormProps {
 
 export default function ClientForm({ formData, setFormData, isEdit = false }: ClientFormProps) {
   const { users } = useUsers();
+  const { user: authUser } = useUser();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isScanning, setIsScanning] = useState(false);
   
+  const currentUserProfile = useMemo(() => {
+    if (!authUser) return null;
+    return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
+  }, [authUser, users]);
+
+  const isConsultant = currentUserProfile?.role === 'consulente';
+
   const handleInputChange = (field: keyof Client, value: any) => {
     setFormData((prev: any) => ({ ...prev, [field]: value }));
   };
@@ -314,29 +323,31 @@ export default function ClientForm({ formData, setFormData, isEdit = false }: Cl
         </div>
       </div>
 
-      {/* Sezione 5: Assegnazione Team */}
-      <div className="space-y-4">
-        <h3 className="text-sm font-bold uppercase tracking-widest text-muted-foreground border-b pb-2 flex items-center gap-2">
-          <Users className="h-4 w-4" /> Assegnazione Team
-        </h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-muted/20 p-4 rounded-lg">
-          {internalStaff.map(user => (
-            <div key={user.id} className="flex items-center space-x-3 p-2 rounded hover:bg-white transition-colors">
-              <Checkbox 
-                id={`user-${user.id}`} 
-                checked={(formData.assignedUserIds || []).includes(user.id)}
-                onCheckedChange={() => toggleUserAssignment(user.id)}
-              />
-              <div className="flex-1">
-                <Label htmlFor={`user-${user.id}`} className="cursor-pointer flex flex-col">
-                  <span className="font-bold">{user.name}</span>
-                  <span className="text-[10px] uppercase text-muted-foreground">{user.role}</span>
-                </Label>
+      {/* Sezione 5: Assegnazione Team - Nascosta per i Consulenti */}
+      {!isConsultant && (
+        <div className="space-y-4">
+          <h3 className="text-sm font-bold uppercase tracking-widest text-muted-foreground border-b pb-2 flex items-center gap-2">
+            <Users className="h-4 w-4" /> Assegnazione Team
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-muted/20 p-4 rounded-lg">
+            {internalStaff.map(user => (
+              <div key={user.id} className="flex items-center space-x-3 p-2 rounded hover:bg-white transition-colors">
+                <Checkbox 
+                  id={`user-${user.id}`} 
+                  checked={(formData.assignedUserIds || []).includes(user.id)}
+                  onCheckedChange={() => toggleUserAssignment(user.id)}
+                />
+                <div className="flex-1">
+                  <Label htmlFor={`user-${user.id}`} className="cursor-pointer flex flex-col">
+                    <span className="font-bold">{user.name}</span>
+                    <span className="text-[10px] uppercase text-muted-foreground">{user.role}</span>
+                  </Label>
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

@@ -242,6 +242,13 @@ export default function ClientsPage() {
       return;
     }
 
+    // Gestione auto-assegnazione per Consulente
+    let finalAssignedIds = formData.assignedUserIds || [];
+    if (currentUserProfile?.role === 'consulente' && !selectedClient) {
+      const superAdminIds = users.filter(u => u.role === 'superadmin').map(u => u.id);
+      finalAssignedIds = Array.from(new Set([...superAdminIds, currentUserProfile.id]));
+    }
+
     const clientData: Client = {
       id: selectedClient?.id || `CLI-${Date.now()}`,
       name: formData.name!,
@@ -260,7 +267,7 @@ export default function ClientsPage() {
       email: formData.email!,
       phone: formData.phone || "",
       contractIds: selectedClient?.contractIds || [],
-      assignedUserIds: formData.assignedUserIds || [],
+      assignedUserIds: finalAssignedIds,
       createdAt: selectedClient?.createdAt || format(new Date(), 'yyyy-MM-dd'),
       orgChart: formData.orgChart || [],
       documents: formData.documents || [],
@@ -852,7 +859,7 @@ export default function ClientsPage() {
                               {(() => {
                                 const assignedStaff = (client.assignedUserIds || [])
                                   .map(userId => users.find(u => u.id === userId))
-                                  .filter(u => u && (u.role === 'consulente' || u.role === 'capo area'));
+                                  .filter(u => u && (u.role === 'consulente' || u.role === 'capo area' || u.role === 'superadmin'));
 
                                 if (assignedStaff.length === 0) {
                                   return <span className="text-[10px] text-muted-foreground italic">Non assegnato</span>;
