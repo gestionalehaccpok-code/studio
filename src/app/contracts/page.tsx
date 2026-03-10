@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -205,6 +206,16 @@ export default function ContrattiPage() {
   const officeAndAdminUsers = useMemo(() => {
     return users.filter(u => u.role === 'ufficio' || u.role === 'superadmin');
   }, [users]);
+
+  const teamUsers = useMemo(() => {
+    if (!currentUserProfile) return [];
+    if (isAdmin) return users.filter(u => u.role === 'consulente' || u.role === 'capo area');
+    if (currentUserProfile.role === 'capo area') {
+      const teamIds = [currentUserProfile.id, ...(currentUserProfile.managedConsultantIds || [])];
+      return users.filter(u => teamIds.includes(u.id));
+    }
+    return users.filter(u => u.id === currentUserProfile.id);
+  }, [users, currentUserProfile, isAdmin]);
 
   const calculateJobProgress = (items?: ContractLineItem[]) => {
     if (!items || items.length === 0) return 0;
@@ -782,7 +793,7 @@ export default function ContrattiPage() {
                   <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">Tutti</SelectItem>
-                    {users.filter(u => u.role === 'consulente' || u.role === 'capo area').map(u => (
+                    {teamUsers.map(u => (
                       <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
                     ))}
                   </SelectContent>
@@ -1306,7 +1317,7 @@ export default function ContrattiPage() {
                     <h3 className="text-xl font-black tracking-tight flex items-center gap-3"><PenTool className="h-6 w-6 text-primary" />Sottoscrizione Documentazione</h3>
                   </div>
                   
-                  {hasTrainingInWizard && (
+                  {hasTraining && (
                     <Alert className="bg-blue-50 border-blue-200">
                       <Info className="h-4 w-4 text-blue-600" />
                       <AlertDescription className="text-xs text-blue-800">

@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -88,6 +89,16 @@ export default function InspectionsPage() {
   }, [authUser, users]);
 
   const isConsultant = currentUserProfile?.role === 'consulente';
+
+  const teamUsers = useMemo(() => {
+    if (!currentUserProfile) return [];
+    if (currentUserProfile.role === 'superadmin' || currentUserProfile.role === 'ufficio') return users;
+    if (currentUserProfile.role === 'capo area') {
+      const teamIds = [currentUserProfile.id, ...(currentUserProfile.managedConsultantIds || [])];
+      return users.filter(u => teamIds.includes(u.id));
+    }
+    return users.filter(u => u.id === currentUserProfile.id);
+  }, [users, currentUserProfile]);
 
   useEffect(() => {
     setIsMounted(true);
@@ -342,7 +353,7 @@ export default function InspectionsPage() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">Tutti gli ispettori</SelectItem>
-                      {users.map(u => (
+                      {teamUsers.map(u => (
                         <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
                       ))}
                     </SelectContent>
@@ -784,7 +795,7 @@ export default function InspectionsPage() {
                         className="pl-10 h-11 rounded-xl" 
                       />
                     </div>
-                    <div className="h-[250px] overflow-y-auto border rounded-xl p-2 bg-slate-50/50">
+                    <div className="h-[250px] overflow-y-auto border rounded-xl p-2 bg-slate-50/50 shadow-inner">
                       {accessibleClients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).map(c => (
                         <div 
                           key={c.id} 

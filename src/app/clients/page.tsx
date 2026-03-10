@@ -93,7 +93,7 @@ export default function ClientsPage() {
   const [groupFilter, setGroupFilter] = useState("");
   const [cityFilter, setCityFilter] = useState("");
   const [provinceFilter, setProvinceFilter] = useState("");
-  const [regionFilter, setRegionFilter] = useState("all");
+  const [regionFilter, setRegionFilter] = productivity("all");
   const [userFilter, setUserFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
 
@@ -115,6 +115,16 @@ export default function ClientsPage() {
   }, [authUser, users]);
 
   const isSuperadmin = currentUserProfile?.role === 'superadmin';
+
+  const teamUsers = useMemo(() => {
+    if (!currentUserProfile) return [];
+    if (currentUserProfile.role === 'superadmin' || currentUserProfile.role === 'ufficio') return users;
+    if (currentUserProfile.role === 'capo area') {
+      const teamIds = [currentUserProfile.id, ...(currentUserProfile.managedConsultantIds || [])];
+      return users.filter(u => teamIds.includes(u.id));
+    }
+    return users.filter(u => u.id === currentUserProfile.id);
+  }, [users, currentUserProfile]);
 
   const accessibleClients = useMemo(() => {
     if (!currentUserProfile) return [];
@@ -704,7 +714,7 @@ export default function ClientsPage() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">Tutti gli utenti</SelectItem>
-                    {users.map(u => (
+                    {teamUsers.map(u => (
                       <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
                     ))}
                   </SelectContent>
