@@ -38,7 +38,7 @@ import {
   ChartTooltip, 
   ChartTooltipContent 
 } from "@/components/ui/chart";
-import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, CartesianGrid } from "recharts";
+import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, CartesianGrid, LabelList } from "recharts";
 
 export default function DashboardPage() {
   const { jobs } = useJobs();
@@ -219,6 +219,7 @@ export default function DashboardPage() {
 
     const clientRevenue: Record<string, number> = {};
     const serviceCounts: Record<string, number> = {};
+    let totalServiceCount = 0;
 
     accessibleData.jobs.forEach(job => {
       // Client Revenue
@@ -228,7 +229,9 @@ export default function DashboardPage() {
 
       // Service Counts
       job.items?.forEach(item => {
-        serviceCounts[item.name] = (serviceCounts[item.name] || 0) + (item.qty || 1);
+        const qty = item.qty || 1;
+        serviceCounts[item.name] = (serviceCounts[item.name] || 0) + qty;
+        totalServiceCount += qty;
       });
     });
 
@@ -244,7 +247,11 @@ export default function DashboardPage() {
     const lowSpender = sortedClients.filter(c => c.total > 0).pop() || null;
 
     const topServices = Object.entries(serviceCounts)
-      .map(([name, count]) => ({ name, count }))
+      .map(([name, count]) => ({ 
+        name, 
+        count,
+        percentage: totalServiceCount > 0 ? ((count / totalServiceCount) * 100).toFixed(1) : "0"
+      }))
       .sort((a, b) => b.count - a.count)
       .slice(0, 5);
 
@@ -334,7 +341,7 @@ export default function DashboardPage() {
               <CardContent className="pt-6">
                 <div className="h-[300px] w-full">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={analyticalData.topServices} layout="vertical" margin={{ left: 40 }}>
+                    <BarChart data={analyticalData.topServices} layout="vertical" margin={{ left: 40, right: 60 }}>
                       <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#f1f5f9" />
                       <XAxis type="number" hide />
                       <YAxis 
@@ -350,7 +357,14 @@ export default function DashboardPage() {
                         fill="hsl(var(--primary))" 
                         radius={[0, 4, 4, 0]} 
                         barSize={20}
-                      />
+                      >
+                        <LabelList 
+                          dataKey="percentage" 
+                          position="right" 
+                          formatter={(val: any) => `${val}%`}
+                          style={{ fontSize: '10px', fontWeight: 'bold', fill: 'hsl(var(--muted-foreground))' }}
+                        />
+                      </Bar>
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
