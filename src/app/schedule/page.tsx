@@ -43,7 +43,8 @@ import {
   Edit2,
   UserCheck,
   MessageSquare,
-  AlertCircle
+  AlertCircle,
+  User
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -74,6 +75,7 @@ export default function ScadenzarioPage() {
   const [searchClient, setSearchClient] = useState("");
   const [searchService, setSearchService] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [consultantFilter, setConsultantFilter] = useState("all");
   const [dateFrom, setDateFrom] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [dateTo, setDateTo] = useState(format(addMonths(new Date(), 3), 'yyyy-MM-dd'));
 
@@ -172,6 +174,18 @@ export default function ScadenzarioPage() {
     return clients.filter(c => (c.assignedUserIds || []).some(uid => myTeamIds.includes(uid)));
   }, [clients, currentUserProfile]);
 
+  const teamConsultants = useMemo(() => {
+    if (!currentUserProfile) return [];
+    if (['superadmin', 'ufficio'].includes(currentUserProfile.role)) {
+      return users.filter(u => ['consulente', 'capo area'].includes(u.role));
+    }
+    if (currentUserProfile.role === 'capo area') {
+      const teamIds = [currentUserProfile.id, ...(currentUserProfile.managedConsultantIds || [])];
+      return users.filter(u => teamIds.includes(u.id));
+    }
+    return [currentUserProfile];
+  }, [users, currentUserProfile]);
+
   const allPendingItems = useMemo(() => {
     const items: any[] = [];
     const accessibleJobs = jobs.filter(job => 
@@ -215,9 +229,12 @@ export default function ScadenzarioPage() {
 
   const filteredItems = useMemo(() => {
     return allPendingItems.filter(item => {
+      const client = clients.find(c => c.id === item.clientId);
+      
       const matchesClient = item.clientName.toLowerCase().includes(searchClient.toLowerCase());
       const matchesService = item.serviceName.toLowerCase().includes(searchService.toLowerCase());
       const matchesStatus = statusFilter === "all" || item.status === statusFilter;
+      const matchesConsultant = consultantFilter === "all" || (client?.assignedUserIds || []).includes(consultantFilter);
       
       let matchesDate = true;
       try {
@@ -230,9 +247,9 @@ export default function ScadenzarioPage() {
         matchesDate = true;
       }
 
-      return matchesClient && matchesService && matchesStatus && matchesDate;
+      return matchesClient && matchesService && matchesStatus && matchesDate && matchesConsultant;
     }).sort((a, b) => (a.deadline || "").localeCompare(b.deadline || ""));
-  }, [allPendingItems, searchClient, searchService, statusFilter, dateFrom, dateTo]);
+  }, [allPendingItems, searchClient, searchService, statusFilter, consultantFilter, dateFrom, dateTo, clients]);
 
   const handleToggleComplete = (jobId: string, itemIndex: number) => {
     const job = jobs.find(j => j.id === jobId);
@@ -413,6 +430,7 @@ export default function ScadenzarioPage() {
     setSearchClient("");
     setSearchService("");
     setStatusFilter("all");
+    setConsultantFilter("all");
     setDateFrom(format(new Date(), 'yyyy-MM-dd'));
     setDateTo(format(addMonths(new Date(), 3), 'yyyy-MM-dd'));
   };
@@ -447,7 +465,7 @@ export default function ScadenzarioPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4">
               <div className="space-y-1.5">
                 <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Ragione Sociale</Label>
                 <div className="relative">
@@ -487,6 +505,26 @@ export default function ScadenzarioPage() {
                   </SelectContent>
                 </Select>
               </div>
+              
+              {/* Nuovo Filtro Incaricato (Consulente) */}
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Incaricato (Consulente)</Label>
+                <Select value={consultantFilter} onValueChange={setConsultantFilter}>
+                  <SelectTrigger className="h-10 text-xs border-none bg-slate-50 shadow-inner rounded-xl">
+                    <div className="flex items-center gap-2">
+                      <User className="h-3 w-3 opacity-50" />
+                      <SelectValue placeholder="Tutti" />
+                    </div>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tutti i consulenti</SelectItem>
+                    {teamConsultants.map(u => (
+                      <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
               <div className="space-y-1.5">
                 <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Scadenza Dal</Label>
                 <Input 
@@ -781,7 +819,7 @@ export default function ScadenzarioPage() {
                                   onClick={() => traineeFileInputRef.current?.click()}
                                   disabled={isExtractingTrainees}
                                 >
-                                  {isExtractingTrainees ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scan className="h-3 w-3" />} AI Scan
+                                  {isExtractingTrainees ? <Loader2 className="h-4 w-4 animate-spin" /> : <Scan className="h-3 w-3" />} AI Scan
                                 </Button>
                                 <Button 
                                   size="sm" 
@@ -949,7 +987,7 @@ export default function ScadenzarioPage() {
             </div>
 
             <DialogFooter className="p-6 border-t bg-slate-50/50 shrink-0 flex flex-row items-center justify-between sm:justify-between">
-              <Button variant="ghost" onClick={() => setIsNewDeadlineOpen(false)} className="font-bold rounded-xl px-6 h-11">Annulla</Button>
+              <Button variant="ghost" onClick={() => setIsNewDeadlineOpen(false)} className="font-bold rounded-xl h-11 px-6">Annulla</Button>
               <Button 
                 onClick={handleSaveManualDeadline} 
                 disabled={!selectedClientId || !deadlineSubjectName} 
@@ -1025,7 +1063,7 @@ export default function ScadenzarioPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Dettaglio Contratto (per vedere info complete dall'elenco) */}
+        {/* Modal Dettaglio Contratto */}
         <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
           <DialogContent className="sm:max-w-[1000px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-2xl shadow-2xl">
             <DialogHeader className="p-6 border-b bg-slate-50/50">
