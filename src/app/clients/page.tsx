@@ -654,7 +654,7 @@ export default function ClientsPage() {
                 </div>
               </div>
               <div className="space-y-1.5">
-                <Label className="text-[10px] uppercase font-black text-muted-foreground">Gruppo / Holding</Label>
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Gruppo Aziendale / Holding</Label>
                 <div className="relative">
                   <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <input 
