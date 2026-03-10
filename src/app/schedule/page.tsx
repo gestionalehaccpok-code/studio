@@ -39,7 +39,8 @@ import {
   UserPlus,
   Scan,
   Loader2,
-  GraduationCap
+  GraduationCap,
+  Edit2
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -88,6 +89,7 @@ export default function ScadenzarioPage() {
   // Trainee Management States for Deadline
   const [deadlineTrainees, setDeadlineTrainees] = useState<TraineeInfo[]>([]);
   const [isAddTraineeOpen, setIsAddTraineeOpen] = useState(false);
+  const [editingTraineeIdx, setEditingTraineeIdx] = useState<number | null>(null);
   const [newTrainee, setNewTrainee] = useState<TraineeInfo>({
     name: "", birthPlace: "", birthDate: "", jobRole: "", hireDate: "", phone: "", email: ""
   });
@@ -292,7 +294,16 @@ export default function ScadenzarioPage() {
 
   const handleAddTrainee = () => {
     if (!newTrainee.name) return;
-    setDeadlineTrainees(prev => [...prev, { ...newTrainee, id: `TRN-SCD-${Date.now()}` }]);
+    
+    if (editingTraineeIdx !== null) {
+      const updated = [...deadlineTrainees];
+      updated[editingTraineeIdx] = { ...newTrainee, id: deadlineTrainees[editingTraineeIdx].id };
+      setDeadlineTrainees(updated);
+      setEditingTraineeIdx(null);
+    } else {
+      setDeadlineTrainees(prev => [...prev, { ...newTrainee, id: `TRN-SCD-${Date.now()}` }]);
+    }
+    
     setNewTrainee({ name: "", birthPlace: "", birthDate: "", jobRole: "", hireDate: "", phone: "", email: "" });
     setIsAddTraineeOpen(false);
   };
@@ -699,7 +710,11 @@ export default function ScadenzarioPage() {
                               <Button 
                                 size="sm" 
                                 className="h-8 gap-2 font-bold text-[10px]"
-                                onClick={() => setIsAddTraineeOpen(true)}
+                                onClick={() => {
+                                  setEditingTraineeIdx(null);
+                                  setNewTrainee({ name: "", birthPlace: "", birthDate: "", jobRole: "", hireDate: "", phone: "", email: "" });
+                                  setIsAddTraineeOpen(true);
+                                }}
                               >
                                 <UserPlus className="h-3 w-3" /> Aggiungi
                               </Button>
@@ -707,20 +722,34 @@ export default function ScadenzarioPage() {
                             </div>
                           </div>
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-[150px] overflow-y-auto pr-2">
-                            {deadlineTrainees.map(t => (
-                              <div key={t.id} className="flex items-center justify-between p-2 bg-slate-50 border rounded-lg group">
+                            {deadlineTrainees.map((t, idx) => (
+                              <div key={t.id || idx} className="flex items-center justify-between p-2 bg-slate-50 border rounded-lg group">
                                 <div className="flex flex-col">
                                   <span className="text-xs font-bold text-slate-700">{t.name}</span>
                                   {t.jobRole && <span className="text-[9px] text-muted-foreground uppercase">{t.jobRole}</span>}
                                 </div>
-                                <Button 
-                                  variant="ghost" 
-                                  size="icon" 
-                                  className="h-6 w-6 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
-                                  onClick={() => setDeadlineTrainees(prev => prev.filter(x => x.id !== t.id))}
-                                >
-                                  <Trash2 className="h-3 w-3" />
-                                </Button>
+                                <div className="flex gap-1">
+                                  <Button 
+                                    variant="ghost" 
+                                    size="icon" 
+                                    className="h-6 w-6 text-primary opacity-0 group-hover:opacity-100 transition-opacity"
+                                    onClick={() => {
+                                      setNewTrainee(t);
+                                      setEditingTraineeIdx(idx);
+                                      setIsAddTraineeOpen(true);
+                                    }}
+                                  >
+                                    <Edit2 className="h-3 w-3" />
+                                  </Button>
+                                  <Button 
+                                    variant="ghost" 
+                                    size="icon" 
+                                    className="h-6 w-6 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
+                                    onClick={() => setDeadlineTrainees(prev => prev.filter((_, i) => i !== idx))}
+                                  >
+                                    <Trash2 className="h-3 w-3" />
+                                  </Button>
+                                </div>
                               </div>
                             ))}
                             {deadlineTrainees.length === 0 && (
@@ -871,11 +900,18 @@ export default function ScadenzarioPage() {
         </Dialog>
 
         {/* Modal Aggiungi Corsista (Specifico per Scadenzario) */}
-        <Dialog open={isAddTraineeOpen} onOpenChange={setIsAddTraineeOpen}>
+        <Dialog open={isAddTraineeOpen} onOpenChange={(open) => {
+          setIsAddTraineeOpen(open);
+          if (!open) {
+            setEditingTraineeIdx(null);
+            setNewTrainee({ name: "", birthPlace: "", birthDate: "", jobRole: "", hireDate: "", phone: "", email: "" });
+          }
+        }}>
           <DialogContent className="sm:max-w-[500px] rounded-2xl overflow-hidden p-0">
             <DialogHeader className="p-6 border-b bg-slate-50/50">
               <DialogTitle className="flex items-center gap-2 text-xl font-black">
-                <UserPlus className="h-5 w-5 text-primary" /> Aggiungi Corsista a Scadenza
+                {editingTraineeIdx !== null ? <Edit2 className="h-5 w-5 text-primary" /> : <UserPlus className="h-5 w-5 text-primary" />}
+                {editingTraineeIdx !== null ? 'Modifica Corsista' : 'Aggiungi Corsista a Scadenza'}
               </DialogTitle>
             </DialogHeader>
             <ScrollArea className="max-h-[60vh]">
@@ -918,7 +954,9 @@ export default function ScadenzarioPage() {
             </ScrollArea>
             <DialogFooter className="bg-slate-50 p-6 border-t">
               <Button variant="ghost" onClick={() => setIsAddTraineeOpen(false)} className="font-bold">Annulla</Button>
-              <Button onClick={handleAddTrainee} className="font-black px-8 rounded-xl shadow-lg shadow-primary/20">Aggiungi Corsista</Button>
+              <Button onClick={handleAddTrainee} className="font-black px-8 rounded-xl shadow-lg shadow-primary/20">
+                {editingTraineeIdx !== null ? 'Aggiorna Dati' : 'Aggiungi Corsista'}
+              </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
