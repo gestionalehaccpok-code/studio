@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -364,15 +365,25 @@ export default function ScadenzarioPage() {
 
   const handleExportExcel = () => {
     if (filteredItems.length === 0) return;
-    const headers = ["Data Scadenza", "Cliente", "Servizio", "Dettagli", "Stato", "Protocollo"];
-    const rows = filteredItems.map(item => [
-      formatDateSafe(item.deadline),
-      item.clientName,
-      item.serviceName,
-      item.traineeName ? `Corsista: ${item.traineeName}` : "Servizio Aziendale",
-      item.status === 'pending' ? 'In attesa' : item.status === 'in_progress' ? 'In lavorazione' : item.status === 'completed' ? 'Completata' : 'Sospeso',
-      item.jobId
-    ]);
+    const headers = ["Data Scadenza", "Cliente", "Servizio", "Dettagli", "Incaricato", "Stato", "Protocollo"];
+    const rows = filteredItems.map(item => {
+      const client = clients.find(c => c.id === item.clientId);
+      const consultants = (client?.assignedUserIds || [])
+        .map(id => users.find(u => u.id === id))
+        .filter(u => u?.role === 'consulente')
+        .map(u => u?.name)
+        .join(", ");
+
+      return [
+        formatDateSafe(item.deadline),
+        item.clientName,
+        item.serviceName,
+        item.traineeName ? `Corsista: ${item.traineeName}` : (item.assignmentNotes || "-"),
+        consultants || "N/D",
+        item.status === 'pending' ? 'In attesa' : item.status === 'in_progress' ? 'In lavorazione' : item.status === 'completed' ? 'Completata' : 'Sospeso',
+        item.jobId
+      ];
+    });
     const csvContent = [
       headers.join(";"),
       ...rows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(";"))
@@ -516,7 +527,8 @@ export default function ScadenzarioPage() {
                   <TableHead className="font-bold uppercase text-[10px]">Data Scadenza</TableHead>
                   <TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead>
                   <TableHead className="font-bold uppercase text-[10px]">Servizio / Oggetto</TableHead>
-                  <TableHead className="font-bold uppercase text-[10px]">Incaricati / Dettagli</TableHead>
+                  <TableHead className="font-bold uppercase text-[10px]">Dettagli</TableHead>
+                  <TableHead className="font-bold uppercase text-[10px]">Incaricato</TableHead>
                   <TableHead className="font-bold uppercase text-[10px]">Stato Lavorazione</TableHead>
                   <TableHead className="text-right font-bold uppercase text-[10px]">Azioni</TableHead>
                 </TableRow>
@@ -524,7 +536,10 @@ export default function ScadenzarioPage() {
               <TableBody>
                 {filteredItems.map((item, idx) => {
                   const isOverdue = now && parseISO(item.deadline) < now && item.status !== 'completed';
-                  const assignedStaff = users.filter(u => item.assignedToIds.includes(u.id));
+                  const client = clients.find(c => c.id === item.clientId);
+                  const clientConsultants = (client?.assignedUserIds || [])
+                    .map(id => users.find(u => u.id === id))
+                    .filter(u => u?.role === 'consulente');
                   
                   return (
                     <TableRow key={idx} className="hover:bg-slate-50/50 transition-colors group">
@@ -549,30 +564,30 @@ export default function ScadenzarioPage() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <div className="flex flex-col">
-                          <span className="font-medium text-sm">{item.serviceName}</span>
+                        <span className="font-medium text-sm">{item.serviceName}</span>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-col gap-1.5">
                           {item.traineeName && (
-                            <Badge variant="outline" className="w-fit text-[10px] font-medium bg-blue-50 text-blue-700 border-blue-100 mt-1 h-4">
+                            <Badge variant="outline" className="w-fit text-[10px] font-medium bg-blue-50 text-blue-700 border-blue-100 h-4">
                               Corsista: {item.traineeName}
                             </Badge>
+                          )}
+                          {item.assignmentNotes && (
+                            <div className="flex items-center gap-1 text-[9px] text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded w-fit italic">
+                              <MessageSquare className="h-2.5 w-2.5" /> {item.assignmentNotes}
+                            </div>
                           )}
                         </div>
                       </TableCell>
                       <TableCell>
-                        <div className="flex flex-col gap-1.5">
-                          <div className="flex flex-wrap gap-1">
-                            {assignedStaff.map(u => (
-                              <Badge key={u.id} variant="secondary" className="text-[9px] h-4 bg-slate-100 text-slate-600 border-none font-bold uppercase">
-                                <UserCheck className="h-2 w-2 mr-1" /> {u.name}
-                              </Badge>
-                            ))}
-                            {assignedStaff.length === 0 && <span className="text-[10px] text-muted-foreground italic">Non assegnato</span>}
-                          </div>
-                          {item.assignmentNotes && (
-                            <div className="flex items-center gap-1 text-[9px] text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded w-fit italic">
-                              <MessageSquare className="h-2.5 w-2.5" /> Note operative presenti
-                            </div>
-                          )}
+                        <div className="flex flex-wrap gap-1">
+                          {clientConsultants.map(u => (
+                            <Badge key={u?.id} variant="secondary" className="text-[9px] h-4 bg-slate-100 text-slate-600 border-none font-bold uppercase">
+                              <UserCheck className="h-2 w-2 mr-1" /> {u?.name}
+                            </Badge>
+                          ))}
+                          {clientConsultants.length === 0 && <span className="text-[10px] text-muted-foreground italic">Non assegnato</span>}
                         </div>
                       </TableCell>
                       <TableCell>
@@ -633,7 +648,7 @@ export default function ScadenzarioPage() {
                 })}
                 {filteredItems.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={6} className="h-48 text-center">
+                    <TableCell colSpan={7} className="h-48 text-center">
                       <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground italic">
                         <Clock className="h-10 w-10 opacity-10 mb-2" />
                         <p>Nessuna scadenza trovata per i criteri selezionati.</p>
