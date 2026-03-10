@@ -982,7 +982,7 @@ export default function ContrattiPage() {
                               >
                                 <div className="flex items-start justify-between mb-2">
                                   <div className="flex items-center gap-3">
-                                    <div className={cn("p-2 rounded-lg", selectedServiceIds.includes(sugg.serviceId) ? "bg-primary text-white" : "bg-primary/10 text-primary")}>
+                                    <div className={cn("p-2 rounded-lg", selectedServiceIds.includes(service.id) ? "bg-primary text-white" : "bg-primary/10 text-primary")}>
                                       {isTraining ? <GraduateIcon className="h-4 w-4" /> : <ShieldCheck className="h-4 w-4" />}
                                     </div>
                                     <div>
@@ -990,7 +990,7 @@ export default function ContrattiPage() {
                                       <Badge variant="outline" className="text-[8px] font-black uppercase mt-1 bg-primary text-white border-none">Rinnovo Consigliato</Badge>
                                     </div>
                                   </div>
-                                  <Checkbox checked={selectedServiceIds.includes(sugg.serviceId)} className="rounded-full h-5 w-5" />
+                                  <Checkbox checked={selectedServiceIds.includes(service.id)} className="rounded-full h-5 w-5" />
                                 </div>
                                 
                                 {isTraining && sugg.trainees && sugg.trainees.length > 0 && (
@@ -1813,8 +1813,9 @@ export default function ContrattiPage() {
                             <p className="text-[9px] text-right mt-1 font-bold text-muted-foreground">
                               {Math.round((contractFinancials.paid / (viewingContract?.value || 1)) * 100)}% Coperto
                             </p>
-                          </CardContent>
-                        </Card>
+                          </div>
+                        </CardContent>
+                      </Card>
 
                       <div className="p-4 bg-blue-50 border border-blue-100 rounded-2xl flex gap-3">
                         <Info className="h-5 w-5 text-blue-600 shrink-0" />
