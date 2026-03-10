@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -10,7 +11,7 @@ import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useUser } from "@/firebase";
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState, useEffect, useRef } from "react";
 import { format, isWithinInterval, parseISO, addMonths, startOfDay, endOfDay } from "date-fns";
 import { 
   CalendarDays, 
@@ -34,7 +35,12 @@ import {
   Info,
   History,
   Infinity as InfinityIcon,
-  Euro
+  Euro,
+  Users,
+  UserPlus,
+  Scan,
+  Loader2,
+  GraduateCap
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -44,7 +50,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { Contract, ContractLineItem } from "@/lib/types";
+import { Contract, ContractLineItem, TraineeInfo } from "@/lib/types";
+import { extractTraineeData } from "@/ai/flows/ai-trainee-data-extractor";
 
 export default function ScadenzarioPage() {
   const { jobs, addJob, updateJob, deleteJob } = useJobs();
@@ -79,6 +86,15 @@ export default function ScadenzarioPage() {
   const [selectedWorkId, setSelectedWorkId] = useState<string>("");
   const [isIntervalSynced, setIsIntervalSynced] = useState(false);
 
+  // Trainee Management States for Deadline
+  const [deadlineTrainees, setDeadlineTrainees] = useState<TraineeInfo[]>([]);
+  const [isAddTraineeOpen, setIsAddTraineeOpen] = useState(false);
+  const [newTrainee, setNewTrainee] = useState<TraineeInfo>({
+    name: "", birthPlace: "", birthDate: "", jobRole: "", hireDate: "", phone: "", email: ""
+  });
+  const [isExtractingTrainees, setIsExtractingTrainees] = useState(false);
+  const traineeFileInputRef = useRef<HTMLInputElement>(null);
+
   useEffect(() => {
     setIsMounted(true);
     setNow(new Date());
@@ -90,6 +106,7 @@ export default function ScadenzarioPage() {
     setDeadlineSubjectName("");
     setDeadlinePrice(0);
     setIsIntervalSynced(false);
+    setDeadlineTrainees([]);
   }, [deadlineType]);
 
   // Auto-update interval and price based on selected service from catalog
@@ -97,10 +114,7 @@ export default function ScadenzarioPage() {
     if (deadlineSubjectId && deadlineType === 'servizio') {
       const service = catalogServices.find(s => s.id === deadlineSubjectId);
       if (service) {
-        // Set Price
         setDeadlinePrice(service.price || 0);
-        
-        // Set Interval
         if (service.duration && service.duration !== 'none') {
           const durationNum = parseInt(service.duration);
           if (!isNaN(durationNum)) {
@@ -127,19 +141,20 @@ export default function ScadenzarioPage() {
 
   const isAdmin = currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio';
 
+  const isTrainingSelected = useMemo(() => {
+    return deadlineType === 'servizio' && catalogServices.find(s => s.id === deadlineSubjectId)?.type === 'formazione';
+  }, [deadlineType, deadlineSubjectId, catalogServices]);
+
   const accessibleClients = useMemo(() => {
     if (!currentUserProfile) return [];
     const { role, id: myId, managedConsultantIds = [] } = currentUserProfile;
-    
     if (['superadmin', 'ufficio'].includes(role)) return clients;
-    
     const myTeamIds = [myId, ...managedConsultantIds];
     return clients.filter(c => (c.assignedUserIds || []).some(uid => myTeamIds.includes(uid)));
   }, [clients, currentUserProfile]);
 
   const allPendingItems = useMemo(() => {
     const items: any[] = [];
-    
     const accessibleJobs = jobs.filter(job => 
       job.status === 'active' && 
       accessibleClients.some(c => c.id === job.clientId)
@@ -203,10 +218,8 @@ export default function ScadenzarioPage() {
   const handleToggleComplete = (jobId: string, itemIndex: number) => {
     const job = jobs.find(j => j.id === jobId);
     if (!job || !job.items) return;
-
     const newItems = [...job.items];
     newItems[itemIndex] = { ...newItems[itemIndex], status: 'completed' };
-    
     updateJob(jobId, { items: newItems });
     toast({ title: "Attività Completata", description: "L'attività è stata aggiornata nello scadenzario." });
   };
@@ -241,10 +254,11 @@ export default function ScadenzarioPage() {
         items: [{
           serviceId: deadlineSubjectId || 'manual',
           name: deadlineSubjectName,
-          qty: 1,
+          qty: isTrainingSelected ? (deadlineTrainees.length || 1) : 1,
           price: deadlinePrice,
           taxRate: 22,
-          status: 'pending'
+          status: 'pending',
+          trainees: isTrainingSelected ? deadlineTrainees : []
         }],
         clauses: [],
         createdBy: currentUserProfile.id
@@ -274,6 +288,35 @@ export default function ScadenzarioPage() {
     setClientSearch("");
     setSelectedWorkId("");
     setIsIntervalSynced(false);
+    setDeadlineTrainees([]);
+  };
+
+  const handleAddTrainee = () => {
+    if (!newTrainee.name) return;
+    setDeadlineTrainees(prev => [...prev, { ...newTrainee, id: `TRN-SCD-${Date.now()}` }]);
+    setNewTrainee({ name: "", birthPlace: "", birthDate: "", jobRole: "", hireDate: "", phone: "", email: "" });
+    setIsAddTraineeOpen(false);
+  };
+
+  const handleExtractTrainees = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsExtractingTrainees(true);
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      const base64 = event.target?.result as string;
+      try {
+        const { trainees } = await extractTraineeData({ imageDataUri: base64 });
+        const newTrainees = trainees.map(t => ({ ...t, id: `TRN-AI-SCD-${Math.random().toString(36).substr(2, 9)}`, jobRole: "", hireDate: "", email: "", phone: "" }));
+        setDeadlineTrainees(prev => [...prev, ...newTrainees]);
+        toast({ title: "AI: Estrazione Completata", description: `Rilevati ${trainees.length} corsisti.` });
+      } catch (err) {
+        toast({ title: "Errore Estrazione", description: "L'AI non è riuscita ad analizzare il documento.", variant: "destructive" });
+      } finally {
+        setIsExtractingTrainees(false);
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   const availableSubjectOptions = useMemo(() => {
@@ -281,12 +324,11 @@ export default function ScadenzarioPage() {
       return (catalogServices || []).map(s => ({ id: s.id, name: s.name }));
     } else {
       const { tamponi = [], acqua = [], alimenti = [] } = inspectionSettings || {};
-      const allAnalyses = [
+      return [
         ...tamponi.map(a => ({ id: a.id, name: `Tampone: ${a.name}` })),
         ...acqua.map(a => ({ id: a.id, name: `Acqua: ${a.name}` })),
         ...alimenti.map(a => ({ id: a.id, name: `Alimento: ${a.name}` })),
       ];
-      return allAnalyses;
     }
   }, [deadlineType, catalogServices, inspectionSettings]);
 
@@ -553,7 +595,7 @@ export default function ScadenzarioPage() {
 
         {/* Modal Nuova Scadenza */}
         <Dialog open={isNewDeadlineOpen} onOpenChange={setIsNewDeadlineOpen}>
-          <DialogContent className="sm:max-w-[700px] rounded-2xl overflow-hidden p-0">
+          <DialogContent className="sm:max-w-[750px] max-h-[90vh] flex flex-col p-0 overflow-hidden rounded-2xl">
             <DialogHeader className="p-6 border-b bg-slate-50/50">
               <DialogTitle className="text-2xl font-black tracking-tight flex items-center gap-3">
                 <CalendarDays className="h-6 w-6 text-primary" />
@@ -635,6 +677,60 @@ export default function ScadenzarioPage() {
                       </Select>
                     </div>
                   </div>
+
+                  {/* Trainee Management for Training Deadlines */}
+                  {isTrainingSelected && (
+                    <div className="space-y-4 pt-4 border-t animate-in fade-in">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-sm font-black uppercase text-primary flex items-center gap-2">
+                          <Users className="h-4 w-4" /> Gestione Corsisti ({deadlineTrainees.length})
+                        </Label>
+                        <div className="flex gap-2">
+                          <Button 
+                            variant="outline" 
+                            size="sm" 
+                            className="h-8 gap-2 border-primary/20 text-primary font-bold text-[10px]"
+                            onClick={() => traineeFileInputRef.current?.click()}
+                            disabled={isExtractingTrainees}
+                          >
+                            {isExtractingTrainees ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scan className="h-3 w-3" />} AI Scan
+                          </Button>
+                          <Button 
+                            size="sm" 
+                            className="h-8 gap-2 font-bold text-[10px]"
+                            onClick={() => setIsAddTraineeOpen(true)}
+                          >
+                            <UserPlus className="h-3 w-3" /> Aggiungi
+                          </Button>
+                          <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*" onChange={handleExtractTrainees} />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-[150px] overflow-y-auto pr-2">
+                        {deadlineTrainees.map(t => (
+                          <div key={t.id} className="flex items-center justify-between p-2 bg-slate-50 border rounded-lg group">
+                            <div className="flex flex-col">
+                              <span className="text-xs font-bold text-slate-700">{t.name}</span>
+                              {t.jobRole && <span className="text-[9px] text-muted-foreground uppercase">{t.jobRole}</span>}
+                            </div>
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="h-6 w-6 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
+                              onClick={() => setDeadlineTrainees(prev => prev.filter(x => x.id !== t.id))}
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </Button>
+                          </div>
+                        ))}
+                        {deadlineTrainees.length === 0 && (
+                          <div className="col-span-2 py-6 flex flex-col items-center justify-center text-muted-foreground italic border border-dashed rounded-xl bg-slate-50/50">
+                            <Users className="h-6 w-6 mb-1 opacity-20" />
+                            <p className="text-[10px]">Nessun corsista associato alla scadenza.</p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </TabsContent>
 
                 <TabsContent value="import" className="space-y-6 m-0 animate-in fade-in">
@@ -664,6 +760,7 @@ export default function ScadenzarioPage() {
                             setDeadlineSubjectName(item.name);
                             setDeadlineDate(job.endDate);
                             setDeadlinePrice(item.price || 0);
+                            setDeadlineTrainees(item.trainees || []);
                           }}
                         >
                           <div className="flex flex-col">
@@ -692,7 +789,7 @@ export default function ScadenzarioPage() {
                     </div>
                     <div className="space-y-2">
                       <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-2">
-                        <Euro className="h-3 w-3" /> Costo Servizio
+                        <Euro className="h-3 w-3" /> Costo Unitario
                       </Label>
                       <Input 
                         type="number" 
@@ -749,12 +846,12 @@ export default function ScadenzarioPage() {
                         {repetitions > 1 
                           ? `Verranno generate ${repetitions} scadenze ricorrenti ogni ${repeatInterval} mesi a un costo di €${deadlinePrice.toLocaleString()} ciascuna.` 
                           : `L'attività da €${deadlinePrice.toLocaleString()} verrà pianificata il ${formatDateSafe(deadlineDate)}.`}
+                        {isTrainingSelected && deadlineTrainees.length > 0 && (
+                          <span className="block mt-1 font-bold text-blue-600">
+                            • {deadlineTrainees.length} corsisti associati alla pratica.
+                          </span>
+                        )}
                       </p>
-                      {isIntervalSynced && (
-                        <p className="text-[10px] text-muted-foreground font-bold italic">
-                          Parametri sincronizzati con gli standard aziendali Chemichal.
-                        </p>
-                      )}
                     </div>
                   </div>
                 </div>
@@ -766,6 +863,37 @@ export default function ScadenzarioPage() {
               <Button onClick={handleSaveManualDeadline} disabled={!selectedClientId || !deadlineSubjectName} className="font-bold px-10 rounded-xl shadow-lg shadow-primary/20 h-11">
                 {repetitions > 1 ? `Genera Ciclo Attività` : 'Salva Scadenza'}
               </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Aggiungi Corsista (Specifico per Scadenzario) */}
+        <Dialog open={isAddTraineeOpen} onOpenChange={setIsAddTraineeOpen}>
+          <DialogContent className="sm:max-w-[500px] rounded-2xl">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-xl font-black">
+                <UserPlus className="h-5 w-5 text-primary" /> Aggiungi Corsista a Scadenza
+              </DialogTitle>
+            </DialogHeader>
+            <div className="grid gap-4 py-4">
+              <div className="space-y-2">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Nominativo Completo</Label>
+                <Input value={newTrainee.name} onChange={e => setNewTrainee({...newTrainee, name: e.target.value})} placeholder="Nome e Cognome" className="rounded-xl" />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Ruolo Aziendale</Label>
+                  <Input value={newTrainee.jobRole} onChange={e => setNewTrainee({...newTrainee, jobRole: e.target.value})} placeholder="es. RSPP, Addetto..." className="rounded-xl" />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Telefono</Label>
+                  <Input value={newTrainee.phone} onChange={e => setNewTrainee({...newTrainee, phone: e.target.value})} className="rounded-xl" />
+                </div>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setIsAddTraineeOpen(false)}>Annulla</Button>
+              <Button onClick={handleAddTrainee} className="font-bold">Aggiungi Corsista</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
