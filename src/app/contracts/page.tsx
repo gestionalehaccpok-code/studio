@@ -367,7 +367,7 @@ export default function ContrattiPage() {
         setServiceConfigs(prev => ({ ...prev, [activeServiceForTrainee]: { ...currentConfig, trainees: [...(currentConfig?.trainees || []), ...newTrainees], qty: (currentConfig?.trainees.length || 0) + newTrainees.length } }));
         toast({ title: "AI: Estrazione Completata", description: `Rilevati ${trainees.length} corsisti.` });
       } catch (err) {
-        toast({ title: "Errore Estrazione", description: "L'AI non è riuscita a leggere il documento.", variant: "destructive" });
+        toast({ title: "Errore Estrazione", description: "L'AI non è riuscita ad analizzare il documento.", variant: "destructive" });
       } finally {
         setIsExtractingTrainees(false);
       }
@@ -1278,11 +1278,21 @@ export default function ContrattiPage() {
                     </div>
                     <div className="space-y-8 flex-1">
                       <div className="grid grid-cols-2 gap-8">
-                        <div className="space-y-2">
-                          <h3 className="text-[10px] font-black uppercase text-primary border-b">Committente</h3>
-                          <p className="text-sm font-black">{allClients.find(c => c.id === viewingContract?.clientId)?.name}</p>
-                          <p className="text-xs text-muted-foreground">{allClients.find(c => c.id === viewingContract?.clientId)?.address}, {allClients.find(c => c.id === viewingContract?.clientId)?.city}</p>
-                        </div>
+                        {(() => {
+                          const client = allClients.find(c => c.id === viewingContract?.clientId);
+                          return (
+                            <div className="space-y-2">
+                              <h3 className="text-[10px] font-black uppercase text-primary border-b">Committente</h3>
+                              <p className="text-sm font-black">{client?.name || 'N/D'}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {client?.address}, {client?.city} ({client?.province})
+                              </p>
+                              <p className="text-[10px] font-mono text-muted-foreground uppercase">
+                                P.IVA: {client?.vatNumber || 'N/D'}
+                              </p>
+                            </div>
+                          );
+                        })()}
                         <div className="space-y-2 text-right">
                           <h3 className="text-[10px] font-black uppercase text-primary border-b">Consulente Rif.</h3>
                           <p className="text-xs font-bold">{users.find(u => u.id === viewingContract?.createdBy)?.name}</p>
@@ -1390,13 +1400,21 @@ export default function ContrattiPage() {
                     </div>
 
                     <div className="space-y-8 flex-1">
-                      <div className="p-4 bg-slate-50 border rounded-xl">
-                        <h3 className="text-[10px] font-black uppercase text-primary border-b mb-2">Dati Azienda Committente</h3>
-                        <div className="grid grid-cols-2 gap-4">
-                          <div className="text-sm font-black">{allClients.find(c => c.id === viewingContract?.clientId)?.name}</div>
-                          <div className="text-xs text-right font-mono uppercase">P.IVA: {allClients.find(c => c.id === viewingContract?.clientId)?.vatNumber}</div>
-                        </div>
-                      </div>
+                      {(() => {
+                        const client = allClients.find(c => c.id === viewingContract?.clientId);
+                        return (
+                          <div className="p-4 bg-slate-50 border rounded-xl">
+                            <h3 className="text-[10px] font-black uppercase text-primary border-b mb-2">Dati Azienda Committente</h3>
+                            <div className="grid grid-cols-2 gap-4">
+                              <div className="space-y-1">
+                                <div className="text-sm font-black">{client?.name || 'N/D'}</div>
+                                <div className="text-xs text-muted-foreground">{client?.address}, {client?.city} ({client?.province})</div>
+                              </div>
+                              <div className="text-xs text-right font-mono uppercase">P.IVA: {client?.vatNumber || 'N/D'}</div>
+                            </div>
+                          </div>
+                        );
+                      })()}
 
                       <div className="space-y-10">
                         {viewingContract?.items?.filter(item => catalogServices.find(s => s.id === item.serviceId)?.type === 'formazione').map((item, idx) => (
@@ -1942,6 +1960,27 @@ export default function ContrattiPage() {
                     <p className="text-xs">Data: {viewingContract.startDate}</p>
                   </div>
                 </div>
+
+                <div className="grid grid-cols-2 gap-8 mb-10">
+                  {(() => {
+                    const client = allClients.find(c => c.id === viewingContract.clientId);
+                    return (
+                      <div className="space-y-2">
+                        <h3 className="text-[10px] font-black uppercase text-primary border-b">Committente</h3>
+                        <div className="text-xs">
+                          <p className="font-black text-slate-800">{client?.name || "N/D"}</p>
+                          <p className="text-slate-600">{client?.address}, {client?.city} ({client?.province})</p>
+                          <p className="font-mono text-muted-foreground uppercase">P.IVA: {client?.vatNumber || "N/D"}</p>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                  <div className="text-right">
+                    <h3 className="text-[10px] font-black uppercase text-primary border-b">Consulente Rif.</h3>
+                    <p className="text-xs font-bold">{users.find(u => u.id === viewingContract.createdBy)?.name}</p>
+                  </div>
+                </div>
+
                 <Table>
                   <TableHeader className="bg-slate-50"><TableRow><TableHead className="text-[10px] font-black uppercase">Descrizione</TableHead><TableHead className="text-[10px] font-black uppercase text-center">Qtà</TableHead><TableHead className="text-[10px] font-black uppercase text-right">Totale</TableHead></TableRow></TableHeader>
                   <TableBody>
@@ -2025,13 +2064,21 @@ export default function ContrattiPage() {
                 </div>
 
                 <div className="space-y-8 flex-1">
-                  <div className="p-4 bg-slate-50 border rounded-xl">
-                    <h3 className="text-[10px] font-black uppercase text-primary border-b mb-2">Dati Azienda Committente</h3>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="text-sm font-black">{allClients.find(c => c.id === viewingContract.clientId)?.name}</div>
-                      <div className="text-xs text-right font-mono uppercase">P.IVA: {allClients.find(c => c.id === viewingContract.clientId)?.vatNumber}</div>
-                    </div>
-                  </div>
+                  {(() => {
+                    const client = allClients.find(c => c.id === viewingContract.clientId);
+                    return (
+                      <div className="p-4 bg-slate-50 border rounded-xl">
+                        <h3 className="text-[10px] font-black uppercase text-primary border-b mb-2">Dati Azienda Committente</h3>
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="space-y-1">
+                            <div className="text-sm font-black">{client?.name || "N/D"}</div>
+                            <div className="text-xs text-muted-foreground">{client?.address}, {client?.city} ({client?.province})</div>
+                          </div>
+                          <div className="text-xs text-right font-mono uppercase">P.IVA: {client?.vatNumber || "N/D"}</div>
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   <div className="space-y-10">
                     {viewingContract.items?.filter(item => catalogServices.find(s => s.id === item.serviceId)?.type === 'formazione').map((item, idx) => (
