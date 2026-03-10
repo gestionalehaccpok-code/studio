@@ -867,9 +867,10 @@ export default function ClientsPage() {
                           <TableCell>
                             <div className="flex flex-col gap-0.5">
                               {(() => {
+                                // Only show 'consulente' role here
                                 const assignedStaff = (client.assignedUserIds || [])
                                   .map(userId => users.find(u => u.id === userId))
-                                  .filter(u => u && (u.role === 'consulente' || u.role === 'capo area' || u.role === 'superadmin'));
+                                  .filter(u => u && u.role === 'consulente');
 
                                 if (assignedStaff.length === 0) {
                                   return <span className="text-[10px] text-muted-foreground italic">Non assegnato</span>;
