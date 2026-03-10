@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -6,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Plus, Search, Check, Trash2, Euro, PenTool, Wallet, Receipt, Eye, Upload, PlusCircle, FileCheck, MessageSquare, Send, Building2, History, Briefcase, Filter, X, Archive, Loader2, FileDown, FileText, AlertCircle, Info, Paperclip, GraduationCap, Calendar, Scan, AlertTriangle, Layers, Smartphone, CheckCircle2, UserPlus, UserCheck, Mail, Phone, User, GraduationCap as GraduateIcon, MinusCircle, UserCog, ClipboardList, ExternalLink, PauseCircle, Clock, ShieldCheck, ListTodo, Banknote, Calculator, ChevronRight } from "lucide-react";
+import { Plus, Search, Check, Trash2, Euro, PenTool, Wallet, Receipt, Eye, Upload, PlusCircle, FileCheck, MessageSquare, Send, Building2, History, Briefcase, Filter, X, Archive, Loader2, FileDown, FileText, AlertCircle, Info, Paperclip, GraduationCap, Calendar, Scan, AlertTriangle, Layers, Smartphone, CheckCircle2, UserPlus, UserCheck, Mail, Phone, User, GraduationCap as GraduateIcon, MinusCircle, UserCog, ClipboardList, ExternalLink, PauseCircle, Clock, ShieldCheck, ListTodo, Banknote, Calculator, ChevronRight, Sparkles } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -72,6 +73,9 @@ export default function ContrattiPage() {
   // Proposed services filtering
   const [activeCategory, setActiveCategory] = useState<string>("all");
   const [activeSubcategory, setActiveSubcategory] = useState<string>("all");
+
+  // Suggested services for renewal
+  const [suggestedServiceIds, setSuggestedServiceIds] = useState<string[]>([]);
 
   // Trainee Management States
   const [isAddTraineeOpen, setIsAddTraineeOpen] = useState(false);
@@ -145,6 +149,22 @@ export default function ContrattiPage() {
   useEffect(() => {
     setIsMounted(true);
   }, []);
+
+  // Effect to find suggestions for renewal
+  useEffect(() => {
+    if (selectedClientId && selectedJobTypes.includes('rinnovo')) {
+      const clientJobs = allJobs.filter(j => j.clientId === selectedClientId);
+      const sIds = new Set<string>();
+      clientJobs.forEach(j => {
+        j.items?.forEach(item => {
+          if (item.serviceId) sIds.add(item.serviceId);
+        });
+      });
+      setSuggestedServiceIds(Array.from(sIds));
+    } else {
+      setSuggestedServiceIds([]);
+    }
+  }, [selectedClientId, selectedJobTypes, allJobs]);
 
   const currentUserProfile = useMemo(() => {
     if (!authUser) return null;
@@ -329,6 +349,7 @@ export default function ContrattiPage() {
     setDiscount(0); setInitialPayment(0); setIsInstallmentPlan(false); setInstallments([]);
     setOfficeNotes(""); setAttachments([]); setHasSignature(false); setIsDrawing(false); setActiveCategory("all"); setActiveSubcategory("all");
     setRandomOtpCode(""); setEnteredOtpCode(""); setIsOtpSent(false); setOtpTimestamp(null);
+    setSuggestedServiceIds([]);
   };
 
   const toggleService = (id: string) => {
@@ -899,6 +920,41 @@ export default function ContrattiPage() {
 
                   {/* Main Area: Subcategories + Services */}
                   <div className="flex-1 flex flex-col gap-6 overflow-hidden">
+                    {/* Suggested Services for Renewal */}
+                    {selectedJobTypes.includes('rinnovo') && suggestedServiceIds.length > 0 && activeCategory === 'all' && (
+                      <div className="animate-in fade-in slide-in-from-top-4 duration-500 mb-2">
+                        <div className="flex items-center gap-2 mb-3">
+                          <Sparkles className="h-4 w-4 text-primary animate-pulse" />
+                          <h4 className="text-[10px] font-black uppercase text-primary tracking-widest">Servizi Suggeriti dal Sistema (Storico Cliente)</h4>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          {suggestedServiceIds.map(id => {
+                            const service = catalogServices.find(s => s.id === id);
+                            if (!service) return null;
+                            return (
+                              <div 
+                                key={`suggested-${id}`} 
+                                className={cn("p-4 border-2 rounded-xl cursor-pointer transition-all flex items-center justify-between group", selectedServiceIds.includes(id) ? "border-primary bg-primary/5" : "bg-white border-primary/20 hover:border-primary shadow-sm")} 
+                                onClick={() => toggleService(id)}
+                              >
+                                <div className="flex items-center gap-3">
+                                  <div className={cn("p-2 rounded-lg", selectedServiceIds.includes(id) ? "bg-primary text-white" : "bg-primary/10 text-primary")}>
+                                    <ShieldCheck className="h-4 w-4" />
+                                  </div>
+                                  <div>
+                                    <p className="text-sm font-bold text-slate-700 leading-tight">{service.name}</p>
+                                    <Badge variant="outline" className="text-[8px] font-black uppercase mt-1 bg-primary text-white border-none">Rinnovo Consigliato</Badge>
+                                  </div>
+                                </div>
+                                <Checkbox checked={selectedServiceIds.includes(id)} className="rounded-full h-5 w-5" />
+                              </div>
+                            );
+                          })}
+                        </div>
+                        <Separator className="my-6" />
+                      </div>
+                    )}
+
                     {/* Subcategory Pills (only if category is selected) */}
                     {activeCategory !== 'all' && (
                       <div className="flex flex-wrap gap-2 animate-in fade-in slide-in-from-left-2">
@@ -1187,7 +1243,7 @@ export default function ContrattiPage() {
                 </div>
                 <div className="space-y-2">
                   <Label className="text-[10px] uppercase font-black text-muted-foreground">Data Assunzione</Label>
-                  <Input type="date" value={newTrainee.hireDate} onChange={e => setNewTrainee({...newTrainee, hireDate: e.target.value})} className="h-10 rounded-xl" />
+                  <Input type="date" value={newTrainee.birthDate} onChange={e => setNewTrainee({...newTrainee, birthDate: e.target.value})} className="h-10 rounded-xl" />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4 border-t pt-4">
@@ -1950,7 +2006,7 @@ export default function ContrattiPage() {
               <>
                 <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-10">
                   <div className="space-y-1">
-                    {logo && <img src={logo.imageUrl} alt="Logo" width={180} className="mb-2" />}
+                    {logo && <img src={logo.imageUrl} alt="Logo" width={180} height={60} className="mb-2 object-contain" />}
                     <h2 className="text-2xl font-black text-primary uppercase">Chemichal S.p.A.</h2>
                     <p className="text-[9px]">Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />P.IVA 01787260767 - Numero Verde 800980404</p>
                   </div>
@@ -2052,7 +2108,7 @@ export default function ContrattiPage() {
               <>
                 <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-8">
                   <div className="space-y-1">
-                    {logo && <img src={logo.imageUrl} alt="Logo" width={180} className="mb-2" />}
+                    {logo && <img src={logo.imageUrl} alt="Logo" width={180} height={60} className="mb-2 object-contain" />}
                     <h2 className="text-2xl font-black text-primary uppercase">Chemichal S.p.A.</h2>
                     <p className="text-[9px]">Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />P.IVA 01787260767 - Numero Verde 800980404</p>
                   </div>
