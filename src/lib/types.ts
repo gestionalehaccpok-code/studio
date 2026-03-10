@@ -47,6 +47,7 @@ export interface Client {
   address: string;
   city: string;
   province: string;
+  groupName?: string; // Gruppo aziendale o Holding
   isLegalSameAsOperating: boolean;
   legalAddress?: string;
   legalCity?: string;

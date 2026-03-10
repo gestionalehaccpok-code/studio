@@ -4,7 +4,7 @@ import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, Calendar, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Users as UsersIcon, ShieldCheck, Network, Trash2, UserPlus, FileCheck, GraduationCap, Upload, Edit2, Clock, FileStack, Paperclip, ExternalLink, FlaskConical, Droplets, Pizza, Check, Wallet, TableProperties, Archive, ArchiveRestore, AlertTriangle, Wand2 } from "lucide-react";
+import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, Calendar, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Users as UsersIcon, ShieldCheck, Network, Trash2, UserPlus, FileCheck, GraduationCap, Upload, Edit2, Clock, FileStack, Paperclip, ExternalLink, FlaskConical, Droplets, Pizza, Check, Wallet, TableProperties, Archive, ArchiveRestore, AlertTriangle, Wand2, Link2 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
@@ -147,6 +147,7 @@ export default function ClientsPage() {
     address: "",
     city: "",
     province: "",
+    groupName: "",
     isLegalSameAsOperating: true,
     legalAddress: "",
     legalCity: "",
@@ -187,7 +188,9 @@ export default function ClientsPage() {
 
   const filteredClients = useMemo(() => {
     return accessibleClients.filter(c => {
-      const matchesSearch = c.name.toLowerCase().includes(searchQuery.toLowerCase()) || c.vatNumber.includes(searchQuery);
+      const matchesSearch = c.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                           c.vatNumber.includes(searchQuery) || 
+                           (c.groupName || "").toLowerCase().includes(searchQuery.toLowerCase());
       const matchesCity = !cityFilter || c.city.toLowerCase().includes(cityFilter.toLowerCase());
       const matchesProvince = !provinceFilter || c.province.toLowerCase().includes(provinceFilter.toLowerCase());
       
@@ -221,6 +224,7 @@ export default function ClientsPage() {
       address: formData.address || "",
       city: formData.city || "",
       province: formData.province || "",
+      groupName: formData.groupName || "",
       isLegalSameAsOperating: formData.isLegalSameAsOperating || false,
       legalAddress: formData.isLegalSameAsOperating ? formData.address : formData.legalAddress,
       legalCity: formData.isLegalSameAsOperating ? formData.city : formData.legalCity,
@@ -322,6 +326,7 @@ export default function ClientsPage() {
                 address: result.address || "",
                 city: result.city || "",
                 province: (result.province || "").toUpperCase().substring(0, 2),
+                groupName: "",
                 isLegalSameAsOperating: true,
                 pec: result.pec || "",
                 sdi: result.sdi || "",
@@ -364,6 +369,7 @@ export default function ClientsPage() {
       address: "",
       city: "",
       province: "",
+      groupName: "",
       isLegalSameAsOperating: true,
       legalAddress: "",
       legalCity: "",
@@ -633,7 +639,7 @@ export default function ClientsPage() {
           <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
               <div className="space-y-1.5">
-                <Label className="text-[10px] uppercase font-black text-muted-foreground">Ragione Sociale / P.IVA</Label>
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Ragione Sociale / P.IVA / Gruppo</Label>
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <input 
@@ -757,7 +763,14 @@ export default function ClientsPage() {
                           <TableCell>
                             <div className="flex flex-col">
                               <span className="font-bold text-sm">{client.name}</span>
-                              <span className="text-[10px] font-mono text-muted-foreground uppercase">{client.vatNumber}</span>
+                              <div className="flex items-center gap-2 mt-0.5">
+                                <span className="text-[10px] font-mono text-muted-foreground uppercase">{client.vatNumber}</span>
+                                {client.groupName && (
+                                  <Badge variant="secondary" className="text-[8px] h-3.5 px-1.5 font-bold uppercase bg-slate-100 text-slate-500 border-none flex items-center gap-1">
+                                    <Link2 className="h-2 w-2" /> {client.groupName}
+                                  </Badge>
+                                )}
+                              </div>
                             </div>
                           </TableCell>
                           <TableCell className="text-xs font-medium text-slate-600">{client.address}</TableCell>
@@ -948,7 +961,7 @@ export default function ClientsPage() {
                   <TabsTrigger value="organigramma" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2 font-bold">
                     <Network className="h-4 w-4" /> Organigramma
                   </TabsTrigger>
-                  <TabsTrigger value="documenti" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2 font-bold">
+                  <TabsTrigger value="documenti" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 font-bold gap-2">
                     <FileStack className="h-4 w-4" /> Documenti Cliente
                   </TabsTrigger>
                   <TabsTrigger value="lavorazioni" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2 font-bold">
@@ -962,7 +975,7 @@ export default function ClientsPage() {
 
               <div className="flex-1 overflow-hidden">
                 <TabsContent value="anagrafica" className="h-full m-0 p-6 overflow-y-auto">
-                  <ClientForm formData={formData} setFormData={setFormData} />
+                  <ClientForm formData={formData} setFormData={setFormData} isEdit />
                   <div className="mt-8 flex justify-end gap-2">
                     <Button variant="ghost" onClick={() => setIsManageModalOpen(false)}>Annulla</Button>
                     <Button className="px-8 font-bold" onClick={handleSaveClient}>Salva Modifiche</Button>

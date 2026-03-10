@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
-import { Building2, User, MapPin, Fingerprint, Hash, Mail, Phone, Users, Scan, Loader2 } from "lucide-react";
+import { Building2, User, MapPin, Fingerprint, Hash, Mail, Phone, Users, Scan, Loader2, Link2 } from "lucide-react";
 import { Client, User as SystemUser } from "@/lib/types";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { Badge } from "@/components/ui/badge";
@@ -128,6 +128,19 @@ export default function ClientForm({ formData, setFormData, isEdit = false }: Cl
               value={formData.name || ""}
               onChange={(e) => handleInputChange('name', e.target.value)}
             />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="groupName">Gruppo Aziendale / Holding</Label>
+            <div className="relative">
+              <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input 
+                id="groupName" 
+                className="pl-9"
+                placeholder="es. Gruppo Chemichal, Holding Rossi..." 
+                value={formData.groupName || ""}
+                onChange={(e) => handleInputChange('groupName', e.target.value)}
+              />
+            </div>
           </div>
           <div className="space-y-2">
             <Label htmlFor="legalRep">Rappresentante Legale</Label>
