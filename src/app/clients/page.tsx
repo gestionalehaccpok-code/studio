@@ -5,7 +5,7 @@ import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, Calendar, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Users as UsersIcon, ShieldCheck, Network, Trash2, UserPlus, FileCheck, GraduationCap, Upload, Edit2, Clock, FileStack, Paperclip, ExternalLink, FlaskConical, Droplets, Pizza, Check, Wallet, TableProperties, Archive, ArchiveRestore, AlertTriangle, Wand2, Link2 } from "lucide-react";
+import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, Calendar, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Users as UsersIcon, ShieldCheck, Network, Trash2, UserPlus, FileCheck, GraduationCap, Upload, Edit2, Clock, FileStack, Paperclip, ExternalLink, FlaskConical, Droplets, Pizza, Check, Wallet, TableProperties, Archive, ArchiveRestore, AlertTriangle, Wand2, Link2, Info } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
@@ -32,6 +32,7 @@ import { format, parseISO } from "date-fns";
 import { cn } from "@/lib/utils";
 import * as XLSX from "xlsx";
 import { processExcelRow } from "@/ai/flows/ai-excel-import-helper";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 const PROVINCE_TO_REGION: Record<string, string> = {
   'CH': 'Abruzzo', 'AQ': 'Abruzzo', 'PE': 'Abruzzo', 'TE': 'Abruzzo',
@@ -188,8 +189,22 @@ export default function ClientsPage() {
     return Array.from(categoriesSet);
   };
 
+  // Check if any filter is active
+  const isFilterActive = useMemo(() => {
+    return (
+      searchQuery.trim() !== "" ||
+      groupFilter.trim() !== "" ||
+      cityFilter.trim() !== "" ||
+      provinceFilter.trim() !== "" ||
+      regionFilter !== "all" ||
+      userFilter !== "all" ||
+      categoryFilter !== "all"
+    );
+  }, [searchQuery, groupFilter, cityFilter, provinceFilter, regionFilter, userFilter, categoryFilter]);
+
   const filteredClients = useMemo(() => {
-    return accessibleClients.filter(c => {
+    // 1. First apply all filtering logic
+    const results = accessibleClients.filter(c => {
       const matchesSearch = c.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
                            c.vatNumber.includes(searchQuery);
       const matchesGroup = !groupFilter || (c.groupName || "").toLowerCase().includes(groupFilter.toLowerCase());
@@ -206,7 +221,16 @@ export default function ClientsPage() {
 
       return matchesSearch && matchesGroup && matchesCity && matchesProvince && matchesRegion && matchesUser && matchesCategory;
     });
-  }, [accessibleClients, searchQuery, groupFilter, cityFilter, provinceFilter, regionFilter, userFilter, categoryFilter, jobs, services]);
+
+    // 2. If no filters are active and we are in the 'active' tab, limit to last 10 inserted
+    if (!isFilterActive && activeTab === 'active' && results.length > 10) {
+      return [...results]
+        .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""))
+        .slice(0, 10);
+    }
+
+    return results;
+  }, [accessibleClients, searchQuery, groupFilter, cityFilter, provinceFilter, regionFilter, userFilter, categoryFilter, activeTab, isFilterActive, jobs, services]);
 
   const handleSaveClient = () => {
     if (!formData.name || !formData.vatNumber || !formData.email) {
@@ -753,10 +777,24 @@ export default function ClientsPage() {
           </TabsList>
 
           <TabsContent value="active" className="space-y-6 m-0 animate-in fade-in duration-500">
+            {/* View limit notification */}
+            {!isFilterActive && accessibleClients.length > 10 && (
+              <Alert className="bg-blue-50 border-blue-200">
+                <Info className="h-4 w-4 text-blue-600" />
+                <AlertDescription className="text-xs font-medium text-blue-800">
+                  Per ottimizzare il caricamento, stai visualizzando solo gli <strong>ultimi 10 clienti</strong> inseriti. Usa i filtri di ricerca sopra per consultare l'intero database.
+                </AlertDescription>
+              </Alert>
+            )}
+
             <Card className="shadow-sm border-none">
               <CardHeader className="border-b bg-slate-50/50">
                 <CardTitle>Anagrafiche Attive</CardTitle>
-                <CardDescription>Elenco delle aziende operative basato sui tuoi permessi di accesso.</CardDescription>
+                <CardDescription>
+                  {isFilterActive 
+                    ? `Risultati della ricerca: ${filteredClients.length} clienti trovati.` 
+                    : "Ultime anagrafiche inserite nel sistema."}
+                </CardDescription>
               </CardHeader>
               <CardContent className="p-0">
                 <Table>
@@ -852,6 +890,13 @@ export default function ClientsPage() {
                         </TableRow>
                       );
                     })}
+                    {filteredClients.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={8} className="h-32 text-center text-muted-foreground italic">
+                          Nessun cliente trovato corrispondente ai filtri impostati.
+                        </TableCell>
+                      </TableRow>
+                    )}
                   </TableBody>
                 </Table>
               </CardContent>
@@ -1646,126 +1691,6 @@ export default function ClientsPage() {
             </div>
             <DialogFooter className="p-6 border-t bg-card">
               <Button variant="ghost" onClick={() => setViewingReport(null)}>Chiudi Anteprima</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-
-        {/* Modal Visualizzazione Contratto */}
-        <Dialog open={!!viewingContract} onOpenChange={(open) => !open && setViewingContract(null)}>
-          <DialogContent className="sm:max-w-[850px] max-h-[90vh] flex flex-col p-0 overflow-hidden">
-            <DialogHeader className="p-6 border-b bg-card">
-              <div className="flex items-center justify-between">
-                <DialogTitle className="text-2xl font-black">Contratto {viewingContract?.id}</DialogTitle>
-                <div className="flex gap-2">
-                  <Button variant="outline" size="sm" className="gap-2 text-green-600 border-green-200" onClick={handleShareContractWhatsApp} disabled={isExporting}>
-                    {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <MessageSquare className="h-4 w-4" />} WhatsApp
-                  </Button>
-                  <Button variant="outline" size="sm" className="gap-2" onClick={handleDownloadContractPdf} disabled={isExporting}>
-                    {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} Scarica PDF
-                  </Button>
-                </div>
-              </div>
-            </DialogHeader>
-            <div className="flex-1 overflow-y-auto p-10 bg-slate-100/50">
-               <div id="client-contract-preview" className="bg-white shadow-xl p-12 min-h-[1000px] border max-w-[700px] mx-auto text-slate-800 flex flex-col">
-                  <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-8">
-                    <div className="space-y-1">
-                      {logo && <Image src={logo.imageUrl} alt={logo.description} width={180} height={60} className="mb-2 object-contain" />}
-                      <h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2>
-                      <p className="text-[10px] leading-relaxed font-medium">
-                        Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
-                        P.IVA 01787260767 - Numero Verde 800980404
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <h1 className="text-3xl font-black tracking-tighter uppercase">Contratto</h1>
-                      <p className="text-sm font-bold text-muted-foreground">ID: {viewingContract?.id}</p>
-                      <p className="text-xs font-bold">Data: {viewingContract?.startDate}</p>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-1 gap-12 mb-12">
-                    <div className="space-y-3">
-                      <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b pb-1">Dati Committente</h3>
-                      <div className="space-y-1">
-                        <p className="text-sm font-black text-slate-800">{selectedClient?.name}</p>
-                        <p className="text-xs text-slate-600">{selectedClient?.address}</p>
-                        <p className="text-xs text-slate-600">{selectedClient?.city} ({selectedClient?.province})</p>
-                        <p className="text-xs font-mono text-muted-foreground uppercase">P.IVA: {selectedClient?.vatNumber}</p>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex-1">
-                    <Table>
-                      <TableHeader><TableRow className="border-b-2 border-slate-200"><TableHead className="h-8 text-[10px] font-black uppercase">DESCRIZIONE</TableHead><TableHead className="h-8 text-[10px] font-black text-center uppercase">QTÀ</TableHead><TableHead className="h-8 text-[10px] font-black text-right uppercase">TOTALE</TableHead></TableRow></TableHeader>
-                      <TableBody>
-                        {viewingContract?.items?.map((item, idx) => (
-                          <TableRow key={idx} className="border-b border-slate-100">
-                            <TableCell className="text-xs font-bold py-4 text-slate-700">{item.name}</TableCell>
-                            <TableCell className="text-xs text-center font-medium">{item.qty}</TableCell>
-                            <TableCell className="text-xs text-right font-black text-primary">€{(item.price * item.qty * (1 + item.taxRate / 100)).toLocaleString('it-IT', { minimumFractionDigits: 2 })}</TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </div>
-                  <div className="mt-8 space-y-2 border-t-2 pt-6">
-                    <div className="flex justify-between items-center text-xs font-medium text-slate-600">
-                      <span>Imponibile Totale</span>
-                      <span>€{contractFinancials.subtotal.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
-                    </div>
-                    <div className="flex justify-between items-center text-xs font-medium text-slate-600">
-                      <span>IVA Totale</span>
-                      <span>€{contractFinancials.tax.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
-                    </div>
-                    {viewingContract && viewingContract.discount > 0 && (
-                      <div className="flex justify-between items-center text-xs font-medium text-red-600">
-                        <span>Sconto</span>
-                        <span>- €{viewingContract.discount.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
-                      </div>
-                    )}
-                    <Separator className="my-2" />
-                    <div className="flex justify-between items-center">
-                      <span className="text-sm font-black uppercase">Totale Contratto (IVA incl.)</span>
-                      <span className="text-2xl font-black text-primary">€{contractFinancials.total.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
-                    </div>
-                  </div>
-
-                  {viewingContract && (
-                    <div className="mt-10 bg-slate-50 p-6 rounded-2xl border space-y-4">
-                      <h4 className="text-[10px] font-black uppercase text-primary tracking-widest flex items-center gap-2">
-                        <Wallet className="h-3 w-3" /> Condizioni di Pagamento
-                      </h4>
-                      <div className="grid grid-cols-2 gap-8">
-                        <div className="space-y-1">
-                          <p className="text-[9px] font-black text-muted-foreground uppercase">Metodo</p>
-                          <p className="text-sm font-bold capitalize text-slate-700">{viewingContract.paymentMethod?.replace('_', ' ')}</p>
-                        </div>
-                        {viewingContract.initialPayment > 0 && (
-                          <div className="space-y-1">
-                            <p className="text-[9px] font-black text-muted-foreground uppercase">Acconto Versato</p>
-                            <p className="text-sm font-black text-green-600">€{viewingContract.initialPayment.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</p>
-                          </div>
-                        )}
-                      </div>
-                      {viewingContract.installments && viewingContract.installments.length > 0 && (
-                        <div className="pt-4 border-t border-slate-200">
-                          <p className="text-[9px] font-black text-muted-foreground uppercase mb-3">Piano Rateale</p>
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                            {viewingContract.installments.map((inst, i) => (
-                              <div key={i} className="flex justify-between items-center p-2 bg-white rounded-lg border text-[10px]">
-                                <span className="font-bold text-slate-600">Rata {i+1} ({format(parseISO(inst.date), 'dd/MM/yyyy')})</span>
-                                <span className="font-black text-slate-800">€{inst.amount.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-               </div>
-            </div>
-            <DialogFooter className="p-6 border-t bg-card">
-              <Button variant="ghost" onClick={() => setViewingContract(null)}>Chiudi Anteprima</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
