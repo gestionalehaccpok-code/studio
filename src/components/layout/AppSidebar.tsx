@@ -56,12 +56,24 @@ export function AppSidebar() {
       { name: "Clienti", href: "/clients", icon: Users, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
       { name: "Contratti", href: "/contracts", icon: FileText, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
       { name: "Verbali Ispezione", href: "/inspections", icon: ClipboardCheck, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
-      { name: "Scadenzario", href: "/schedule", icon: CalendarDays, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
+      { 
+        name: "Scadenzario", 
+        href: "/schedule", 
+        icon: CalendarDays, 
+        roles: ['superadmin', 'ufficio', 'capo area', 'consulente'],
+        // Per il ruolo consulente, controlla se ha il flag canViewSchedule attivo
+        condition: (u: any) => u?.role !== 'consulente' || !!u?.canViewSchedule
+      },
       { name: "Laboratorio", href: "/laboratory", icon: Beaker, roles: ['superadmin', 'ufficio'] },
       { name: "Impostazioni", href: "/settings", icon: Settings, roles: ['superadmin'] },
     ];
-    return items.filter(item => item.roles.includes(role));
-  }, [role]);
+    
+    return items.filter(item => {
+      const hasRole = item.roles.includes(role);
+      const meetsCondition = item.condition ? item.condition(currentUserProfile) : true;
+      return hasRole && meetsCondition;
+    });
+  }, [role, currentUserProfile]);
 
   const handleLogout = async () => {
     await signOut(auth);

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Settings2, BookOpen, Trash2, Edit2, Tag, FolderPlus, X, ChevronRight, ClipboardCheck, FlaskConical, Droplets, Pizza, Users, ShieldCheck, Mail, UserPlus, User as UserIcon, Check, Info, MoreVertical, Layers, Clock, Infinity as InfinityIcon } from "lucide-react";
+import { Plus, Settings2, BookOpen, Trash2, Edit2, Tag, FolderPlus, X, ChevronRight, ClipboardCheck, FlaskConical, Droplets, Pizza, Users, ShieldCheck, Mail, UserPlus, User as UserIcon, Check, Info, MoreVertical, Layers, Clock, Infinity as InfinityIcon, CalendarDays } from "lucide-react";
 import { useState, useEffect, useMemo } from "react";
 import { Service, ServiceType, PredefinedAnalysis, InspectionSettings, User, UserRole, Category } from "@/lib/types";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -69,7 +69,8 @@ export default function SettingsPage() {
     name: "",
     email: "",
     role: "consulente",
-    managedConsultantIds: []
+    managedConsultantIds: [],
+    canViewSchedule: false
   });
 
   const [newCategoryName, setNewCategoryName] = useState("");
@@ -112,7 +113,7 @@ export default function SettingsPage() {
     }
     setIsUserModalOpen(false);
     setEditingUser(null);
-    setUserForm({ name: "", email: "", role: "consulente", managedConsultantIds: [] });
+    setUserForm({ name: "", email: "", role: "consulente", managedConsultantIds: [], canViewSchedule: false });
   };
 
   const openEditUser = (u: User) => {
@@ -218,7 +219,7 @@ export default function SettingsPage() {
                       <TableHead className="font-bold uppercase text-[10px]">Utente</TableHead>
                       <TableHead className="font-bold uppercase text-[10px]">Email</TableHead>
                       <TableHead className="font-bold uppercase text-[10px]">Ruolo</TableHead>
-                      <TableHead className="font-bold uppercase text-[10px]">Dettagli Ruolo</TableHead>
+                      <TableHead className="font-bold uppercase text-[10px]">Permessi Speciali</TableHead>
                       <TableHead className="text-right font-bold uppercase text-[10px]">Azioni</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -230,7 +231,7 @@ export default function SettingsPage() {
                             <div className="p-2 bg-slate-100 rounded-lg text-slate-400">
                               <UserIcon className="h-4 w-4" />
                             </div>
-                            <span className="font-bold text-sm text-slate-700">{u.name}</span>
+                            <span className="font-bold text-sm text-sidebar-foreground">{u.name}</span>
                           </div>
                         </TableCell>
                         <TableCell className="text-xs font-medium text-slate-500">{u.email}</TableCell>
@@ -246,13 +247,18 @@ export default function SettingsPage() {
                           </Badge>
                         </TableCell>
                         <TableCell>
-                          {u.role === 'capo area' ? (
-                            <span className="text-[10px] font-medium text-blue-600 italic">
-                              Gestisce {u.managedConsultantIds?.length || 0} consulenti
-                            </span>
-                          ) : (
-                            <span className="text-[10px] text-muted-foreground">—</span>
-                          )}
+                          <div className="flex flex-col gap-1">
+                            {u.role === 'capo area' && (
+                              <span className="text-[10px] font-medium text-blue-600 italic">
+                                Gestisce {u.managedConsultantIds?.length || 0} consulenti
+                              </span>
+                            )}
+                            {u.canViewSchedule && (
+                              <Badge variant="outline" className="w-fit text-[8px] font-black uppercase bg-green-50 text-green-700 border-green-200 gap-1 px-1.5 h-4">
+                                <CalendarDays className="h-2 w-2" /> Scadenzario Attivo
+                              </Badge>
+                            )}
+                          </div>
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-1">
@@ -443,6 +449,21 @@ export default function SettingsPage() {
                     </SelectContent>
                   </Select>
                 </div>
+
+                {/* Flag Autorizzazione Scadenzario per Consulenti */}
+                {userForm.role === 'consulente' && (
+                  <div className="flex items-center space-x-2 p-4 bg-primary/5 rounded-xl border border-primary/10">
+                    <Checkbox 
+                      id="viewSchedule" 
+                      checked={userForm.canViewSchedule || false}
+                      onCheckedChange={(checked) => setUserForm({...userForm, canViewSchedule: !!checked})}
+                    />
+                    <Label htmlFor="viewSchedule" className="flex flex-col cursor-pointer">
+                      <span className="font-bold text-sm">Abilita visualizzazione Scadenzario</span>
+                      <span className="text-[10px] text-muted-foreground uppercase font-medium">Consente al consulente di accedere alla pianificazione centrale.</span>
+                    </Label>
+                  </div>
+                )}
 
                 {userForm.role === 'capo area' && (
                   <div className="space-y-2 pt-4 border-t">

@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -55,6 +54,7 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { Contract, ContractLineItem, TraineeInfo } from "@/lib/types";
 import { extractTraineeData } from "@/ai/flows/ai-trainee-data-extractor";
+import { useRouter } from "next/navigation";
 
 export default function ScadenzarioPage() {
   const { jobs, addJob, updateJob, deleteJob } = useJobs();
@@ -63,6 +63,7 @@ export default function ScadenzarioPage() {
   const { services: catalogServices, inspectionSettings } = useServices();
   const { user: authUser } = useUser();
   const { toast } = useToast();
+  const router = useRouter();
   
   const [isMounted, setIsMounted] = useState(false);
   const [now, setNow] = useState<Date | null>(null);
@@ -104,6 +105,22 @@ export default function ScadenzarioPage() {
     setNow(new Date());
   }, []);
 
+  const currentUserProfile = useMemo(() => {
+    if (!authUser) return null;
+    return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
+  }, [authUser, users]);
+
+  // Access control
+  useEffect(() => {
+    if (isMounted && currentUserProfile) {
+      const isAuthorized = currentUserProfile.role !== 'consulente' || !!currentUserProfile.canViewSchedule;
+      if (!isAuthorized) {
+        router.push('/dashboard');
+        toast({ title: "Accesso negato", description: "Non hai il permesso per visualizzare lo Scadenzario Centrale.", variant: "destructive" });
+      }
+    }
+  }, [isMounted, currentUserProfile, router, toast]);
+
   // Clear selection when changing type
   useEffect(() => {
     setDeadlineSubjectId("");
@@ -137,11 +154,6 @@ export default function ScadenzarioPage() {
       setIsIntervalSynced(false);
     }
   }, [deadlineSubjectId, deadlineType, catalogServices]);
-
-  const currentUserProfile = useMemo(() => {
-    if (!authUser) return null;
-    return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
-  }, [authUser, users]);
 
   const isAdmin = currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio';
 

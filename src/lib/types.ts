@@ -8,6 +8,7 @@ export interface User {
   role: UserRole;
   avatar?: string;
   managedConsultantIds?: string[]; // Per i Capi Area: lista dei consulenti associati
+  canViewSchedule?: boolean; // Permesso specifico per visualizzare lo scadenzario
 }
 
 export interface Notification {
