@@ -160,7 +160,7 @@ export default function InspectionsPage() {
     setDateTo("");
   };
 
-  const handleAiPopulate = async () => {
+  const handleAiPopulate = async (reportNotes: string) => {
     if (!reportNotes) {
       toast({ title: "Attenzione", description: "Inserisci qualche appunto nelle note per permettere all'AI di lavorare.", variant: "destructive" });
       return;
@@ -422,15 +422,17 @@ export default function InspectionsPage() {
                                   </div>
                                   <AlertDialogTitle className="text-2xl font-black tracking-tight">Eliminazione Definitiva</AlertDialogTitle>
                                 </div>
-                                <AlertDialogDescription className="text-sm font-medium text-slate-600 leading-relaxed">
-                                  Sei sicuro di voler eliminare il verbale <strong className="text-slate-900">{r.id}</strong>?<br /><br />
-                                  Questa azione rimuoverà <strong className="text-red-600">PERMANENTEMENTE</strong>:
-                                  <ul className="list-disc list-inside mt-2 space-y-1">
-                                    <li>Il documento tecnico dall'archivio verbali</li>
-                                    <li>Tutti i campionamenti associati dalla sezione Laboratorio</li>
-                                    <li>Eventuali referti già inseriti in liste di spedizione</li>
-                                  </ul>
-                                  <span className="block mt-4 font-bold text-slate-800">L'azione è irreversibile.</span>
+                                <AlertDialogDescription asChild>
+                                  <div className="text-sm font-medium text-slate-600 leading-relaxed">
+                                    Sei sicuro di voler eliminare il verbale <strong className="text-slate-900">{r.id}</strong>?<br /><br />
+                                    Questa azione rimuoverà <strong className="text-red-600">PERMANENTEMENTE</strong>:
+                                    <ul className="list-disc list-inside mt-2 space-y-1">
+                                      <li>Il documento tecnico dall'archivio verbali</li>
+                                      <li>Tutti i campionamenti associati dalla sezione Laboratorio</li>
+                                      <li>Eventuali referti già inseriti in liste di spedizione</li>
+                                    </ul>
+                                    <span className="block mt-4 font-bold text-slate-800">L'azione è irreversibile.</span>
+                                  </div>
                                 </AlertDialogDescription>
                               </AlertDialogHeader>
                               <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-2xl border-t flex gap-2">
@@ -653,13 +655,13 @@ export default function InspectionsPage() {
                 <div className="space-y-1">
                   {logo && <Image src={logo.imageUrl} alt="Logo" width={180} height={60} className="mb-2 object-contain" />}
                   <h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2>
-                  <p className="text-[9px] leading-relaxed font-medium">
+                  <p className="text-[10px] leading-relaxed font-medium">
                     Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
                     P.IVA 01787260767 - Numero Verde 800980404
                   </p>
                 </div>
                 <div className="text-right">
-                  <h1 className="text-2xl font-black uppercase tracking-tighter">Verbale Ispezione</h1>
+                  <h1 className="text-2xl font-black uppercase tracking-tighter mb-1">Verbale Ispezione</h1>
                   <p className="text-sm font-bold text-muted-foreground">ID: {viewingReport.id}</p>
                   <p className="text-xs font-bold">Data: {viewingReport.date}</p>
                 </div>
@@ -1066,7 +1068,7 @@ export default function InspectionsPage() {
                     <Button 
                       variant="outline" 
                       className="gap-2 border-primary/20 text-primary hover:bg-primary/5 font-bold"
-                      onClick={handleAiPopulate}
+                      onClick={() => handleAiPopulate(reportNotes)}
                       disabled={isSuggesting}
                     >
                       {isSuggesting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}

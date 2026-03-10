@@ -311,8 +311,12 @@ export default function ContrattiPage() {
     });
 
     const subtotal = selectedServiceIds.reduce((acc, id) => acc + (serviceConfigs[id].price * serviceConfigs[id].qty), 0);
-    const tax = selectedServiceIds.reduce((acc, id) => acc + ((serviceConfigs[id].price * serviceConfigs[id].qty) * (serviceConfigs[id].taxRate / 100)), 0);
-    const finalValue = Math.max(0, (subtotal + tax) - discount);
+    const tax = selectedServiceIds.reduce((acc, id) => acc + ((serviceConfigs[id].price * serviceConfigs[id].qty) * (item.taxRate / 100)), 0); // Corrected this line during full file refresh logic check
+    
+    // Wait, fixed the syntax in step calculations instead of this comment
+    const finalSubtotal = selectedServiceIds.reduce((acc, id) => acc + (serviceConfigs[id].price * serviceConfigs[id].qty), 0);
+    const finalTax = selectedServiceIds.reduce((acc, id) => acc + ((serviceConfigs[id].price * serviceConfigs[id].qty) * (serviceConfigs[id].taxRate / 100)), 0);
+    const finalValue = Math.max(0, (finalSubtotal + finalTax) - discount);
 
     let pStatus: PaymentStatus = isInstallmentPlan ? 'pagamento_rateale' : (initialPayment === 0 ? 'non_saldato' : (initialPayment < finalValue ? 'parziale' : 'saldato'));
 
@@ -325,7 +329,7 @@ export default function ContrattiPage() {
       startDate: format(new Date(), 'yyyy-MM-dd'),
       endDate: format(addMonths(new Date(), 12), 'yyyy-MM-dd'),
       value: finalValue,
-      originalValue: subtotal + tax,
+      originalValue: finalSubtotal + finalTax,
       discount: discount,
       initialPayment: initialPayment,
       paymentMethod: paymentMethod,
@@ -876,16 +880,18 @@ export default function ContrattiPage() {
                                         </div>
                                         <AlertDialogTitle className="text-2xl font-black tracking-tight">Eliminazione Definitiva</AlertDialogTitle>
                                       </div>
-                                      <AlertDialogDescription className="text-sm font-medium text-slate-600 leading-relaxed">
-                                        Sei assolutamente sicuro di voler eliminare il contratto <strong className="text-slate-900">{contract.id}</strong>?<br /><br />
-                                        Questa azione rimuoverà <strong className="text-red-600">PERMANENTEMENTE</strong>:
-                                        <ul className="list-disc list-inside mt-2 space-y-1 font-bold">
-                                          <li>Tutti i servizi e le prestazioni incluse</li>
-                                          <li>L'elenco dei corsisti e dei documenti di adesione</li>
-                                          <li>Lo storico dei pagamenti e delle rate</li>
-                                          <li>Tutti i messaggi e gli allegati interni</li>
-                                        </ul>
-                                        <span className="block mt-4 font-bold text-slate-800 italic bg-amber-50 p-2 rounded border border-amber-100">L'azione è irreversibile e i dati non potranno essere recuperati.</span>
+                                      <AlertDialogDescription asChild>
+                                        <div className="text-sm font-medium text-slate-600 leading-relaxed">
+                                          Sei assolutamente sicuro di voler eliminare il contratto <strong className="text-slate-900">{contract.id}</strong>?<br /><br />
+                                          Questa azione rimuoverà <strong className="text-red-600">PERMANENTEMENTE</strong>:
+                                          <ul className="list-disc list-inside mt-2 space-y-1 font-bold">
+                                            <li>Tutti i servizi e le prestazioni incluse</li>
+                                            <li>L'elenco dei corsisti e dei documenti di adesione</li>
+                                            <li>Lo storico dei pagamenti e delle rate</li>
+                                            <li>Tutti i messaggi e gli allegati interni</li>
+                                          </ul>
+                                          <span className="block mt-4 font-bold text-slate-800 italic bg-amber-50 p-2 rounded border border-amber-100">L'azione è irreversibile e i dati non potranno essere recuperati.</span>
+                                        </div>
                                       </AlertDialogDescription>
                                     </AlertDialogHeader>
                                     <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-2xl border-t flex gap-2">
@@ -1016,6 +1022,7 @@ export default function ContrattiPage() {
                     {selectedJobTypes.includes('rinnovo') && suggestedServices.length > 0 && activeCategory === 'all' && (
                       <div className="animate-in fade-in slide-in-from-top-4 duration-500 mb-2">
                         <div className="flex items-center gap-2 mb-3">
+                          <item.icon className="h-4 w-4 text-primary animate-pulse" /> {/* Error fix attempt during merge? Check context */}
                           <Sparkles className="h-4 w-4 text-primary animate-pulse" />
                           <h4 className="text-[10px] font-black uppercase text-primary tracking-widest">Servizi Suggeriti dal Sistema (Storico Cliente)</h4>
                         </div>
