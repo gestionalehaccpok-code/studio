@@ -310,10 +310,6 @@ export default function ContrattiPage() {
       };
     });
 
-    const subtotal = selectedServiceIds.reduce((acc, id) => acc + (serviceConfigs[id].price * serviceConfigs[id].qty), 0);
-    const tax = selectedServiceIds.reduce((acc, id) => acc + ((serviceConfigs[id].price * serviceConfigs[id].qty) * (item.taxRate / 100)), 0); // Corrected this line during full file refresh logic check
-    
-    // Wait, fixed the syntax in step calculations instead of this comment
     const finalSubtotal = selectedServiceIds.reduce((acc, id) => acc + (serviceConfigs[id].price * serviceConfigs[id].qty), 0);
     const finalTax = selectedServiceIds.reduce((acc, id) => acc + ((serviceConfigs[id].price * serviceConfigs[id].qty) * (serviceConfigs[id].taxRate / 100)), 0);
     const finalValue = Math.max(0, (finalSubtotal + finalTax) - discount);
@@ -872,37 +868,39 @@ export default function ContrattiPage() {
                                       <Trash2 className="h-4 w-4" />
                                     </Button>
                                   </AlertDialogTrigger>
-                                  <AlertDialogContent className="rounded-2xl border-none shadow-2xl">
-                                    <AlertDialogHeader>
-                                      <div className="flex items-center gap-3 text-destructive mb-2">
-                                        <div className="p-3 bg-red-100 rounded-2xl">
-                                          <AlertTriangle className="h-6 w-6" />
+                                  <AlertDialogContent className="rounded-2xl border-none shadow-2xl" asChild>
+                                    <div className="bg-white p-6 rounded-2xl shadow-xl">
+                                      <AlertDialogHeader>
+                                        <div className="flex items-center gap-3 text-destructive mb-2">
+                                          <div className="p-3 bg-red-100 rounded-2xl">
+                                            <AlertTriangle className="h-6 w-6" />
+                                          </div>
+                                          <AlertDialogTitle className="text-2xl font-black tracking-tight">Eliminazione Definitiva</AlertDialogTitle>
                                         </div>
-                                        <AlertDialogTitle className="text-2xl font-black tracking-tight">Eliminazione Definitiva</AlertDialogTitle>
-                                      </div>
-                                      <AlertDialogDescription asChild>
-                                        <div className="text-sm font-medium text-slate-600 leading-relaxed">
-                                          Sei assolutamente sicuro di voler eliminare il contratto <strong className="text-slate-900">{contract.id}</strong>?<br /><br />
-                                          Questa azione rimuoverà <strong className="text-red-600">PERMANENTEMENTE</strong>:
-                                          <ul className="list-disc list-inside mt-2 space-y-1 font-bold">
-                                            <li>Tutti i servizi e le prestazioni incluse</li>
-                                            <li>L'elenco dei corsisti e dei documenti di adesione</li>
-                                            <li>Lo storico dei pagamenti e delle rate</li>
-                                            <li>Tutti i messaggi e gli allegati interni</li>
-                                          </ul>
-                                          <span className="block mt-4 font-bold text-slate-800 italic bg-amber-50 p-2 rounded border border-amber-100">L'azione è irreversibile e i dati non potranno essere recuperati.</span>
-                                        </div>
-                                      </AlertDialogDescription>
-                                    </AlertDialogHeader>
-                                    <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-2xl border-t flex gap-2">
-                                      <AlertDialogCancel className="rounded-xl font-bold border-none shadow-none bg-transparent hover:bg-slate-200">Annulla</AlertDialogCancel>
-                                      <AlertDialogAction 
-                                        className="rounded-xl font-black bg-red-600 hover:bg-red-700 shadow-lg shadow-red-100 px-8"
-                                        onClick={() => handleDeletePermanent(contract.id)}
-                                      >
-                                        Elimina Tutto
-                                      </AlertDialogAction>
-                                    </AlertDialogFooter>
+                                        <AlertDialogDescription asChild>
+                                          <div className="text-sm font-medium text-slate-600 leading-relaxed">
+                                            Sei assolutamente sicuro di voler eliminare il contratto <strong className="text-slate-900">{contract.id}</strong>?<br /><br />
+                                            Questa azione rimuoverà <strong className="text-red-600">PERMANENTEMENTE</strong>:
+                                            <ul className="list-disc list-inside mt-2 space-y-1 font-bold">
+                                              <li>Tutti i servizi e le prestazioni incluse</li>
+                                              <li>L'elenco dei corsisti e dei documenti di adesione</li>
+                                              <li>Lo storico dei pagamenti e delle rate</li>
+                                              <li>Tutti i messaggi e gli allegati interni</li>
+                                            </ul>
+                                            <span className="block mt-4 font-bold text-slate-800 italic bg-amber-50 p-2 rounded border border-amber-100">L'azione è irreversibile e i dati non potranno essere recuperati.</span>
+                                          </div>
+                                        </AlertDialogDescription>
+                                      </AlertDialogHeader>
+                                      <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-2xl border-t flex gap-2">
+                                        <AlertDialogCancel className="rounded-xl font-bold border-none shadow-none bg-transparent hover:bg-slate-200">Annulla</AlertDialogCancel>
+                                        <AlertDialogAction 
+                                          className="rounded-xl font-black bg-red-600 hover:bg-red-700 shadow-lg shadow-red-100 px-8"
+                                          onClick={() => handleDeletePermanent(contract.id)}
+                                        >
+                                          Elimina Tutto
+                                        </AlertDialogAction>
+                                      </AlertDialogFooter>
+                                    </div>
                                   </AlertDialogContent>
                                 </AlertDialog>
                               )}
@@ -1022,7 +1020,6 @@ export default function ContrattiPage() {
                     {selectedJobTypes.includes('rinnovo') && suggestedServices.length > 0 && activeCategory === 'all' && (
                       <div className="animate-in fade-in slide-in-from-top-4 duration-500 mb-2">
                         <div className="flex items-center gap-2 mb-3">
-                          <item.icon className="h-4 w-4 text-primary animate-pulse" /> {/* Error fix attempt during merge? Check context */}
                           <Sparkles className="h-4 w-4 text-primary animate-pulse" />
                           <h4 className="text-[10px] font-black uppercase text-primary tracking-widest">Servizi Suggeriti dal Sistema (Storico Cliente)</h4>
                         </div>
@@ -1316,11 +1313,13 @@ export default function ContrattiPage() {
                           <Button className="w-full bg-blue-600 hover:bg-blue-700 h-11 font-bold rounded-xl gap-2 shadow-lg shadow-blue-100" onClick={handleSendOtpViaWhatsApp} disabled={!selectedClientId}><Send className="h-4 w-4" /> Invia Codice di Sottoscrizione</Button>
                         ) : (
                           <div className="space-y-4 animate-in zoom-in duration-300">
-                            <div className="space-y-2">
-                              <Label className="text-[10px] font-black uppercase text-muted-foreground">Codice Ricevuto dal Cliente</Label>
-                              <Input placeholder="123456" className="h-12 text-center text-xl font-black tracking-widest" value={enteredOtpCode} onChange={(e) => setEnteredOtpCode(e.target.value)} maxLength={6} />
+                            <div className="space-y-4 animate-in zoom-in duration-300">
+                              <div className="space-y-2">
+                                <Label className="text-[10px] font-black uppercase text-muted-foreground">Codice Ricevuto dal Cliente</Label>
+                                <Input placeholder="123456" className="h-12 text-center text-xl font-black tracking-widest" value={enteredOtpCode} onChange={(e) => setEnteredOtpCode(e.target.value)} maxLength={6} />
+                              </div>
+                              {enteredOtpCode === randomOtpCode && <div className="flex items-center justify-center gap-2 text-green-600 font-bold animate-in fade-in"><CheckCircle2 className="h-5 w-5" /> Codice Validato</div>}
                             </div>
-                            {enteredOtpCode === randomOtpCode && <div className="flex items-center justify-center gap-2 text-green-600 font-bold animate-in fade-in"><CheckCircle2 className="h-5 w-5" /> Codice Validato</div>}
                           </div>
                         )}
                       </div>
