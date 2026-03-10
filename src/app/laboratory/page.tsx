@@ -392,8 +392,9 @@ export default function LaboratoryPage() {
                               <CheckCircle2 className="h-10 w-10 opacity-10 mb-2" />
                               <p>Nessun campione pendente per i criteri selezionati.</p>
                             </div>
-                          </TableRow>
-                        )}
+                          </TableCell>
+                        </TableRow>
+                      )}
                     </TableBody>
                   </Table>
                 </div>
