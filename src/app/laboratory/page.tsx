@@ -753,14 +753,6 @@ export default function LaboratoryPage() {
                         {s.type === 'acqua' && <p className="text-[9px] font-black text-blue-600">{s.temp}°C</p>}
                         <div className="flex flex-col items-end gap-0.5 mt-1">
                           <p className="text-[8px] font-bold text-muted-foreground uppercase">{s.type}</p>
-                          {(s.stuart || s.referto || s.haccpok || s.invio) && (
-                            <div className="flex gap-1">
-                              {s.stuart && <Badge className="h-3 px-1 text-[6px] font-black">STUART/CAMPIONE</Badge>}
-                              {s.referto && <Badge className="h-3 px-1 text-[6px] font-black">REF</Badge>}
-                              {s.haccpok && <Badge className="h-3 px-1 text-[6px] font-black">HOK</Badge>}
-                              {s.invio && <Badge className="h-3 px-1 text-[6px] font-black">INV</Badge>}
-                            </div>
-                          )}
                         </div>
                       </TableCell>
                     </TableRow>
