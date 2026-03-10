@@ -810,7 +810,7 @@ export default function ContrattiPage() {
                           <TableCell className="text-right">
                             <div className="flex justify-end gap-2">
                               {progressValue === 100 && (
-                                <Button variant="ghost" size="icon" className="h-8 w-8 text-orange-600 hover:bg-orange-50" onClick={() => handleArchiveContract(contract.id)}>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-orange-600 hover:bg-orange-50" onClick={() => handleArchiveContract(contract.id)} title="Archivia">
                                   <Archive className="h-4 w-4" />
                                 </Button>
                               )}
@@ -1813,9 +1813,8 @@ export default function ContrattiPage() {
                             <p className="text-[9px] text-right mt-1 font-bold text-muted-foreground">
                               {Math.round((contractFinancials.paid / (viewingContract?.value || 1)) * 100)}% Coperto
                             </p>
-                          </div>
-                        </CardContent>
-                      </Card>
+                          </CardContent>
+                        </Card>
 
                       <div className="p-4 bg-blue-50 border border-blue-100 rounded-2xl flex gap-3">
                         <Info className="h-5 w-5 text-blue-600 shrink-0" />
@@ -2061,7 +2060,7 @@ export default function ContrattiPage() {
                 <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Note e Istruzioni per l'operatore</Label>
                 <Textarea 
                   placeholder="Inserisci dettagli utili allo svolgimento della pratica..." 
-                  className="min-h-[100px] rounded-xl bg-slate-50 border-none shadow-inner"
+                  className="min-h-[100px] rounded-xl bg-slate-50 border-none shadow-inner rounded-xl text-sm"
                   value={assignNotes}
                   onChange={(e) => setAssignNotes(e.target.value)}
                 />
