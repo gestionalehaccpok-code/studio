@@ -42,7 +42,8 @@ import {
   GraduationCap,
   Edit2,
   UserCheck,
-  MessageSquare
+  MessageSquare,
+  AlertCircle
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -370,7 +371,7 @@ export default function ScadenzarioPage() {
       const client = clients.find(c => c.id === item.clientId);
       const consultants = (client?.assignedUserIds || [])
         .map(id => users.find(u => u.id === id))
-        .filter(u => u?.role === 'consulente')
+        .filter(u => u?.role === 'consulente' || u?.role === 'capo area')
         .map(u => u?.name)
         .join(", ");
 
@@ -426,11 +427,11 @@ export default function ScadenzarioPage() {
             <p className="text-muted-foreground font-medium">Monitoraggio delle scadenze operative per i clienti assegnati.</p>
           </div>
           <div className="flex gap-2">
-            <Button variant="outline" className="gap-2 border-primary/20 text-primary hover:bg-primary/5" onClick={handleExportExcel}>
+            <Button variant="outline" className="gap-2 border-primary/20 text-primary hover:bg-primary/5 rounded-xl px-5" onClick={handleExportExcel}>
               <FileDown className="h-4 w-4" /> Esporta Excel
             </Button>
             {isAdmin && (
-              <Button className="gap-2 rounded-xl shadow-lg" onClick={() => setIsNewDeadlineOpen(true)}>
+              <Button className="gap-2 rounded-xl shadow-lg shadow-primary/20 px-6" onClick={() => setIsNewDeadlineOpen(true)}>
                 <Plus className="h-4 w-4" /> Nuova Scadenza
               </Button>
             )}
@@ -447,33 +448,33 @@ export default function ScadenzarioPage() {
           <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
               <div className="space-y-1.5">
-                <Label className="text-[10px] uppercase font-black text-muted-foreground">Ragione Sociale</Label>
+                <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Ragione Sociale</Label>
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input 
                     placeholder="Cerca cliente..." 
-                    className="pl-9 h-9 text-xs" 
+                    className="pl-9 h-10 text-xs border-none bg-slate-50 shadow-inner rounded-xl" 
                     value={searchClient}
                     onChange={(e) => setSearchClient(e.target.value)}
                   />
                 </div>
               </div>
               <div className="space-y-1.5">
-                <Label className="text-[10px] uppercase font-black text-muted-foreground">Servizio / Prestazione</Label>
+                <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Servizio / Oggetto</Label>
                 <div className="relative">
                   <ClipboardList className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input 
                     placeholder="es. DVR, Analisi..." 
-                    className="pl-9 h-9 text-xs" 
+                    className="pl-9 h-10 text-xs border-none bg-slate-50 shadow-inner rounded-xl" 
                     value={searchService}
                     onChange={(e) => setSearchService(e.target.value)}
                   />
                 </div>
               </div>
               <div className="space-y-1.5">
-                <Label className="text-[10px] uppercase font-black text-muted-foreground">Stato</Label>
+                <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Stato Lavorazione</Label>
                 <Select value={statusFilter} onValueChange={setStatusFilter}>
-                  <SelectTrigger className="h-9 text-xs">
+                  <SelectTrigger className="h-10 text-xs border-none bg-slate-50 shadow-inner rounded-xl">
                     <SelectValue placeholder="Tutti" />
                   </SelectTrigger>
                   <SelectContent>
@@ -486,51 +487,54 @@ export default function ScadenzarioPage() {
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label className="text-[10px] uppercase font-black text-muted-foreground">Scadenza Dal</Label>
+                <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Scadenza Dal</Label>
                 <Input 
                   type="date" 
-                  className="h-9 text-xs" 
+                  className="h-10 text-xs border-none bg-slate-50 shadow-inner rounded-xl" 
                   value={dateFrom}
                   onChange={(e) => setDateFrom(e.target.value)}
                 />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-[10px] uppercase font-black text-muted-foreground">Scadenza Al</Label>
+                <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Scadenza Al</Label>
                 <Input 
                   type="date" 
-                  className="h-9 text-xs" 
+                  className="h-10 text-xs border-none bg-slate-50 shadow-inner rounded-xl" 
                   value={dateTo}
                   onChange={(e) => setDateTo(e.target.value)}
                 />
               </div>
             </div>
             <div className="flex justify-end mt-4">
-              <Button variant="ghost" size="sm" onClick={resetFilters} className="text-[10px] uppercase font-bold gap-2">
-                <X className="h-3 w-3" /> Resetta Filtri
+              <Button variant="ghost" size="sm" onClick={resetFilters} className="text-[10px] uppercase font-black gap-2 h-9 text-muted-foreground hover:text-primary">
+                <X className="h-3.5 w-3.5" /> Resetta Filtri
               </Button>
             </div>
           </CardContent>
         </Card>
 
         {/* Results Table */}
-        <Card className="shadow-sm border-none bg-white overflow-hidden">
-          <CardHeader className="bg-slate-50/50 border-b">
+        <Card className="shadow-sm border-none bg-white overflow-hidden rounded-2xl">
+          <CardHeader className="bg-slate-50/50 border-b py-4">
             <div className="flex items-center justify-between">
-              <CardTitle className="text-base font-bold">Attività Operative in Scadenza</CardTitle>
-              <Badge variant="secondary" className="font-black">{filteredItems.length} Record</Badge>
+              <div>
+                <CardTitle className="text-lg font-black text-slate-800">Attività Operative in Scadenza</CardTitle>
+                <CardDescription className="text-xs font-medium">Pianificazione tecnica e servizi contrattuali.</CardDescription>
+              </div>
+              <Badge variant="secondary" className="font-black bg-white text-slate-600 border shadow-sm px-3 py-1">{filteredItems.length} Risultati</Badge>
             </div>
           </CardHeader>
           <CardContent className="p-0">
             <Table>
               <TableHeader>
-                <TableRow className="bg-slate-50/50">
-                  <TableHead className="font-bold uppercase text-[10px]">Data Scadenza</TableHead>
-                  <TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead>
-                  <TableHead className="font-bold uppercase text-[10px]">Servizio / Oggetto</TableHead>
-                  <TableHead className="font-bold uppercase text-[10px]">Dettagli</TableHead>
-                  <TableHead className="font-bold uppercase text-[10px]">Incaricato</TableHead>
-                  <TableHead className="font-bold uppercase text-[10px]">Stato Lavorazione</TableHead>
-                  <TableHead className="text-right font-bold uppercase text-[10px]">Azioni</TableHead>
+                <TableRow className="bg-slate-100/30 hover:bg-slate-100/30">
+                  <TableHead className="font-black uppercase text-[10px] py-4 pl-6 text-slate-500">Data Scadenza</TableHead>
+                  <TableHead className="font-black uppercase text-[10px] text-slate-500">Cliente</TableHead>
+                  <TableHead className="font-black uppercase text-[10px] text-slate-500">Servizio / Oggetto</TableHead>
+                  <TableHead className="font-black uppercase text-[10px] text-slate-500">Dettagli Operativi</TableHead>
+                  <TableHead className="font-black uppercase text-[10px] text-slate-500">Incaricato (Consulente)</TableHead>
+                  <TableHead className="font-black uppercase text-[10px] text-slate-500">Stato</TableHead>
+                  <TableHead className="text-right font-black uppercase text-[10px] pr-6 text-slate-500">Azioni</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -539,52 +543,57 @@ export default function ScadenzarioPage() {
                   const client = clients.find(c => c.id === item.clientId);
                   const clientConsultants = (client?.assignedUserIds || [])
                     .map(id => users.find(u => u.id === id))
-                    .filter(u => u?.role === 'consulente');
+                    .filter(u => u?.role === 'consulente' || u?.role === 'capo area');
                   
                   return (
-                    <TableRow key={idx} className="hover:bg-slate-50/50 transition-colors group">
-                      <TableCell>
-                        <div className="flex flex-col">
+                    <TableRow key={idx} className="hover:bg-primary/5 transition-all group border-b border-slate-50 last:border-0">
+                      <TableCell className="py-5 pl-6">
+                        <div className="flex flex-col gap-1">
                           <div className="flex items-center gap-2">
                             <CalendarDays className={cn("h-4 w-4", isOverdue ? "text-red-500" : "text-primary")} />
-                            <span className={cn("font-bold text-sm", isOverdue ? "text-red-600" : "text-slate-700")}>
+                            <span className={cn("font-black text-sm tracking-tight", isOverdue ? "text-red-600" : "text-slate-800")}>
                               {formatDateSafe(item.deadline)}
                             </span>
-                            {isOverdue && <AlertTriangle className="h-3 w-3 text-red-500 animate-pulse" />}
+                            {isOverdue && <AlertTriangle className="h-3.5 w-3.5 text-red-500 animate-pulse" />}
                           </div>
-                          <span className="text-[9px] font-black uppercase text-muted-foreground mt-1 tracking-tighter">
+                          <Badge variant="outline" className={cn(
+                            "w-fit text-[8px] font-black uppercase px-1.5 h-4 border-none tracking-tighter",
+                            item.jobStatus === 'scheduled' ? "bg-amber-100 text-orange-700" : "bg-blue-100 text-primary"
+                          )}>
                             {item.jobStatus === 'scheduled' ? 'Scadenza Manuale' : 'Contratto Attivo'}
-                          </span>
+                          </Badge>
                         </div>
                       </TableCell>
                       <TableCell>
                         <div className="flex flex-col">
-                          <span className="font-bold text-sm text-slate-700">{item.clientName}</span>
-                          <span className="text-[10px] font-mono text-muted-foreground uppercase">{item.jobId}</span>
+                          <span className="font-black text-sm text-slate-800 leading-tight">{item.clientName}</span>
+                          <span className="text-[10px] font-mono text-muted-foreground uppercase mt-0.5">{item.jobId}</span>
                         </div>
                       </TableCell>
                       <TableCell>
-                        <span className="font-medium text-sm">{item.serviceName}</span>
+                        <span className="font-bold text-sm text-slate-700 tracking-tight">{item.serviceName}</span>
                       </TableCell>
                       <TableCell>
                         <div className="flex flex-col gap-1.5">
                           {item.traineeName && (
-                            <Badge variant="outline" className="w-fit text-[10px] font-medium bg-blue-50 text-blue-700 border-blue-100 h-4">
-                              Corsista: {item.traineeName}
+                            <Badge variant="secondary" className="w-fit text-[9px] font-black bg-blue-50 text-blue-700 border-blue-100/50 h-4.5 px-2">
+                              CORSISTA: {item.traineeName}
                             </Badge>
                           )}
                           {item.assignmentNotes && (
-                            <div className="flex items-center gap-1 text-[9px] text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded w-fit italic">
-                              <MessageSquare className="h-2.5 w-2.5" /> {item.assignmentNotes}
+                            <div className="flex items-center gap-1.5 text-[10px] text-primary/80 bg-primary/5 px-2 py-1 rounded-lg w-fit italic border border-primary/10">
+                              <MessageSquare className="h-3 w-3" /> {item.assignmentNotes}
                             </div>
                           )}
+                          {!item.traineeName && !item.assignmentNotes && <span className="text-[10px] text-slate-400 italic">—</span>}
                         </div>
                       </TableCell>
                       <TableCell>
-                        <div className="flex flex-wrap gap-1">
+                        <div className="flex flex-wrap gap-1.5">
                           {clientConsultants.map(u => (
-                            <Badge key={u?.id} variant="secondary" className="text-[9px] h-4 bg-slate-100 text-slate-600 border-none font-bold uppercase">
-                              <UserCheck className="h-2 w-2 mr-1" /> {u?.name}
+                            <Badge key={u?.id} variant="outline" className="text-[10px] h-5 bg-white text-slate-700 border-slate-200 font-bold uppercase gap-1.5 px-2">
+                              <div className="h-1.5 w-1.5 rounded-full bg-primary" />
+                              {u?.name}
                             </Badge>
                           ))}
                           {clientConsultants.length === 0 && <span className="text-[10px] text-muted-foreground italic">Non assegnato</span>}
@@ -595,7 +604,7 @@ export default function ScadenzarioPage() {
                           <Badge 
                             variant="outline" 
                             className={cn(
-                              "uppercase text-[9px] font-black px-2 w-fit",
+                              "uppercase text-[9px] font-black px-2.5 h-5 w-fit border-2",
                               item.status === 'pending' ? "border-amber-200 text-orange-600 bg-orange-50" :
                               item.status === 'in_progress' ? "border-blue-200 text-blue-600 bg-blue-50" :
                               item.status === 'completed' ? "border-green-200 text-green-600 bg-green-50" :
@@ -609,38 +618,41 @@ export default function ScadenzarioPage() {
                              item.status === 'suspended' ? 'Sospeso' : item.status}
                           </Badge>
                           {item.status === 'suspended' && item.suspensionInfo && (
-                            <span className="text-[9px] text-red-700 italic font-medium leading-tight max-w-[150px]">
-                              "{item.suspensionInfo.reason}"
-                            </span>
+                            <div className="flex items-center gap-1 text-[9px] text-red-700 italic font-bold max-w-[150px] bg-red-50 px-1.5 py-0.5 rounded border border-red-100 mt-1">
+                              <AlertCircle className="h-2.5 w-2.5" /> {item.suspensionInfo.reason}
+                            </div>
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <TableCell className="text-right pr-6">
+                        <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-all duration-300 transform translate-x-2 group-hover:translate-x-0">
                           {isAdmin && (
                             <>
                               {item.status !== 'completed' && (
                                 <Button 
                                   variant="ghost" 
                                   size="icon" 
-                                  className="h-8 w-8 text-green-600 hover:bg-green-50"
+                                  className="h-8 w-8 text-green-600 hover:bg-green-50 rounded-lg"
                                   title="Segna come Completato"
                                   onClick={() => handleToggleComplete(item.jobId, item.itemIndex)}
                                 >
-                                  <CheckCircle2 className="h-4 w-4" />
+                                  <CheckCircle2 className="h-4.5 w-4.5" />
                                 </Button>
                               )}
                               <Button 
                                 variant="ghost" 
                                 size="icon" 
-                                className="h-8 w-8 text-destructive hover:bg-red-50"
+                                className="h-8 w-8 text-destructive hover:bg-red-50 rounded-lg"
                                 title="Elimina Scadenza"
                                 onClick={() => handleDeleteDeadline(item.jobId)}
                               >
-                                <Trash2 className="h-4 w-4" />
+                                <Trash2 className="h-4.5 w-4.5" />
                               </Button>
                             </>
                           )}
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-primary hover:bg-primary/5 rounded-lg" onClick={() => setViewingContractId(item.jobId)}>
+                            <ChevronRight className="h-5 w-5" />
+                          </Button>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -648,12 +660,14 @@ export default function ScadenzarioPage() {
                 })}
                 {filteredItems.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={7} className="h-48 text-center">
-                      <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground italic">
-                        <Clock className="h-10 w-10 opacity-10 mb-2" />
-                        <p>Nessuna scadenza trovata per i criteri selezionati.</p>
-                        <Button variant="link" size="sm" onClick={resetFilters} className="text-primary font-bold">
-                          Azzera i filtri di ricerca
+                    <TableCell colSpan={7} className="h-64 text-center">
+                      <div className="flex flex-col items-center justify-center gap-3 text-muted-foreground italic">
+                        <div className="bg-slate-50 p-6 rounded-full mb-2">
+                          <Clock className="h-12 w-12 opacity-10" />
+                        </div>
+                        <p className="text-sm font-bold text-slate-400">Nessuna scadenza trovata per i criteri selezionati.</p>
+                        <Button variant="outline" size="sm" onClick={resetFilters} className="text-primary font-bold rounded-xl border-primary/20">
+                          <X className="h-3 w-3 mr-2" /> Azzera i filtri di ricerca
                         </Button>
                       </div>
                     </TableCell>
@@ -1009,7 +1023,100 @@ export default function ScadenzarioPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        {/* Modal Dettaglio Contratto (per vedere info complete dall'elenco) */}
+        <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
+          <DialogContent className="sm:max-w-[1000px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-2xl shadow-2xl">
+            <DialogHeader className="p-6 border-b bg-slate-50/50">
+              <div className="flex items-center justify-between">
+                <div>
+                  <DialogTitle className="text-2xl font-black tracking-tight flex items-center gap-3">
+                    <Briefcase className="h-6 w-6 text-primary" />
+                    Dettaglio Contratto {allJobs.find(j => j.id === viewingContractId)?.id}
+                  </DialogTitle>
+                  <DialogDescription className="font-bold text-[10px] uppercase text-primary mt-1">
+                    Gestione delle attività e dei pagamenti
+                  </DialogDescription>
+                </div>
+                <Button variant="outline" size="sm" className="gap-2 font-bold rounded-xl" onClick={() => setViewingContractId(null)}>
+                  Chiudi
+                </Button>
+              </div>
+            </DialogHeader>
+            <div className="flex-1 overflow-y-auto p-8">
+              <Alert className="bg-blue-50 border-blue-200 mb-6">
+                <Info className="h-4 w-4 text-blue-600" />
+                <AlertDescription className="text-xs text-blue-800 font-medium">
+                  Stai visualizzando il dettaglio completo del protocollo associato a questa scadenza.
+                </AlertDescription>
+              </Alert>
+              <div className="space-y-8">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                  <div className="space-y-4">
+                    <h3 className="text-sm font-black uppercase text-primary tracking-widest border-b pb-2">Dati Cliente</h3>
+                    {(() => {
+                      const contract = allJobs.find(j => j.id === viewingContractId);
+                      const client = clients.find(c => c.id === contract?.clientId);
+                      return (
+                        <div className="space-y-1">
+                          <p className="font-black text-lg text-slate-800">{client?.name || "N/D"}</p>
+                          <p className="text-sm text-slate-600">{client?.address}, {client?.city} ({client?.province})</p>
+                          <p className="text-xs font-mono text-muted-foreground uppercase mt-2">P.IVA: {client?.vatNumber}</p>
+                        </div>
+                      );
+                    })()}
+                  </div>
+                  <div className="space-y-4">
+                    <h3 className="text-sm font-black uppercase text-primary tracking-widest border-b pb-2 text-right">Riferimenti</h3>
+                    <div className="text-right space-y-1">
+                      <p className="text-sm font-bold text-slate-700">Responsabile: <span className="text-primary">{users.find(u => u.id === allJobs.find(j => j.id === viewingContractId)?.createdBy)?.name}</span></p>
+                      <p className="text-xs text-muted-foreground">Creato il: {allJobs.find(j => j.id === viewingContractId)?.startDate}</p>
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="space-y-4">
+                  <h3 className="text-sm font-black uppercase text-primary tracking-widest border-b pb-2">Servizi Inclusi</h3>
+                  <div className="border rounded-2xl overflow-hidden bg-slate-50/30">
+                    <Table>
+                      <TableHeader className="bg-slate-100/50">
+                        <TableRow>
+                          <TableHead className="text-[10px] font-black uppercase">Servizio</TableHead>
+                          <TableHead className="text-[10px] font-black uppercase text-center">Stato</TableHead>
+                          <TableHead className="text-[10px] font-black uppercase text-right">Importo</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {allJobs.find(j => j.id === viewingContractId)?.items?.map((item, idx) => (
+                          <TableRow key={idx}>
+                            <TableCell className="font-bold text-sm text-slate-700">{item.name}</TableCell>
+                            <TableCell className="text-center">
+                              <Badge variant="outline" className="text-[9px] uppercase font-black">{item.status || 'pending'}</Badge>
+                            </TableCell>
+                            <TableCell className="text-right font-black text-primary">€{(item.price * item.qty).toLocaleString('it-IT')}</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <DialogFooter className="p-6 border-t bg-slate-50/50">
+              <Button onClick={() => setViewingContractId(null)} className="font-black px-10 rounded-xl shadow-lg shadow-primary/20">Torna allo Scadenzario</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Viewing Contract State Holder (Needed for Detail Modal logic) */}
+        <div className="hidden">
+          {viewingContractId && (
+            <div id="viewing-contract-id-ref">{viewingContractId}</div>
+          )}
+        </div>
       </div>
     </DashboardLayout>
   );
 }
+
+const [viewingContractId, setViewingContractId] = useState<string | null>(null);
