@@ -71,7 +71,7 @@ export default function ScadenzarioPage() {
   const [deadlineSubjectName, setDeadlineSubjectName] = useState("");
   const [deadlineType, setDeadlineType] = useState<"servizio" | "campionamento">("servizio");
   const [deadlineDate, setDeadlineDate] = useState(format(new Date(), 'yyyy-MM-dd'));
-  const [repetitions, setRepetitions] = useState(2); // Valore di default ora impostato a 2
+  const [repetitions, setRepetitions] = useState(2); 
   const [repeatInterval, setRepeatInterval] = useState(12);
   const [clientSearch, setClientSearch] = useState("");
   const [selectedWorkId, setSelectedWorkId] = useState<string>("");
@@ -252,7 +252,7 @@ export default function ScadenzarioPage() {
     setDeadlineSubjectName("");
     setDeadlineType("servizio");
     setDeadlineDate(format(new Date(), 'yyyy-MM-dd'));
-    setRepetitions(2); // Reset a 2 come richiesto
+    setRepetitions(2); 
     setRepeatInterval(12);
     setClientSearch("");
     setSelectedWorkId("");
@@ -263,6 +263,7 @@ export default function ScadenzarioPage() {
     if (deadlineType === 'servizio') {
       return catalogServices.map(s => ({ id: s.id, name: s.name }));
     } else {
+      // Importa le analisi predefinite configurate in Settings
       const allAnalyses = [
         ...inspectionSettings.tamponi.map(a => ({ id: a.id, name: `Tampone: ${a.name}` })),
         ...inspectionSettings.acqua.map(a => ({ id: a.id, name: `Acqua: ${a.name}` })),
@@ -532,7 +533,7 @@ export default function ScadenzarioPage() {
                 <CalendarDays className="h-6 w-6 text-primary" />
                 Nuova Scadenza Programmata
               </DialogTitle>
-              <DialogDescription>Pianifica attività ricorrenti o manuali per il cliente, basate sulle durate del catalogo.</DialogDescription>
+              <DialogDescription>Pianifica attività ricorrenti o manuali per il cliente, basate sulle durate del catalogo o della configurazione ispezioni.</DialogDescription>
             </DialogHeader>
 
             <Tabs value={deadlineTab} onValueChange={(v: any) => setDeadlineTab(v)} className="space-y-0">
@@ -544,7 +545,6 @@ export default function ScadenzarioPage() {
               </div>
 
               <div className="px-6 pt-6 space-y-6">
-                {/* Selezione Cliente Comune a entrambi */}
                 <div className="space-y-3">
                   <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">1. Azienda Committente</Label>
                   <div className="relative">
@@ -603,7 +603,7 @@ export default function ScadenzarioPage() {
                         setDeadlineSubjectName(opt?.name || "");
                       }}>
                         <SelectTrigger className="h-11 rounded-xl">
-                          <SelectValue placeholder={`Seleziona ${deadlineType}...`} />
+                          <SelectValue placeholder={`Seleziona ${deadlineType === 'servizio' ? 'servizio' : 'campionamento'}...`} />
                         </SelectTrigger>
                         <SelectContent>
                           {availableSubjectOptions.map(opt => (
@@ -656,7 +656,6 @@ export default function ScadenzarioPage() {
                   </div>
                 </TabsContent>
 
-                {/* Common Planning Area */}
                 <div className="space-y-6 pt-6 border-t animate-in fade-in slide-in-from-bottom-2">
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                     <div className="space-y-2">
@@ -716,7 +715,7 @@ export default function ScadenzarioPage() {
                       </p>
                       {isIntervalSynced && (
                         <p className="text-[10px] text-muted-foreground font-bold italic">
-                          La durata del servizio è stata sincronizzata automaticamente con il catalogo ufficiale Chemichal.
+                          La durata del servizio è stata sincronizzata automaticamente con gli standard aziendali Chemichal.
                         </p>
                       )}
                     </div>
