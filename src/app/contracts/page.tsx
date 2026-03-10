@@ -48,6 +48,7 @@ interface SuggestedService {
   serviceId: string;
   lastEndDate: string;
   isOverdue: boolean;
+  trainees: TraineeInfo[];
 }
 
 export default function ContrattiPage() {
@@ -156,28 +157,32 @@ export default function ContrattiPage() {
     setIsMounted(true);
   }, []);
 
-  // Effect to find suggestions for renewal with dates
+  // Effect to find suggestions for renewal with dates and trainees
   useEffect(() => {
     if (selectedClientId && selectedJobTypes.includes('rinnovo')) {
       const clientJobs = allJobs.filter(j => j.clientId === selectedClientId);
-      const suggestionsMap: Record<string, string> = {};
+      const suggestionsMap: Record<string, { date: string, trainees: TraineeInfo[] }> = {};
       
       clientJobs.forEach(j => {
         j.items?.forEach(item => {
           if (item.serviceId) {
-            const currentMaxDate = suggestionsMap[item.serviceId];
-            if (!currentMaxDate || isBefore(parseISO(currentMaxDate), parseISO(j.endDate))) {
-              suggestionsMap[item.serviceId] = j.endDate;
+            const currentMax = suggestionsMap[item.serviceId];
+            if (!currentMax || isBefore(parseISO(currentMax.date), parseISO(j.endDate))) {
+              suggestionsMap[item.serviceId] = { 
+                date: j.endDate, 
+                trainees: item.trainees || [] 
+              };
             }
           }
         });
       });
 
       const today = startOfDay(new Date());
-      const srvs: SuggestedService[] = Object.entries(suggestionsMap).map(([id, date]) => ({
+      const srvs: SuggestedService[] = Object.entries(suggestionsMap).map(([id, info]) => ({
         serviceId: id,
-        lastEndDate: date,
-        isOverdue: isBefore(parseISO(date), today)
+        lastEndDate: info.date,
+        isOverdue: isBefore(parseISO(info.date), today),
+        trainees: info.trainees
       }));
 
       setSuggestedServices(srvs);
@@ -372,7 +377,7 @@ export default function ContrattiPage() {
     setSuggestedServices([]);
   };
 
-  const toggleService = (id: string) => {
+  const toggleService = (id: string, initialTrainees: TraineeInfo[] = []) => {
     if (selectedServiceIds.includes(id)) {
       setSelectedServiceIds(prev => prev.filter(sId => sId !== id));
       const newConfigs = { ...serviceConfigs };
@@ -381,7 +386,15 @@ export default function ContrattiPage() {
     } else {
       const s = catalogServices.find(x => x.id === id);
       setSelectedServiceIds(prev => [...prev, id]);
-      setServiceConfigs(prev => ({ ...prev, [id]: { qty: 1, price: s?.price || 0, taxRate: s?.taxRate || 22, trainees: [] } }));
+      setServiceConfigs(prev => ({ 
+        ...prev, 
+        [id]: { 
+          qty: initialTrainees.length > 0 ? initialTrainees.length : 1, 
+          price: s?.price || 0, 
+          taxRate: s?.taxRate || 22, 
+          trainees: initialTrainees 
+        } 
+      }));
     }
   };
 
@@ -951,16 +964,17 @@ export default function ContrattiPage() {
                           {suggestedServices.map(sugg => {
                             const service = catalogServices.find(s => s.id === sugg.serviceId);
                             if (!service) return null;
+                            const isTraining = service.type === 'formazione';
                             return (
                               <div 
                                 key={`suggested-${sugg.serviceId}`} 
                                 className={cn("p-4 border-2 rounded-xl cursor-pointer transition-all flex flex-col justify-between group h-full", selectedServiceIds.includes(sugg.serviceId) ? "border-primary bg-primary/5" : "bg-white border-primary/20 hover:border-primary shadow-sm")} 
-                                onClick={() => toggleService(sugg.serviceId)}
+                                onClick={() => toggleService(sugg.serviceId, sugg.trainees)}
                               >
                                 <div className="flex items-start justify-between mb-2">
                                   <div className="flex items-center gap-3">
                                     <div className={cn("p-2 rounded-lg", selectedServiceIds.includes(sugg.serviceId) ? "bg-primary text-white" : "bg-primary/10 text-primary")}>
-                                      <ShieldCheck className="h-4 w-4" />
+                                      {isTraining ? <GraduateIcon className="h-4 w-4" /> : <ShieldCheck className="h-4 w-4" />}
                                     </div>
                                     <div>
                                       <p className="text-sm font-bold text-slate-700 leading-tight">{service.name}</p>
@@ -970,6 +984,21 @@ export default function ContrattiPage() {
                                   <Checkbox checked={selectedServiceIds.includes(sugg.serviceId)} className="rounded-full h-5 w-5" />
                                 </div>
                                 
+                                {isTraining && sugg.trainees && sugg.trainees.length > 0 && (
+                                  <div className="mt-2 mb-3 space-y-1">
+                                    <p className="text-[8px] font-black uppercase text-muted-foreground flex items-center gap-1">
+                                      <Users className="h-2 w-2" /> Corsisti rilevati:
+                                    </p>
+                                    <div className="flex flex-wrap gap-1">
+                                      {sugg.trainees.map((t, tIdx) => (
+                                        <Badge key={tIdx} variant="secondary" className="text-[8px] h-3.5 px-1 bg-blue-50 text-blue-700 border-none font-bold">
+                                          {t.name}
+                                        </Badge>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
+
                                 <div className="mt-2 pt-2 border-t flex items-center justify-between">
                                   <div className="flex flex-col">
                                     <span className="text-[9px] font-black uppercase text-muted-foreground">Scadenza Precedente</span>
