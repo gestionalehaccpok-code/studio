@@ -118,7 +118,8 @@ export default function OfficeTasksPage() {
     const profileId = currentUserProfile.id;
     const tasks: any[] = [];
     
-    jobs.forEach(job => {
+    // Only process tasks from ACTIVE contracts (not scheduled ones)
+    jobs.filter(j => j.status === 'active').forEach(job => {
       if (job.items) {
         job.items.forEach((item, index) => {
           if (item.assignedToIds?.includes(profileId)) {

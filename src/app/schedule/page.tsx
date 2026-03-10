@@ -158,7 +158,7 @@ export default function ScadenzarioPage() {
   const allPendingItems = useMemo(() => {
     const items: any[] = [];
     const accessibleJobs = jobs.filter(job => 
-      job.status === 'active' && 
+      (job.status === 'active' || job.status === 'scheduled') && 
       accessibleClients.some(c => c.id === job.clientId)
     );
 
@@ -248,7 +248,7 @@ export default function ScadenzarioPage() {
         clientId: selectedClientId,
         groupId: groupId,
         title: `${repetitions > 1 ? `[${i+1}/${repetitions}] ` : ''}Scadenza: ${deadlineSubjectName}`,
-        status: 'active',
+        status: 'scheduled',
         type: deadlineType === 'servizio' ? 'Servizio Programmato' : 'Campionamento Tecnico',
         startDate: format(new Date(), 'yyyy-MM-dd'),
         endDate: currentDeadlineDate,

@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -71,25 +70,27 @@ export default function DashboardPage() {
     const myId = currentUserProfile.id;
     const managedIds = currentUserProfile.managedConsultantIds || [];
 
-    if (role === 'superadmin' || role === 'ufficio') {
-      return { jobs, clients };
-    }
+    let filteredJobs = jobs;
+    let filteredClients = clients;
 
-    if (role === 'capo area') {
+    if (role === 'superadmin' || role === 'ufficio') {
+      // Admin sees everything
+    } else if (role === 'capo area') {
       const myTeamIds = [myId, ...managedIds];
-      const filteredClients = clients.filter(c => 
+      filteredClients = clients.filter(c => 
         (c.assignedUserIds || []).some(id => myTeamIds.includes(id))
       );
-      const filteredJobs = jobs.filter(j => 
+      filteredJobs = jobs.filter(j => 
         myTeamIds.includes(j.createdBy || "") || 
         filteredClients.some(c => c.id === j.clientId)
       );
-      return { jobs: filteredJobs, clients: filteredClients };
+    } else {
+      // Consulente
+      filteredClients = clients.filter(c => (c.assignedUserIds || []).includes(myId));
+      filteredJobs = jobs.filter(j => j.createdBy === myId || filteredClients.some(c => c.id === j.clientId));
     }
 
-    // Consulente
-    const filteredClients = clients.filter(c => (c.assignedUserIds || []).includes(myId));
-    const filteredJobs = jobs.filter(j => j.createdBy === myId || filteredClients.some(c => c.id === j.clientId));
+    // IMPORTANT: Only count ACTUAL contracts (status: active) for financial metrics, not future scheduled ones
     return { jobs: filteredJobs, clients: filteredClients };
   }, [currentUserProfile, jobs, clients]);
 
@@ -97,9 +98,10 @@ export default function DashboardPage() {
     const start = parseISO(startDate);
     const end = parseISO(endDate);
 
+    // Filter by date interval AND only ACTIVE contracts for performance stats
     const filteredJobs = accessibleData.jobs.filter(job => {
       const jobDate = parseISO(job.startDate);
-      return isWithinInterval(jobDate, { start, end });
+      return job.status === 'active' && isWithinInterval(jobDate, { start, end });
     });
 
     const totalRevenue = filteredJobs.reduce((acc, job) => acc + (job.value || 0), 0);
@@ -168,7 +170,9 @@ export default function DashboardPage() {
 
     if (currentUserProfile && (currentUserProfile.role === 'ufficio' || currentUserProfile.role === 'superadmin')) {
       const myId = currentUserProfile.id;
-      const myAssignedItems = jobs.flatMap(j => (j.items || []))
+      // Only process operational items from ACTIVE contracts
+      const myAssignedItems = jobs.filter(j => j.status === 'active')
+        .flatMap(j => (j.items || []))
         .filter(item => item.assignedToIds?.includes(myId));
 
       const totalAssigned = myAssignedItems.length;
@@ -221,7 +225,8 @@ export default function DashboardPage() {
     const serviceCounts: Record<string, number> = {};
     let totalServiceCount = 0;
 
-    accessibleData.jobs.forEach(job => {
+    // Only analytical data for ACTIVE contracts
+    accessibleData.jobs.filter(j => j.status === 'active').forEach(job => {
       // Client Revenue
       if (job.clientId) {
         clientRevenue[job.clientId] = (clientRevenue[job.clientId] || 0) + (job.value || 0);
@@ -260,6 +265,7 @@ export default function DashboardPage() {
 
   const recentAcquisitions = useMemo(() => {
     return [...accessibleData.jobs]
+      .filter(j => j.status === 'active')
       .sort((a, b) => b.startDate.localeCompare(a.startDate))
       .slice(0, 5);
   }, [accessibleData.jobs]);

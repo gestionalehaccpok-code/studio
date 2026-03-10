@@ -142,7 +142,7 @@ export interface Contract {
   clientId: string;
   groupId?: string; // ID per raggruppare scadenze generate in serie
   title: string;
-  status: 'draft' | 'active' | 'expired' | 'terminated';
+  status: 'draft' | 'active' | 'expired' | 'terminated' | 'scheduled';
   type: string;
   startDate: string;
   endDate: string;
