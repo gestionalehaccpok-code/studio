@@ -225,6 +225,7 @@ export interface LabSample {
   analysis: string;
   point: string;
   temp?: string;
+  inspectorId: string;
 }
 
 export interface ShipmentList {

@@ -3,7 +3,7 @@
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Beaker, FlaskConical, Droplets, Pizza, Search, Plus, ListChecks, Save, Trash2, Eye, Calendar, MapPin, Clock, Thermometer, AlertCircle, FileText, Loader2, Share2, Archive, History, Filter, X, CheckCircle2, Send, FileDown, MessageSquare, ChevronRight, LayoutGrid, PackagePlus } from "lucide-react";
+import { Beaker, FlaskConical, Droplets, Pizza, Search, Plus, ListChecks, Save, Trash2, Eye, Calendar, MapPin, Clock, Thermometer, AlertCircle, FileText, Loader2, Share2, Archive, History, Filter, X, CheckCircle2, Send, FileDown, MessageSquare, ChevronRight, LayoutGrid, PackagePlus, User } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
@@ -46,9 +46,13 @@ export default function LaboratoryPage() {
   const [isListModalOpen, setIsListModalOpen] = useState(false);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const [selectedList, setSelectedList] = useState<ShipmentList | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [activeAnalysisTab, setActiveAnalysisTab] = useState<AnalysisType>('tampone');
   const [isExporting, setIsExporting] = useState(false);
+
+  // Filters State
+  const [searchClient, setSearchClient] = useState("");
+  const [searchAnalysis, setSearchAnalysis] = useState("");
+  const [inspectorFilter, setInspectorFilter] = useState("all");
+  const [activeAnalysisTab, setActiveAnalysisTab] = useState<AnalysisType>('tampone');
 
   // New List Form / Append logic
   const [listCreationMode, setListCreationMode] = useState<"new" | "append">("new");
@@ -96,7 +100,8 @@ export default function LaboratoryPage() {
             time: t.time,
             type: 'tampone',
             analysis: t.analysisName || "Tampone Superficiale",
-            point: t.pointDescription
+            point: t.pointDescription,
+            inspectorId: report.inspectorId
           });
         });
         // Acqua
@@ -111,7 +116,8 @@ export default function LaboratoryPage() {
             type: 'acqua',
             analysis: w.analysisName || "Analisi Acqua",
             point: w.pointDescription,
-            temp: w.temperature
+            temp: w.temperature,
+            inspectorId: report.inspectorId
           });
         });
         // Alimenti
@@ -125,7 +131,8 @@ export default function LaboratoryPage() {
             time: a.time,
             type: 'alimento',
             analysis: a.analysisName || "Analisi Alimento",
-            point: a.pointDescription
+            point: a.pointDescription,
+            inspectorId: report.inspectorId
           });
         });
       }
@@ -141,11 +148,12 @@ export default function LaboratoryPage() {
   const filteredPendingSamples = useMemo(() => {
     return pendingSamples.filter(s => {
       const matchesType = s.type === activeAnalysisTab;
-      const matchesSearch = s.clientName.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                           s.id.toLowerCase().includes(searchQuery.toLowerCase());
-      return matchesType && matchesSearch;
+      const matchesClient = s.clientName.toLowerCase().includes(searchClient.toLowerCase());
+      const matchesAnalysis = s.analysis.toLowerCase().includes(searchAnalysis.toLowerCase());
+      const matchesInspector = inspectorFilter === "all" || s.inspectorId === inspectorFilter;
+      return matchesType && matchesClient && matchesAnalysis && matchesInspector;
     });
-  }, [pendingSamples, activeAnalysisTab, searchQuery]);
+  }, [pendingSamples, activeAnalysisTab, searchClient, searchAnalysis, inspectorFilter]);
 
   const openListsOfCurrentType = useMemo(() => {
     return shipmentLists.filter(l => l.status === 'aperta' && l.type === activeAnalysisTab);
@@ -207,6 +215,12 @@ export default function LaboratoryPage() {
     }
   };
 
+  const resetFilters = () => {
+    setSearchClient("");
+    setSearchAnalysis("");
+    setInspectorFilter("all");
+  };
+
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
 
   if (!isMounted || (currentUserProfile && !['superadmin', 'ufficio'].includes(currentUserProfile.role))) return null;
@@ -237,118 +251,153 @@ export default function LaboratoryPage() {
           </TabsList>
 
           <TabsContent value="pending" className="space-y-6 animate-in fade-in duration-500">
-            <div className="flex flex-col md:flex-row gap-4 items-end justify-between bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
-              <div className="flex-1 space-y-4">
-                <div className="flex items-center gap-4">
-                  <div className={cn("p-2 rounded-xl transition-colors", activeAnalysisTab === 'tampone' ? "bg-primary text-white" : "bg-slate-100 text-slate-400 cursor-pointer hover:bg-slate-200")} onClick={() => {setActiveAnalysisTab('tampone'); setSelectedSamples([]);}}>
-                    <FlaskConical className="h-5 w-5" />
+            <Card className="shadow-sm border-none bg-white">
+              <CardHeader className="pb-4 border-b">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+                  <div className="flex items-center gap-4">
+                    <div className={cn("p-2.5 rounded-xl transition-all shadow-sm", activeAnalysisTab === 'tampone' ? "bg-primary text-white scale-110" : "bg-slate-100 text-slate-400 cursor-pointer hover:bg-slate-200")} onClick={() => {setActiveAnalysisTab('tampone'); setSelectedSamples([]);}}>
+                      <FlaskConical className="h-5 w-5" />
+                    </div>
+                    <div className={cn("p-2.5 rounded-xl transition-all shadow-sm", activeAnalysisTab === 'acqua' ? "bg-blue-500 text-white scale-110" : "bg-slate-100 text-slate-400 cursor-pointer hover:bg-slate-200")} onClick={() => {setActiveAnalysisTab('acqua'); setSelectedSamples([]);}}>
+                      <Droplets className="h-5 w-5" />
+                    </div>
+                    <div className={cn("p-2.5 rounded-xl transition-all shadow-sm", activeAnalysisTab === 'alimento' ? "bg-orange-500 text-white scale-110" : "bg-slate-100 text-slate-400 cursor-pointer hover:bg-slate-200")} onClick={() => {setActiveAnalysisTab('alimento'); setSelectedSamples([]);}}>
+                      <Pizza className="h-5 w-5" />
+                    </div>
                   </div>
-                  <div className={cn("p-2 rounded-xl transition-colors", activeAnalysisTab === 'acqua' ? "bg-blue-500 text-white" : "bg-slate-100 text-slate-400 cursor-pointer hover:bg-slate-200")} onClick={() => {setActiveAnalysisTab('acqua'); setSelectedSamples([]);}}>
-                    <Droplets className="h-5 w-5" />
-                  </div>
-                  <div className={cn("p-2 rounded-xl transition-colors", activeAnalysisTab === 'alimento' ? "bg-orange-500 text-white" : "bg-slate-100 text-slate-400 cursor-pointer hover:bg-slate-200")} onClick={() => {setActiveAnalysisTab('alimento'); setSelectedSamples([]);}}>
-                    <Pizza className="h-5 w-5" />
-                  </div>
-                  <Separator orientation="vertical" className="h-8" />
-                  <div className="relative flex-1 max-w-sm">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Button 
+                    disabled={selectedSamples.length === 0} 
+                    className="gap-2 rounded-xl h-11 px-8 font-black shadow-lg shadow-primary/20"
+                    onClick={() => setIsListModalOpen(true)}
+                  >
+                    <PackagePlus className="h-4 w-4" /> Crea Spedizione ({selectedSamples.length})
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent className="p-6">
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end mb-6">
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5">
+                      <Building2 className="h-3 w-3" /> Cliente
+                    </Label>
                     <Input 
-                      placeholder="Cerca per cliente o ID..." 
-                      className="pl-9 h-10 border-none bg-slate-50 rounded-xl"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Filtra azienda..." 
+                      className="h-9 text-xs bg-slate-50 border-none"
+                      value={searchClient}
+                      onChange={(e) => setSearchClient(e.target.value)}
                     />
                   </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5">
+                      <Beaker className="h-3 w-3" /> Analisi Richiesta
+                    </Label>
+                    <Input 
+                      placeholder="es. Legionella..." 
+                      className="h-9 text-xs bg-slate-50 border-none"
+                      value={searchAnalysis}
+                      onChange={(e) => setSearchAnalysis(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5">
+                      <User className="h-3 w-3" /> Ispettore
+                    </Label>
+                    <Select value={inspectorFilter} onValueChange={setInspectorFilter}>
+                      <SelectTrigger className="h-9 text-xs bg-slate-50 border-none">
+                        <SelectValue placeholder="Tutti" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">Tutti gli ispettori</SelectItem>
+                        {users.map(u => (
+                          <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Button variant="ghost" size="sm" onClick={resetFilters} className="text-[10px] font-black uppercase gap-2 h-9">
+                    <X className="h-3 w-3" /> Resetta Filtri
+                  </Button>
                 </div>
-              </div>
-              <Button 
-                disabled={selectedSamples.length === 0} 
-                className="gap-2 rounded-xl h-11 px-8 font-bold shadow-lg shadow-primary/20"
-                onClick={() => setIsListModalOpen(true)}
-              >
-                <PackagePlus className="h-4 w-4" /> Gestisci Spedizione ({selectedSamples.length})
-              </Button>
-            </div>
 
-            <Card className="border-none shadow-sm overflow-hidden">
-              <CardContent className="p-0">
-                <Table>
-                  <TableHeader className="bg-slate-50/50">
-                    <TableRow>
-                      <TableHead className="w-12 text-center">
-                        <Checkbox 
-                          checked={selectedSamples.length === filteredPendingSamples.length && filteredPendingSamples.length > 0}
-                          onCheckedChange={(checked) => {
-                            if (checked) setSelectedSamples(filteredPendingSamples.map(s => s.id));
-                            else setSelectedSamples([]);
-                          }}
-                        />
-                      </TableHead>
-                      <TableHead className="font-bold uppercase text-[10px]">Data Ispezione</TableHead>
-                      <TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead>
-                      <TableHead className="font-bold uppercase text-[10px]">Analisi Richiesta</TableHead>
-                      <TableHead className="font-bold uppercase text-[10px]">Punto di Prelievo</TableHead>
-                      <TableHead className="font-bold uppercase text-[10px]">Dettagli Tecnici</TableHead>
-                      <TableHead className="text-right font-bold uppercase text-[10px]">Verbale Rif.</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredPendingSamples.map((s) => (
-                      <TableRow key={s.id} className="hover:bg-slate-50/50 transition-colors">
-                        <TableCell className="text-center">
+                <div className="border rounded-xl overflow-hidden">
+                  <Table>
+                    <TableHeader className="bg-slate-50/50">
+                      <TableRow>
+                        <TableHead className="w-12 text-center">
                           <Checkbox 
-                            checked={selectedSamples.includes(s.id)}
+                            checked={selectedSamples.length === filteredPendingSamples.length && filteredPendingSamples.length > 0}
                             onCheckedChange={(checked) => {
-                              if (checked) setSelectedSamples([...selectedSamples, s.id]);
-                              else setSelectedSamples(selectedSamples.filter(id => id !== s.id));
+                              if (checked) setSelectedSamples(filteredPendingSamples.map(s => s.id));
+                              else setSelectedSamples([]);
                             }}
                           />
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex flex-col">
-                            <span className="font-bold text-sm">{s.date}</span>
-                            <span className="text-[10px] text-muted-foreground font-medium flex items-center gap-1"><Clock className="h-2.5 w-2.5" /> {s.time}</span>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex flex-col">
-                            <span className="font-bold text-sm text-slate-700">{s.clientName}</span>
-                            <span className="text-[10px] text-muted-foreground truncate max-w-[200px]">{s.clientAddress}</span>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="outline" className="bg-white font-black text-primary border-primary/20 text-[10px] uppercase">
-                            {s.analysis}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-xs font-medium text-slate-600">{s.point}</TableCell>
-                        <TableCell>
-                          {s.type === 'acqua' && (
-                            <div className="flex items-center gap-1.5 text-blue-600">
-                              <Thermometer className="h-3.5 w-3.5" />
-                              <span className="text-xs font-black">{s.temp}°C</span>
+                        </TableHead>
+                        <TableHead className="font-bold uppercase text-[10px]">Data / Ora</TableHead>
+                        <TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead>
+                        <TableHead className="font-bold uppercase text-[10px]">Analisi / Punto</TableHead>
+                        <TableHead className="font-bold uppercase text-[10px]">Ispettore</TableHead>
+                        <TableHead className="text-right font-bold uppercase text-[10px]">Verbale Rif.</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredPendingSamples.map((s) => {
+                        const inspector = users.find(u => u.id === s.inspectorId);
+                        return (
+                          <TableRow key={s.id} className="hover:bg-slate-50/50 transition-colors">
+                            <TableCell className="text-center">
+                              <Checkbox 
+                                checked={selectedSamples.includes(s.id)}
+                                onCheckedChange={(checked) => {
+                                  if (checked) setSelectedSamples([...selectedSamples, s.id]);
+                                  else setSelectedSamples(selectedSamples.filter(id => id !== s.id));
+                                }}
+                              />
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex flex-col">
+                                <span className="font-bold text-xs">{s.date}</span>
+                                <span className="text-[10px] text-muted-foreground flex items-center gap-1 font-medium"><Clock className="h-2.5 w-2.5" /> {s.time}</span>
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex flex-col">
+                                <span className="font-bold text-sm text-slate-700">{s.clientName}</span>
+                                <span className="text-[9px] text-muted-foreground italic truncate max-w-[180px]">{s.clientAddress}</span>
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex flex-col gap-1">
+                                <Badge variant="outline" className="w-fit bg-white font-black text-primary border-primary/20 text-[9px] uppercase px-1.5 h-4">
+                                  {s.analysis}
+                                </Badge>
+                                <span className="text-[10px] font-medium text-slate-500 flex items-center gap-1">
+                                  <MapPin className="h-2.5 w-2.5" /> {s.point}
+                                  {s.type === 'acqua' && s.temp && <span className="text-blue-600 font-black ml-1">• {s.temp}°C</span>}
+                                </span>
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <span className="text-xs font-bold text-slate-600">{inspector?.name || "N/D"}</span>
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <span className="font-mono text-[10px] font-black text-muted-foreground uppercase">{s.contractId}</span>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                      {filteredPendingSamples.length === 0 && (
+                        <TableRow>
+                          <TableCell colSpan={6} className="h-48 text-center">
+                            <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground italic">
+                              <CheckCircle2 className="h-10 w-10 opacity-10 mb-2" />
+                              <p>Nessun campione pendente per i criteri selezionati.</p>
                             </div>
-                          )}
-                          {s.type === 'tampone' && <span className="text-[10px] text-muted-foreground uppercase font-bold">Standard</span>}
-                          {s.type === 'alimento' && <span className="text-[10px] text-orange-600 uppercase font-bold">Matrice Alim.</span>}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <span className="font-mono text-[10px] font-bold text-muted-foreground uppercase">{s.contractId}</span>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                    {filteredPendingSamples.length === 0 && (
-                      <TableRow>
-                        <TableCell colSpan={7} className="h-48 text-center">
-                          <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground italic">
-                            <CheckCircle2 className="h-10 w-10 opacity-10 mb-2" />
-                            <p>Nessun campione pendente per questa categoria.</p>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
               </CardContent>
             </Card>
           </TabsContent>
