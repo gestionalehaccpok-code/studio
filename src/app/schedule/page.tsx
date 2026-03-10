@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -27,7 +28,6 @@ import {
   Briefcase,
   FlaskConical,
   Layers,
-  Repeat,
   Trash2,
   CheckCircle2,
   ChevronRight,
@@ -40,7 +40,9 @@ import {
   Scan,
   Loader2,
   GraduationCap,
-  Edit2
+  Edit2,
+  UserCheck,
+  MessageSquare
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -166,29 +168,29 @@ export default function ScadenzarioPage() {
       if (job.items) {
         const client = accessibleClients.find(c => c.id === job.clientId);
         job.items.forEach((item, itemIndex) => {
+          const baseItem = {
+            jobId: job.id, 
+            itemIndex,
+            jobStatus: job.status,
+            clientId: job.clientId,
+            clientName: client?.name || "N/D",
+            serviceName: item.name, 
+            deadline: job.endDate, 
+            status: item.status || 'pending',
+            assignedToIds: item.assignedToIds || [],
+            suspensionInfo: item.suspensionInfo,
+            assignmentNotes: item.assignmentNotes
+          };
+
           if (item.trainees && item.trainees.length > 0) {
             item.trainees.forEach((trainee) => {
               items.push({ 
-                jobId: job.id, 
-                itemIndex,
-                clientId: job.clientId,
-                clientName: client?.name || "N/D",
-                serviceName: item.name, 
-                deadline: job.endDate, 
-                status: item.status || 'pending', 
+                ...baseItem,
                 traineeName: trainee.name 
               });
             });
           } else {
-            items.push({ 
-              jobId: job.id, 
-              itemIndex,
-              clientId: job.clientId,
-              clientName: client?.name || "N/D",
-              serviceName: item.name, 
-              deadline: job.endDate, 
-              status: item.status || 'pending'
-            });
+            items.push(baseItem);
           }
         });
       }
@@ -502,55 +504,89 @@ export default function ScadenzarioPage() {
                   <TableHead className="font-bold uppercase text-[10px]">Data Scadenza</TableHead>
                   <TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead>
                   <TableHead className="font-bold uppercase text-[10px]">Servizio / Oggetto</TableHead>
-                  <TableHead className="font-bold uppercase text-[10px]">Dettagli</TableHead>
-                  <TableHead className="font-bold uppercase text-[10px]">Stato</TableHead>
+                  <TableHead className="font-bold uppercase text-[10px]">Incaricati / Dettagli</TableHead>
+                  <TableHead className="font-bold uppercase text-[10px]">Stato Lavorazione</TableHead>
                   <TableHead className="text-right font-bold uppercase text-[10px]">Azioni</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filteredItems.map((item, idx) => {
                   const isOverdue = now && parseISO(item.deadline) < now && item.status !== 'completed';
+                  const assignedStaff = users.filter(u => item.assignedToIds.includes(u.id));
+                  
                   return (
                     <TableRow key={idx} className="hover:bg-slate-50/50 transition-colors group">
                       <TableCell>
-                        <div className="flex items-center gap-2">
-                          <CalendarDays className={cn("h-4 w-4", isOverdue ? "text-red-500" : "text-primary")} />
-                          <span className={cn("font-bold text-sm", isOverdue ? "text-red-600" : "text-slate-700")}>
-                            {formatDateSafe(item.deadline)}
+                        <div className="flex flex-col">
+                          <div className="flex items-center gap-2">
+                            <CalendarDays className={cn("h-4 w-4", isOverdue ? "text-red-500" : "text-primary")} />
+                            <span className={cn("font-bold text-sm", isOverdue ? "text-red-600" : "text-slate-700")}>
+                              {formatDateSafe(item.deadline)}
+                            </span>
+                            {isOverdue && <AlertTriangle className="h-3 w-3 text-red-500 animate-pulse" />}
+                          </div>
+                          <span className="text-[9px] font-black uppercase text-muted-foreground mt-1 tracking-tighter">
+                            {item.jobStatus === 'scheduled' ? 'Scadenza Manuale' : 'Contratto Attivo'}
                           </span>
-                          {isOverdue && <AlertTriangle className="h-3 w-3 text-red-500 animate-pulse" />}
                         </div>
                       </TableCell>
-                      <TableCell className="font-bold text-sm text-slate-700">{item.clientName}</TableCell>
-                      <TableCell className="font-medium text-sm">{item.serviceName}</TableCell>
                       <TableCell>
-                        {item.traineeName ? (
-                          <div className="flex items-center gap-1.5">
-                            <Badge variant="outline" className="text-[10px] font-medium bg-slate-50">
-                              Corsista: {item.traineeName}
-                            </Badge>
-                          </div>
-                        ) : (
-                          <span className="text-[10px] text-muted-foreground italic">Servizio Aziendale</span>
-                        )}
+                        <div className="flex flex-col">
+                          <span className="font-bold text-sm text-slate-700">{item.clientName}</span>
+                          <span className="text-[10px] font-mono text-muted-foreground uppercase">{item.jobId}</span>
+                        </div>
                       </TableCell>
                       <TableCell>
-                        <Badge 
-                          variant="outline" 
-                          className={cn(
-                            "uppercase text-[9px] font-black px-2",
-                            item.status === 'pending' ? "border-amber-200 text-orange-600 bg-orange-50" :
-                            item.status === 'in_progress' ? "border-blue-200 text-blue-600 bg-blue-50" :
-                            item.status === 'completed' ? "border-green-200 text-green-600 bg-green-50" :
-                            item.status === 'suspended' ? "border-red-200 text-red-600 bg-red-50" :
-                            "border-slate-200 text-slate-600"
+                        <div className="flex flex-col">
+                          <span className="font-medium text-sm">{item.serviceName}</span>
+                          {item.traineeName && (
+                            <Badge variant="outline" className="w-fit text-[10px] font-medium bg-blue-50 text-blue-700 border-blue-100 mt-1 h-4">
+                              Corsista: {item.traineeName}
+                            </Badge>
                           )}
-                        >
-                          {item.status === 'pending' ? 'In attesa' : 
-                           item.status === 'in_progress' ? 'In lavorazione' : 
-                           item.status === 'completed' ? 'Completata' :
-                           item.status === 'suspended' ? 'Sospeso' : item.status}
-                        </Badge>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-col gap-1.5">
+                          <div className="flex flex-wrap gap-1">
+                            {assignedStaff.map(u => (
+                              <Badge key={u.id} variant="secondary" className="text-[9px] h-4 bg-slate-100 text-slate-600 border-none font-bold uppercase">
+                                <UserCheck className="h-2 w-2 mr-1" /> {u.name}
+                              </Badge>
+                            ))}
+                            {assignedStaff.length === 0 && <span className="text-[10px] text-muted-foreground italic">Non assegnato</span>}
+                          </div>
+                          {item.assignmentNotes && (
+                            <div className="flex items-center gap-1 text-[9px] text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded w-fit italic">
+                              <MessageSquare className="h-2.5 w-2.5" /> Note operative presenti
+                            </div>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-col gap-1">
+                          <Badge 
+                            variant="outline" 
+                            className={cn(
+                              "uppercase text-[9px] font-black px-2 w-fit",
+                              item.status === 'pending' ? "border-amber-200 text-orange-600 bg-orange-50" :
+                              item.status === 'in_progress' ? "border-blue-200 text-blue-600 bg-blue-50" :
+                              item.status === 'completed' ? "border-green-200 text-green-600 bg-green-50" :
+                              item.status === 'suspended' ? "border-red-200 text-red-600 bg-red-50" :
+                              "border-slate-200 text-slate-600"
+                            )}
+                          >
+                            {item.status === 'pending' ? 'In attesa' : 
+                             item.status === 'in_progress' ? 'In lavorazione' : 
+                             item.status === 'completed' ? 'Completata' :
+                             item.status === 'suspended' ? 'Sospeso' : item.status}
+                          </Badge>
+                          {item.status === 'suspended' && item.suspensionInfo && (
+                            <span className="text-[9px] text-red-700 italic font-medium leading-tight max-w-[150px]">
+                              "{item.suspensionInfo.reason}"
+                            </span>
+                          )}
+                        </div>
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -578,9 +614,6 @@ export default function ScadenzarioPage() {
                               </Button>
                             </>
                           )}
-                          <Badge variant="outline" className="font-mono text-[9px] text-muted-foreground uppercase h-6">
-                            {item.jobId.split('-').pop()}
-                          </Badge>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -604,7 +637,7 @@ export default function ScadenzarioPage() {
           </CardContent>
         </Card>
 
-        {/* Modal Nuova Scadenza - Layout Ottimizzato */}
+        {/* Modal Nuova Scadenza */}
         <Dialog open={isNewDeadlineOpen} onOpenChange={setIsNewDeadlineOpen}>
           <DialogContent className="w-[95vw] sm:max-w-[800px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-2xl border-none shadow-2xl">
             <DialogHeader className="p-6 border-b bg-slate-50/50 shrink-0">
@@ -615,7 +648,6 @@ export default function ScadenzarioPage() {
               <DialogDescription className="font-medium">Configura e pianifica le attività operative ricorrenti per il cliente.</DialogDescription>
             </DialogHeader>
 
-            {/* Main scrollable body */}
             <div className="flex-1 overflow-hidden">
               <ScrollArea className="h-full">
                 <div className="p-6 space-y-8">
@@ -626,7 +658,6 @@ export default function ScadenzarioPage() {
                     </TabsList>
 
                     <div className="space-y-8">
-                      {/* Section 1: Customer Selection */}
                       <div className="space-y-4">
                         <Label className="text-[10px] uppercase font-black text-primary tracking-widest flex items-center gap-2">
                           <Building2 className="h-3 w-3" /> 1. Selezione Azienda Committente
@@ -660,7 +691,6 @@ export default function ScadenzarioPage() {
                         </div>
                       </div>
 
-                      {/* Section 2: Details based on Tab */}
                       <TabsContent value="manual" className="space-y-6 m-0 border-t pt-6">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                           <div className="space-y-2">
@@ -695,7 +725,6 @@ export default function ScadenzarioPage() {
                           </div>
                         </div>
 
-                        {/* Trainee Section */}
                         {isTrainingSelected && (
                           <div className="space-y-4 p-5 bg-primary/5 rounded-2xl border border-primary/10">
                             <div className="flex items-center justify-between">
@@ -813,7 +842,6 @@ export default function ScadenzarioPage() {
                         </div>
                       </TabsContent>
 
-                      {/* Recurring configuration - Always visible at bottom of content */}
                       <div className="space-y-6 pt-8 border-t border-dashed">
                         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
                           <div className="space-y-2">
@@ -891,7 +919,7 @@ export default function ScadenzarioPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Aggiungi Corsista - Con ScrollArea */}
+        {/* Modal Aggiungi Corsista */}
         <Dialog open={isAddTraineeOpen} onOpenChange={(open) => {
           setIsAddTraineeOpen(open);
           if (!open) {
