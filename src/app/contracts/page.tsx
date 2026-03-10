@@ -1263,7 +1263,7 @@ export default function ContrattiPage() {
 
               <div className="flex-1 overflow-hidden bg-slate-50/50">
                 <TabsContent value="anteprima" className="h-full m-0 p-8 overflow-y-auto">
-                  <div id="export-contract-container" className="bg-white shadow-xl mx-auto p-12 min-h-[1000px] border max-w-[800px] text-slate-800 flex flex-col">
+                  <div id="preview-contract-container" className="bg-white shadow-xl mx-auto p-12 min-h-[1000px] border max-w-[800px] text-slate-800 flex flex-col">
                     <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-8">
                       <div className="space-y-1">
                         {logo && <Image src={logo.imageUrl} alt="Logo" width={180} height={60} className="mb-2 object-contain" />}
@@ -1375,7 +1375,7 @@ export default function ContrattiPage() {
                 </TabsContent>
 
                 <TabsContent value="adesione-corsi" className="h-full m-0 p-8 overflow-y-auto">
-                  <div id="export-trainee-list-container" className="bg-white shadow-xl mx-auto p-12 min-h-[1000px] border max-w-[800px] text-slate-800 flex flex-col">
+                  <div id="preview-trainee-list-container" className="bg-white shadow-xl mx-auto p-12 min-h-[1000px] border max-w-[800px] text-slate-800 flex flex-col">
                     <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-8">
                       <div className="space-y-1">
                         {logo && <Image src={logo.imageUrl} alt="Logo" width={180} height={60} className="mb-2 object-contain" />}
@@ -1804,7 +1804,7 @@ export default function ContrattiPage() {
               </div>
             </div>
             <DialogFooter className="bg-slate-50 p-4 -m-6 mt-2 rounded-b-2xl border-t">
-              <Button variant="ghost" onClick={() => setIsAddPaymentOpen(false)} className="font-bold">Annulla</Button>
+              <Button variant="ghost" onClick={() => setIsAddManualPaymentOpen(false)} className="font-bold">Annulla</Button>
               <Button onClick={handleSaveManualPayment} className="font-black px-8 rounded-xl shadow-lg shadow-primary/20">Registra Movimento</Button>
             </DialogFooter>
           </DialogContent>
@@ -1924,8 +1924,9 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Hidden Container per Anteprima PDF (Contratto Standard) */}
+        {/* Hidden Container per Anteprima PDF (Contratto Standard + Adesione Corsi) */}
         <div className="fixed -left-[2000px] top-0 pointer-events-none">
+          {/* Export Contratto */}
           <div id="export-contract-container" className="bg-white p-12 w-[800px] text-slate-800 flex flex-col min-h-[1100px]">
             {viewingContract && (
               <>
@@ -1996,6 +1997,80 @@ export default function ContrattiPage() {
                   <div>
                     <p className="text-[8px] font-black uppercase text-muted-foreground mb-10">Il Committente (Timbro e Firma)</p>
                     {viewingContract.signature?.data && <img src={viewingContract.signature.data} className="h-12" alt="Firma" />}
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[8px] font-black uppercase text-muted-foreground mb-10">Firma Chemichal S.p.A.</p>
+                    <p className="text-[10px] font-bold">{users.find(u => u.id === viewingContract.createdBy)?.name}</p>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Export Adesione Corsi */}
+          <div id="export-trainee-list-container" className="bg-white p-12 w-[800px] text-slate-800 flex flex-col min-h-[1100px]">
+            {viewingContract && (
+              <>
+                <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-8">
+                  <div className="space-y-1">
+                    {logo && <img src={logo.imageUrl} alt="Logo" width={180} className="mb-2" />}
+                    <h2 className="text-2xl font-black text-primary uppercase">Chemichal S.p.A.</h2>
+                    <p className="text-[9px]">Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />P.IVA 01787260767 - Numero Verde 800980404</p>
+                  </div>
+                  <div className="text-right">
+                    <h1 className="text-2xl font-black tracking-tighter uppercase">Adesione Corsi Formazione</h1>
+                    <p className="text-sm font-bold text-muted-foreground">Protocollo: {viewingContract.id}</p>
+                    <p className="text-xs">Data: {viewingContract.startDate}</p>
+                  </div>
+                </div>
+
+                <div className="space-y-8 flex-1">
+                  <div className="p-4 bg-slate-50 border rounded-xl">
+                    <h3 className="text-[10px] font-black uppercase text-primary border-b mb-2">Dati Azienda Committente</h3>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="text-sm font-black">{allClients.find(c => c.id === viewingContract.clientId)?.name}</div>
+                      <div className="text-xs text-right font-mono uppercase">P.IVA: {allClients.find(c => c.id === viewingContract.clientId)?.vatNumber}</div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-10">
+                    {viewingContract.items?.filter(item => catalogServices.find(s => s.id === item.serviceId)?.type === 'formazione').map((item, idx) => (
+                      <div key={idx} className="space-y-4">
+                        <div className="flex items-center gap-2 border-l-4 border-primary pl-3">
+                          <h4 className="font-black text-lg uppercase text-slate-800">{item.name}</h4>
+                          <Badge variant="secondary" className="font-bold">{(item.trainees?.length || 0)} Partecipanti</Badge>
+                        </div>
+                        <Table>
+                          <TableHeader className="bg-slate-50/50">
+                            <TableRow>
+                              <TableHead className="text-[10px] font-black uppercase">Nominativo Corsista</TableHead>
+                              <TableHead className="text-[10px] font-black uppercase text-center">Nato a</TableHead>
+                              <TableHead className="text-[10px] font-black uppercase text-center">Data Nascita</TableHead>
+                              <TableHead className="text-[10px] font-black uppercase text-center">Assunto il</TableHead>
+                              <TableHead className="text-[10px] font-black uppercase text-right">Ruolo</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {item.trainees?.map((t, tIdx) => (
+                              <TableRow key={tIdx}>
+                                <TableCell className="text-xs font-bold py-3">{t.name}</TableCell>
+                                <TableCell className="text-xs text-center text-slate-600">{t.birthPlace || '—'}</TableCell>
+                                <TableCell className="text-xs text-center text-slate-600">{formatDateSafe(t.birthDate)}</TableCell>
+                                <TableCell className="text-xs text-center text-slate-600">{formatDateSafe(t.hireDate)}</TableCell>
+                                <TableCell className="text-xs text-right font-medium text-primary uppercase">{t.jobRole || '—'}</TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mt-auto pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-300">
+                  <div>
+                    <p className="text-[8px] font-black uppercase text-muted-foreground mb-10">Timbro e Firma Committente</p>
+                    {viewingContract.signature?.data && <img src={viewingContract.signature.data} alt="Firma" className="h-12 object-contain" />}
                   </div>
                   <div className="text-right">
                     <p className="text-[8px] font-black uppercase text-muted-foreground mb-10">Firma Chemichal S.p.A.</p>
