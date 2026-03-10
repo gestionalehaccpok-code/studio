@@ -33,7 +33,8 @@ import {
   ChevronRight,
   Info,
   History,
-  Infinity as InfinityIcon
+  Infinity as InfinityIcon,
+  Euro
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -71,6 +72,7 @@ export default function ScadenzarioPage() {
   const [deadlineSubjectName, setDeadlineSubjectName] = useState("");
   const [deadlineType, setDeadlineType] = useState<"servizio" | "campionamento">("servizio");
   const [deadlineDate, setDeadlineDate] = useState(format(new Date(), 'yyyy-MM-dd'));
+  const [deadlinePrice, setDeadlinePrice] = useState<number>(0);
   const [repetitions, setRepetitions] = useState(2); 
   const [repeatInterval, setRepeatInterval] = useState(12);
   const [clientSearch, setClientSearch] = useState("");
@@ -86,14 +88,19 @@ export default function ScadenzarioPage() {
   useEffect(() => {
     setDeadlineSubjectId("");
     setDeadlineSubjectName("");
+    setDeadlinePrice(0);
     setIsIntervalSynced(false);
   }, [deadlineType]);
 
-  // Auto-update interval based on selected service duration from catalog
+  // Auto-update interval and price based on selected service from catalog
   useEffect(() => {
     if (deadlineSubjectId && deadlineType === 'servizio') {
       const service = catalogServices.find(s => s.id === deadlineSubjectId);
       if (service) {
+        // Set Price
+        setDeadlinePrice(service.price || 0);
+        
+        // Set Interval
         if (service.duration && service.duration !== 'none') {
           const durationNum = parseInt(service.duration);
           if (!isNaN(durationNum)) {
@@ -230,13 +237,13 @@ export default function ScadenzarioPage() {
         type: deadlineType === 'servizio' ? 'Servizio Programmato' : 'Campionamento Tecnico',
         startDate: format(new Date(), 'yyyy-MM-dd'),
         endDate: currentDeadlineDate,
-        value: 0,
+        value: deadlinePrice,
         items: [{
           serviceId: deadlineSubjectId || 'manual',
           name: deadlineSubjectName,
           qty: 1,
-          price: 0,
-          taxRate: 0,
+          price: deadlinePrice,
+          taxRate: 22,
           status: 'pending'
         }],
         clauses: [],
@@ -261,6 +268,7 @@ export default function ScadenzarioPage() {
     setDeadlineSubjectName("");
     setDeadlineType("servizio");
     setDeadlineDate(format(new Date(), 'yyyy-MM-dd'));
+    setDeadlinePrice(0);
     setRepetitions(2); 
     setRepeatInterval(12);
     setClientSearch("");
@@ -655,6 +663,7 @@ export default function ScadenzarioPage() {
                             setDeadlineSubjectId(item.serviceId);
                             setDeadlineSubjectName(item.name);
                             setDeadlineDate(job.endDate);
+                            setDeadlinePrice(item.price || 0);
                           }}
                         >
                           <div className="flex flex-col">
@@ -671,7 +680,7 @@ export default function ScadenzarioPage() {
                 </TabsContent>
 
                 <div className="space-y-6 pt-6 border-t animate-in fade-in slide-in-from-bottom-2">
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                     <div className="space-y-2">
                       <Label className="text-[10px] uppercase font-black text-muted-foreground">Data Prima Scadenza</Label>
                       <Input 
@@ -683,7 +692,21 @@ export default function ScadenzarioPage() {
                     </div>
                     <div className="space-y-2">
                       <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-2">
-                        <Repeat className="h-3 w-3" /> Numero Ripetizioni
+                        <Euro className="h-3 w-3" /> Costo Servizio
+                      </Label>
+                      <Input 
+                        type="number" 
+                        value={deadlinePrice ?? 0}
+                        onChange={e => {
+                          const val = parseFloat(e.target.value);
+                          setDeadlinePrice(isNaN(val) ? 0 : val);
+                        }}
+                        className="h-11 rounded-xl font-bold"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-2">
+                        <Repeat className="h-3 w-3" /> Ripetizioni
                       </Label>
                       <Input 
                         type="number" 
@@ -699,7 +722,7 @@ export default function ScadenzarioPage() {
                     </div>
                     <div className="space-y-2">
                       <Label className={cn("text-[10px] uppercase font-black flex items-center gap-2", isIntervalSynced ? "text-primary" : "text-muted-foreground")}>
-                        <History className="h-3 w-3" /> Intervallo (Mesi) {isIntervalSynced && <Badge className="h-3.5 px-1.5 bg-primary/10 text-primary border-none text-[8px]">CATALOGO</Badge>}
+                        <History className="h-3 w-3" /> Mesi {isIntervalSynced && <Badge className="h-3.5 px-1.5 bg-primary/10 text-primary border-none text-[8px]">CAT</Badge>}
                       </Label>
                       <Input 
                         type="number" 
@@ -724,12 +747,12 @@ export default function ScadenzarioPage() {
                       <p className="text-xs font-black uppercase text-primary tracking-widest">Riepilogo Piano Operativo</p>
                       <p className="text-sm font-medium text-slate-700 leading-snug">
                         {repetitions > 1 
-                          ? `Verranno generate ${repetitions} scadenze ricorrenti ogni ${repeatInterval} mesi, partendo dal ${formatDateSafe(deadlineDate)}.` 
-                          : `L'attività verrà pianificata come singola scadenza il ${formatDateSafe(deadlineDate)}.`}
+                          ? `Verranno generate ${repetitions} scadenze ricorrenti ogni ${repeatInterval} mesi a un costo di €${deadlinePrice.toLocaleString()} ciascuna.` 
+                          : `L'attività da €${deadlinePrice.toLocaleString()} verrà pianificata il ${formatDateSafe(deadlineDate)}.`}
                       </p>
                       {isIntervalSynced && (
                         <p className="text-[10px] text-muted-foreground font-bold italic">
-                          La durata del servizio è stata sincronizzata automaticamente con gli standard aziendali Chemichal.
+                          Parametri sincronizzati con gli standard aziendali Chemichal.
                         </p>
                       )}
                     </div>
