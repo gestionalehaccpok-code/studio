@@ -423,7 +423,7 @@ export default function ScadenzarioPage() {
               <div className="space-y-1.5">
                 <Label className="text-[10px] uppercase font-black text-muted-foreground">Ragione Sociale</Label>
                 <div className="relative">
-                  <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input 
                     placeholder="Cerca cliente..." 
                     className="pl-9 h-9 text-xs" 
@@ -603,303 +603,294 @@ export default function ScadenzarioPage() {
           </CardContent>
         </Card>
 
-        {/* Modal Nuova Scadenza */}
+        {/* Modal Nuova Scadenza - Layout Ottimizzato */}
         <Dialog open={isNewDeadlineOpen} onOpenChange={setIsNewDeadlineOpen}>
-          <DialogContent className="sm:max-w-[750px] max-h-[90vh] flex flex-col p-0 overflow-hidden rounded-2xl">
-            <DialogHeader className="p-6 border-b bg-slate-50/50">
+          <DialogContent className="w-[95vw] sm:max-w-[800px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-2xl border-none shadow-2xl">
+            <DialogHeader className="p-6 border-b bg-slate-50/50 shrink-0">
               <DialogTitle className="text-2xl font-black tracking-tight flex items-center gap-3">
                 <CalendarDays className="h-6 w-6 text-primary" />
                 Nuova Scadenza Programmata
               </DialogTitle>
-              <DialogDescription>Pianifica attività ricorrenti o manuali per il cliente, basate sulle durate del catalogo o della configurazione ispezioni.</DialogDescription>
+              <DialogDescription className="font-medium">Configura e pianifica le attività operative ricorrenti per il cliente.</DialogDescription>
             </DialogHeader>
 
-            <ScrollArea className="flex-1">
-              <div className="pb-8">
-                <Tabs value={deadlineTab} onValueChange={(v: any) => setDeadlineTab(v)} className="space-y-0">
-                  <div className="px-6 pt-4">
-                    <TabsList className="grid w-full grid-cols-2 bg-slate-100 p-1">
-                      <TabsTrigger value="manual" className="font-bold gap-2"><Plus className="h-4 w-4" /> Configurazione Manuale</TabsTrigger>
-                      <TabsTrigger value="import" className="font-bold gap-2"><Layers className="h-4 w-4" /> Importa da Contratto</TabsTrigger>
+            {/* Main scrollable body */}
+            <div className="flex-1 overflow-hidden">
+              <ScrollArea className="h-full">
+                <div className="p-6 space-y-8">
+                  <Tabs value={deadlineTab} onValueChange={(v: any) => setDeadlineTab(v)} className="w-full">
+                    <TabsList className="grid w-full grid-cols-2 bg-slate-100 p-1 mb-6">
+                      <TabsTrigger value="manual" className="font-bold gap-2"><Plus className="h-4 w-4" /> Configurazione Libera</TabsTrigger>
+                      <TabsTrigger value="import" className="font-bold gap-2"><Layers className="h-4 w-4" /> Da Contratto Attivo</TabsTrigger>
                     </TabsList>
-                  </div>
 
-                  <div className="px-6 pt-6 space-y-6">
-                    <div className="space-y-3">
-                      <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">1. Azienda Committente</Label>
-                      <div className="relative">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input 
-                          placeholder="Cerca cliente per nome..." 
-                          value={clientSearch} 
-                          onChange={e => setClientSearch(e.target.value)} 
-                          className="pl-10 h-11 rounded-xl" 
-                        />
-                      </div>
-                      <ScrollArea className="h-[120px] border rounded-xl p-2 bg-slate-50/50">
-                        {accessibleClients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).map(c => (
-                          <div 
-                            key={c.id} 
-                            className={cn(
-                              "p-2.5 rounded-lg cursor-pointer transition-all border mb-1.5 flex items-center justify-between",
-                              selectedClientId === c.id ? "bg-primary text-white border-primary shadow-sm" : "bg-white hover:bg-slate-50"
-                            )} 
-                            onClick={() => setSelectedClientId(c.id)}
-                          >
-                            <div className="flex items-center gap-2">
-                              <Building2 className="h-4 w-4 opacity-70" />
-                              <span className="font-bold text-xs">{c.name}</span>
+                    <div className="space-y-8">
+                      {/* Section 1: Customer Selection */}
+                      <div className="space-y-4">
+                        <Label className="text-[10px] uppercase font-black text-primary tracking-widest flex items-center gap-2">
+                          <Building2 className="h-3 w-3" /> 1. Selezione Azienda Committente
+                        </Label>
+                        <div className="relative">
+                          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                          <Input 
+                            placeholder="Filtra anagrafiche..." 
+                            value={clientSearch} 
+                            onChange={e => setClientSearch(e.target.value)} 
+                            className="pl-10 h-11 rounded-xl shadow-sm" 
+                          />
+                        </div>
+                        <div className="h-[160px] overflow-y-auto border rounded-xl p-2 bg-slate-50/50 shadow-inner">
+                          {accessibleClients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).map(c => (
+                            <div 
+                              key={c.id} 
+                              className={cn(
+                                "p-3 rounded-lg cursor-pointer transition-all border mb-1.5 flex items-center justify-between",
+                                selectedClientId === c.id ? "bg-primary text-white border-primary shadow-md" : "bg-white hover:bg-slate-50"
+                              )} 
+                              onClick={() => { setSelectedClientId(c.id); setSelectedWorkId(""); }}
+                            >
+                              <div className="flex items-center gap-2">
+                                <Building2 className="h-4 w-4 opacity-70" />
+                                <span className="font-bold text-xs">{c.name}</span>
+                              </div>
+                              {selectedClientId === c.id && <Check className="h-4 w-4" />}
                             </div>
-                            {selectedClientId === c.id && <Check className="h-4 w-4" />}
-                          </div>
-                        ))}
-                      </ScrollArea>
-                    </div>
-
-                    <TabsContent value="manual" className="space-y-6 m-0 animate-in fade-in">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div className="space-y-2">
-                          <Label className="text-[10px] uppercase font-black text-muted-foreground">Tipologia Attività</Label>
-                          <Select value={deadlineType} onValueChange={(v: any) => setDeadlineType(v)}>
-                            <SelectTrigger className="h-11 rounded-xl">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="servizio"><div className="flex items-center gap-2 font-bold"><Briefcase className="h-3 w-3 text-primary" /> Servizio da Catalogo</div></SelectItem>
-                              <SelectItem value="campionamento"><div className="flex items-center gap-2 font-bold"><FlaskConical className="h-3 w-3 text-blue-500" /> Campionamento Tecnico</div></SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </div>
-
-                        <div className="space-y-2">
-                          <Label className="text-[10px] uppercase font-black text-muted-foreground">Oggetto della Scadenza</Label>
-                          <Select value={deadlineSubjectId} onValueChange={(v) => {
-                            const opt = availableSubjectOptions.find(o => o.id === v);
-                            setDeadlineSubjectId(v);
-                            setDeadlineSubjectName(opt?.name || "");
-                          }}>
-                            <SelectTrigger className="h-11 rounded-xl">
-                              <SelectValue placeholder={`Seleziona ${deadlineType === 'servizio' ? 'servizio' : 'campionamento'}...`} />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {availableSubjectOptions.map(opt => (
-                                <SelectItem key={opt.id} value={opt.id} className="text-xs font-medium">{opt.name}</SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                          ))}
                         </div>
                       </div>
 
-                      {/* Trainee Management for Training Deadlines */}
-                      {isTrainingSelected && (
-                        <div className="space-y-4 pt-4 border-t animate-in fade-in">
-                          <div className="flex items-center justify-between">
-                            <Label className="text-sm font-black uppercase text-primary flex items-center gap-2">
-                              <Users className="h-4 w-4" /> Gestione Corsisti ({deadlineTrainees.length})
-                            </Label>
-                            <div className="flex gap-2">
-                              <Button 
-                                variant="outline" 
-                                size="sm" 
-                                className="h-8 gap-2 border-primary/20 text-primary font-bold text-[10px]"
-                                onClick={() => traineeFileInputRef.current?.click()}
-                                disabled={isExtractingTrainees}
-                              >
-                                {isExtractingTrainees ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scan className="h-3 w-3" />} AI Scan
-                              </Button>
-                              <Button 
-                                size="sm" 
-                                className="h-8 gap-2 font-bold text-[10px]"
+                      {/* Section 2: Details based on Tab */}
+                      <TabsContent value="manual" className="space-y-6 m-0 border-t pt-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                          <div className="space-y-2">
+                            <Label className="text-[10px] uppercase font-black text-muted-foreground">Tipologia Attività</Label>
+                            <Select value={deadlineType} onValueChange={(v: any) => setDeadlineType(v)}>
+                              <SelectTrigger className="h-11 rounded-xl">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="servizio"><div className="flex items-center gap-2 font-bold"><Briefcase className="h-3 w-3 text-primary" /> Servizio da Catalogo</div></SelectItem>
+                                <SelectItem value="campionamento"><div className="flex items-center gap-2 font-bold"><FlaskConical className="h-3 w-3 text-blue-500" /> Campionamento Tecnico</div></SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+
+                          <div className="space-y-2">
+                            <Label className="text-[10px] uppercase font-black text-muted-foreground">Oggetto della Scadenza</Label>
+                            <Select value={deadlineSubjectId} onValueChange={(v) => {
+                              const opt = availableSubjectOptions.find(o => o.id === v);
+                              setDeadlineSubjectId(v);
+                              setDeadlineSubjectName(opt?.name || "");
+                            }}>
+                              <SelectTrigger className="h-11 rounded-xl">
+                                <SelectValue placeholder={`Scegli ${deadlineType === 'servizio' ? 'servizio' : 'campionamento'}...`} />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {availableSubjectOptions.map(opt => (
+                                  <SelectItem key={opt.id} value={opt.id} className="text-xs font-medium">{opt.name}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        </div>
+
+                        {/* Trainee Section */}
+                        {isTrainingSelected && (
+                          <div className="space-y-4 p-5 bg-primary/5 rounded-2xl border border-primary/10">
+                            <div className="flex items-center justify-between">
+                              <Label className="text-sm font-black uppercase text-primary flex items-center gap-2">
+                                <Users className="h-4 w-4" /> Elenco Corsisti ({deadlineTrainees.length})
+                              </Label>
+                              <div className="flex gap-2">
+                                <Button 
+                                  variant="outline" 
+                                  size="sm" 
+                                  className="h-8 gap-2 bg-white border-primary/20 text-primary font-bold text-[10px]"
+                                  onClick={() => traineeFileInputRef.current?.click()}
+                                  disabled={isExtractingTrainees}
+                                >
+                                  {isExtractingTrainees ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scan className="h-3 w-3" />} AI Scan
+                                </Button>
+                                <Button 
+                                  size="sm" 
+                                  className="h-8 gap-2 font-bold text-[10px]"
+                                  onClick={() => {
+                                    setEditingTraineeIdx(null);
+                                    setNewTrainee({ name: "", birthPlace: "", birthDate: "", jobRole: "", hireDate: "", phone: "", email: "" });
+                                    setIsAddTraineeOpen(true);
+                                  }}
+                                >
+                                  <UserPlus className="h-3 w-3" /> Aggiungi
+                                </Button>
+                                <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*" onChange={handleExtractTrainees} />
+                              </div>
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                              {deadlineTrainees.map((t, idx) => (
+                                <div key={t.id || idx} className="flex items-center justify-between p-3 bg-white border rounded-xl shadow-sm group hover:ring-2 ring-primary/10 transition-all">
+                                  <div className="flex flex-col">
+                                    <span className="text-xs font-black text-slate-700">{t.name}</span>
+                                    {t.jobRole && <span className="text-[9px] text-muted-foreground font-bold uppercase">{t.jobRole}</span>}
+                                  </div>
+                                  <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <Button 
+                                      variant="ghost" 
+                                      size="icon" 
+                                      className="h-7 w-7 text-primary"
+                                      onClick={() => {
+                                        setNewTrainee(t);
+                                        setEditingTraineeIdx(idx);
+                                        setIsAddTraineeOpen(true);
+                                      }}
+                                    >
+                                      <Edit2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                    <Button 
+                                      variant="ghost" 
+                                      size="icon" 
+                                      className="h-7 w-7 text-destructive"
+                                      onClick={() => setDeadlineTrainees(prev => prev.filter((_, i) => i !== idx))}
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </div>
+                                </div>
+                              ))}
+                              {deadlineTrainees.length === 0 && (
+                                <div className="col-span-2 py-8 flex flex-col items-center justify-center text-muted-foreground italic border border-dashed rounded-xl bg-white/50">
+                                  <Users className="h-8 w-8 mb-2 opacity-10" />
+                                  <p className="text-xs">Nessun corsista associato alla pratica.</p>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </TabsContent>
+
+                      <TabsContent value="import" className="space-y-6 m-0 border-t pt-6">
+                        <div className="space-y-4">
+                          <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">2. Seleziona Servizio da Contratto Attivo</Label>
+                          <ScrollArea className="h-[200px] border rounded-xl p-2 bg-slate-50/50 shadow-inner">
+                            {!selectedClientId && (
+                              <div className="flex flex-col items-center justify-center h-full text-xs text-muted-foreground italic gap-2">
+                                <Info className="h-5 w-5 opacity-20" />
+                                <span>Seleziona prima un cliente per vedere i suoi contratti...</span>
+                              </div>
+                            )}
+                            {selectedClientId && availableWorksForClient.length === 0 && (
+                              <div className="flex flex-col items-center justify-center h-full text-xs text-muted-foreground italic gap-2">
+                                <AlertTriangle className="h-5 w-5 opacity-20" />
+                                <span>Nessuna lavorazione attiva trovata per questo cliente.</span>
+                              </div>
+                            )}
+                            {availableWorksForClient.flatMap(job => (job.items || []).map((item, idx) => (
+                              <div 
+                                key={`${job.id}-${idx}`} 
+                                className={cn(
+                                  "p-3 rounded-lg cursor-pointer transition-all border mb-2 flex items-center justify-between group",
+                                  selectedWorkId === `${job.id}-${idx}` ? "bg-primary text-white border-primary shadow-md" : "bg-white hover:bg-slate-50"
+                                )} 
                                 onClick={() => {
-                                  setEditingTraineeIdx(null);
-                                  setNewTrainee({ name: "", birthPlace: "", birthDate: "", jobRole: "", hireDate: "", phone: "", email: "" });
-                                  setIsAddTraineeOpen(true);
+                                  setSelectedWorkId(`${job.id}-${idx}`);
+                                  setDeadlineSubjectId(item.serviceId);
+                                  setDeadlineSubjectName(item.name);
+                                  setDeadlineDate(job.endDate);
+                                  setDeadlinePrice(item.price || 0);
+                                  setDeadlineTrainees(item.trainees || []);
                                 }}
                               >
-                                <UserPlus className="h-3 w-3" /> Aggiungi
-                              </Button>
-                              <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*" onChange={handleExtractTrainees} />
-                            </div>
-                          </div>
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-[150px] overflow-y-auto pr-2">
-                            {deadlineTrainees.map((t, idx) => (
-                              <div key={t.id || idx} className="flex items-center justify-between p-2 bg-slate-50 border rounded-lg group">
                                 <div className="flex flex-col">
-                                  <span className="text-xs font-bold text-slate-700">{t.name}</span>
-                                  {t.jobRole && <span className="text-[9px] text-muted-foreground uppercase">{t.jobRole}</span>}
+                                  <span className="font-black text-sm">{item.name}</span>
+                                  <span className={cn("text-[10px] font-medium", selectedWorkId === `${job.id}-${idx}` ? "text-white/70" : "text-muted-foreground")}>
+                                    Protocollo: {job.id} • Scadenza contrattuale: {formatDateSafe(job.endDate)}
+                                  </span>
                                 </div>
-                                <div className="flex gap-1">
-                                  <Button 
-                                    variant="ghost" 
-                                    size="icon" 
-                                    className="h-6 w-6 text-primary opacity-0 group-hover:opacity-100 transition-opacity"
-                                    onClick={() => {
-                                      setNewTrainee(t);
-                                      setEditingTraineeIdx(idx);
-                                      setIsAddTraineeOpen(true);
-                                    }}
-                                  >
-                                    <Edit2 className="h-3 w-3" />
-                                  </Button>
-                                  <Button 
-                                    variant="ghost" 
-                                    size="icon" 
-                                    className="h-6 w-6 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
-                                    onClick={() => setDeadlineTrainees(prev => prev.filter((_, i) => i !== idx))}
-                                  >
-                                    <Trash2 className="h-3 w-3" />
-                                  </Button>
-                                </div>
+                                {selectedWorkId === `${job.id}-${idx}` && <Check className="h-4 w-4" />}
                               </div>
-                            ))}
-                            {deadlineTrainees.length === 0 && (
-                              <div className="col-span-2 py-6 flex flex-col items-center justify-center text-muted-foreground italic border border-dashed rounded-xl bg-slate-50/50">
-                                <Users className="h-6 w-6 mb-1 opacity-20" />
-                                <p className="text-[10px]">Nessun corsista associato alla scadenza.</p>
-                              </div>
-                            )}
+                            )))}
+                          </ScrollArea>
+                        </div>
+                      </TabsContent>
+
+                      {/* Recurring configuration - Always visible at bottom of content */}
+                      <div className="space-y-6 pt-8 border-t border-dashed">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
+                          <div className="space-y-2">
+                            <Label className="text-[10px] uppercase font-black text-muted-foreground">Prima Scadenza</Label>
+                            <Input 
+                              type="date" 
+                              value={deadlineDate}
+                              onChange={e => setDeadlineDate(e.target.value)}
+                              className="h-11 rounded-xl shadow-sm"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label className="text-[10px] uppercase font-black text-muted-foreground">Costo (€)</Label>
+                            <Input 
+                              type="number" 
+                              value={deadlinePrice ?? 0}
+                              onChange={e => setDeadlinePrice(parseFloat(e.target.value) || 0)}
+                              className="h-11 rounded-xl font-bold shadow-sm"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label className="text-[10px] uppercase font-black text-muted-foreground">N. Volte</Label>
+                            <Input 
+                              type="number" 
+                              min={1}
+                              max={24}
+                              value={repetitions ?? 2}
+                              onChange={e => setRepetitions(parseInt(e.target.value) || 1)}
+                              className="h-11 rounded-xl font-bold shadow-sm"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label className={cn("text-[10px] uppercase font-black flex items-center gap-2", isIntervalSynced ? "text-primary" : "text-muted-foreground")}>
+                              Intervallo (Mesi) {isIntervalSynced && <Badge className="h-3.5 px-1 bg-primary text-white border-none text-[8px] font-black">CAT</Badge>}
+                            </Label>
+                            <Input 
+                              type="number" 
+                              min={1} 
+                              max={60}
+                              value={repeatInterval ?? 12}
+                              onChange={e => {
+                                setRepeatInterval(parseInt(e.target.value) || 1);
+                                setIsIntervalSynced(false); 
+                              }}
+                              className="h-11 rounded-xl font-bold shadow-sm"
+                            />
                           </div>
                         </div>
-                      )}
-                    </TabsContent>
 
-                    <TabsContent value="import" className="space-y-6 m-0 animate-in fade-in">
-                      <div className="space-y-4">
-                        <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">2. Seleziona Servizio da Contratto Attivo</Label>
-                        <ScrollArea className="h-[150px] border rounded-xl p-2 bg-slate-50/50">
-                          {!selectedClientId && (
-                            <div className="flex items-center justify-center h-full text-xs text-muted-foreground italic">
-                              Seleziona prima un cliente per vedere i suoi contratti...
-                            </div>
-                          )}
-                          {selectedClientId && availableWorksForClient.length === 0 && (
-                            <div className="flex items-center justify-center h-full text-xs text-muted-foreground italic">
-                              Nessuna lavorazione attiva trovata per questo cliente.
-                            </div>
-                          )}
-                          {availableWorksForClient.flatMap(job => (job.items || []).map((item, idx) => (
-                            <div 
-                              key={`${job.id}-${idx}`} 
-                              className={cn(
-                                "p-3 rounded-lg cursor-pointer transition-all border mb-2 flex items-center justify-between group",
-                                selectedWorkId === `${job.id}-${idx}` ? "bg-primary text-white border-primary shadow-md" : "bg-white hover:bg-slate-50"
-                              )} 
-                              onClick={() => {
-                                setSelectedWorkId(`${job.id}-${idx}`);
-                                setDeadlineSubjectId(item.serviceId);
-                                setDeadlineSubjectName(item.name);
-                                setDeadlineDate(job.endDate);
-                                setDeadlinePrice(item.price || 0);
-                                setDeadlineTrainees(item.trainees || []);
-                              }}
-                            >
-                              <div className="flex flex-col">
-                                <span className="font-bold text-sm">{item.name}</span>
-                                <span className={cn("text-[10px] font-medium", selectedWorkId === `${job.id}-${idx}` ? "text-white/70" : "text-muted-foreground")}>
-                                  Rif: {job.id} • Scadenza attuale: {formatDateSafe(job.endDate)}
-                                </span>
-                              </div>
-                              {selectedWorkId === `${job.id}-${idx}` && <Check className="h-4 w-4" />}
-                            </div>
-                          )))}
-                        </ScrollArea>
-                      </div>
-                    </TabsContent>
-
-                    <div className="space-y-6 pt-6 border-t animate-in fade-in slide-in-from-bottom-2">
-                      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                        <div className="space-y-2">
-                          <Label className="text-[10px] uppercase font-black text-muted-foreground">Data Prima Scadenza</Label>
-                          <Input 
-                            type="date" 
-                            value={deadlineDate}
-                            onChange={e => setDeadlineDate(e.target.value)}
-                            className="h-11 rounded-xl"
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-2">
-                            <Euro className="h-3 w-3" /> Costo Unitario
-                          </Label>
-                          <Input 
-                            type="number" 
-                            value={deadlinePrice ?? 0}
-                            onChange={e => {
-                              const val = parseFloat(e.target.value);
-                              setDeadlinePrice(isNaN(val) ? 0 : val);
-                            }}
-                            className="h-11 rounded-xl font-bold"
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-2">
-                            <Repeat className="h-3 w-3" /> Ripetizioni
-                          </Label>
-                          <Input 
-                            type="number" 
-                            min={1}
-                            max={24}
-                            value={repetitions ?? 2}
-                            onChange={e => {
-                              const val = parseInt(e.target.value);
-                              setRepetitions(isNaN(val) ? 1 : val);
-                            }}
-                            className="h-11 rounded-xl font-bold"
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <Label className={cn("text-[10px] uppercase font-black flex items-center gap-2", isIntervalSynced ? "text-primary" : "text-muted-foreground")}>
-                            <History className="h-3 w-3" /> Mesi {isIntervalSynced && <Badge className="h-3.5 px-1.5 bg-primary/10 text-primary border-none text-[8px]">CAT</Badge>}
-                          </Label>
-                          <Input 
-                            type="number" 
-                            min={1} 
-                            max={60}
-                            value={repeatInterval ?? 12}
-                            onChange={e => {
-                              const val = parseInt(e.target.value);
-                              setRepeatInterval(isNaN(val) ? 1 : Math.min(60, Math.max(1, val)));
-                              setIsIntervalSynced(false); 
-                            }}
-                            className="h-11 rounded-xl font-bold"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="bg-primary/5 p-4 rounded-2xl border border-primary/10 flex items-start gap-4">
-                        <div className="p-2 bg-primary/10 rounded-lg text-primary mt-1">
-                          <Info className="h-5 w-5" />
-                        </div>
-                        <div className="space-y-1">
-                          <p className="text-xs font-black uppercase text-primary tracking-widest">Riepilogo Piano Operativo</p>
-                          <p className="text-sm font-medium text-slate-700 leading-snug">
+                        <Alert className="bg-slate-50 border-slate-200 py-4">
+                          <Info className="h-5 w-5 text-primary" />
+                          <AlertDescription className="text-xs font-medium text-slate-700 ml-2">
                             {repetitions > 1 
-                              ? `Verranno generate ${repetitions} scadenze ricorrenti ogni ${repeatInterval} mesi a un costo di €${deadlinePrice.toLocaleString()} ciascuna.` 
-                              : `L'attività da €${deadlinePrice.toLocaleString()} verrà pianificata il ${formatDateSafe(deadlineDate)}.`}
-                            {isTrainingSelected && deadlineTrainees.length > 0 && (
-                              <span className="block mt-1 font-bold text-blue-600">
-                                • {deadlineTrainees.length} corsisti associati alla pratica.
-                              </span>
-                            )}
-                          </p>
-                        </div>
+                              ? `Generazione automatica di ${repetitions} attività ricorrenti ogni ${repeatInterval} mesi. Valore totale del piano: €${(deadlinePrice * repetitions).toLocaleString('it-IT')}.` 
+                              : `Attività singola pianificata per il ${formatDateSafe(deadlineDate)}.`}
+                          </AlertDescription>
+                        </Alert>
                       </div>
                     </div>
-                  </div>
-                </Tabs>
-              </div>
-            </ScrollArea>
+                  </Tabs>
+                </div>
+              </ScrollArea>
+            </div>
 
-            <DialogFooter className="p-6 border-t bg-slate-50/50">
-              <Button variant="ghost" onClick={() => setIsNewDeadlineOpen(false)} className="font-bold rounded-xl px-6">Annulla</Button>
-              <Button onClick={handleSaveManualDeadline} disabled={!selectedClientId || !deadlineSubjectName} className="font-bold px-10 rounded-xl shadow-lg shadow-primary/20 h-11">
-                {repetitions > 1 ? `Genera Ciclo Attività` : 'Salva Scadenza'}
+            <DialogFooter className="p-6 border-t bg-slate-50/50 shrink-0 flex flex-row items-center justify-between sm:justify-between">
+              <Button variant="ghost" onClick={() => setIsNewDeadlineOpen(false)} className="font-bold rounded-xl px-6 h-11">Annulla</Button>
+              <Button 
+                onClick={handleSaveManualDeadline} 
+                disabled={!selectedClientId || !deadlineSubjectName} 
+                className="font-black px-10 rounded-xl shadow-lg shadow-primary/20 h-11 transition-all hover:scale-[1.02]"
+              >
+                {repetitions > 1 ? `Genera Ciclo Attività` : 'Registra Scadenza'}
               </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
 
-        {/* Modal Aggiungi Corsista (Specifico per Scadenzario) */}
+        {/* Modal Aggiungi Corsista - Con ScrollArea */}
         <Dialog open={isAddTraineeOpen} onOpenChange={(open) => {
           setIsAddTraineeOpen(open);
           if (!open) {
@@ -907,55 +898,57 @@ export default function ScadenzarioPage() {
             setNewTrainee({ name: "", birthPlace: "", birthDate: "", jobRole: "", hireDate: "", phone: "", email: "" });
           }
         }}>
-          <DialogContent className="sm:max-w-[500px] rounded-2xl overflow-hidden p-0">
+          <DialogContent className="sm:max-w-[550px] max-h-[85vh] flex flex-col p-0 overflow-hidden rounded-2xl shadow-2xl">
             <DialogHeader className="p-6 border-b bg-slate-50/50">
               <DialogTitle className="flex items-center gap-2 text-xl font-black">
                 {editingTraineeIdx !== null ? <Edit2 className="h-5 w-5 text-primary" /> : <UserPlus className="h-5 w-5 text-primary" />}
-                {editingTraineeIdx !== null ? 'Modifica Corsista' : 'Aggiungi Corsista a Scadenza'}
+                {editingTraineeIdx !== null ? 'Modifica Corsista' : 'Aggiungi Corsista'}
               </DialogTitle>
             </DialogHeader>
-            <ScrollArea className="max-h-[60vh]">
-              <div className="grid gap-6 p-6">
-                <div className="space-y-2">
-                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Nominativo Completo</Label>
-                  <Input value={newTrainee.name} onChange={e => setNewTrainee({...newTrainee, name: e.target.value})} placeholder="Nome e Cognome" className="h-10 rounded-xl" />
+            <div className="flex-1 overflow-hidden">
+              <ScrollArea className="h-full">
+                <div className="grid gap-6 p-6">
+                  <div className="space-y-2">
+                    <Label className="text-[10px] uppercase font-black text-muted-foreground">Nominativo Completo</Label>
+                    <Input value={newTrainee.name} onChange={e => setNewTrainee({...newTrainee, name: e.target.value})} placeholder="Nome e Cognome" className="h-10 rounded-xl" />
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label className="text-[10px] uppercase font-black text-muted-foreground">Luogo di Nascita</Label>
+                      <Input value={newTrainee.birthPlace} onChange={e => setNewTrainee({...newTrainee, birthPlace: e.target.value})} className="h-10 rounded-xl" />
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-[10px] uppercase font-black text-muted-foreground">Data di Nascita</Label>
+                      <Input type="date" value={newTrainee.birthDate} onChange={e => setNewTrainee({...newTrainee, birthDate: e.target.value})} className="h-10 rounded-xl" />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label className="text-[10px] uppercase font-black text-muted-foreground">Ruolo Aziendale</Label>
+                      <Input value={newTrainee.jobRole} onChange={e => setNewTrainee({...newTrainee, jobRole: e.target.value})} placeholder="es. RSPP, Addetto..." className="h-10 rounded-xl" />
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-[10px] uppercase font-black text-muted-foreground">Data Assunzione</Label>
+                      <Input type="date" value={newTrainee.hireDate} onChange={e => setNewTrainee({...newTrainee, hireDate: e.target.value})} className="h-10 rounded-xl" />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4 border-t pt-4">
+                    <div className="space-y-2">
+                      <Label className="text-[10px] uppercase font-black text-muted-foreground">Email</Label>
+                      <Input type="email" value={newTrainee.email} onChange={e => setNewTrainee({...newTrainee, email: e.target.value})} placeholder="email@esempio.it" className="h-10 rounded-xl" />
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-[10px] uppercase font-black text-muted-foreground">Telefono</Label>
+                      <Input type="tel" value={newTrainee.phone} onChange={e => setNewTrainee({...newTrainee, phone: e.target.value})} placeholder="+39 ..." className="h-10 rounded-xl" />
+                    </div>
+                  </div>
                 </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label className="text-[10px] uppercase font-black text-muted-foreground">Luogo di Nascita</Label>
-                    <Input value={newTrainee.birthPlace} onChange={e => setNewTrainee({...newTrainee, birthPlace: e.target.value})} className="h-10 rounded-xl" />
-                  </div>
-                  <div className="space-y-2">
-                    <Label className="text-[10px] uppercase font-black text-muted-foreground">Data di Nascita</Label>
-                    <Input type="date" value={newTrainee.birthDate} onChange={e => setNewTrainee({...newTrainee, birthDate: e.target.value})} className="h-10 rounded-xl" />
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label className="text-[10px] uppercase font-black text-muted-foreground">Ruolo Aziendale</Label>
-                    <Input value={newTrainee.jobRole} onChange={e => setNewTrainee({...newTrainee, jobRole: e.target.value})} placeholder="es. RSPP, Addetto..." className="h-10 rounded-xl" />
-                  </div>
-                  <div className="space-y-2">
-                    <Label className="text-[10px] uppercase font-black text-muted-foreground">Data Assunzione</Label>
-                    <Input type="date" value={newTrainee.hireDate} onChange={e => setNewTrainee({...newTrainee, hireDate: e.target.value})} className="h-10 rounded-xl" />
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-4 border-t pt-4">
-                  <div className="space-y-2">
-                    <Label className="text-[10px] uppercase font-black text-muted-foreground">Email</Label>
-                    <Input type="email" value={newTrainee.email} onChange={e => setNewTrainee({...newTrainee, email: e.target.value})} placeholder="email@esempio.it" className="h-10 rounded-xl" />
-                  </div>
-                  <div className="space-y-2">
-                    <Label className="text-[10px] uppercase font-black text-muted-foreground">Telefono</Label>
-                    <Input type="tel" value={newTrainee.phone} onChange={e => setNewTrainee({...newTrainee, phone: e.target.value})} placeholder="+39 ..." className="h-10 rounded-xl" />
-                  </div>
-                </div>
-              </div>
-            </ScrollArea>
+              </ScrollArea>
+            </div>
             <DialogFooter className="bg-slate-50 p-6 border-t">
-              <Button variant="ghost" onClick={() => setIsAddTraineeOpen(false)} className="font-bold">Annulla</Button>
-              <Button onClick={handleAddTrainee} className="font-black px-8 rounded-xl shadow-lg shadow-primary/20">
-                {editingTraineeIdx !== null ? 'Aggiorna Dati' : 'Aggiungi Corsista'}
+              <Button variant="ghost" onClick={() => setIsAddTraineeOpen(false)} className="font-bold rounded-xl h-11 px-6">Annulla</Button>
+              <Button onClick={handleAddTrainee} className="font-black px-8 rounded-xl shadow-lg shadow-primary/20 h-11">
+                {editingTraineeIdx !== null ? 'Aggiorna Dati' : 'Salva Corsista'}
               </Button>
             </DialogFooter>
           </DialogContent>
