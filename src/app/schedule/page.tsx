@@ -81,6 +81,13 @@ export default function ScadenzarioPage() {
     setIsMounted(true);
   }, []);
 
+  // Clear selection when changing type
+  useEffect(() => {
+    setDeadlineSubjectId("");
+    setDeadlineSubjectName("");
+    setIsIntervalSynced(false);
+  }, [deadlineType]);
+
   // Auto-update interval based on selected service duration from catalog
   useEffect(() => {
     if (deadlineSubjectId && deadlineType === 'servizio') {
@@ -261,13 +268,13 @@ export default function ScadenzarioPage() {
 
   const availableSubjectOptions = useMemo(() => {
     if (deadlineType === 'servizio') {
-      return catalogServices.map(s => ({ id: s.id, name: s.name }));
+      return (catalogServices || []).map(s => ({ id: s.id, name: s.name }));
     } else {
-      // Importa le analisi predefinite configurate in Settings
+      const { tamponi = [], acqua = [], alimenti = [] } = inspectionSettings || {};
       const allAnalyses = [
-        ...inspectionSettings.tamponi.map(a => ({ id: a.id, name: `Tampone: ${a.name}` })),
-        ...inspectionSettings.acqua.map(a => ({ id: a.id, name: `Acqua: ${a.name}` })),
-        ...inspectionSettings.alimenti.map(a => ({ id: a.id, name: `Alimento: ${a.name}` })),
+        ...tamponi.map(a => ({ id: a.id, name: `Tampone: ${a.name}` })),
+        ...acqua.map(a => ({ id: a.id, name: `Acqua: ${a.name}` })),
+        ...alimenti.map(a => ({ id: a.id, name: `Alimento: ${a.name}` })),
       ];
       return allAnalyses;
     }
@@ -580,11 +587,7 @@ export default function ScadenzarioPage() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div className="space-y-2">
                       <Label className="text-[10px] uppercase font-black text-muted-foreground">Tipologia Attività</Label>
-                      <Select value={deadlineType} onValueChange={(v: any) => {
-                        setDeadlineType(v);
-                        setDeadlineSubjectId("");
-                        setDeadlineSubjectName("");
-                      }}>
+                      <Select value={deadlineType} onValueChange={(v: any) => setDeadlineType(v)}>
                         <SelectTrigger className="h-11 rounded-xl">
                           <SelectValue />
                         </SelectTrigger>

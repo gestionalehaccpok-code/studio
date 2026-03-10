@@ -371,14 +371,15 @@ export default function SettingsPage() {
                   </CardHeader>
                   <CardContent className="pt-4">
                     <div className="space-y-2">
-                      {inspectionSettings[type].map((a) => (
+                      {(inspectionSettings[type] || []).map((a) => (
                         <div key={a.id} className="flex items-center justify-between p-2 bg-white rounded-lg border text-xs font-medium">
                           <span>{a.name}</span>
                           <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" 
                             onClick={() => {
-                              const newSettings = { ...inspectionSettings };
-                              newSettings[type] = newSettings[type].filter(x => x.id !== a.id);
-                              setInspectionSettings(newSettings);
+                              setInspectionSettings({
+                                ...inspectionSettings,
+                                [type]: inspectionSettings[type].filter(x => x.id !== a.id)
+                              });
                             }}>
                             <X className="h-3 w-3" />
                           </Button>
@@ -390,9 +391,10 @@ export default function SettingsPage() {
                           onClick={() => {
                             const input = document.getElementById(`new-${type}`) as HTMLInputElement;
                             if (!input.value) return;
-                            const newSettings = { ...inspectionSettings };
-                            newSettings[type].push({ id: `AN-${Date.now()}`, name: input.value });
-                            setInspectionSettings(newSettings);
+                            setInspectionSettings({
+                              ...inspectionSettings,
+                              [type]: [...(inspectionSettings[type] || []), { id: `AN-${Date.now()}`, name: input.value }]
+                            });
                             input.value = "";
                           }}>
                           <Plus className="h-4 w-4" />
