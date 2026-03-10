@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -6,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Settings2, BookOpen, Trash2, Edit2, Tag, FolderPlus, X, ChevronRight, ClipboardCheck, FlaskConical, Droplets, Pizza, Users, ShieldCheck, Mail, UserPlus, User as UserIcon, Check, Info, MoreVertical, Layers, Clock, Infinity } from "lucide-react";
+import { Plus, Settings2, BookOpen, Trash2, Edit2, Tag, FolderPlus, X, ChevronRight, ClipboardCheck, FlaskConical, Droplets, Pizza, Users, ShieldCheck, Mail, UserPlus, User as UserIcon, Check, Info, MoreVertical, Layers, Clock, Infinity as InfinityIcon } from "lucide-react";
 import { useState, useEffect, useMemo } from "react";
 import { Service, ServiceType, PredefinedAnalysis, InspectionSettings, User, UserRole, Category } from "@/lib/types";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -326,7 +325,7 @@ export default function SettingsPage() {
                           <div className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
                             {s.duration === 'none' ? (
                               <>
-                                <Infinity className="h-3 w-3 text-primary" />
+                                <InfinityIcon className="h-3 w-3 text-primary" />
                                 Nessuna Scadenza
                               </>
                             ) : (
@@ -424,11 +423,11 @@ export default function SettingsPage() {
               <div className="grid gap-4">
                 <div className="space-y-2">
                   <Label>Nome e Cognome</Label>
-                  <Input value={userForm.name} onChange={(e) => setUserForm({...userForm, name: e.target.value})} placeholder="es. Mario Rossi" />
+                  <Input value={userForm.name || ""} onChange={(e) => setUserForm({...userForm, name: e.target.value})} placeholder="es. Mario Rossi" />
                 </div>
                 <div className="space-y-2">
                   <Label>Email Aziendale</Label>
-                  <Input type="email" value={userForm.email} onChange={(e) => setUserForm({...userForm, email: e.target.value})} placeholder="nome@chemical.net" />
+                  <Input type="email" value={userForm.email || ""} onChange={(e) => setUserForm({...userForm, email: e.target.value})} placeholder="nome@chemical.net" />
                 </div>
                 <div className="space-y-2">
                   <Label>Ruolo</Label>
@@ -493,7 +492,7 @@ export default function SettingsPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="col-span-2 space-y-2">
                   <Label>Denominazione Servizio</Label>
-                  <Input value={serviceForm.name} onChange={(e) => setServiceForm({...serviceForm, name: e.target.value})} placeholder="es. DVR - Documento Valutazione Rischi" />
+                  <Input value={serviceForm.name || ""} onChange={(e) => setServiceForm({...serviceForm, name: e.target.value})} placeholder="es. DVR - Documento Valutazione Rischi" />
                 </div>
                 <div className="space-y-2">
                   <Label>Tipologia</Label>
@@ -549,7 +548,7 @@ export default function SettingsPage() {
                 </div>
                 <div className="space-y-2">
                   <Label>Categoria Principale</Label>
-                  <Select value={serviceForm.category} onValueChange={(v) => setServiceForm({...serviceForm, category: v, subcategory: ""})}>
+                  <Select value={serviceForm.category || ""} onValueChange={(v) => setServiceForm({...serviceForm, category: v, subcategory: ""})}>
                     <SelectTrigger>
                       <SelectValue placeholder="Scegli categoria" />
                     </SelectTrigger>
@@ -561,7 +560,7 @@ export default function SettingsPage() {
                 <div className="space-y-2">
                   <Label>Sottocategoria</Label>
                   <Select 
-                    value={serviceForm.subcategory} 
+                    value={serviceForm.subcategory || ""} 
                     onValueChange={(v) => setServiceForm({...serviceForm, subcategory: v})}
                     disabled={!serviceForm.category}
                   >
@@ -600,7 +599,7 @@ export default function SettingsPage() {
               </div>
               <div className="space-y-2">
                 <Label>Descrizione Estesa</Label>
-                <Textarea value={serviceForm.description} onChange={(e) => setServiceForm({...serviceForm, description: e.target.value})} placeholder="Dettagli sulle prestazioni incluse..." />
+                <Textarea value={serviceForm.description || ""} onChange={(e) => setServiceForm({...serviceForm, description: e.target.value})} placeholder="Dettagli sulle prestazioni incluse..." />
               </div>
             </div>
             <DialogFooter>

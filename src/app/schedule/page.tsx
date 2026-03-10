@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -12,7 +11,7 @@ import { useUsers } from "@/lib/contexts/UsersContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useUser } from "@/firebase";
 import { useMemo, useState, useEffect } from "react";
-import { format, isWithinInterval, parseISO, addMonths } from "date-fns";
+import { format, isWithinInterval, parseISO, addMonths, startOfDay, endOfDay } from "date-fns";
 import { 
   CalendarDays, 
   Search, 
@@ -34,7 +33,7 @@ import {
   ChevronRight,
   Info,
   History,
-  Infinity
+  Infinity as InfinityIcon
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -55,6 +54,7 @@ export default function ScadenzarioPage() {
   const { toast } = useToast();
   
   const [isMounted, setIsMounted] = useState(false);
+  const [now, setNow] = useState<Date | null>(null);
 
   // Filter States
   const [searchClient, setSearchClient] = useState("");
@@ -79,6 +79,7 @@ export default function ScadenzarioPage() {
 
   useEffect(() => {
     setIsMounted(true);
+    setNow(new Date());
   }, []);
 
   // Clear selection when changing type
@@ -179,16 +180,17 @@ export default function ScadenzarioPage() {
       
       let matchesDate = true;
       try {
+        if (!item.deadline) return false;
         const itemDate = parseISO(item.deadline);
-        const start = parseISO(dateFrom);
-        const end = parseISO(dateTo);
+        const start = startOfDay(parseISO(dateFrom));
+        const end = endOfDay(parseISO(dateTo));
         matchesDate = isWithinInterval(itemDate, { start, end });
       } catch (e) {
         matchesDate = true;
       }
 
       return matchesClient && matchesService && matchesStatus && matchesDate;
-    }).sort((a, b) => a.deadline.localeCompare(b.deadline));
+    }).sort((a, b) => (a.deadline || "").localeCompare(b.deadline || ""));
   }, [allPendingItems, searchClient, searchService, statusFilter, dateFrom, dateTo]);
 
   const handleToggleComplete = (jobId: string, itemIndex: number) => {
@@ -289,7 +291,7 @@ export default function ScadenzarioPage() {
     if (filteredItems.length === 0) return;
     const headers = ["Data Scadenza", "Cliente", "Servizio", "Dettagli", "Stato", "Protocollo"];
     const rows = filteredItems.map(item => [
-      format(parseISO(item.deadline), 'dd/MM/yyyy'),
+      formatDateSafe(item.deadline),
       item.clientName,
       item.serviceName,
       item.traineeName ? `Corsista: ${item.traineeName}` : "Servizio Aziendale",
@@ -308,6 +310,15 @@ export default function ScadenzarioPage() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+  };
+
+  const formatDateSafe = (dateStr?: string) => {
+    if (!dateStr || dateStr.trim() === '') return '—';
+    try {
+      return format(parseISO(dateStr), 'dd/MM/yyyy');
+    } catch (e) {
+      return '—';
+    }
   };
 
   const resetFilters = () => {
@@ -437,14 +448,14 @@ export default function ScadenzarioPage() {
               </TableHeader>
               <TableBody>
                 {filteredItems.map((item, idx) => {
-                  const isOverdue = isMounted && parseISO(item.deadline) < new Date() && item.status !== 'completed';
+                  const isOverdue = now && parseISO(item.deadline) < now && item.status !== 'completed';
                   return (
                     <TableRow key={idx} className="hover:bg-slate-50/50 transition-colors group">
                       <TableCell>
                         <div className="flex items-center gap-2">
                           <CalendarDays className={cn("h-4 w-4", isOverdue ? "text-red-500" : "text-primary")} />
                           <span className={cn("font-bold text-sm", isOverdue ? "text-red-600" : "text-slate-700")}>
-                            {format(parseISO(item.deadline), 'dd/MM/yyyy')}
+                            {formatDateSafe(item.deadline)}
                           </span>
                           {isOverdue && <AlertTriangle className="h-3 w-3 text-red-500 animate-pulse" />}
                         </div>
@@ -649,7 +660,7 @@ export default function ScadenzarioPage() {
                           <div className="flex flex-col">
                             <span className="font-bold text-sm">{item.name}</span>
                             <span className={cn("text-[10px] font-medium", selectedWorkId === `${job.id}-${idx}` ? "text-white/70" : "text-muted-foreground")}>
-                              Rif: {job.id} • Scadenza attuale: {format(parseISO(job.endDate), 'dd/MM/yyyy')}
+                              Rif: {job.id} • Scadenza attuale: {formatDateSafe(job.endDate)}
                             </span>
                           </div>
                           {selectedWorkId === `${job.id}-${idx}` && <Check className="h-4 w-4" />}
@@ -713,8 +724,8 @@ export default function ScadenzarioPage() {
                       <p className="text-xs font-black uppercase text-primary tracking-widest">Riepilogo Piano Operativo</p>
                       <p className="text-sm font-medium text-slate-700 leading-snug">
                         {repetitions > 1 
-                          ? `Verranno generate ${repetitions} scadenze ricorrenti ogni ${repeatInterval} mesi, partendo dal ${format(parseISO(deadlineDate), 'dd/MM/yyyy')}.` 
-                          : `L'attività verrà pianificata come singola scadenza il ${format(parseISO(deadlineDate), 'dd/MM/yyyy')}.`}
+                          ? `Verranno generate ${repetitions} scadenze ricorrenti ogni ${repeatInterval} mesi, partendo dal ${formatDateSafe(deadlineDate)}.` 
+                          : `L'attività verrà pianificata come singola scadenza il ${formatDateSafe(deadlineDate)}.`}
                       </p>
                       {isIntervalSynced && (
                         <p className="text-[10px] text-muted-foreground font-bold italic">

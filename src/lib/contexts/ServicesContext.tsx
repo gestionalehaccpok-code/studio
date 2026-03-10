@@ -1,15 +1,8 @@
-
 "use client";
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Service, Category, InspectionSettings } from '@/lib/types';
 import { MOCK_SERVICES, MOCK_INSPECTION_SETTINGS } from '@/lib/mock-data';
-
-interface Category {
-  id: string;
-  name: string;
-  subcategories: string[];
-}
 
 const INITIAL_CATEGORIES: Category[] = [
   { id: "cat-1", name: "Sicurezza sul Lavoro", subcategories: ["Audit", "DVR", "Ponteggi"] },
@@ -45,14 +38,35 @@ export function ServicesProvider({ children }: { children: React.ReactNode }) {
     const savedCategories = localStorage.getItem('vinsystem_categories');
     const savedInspection = localStorage.getItem('vinsystem_inspection_settings');
 
-    if (savedServices) setServices(JSON.parse(savedServices));
-    else setServices(MOCK_SERVICES);
+    if (savedServices) {
+      try {
+        setServices(JSON.parse(savedServices));
+      } catch (e) {
+        setServices(MOCK_SERVICES);
+      }
+    } else {
+      setServices(MOCK_SERVICES);
+    }
 
-    if (savedCategories) setCategoriesState(JSON.parse(savedCategories));
-    else setCategoriesState(INITIAL_CATEGORIES);
+    if (savedCategories) {
+      try {
+        setCategoriesState(JSON.parse(savedCategories));
+      } catch (e) {
+        setCategoriesState(INITIAL_CATEGORIES);
+      }
+    } else {
+      setCategoriesState(INITIAL_CATEGORIES);
+    }
 
-    if (savedInspection) setInspectionSettingsState(JSON.parse(savedInspection));
-    else setInspectionSettingsState(MOCK_INSPECTION_SETTINGS);
+    if (savedInspection) {
+      try {
+        setInspectionSettingsState(JSON.parse(savedInspection));
+      } catch (e) {
+        setInspectionSettingsState(MOCK_INSPECTION_SETTINGS);
+      }
+    } else {
+      setInspectionSettingsState(MOCK_INSPECTION_SETTINGS);
+    }
 
     setIsInitialized(true);
   }, []);
