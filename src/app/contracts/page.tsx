@@ -595,6 +595,16 @@ export default function ContrattiPage() {
     const contract = allJobs.find(j => j.id === viewingContractId);
     if (!contract) return;
 
+    // Check if payment exceeds remaining balance
+    if (manualPayAmount > contractFinancials.remaining) {
+      toast({
+        title: "Importo non valido",
+        description: `L'importo inserito (€${manualPayAmount.toLocaleString()}) supera il residuo da saldare (€${contractFinancials.remaining.toLocaleString()}).`,
+        variant: "destructive"
+      });
+      return;
+    }
+
     const newPayment: PaymentEntry = {
       id: `PAY-${Date.now()}`,
       date: manualPayDate,
@@ -1695,7 +1705,10 @@ export default function ContrattiPage() {
                             variant="outline" 
                             size="sm" 
                             className="h-8 gap-2 font-bold text-[10px] uppercase"
-                            onClick={() => setIsAddPaymentOpen(true)}
+                            onClick={() => {
+                              setIsAddPaymentOpen(true);
+                              setManualPayAmount(contractFinancials.remaining);
+                            }}
                           >
                             <Plus className="h-3 w-3" /> Registra Pagamento Manuale
                           </Button>
@@ -1890,54 +1903,174 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Aggiungi Corsista */}
-        <Dialog open={isAddTraineeOpen} onOpenChange={setIsAddTraineeOpen}>
-          <DialogContent className="sm:max-w-[550px] rounded-2xl">
+        {/* Modal Registra Pagamento Manuale */}
+        <Dialog open={isAddManualPaymentOpen} onOpenChange={setIsAddPaymentOpen}>
+          <DialogContent className="sm:max-w-[450px]">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-xl font-black">
-                <UserPlus className="h-5 w-5 text-primary" /> Aggiungi Partecipante Corso
+                <Banknote className="h-5 w-5 text-green-600" /> Registra Incasso
               </DialogTitle>
-              <DialogDescription className="text-xs font-medium">Inserisci i dati anagrafici e contrattuali del corsista.</DialogDescription>
+              <DialogDescription>Inserisci i dettagli del pagamento ricevuto.</DialogDescription>
             </DialogHeader>
             <div className="grid gap-6 py-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Data Incasso</Label>
+                  <Input type="date" value={manualPayDate} onChange={e => setManualPayDate(e.target.value)} className="rounded-xl" />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Importo (€)</Label>
+                  <Input 
+                    type="number" 
+                    value={manualPayAmount} 
+                    onChange={e => setManualPayAmount(parseFloat(e.target.value))} 
+                    className="rounded-xl font-bold text-green-600"
+                    max={contractFinancials.remaining}
+                  />
+                </div>
+              </div>
               <div className="space-y-2">
-                <Label className="text-[10px] uppercase font-black text-muted-foreground">Nominativo Completo</Label>
-                <Input value={newTrainee.name} onChange={e => setNewTrainee({...newTrainee, name: e.target.value})} placeholder="Nome e Cognome" className="h-10 rounded-xl" />
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Metodo di Pagamento</Label>
+                <Select value={manualPayMethod} onValueChange={setManualPayMethod}>
+                  <SelectTrigger className="rounded-xl"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="bonifico">Bonifico Bancario</SelectItem>
+                    <SelectItem value="contanti">Contanti</SelectItem>
+                    <SelectItem value="assegno">Assegno</SelectItem>
+                    <SelectItem value="pos">Carta / POS</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Luogo di Nascita</Label>
-                  <Input value={newTrainee.birthPlace} onChange={e => setNewTrainee({...newTrainee, birthPlace: e.target.value})} className="h-10 rounded-xl" />
-                </div>
-                <div className="space-y-2">
-                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Data di Nascita</Label>
-                  <Input type="date" value={newTrainee.birthDate} onChange={e => setNewTrainee({...newTrainee, birthDate: e.target.value})} className="h-10 rounded-xl" />
-                </div>
+              <div className="space-y-2">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Note / Riferimento</Label>
+                <Input value={manualPayNote} onChange={e => setManualPayNote(e.target.value)} placeholder="es. Saldo fattura..." className="rounded-xl" />
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Ruolo Aziendale</Label>
-                  <Input value={newTrainee.jobRole} onChange={e => setNewTrainee({...newTrainee, jobRole: e.target.value})} placeholder="es. Operaio, Impiegato..." className="h-10 rounded-xl" />
-                </div>
-                <div className="space-y-2">
-                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Data Assunzione</Label>
-                  <Input type="date" value={newTrainee.hireDate} onChange={e => setNewTrainee({...newTrainee, hireDate: e.target.value})} className="h-10 rounded-xl" />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-4 border-t pt-4">
-                <div className="space-y-2">
-                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Email</Label>
-                  <Input type="email" value={newTrainee.email} onChange={e => setNewTrainee({...newTrainee, email: e.target.value})} placeholder="email@esempio.it" className="h-10 rounded-xl" />
-                </div>
-                <div className="space-y-2">
-                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Telefono</Label>
-                  <Input type="tel" value={newTrainee.phone} onChange={e => setNewTrainee({...newTrainee, phone: e.target.value})} placeholder="+39 ..." className="h-10 rounded-xl" />
-                </div>
+              <div className="p-3 bg-blue-50 border border-blue-100 rounded-xl flex gap-2">
+                <Info className="h-4 w-4 text-blue-600 shrink-0 mt-0.5" />
+                <p className="text-[10px] text-blue-800 leading-tight">
+                  Residuo massimo incassabile: <strong>€{contractFinancials.remaining.toLocaleString()}</strong>.
+                  Il sistema non accetta importi superiori al totale del contratto.
+                </p>
               </div>
             </div>
-            <DialogFooter className="bg-slate-50 p-4 -m-6 mt-2 rounded-b-2xl border-t">
-              <Button variant="ghost" onClick={() => setIsAddTraineeOpen(false)} className="font-bold">Annulla</Button>
-              <Button onClick={handleAddTrainee} className="font-black px-8 rounded-xl shadow-lg shadow-primary/20">Registra Corsista</Button>
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setIsAddPaymentOpen(false)}>Annulla</Button>
+              <Button onClick={handleSaveManualPayment} className="font-bold px-8 rounded-xl bg-green-600 hover:bg-green-700">Salva Pagamento</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Conferma Rata */}
+        <Dialog open={isConfirmInstallmentOpen} onOpenChange={setIsConfirmInstallmentOpen}>
+          <DialogContent className="sm:max-w-[400px]">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-xl font-black">
+                <CheckCircle2 className="h-5 w-5 text-green-600" /> Conferma Incasso Rata
+              </DialogTitle>
+            </DialogHeader>
+            <div className="py-6 space-y-4">
+              <div className="p-4 bg-slate-50 border rounded-xl space-y-2">
+                <p className="text-[10px] uppercase font-black text-muted-foreground">Dettagli Rata</p>
+                <div className="flex justify-between items-center">
+                  <span className="font-bold text-slate-700">Rata #{selectedInstallmentIdx !== null ? selectedInstallmentIdx + 1 : ''}</span>
+                  <span className="text-lg font-black text-primary">
+                    €{selectedInstallmentIdx !== null && viewingContract?.installments ? viewingContract.installments[selectedInstallmentIdx].amount.toLocaleString() : '0'}
+                  </span>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Data Effettiva Incasso</Label>
+                <Input type="date" value={actualCollectionDate} onChange={e => setActualCollectionDate(e.target.value)} className="rounded-xl" />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setIsConfirmInstallmentOpen(false)}>Annulla</Button>
+              <Button onClick={handleConfirmInstallment} className="font-bold px-8 rounded-xl bg-green-600 hover:bg-green-700">Conferma Rata</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Assignment Modal */}
+        <Dialog open={isAssignmentModalOpen} onOpenChange={setIsAssignmentModalOpen}>
+          <DialogContent className="sm:max-w-[600px] rounded-2xl overflow-hidden p-0">
+            <DialogHeader className="p-6 border-b bg-slate-50/50">
+              <DialogTitle className="text-xl font-black tracking-tight flex items-center gap-2">
+                <UserCog className="h-5 w-5 text-primary" /> Pianificazione Lavorazione
+              </DialogTitle>
+              <DialogDescription className="font-bold text-[10px] uppercase text-primary tracking-widest">
+                {assignmentTargetIdx !== null && viewingContract?.items?.[assignmentTargetIdx].name}
+              </DialogDescription>
+            </DialogHeader>
+            
+            <div className="p-6 space-y-6">
+              <div className="grid grid-cols-2 gap-6">
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Data Scadenza Attività</Label>
+                  <Input type="date" value={assignDeadline} onChange={e => setAssignDeadline(e.target.value)} className="h-11 rounded-xl" />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Operatore Incaricato</Label>
+                  <div className="grid grid-cols-1 gap-2 p-2 bg-slate-100/50 rounded-xl border max-h-[150px] overflow-y-auto">
+                    {officeAndAdminUsers.map(u => (
+                      <div key={u.id} className="flex items-center space-x-2 p-1.5 hover:bg-white rounded-lg transition-colors">
+                        <Checkbox 
+                          id={`user-assign-${u.id}`} 
+                          checked={assignUsers.includes(u.id)}
+                          onCheckedChange={(checked) => {
+                            if (checked) setAssignUsers([...assignUsers, u.id]);
+                            else setAssignUsers(assignUsers.filter(id => id !== u.id));
+                          }}
+                        />
+                        <Label htmlFor={`user-assign-${u.id}`} className="flex-1 cursor-pointer text-xs font-bold">{u.name}</Label>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest flex items-center gap-2">
+                  <ListTodo className="h-3 w-3" /> Checklist Operativa (Task Interni)
+                </Label>
+                <div className="flex gap-2">
+                  <Input 
+                    placeholder="Aggiungi punto di controllo..." 
+                    className="h-10 rounded-xl"
+                    value={newChecklistItem}
+                    onChange={(e) => setNewChecklistItem(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && handleAddChecklistItem()}
+                  />
+                  <Button size="icon" className="rounded-xl shrink-0" onClick={handleAddChecklistItem}>
+                    <Plus className="h-4 w-4" />
+                  </Button>
+                </div>
+                <div className="space-y-2 bg-slate-50 p-3 rounded-xl border border-dashed">
+                  {assignChecklist.map((item) => (
+                    <div key={item.id} className="flex items-center justify-between p-2 bg-white rounded-lg border shadow-sm group">
+                      <span className="text-xs font-medium text-slate-700">{item.label}</span>
+                      <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive opacity-0 group-hover:opacity-100" onClick={() => setAssignChecklist(assignChecklist.filter(i => i.id !== item.id))}>
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  ))}
+                  {assignChecklist.length === 0 && <p className="text-[10px] text-center text-muted-foreground italic py-2">Nessun task specifico definito.</p>}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Note e Istruzioni per l'operatore</Label>
+                <Textarea 
+                  placeholder="Inserisci dettagli utili allo svolgimento della pratica..." 
+                  className="min-h-[100px] rounded-xl bg-slate-50 border-none shadow-inner"
+                  value={assignNotes}
+                  onChange={(e) => setAssignNotes(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <DialogFooter className="p-6 border-t bg-slate-50/50">
+              <Button variant="ghost" onClick={() => setIsAssignmentModalOpen(false)} className="font-bold rounded-xl px-6">Annulla</Button>
+              <Button onClick={handleSaveAssignment} className="font-black px-10 rounded-xl shadow-lg shadow-primary/20">Salva e Pianifica</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
