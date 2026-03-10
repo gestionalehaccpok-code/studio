@@ -5,15 +5,17 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Search, Eye, Calendar, Building2, ClipboardCheck, Check, PenTool, ChevronRight, ChevronLeft, FlaskConical, Droplets, Pizza, Trash2, MapPin, Beaker, Loader2, FileDown, MessageSquare, Wand2, Clock, Thermometer, ListChecks, Info, FileText, ExternalLink, Filter, X, User } from "lucide-react";
+import { Plus, Search, Eye, Calendar, Building2, ClipboardCheck, Check, PenTool, ChevronRight, ChevronLeft, FlaskConical, Droplets, Pizza, Trash2, MapPin, Beaker, Loader2, FileDown, MessageSquare, Wand2, Clock, Thermometer, ListChecks, Info, FileText, ExternalLink, Filter, X, User, AlertTriangle } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
+import { useLab } from "@/lib/contexts/LabContext";
 import { useUser } from "@/firebase";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
@@ -43,6 +45,7 @@ export default function InspectionsPage() {
   const { clients: allClients } = useClients();
   const { users } = useUsers();
   const { user: authUser } = useUser();
+  const { shipmentLists, updateShipmentList } = useLab();
   const { inspectionSettings } = useServices();
   const { toast } = useToast();
   
@@ -136,7 +139,6 @@ export default function InspectionsPage() {
       let matchesDate = true;
       if (dateFrom || dateTo) {
         try {
-          // Report date is in dd/MM/yyyy format
           const reportDateObj = parse(r.date, 'dd/MM/yyyy', new Date());
           const from = dateFrom ? parseISO(dateFrom) : new Date(1970, 0, 1);
           const to = dateTo ? parseISO(dateTo) : new Date(2100, 0, 1);
@@ -199,6 +201,27 @@ export default function InspectionsPage() {
     toast({ title: "Verbale Ispezione Finalizzato", description: `Il verbale ${newReport.id} è stato salvato e archiviato.` });
   };
 
+  const handleDeleteReport = (reportId: string) => {
+    // 1. Rimuovi il verbale dai reports
+    const updatedReports = reports.filter(r => r.id !== reportId);
+    setReports(updatedReports);
+    localStorage.setItem('vinsystem_inspection_reports', JSON.stringify(updatedReports));
+
+    // 2. Rimuovi eventuali campioni collegati dalle liste del laboratorio
+    shipmentLists.forEach(list => {
+      const filteredSamples = list.samples.filter(s => s.contractId !== reportId);
+      if (filteredSamples.length !== list.samples.length) {
+        updateShipmentList(list.id, { samples: filteredSamples });
+      }
+    });
+
+    toast({
+      title: "Verbale Eliminato",
+      description: `Il verbale ${reportId} e tutti i campionamenti associati sono stati rimossi.`,
+      variant: "destructive"
+    });
+  };
+
   const resetForm = () => {
     setStep(1);
     setSelectedClientId(null);
@@ -229,7 +252,6 @@ export default function InspectionsPage() {
     window.open(url, '_blank');
   };
 
-  // Signature Canvas Helpers
   const startDrawing = (e: any) => {
     setIsDrawing(true);
     draw(e);
@@ -277,7 +299,6 @@ export default function InspectionsPage() {
           </Button>
         </div>
 
-        {/* Filtri di Ricerca */}
         <Card className="shadow-sm border-none bg-white">
           <CardHeader className="pb-4">
             <CardTitle className="text-lg font-bold flex items-center gap-2">
@@ -351,7 +372,6 @@ export default function InspectionsPage() {
           </CardContent>
         </Card>
 
-        {/* Tabella Verbali */}
         <Card className="shadow-sm border-none bg-white overflow-hidden">
           <CardHeader className="bg-slate-50/50 border-b">
             <div className="flex items-center justify-between">
@@ -377,16 +397,54 @@ export default function InspectionsPage() {
                   const client = allClients.find(cl => cl.id === (contract?.clientId || selectedClientId));
                   const inspector = users.find(u => u.id === r.inspectorId);
                   return (
-                    <TableRow key={r.id} className="hover:bg-slate-50/50 transition-colors">
+                    <TableRow key={r.id} className="hover:bg-slate-50/50 transition-colors group">
                       <TableCell className="font-mono text-xs font-black text-primary">{r.id}</TableCell>
                       <TableCell className="text-sm font-medium">{r.date}</TableCell>
                       <TableCell className="font-bold text-sm text-slate-700">{client?.name || 'N/D'}</TableCell>
                       <TableCell className="font-mono text-[10px] text-muted-foreground uppercase">{r.contractId}</TableCell>
                       <TableCell className="text-xs">{inspector?.name}</TableCell>
                       <TableCell className="text-right">
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-primary hover:bg-primary/10" onClick={() => setViewingReport(r)}>
-                          <Eye className="h-4 w-4" />
-                        </Button>
+                        <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-primary hover:bg-primary/10" onClick={() => setViewingReport(r)}>
+                            <Eye className="h-4 w-4" />
+                          </Button>
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-red-50">
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent className="rounded-2xl border-none shadow-2xl">
+                              <AlertDialogHeader>
+                                <div className="flex items-center gap-3 text-destructive mb-2">
+                                  <div className="p-3 bg-red-100 rounded-2xl">
+                                    <AlertTriangle className="h-6 w-6" />
+                                  </div>
+                                  <AlertDialogTitle className="text-2xl font-black tracking-tight">Eliminazione Definitiva</AlertDialogTitle>
+                                </div>
+                                <AlertDialogDescription className="text-sm font-medium text-slate-600 leading-relaxed">
+                                  Sei sicuro di voler eliminare il verbale <strong className="text-slate-900">{r.id}</strong>?<br /><br />
+                                  Questa azione rimuoverà <strong className="text-red-600">PERMANENTEMENTE</strong>:
+                                  <ul className="list-disc list-inside mt-2 space-y-1">
+                                    <li>Il documento tecnico dall'archivio verbali</li>
+                                    <li>Tutti i campionamenti associati dalla sezione Laboratorio</li>
+                                    <li>Eventuali referti già inseriti in liste di spedizione</li>
+                                  </ul>
+                                  <span className="block mt-4 font-bold text-slate-800">L'azione è irreversibile.</span>
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-2xl border-t flex gap-2">
+                                <AlertDialogCancel className="rounded-xl font-bold border-none shadow-none bg-transparent hover:bg-slate-200">Annulla</AlertDialogCancel>
+                                <AlertDialogAction 
+                                  className="rounded-xl font-black bg-red-600 hover:bg-red-700 shadow-lg shadow-red-100 px-8"
+                                  onClick={() => handleDeleteReport(r.id)}
+                                >
+                                  Elimina Definitivamente
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        </div>
                       </TableCell>
                     </TableRow>
                   );
@@ -430,7 +488,6 @@ export default function InspectionsPage() {
 
             <div className="flex-1 overflow-y-auto p-8 bg-slate-100/30">
               <div className="max-w-4xl mx-auto space-y-8">
-                {/* Anteprima Documento */}
                 <div className="bg-white shadow-xl border p-12 text-slate-800 space-y-10 min-h-[1000px] relative rounded-lg">
                   <div className="flex justify-between items-start border-b-2 border-primary pb-6">
                     <div className="space-y-1">
@@ -497,7 +554,6 @@ export default function InspectionsPage() {
                     <div className="space-y-4">
                       <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b pb-1">Campionamenti Eseguiti</h3>
                       <div className="space-y-6">
-                        {/* Tamponi */}
                         {(viewingReport?.inspectionData?.tamponi?.length || 0) > 0 && (
                           <div className="space-y-2">
                             <p className="text-[9px] font-black uppercase text-muted-foreground flex items-center gap-2"><FlaskConical className="h-3 w-3 text-primary" /> Tamponi Superficiali</p>
@@ -515,7 +571,6 @@ export default function InspectionsPage() {
                           </div>
                         )}
 
-                        {/* Acqua */}
                         {(viewingReport?.inspectionData?.prelieviAcqua?.length || 0) > 0 && (
                           <div className="space-y-2">
                             <p className="text-[9px] font-black uppercase text-blue-600 flex items-center gap-2"><Droplets className="h-4 w-4" /> Analisi Matrice Acqua</p>
@@ -536,7 +591,6 @@ export default function InspectionsPage() {
                           </div>
                         )}
 
-                        {/* Alimenti */}
                         {(viewingReport?.inspectionData?.prelieviAlimenti?.length || 0) > 0 && (
                           <div className="space-y-2">
                             <p className="text-[9px] font-black uppercase text-orange-600 flex items-center gap-2"><Pizza className="h-3 w-3" /> Matrici Alimentari</p>
@@ -711,7 +765,6 @@ export default function InspectionsPage() {
             </DialogHeader>
 
             <div className="flex-1 overflow-y-auto p-8">
-              {/* Step 1: Cliente */}
               {step === 1 && (
                 <div className="space-y-6">
                   <div className="space-y-4">
@@ -755,7 +808,6 @@ export default function InspectionsPage() {
                 </div>
               )}
 
-              {/* Step 2: Checklist */}
               {step === 2 && (
                 <div className="space-y-6">
                   <div className="flex items-center justify-between border-b pb-4">
@@ -809,7 +861,6 @@ export default function InspectionsPage() {
                 </div>
               )}
 
-              {/* Step 3: Campionamenti */}
               {step === 3 && (
                 <div className="space-y-8">
                   <div className="flex items-center justify-between border-b pb-4">
@@ -820,7 +871,6 @@ export default function InspectionsPage() {
                     <Badge variant="secondary" className="font-black">LABORATORIO</Badge>
                   </div>
 
-                  {/* Tamponi */}
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
                       <Label className="text-sm font-black uppercase text-primary flex items-center gap-2">
@@ -880,7 +930,6 @@ export default function InspectionsPage() {
 
                   <Separator />
 
-                  {/* Acqua */}
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
                       <Label className="text-sm font-black uppercase text-blue-600 flex items-center gap-2">
@@ -948,7 +997,6 @@ export default function InspectionsPage() {
 
                   <Separator />
 
-                  {/* Alimenti */}
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
                       <Label className="text-sm font-black uppercase text-orange-600 flex items-center gap-2">
@@ -1008,7 +1056,6 @@ export default function InspectionsPage() {
                 </div>
               )}
 
-              {/* Step 4: Note e AI */}
               {step === 4 && (
                 <div className="space-y-6">
                   <div className="flex items-center justify-between border-b pb-4">
@@ -1040,7 +1087,6 @@ export default function InspectionsPage() {
                 </div>
               )}
 
-              {/* Step 5: Firma */}
               {step === 5 && (
                 <div className="space-y-8">
                   <div className="flex items-center justify-between border-b pb-4">
