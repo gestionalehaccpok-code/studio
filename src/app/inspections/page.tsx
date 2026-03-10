@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Search, Eye, Calendar, Building2, ClipboardCheck, Check, PenTool, ChevronRight, ChevronLeft, FlaskConical, Droplets, Pizza, Trash2, MapPin, Beaker, Loader2, FileDown, MessageSquare, Wand2, Clock, Thermometer, ListChecks, Info, FileText, ExternalLink } from "lucide-react";
+import { Plus, Search, Eye, Calendar, Building2, ClipboardCheck, Check, PenTool, ChevronRight, ChevronLeft, FlaskConical, Droplets, Pizza, Trash2, MapPin, Beaker, Loader2, FileDown, MessageSquare, Wand2, Clock, Thermometer, ListChecks, Info, FileText, ExternalLink, Filter, X, User } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useJobs } from "@/lib/contexts/JobsContext";
@@ -17,7 +17,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { format } from "date-fns";
+import { format, parse, isWithinInterval, startOfDay, endOfDay, parseISO } from "date-fns";
 import { InspectionReport, InspectionData, ChecklistItem, Contract } from "@/lib/types";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
@@ -50,11 +50,17 @@ export default function InspectionsPage() {
   const [reports, setReports] = useState<InspectionReport[]>([]);
   const [isNewReportOpen, setIsNewReportOpen] = useState(false);
   const [viewingReport, setViewingReport] = useState<InspectionReport | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
   const [isMounted, setIsMounted] = useState(false);
   const [isSuggesting, setIsSuggesting] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   
+  // Advanced Filters State
+  const [searchQuery, setSearchQuery] = useState("");
+  const [clientFilter, setClientFilter] = useState("");
+  const [inspectorFilter, setInspectorFilter] = useState("all");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+
   // Wizard state
   const [step, setStep] = useState(1);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
@@ -122,12 +128,35 @@ export default function InspectionsPage() {
     return accessibleReports.filter(r => {
       const contract = allContracts.find(c => c.id === r.contractId);
       const client = allClients.find(cl => cl.id === (contract?.clientId || r.id.split('-')[0]));
-      const search = searchQuery.toLowerCase();
-      return r.id.toLowerCase().includes(search) || 
-             client?.name.toLowerCase().includes(search) ||
-             r.contractId.toLowerCase().includes(search);
+      
+      const matchesSearch = searchQuery === "" || r.id.toLowerCase().includes(searchQuery.toLowerCase()) || r.contractId.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesClient = clientFilter === "" || client?.name.toLowerCase().includes(clientFilter.toLowerCase());
+      const matchesInspector = inspectorFilter === "all" || r.inspectorId === inspectorFilter;
+      
+      let matchesDate = true;
+      if (dateFrom || dateTo) {
+        try {
+          // Report date is in dd/MM/yyyy format
+          const reportDateObj = parse(r.date, 'dd/MM/yyyy', new Date());
+          const from = dateFrom ? parseISO(dateFrom) : new Date(1970, 0, 1);
+          const to = dateTo ? parseISO(dateTo) : new Date(2100, 0, 1);
+          matchesDate = isWithinInterval(reportDateObj, { start: startOfDay(from), end: endOfDay(to) });
+        } catch (e) {
+          matchesDate = true;
+        }
+      }
+
+      return matchesSearch && matchesClient && matchesInspector && matchesDate;
     });
-  }, [accessibleReports, allContracts, allClients, searchQuery]);
+  }, [accessibleReports, allContracts, allClients, searchQuery, clientFilter, inspectorFilter, dateFrom, dateTo]);
+
+  const resetFilters = () => {
+    setSearchQuery("");
+    setClientFilter("");
+    setInspectorFilter("all");
+    setDateFrom("");
+    setDateTo("");
+  };
 
   const handleAiPopulate = async () => {
     if (!reportNotes) {
@@ -248,23 +277,87 @@ export default function InspectionsPage() {
           </Button>
         </div>
 
-        {/* Ricerca */}
-        <Card className="p-4 shadow-sm border-none bg-white">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input 
-              placeholder="Cerca per ID verbale, cliente o protocollo..." 
-              className="pl-10 h-11 border-none bg-slate-50 shadow-inner rounded-xl"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          </div>
+        {/* Filtri di Ricerca */}
+        <Card className="shadow-sm border-none bg-white">
+          <CardHeader className="pb-4">
+            <CardTitle className="text-lg font-bold flex items-center gap-2">
+              <Filter className="h-4 w-4" /> Filtri di Ricerca
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">ID / Protocollo</Label>
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input 
+                    placeholder="ID verbale..." 
+                    className="pl-9 h-9 text-xs" 
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Cliente</Label>
+                <div className="relative">
+                  <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input 
+                    placeholder="Nome azienda..." 
+                    className="pl-9 h-9 text-xs" 
+                    value={clientFilter}
+                    onChange={(e) => setClientFilter(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Ispettore</Label>
+                <Select value={inspectorFilter} onValueChange={setInspectorFilter}>
+                  <SelectTrigger className="h-9 text-xs">
+                    <SelectValue placeholder="Tutti" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tutti gli ispettori</SelectItem>
+                    {users.map(u => (
+                      <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Data Dal</Label>
+                <Input 
+                  type="date" 
+                  className="h-9 text-xs" 
+                  value={dateFrom}
+                  onChange={(e) => setDateFrom(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Data Al</Label>
+                <Input 
+                  type="date" 
+                  className="h-9 text-xs" 
+                  value={dateTo}
+                  onChange={(e) => setDateTo(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="flex justify-end mt-4">
+              <Button variant="ghost" size="sm" onClick={resetFilters} className="text-[10px] uppercase font-bold gap-2">
+                <X className="h-3 w-3" /> Resetta Filtri
+              </Button>
+            </div>
+          </CardContent>
         </Card>
 
         {/* Tabella Verbali */}
         <Card className="shadow-sm border-none bg-white overflow-hidden">
           <CardHeader className="bg-slate-50/50 border-b">
-            <CardTitle className="text-base font-bold">Archivio Verbali Emessi</CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-base font-bold">Archivio Verbali Emessi</CardTitle>
+              <Badge variant="secondary" className="font-black">{filteredReports.length} Record</Badge>
+            </div>
           </CardHeader>
           <CardContent className="p-0">
             <Table>
@@ -301,7 +394,7 @@ export default function InspectionsPage() {
                 {filteredReports.length === 0 && (
                   <TableRow>
                     <TableCell colSpan={6} className="h-32 text-center text-muted-foreground italic">
-                      Nessun verbale trovato.
+                      Nessun verbale trovato per i criteri selezionati.
                     </TableCell>
                   </TableRow>
                 )}
