@@ -811,18 +811,21 @@ export default function ClientsPage() {
                           </TableCell>
                           <TableCell>
                             <div className="flex flex-col gap-0.5">
-                              {(client.assignedUserIds || []).map(userId => {
-                                const user = users.find(u => u.id === userId);
-                                if (!user) return null;
-                                return (
-                                  <span key={userId} className="text-xs font-medium text-slate-700">
-                                    {user.name}
+                              {(() => {
+                                const assignedStaff = (client.assignedUserIds || [])
+                                  .map(userId => users.find(u => u.id === userId))
+                                  .filter(u => u && (u.role === 'consulente' || u.role === 'capo area'));
+
+                                if (assignedStaff.length === 0) {
+                                  return <span className="text-[10px] text-muted-foreground italic">Non assegnato</span>;
+                                }
+
+                                return assignedStaff.map(user => (
+                                  <span key={user?.id} className="text-xs font-medium text-slate-700">
+                                    {user?.name}
                                   </span>
-                                );
-                              })}
-                              {(!client.assignedUserIds || client.assignedUserIds.length === 0) && (
-                                <span className="text-[10px] text-muted-foreground italic">Non assegnato</span>
-                              )}
+                                ));
+                              })()}
                             </div>
                           </TableCell>
                           <TableCell>
@@ -1547,7 +1550,7 @@ export default function ClientsPage() {
                             <Badge variant="outline" className={cn(
                               "uppercase text-[8px] font-black px-3 py-0.5",
                               item.status === 'conforme' ? "bg-green-100 text-green-700 border-green-200" :
-                              item.status === 'non_conforme' ? "bg-red-100 text-red-700 border-red-200" : "bg-slate-100 text-slate-500"
+                              item.status === 'non_conforme' ? "bg-red-100 text-red-700 border-red-200" : "bg-slate-100 text-slate-50"
                             )}>
                               {item.status.replace('_', ' ')}
                             </Badge>
