@@ -986,7 +986,7 @@ export default function ContrattiPage() {
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                         <Input placeholder="Cerca azienda..." value={clientSearch} onChange={e => setClientSearch(e.target.value)} className="pl-10 h-11" />
                       </div>
-                      <ScrollArea className="h-[300px] border rounded-xl p-2 bg-slate-50/50">
+                      <ScrollArea className="h-[300px] border rounded-xl p-2 bg-slate-50/50 shadow-inner overflow-hidden">
                         {accessibleClients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).map(c => (
                           <div key={c.id} className={cn("p-4 rounded-lg cursor-pointer transition-all border mb-2 flex items-center justify-between group", selectedClientId === c.id ? "bg-primary text-white border-primary shadow-md" : "bg-white hover:bg-slate-50")} onClick={() => setSelectedClientId(c.id)}>
                             <div className="flex items-center gap-3">
@@ -1346,13 +1346,15 @@ export default function ContrattiPage() {
                           <Button className="w-full bg-blue-600 hover:bg-blue-700 h-11 font-bold rounded-xl gap-2 shadow-lg shadow-blue-100" onClick={handleSendOtpViaWhatsApp} disabled={!selectedClientId}><Send className="h-4 w-4" /> Invia Codice di Sottoscrizione</Button>
                         ) : (
                           <div className="space-y-4 animate-in zoom-in duration-300">
-                            <div className="space-y-4 animate-in zoom-in duration-300">
-                              <div className="space-y-2">
-                                <Label className="text-[10px] font-black uppercase text-muted-foreground">Codice Ricevuto dal Cliente</Label>
-                                <Input placeholder="123456" className="h-12 text-center text-xl font-black tracking-widest" value={enteredOtpCode} onChange={(e) => setEnteredOtpCode(e.target.value)} maxLength={6} />
-                              </div>
-                              {enteredOtpCode === randomOtpCode && <div className="flex items-center justify-center gap-2 text-green-600 font-bold animate-in fade-in"><CheckCircle2 className="h-5 w-5" /> Codice Validato</div>}
+                            <div className="space-y-2">
+                              <Label className="text-[10px] font-black uppercase text-muted-foreground">Codice Ricevuto dal Cliente</Label>
+                              <Input placeholder="123456" className="h-12 text-center text-xl font-black tracking-widest" value={enteredOtpCode} onChange={(e) => setEnteredOtpCode(e.target.value)} maxLength={6} />
                             </div>
+                            {enteredOtpCode === randomOtpCode ? (
+                              <div className="flex items-center justify-center gap-2 text-green-600 font-bold animate-in fade-in"><CheckCircle2 className="h-5 w-5" /> Codice Validato</div>
+                            ) : (
+                              enteredOtpCode.length === 6 && <div className="text-destructive text-[10px] font-bold">Codice non corretto</div>
+                            )}
                           </div>
                         )}
                       </div>
@@ -1480,7 +1482,7 @@ export default function ContrattiPage() {
 
               <div className="flex-1 overflow-hidden bg-slate-50/50">
                 <TabsContent value="anteprima" className="h-full m-0 p-8 overflow-y-auto">
-                  <div id="preview-contract-container" className="bg-white shadow-xl mx-auto p-12 min-h-[1000px] border max-w-[800px] text-slate-800 flex flex-col">
+                  <div id="export-contract-container" className="bg-white shadow-xl mx-auto p-12 min-h-[1000px] border max-w-[800px] text-slate-800 flex flex-col">
                     <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-8">
                       <div className="space-y-1">
                         {logo && <Image src={logo.imageUrl} alt="Logo" width={180} height={60} className="mb-2 object-contain" />}
@@ -1602,7 +1604,7 @@ export default function ContrattiPage() {
                 </TabsContent>
 
                 <TabsContent value="adesione-corsi" className="h-full m-0 p-8 overflow-y-auto">
-                  <div id="preview-trainee-list-container" className="bg-white shadow-xl mx-auto p-12 min-h-[1000px] border max-w-[800px] text-slate-800 flex flex-col">
+                  <div id="export-trainee-list-container" className="bg-white shadow-xl mx-auto p-12 min-h-[1000px] border max-w-[800px] text-slate-800 flex flex-col">
                     <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-8">
                       <div className="space-y-1">
                         {logo && <Image src={logo.imageUrl} alt="Logo" width={180} height={60} className="mb-2 object-contain" />}
@@ -2150,7 +2152,7 @@ export default function ContrattiPage() {
                 <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Note e Istruzioni per l'operatore</Label>
                 <Textarea 
                   placeholder="Inserisci dettagli utili allo svolgimento della pratica..." 
-                  className="min-h-[100px] rounded-xl bg-slate-50 border-none shadow-inner rounded-xl text-sm"
+                  className="min-h-[100px] rounded-xl bg-slate-50 border-none shadow-inner text-sm"
                   value={assignNotes}
                   onChange={(e) => setAssignNotes(e.target.value)}
                 />

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Search, Eye, Calendar, Building2, ClipboardCheck, Check, PenTool, ChevronRight, ChevronLeft, FlaskConical, Droplets, Pizza, Trash2, MapPin, Beaker, Loader2, FileDown, MessageSquare, Wand2, Clock, Thermometer, ListChecks, Info, FileText, ExternalLink, Filter, X, User, AlertTriangle } from "lucide-react";
+import { Plus, Search, Eye, Calendar, Building2, ClipboardCheck, Check, PenTool, ChevronRight, ChevronLeft, FlaskConical, Droplets, Pizza, Trash2, MapPin, Beaker, Loader2, FileDown, MessageSquare, Wand2, Clock, Thermometer, ListChecks, Info, FileText, ExternalLink, Filter, X, User, AlertTriangle, Smartphone, Send, CheckCircle2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useJobs } from "@/lib/contexts/JobsContext";
@@ -75,6 +75,12 @@ export default function InspectionsPage() {
   const [hasSignature, setHasSignature] = useState(false);
   const [signatureMethod, setSignatureMethod] = useState("grafica");
   const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  // OTP States
+  const [randomOtpCode, setRandomOtpCode] = useState("");
+  const [enteredOtpCode, setEnteredOtpCode] = useState("");
+  const [isOtpSent, setIsOtpSent] = useState(false);
+  const [otpTimestamp, setOtpTimestamp] = useState<string | null>(null);
   
   const [inspectionData, setInspectionData] = useState<InspectionData>({
     tamponi: [], 
@@ -190,6 +196,22 @@ export default function InspectionsPage() {
     }
   };
 
+  const handleSendOtpViaWhatsApp = () => {
+    const client = allClients.find(c => c.id === selectedClientId);
+    if (!client || !client.phone) {
+      toast({ title: "Errore", description: "Il cliente non ha un numero di cellulare registrato.", variant: "destructive" });
+      return;
+    }
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    setRandomOtpCode(code);
+    setIsOtpSent(true);
+    setOtpTimestamp(new Date().toISOString());
+    const message = `Gentile cliente, il tuo codice di validazione per il verbale Chemichal S.p.A. è: ${code}. Inseriscilo nel portale per completare la firma.`;
+    const url = `https://wa.me/${client.phone.replace(/\s+/g, '')}?text=${encodeURIComponent(message)}`;
+    window.open(url, '_blank');
+    toast({ title: "Codice Inviato", description: `Controlla il dispositivo con WhatsApp per il codice: ${code}` });
+  };
+
   const handleSaveReport = () => {
     if (!selectedClientId || !currentUserProfile) return;
     
@@ -205,7 +227,7 @@ export default function InspectionsPage() {
       inspectionData: inspectionData,
       signature: signatureMethod === 'grafica' 
         ? (hasSignature ? { method: 'grafica', data: canvasRef.current?.toDataURL() } : undefined)
-        : { method: 'otp', otpDetails: { code: "123456", phone: client?.phone || "N/D", timestamp: new Date().toISOString() } }
+        : { method: 'otp', otpDetails: { code: randomOtpCode, phone: client?.phone || "N/D", timestamp: otpTimestamp || new Date().toISOString() } }
     };
 
     setReports([newReport, ...reports]);
@@ -242,6 +264,10 @@ export default function InspectionsPage() {
     setReportNotes("");
     setHasSignature(false);
     setSignatureMethod("grafica");
+    setRandomOtpCode("");
+    setEnteredOtpCode("");
+    setIsOtpSent(false);
+    setOtpTimestamp(null);
     setInspectionData({
       tamponi: [], 
       prelieviAcqua: [], 
@@ -639,9 +665,11 @@ export default function InspectionsPage() {
                     <div className="flex-1 pt-2">
                       <p className="text-[8px] font-black uppercase text-muted-foreground mb-8">Il Committente (Timbro e Firma)</p>
                       {viewingReport?.signature?.data && <img src={viewingReport.signature.data} alt="Firma" className="h-16 object-contain" />}
-                      {viewingReport?.signature?.method === 'otp' && (
-                        <div className="text-[9px] font-bold text-green-600 flex items-center gap-2">
-                          <Check className="h-3 w-3" /> Firmato digitalmente via OTP WhatsApp
+                      {viewingReport?.signature?.method === 'otp' && viewingReport.signature.otpDetails && (
+                        <div className="text-[9px] font-bold text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100 space-y-1">
+                          <p className="flex items-center gap-2"><Smartphone className="h-4 w-4" /> Validato tramite OTP WhatsApp</p>
+                          <p className="text-slate-500 font-bold opacity-70">Cell: {viewingReport.signature.otpDetails.phone}</p>
+                          <p className="text-slate-500 font-bold opacity-70">Transazione: {format(parseISO(viewingReport.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}</p>
                         </div>
                       )}
                     </div>
@@ -1162,7 +1190,7 @@ export default function InspectionsPage() {
                       <Tabs value={signatureMethod} onValueChange={setSignatureMethod} className="w-auto">
                         <TabsList className="bg-slate-100">
                           <TabsTrigger value="grafica" className="text-xs font-bold gap-2"><PenTool className="h-3.5 w-3.5" /> Grafica</TabsTrigger>
-                          <TabsTrigger value="otp" className="text-xs font-bold gap-2"><MessageSquare className="h-3.5 w-3.5" /> SMS OTP</TabsTrigger>
+                          <TabsTrigger value="otp" className="text-xs font-bold gap-2"><Smartphone className="h-3.5 w-3.5" /> WhatsApp OTP</TabsTrigger>
                         </TabsList>
                       </Tabs>
                     </div>
@@ -1195,15 +1223,29 @@ export default function InspectionsPage() {
                         </Button>
                       </div>
                     ) : (
-                      <div className="max-w-md mx-auto p-8 bg-blue-50/50 border border-blue-100 rounded-3xl space-y-6 text-center">
+                      <div className="max-w-md mx-auto p-8 bg-blue-50/50 border border-blue-100 rounded-3xl space-y-6 text-center shadow-sm">
                         <div className="p-4 bg-white rounded-2xl shadow-sm border border-blue-100 w-fit mx-auto">
                           <MessageSquare className="h-8 w-8 text-blue-600" />
                         </div>
                         <div className="space-y-2">
                           <h4 className="font-bold text-slate-800">Firma tramite OTP WhatsApp</h4>
-                          <p className="text-xs text-muted-foreground leading-relaxed">Verrà inviato un codice di sicurezza al numero registrato del cliente ({allClients.find(c => c.id === selectedClientId)?.phone || "N/D"}) per validare il verbale.</p>
+                          <p className="text-xs text-muted-foreground leading-relaxed">Genera un codice casuale da inviare al cliente ({allClients.find(c => c.id === selectedClientId)?.phone || "N/D"}). Il cliente dovrà comunicarti il codice ricevuto per validare il verbale.</p>
                         </div>
-                        <Button className="w-full bg-blue-600 hover:bg-blue-700 h-11 font-bold">Invia Codice WhatsApp</Button>
+                        {!isOtpSent ? (
+                          <Button className="w-full bg-blue-600 hover:bg-blue-700 h-11 font-bold rounded-xl gap-2 shadow-lg shadow-blue-100" onClick={handleSendOtpViaWhatsApp} disabled={!selectedClientId}><Send className="h-4 w-4" /> Invia Codice WhatsApp</Button>
+                        ) : (
+                          <div className="space-y-4 animate-in zoom-in duration-300">
+                            <div className="space-y-2">
+                              <Label className="text-[10px] font-black uppercase text-muted-foreground">Codice Ricevuto dal Cliente</Label>
+                              <Input placeholder="123456" className="h-12 text-center text-xl font-black tracking-widest" value={enteredOtpCode} onChange={(e) => setEnteredOtpCode(e.target.value)} maxLength={6} />
+                            </div>
+                            {enteredOtpCode === randomOtpCode ? (
+                              <div className="flex items-center justify-center gap-2 text-green-600 font-bold animate-in fade-in"><CheckCircle2 className="h-5 w-5" /> Codice Validato</div>
+                            ) : (
+                              enteredOtpCode.length === 6 && <div className="text-destructive text-[10px] font-bold">Codice non corretto</div>
+                            )}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
@@ -1227,7 +1269,10 @@ export default function InspectionsPage() {
                   <Button 
                     className="rounded-xl px-10 font-black h-11 shadow-lg shadow-primary/20" 
                     onClick={handleSaveReport} 
-                    disabled={signatureMethod === 'grafica' && !hasSignature}
+                    disabled={
+                      (signatureMethod === 'grafica' && !hasSignature) || 
+                      (signatureMethod === 'otp' && (!isOtpSent || enteredOtpCode !== randomOtpCode))
+                    }
                   >
                     Finalizza e Archivia <Check className="h-4 w-4 ml-2" />
                   </Button>
