@@ -17,7 +17,8 @@ import {
   Info, 
   X,
   FileDown,
-  ExternalLink
+  ExternalLink,
+  Check
 } from "lucide-react";
 import { useState, useMemo, useRef } from "react";
 import { useUtility } from "@/lib/contexts/UtilityContext";
