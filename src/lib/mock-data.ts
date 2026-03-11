@@ -1,7 +1,8 @@
+
 import { User, Client, Contract, WorkOrder, InspectionReport, Service, InspectionSettings } from './types';
 
 export const MOCK_USERS: User[] = [
-  { id: 'admin-1', name: 'Vincenzo Salvo', email: 'v.salvo@chemichal.net', role: 'superadmin' },
+  { id: 'admin-1', name: 'Vinsystem Admin', email: 'vinsystem@chemichal.net', role: 'superadmin' },
   { id: '1', name: 'Marco Rossi', email: 'marco.rossi@example.com', password: 'password123', role: 'superadmin' },
   { id: '2', name: 'Laura Bianchi', email: 'laura.bianchi@example.com', password: 'password123', role: 'capo area' },
   { id: '3', name: 'Giuseppe Verdi', email: 'giuseppe.verdi@example.com', password: 'password123', role: 'consulente' },

@@ -43,7 +43,6 @@ import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useUser } from "@/firebase";
-import { useNotifications } from "@/lib/contexts/NotificationsContext";
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import { format, parseISO } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -433,12 +432,14 @@ export default function OfficeTasksPage() {
             <div className="p-8 space-y-8">
               <div className="space-y-3">
                 <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Relazione Tecnica / Note di Chiusura</Label>
-                <Textarea 
-                  value={completionNotes} 
-                  onChange={(e) => setCompletionNotes(e.target.value)} 
-                  placeholder="Descrivi brevemente il lavoro svolto o eventuali note per il consulente..." 
-                  className="min-h-[150px] bg-slate-100/50 border-none shadow-inner rounded-2xl text-sm p-4" 
-                />
+                <div className="bg-slate-100/50 rounded-2xl p-1">
+                  <Textarea 
+                    value={completionNotes} 
+                    onChange={(e) => setCompletionNotes(e.target.value)} 
+                    placeholder="Descrivi brevemente il lavoro svolto o eventuali note per il consulente..." 
+                    className="min-h-[150px] bg-transparent border-none shadow-none text-sm p-4 focus-visible:ring-0" 
+                  />
+                </div>
               </div>
 
               <div className="space-y-4">
@@ -465,7 +466,7 @@ export default function OfficeTasksPage() {
                           <div className="p-2 bg-blue-50 text-blue-600 rounded-lg"><FileText className="h-4 w-4" /></div>
                           <div className="flex flex-col">
                             <span className="text-xs font-bold text-slate-700 truncate max-w-[200px]">{f.name}</span>
-                            <span className="text-[9px] text-muted-foreground uppercase font-black">{f.size}</span>
+                            <span className="text-[10px] text-muted-foreground uppercase font-black">{f.size}</span>
                           </div>
                         </div>
                         <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive hover:bg-red-50" onClick={() => removeFile(idx)}>
@@ -514,12 +515,14 @@ export default function OfficeTasksPage() {
 
               <div className="space-y-3">
                 <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Motivazione Blocco Operativo</Label>
-                <Textarea 
-                  placeholder="Specifica il motivo per cui l'attività non può proseguire (es. mancanza dati cliente, attesa sopralluogo...)" 
-                  className="min-h-[150px] bg-slate-100/50 border-none shadow-inner rounded-2xl text-sm p-4"
-                  value={suspensionReason}
-                  onChange={(e) => setSuspensionReason(e.target.value)}
-                />
+                <div className="bg-slate-100/50 rounded-2xl p-1">
+                  <Textarea 
+                    placeholder="Specifica il motivo per cui l'attività non può proseguire (es. mancanza dati cliente, attesa sopralluogo...)" 
+                    className="min-h-[150px] bg-transparent border-none shadow-none text-sm p-4 focus-visible:ring-0"
+                    value={suspensionReason}
+                    onChange={(e) => setSuspensionReason(e.target.value)}
+                  />
+                </div>
               </div>
             </div>
 
@@ -740,53 +743,53 @@ export default function OfficeTasksPage() {
                       const isMe = msg.authorId === currentUserProfile?.id;
                       const author = users.find(u => u.id === msg.authorId);
                       return (
-                        <div key={i} className={cn("flex flex-col max-w-[85%]\", isMe ? \"ml-auto items-end\" : \"mr-auto items-start\")}>
+                        <div key={i} className={cn("flex flex-col max-w-[85%]", isMe ? "ml-auto items-end" : "mr-auto items-start")}>
                           <div className={cn(
-                            \"px-5 py-4 rounded-3xl shadow-sm text-sm font-medium leading-relaxed\", 
-                            isMe ? \"bg-primary text-white rounded-tr-none shadow-primary/10\" : \"bg-white border-2 border-slate-50 text-slate-700 rounded-tl-none shadow-slate-100\"
+                            "px-5 py-4 rounded-3xl shadow-sm text-sm font-medium leading-relaxed", 
+                            isMe ? "bg-primary text-white rounded-tr-none shadow-primary/10" : "bg-white border-2 border-slate-50 text-slate-700 rounded-tl-none shadow-slate-100"
                           )}>
                             {msg.text}
                           </div>
-                          <div className=\"flex items-center gap-2 mt-2 px-2\">
-                            <span className=\"text-[10px] font-black uppercase text-muted-foreground tracking-widest\">{author?.name}</span>
-                            <div className=\"h-1 w-1 rounded-full bg-slate-300\" />
-                            <span className=\"text-[10px] font-bold text-slate-400\">{msg.date}</span>
+                          <div className="flex items-center gap-2 mt-2 px-2">
+                            <span className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">{author?.name}</span>
+                            <div className="h-1 w-1 rounded-full bg-slate-300" />
+                            <span className="text-[10px] font-bold text-slate-400">{msg.date}</span>
                           </div>
                         </div>
                       );
                     })}
                     {(!viewingContract?.internalMessages || viewingContract.internalMessages.length === 0) && (
-                      <div className=\"h-full flex flex-col items-center justify-center text-muted-foreground italic\">
-                        <div className=\"p-6 bg-white rounded-full shadow-inner border mb-4\">
-                          <MessageSquare className=\"h-12 w-12 opacity-10\" />
+                      <div className="h-full flex flex-col items-center justify-center text-muted-foreground italic">
+                        <div className="p-6 bg-white rounded-full shadow-inner border mb-4">
+                          <MessageSquare className="h-12 w-12 opacity-10" />
                         </div>
-                        <p className=\"text-sm font-bold opacity-40\">Inizia una conversazione con il consulente referente.</p>
+                        <p className="text-sm font-bold opacity-40">Inizia una conversazione con il consulente referente.</p>
                       </div>
                     )}
                   </div>
-                  <div className=\"max-w-4xl mx-auto w-full flex gap-3 items-center bg-white p-2 rounded-3xl border-2 border-slate-50 shadow-lg\">
+                  <div className="max-w-4xl mx-auto w-full flex gap-3 items-center bg-white p-2 rounded-3xl border-2 border-slate-50 shadow-lg">
                     <Input 
-                      placeholder=\"Digita un messaggio interno...\" 
-                      className=\"border-none shadow-none focus-visible:ring-0 text-sm font-medium h-12 px-4\"
+                      placeholder="Digita un messaggio interno..." 
+                      className="border-none shadow-none focus-visible:ring-0 text-sm font-medium h-12 px-4"
                       value={chatMessage}
                       onChange={e => setChatMessage(e.target.value)}
                       onKeyDown={e => e.key === 'Enter' && handleSendMessage()}
                     />
                     <Button 
-                      size=\"icon\" 
-                      className=\"rounded-2xl h-12 w-12 shrink-0 shadow-lg shadow-primary/20 transition-all hover:scale-105\"
+                      size="icon" 
+                      className="rounded-2xl h-12 w-12 shrink-0 shadow-lg shadow-primary/20 transition-all hover:scale-105"
                       onClick={handleSendMessage} 
                       disabled={!chatMessage.trim()}
                     >
-                      <Send className=\"h-5 w-5\" />
+                      <Send className="h-5 w-5" />
                     </Button>
                   </div>
                 </TabsContent>
               </div>
             </Tabs>
             
-            <DialogFooter className=\"p-8 border-t bg-slate-50/50\">
-              <Button variant=\"outline\" className=\"font-black text-xs uppercase tracking-widest rounded-2xl h-12 px-10\" onClick={() => setViewingContractId(null)}>Chiudi Dettaglio</Button>
+            <DialogFooter className="p-8 border-t bg-slate-50/50">
+              <Button variant="outline" className="font-black text-xs uppercase tracking-widest rounded-2xl h-12 px-10" onClick={() => setViewingContractId(null)}>Chiudi Dettaglio</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
