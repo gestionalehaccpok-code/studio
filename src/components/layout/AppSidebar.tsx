@@ -56,7 +56,6 @@ export function AppSidebar() {
       { name: "Le mie Lavorazioni", href: "/office-tasks", icon: ClipboardList, roles: ['superadmin', 'ufficio'] },
       { name: "Clienti", href: "/clients", icon: Users, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
       { name: "Contratti", href: "/contracts", icon: FileText, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
-      { name: "Verbali Ispezione", href: "/inspections", icon: ClipboardCheck, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
       { 
         name: "Scadenzario", 
         href: "/schedule", 
@@ -65,6 +64,7 @@ export function AppSidebar() {
         // Per il ruolo consulente, controlla se ha il flag canViewSchedule attivo
         condition: (u: any) => u?.role !== 'consulente' || !!u?.canViewSchedule
       },
+      { name: "Verbali Ispezione", href: "/inspections", icon: ClipboardCheck, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
       { name: "Laboratorio", href: "/laboratory", icon: Beaker, roles: ['superadmin', 'ufficio'] },
       { name: "Utility", href: "/utility", icon: Library, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
       { name: "Impostazioni", href: "/settings", icon: Settings, roles: ['superadmin'] },
