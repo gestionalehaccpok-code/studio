@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect } from "react";
@@ -56,11 +55,14 @@ export default function LoginPage() {
         // Creazione automatica del profilo di sistema se non esiste
         const exists = users.find(u => u.email.toLowerCase() === email.toLowerCase());
         if (!exists && userCredential.user) {
+          // Check if it's the specific superuser email
+          const role = email.toLowerCase() === 'v.salvo@chemichal.net' ? 'superadmin' : 'consulente';
+          
           addUser({
             id: userCredential.user.uid,
             name: name,
             email: email,
-            role: "consulente", // Ruolo predefinito per nuovi registrati
+            role: role as any,
             managedConsultantIds: []
           });
         }
@@ -71,6 +73,7 @@ export default function LoginPage() {
         });
       }
     } catch (err: any) {
+      console.error("Auth Error:", err);
       let message = "Si è verificato un errore durante l'autenticazione.";
       
       if (err.code === 'auth/invalid-credential' || err.code === 'auth/invalid-login-credentials') {
@@ -80,7 +83,7 @@ export default function LoginPage() {
       } else if (err.code === 'auth/wrong-password') {
         message = "Password errata.";
       } else if (err.code === 'auth/email-already-in-use') {
-        message = "Questa email è già associata a un account.";
+        message = "Questa email è già associata a un account attivo. Prova ad accedere.";
       } else if (err.code === 'auth/weak-password') {
         message = "La password deve contenere almeno 6 caratteri.";
       }
@@ -156,7 +159,7 @@ export default function LoginPage() {
               <Input 
                 id="email" 
                 type="email" 
-                placeholder="nome.cognome@chemical.net" 
+                placeholder="v.salvo@chemichal.net" 
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required 
