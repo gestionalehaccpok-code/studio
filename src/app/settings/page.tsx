@@ -767,7 +767,7 @@ export default function SettingsPage() {
                   <Label>Sottocategoria</Label>
                   <Select 
                     value={serviceForm.subcategory || ""} 
-                    onValueChange={(v) => setServiceForm({...subcategory: v})}
+                    onValueChange={(v) => setServiceForm({...serviceForm, subcategory: v})}
                     disabled={!serviceForm.category}
                   >
                     <SelectTrigger>
