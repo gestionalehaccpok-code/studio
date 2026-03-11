@@ -105,6 +105,9 @@ export default function ContrattiPage() {
   const [initialPayment, setInitialPayment] = useState(0);
   const [isInstallmentPlan, setIsInstallmentPlan] = useState(false);
   const [installments, setInstallments] = useState<Installment[]>([]);
+  const [paymentNote, setPaymentNote] = useState("");
+  const [paymentProof, setPaymentProof] = useState<{name: string, size: string, url: string} | null>(null);
+  const paymentProofInputRef = useRef<HTMLInputElement>(null);
 
   // Signature States
   const [signatureMethod, setSignatureMethod] = useState("grafica");
@@ -350,6 +353,14 @@ export default function ContrattiPage() {
 
     let pStatus: PaymentStatus = isInstallmentPlan ? 'pagamento_rateale' : (initialPayment === 0 ? 'non_saldato' : (initialPayment < finalValue ? 'parziale' : 'saldato'));
 
+    // Merge manual payment attachments and notes
+    const finalAttachments = [...attachments];
+    if (paymentProof) {
+      finalAttachments.push(paymentProof);
+    }
+
+    const finalOfficeNotes = officeNotes + (paymentNote ? `\n\nANNOTAZIONE PAGAMENTO: ${paymentNote}` : "");
+
     const newJob: Contract = {
       id: `PRT-${format(new Date(), 'yyyy')}-${(allJobs.length + 1).toString().padStart(3, '0')}`,
       clientId: finalClientId!,
@@ -364,13 +375,13 @@ export default function ContrattiPage() {
       initialPayment: initialPayment,
       paymentMethod: paymentMethod,
       installments: isInstallmentPlan ? installments.map(i => ({ ...i, paid: false })) : [],
-      payments: initialPayment > 0 ? [{ id: 'P-INITIAL', date: format(new Date(), 'yyyy-MM-dd'), amount: initialPayment, method: paymentMethod, note: 'Acconto alla firma' }] : [],
+      payments: initialPayment > 0 ? [{ id: 'P-INITIAL', date: format(new Date(), 'yyyy-MM-dd'), amount: initialPayment, method: paymentMethod, note: paymentNote || 'Acconto alla firma' }] : [],
       items: items,
       clauses: [],
       paymentStatus: pStatus,
       createdBy: currentUserProfile.id,
-      officeNotes: officeNotes,
-      attachments: attachments,
+      officeNotes: finalOfficeNotes,
+      attachments: finalAttachments,
       internalMessages: [],
       signature: signatureMethod === 'grafica' 
         ? { method: 'grafica', data: canvasRef.current?.toDataURL() } 
@@ -416,7 +427,7 @@ export default function ContrattiPage() {
     setDiscount(0); setInitialPayment(0); setIsInstallmentPlan(false); setInstallments([]);
     setOfficeNotes(""); setAttachments(""); setHasSignature(false); setIsDrawing(false); setActiveCategory("all"); setActiveSubcategory("all");
     setRandomOtpCode(""); setEnteredOtpCode(""); setIsOtpSent(false); setOtpTimestamp(null);
-    setSuggestedServices([]);
+    setSuggestedServices([]); setPaymentNote(""); setPaymentProof(null);
   };
 
   const toggleService = (id: string, initialTrainees: TraineeInfo[] = []) => {
@@ -604,6 +615,18 @@ export default function ContrattiPage() {
     const url = `https://wa.me/${client.phone.replace(/\s+/g, '')}?text=${encodeURIComponent(message)}`;
     window.open(url, '_blank');
     toast({ title: "Codice Inviato", description: `Controlla il dispositivo con WhatsApp per il codice: ${code}` });
+  };
+
+  const handlePaymentProofUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setPaymentProof({
+        name: `GIUSTIFICATIVO-${file.name}`,
+        size: (file.size / 1024).toFixed(1) + " KB",
+        url: URL.createObjectURL(file)
+      });
+      toast({ title: "Documento Acquisito", description: "Il giustificativo di pagamento verrà allegato al contratto." });
+    }
   };
 
   const isStep6Valid = useMemo(() => {
@@ -1086,7 +1109,7 @@ export default function ContrattiPage() {
                                     <p className="text-[8px] font-black uppercase text-muted-foreground flex items-center gap-1">
                                       <Users className="h-2 w-2" /> Corsisti rilevati:
                                     </p>
-                                    <div className="flex flex-wrap gap-1">
+                                    <div className="flex wrap gap-1">
                                       {sugg.trainees.map((t, tIdx) => (
                                         <Badge key={tIdx} variant="secondary" className="text-[8px] h-3.5 px-1 bg-blue-50 text-blue-700 border-none font-bold">
                                           {t.name}
@@ -1246,7 +1269,7 @@ export default function ContrattiPage() {
                   <div className="space-y-6">
                     <div className="grid grid-cols-2 gap-4">
                       <div className="space-y-1.5">
-                        <Label className="text-xs font-bold">Acconto (€)</Label>
+                        <Label className="text-xs font-bold">Somma Versata (€)</Label>
                         <Input 
                           type="number" 
                           value={initialPayment ?? 0} 
@@ -1264,10 +1287,42 @@ export default function ContrattiPage() {
                             <SelectItem value="bonifico">Bonifico</SelectItem>
                             <SelectItem value="contanti">Contanti</SelectItem>
                             <SelectItem value="assegno">Assegno</SelectItem>
+                            <SelectItem value="pos">Carta / POS</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
                     </div>
+
+                    <div className="space-y-4 animate-in fade-in duration-300">
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-bold">Note sul Pagamento</Label>
+                        <Textarea 
+                          placeholder="Inserisci dettagli del pagamento (es. n. assegno, rif. bonifico...)" 
+                          className="min-h-[80px]"
+                          value={paymentNote}
+                          onChange={e => setPaymentNote(e.target.value)}
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-bold">Upload Giustificativo (Foto/PDF)</Label>
+                        <div className="flex gap-2">
+                          <Button 
+                            variant="outline" 
+                            className={cn("flex-1 h-10 border-dashed border-2 gap-2 text-xs font-bold uppercase", paymentProof && "border-green-500 text-green-600 bg-green-50")}
+                            onClick={() => paymentProofInputRef.current?.click()}
+                          >
+                            {paymentProof ? <><FileCheck className="h-4 w-4" /> {paymentProof.name}</> : <><Upload className="h-4 w-4" /> Seleziona Documento</>}
+                          </Button>
+                          <input type="file" className="hidden" ref={paymentProofInputRef} onChange={handlePaymentProofUpload} />
+                          {paymentProof && (
+                            <Button variant="ghost" size="icon" className="h-10 w-10 text-destructive" onClick={() => setPaymentProof(null)}>
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
                     <div className="space-y-4 pt-4 border-t">
                       <Label className="text-xs font-bold uppercase">Pagamento Saldo</Label>
                       <RadioGroup value={isInstallmentPlan ? 'rateale' : 'unica'} onValueChange={(v) => setIsInstallmentPlan(v === 'rateale')} className="grid grid-cols-2 gap-4">
@@ -1570,7 +1625,7 @@ export default function ContrattiPage() {
                           </div>
                           {viewingContract?.initialPayment > 0 && (
                             <div className="space-y-1">
-                              <p className="text-[9px] font-black text-muted-foreground uppercase">Acconto alla Firma</p>
+                              <p className="text-[9px] font-black text-muted-foreground uppercase">Somma Versata alla Stipula</p>
                               <p className="text-sm font-black text-green-600">€{viewingContract.initialPayment.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</p>
                             </div>
                           )}
@@ -1729,6 +1784,9 @@ export default function ContrattiPage() {
                             </Button>
                           </div>
                         ))}
+                        {(!viewingContract?.attachments || viewingContract.attachments.length === 0) && (
+                          <p className="col-span-2 text-center text-muted-foreground italic text-sm py-8">Nessun documento allegato.</p>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -2264,7 +2322,7 @@ export default function ContrattiPage() {
                     </div>
                     {viewingContract.initialPayment > 0 && (
                       <div className="space-y-1">
-                        <p className="text-[9px] font-black text-muted-foreground uppercase">Acconto alla Firma</p>
+                        <p className="text-[9px] font-black text-muted-foreground uppercase">Somma Versata alla Stipula</p>
                         <p className="text-sm font-black text-green-600">€{viewingContract.initialPayment.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</p>
                       </div>
                     )}
