@@ -2,8 +2,15 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Regola universale: permetti lettura e scrittura a tutti gli utenti autenticati.
-    // Questo garantisce che il team Chemichal possa operare senza blocchi di permessi.
+    // Permetti la lettura della collezione users per consentire il login/provisioning
+    // basato su password assegnata dall'amministratore.
+    match /users/{userId} {
+      allow get, list: if true;
+      allow write: if request.auth != null;
+    }
+
+    // Regola universale per le altre collezioni: accesso solo agli utenti autenticati.
+    // Questo garantisce che i dati aziendali siano protetti.
     match /{document=**} {
       allow read, write: if request.auth != null;
     }

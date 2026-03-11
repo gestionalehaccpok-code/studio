@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
-import { FlaskConical, Loader2, AlertCircle, LockKeyhole } from "lucide-react";
+import { FlaskConical, Loader2, AlertCircle, LockKeyhole, Eye, EyeOff } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { doc, getDoc, setDoc, collection, query, where, getDocs } from "firebase/firestore";
@@ -21,6 +21,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
   
   const auth = useAuth();
   const firestore = useFirestore();
@@ -41,65 +42,88 @@ export default function LoginPage() {
     setLoading(true);
     setError(null);
 
+    const cleanEmail = email.toLowerCase().trim();
+
     try {
-      // Tenta il login standard
+      // 1. Tenta il login standard
       try {
-        await initiateEmailSignIn(auth, email, password);
+        await initiateEmailSignIn(auth, cleanEmail, password);
       } catch (authErr: any) {
-        // Se il login fallisce perché l'utente non esiste su Firebase Auth,
-        // verifichiamo se è stato pre-autorizzato dal Superadmin su Firestore
-        if (authErr.code === 'auth/invalid-credential' || authErr.code === 'auth/user-not-found') {
+        // 2. Se l'utente non esiste su Firebase Auth o le credenziali non sono valide (per Firebase)
+        // Verifichiamo se l'utente è il Superadmin principale (Bootstrap)
+        if (cleanEmail === SUPERADMIN_EMAIL && (authErr.code === 'auth/user-not-found' || authErr.code === 'auth/invalid-credential')) {
+          try {
+            await initiateEmailSignUp(auth, cleanEmail, password);
+            toast({ title: "Superadmin Inizializzato", description: "Benvenuto nel sistema Vinsystem." });
+          } catch (signUpErr: any) {
+            // Se fallisce anche il signup, probabilmente la password è troppo corta (< 6 caratteri)
+            if (signUpErr.code === 'auth/weak-password') {
+              throw new Error("La password del Superadmin deve essere di almeno 6 caratteri.");
+            }
+            throw authErr;
+          }
+        } 
+        // 3. Altrimenti verifichiamo se è un utente pre-caricato in Firestore dal Superadmin
+        else if (authErr.code === 'auth/invalid-credential' || authErr.code === 'auth/user-not-found') {
           if (firestore) {
             const usersRef = collection(firestore, 'users');
-            const q = query(usersRef, where('email', '==', email.toLowerCase()));
+            const q = query(usersRef, where('email', '==', cleanEmail));
             const querySnapshot = await getDocs(q);
             
             if (!querySnapshot.empty) {
               const userData = querySnapshot.docs[0].data();
               
-              // Se la password corrisponde a quella assegnata dall'admin
+              // Se la password corrisponde a quella assegnata dall'admin (Plain text check per provisioning)
               if (userData.password === password) {
                 // Eseguiamo l'auto-provisioning dell'account Auth
-                await initiateEmailSignUp(auth, email, password);
-                toast({ title: "Account Attivato", description: "Il tuo account è stato configurato per il primo accesso." });
-                return;
+                await initiateEmailSignUp(auth, cleanEmail, password);
+                toast({ title: "Account Attivato", description: "Il tuo profilo è stato configurato correttamente." });
+                return; // initiateEmailSignUp effettua il login automatico
+              } else {
+                throw new Error("Password errata. Verifica le credenziali fornite dall'amministratore.");
               }
+            } else {
+              throw new Error("Utente non censito nel sistema. Contatta il Superadmin.");
             }
           }
+        } else {
+          throw authErr;
         }
-        // Se arriviamo qui, è un errore di credenziali reale
-        throw authErr;
       }
       
-      // Verifica/Inizializzazione profilo Superadmin post-login
+      // 4. Verifica/Inizializzazione profilo utente su Firestore post-login
       if (firestore && auth.currentUser) {
         const userDocRef = doc(firestore, 'users', auth.currentUser.uid);
         const userDoc = await getDoc(userDocRef);
         
-        const isSuper = email.toLowerCase() === SUPERADMIN_EMAIL;
+        const isSuper = cleanEmail === SUPERADMIN_EMAIL;
         
         if (!userDoc.exists() && isSuper) {
           const profile = {
             id: auth.currentUser.uid,
             name: "Superadmin Vinsystem",
-            email: email.toLowerCase(),
+            email: cleanEmail,
             role: 'superadmin',
             canViewSchedule: true,
             managedConsultantIds: []
           };
           await setDoc(userDocRef, profile);
-          toast({ title: "Profilo Superadmin", description: "Sistema inizializzato correttamente." });
         } else if (!userDoc.exists()) {
-          setError("Profilo non configurato. Contatta l'amministratore.");
+          // Se l'account Auth esiste ma non c'è il documento Firestore (es. creato manualmente da console)
+          setError("Profilo utente non configurato. Contatta l'amministratore.");
           return;
         }
       }
     } catch (err: any) {
       let message = "Errore durante l'autenticazione.";
-      if (err.code === 'auth/invalid-credential' || err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password') {
+      if (err.message) {
+        message = err.message;
+      } else if (err.code === 'auth/invalid-credential' || err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password') {
         message = "Email o password errati. Verifica i dati inseriti.";
       } else if (err.code === 'auth/network-request-failed') {
         message = "Errore di connessione. Controlla la tua rete.";
+      } else if (err.code === 'auth/weak-password') {
+        message = "La password inserita è troppo semplice (minimo 6 caratteri).";
       }
       setError(message);
     } finally {
@@ -120,7 +144,7 @@ export default function LoginPage() {
             </div>
           </div>
           <div className="space-y-1">
-            <CardTitle className="text-3xl font-black tracking-tighter">Vinsystem 2.0 AI</CardTitle>
+            <CardTitle className="text-3xl font-black tracking-tighter text-slate-900">Vinsystem 2.0 AI</CardTitle>
             <CardDescription className="font-bold text-muted-foreground uppercase tracking-widest text-[10px]">Gestione Riservata Chemichal SpA</CardDescription>
           </div>
         </CardHeader>
@@ -130,7 +154,7 @@ export default function LoginPage() {
               <LockKeyhole className="h-4 w-4" />
             </div>
             <p className="text-[11px] font-bold text-slate-600 leading-tight">
-              Accesso limitato al personale autorizzato. Gli account sono gestiti centralmente dal Superadmin.
+              Accesso limitato al personale autorizzato. Solo il Superadmin può abilitare nuovi profili.
             </p>
           </div>
 
@@ -156,15 +180,24 @@ export default function LoginPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="password" className="text-[10px] uppercase font-black text-muted-foreground ml-1">Password</Label>
-              <Input 
-                id="password"
-                type="password" 
-                value={password} 
-                onChange={e=>setPassword(e.target.value)} 
-                required 
-                placeholder="••••••••" 
-                className="bg-slate-50 rounded-xl h-12 border-none shadow-inner text-sm font-medium" 
-              />
+              <div className="relative">
+                <Input 
+                  id="password"
+                  type={showPassword ? "text" : "password"} 
+                  value={password} 
+                  onChange={e=>setPassword(e.target.value)} 
+                  required 
+                  placeholder="••••••••" 
+                  className="bg-slate-50 rounded-xl h-12 border-none shadow-inner text-sm font-medium pr-12" 
+                />
+                <button 
+                  type="button" 
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-primary transition-colors"
+                  onClick={() => setShowPassword(!showPassword)}
+                >
+                  {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                </button>
+              </div>
             </div>
             <Button type="submit" className="w-full h-12 font-black text-lg rounded-xl shadow-lg shadow-primary/20 mt-4 transition-all hover:scale-[1.02]" disabled={loading}>
               {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Accedi al Portale"}
