@@ -46,7 +46,9 @@ import {
   AlertCircle,
   User,
   ListTodo,
-  Calendar
+  Calendar,
+  Mail,
+  Phone
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -1080,10 +1082,10 @@ export default function ScadenzarioPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Dettaglio Contratto */}
+        {/* Modal Dettaglio Contratto / Scadenza */}
         <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
           <DialogContent className="sm:max-w-[1000px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-2xl shadow-2xl">
-            <DialogHeader className="p-6 border-b bg-slate-50/50">
+            <DialogHeader className="p-6 border-b bg-slate-50/50 shrink-0">
               <div className="flex items-center justify-between">
                 <div>
                   <DialogTitle className="text-2xl font-black tracking-tight flex items-center gap-3">
@@ -1131,34 +1133,65 @@ export default function ScadenzarioPage() {
                   </div>
                 </div>
                 
-                <div className="space-y-4">
-                  <h3 className="text-sm font-black uppercase text-primary tracking-widest border-b pb-2">Servizi Inclusi</h3>
-                  <div className="border rounded-2xl overflow-hidden bg-slate-50/30">
-                    <Table>
-                      <TableHeader className="bg-slate-100/50">
-                        <TableRow>
-                          <TableHead className="text-[10px] font-black uppercase">Servizio</TableHead>
-                          <TableHead className="text-[10px] font-black uppercase text-center">Stato</TableHead>
-                          <TableHead className="text-[10px] font-black uppercase text-right">Importo</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {jobs.find(j => j.id === viewingContractId)?.items?.map((item, idx) => (
-                          <TableRow key={idx}>
-                            <TableCell className="font-bold text-sm text-slate-700">{item.name}</TableCell>
-                            <TableCell className="text-center">
-                              <Badge variant="outline" className="text-[9px] uppercase font-black">{item.status || 'pending'}</Badge>
-                            </TableCell>
-                            <TableCell className="text-right font-black text-primary">€{(item.price * item.qty).toLocaleString('it-IT')}</TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
+                <div className="space-y-6">
+                  <h3 className="text-sm font-black uppercase text-primary tracking-widest border-b pb-2">Servizi Inclusi e Dettagli Operativi</h3>
+                  <div className="space-y-6">
+                    {jobs.find(j => j.id === viewingContractId)?.items?.map((item, idx) => {
+                      const isTraining = catalogServices.find(s => s.id === item.serviceId)?.type === 'formazione';
+                      return (
+                        <Card key={idx} className="border-2 border-slate-100 overflow-hidden shadow-sm">
+                          <CardHeader className="bg-slate-50/50 py-3 border-b flex flex-row items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              {isTraining ? <GraduationCap className="h-4 w-4 text-primary" /> : <Briefcase className="h-4 w-4 text-primary" />}
+                              <span className="font-black text-sm text-slate-800">{item.name}</span>
+                            </div>
+                            <div className="flex items-center gap-4">
+                              <Badge variant="outline" className="uppercase text-[9px] font-black">{item.status || 'pending'}</Badge>
+                              <span className="font-black text-primary text-sm">€{(item.price * item.qty).toLocaleString('it-IT')}</span>
+                            </div>
+                          </CardHeader>
+                          <CardContent className="p-0">
+                            {isTraining && item.trainees && item.trainees.length > 0 ? (
+                              <div className="p-4 space-y-4">
+                                <div className="flex items-center gap-2 text-xs font-black text-primary uppercase tracking-widest">
+                                  <Users className="h-3.5 w-3.5" /> Elenco Nominativo Corsisti
+                                </div>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                  {item.trainees.map((t, tIdx) => (
+                                    <div key={tIdx} className="bg-white border rounded-xl p-3 flex flex-col gap-2 shadow-sm">
+                                      <div className="flex items-center justify-between">
+                                        <span className="font-black text-sm text-slate-800">{t.name}</span>
+                                        {t.jobRole && <Badge variant="secondary" className="text-[8px] font-bold uppercase">{t.jobRole}</Badge>}
+                                      </div>
+                                      <div className="grid grid-cols-2 gap-2 text-[10px] text-muted-foreground border-t pt-2 mt-1">
+                                        <div className="flex items-center gap-1.5"><Calendar className="h-2.5 w-2.5" /> {formatDateSafe(t.birthDate)}</div>
+                                        <div className="flex items-center gap-1.5"><MapPin className="h-2.5 w-2.5" /> {t.birthPlace || '—'}</div>
+                                        <div className="flex items-center gap-1.5"><Mail className="h-2.5 w-2.5" /> {t.email || '—'}</div>
+                                        <div className="flex items-center gap-1.5"><Phone className="h-2.5 w-2.5" /> {t.phone || '—'}</div>
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            ) : !isTraining && item.assignmentNotes ? (
+                              <div className="p-4">
+                                <p className="text-[10px] font-black text-muted-foreground uppercase mb-1">Note Operative</p>
+                                <p className="text-xs text-slate-600 italic leading-relaxed bg-slate-50 p-3 rounded-lg border">"{item.assignmentNotes}"</p>
+                              </div>
+                            ) : (
+                              <div className="p-8 text-center text-xs text-muted-foreground italic">
+                                Nessun dettaglio operativo aggiuntivo registrato per questa prestazione.
+                              </div>
+                            )}
+                          </CardContent>
+                        </Card>
+                      );
+                    })}
                   </div>
                 </div>
               </div>
             </div>
-            <DialogFooter className="p-6 border-t bg-slate-50/50">
+            <DialogFooter className="p-6 border-t bg-slate-50/50 shrink-0">
               <Button onClick={() => setViewingContractId(null)} className="font-black px-10 rounded-xl shadow-lg shadow-primary/20">Torna allo Scadenzario</Button>
             </DialogFooter>
           </DialogContent>
