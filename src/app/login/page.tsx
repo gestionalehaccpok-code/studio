@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect } from "react";
@@ -52,7 +51,7 @@ export default function LoginPage() {
       } else {
         const userCredential = await initiateEmailSignUp(auth, email, password);
         
-        // Assegnazione ruolo: vinsystem@chemichal.net è SEMPRE superadmin
+        // Superuser vincolato: vinsystem@chemichal.net
         const isSuperadmin = email.toLowerCase() === 'vinsystem@chemichal.net';
         const role = isSuperadmin ? 'superadmin' : 'consulente';
         
@@ -65,15 +64,14 @@ export default function LoginPage() {
           canViewSchedule: isSuperadmin
         });
 
-        toast({ title: "Account creato", description: "Registrazione avvenuta con successo." });
+        toast({ title: "Account creato", description: "Benvenuto nel sistema Vinsystem 2.0." });
       }
     } catch (err: any) {
       console.error("Auth Error:", err);
       let message = "Errore durante l'autenticazione.";
-      if (err.code === 'auth/invalid-credential') message = "Credenziali non valide. Verifica email e password.";
-      else if (err.code === 'auth/email-already-in-use') message = "Questa email è già registrata.";
+      if (err.code === 'auth/invalid-credential') message = "Email o password errati.";
+      else if (err.code === 'auth/email-already-in-use') message = "Indirizzo email già registrato.";
       else if (err.code === 'auth/weak-password') message = "La password deve contenere almeno 6 caratteri.";
-      else if (err.code === 'auth/user-not-found') message = "Utente non trovato.";
       setError(message);
     } finally {
       setLoading(false);
@@ -99,62 +97,62 @@ export default function LoginPage() {
         </CardHeader>
         <CardContent>
           <Tabs value={mode} onValueChange={(v) => { setMode(v as any); setError(null); }} className="w-full mb-6">
-            <TabsList className="grid w-full grid-cols-2 bg-slate-100">
-              <TabsTrigger value="login" className="gap-2">Accedi</TabsTrigger>
-              <TabsTrigger value="signup" className="gap-2">Registrati</TabsTrigger>
+            <TabsList className="grid w-full grid-cols-2 bg-slate-100 p-1 rounded-xl">
+              <TabsTrigger value="login" className="rounded-lg font-bold">Accedi</TabsTrigger>
+              <TabsTrigger value="signup" className="rounded-lg font-bold">Registrati</TabsTrigger>
             </TabsList>
           </Tabs>
           <form onSubmit={handleSubmit} className="space-y-4">
             {error && (
-              <Alert variant="destructive">
+              <Alert variant="destructive" className="rounded-xl border-none bg-red-50 text-red-800">
                 <AlertCircle className="h-4 w-4" />
-                <AlertDescription>{error}</AlertDescription>
+                <AlertDescription className="font-bold text-xs">{error}</AlertDescription>
               </Alert>
             )}
             {mode === "signup" && (
               <div className="space-y-2">
-                <Label htmlFor="signup-name">Nome e Cognome</Label>
+                <Label htmlFor="signup-name" className="text-[10px] uppercase font-black text-muted-foreground ml-1">Nome e Cognome</Label>
                 <Input 
                   id="signup-name"
                   value={name} 
                   onChange={e=>setName(e.target.value)} 
                   required 
                   placeholder="Mario Rossi" 
-                  className="bg-slate-50 rounded-xl h-11" 
+                  className="bg-slate-50 rounded-xl h-11 border-none shadow-inner" 
                 />
               </div>
             )}
             <div className="space-y-2">
-              <Label htmlFor="email">Email Aziendale</Label>
+              <Label htmlFor="email" className="text-[10px] uppercase font-black text-muted-foreground ml-1">Email Aziendale</Label>
               <Input 
                 id="email"
                 type="email" 
                 value={email} 
                 onChange={e=>setEmail(e.target.value)} 
                 required 
-                placeholder="es. info@chemichal.it" 
-                className="bg-slate-50 rounded-xl h-11" 
+                placeholder="es. nome.cognome@chemichal.it" 
+                className="bg-slate-50 rounded-xl h-11 border-none shadow-inner" 
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
+              <Label htmlFor="password" className="text-[10px] uppercase font-black text-muted-foreground ml-1">Password</Label>
               <Input 
                 id="password"
                 type="password" 
                 value={password} 
                 onChange={e=>setPassword(e.target.value)} 
                 required 
-                placeholder="Almeno 6 caratteri" 
-                className="bg-slate-50 rounded-xl h-11" 
+                placeholder="••••••••" 
+                className="bg-slate-50 rounded-xl h-11 border-none shadow-inner" 
               />
             </div>
-            <Button type="submit" className="w-full h-12 font-black text-lg rounded-xl shadow-lg" disabled={loading}>
-              {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : mode === "login" ? "Accedi" : "Registrati"}
+            <Button type="submit" className="w-full h-12 font-black text-lg rounded-xl shadow-lg shadow-primary/20 mt-2" disabled={loading}>
+              {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : mode === "login" ? "Entra nel Portale" : "Crea Account"}
             </Button>
           </form>
         </CardContent>
         <CardFooter className="flex flex-col border-t bg-muted/10 p-6 rounded-b-3xl">
-          <p className="text-[9px] text-center text-muted-foreground uppercase font-bold tracking-widest">© {new Date().getFullYear()} Chemichal S.p.A.</p>
+          <p className="text-[9px] text-center text-muted-foreground uppercase font-black tracking-widest">© {new Date().getFullYear()} Chemichal S.p.A. - Sistemi di Gestione</p>
         </CardFooter>
       </Card>
     </div>
