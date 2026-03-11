@@ -1,3 +1,4 @@
+
 export type UserRole = 'superadmin' | 'capo area' | 'consulente' | 'ufficio';
 
 export interface User {
@@ -132,6 +133,7 @@ export interface OperationalChecklistItem {
 export interface ContractLineItem {
   serviceId: string;
   name: string;
+  description?: string; // Descrizione estesa del servizio
   qty: number;
   price: number;
   taxRate: number;

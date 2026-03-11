@@ -271,7 +271,7 @@ export default function OfficeTasksPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-black tracking-tighter mb-2">Le mie Lavorazioni</h1>
-            <p className="text-muted-foreground font-medium text-sm">Gestione operativa e monitoraggio avanzamento delle attività assegnate.</p>
+            <p className="text-muted-foreground font-medium text-sm">Gestione operative e monitoraggio avanzamento delle attività assegnate.</p>
           </div>
           <div className="flex gap-2">
             <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20 px-4 py-2 rounded-xl font-bold shadow-sm">
@@ -527,7 +527,7 @@ export default function OfficeTasksPage() {
             </div>
 
             <DialogFooter className="p-8 border-t bg-slate-50/50">
-              <Button variant="ghost" onClick={() => setSuspendingTask(null)} className="font-bold rounded-2xl h-12 px-8">Annulla</Button>
+              <Button variant="ghost" onClick={() => setSuspendingTask(null)} className="font-bold rounded-3xl h-12 px-8">Annulla</Button>
               <Button 
                 onClick={handleFinalizeSuspension} 
                 disabled={!suspensionReason.trim()}
@@ -621,7 +621,14 @@ export default function OfficeTasksPage() {
                           <TableBody>
                             {viewingContract?.items?.map((item, idx) => (
                               <TableRow key={idx} className="border-b border-slate-100 last:border-0">
-                                <TableCell className="text-xs font-black py-5 pl-6 text-slate-700">{item.name}</TableCell>
+                                <TableCell className="text-xs font-black py-5 pl-6 text-slate-700">
+                                  {item.name}
+                                  {item.description && (
+                                    <p className="text-[10px] font-medium text-slate-500 mt-1 leading-relaxed italic">
+                                      {item.description}
+                                    </p>
+                                  )}
+                                </TableCell>
                                 <TableCell className="text-xs text-center font-bold">{item.qty}</TableCell>
                                 <TableCell className="text-xs text-right font-black pr-6">€{(item.price * item.qty).toLocaleString('it-IT', { minimumFractionDigits: 2 })}</TableCell>
                               </TableRow>

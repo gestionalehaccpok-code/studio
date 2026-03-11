@@ -333,6 +333,7 @@ export default function ContrattiPage() {
       return {
         serviceId: id,
         name: s?.name || "Servizio",
+        description: s?.description || "",
         qty: c.qty,
         price: c.price,
         taxRate: c.taxRate,
@@ -1522,7 +1523,14 @@ export default function ContrattiPage() {
                         <TableBody>
                           {viewingContract?.items?.map((item, idx) => (
                             <TableRow key={idx} className="border-b">
-                              <TableCell className="text-xs font-bold py-4">{item.name}</TableCell>
+                              <TableCell className="text-xs font-bold py-4">
+                                {item.name}
+                                {item.description && (
+                                  <p className="text-[10px] font-medium text-slate-500 mt-1 leading-relaxed italic">
+                                    {item.description}
+                                  </p>
+                                )}
+                              </TableCell>
                               <TableCell className="text-xs text-center">{item.qty}</TableCell>
                               <TableCell className="text-xs text-right font-black">€{(item.price * item.qty).toLocaleString('it-IT', { minimumFractionDigits: 2 })}</TableCell>
                             </TableRow>
@@ -2210,7 +2218,14 @@ export default function ContrattiPage() {
                   <TableBody>
                     {viewingContract.items?.map((item, i) => (
                       <TableRow key={i}>
-                        <TableCell className="text-xs font-bold py-4">{item.name}</TableCell>
+                        <TableCell className="text-xs font-bold py-4">
+                          {item.name}
+                          {item.description && (
+                            <p className="text-[9px] font-medium text-slate-500 mt-1 italic">
+                              {item.description}
+                            </p>
+                          )}
+                        </TableCell>
                         <TableCell className="text-xs text-center">{item.qty}</TableCell>
                         <TableCell className="text-xs text-right font-black">€{(item.price * item.qty).toLocaleString()}</TableCell>
                       </TableRow>
