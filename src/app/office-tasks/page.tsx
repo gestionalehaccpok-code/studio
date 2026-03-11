@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -37,7 +38,8 @@ import {
   Wallet,
   Smartphone,
   Video,
-  Phone
+  Phone,
+  Send
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -616,7 +618,7 @@ export default function OfficeTasksPage() {
                 </Label>
                 
                 <div 
-                  className="border-2 border-dashed border-slate-200 rounded-2xl p-8 flex flex-col items-center justify-center bg-slate-50/50 hover:bg-slate-100 transition-all cursor-pointer group"
+                  className="border-2 border-dashed border-slate-200 rounded-2xl p-10 flex flex-col items-center justify-center bg-slate-50/50 hover:bg-slate-100 transition-all cursor-pointer group"
                   onClick={() => fileInputRef.current?.click()}
                 >
                   <Upload className="h-10 w-10 text-slate-300 mb-2 group-hover:text-primary transition-colors" />
