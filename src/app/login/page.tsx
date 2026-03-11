@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from "react";
@@ -159,7 +160,7 @@ export default function LoginPage() {
               <Input 
                 id="email" 
                 type="email" 
-                placeholder="v.salvo@chemichal.net" 
+                placeholder="nome@chemical.it" 
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required 
