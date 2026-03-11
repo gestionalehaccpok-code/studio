@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -5,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Settings2, BookOpen, Trash2, Edit2, Tag, FolderPlus, X, ChevronRight, ClipboardCheck, FlaskConical, Droplets, Pizza, Users, ShieldCheck, Mail, UserPlus, User as UserIcon, Check, Info, MoreVertical, Layers, Clock, Infinity as InfinityIcon, CalendarDays } from "lucide-react";
+import { Plus, Settings2, BookOpen, Trash2, Edit2, Tag, FolderPlus, X, ChevronRight, ClipboardCheck, FlaskConical, Droplets, Pizza, Users, ShieldCheck, Mail, UserPlus, User as UserIcon, Check, Info, MoreVertical, Layers, Clock, Infinity as InfinityIcon, CalendarDays, KeyRound, AlertTriangle } from "lucide-react";
 import { useState, useEffect, useMemo } from "react";
 import { Service, ServiceType, PredefinedAnalysis, InspectionSettings, User, UserRole, Category } from "@/lib/types";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -97,7 +98,10 @@ export default function SettingsPage() {
   };
 
   const handleSaveUser = () => {
-    if (!userForm.name || !userForm.email) return;
+    if (!userForm.name || !userForm.email) {
+      toast({ title: "Attenzione", description: "Compila nome ed email correttamente.", variant: "destructive" });
+      return;
+    }
 
     const userData = {
       ...userForm,
@@ -109,7 +113,10 @@ export default function SettingsPage() {
       toast({ title: "Profilo utente aggiornato" });
     } else {
       addUser(userData);
-      toast({ title: "Nuovo membro aggiunto al team" });
+      toast({ 
+        title: "Nuovo Membro Registrato", 
+        description: `L'account di ${userData.name} è stato creato. L'utente potrà accedere dopo la registrazione della password.` 
+      });
     }
     setIsUserModalOpen(false);
     setEditingUser(null);
@@ -206,38 +213,38 @@ export default function SettingsPage() {
               <CardHeader className="bg-white border-b flex flex-row items-center justify-between">
                 <div>
                   <CardTitle className="text-lg font-bold">Membri del Team</CardTitle>
-                  <CardDescription>Gestisci i collaboratori e definisci i loro ruoli.</CardDescription>
+                  <CardDescription>Solo il Superadmin può aggiungere nuovi collaboratori e definire i loro ruoli.</CardDescription>
                 </div>
-                <Button onClick={() => setIsUserModalOpen(true)} className="gap-2 rounded-xl">
-                  <UserPlus className="h-4 w-4" /> Aggiungi Membro
+                <Button onClick={() => setIsUserModalOpen(true)} className="gap-2 rounded-xl h-11 px-6 shadow-lg shadow-primary/20">
+                  <UserPlus className="h-4 w-4" /> Crea Nuovo Account
                 </Button>
               </CardHeader>
               <CardContent className="p-0">
                 <Table>
                   <TableHeader>
-                    <TableRow>
-                      <TableHead className="font-bold uppercase text-[10px]">Utente</TableHead>
-                      <TableHead className="font-bold uppercase text-[10px]">Email</TableHead>
-                      <TableHead className="font-bold uppercase text-[10px]">Ruolo</TableHead>
-                      <TableHead className="font-bold uppercase text-[10px]">Permessi Speciali</TableHead>
-                      <TableHead className="text-right font-bold uppercase text-[10px]">Azioni</TableHead>
+                    <TableRow className="bg-slate-50/50">
+                      <TableHead className="font-bold uppercase text-[10px] pl-6">Utente</TableHead>
+                      <TableHead className="font-bold uppercase text-[10px]">Email Aziendale</TableHead>
+                      <TableHead className="font-bold uppercase text-[10px]">Ruolo Assegnato</TableHead>
+                      <TableHead className="font-bold uppercase text-[10px]">Permessi</TableHead>
+                      <TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {users.map((u) => (
                       <TableRow key={u.id} className="hover:bg-slate-50/50 transition-colors">
-                        <TableCell>
+                        <TableCell className="pl-6">
                           <div className="flex items-center gap-3">
-                            <div className="p-2 bg-slate-100 rounded-lg text-slate-400">
+                            <div className="p-2 bg-primary/10 rounded-lg text-primary">
                               <UserIcon className="h-4 w-4" />
                             </div>
-                            <span className="font-bold text-sm text-sidebar-foreground">{u.name}</span>
+                            <span className="font-bold text-sm text-slate-800">{u.name}</span>
                           </div>
                         </TableCell>
-                        <TableCell className="text-xs font-medium text-slate-500">{u.email}</TableCell>
+                        <TableCell className="text-xs font-medium text-slate-500 font-mono">{u.email}</TableCell>
                         <TableCell>
                           <Badge variant="outline" className={cn(
-                            "uppercase text-[9px] font-black px-2",
+                            "uppercase text-[9px] font-black px-2 tracking-widest",
                             u.role === 'superadmin' ? "border-red-200 text-red-600 bg-red-50" :
                             u.role === 'capo area' ? "border-blue-200 text-blue-600 bg-blue-50" :
                             u.role === 'ufficio' ? "border-purple-200 text-purple-600 bg-purple-50" :
@@ -249,8 +256,8 @@ export default function SettingsPage() {
                         <TableCell>
                           <div className="flex flex-col gap-1">
                             {u.role === 'capo area' && (
-                              <span className="text-[10px] font-medium text-blue-600 italic">
-                                Gestisce {u.managedConsultantIds?.length || 0} consulenti
+                              <span className="text-[10px] font-black text-blue-600 uppercase tracking-tighter">
+                                Team Leader ({u.managedConsultantIds?.length || 0} Consulenti)
                               </span>
                             )}
                             {u.canViewSchedule && (
@@ -260,14 +267,16 @@ export default function SettingsPage() {
                             )}
                           </div>
                         </TableCell>
-                        <TableCell className="text-right">
+                        <TableCell className="text-right pr-6">
                           <div className="flex justify-end gap-1">
                             <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => openEditUser(u)}>
                               <Edit2 className="h-4 w-4" />
                             </Button>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => deleteUser(u.id)}>
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
+                            {u.email !== authUser?.email && (
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => deleteUser(u.id)}>
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            )}
                           </div>
                         </TableCell>
                       </TableRow>
@@ -415,62 +424,89 @@ export default function SettingsPage() {
 
         {/* MODALE UTENTE */}
         <Dialog open={isUserModalOpen} onOpenChange={(open) => { setIsUserModalOpen(open); if(!open) setEditingUser(null); }}>
-          <DialogContent className="sm:max-w-[500px]">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2">
-                {editingUser ? <Edit2 className="h-5 w-5" /> : <UserPlus className="h-5 w-5" />}
-                {editingUser ? 'Modifica Membro Team' : 'Aggiungi Nuovo Membro'}
-              </DialogTitle>
-              <DialogDescription>
-                Inserisci i dati del profilo. Se l'utente non ha mai effettuato l'accesso, dovrà registrarsi autonomamente con questa email.
-              </DialogDescription>
+          <DialogContent className="sm:max-w-[550px] rounded-3xl overflow-hidden p-0 border-none shadow-2xl">
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <div className="flex items-center gap-4">
+                <div className="p-4 bg-primary/10 text-primary rounded-2xl">
+                  {editingUser ? <Edit2 className="h-8 w-8" /> : <UserPlus className="h-8 w-8" />}
+                </div>
+                <div>
+                  <DialogTitle className="text-2xl font-black tracking-tight">
+                    {editingUser ? 'Gestione Profilo' : 'Crea Nuovo Account'}
+                  </DialogTitle>
+                  <DialogDescription className="font-bold text-[10px] uppercase text-primary tracking-widest mt-1">
+                    Riservato all'Amministrazione
+                  </DialogDescription>
+                </div>
+              </div>
             </DialogHeader>
-            <div className="space-y-4 py-4">
-              <div className="grid gap-4">
-                <div className="space-y-2">
-                  <Label>Nome e Cognome</Label>
-                  <Input value={userForm.name || ""} onChange={(e) => setUserForm({...userForm, name: e.target.value})} placeholder="es. Mario Rossi" />
-                </div>
-                <div className="space-y-2">
-                  <Label>Email Aziendale</Label>
-                  <Input type="email" value={userForm.email || ""} onChange={(e) => setUserForm({...userForm, email: e.target.value})} placeholder="nome@chemical.net" />
-                </div>
-                <div className="space-y-2">
-                  <Label>Ruolo</Label>
-                  <Select value={userForm.role} onValueChange={(v: UserRole) => setUserForm({...userForm, role: v})}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Seleziona ruolo" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="superadmin">Superadmin</SelectItem>
-                      <SelectItem value="ufficio">Ufficio</SelectItem>
-                      <SelectItem value="capo area">Capo Area</SelectItem>
-                      <SelectItem value="consulente">Consulente</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
 
-                {/* Flag Autorizzazione Scadenzario per Consulenti */}
-                {userForm.role === 'consulente' && (
-                  <div className="flex items-center space-x-2 p-4 bg-primary/5 rounded-xl border border-primary/10">
-                    <Checkbox 
-                      id="viewSchedule" 
-                      checked={userForm.canViewSchedule || false}
-                      onCheckedChange={(checked) => setUserForm({...userForm, canViewSchedule: !!checked})}
-                    />
-                    <Label htmlFor="viewSchedule" className="flex flex-col cursor-pointer">
-                      <span className="font-bold text-sm">Abilita visualizzazione Scadenzario</span>
-                      <span className="text-[10px] text-muted-foreground uppercase font-medium">Consente al consulente di accedere alla pianificazione centrale.</span>
-                    </Label>
+            <div className="p-8 space-y-6">
+              {!editingUser && (
+                <Alert className="bg-amber-50 border-amber-200 rounded-2xl mb-4">
+                  <Info className="h-5 w-5 text-amber-600" />
+                  <AlertDescription className="text-[11px] text-amber-800 font-bold leading-relaxed ml-2">
+                    Dopo aver creato il profilo, l'utente dovrà registrarsi con questa email tramite la procedura "Primo Accesso" o tramite reset password inviato via email.
+                  </AlertDescription>
+                </Alert>
+              )}
+
+              <div className="grid gap-6">
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Nominativo Completo</Label>
+                  <Input 
+                    value={userForm.name || ""} 
+                    onChange={(e) => setUserForm({...userForm, name: e.target.value})} 
+                    placeholder="es. Mario Rossi" 
+                    className="h-12 rounded-xl bg-slate-50 border-none shadow-inner"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Email Aziendale (Identificativo Login)</Label>
+                  <Input 
+                    type="email" 
+                    value={userForm.email || ""} 
+                    onChange={(e) => setUserForm({...userForm, email: e.target.value})} 
+                    placeholder="nome@chemichal.net" 
+                    className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-mono"
+                  />
+                </div>
+                
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Ruolo Operativo</Label>
+                    <Select value={userForm.role} onValueChange={(v: UserRole) => setUserForm({...userForm, role: v})}>
+                      <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner">
+                        <SelectValue placeholder="Seleziona ruolo" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="superadmin">Superadmin</SelectItem>
+                        <SelectItem value="ufficio">Ufficio</SelectItem>
+                        <SelectItem value="capo area">Capo Area</SelectItem>
+                        <SelectItem value="consulente">Consulente</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
-                )}
+                  <div className="space-y-2 flex flex-col justify-end">
+                    <div className="flex items-center space-x-2 h-12 bg-primary/5 rounded-xl border border-primary/10 px-4">
+                      <Checkbox 
+                        id="viewSchedule" 
+                        checked={userForm.canViewSchedule || false}
+                        onCheckedChange={(checked) => setUserForm({...userForm, canViewSchedule: !!checked})}
+                      />
+                      <Label htmlFor="viewSchedule" className="text-[9px] font-black uppercase text-primary cursor-pointer">Abilita Scadenzario</Label>
+                    </div>
+                  </div>
+                </div>
 
                 {userForm.role === 'capo area' && (
-                  <div className="space-y-2 pt-4 border-t">
-                    <Label className="text-[10px] font-black uppercase text-primary">Consulenti Gestiti dal Team</Label>
-                    <div className="grid grid-cols-1 gap-2 p-3 bg-muted/30 rounded-xl border max-h-[200px] overflow-y-auto">
+                  <div className="space-y-3 pt-4 border-t">
+                    <Label className="text-[10px] font-black uppercase text-blue-600 flex items-center gap-2">
+                      <Users className="h-3 w-3" /> Membri del Team (Consulenti Gestiti)
+                    </Label>
+                    <div className="grid grid-cols-1 gap-2 p-4 bg-slate-50 rounded-2xl border border-dashed max-h-[180px] overflow-y-auto">
                       {users.filter(u => u.role === 'consulente').map(cons => (
-                        <div key={cons.id} className="flex items-center space-x-3 p-1 hover:bg-white rounded transition-colors">
+                        <div key={cons.id} className="flex items-center space-x-3 p-2 bg-white rounded-xl border shadow-sm transition-all hover:ring-2 ring-primary/10">
                           <Checkbox 
                             id={`cons-${cons.id}`} 
                             checked={(userForm.managedConsultantIds || []).includes(cons.id)}
@@ -480,7 +516,7 @@ export default function SettingsPage() {
                               setUserForm({...userForm, managedConsultantIds: next});
                             }}
                           />
-                          <Label htmlFor={`cons-${cons.id}`} className="flex-1 cursor-pointer text-xs font-bold">{cons.name}</Label>
+                          <Label htmlFor={`cons-${cons.id}`} className="flex-1 cursor-pointer text-xs font-bold text-slate-700">{cons.name}</Label>
                         </div>
                       ))}
                       {users.filter(u => u.role === 'consulente').length === 0 && (
@@ -491,10 +527,11 @@ export default function SettingsPage() {
                 )}
               </div>
             </div>
-            <DialogFooter>
-              <Button variant="ghost" onClick={() => setIsUserModalOpen(false)}>Annulla</Button>
-              <Button onClick={handleSaveUser} className="font-bold px-8">
-                {editingUser ? 'Salva Modifiche' : 'Crea Profilo'}
+
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
+              <Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => setIsUserModalOpen(false)}>Annulla</Button>
+              <Button onClick={handleSaveUser} className="font-black px-10 rounded-xl h-12 shadow-lg shadow-primary/20 gap-2">
+                {editingUser ? 'Applica Modifiche' : 'Crea Profilo'} <Check className="h-4 w-4" />
               </Button>
             </DialogFooter>
           </DialogContent>
