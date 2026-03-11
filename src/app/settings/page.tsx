@@ -3,10 +3,10 @@
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Settings2, BookOpen, Trash2, Edit2, Tag, FolderPlus, X, ChevronRight, ClipboardCheck, FlaskConical, Droplets, Pizza, Users, ShieldCheck, Mail, UserPlus, User as UserIcon, Check, Info, MoreVertical, Layers, Clock, Infinity as InfinityIcon, CalendarDays, KeyRound, AlertTriangle, Eye, EyeOff } from "lucide-react";
+import { Plus, Settings2, BookOpen, Trash2, Edit2, Tag, FolderPlus, X, ChevronRight, ClipboardCheck, FlaskConical, Droplets, Pizza, Users, ShieldCheck, Mail, UserPlus, User as UserIcon, Check, Info, MoreVertical, Layers, Clock, Infinity as InfinityIcon, CalendarDays, KeyRound, AlertTriangle, Eye, EyeOff, Search, LayoutGrid } from "lucide-react";
 import { useState, useEffect, useMemo } from "react";
 import { Service, ServiceType, PredefinedAnalysis, InspectionSettings, User, UserRole, Category } from "@/lib/types";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -65,6 +65,10 @@ export default function SettingsPage() {
   const [editingService, setEditingService] = useState<Service | null>(null);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+
+  // Active Category View
+  const [viewingCategory, setViewingCategory] = useState<Category | null>(null);
+  const [activeSubFilter, setActiveSubFilter] = useState<string>("all");
 
   // Rename Category States
   const [categoryToRename, setCategoryToRename] = useState<Category | null>(null);
@@ -208,6 +212,23 @@ export default function SettingsPage() {
   const currentCategoryObj = categories.find(c => c.name === serviceForm.category);
   const availableSubcategories = currentCategoryObj?.subcategories || [];
 
+  const servicesByCategory = useMemo(() => {
+    const grouped: Record<string, Service[]> = {};
+    services.forEach(s => {
+      const cat = s.category || "Altro";
+      if (!grouped[cat]) grouped[cat] = [];
+      grouped[cat].push(s);
+    });
+    return grouped;
+  }, [services]);
+
+  const filteredServicesInModal = useMemo(() => {
+    if (!viewingCategory) return [];
+    const catServices = servicesByCategory[viewingCategory.name] || [];
+    if (activeSubFilter === 'all') return catServices;
+    return catServices.filter(s => s.subcategory === activeSubFilter);
+  }, [viewingCategory, servicesByCategory, activeSubFilter]);
+
   if (!isMounted || (currentUserProfile && !['superadmin'].includes(currentUserProfile.role))) return null;
 
   return (
@@ -313,87 +334,74 @@ export default function SettingsPage() {
             </Card>
           </TabsContent>
 
-          {/* TAB CATALOGO */}
+          {/* TAB CATALOGO RIORGANIZZATO */}
           <TabsContent value="catalog" className="animate-in fade-in-50 duration-500">
-            <Card className="border-none shadow-sm overflow-hidden">
-              <CardHeader className="bg-white border-b flex flex-row items-center justify-between">
-                <div>
-                  <CardTitle className="text-lg font-bold">Catalogo Servizi</CardTitle>
-                  <CardDescription>Definisci le prestazioni offerte e i relativi prezzi.</CardDescription>
-                </div>
-                <div className="flex gap-2">
-                  <Button variant="outline" onClick={() => setIsCategoryModalOpen(true)} className="gap-2 rounded-xl">
-                    <Layers className="h-4 w-4" /> Gestione Categorie
-                  </Button>
-                  <Button onClick={() => setIsServiceModalOpen(true)} className="gap-2 rounded-xl">
-                    <Plus className="h-4 w-4" /> Nuovo Servizio
-                  </Button>
-                </div>
-              </CardHeader>
-              <CardContent className="p-0">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-slate-50/50">
-                      <TableHead className="font-bold uppercase text-[10px]">Servizio</TableHead>
-                      <TableHead className="font-bold uppercase text-[10px]">Gerarchia Categoria</TableHead>
-                      <TableHead className="font-bold uppercase text-[10px]">Tipo</TableHead>
-                      <TableHead className="font-bold uppercase text-[10px]">Durata</TableHead>
-                      <TableHead className="font-bold uppercase text-[10px] text-right">Prezzo Base</TableHead>
-                      <TableHead className="font-bold uppercase text-[10px] text-right">Azioni</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {services.map((s) => (
-                      <TableRow key={s.id} className="hover:bg-slate-50/50 transition-colors">
-                        <TableCell className="font-bold text-sm text-slate-700">{s.name}</TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-1.5">
-                            <Badge variant="secondary" className="text-[9px] uppercase font-bold bg-slate-100 text-slate-600 border-none">
-                              {s.category || 'Generale'}
-                            </Badge>
-                            {s.subcategory && (
-                              <>
-                                <ChevronRight className="h-3 w-3 text-muted-foreground" />
-                                <Badge variant="outline" className="text-[9px] uppercase font-black border-primary/20 text-primary bg-primary/5">
-                                  {s.subcategory}
-                                </Badge>
-                              </>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-xs capitalize text-muted-foreground">{s.type}</TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
-                            {s.duration === 'none' ? (
-                              <>
-                                <InfinityIcon className="h-3 w-3 text-primary" />
-                                Nessuna Scadenza
-                              </>
-                            ) : (
-                              <>
-                                <Clock className="h-3 w-3 text-muted-foreground" />
-                                {s.duration || "12"} mesi
-                              </>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-right font-black text-primary">€{s.price.toLocaleString('it-IT')}</TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex justify-end gap-1">
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => openEditService(s)}>
-                              <Edit2 className="h-4 w-4" />
+            <div className="space-y-6">
+              <Card className="border-none shadow-sm overflow-hidden">
+                <CardHeader className="bg-white border-b flex flex-row items-center justify-between">
+                  <div>
+                    <CardTitle className="text-lg font-bold">Catalogo Servizi per Categoria</CardTitle>
+                    <CardDescription>Consulta e gestisci i servizi raggruppati per area tematica.</CardDescription>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button variant="outline" onClick={() => setIsCategoryModalOpen(true)} className="gap-2 rounded-xl">
+                      <Layers className="h-4 w-4" /> Gestione Categorie
+                    </Button>
+                    <Button onClick={() => setIsServiceModalOpen(true)} className="gap-2 rounded-xl">
+                      <Plus className="h-4 w-4" /> Nuovo Servizio
+                    </Button>
+                  </div>
+                </CardHeader>
+                <CardContent className="p-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                    {categories.map((cat) => {
+                      const catServices = servicesByCategory[cat.name] || [];
+                      return (
+                        <Card key={cat.id} className="group hover:ring-2 ring-primary/20 transition-all cursor-pointer bg-white" onClick={() => { setViewingCategory(cat); setActiveSubFilter('all'); }}>
+                          <CardHeader className="pb-2">
+                            <div className="flex items-center justify-between">
+                              <div className="p-2 bg-primary/10 text-primary rounded-lg group-hover:bg-primary group-hover:text-white transition-colors">
+                                <Tag className="h-5 w-5" />
+                              </div>
+                              <Badge variant="secondary" className="font-black text-[10px]">{catServices.length} Servizi</Badge>
+                            </div>
+                            <CardTitle className="text-base font-black uppercase mt-4 group-hover:text-primary transition-colors">{cat.name}</CardTitle>
+                          </CardHeader>
+                          <CardContent className="pb-4">
+                            <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-widest">
+                              {cat.subcategories.length} Sottocategorie definite
+                            </p>
+                          </CardContent>
+                          <CardFooter className="pt-0">
+                            <Button variant="ghost" className="w-full text-[10px] font-black uppercase gap-2">
+                              Visualizza Prestazioni <ChevronRight className="h-3 w-3" />
                             </Button>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => deleteService(s.id)}>
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
+                          </CardFooter>
+                        </Card>
+                      );
+                    })}
+                    
+                    {/* Caso per servizi senza categoria o con categorie rimosse */}
+                    {servicesByCategory["Altro"] && (
+                      <Card className="hover:ring-2 ring-slate-200 transition-all cursor-pointer bg-slate-50 border-dashed" onClick={() => { setViewingCategory({ id: 'none', name: 'Altro', subcategories: [] }); setActiveSubFilter('all'); }}>
+                        <CardHeader>
+                          <div className="flex items-center justify-between">
+                            <div className="p-2 bg-slate-200 text-slate-500 rounded-lg">
+                              <MoreVertical className="h-5 w-5" />
+                            </div>
+                            <Badge variant="outline" className="font-black text-[10px]">{servicesByCategory["Altro"].length}</Badge>
                           </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
+                          <CardTitle className="text-base font-black uppercase mt-4">Altri Servizi</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <p className="text-[10px] text-muted-foreground uppercase font-bold">Servizi non categorizzati</p>
+                        </CardContent>
+                      </Card>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
           </TabsContent>
 
           {/* TAB ISPEZIONI */}
@@ -447,6 +455,108 @@ export default function SettingsPage() {
             </div>
           </TabsContent>
         </Tabs>
+
+        {/* MODALE VISUALIZZAZIONE SERVIZI CATEGORIA */}
+        <Dialog open={!!viewingCategory} onOpenChange={(open) => !open && setViewingCategory(null)}>
+          <DialogContent className="sm:max-w-[1000px] max-h-[85vh] flex flex-col p-0 overflow-hidden">
+            <DialogHeader className="p-6 border-b bg-slate-50/50">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-primary text-white rounded-lg">
+                    <Tag className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <DialogTitle className="text-2xl font-black uppercase tracking-tight">{viewingCategory?.name}</DialogTitle>
+                    <DialogDescription className="font-bold text-[10px] uppercase text-primary">Elenco prestazioni nel catalogo</DialogDescription>
+                  </div>
+                </div>
+                <Button onClick={() => { setServiceForm({...serviceForm, category: viewingCategory?.name}); setIsServiceModalOpen(true); }} className="gap-2 rounded-xl h-9 font-bold">
+                  <Plus className="h-4 w-4" /> Aggiungi Servizio
+                </Button>
+              </div>
+            </DialogHeader>
+
+            <div className="flex-1 overflow-hidden flex flex-col">
+              {/* Sottocategorie Pills Filter */}
+              {viewingCategory && viewingCategory.subcategories.length > 0 && (
+                <div className="px-6 py-4 bg-white border-b flex flex-wrap gap-2">
+                  <Button 
+                    variant={activeSubFilter === 'all' ? 'default' : 'outline'} 
+                    size="sm" 
+                    onClick={() => setActiveSubFilter('all')}
+                    className="h-7 text-[9px] font-black uppercase rounded-full"
+                  >
+                    Tutte
+                  </Button>
+                  {viewingCategory.subcategories.map((sub, idx) => (
+                    <Button 
+                      key={idx} 
+                      variant={activeSubFilter === sub ? 'default' : 'outline'} 
+                      size="sm" 
+                      onClick={() => setActiveSubFilter(sub)}
+                      className="h-7 text-[9px] font-black uppercase rounded-full"
+                    >
+                      {sub}
+                    </Button>
+                  ))}
+                </div>
+              )}
+
+              <ScrollArea className="flex-1 p-6">
+                <div className="border rounded-xl overflow-hidden bg-white shadow-sm">
+                  <Table>
+                    <TableHeader className="bg-slate-50/50">
+                      <TableRow>
+                        <TableHead className="font-bold uppercase text-[10px]">Nome Servizio</TableHead>
+                        <TableHead className="font-bold uppercase text-[10px]">Sottocategoria</TableHead>
+                        <TableHead className="font-bold uppercase text-[10px]">Tipo</TableHead>
+                        <TableHead className="font-bold uppercase text-[10px] text-right">Prezzo</TableHead>
+                        <TableHead className="text-right font-bold uppercase text-[10px]">Azioni</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredServicesInModal.map((s) => (
+                        <TableRow key={s.id} className="hover:bg-slate-50/50 transition-colors">
+                          <TableCell className="font-bold text-sm text-slate-700">{s.name}</TableCell>
+                          <TableCell>
+                            {s.subcategory ? (
+                              <Badge variant="outline" className="text-[9px] font-black uppercase bg-primary/5 text-primary border-primary/10">
+                                {s.subcategory}
+                              </Badge>
+                            ) : <span className="text-[10px] italic text-muted-foreground">Nessuna</span>}
+                          </TableCell>
+                          <TableCell className="text-[10px] capitalize text-muted-foreground font-medium">{s.type}</TableCell>
+                          <TableCell className="text-right font-black text-primary">€{s.price.toLocaleString('it-IT')}</TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex justify-end gap-1">
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => openEditService(s)}>
+                                <Edit2 className="h-4 w-4" />
+                              </Button>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => deleteService(s.id)}>
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                      {filteredServicesInModal.length === 0 && (
+                        <TableRow>
+                          <TableCell colSpan={5} className="h-32 text-center text-muted-foreground italic">
+                            Nessun servizio trovato per i filtri selezionati.
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              </ScrollArea>
+            </div>
+
+            <DialogFooter className="p-6 border-t bg-slate-50/50">
+              <Button variant="outline" onClick={() => setViewingCategory(null)} className="rounded-xl px-8 font-bold">Chiudi</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         {/* MODALE UTENTE */}
         <Dialog open={isUserModalOpen} onOpenChange={(open) => { setIsUserModalOpen(open); if(!open) setEditingUser(null); }}>
@@ -657,7 +767,7 @@ export default function SettingsPage() {
                   <Label>Sottocategoria</Label>
                   <Select 
                     value={serviceForm.subcategory || ""} 
-                    onValueChange={(v) => setServiceForm({...serviceForm, subcategory: v})}
+                    onValueChange={(v) => setServiceForm({...subcategory: v})}
                     disabled={!serviceForm.category}
                   >
                     <SelectTrigger>
