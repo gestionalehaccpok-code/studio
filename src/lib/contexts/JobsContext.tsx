@@ -1,12 +1,14 @@
 
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useMemo } from 'react';
 import { Contract } from '@/lib/types';
-import { MOCK_CONTRACTS } from '@/lib/mock-data';
+import { useFirestore, useCollection, useUser, useMemoFirebase } from '@/firebase';
+import { collection, doc, setDoc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 
 interface JobsContextType {
   jobs: Contract[];
+  isLoading: boolean;
   addJob: (job: Contract) => void;
   updateJob: (id: string, updates: Partial<Contract>) => void;
   deleteJob: (id: string) => void;
@@ -16,48 +18,46 @@ interface JobsContextType {
 const JobsContext = createContext<JobsContextType | undefined>(undefined);
 
 export function JobsProvider({ children }: { children: React.ReactNode }) {
-  const [jobs, setJobs] = useState<Contract[]>([]);
-  const [isInitialized, setIsInitialized] = useState(false);
+  const firestore = useFirestore();
+  const { user: authUser } = useUser();
 
-  useEffect(() => {
-    const saved = localStorage.getItem('vinsystem_jobs');
-    if (saved) {
-      try {
-        setJobs(JSON.parse(saved));
-      } catch (e) {
-        console.error("Errore nel caricamento delle lavorazioni dal localStorage", e);
-        setJobs(MOCK_CONTRACTS);
-      }
-    } else {
-      setJobs(MOCK_CONTRACTS);
-    }
-    setIsInitialized(true);
-  }, []);
+  const jobsQuery = useMemoFirebase(() => {
+    if (!firestore || !authUser) return null;
+    return collection(firestore, 'contracts');
+  }, [firestore, authUser]);
 
-  useEffect(() => {
-    if (isInitialized) {
-      localStorage.setItem('vinsystem_jobs', JSON.stringify(jobs));
-    }
-  }, [jobs, isInitialized]);
+  const { data: jobs, isLoading } = useCollection<Contract>(jobsQuery);
 
   const addJob = (job: Contract) => {
-    setJobs(prev => [job, ...prev]);
+    if (!firestore) return;
+    const docRef = doc(firestore, 'contracts', job.id);
+    setDoc(docRef, job);
   };
 
   const updateJob = (id: string, updates: Partial<Contract>) => {
-    setJobs(prev => prev.map(j => j.id === id ? { ...j, ...updates } : j));
+    if (!firestore) return;
+    const docRef = doc(firestore, 'contracts', id);
+    updateDoc(docRef, updates);
   };
 
   const deleteJob = (id: string) => {
-    setJobs(prev => prev.filter(j => j.id !== id));
+    if (!firestore) return;
+    const docRef = doc(firestore, 'contracts', id);
+    deleteDoc(docRef);
   };
 
-  const deleteJobs = (ids: string[]) => {
-    setJobs(prev => prev.filter(j => !ids.includes(j.id)));
+  const deleteJobs = async (ids: string[]) => {
+    if (!firestore) return;
+    const batch = writeBatch(firestore);
+    ids.forEach(id => {
+      const docRef = doc(firestore, 'contracts', id);
+      batch.delete(docRef);
+    });
+    await batch.commit();
   };
 
   return (
-    <JobsContext.Provider value={{ jobs, addJob, updateJob, deleteJob, deleteJobs }}>
+    <JobsContext.Provider value={{ jobs: jobs || [], isLoading, addJob, updateJob, deleteJob, deleteJobs }}>
       {children}
     </JobsContext.Provider>
   );

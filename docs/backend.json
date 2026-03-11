@@ -1,469 +1,53 @@
+
 {
   "entities": {
-    "Client": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Client",
-      "type": "object",
-      "description": "Represents a client with whom contracts are established, storing master data and contact information.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Client entity."
-        },
-        "name": {
-          "type": "string",
-          "description": "The full name of the client company or individual."
-        },
-        "contactPerson": {
-          "type": "string",
-          "description": "The primary contact person at the client."
-        },
-        "email": {
-          "type": "string",
-          "description": "The email address of the client's primary contact.",
-          "format": "email"
-        },
-        "phone": {
-          "type": "string",
-          "description": "The primary phone number for the client."
-        },
-        "address": {
-          "type": "string",
-          "description": "The physical street address of the client."
-        },
-        "city": {
-          "type": "string",
-          "description": "The city where the client is located."
-        },
-        "state": {
-          "type": "string",
-          "description": "The state or province where the client is located."
-        },
-        "zipCode": {
-          "type": "string",
-          "description": "The postal code for the client's address."
-        },
-        "country": {
-          "type": "string",
-          "description": "The country where the client is located."
-        },
-        "createdAt": {
-          "type": "string",
-          "description": "Timestamp when the client record was created.",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "description": "Timestamp when the client record was last updated.",
-          "format": "date-time"
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "contactPerson",
-        "email",
-        "phone",
-        "address",
-        "city",
-        "country",
-        "createdAt",
-        "updatedAt"
-      ]
-    },
-    "Contract": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Contract",
-      "type": "object",
-      "description": "Manages the complete lifecycle of a contract, linking it to a specific client and various work details.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Contract entity."
-        },
-        "clientId": {
-          "type": "string",
-          "description": "Reference to the Client entity. (Relationship: Client 1:N Contract)"
-        },
-        "title": {
-          "type": "string",
-          "description": "The official title or name of the contract."
-        },
-        "contractNumber": {
-          "type": "string",
-          "description": "A unique identifier or code assigned to the contract."
-        },
-        "startDate": {
-          "type": "string",
-          "description": "The date when the contract officially starts.",
-          "format": "date"
-        },
-        "endDate": {
-          "type": "string",
-          "description": "The date when the contract is scheduled to end.",
-          "format": "date"
-        },
-        "status": {
-          "type": "string",
-          "description": "The current status of the contract (e.g., 'Draft', 'Active', 'Pending Review', 'Archived', 'Expired')."
-        },
-        "description": {
-          "type": "string",
-          "description": "A detailed description or summary of the contract's scope and terms."
-        },
-        "termsAndConditions": {
-          "type": "string",
-          "description": "The full text of the terms and conditions of the contract, potentially including AI-suggested clauses."
-        },
-        "createdAt": {
-          "type": "string",
-          "description": "Timestamp when the contract record was created.",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "description": "Timestamp when the contract record was last updated.",
-          "format": "date-time"
-        }
-      },
-      "required": [
-        "id",
-        "clientId",
-        "title",
-        "contractNumber",
-        "startDate",
-        "status",
-        "createdAt",
-        "updatedAt"
-      ]
-    },
-    "AcquiredWork": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "AcquiredWork",
-      "type": "object",
-      "description": "Details about a specific piece of work acquired under a contract, tracking its progress and status.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the AcquiredWork entity."
-        },
-        "contractId": {
-          "type": "string",
-          "description": "Reference to the Contract entity under which this work is acquired. (Relationship: Contract 1:N AcquiredWork)"
-        },
-        "title": {
-          "type": "string",
-          "description": "The title or name of the acquired work."
-        },
-        "description": {
-          "type": "string",
-          "description": "A detailed description of the scope and deliverables of the acquired work."
-        },
-        "status": {
-          "type": "string",
-          "description": "The current status of the acquired work (e.g., 'Planned', 'In Progress', 'Completed', 'On Hold', 'Cancelled')."
-        },
-        "startDate": {
-          "type": "string",
-          "description": "The planned start date for the acquired work.",
-          "format": "date"
-        },
-        "endDate": {
-          "type": "string",
-          "description": "The planned end date for the acquired work.",
-          "format": "date"
-        },
-        "budget": {
-          "type": "number",
-          "description": "The allocated budget for this acquired work."
-        },
-        "actualCost": {
-          "type": "number",
-          "description": "The actual cost incurred for this acquired work to date."
-        },
-        "createdAt": {
-          "type": "string",
-          "description": "Timestamp when the acquired work record was created.",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "description": "Timestamp when the acquired work record was last updated.",
-          "format": "date-time"
-        }
-      },
-      "required": [
-        "id",
-        "contractId",
-        "title",
-        "description",
-        "status",
-        "startDate",
-        "createdAt",
-        "updatedAt"
-      ]
-    },
-    "InspectionReport": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "InspectionReport",
-      "type": "object",
-      "description": "Stores details of inspection visits, linking them to relevant contracts or specific acquired works.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the InspectionReport entity."
-        },
-        "contractId": {
-          "type": "string",
-          "description": "Reference to the Contract entity this report is associated with. (Relationship: Contract 1:N InspectionReport)"
-        },
-        "acquiredWorkId": {
-          "type": "string",
-          "description": "Optional reference to an AcquiredWork entity this report is specifically associated with. (Relationship: AcquiredWork 1:N InspectionReport)"
-        },
-        "reportNumber": {
-          "type": "string",
-          "description": "A unique identifier or code for the inspection report."
-        },
-        "reportDate": {
-          "type": "string",
-          "description": "The date when the inspection report was generated.",
-          "format": "date"
-        },
-        "inspectorName": {
-          "type": "string",
-          "description": "The name of the inspector who conducted the visit."
-        },
-        "visitDate": {
-          "type": "string",
-          "description": "The actual date of the inspection visit.",
-          "format": "date"
-        },
-        "findings": {
-          "type": "string",
-          "description": "Detailed findings and observations from the inspection, possibly populated by AI."
-        },
-        "recommendations": {
-          "type": "string",
-          "description": "Recommendations or corrective actions proposed based on the inspection."
-        },
-        "status": {
-          "type": "string",
-          "description": "The current status of the inspection report (e.g., 'Draft', 'Submitted', 'Approved', 'Requires Action')."
-        },
-        "documentUrl": {
-          "type": "string",
-          "description": "URL to the actual uploaded inspection report document.",
-          "format": "uri"
-        },
-        "createdAt": {
-          "type": "string",
-          "description": "Timestamp when the inspection report record was created.",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "description": "Timestamp when the inspection report record was last updated.",
-          "format": "date-time"
-        }
-      },
-      "required": [
-        "id",
-        "contractId",
-        "reportNumber",
-        "reportDate",
-        "inspectorName",
-        "visitDate",
-        "findings",
-        "status",
-        "createdAt",
-        "updatedAt"
-      ]
-    },
     "User": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "User",
       "type": "object",
-      "description": "Represents a user of the application with assigned roles and basic profile information (excluding authentication data).",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the User entity."
-        },
-        "firstName": {
-          "type": "string",
-          "description": "The first name of the user."
-        },
-        "lastName": {
-          "type": "string",
-          "description": "The last name of the user."
-        },
-        "email": {
-          "type": "string",
-          "description": "The email address of the user, used for contact and potentially as a username (though authentication is external).",
-          "format": "email"
-        },
-        "role": {
-          "type": "string",
-          "description": "The assigned role of the user, determining their access permissions.",
-          "format": "enum"
-        },
-        "isActive": {
-          "type": "boolean",
-          "description": "Indicates whether the user account is currently active."
-        },
-        "createdAt": {
-          "type": "string",
-          "description": "Timestamp when the user account was created.",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "description": "Timestamp when the user account was last updated.",
-          "format": "date-time"
-        }
-      },
-      "required": [
-        "id",
-        "firstName",
-        "lastName",
-        "email",
-        "role",
-        "isActive",
-        "createdAt",
-        "updatedAt"
-      ]
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "role": { "type": "string", "enum": ["superadmin", "capo area", "consulente", "ufficio"] },
+        "canViewSchedule": { "type": "boolean" }
+      }
+    },
+    "Client": {
+      "title": "Client",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "vatNumber": { "type": "string" },
+        "email": { "type": "string" },
+        "address": { "type": "string" }
+      }
+    },
+    "Contract": {
+      "title": "Contract",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "clientId": { "type": "string" },
+        "status": { "type": "string" },
+        "items": { "type": "array" }
+      }
     }
   },
   "auth": {
-    "providers": [
-      "password",
-      "anonymous"
-    ]
+    "providers": ["password"]
   },
   "firestore": {
     "structure": [
-      {
-        "path": "/users/{userId}",
-        "definition": {
-          "entityName": "User",
-          "schema": {
-            "$ref": "#/backend/entities/User"
-          },
-          "description": "Stores user profile information and their primary role for UI display and granular permissions. The document ID (`userId`) must match the user's authentication UID (`request.auth.uid`).",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique identifier of the user, matching their Firebase Authentication UID."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/systemRoles/superadmins/{userId}",
-        "definition": {
-          "entityName": "User",
-          "schema": {
-            "$ref": "#/backend/entities/User"
-          },
-          "description": "A collection used for global authorization; the mere existence of a document here indicates the user has 'Superadmin' privileges. The document ID is the user's UID, and the document body can be empty or minimal.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique identifier of the user with Superadmin role, matching their Firebase Authentication UID."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/systemRoles/areamanagers/{userId}",
-        "definition": {
-          "entityName": "User",
-          "schema": {
-            "$ref": "#/backend/entities/User"
-          },
-          "description": "A collection used for global authorization; the mere existence of a document here indicates the user has 'Area Manager' privileges. The document ID is the user's UID, and the document body can be empty or minimal.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique identifier of the user with Area Manager role, matching their Firebase Authentication UID."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/clients/{clientId}",
-        "definition": {
-          "entityName": "Client",
-          "schema": {
-            "$ref": "#/backend/entities/Client"
-          },
-          "description": "Stores client master data. Each document includes denormalized 'ownerId' (the UID of the managing user, e.g., Area Manager) and a 'members' map ({[uid]: 'role'}) for authorization independence and collaborative access.",
-          "params": [
-            {
-              "name": "clientId",
-              "description": "The unique identifier for the Client document."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/contracts/{contractId}",
-        "definition": {
-          "entityName": "Contract",
-          "schema": {
-            "$ref": "#/backend/entities/Contract"
-          },
-          "description": "Manages the complete lifecycle of contracts. Each document includes denormalized 'ownerId' (the UID of the contract owner, e.g., Consultant or Area Manager) and a 'members' map ({[uid]: 'role'}) for authorization independence. The 'clientId' field links to the associated client.",
-          "params": [
-            {
-              "name": "contractId",
-              "description": "The unique identifier for the Contract document."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/contracts/{contractId}/acquiredWorks/{acquiredWorkId}",
-        "definition": {
-          "entityName": "AcquiredWork",
-          "schema": {
-            "$ref": "#/backend/entities/AcquiredWork"
-          },
-          "description": "Details about a specific piece of work acquired under a contract. Documents include denormalized 'contractId', 'contractOwnerId', 'contractMembers' (from the parent contract), and its own 'ownerId' and 'members' map for robust authorization independence.",
-          "params": [
-            {
-              "name": "contractId",
-              "description": "The unique identifier of the parent Contract."
-            },
-            {
-              "name": "acquiredWorkId",
-              "description": "The unique identifier for the AcquiredWork document."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/contracts/{contractId}/inspectionReports/{reportId}",
-        "definition": {
-          "entityName": "InspectionReport",
-          "schema": {
-            "$ref": "#/backend/entities/InspectionReport"
-          },
-          "description": "Stores details of inspection visits linked to a contract. Documents include denormalized 'contractId', 'contractOwnerId', 'contractMembers' (from the parent contract), and its own 'ownerId' and 'members' map for authorization independence. It can optionally link to an 'acquiredWorkId'.",
-          "params": [
-            {
-              "name": "contractId",
-              "description": "The unique identifier of the parent Contract."
-            },
-            {
-              "name": "reportId",
-              "description": "The unique identifier for the InspectionReport document."
-            }
-          ]
-        }
-      }
-    ],
-    "reasoning": "The recommended Firestore structure is designed with a strong emphasis on Authorization Independence, Structural Segregation, and consistent Access Modeling to ensure robust security rules and efficient querying. \n\n**Authorization Independence (Strategy A):** This design eliminates the need for `get()` calls in Firestore security rules by denormalizing authorization-relevant fields. For top-level collections like `/clients` and `/contracts`, each document explicitly contains `ownerId` (the UID of the primary responsible user, e.g., an Area Manager or Consultant) and a `members` map (`{[uid]: 'role'}`). This allows security rules to evaluate access rights solely based on the data within the document being accessed. For nested collections, specifically `/contracts/{contractId}/acquiredWorks` and `/contracts/{contractId}/inspectionReports`, documents will denormalize the `contractOwnerId` and `contractMembers` from their respective parent `Contract` document at the time of creation or update. This means an `AcquiredWork` or `InspectionReport` document will contain all necessary authorization context (`contractOwnerId`, `contractMembers`, plus its own `ownerId`, `members`) within itself, preventing any need for parent lookups (`get()`) during rule evaluation. This approach not only simplifies security rules but also enables atomic write operations across multiple document levels (e.g., creating a contract and its first acquired work in a single batch) without violating rule dependencies.\n\n**QAPs (Rules are not Filters):**\n1.  **System Roles (`/systemRoles/superadmins`, `/systemRoles/areamanagers`):** These collections use 'existence over content' for global roles. `list` operations for these are typically restricted to `Superadmins` or internal system logic, as they primarily serve as permission flags rather than queryable entities for end-users.\n2.  **User Profiles (`/users/{userId}`):** Primarily for self-read/update, enforcing `request.auth.uid == userId`. List operations for all users would be restricted to `Superadmins` or `Area Managers` (checking their respective system role existence collections).\n3.  **Client Management (`/clients/{clientId}`):** Documents include `ownerId` and `members` fields. This enables efficient `list` operations with `where` clauses (e.g., `db.collection('clients').where('ownerId', '==', request.auth.uid)` or `db.collection('clients').where('members.{{uid}}', '==', 'role')`). Rules can verify that the requesting user's UID matches the `ownerId` or is present in the `members` map, ensuring that queries are implicitly secure and only return authorized documents without the rules needing to 'filter' the results after they've been fetched.\n4.  **Contract Management (`/contracts/{contractId}`):** Similar to clients, contract documents also contain `ownerId` and `members`. This supports direct querying and secure listing based on these fields, allowing users to efficiently retrieve contracts they own or are members of.\n5.  **Nested Data (`/contracts/{contractId}/acquiredWorks`, `/contracts/{contractId}/inspectionReports`):** By denormalizing `contractOwnerId` and `contractMembers` into these child documents, `list` operations on a specific `contractId` can leverage these fields. For instance, a user listing `acquiredWorks` under a `contractId` can be authorized if `request.auth.uid` is `resource.data.contractOwnerId` or in `resource.data.contractMembers`. This ensures that even for nested data, `list` queries are performant and secure without client-side filtering or server-side `get()` calls in rules.\n\nThis design leverages structural clarity and denormalization to provide a highly secure and scalable Firestore schema that simplifies rule writing and improves query performance."
+      { "path": "/users/{userId}", "definition": { "entityName": "User", "description": "System users and roles" } },
+      { "path": "/clients/{clientId}", "definition": { "entityName": "Client", "description": "Client master data" } },
+      { "path": "/contracts/{contractId}", "definition": { "entityName": "Contract", "description": "Contracts and jobs" } },
+      { "path": "/shipment_lists/{listId}", "definition": { "entityName": "ShipmentList", "description": "Lab shipment lists" } },
+      { "path": "/notifications/{notifId}", "definition": { "entityName": "Notification", "description": "System notifications" } },
+      { "path": "/utility_files/{fileId}", "definition": { "entityName": "UtilityFile", "description": "Company shared files" } },
+      { "path": "/services/{serviceId}", "definition": { "entityName": "Service", "description": "Service catalog" } },
+      { "path": "/categories/{catId}", "definition": { "entityName": "Category", "description": "Service categories" } },
+      { "path": "/system/inspection_settings", "definition": { "entityName": "InspectionSettings", "description": "Global settings for inspections" } }
+    ]
   }
 }

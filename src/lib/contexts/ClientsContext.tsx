@@ -1,11 +1,14 @@
+
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useMemo } from 'react';
 import { Client } from '@/lib/types';
-import { MOCK_CLIENTS } from '@/lib/mock-data';
+import { useFirestore, useCollection, useUser, useMemoFirebase } from '@/firebase';
+import { collection, doc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 
 interface ClientsContextType {
   clients: Client[];
+  isLoading: boolean;
   addClient: (client: Client) => void;
   updateClient: (id: string, updates: Partial<Client>) => void;
   deleteClient: (id: string) => void;
@@ -14,44 +17,36 @@ interface ClientsContextType {
 const ClientsContext = createContext<ClientsContextType | undefined>(undefined);
 
 export function ClientsProvider({ children }: { children: React.ReactNode }) {
-  const [clients, setClients] = useState<Client[]>([]);
-  const [isInitialized, setIsInitialized] = useState(false);
+  const firestore = useFirestore();
+  const { user: authUser } = useUser();
 
-  useEffect(() => {
-    const saved = localStorage.getItem('vinsystem_clients');
-    if (saved) {
-      try {
-        setClients(JSON.parse(saved));
-      } catch (e) {
-        console.error("Errore caricamento clienti da localStorage", e);
-        setClients(MOCK_CLIENTS);
-      }
-    } else {
-      setClients(MOCK_CLIENTS);
-    }
-    setIsInitialized(true);
-  }, []);
+  const clientsQuery = useMemoFirebase(() => {
+    if (!firestore || !authUser) return null;
+    return collection(firestore, 'clients');
+  }, [firestore, authUser]);
 
-  useEffect(() => {
-    if (isInitialized) {
-      localStorage.setItem('vinsystem_clients', JSON.stringify(clients));
-    }
-  }, [clients, isInitialized]);
+  const { data: clients, isLoading } = useCollection<Client>(clientsQuery);
 
   const addClient = (client: Client) => {
-    setClients(prev => [client, ...prev]);
+    if (!firestore) return;
+    const docRef = doc(firestore, 'clients', client.id);
+    setDoc(docRef, client);
   };
 
   const updateClient = (id: string, updates: Partial<Client>) => {
-    setClients(prev => prev.map(c => c.id === id ? { ...c, ...updates } : c));
+    if (!firestore) return;
+    const docRef = doc(firestore, 'clients', id);
+    updateDoc(docRef, updates);
   };
 
   const deleteClient = (id: string) => {
-    setClients(prev => prev.filter(c => c.id !== id));
+    if (!firestore) return;
+    const docRef = doc(firestore, 'clients', id);
+    deleteDoc(docRef);
   };
 
   return (
-    <ClientsContext.Provider value={{ clients, addClient, updateClient, deleteClient }}>
+    <ClientsContext.Provider value={{ clients: clients || [], isLoading, addClient, updateClient, deleteClient }}>
       {children}
     </ClientsContext.Provider>
   );

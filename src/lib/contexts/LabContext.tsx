@@ -1,10 +1,14 @@
+
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { AnalysisType, ListStatus, LabSample, ShipmentList } from '@/lib/types';
+import React, { createContext, useContext, useMemo } from 'react';
+import { ShipmentList, LabSample } from '@/lib/types';
+import { useFirestore, useCollection, useUser, useMemoFirebase } from '@/firebase';
+import { collection, doc, setDoc, updateDoc, deleteDoc, arrayUnion } from 'firebase/firestore';
 
 interface LabContextType {
   shipmentLists: ShipmentList[];
+  isLoading: boolean;
   addShipmentList: (list: ShipmentList) => void;
   updateShipmentList: (id: string, updates: Partial<ShipmentList>) => void;
   deleteShipmentList: (id: string) => void;
@@ -14,50 +18,44 @@ interface LabContextType {
 const LabContext = createContext<LabContextType | undefined>(undefined);
 
 export function LabProvider({ children }: { children: React.ReactNode }) {
-  const [shipmentLists, setShipmentLists] = useState<ShipmentList[]>([]);
-  const [isInitialized, setIsInitialized] = useState(false);
+  const firestore = useFirestore();
+  const { user: authUser } = useUser();
 
-  useEffect(() => {
-    const saved = localStorage.getItem('vinsystem_lab_lists');
-    if (saved) {
-      try {
-        setShipmentLists(JSON.parse(saved));
-      } catch (e) {
-        console.error("Errore caricamento liste lab", e);
-      }
-    }
-    setIsInitialized(true);
-  }, []);
+  const listsQuery = useMemoFirebase(() => {
+    if (!firestore || !authUser) return null;
+    return collection(firestore, 'shipment_lists');
+  }, [firestore, authUser]);
 
-  useEffect(() => {
-    if (isInitialized) {
-      localStorage.setItem('vinsystem_lab_lists', JSON.stringify(shipmentLists));
-    }
-  }, [shipmentLists, isInitialized]);
+  const { data: lists, isLoading } = useCollection<ShipmentList>(listsQuery);
 
   const addShipmentList = (list: ShipmentList) => {
-    setShipmentLists(prev => [list, ...prev]);
+    if (!firestore) return;
+    const docRef = doc(firestore, 'shipment_lists', list.id);
+    setDoc(docRef, list);
   };
 
   const updateShipmentList = (id: string, updates: Partial<ShipmentList>) => {
-    setShipmentLists(prev => prev.map(l => l.id === id ? { ...l, ...updates } : l));
+    if (!firestore) return;
+    const docRef = doc(firestore, 'shipment_lists', id);
+    updateDoc(docRef, updates);
   };
 
   const deleteShipmentList = (id: string) => {
-    setShipmentLists(prev => prev.filter(l => l.id !== id));
+    if (!firestore) return;
+    const docRef = doc(firestore, 'shipment_lists', id);
+    deleteDoc(docRef);
   };
 
   const addSamplesToList = (listId: string, samples: LabSample[]) => {
-    setShipmentLists(prev => prev.map(l => {
-      if (l.id === listId) {
-        return { ...l, samples: [...l.samples, ...samples] };
-      }
-      return l;
-    }));
+    if (!firestore) return;
+    const docRef = doc(firestore, 'shipment_lists', listId);
+    updateDoc(docRef, {
+      samples: arrayUnion(...samples)
+    });
   };
 
   return (
-    <LabContext.Provider value={{ shipmentLists, addShipmentList, updateShipmentList, deleteShipmentList, addSamplesToList }}>
+    <LabContext.Provider value={{ shipmentLists: lists || [], isLoading, addShipmentList, updateShipmentList, deleteShipmentList, addSamplesToList }}>
       {children}
     </LabContext.Provider>
   );

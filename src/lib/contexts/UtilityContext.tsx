@@ -1,10 +1,14 @@
+
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useMemo } from 'react';
 import { UtilityFile } from '@/lib/types';
+import { useFirestore, useCollection, useUser, useMemoFirebase } from '@/firebase';
+import { collection, doc, setDoc, deleteDoc } from 'firebase/firestore';
 
 interface UtilityContextType {
   files: UtilityFile[];
+  isLoading: boolean;
   addFile: (file: UtilityFile) => void;
   deleteFile: (id: string) => void;
 }
@@ -12,37 +16,30 @@ interface UtilityContextType {
 const UtilityContext = createContext<UtilityContextType | undefined>(undefined);
 
 export function UtilityProvider({ children }: { children: React.ReactNode }) {
-  const [files, setFiles] = useState<UtilityFile[]>([]);
-  const [isInitialized, setIsInitialized] = useState(false);
+  const firestore = useFirestore();
+  const { user: authUser } = useUser();
 
-  useEffect(() => {
-    const saved = localStorage.getItem('vinsystem_utility_files');
-    if (saved) {
-      try {
-        setFiles(JSON.parse(saved));
-      } catch (e) {
-        console.error("Errore caricamento utility files", e);
-      }
-    }
-    setIsInitialized(true);
-  }, []);
+  const filesQuery = useMemoFirebase(() => {
+    if (!firestore || !authUser) return null;
+    return collection(firestore, 'utility_files');
+  }, [firestore, authUser]);
 
-  useEffect(() => {
-    if (isInitialized) {
-      localStorage.setItem('vinsystem_utility_files', JSON.stringify(files));
-    }
-  }, [files, isInitialized]);
+  const { data: files, isLoading } = useCollection<UtilityFile>(filesQuery);
 
   const addFile = (file: UtilityFile) => {
-    setFiles(prev => [file, ...prev]);
+    if (!firestore) return;
+    const docRef = doc(firestore, 'utility_files', file.id);
+    setDoc(docRef, file);
   };
 
   const deleteFile = (id: string) => {
-    setFiles(prev => prev.filter(f => f.id !== id));
+    if (!firestore) return;
+    const docRef = doc(firestore, 'utility_files', id);
+    deleteDoc(docRef);
   };
 
   return (
-    <UtilityContext.Provider value={{ files, addFile, deleteFile }}>
+    <UtilityContext.Provider value={{ files: files || [], isLoading, addFile, deleteFile }}>
       {children}
     </UtilityContext.Provider>
   );

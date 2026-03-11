@@ -1,23 +1,16 @@
+
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useMemo } from 'react';
 import { Service, Category, InspectionSettings } from '@/lib/types';
-import { MOCK_SERVICES, MOCK_INSPECTION_SETTINGS } from '@/lib/mock-data';
-
-const INITIAL_CATEGORIES: Category[] = [
-  { id: "cat-1", name: "Sicurezza sul Lavoro", subcategories: ["Audit", "DVR", "Ponteggi"] },
-  { id: "cat-2", name: "Igiene Alimentare (HACCP)", subcategories: ["Manuale", "Analisi", "Ispezione"] },
-  { id: "cat-3", name: "Privacy & GDPR", subcategories: ["Consulenza", "Nomine"] },
-  { id: "cat-4", name: "Ambiente & Rifiuti", subcategories: ["MUD", "Sistri"] },
-  { id: "cat-5", name: "Medicina del Lavoro", subcategories: ["Nomina Medico", "Visite"] },
-  { id: "cat-6", name: "Formazione Specialistica", subcategories: ["Antincendio", "Primo Soccorso"] },
-  { id: "cat-7", name: "Consulenza Gestionale", subcategories: ["ISO 9001"] }
-];
+import { useFirestore, useCollection, useUser, useMemoFirebase, useDoc } from '@/firebase';
+import { collection, doc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 
 interface ServicesContextType {
   services: Service[];
   categories: Category[];
   inspectionSettings: InspectionSettings;
+  isLoading: boolean;
   addService: (service: Service) => void;
   updateService: (id: string, service: Service) => void;
   deleteService: (id: string) => void;
@@ -27,83 +20,68 @@ interface ServicesContextType {
 
 const ServicesContext = createContext<ServicesContextType | undefined>(undefined);
 
+const DEFAULT_INSPECTION_SETTINGS: InspectionSettings = {
+  tamponi: [],
+  acqua: [],
+  alimenti: []
+};
+
 export function ServicesProvider({ children }: { children: React.ReactNode }) {
-  const [services, setServices] = useState<Service[]>([]);
-  const [categories, setCategoriesState] = useState<Category[]>([]);
-  const [inspectionSettings, setInspectionSettingsState] = useState<InspectionSettings>(MOCK_INSPECTION_SETTINGS);
-  const [isInitialized, setIsInitialized] = useState(false);
+  const firestore = useFirestore();
+  const { user: authUser } = useUser();
 
-  useEffect(() => {
-    const savedServices = localStorage.getItem('vinsystem_services');
-    const savedCategories = localStorage.getItem('vinsystem_categories');
-    const savedInspection = localStorage.getItem('vinsystem_inspection_settings');
+  // Queries
+  const servicesQuery = useMemoFirebase(() => (!firestore || !authUser) ? null : collection(firestore, 'services'), [firestore, authUser]);
+  const categoriesQuery = useMemoFirebase(() => (!firestore || !authUser) ? null : collection(firestore, 'categories'), [firestore, authUser]);
+  const settingsRef = useMemoFirebase(() => (!firestore || !authUser) ? null : doc(firestore, 'system', 'inspection_settings'), [firestore, authUser]);
 
-    if (savedServices) {
-      try {
-        setServices(JSON.parse(savedServices));
-      } catch (e) {
-        setServices(MOCK_SERVICES);
-      }
-    } else {
-      setServices(MOCK_SERVICES);
-    }
+  const { data: services, isLoading: isLoadingServices } = useCollection<Service>(servicesQuery);
+  const { data: categories, isLoading: isLoadingCategories } = useCollection<Category>(categoriesQuery);
+  const { data: inspectionSettingsData, isLoading: isLoadingSettings } = useDoc<InspectionSettings>(settingsRef);
 
-    if (savedCategories) {
-      try {
-        setCategoriesState(JSON.parse(savedCategories));
-      } catch (e) {
-        setCategoriesState(INITIAL_CATEGORIES);
-      }
-    } else {
-      setCategoriesState(INITIAL_CATEGORIES);
-    }
-
-    if (savedInspection) {
-      try {
-        setInspectionSettingsState(JSON.parse(savedInspection));
-      } catch (e) {
-        setInspectionSettingsState(MOCK_INSPECTION_SETTINGS);
-      }
-    } else {
-      setInspectionSettingsState(MOCK_INSPECTION_SETTINGS);
-    }
-
-    setIsInitialized(true);
-  }, []);
-
-  useEffect(() => {
-    if (isInitialized) {
-      localStorage.setItem('vinsystem_services', JSON.stringify(services));
-      localStorage.setItem('vinsystem_categories', JSON.stringify(categories));
-      localStorage.setItem('vinsystem_inspection_settings', JSON.stringify(inspectionSettings));
-    }
-  }, [services, categories, inspectionSettings, isInitialized]);
+  const inspectionSettings = inspectionSettingsData || DEFAULT_INSPECTION_SETTINGS;
 
   const addService = (service: Service) => {
-    setServices(prev => [...prev, service]);
+    if (!firestore) return;
+    const docRef = doc(firestore, 'services', service.id);
+    setDoc(docRef, service);
   };
 
   const updateService = (id: string, updatedService: Service) => {
-    setServices(prev => prev.map(s => s.id === id ? updatedService : s));
+    if (!firestore) return;
+    const docRef = doc(firestore, 'services', id);
+    setDoc(docRef, updatedService);
   };
 
   const deleteService = (id: string) => {
-    setServices(prev => prev.filter(s => s.id !== id));
+    if (!firestore) return;
+    const docRef = doc(firestore, 'services', id);
+    deleteDoc(docRef);
   };
 
   const setCategories = (cats: Category[]) => {
-    setCategoriesState(cats);
+    if (!firestore) return;
+    // Questa è una semplificazione, in realtà dovremmo gestire il batch
+    cats.forEach(c => {
+      const docRef = doc(firestore, 'categories', c.id);
+      setDoc(docRef, c);
+    });
   };
 
   const setInspectionSettings = (settings: InspectionSettings) => {
-    setInspectionSettingsState(settings);
+    if (!firestore) return;
+    const docRef = doc(firestore, 'system', 'inspection_settings');
+    setDoc(docRef, settings);
   };
+
+  const isLoading = isLoadingServices || isLoadingCategories || isLoadingSettings;
 
   return (
     <ServicesContext.Provider value={{ 
-      services, 
-      categories, 
+      services: services || [], 
+      categories: categories || [], 
       inspectionSettings, 
+      isLoading,
       addService, 
       updateService, 
       deleteService,

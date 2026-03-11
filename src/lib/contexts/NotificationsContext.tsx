@@ -1,12 +1,16 @@
+
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useMemo, useCallback } from 'react';
 import { Notification } from '@/lib/types';
-import { format, isBefore, parseISO, addDays } from 'date-fns';
+import { useFirestore, useCollection, useUser, useMemoFirebase } from '@/firebase';
+import { collection, doc, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
+import { format } from 'date-fns';
 
 interface NotificationsContextType {
   notifications: Notification[];
   unreadCount: number;
+  isLoading: boolean;
   addNotification: (notif: Omit<Notification, 'id' | 'createdAt' | 'read'>) => void;
   markAsRead: (id: string) => void;
   markAllAsRead: () => void;
@@ -16,56 +20,59 @@ interface NotificationsContextType {
 const NotificationsContext = createContext<NotificationsContextType | undefined>(undefined);
 
 export function NotificationsProvider({ children }: { children: React.ReactNode }) {
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [isInitialized, setIsInitialized] = useState(false);
+  const firestore = useFirestore();
+  const { user: authUser } = useUser();
 
-  // In un'app reale l'ID utente verrebbe dal Firebase Auth
-  const currentUserId = "1"; 
+  const notificationsQuery = useMemoFirebase(() => {
+    if (!firestore || !authUser) return null;
+    // Potremmo voler filtrare per userId qui, ma per ora prendiamo tutto
+    return collection(firestore, 'notifications');
+  }, [firestore, authUser]);
 
-  useEffect(() => {
-    const saved = localStorage.getItem('vinsystem_notifications');
-    if (saved) {
-      try {
-        setNotifications(JSON.parse(saved));
-      } catch (e) {
-        console.error("Errore caricamento notifiche", e);
-      }
-    }
-    setIsInitialized(true);
-  }, []);
-
-  useEffect(() => {
-    if (isInitialized) {
-      localStorage.setItem('vinsystem_notifications', JSON.stringify(notifications));
-    }
-  }, [notifications, isInitialized]);
+  const { data: notifications, isLoading } = useCollection<Notification>(notificationsQuery);
 
   const addNotification = useCallback((notif: Omit<Notification, 'id' | 'createdAt' | 'read'>) => {
-    const newNotif: Notification = {
+    if (!firestore) return;
+    const id = `NTF-${Date.now()}`;
+    const docRef = doc(firestore, 'notifications', id);
+    setDoc(docRef, {
       ...notif,
-      id: `NTF-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+      id,
       createdAt: format(new Date(), 'dd/MM/yyyy HH:mm'),
       read: false
-    };
-    setNotifications(prev => [newNotif, ...prev]);
-  }, []);
+    });
+  }, [firestore]);
 
   const markAsRead = (id: string) => {
-    setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
+    if (!firestore) return;
+    const docRef = doc(firestore, 'notifications', id);
+    updateDoc(docRef, { read: true });
   };
 
-  const markAllAsRead = () => {
-    setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+  const markAllAsRead = async () => {
+    if (!firestore || !notifications) return;
+    const batch = writeBatch(firestore);
+    notifications.filter(n => !n.read).forEach(n => {
+      const docRef = doc(firestore, 'notifications', n.id);
+      batch.update(docRef, { read: true });
+    });
+    await batch.commit();
   };
 
-  const clearAll = () => {
-    setNotifications([]);
+  const clearAll = async () => {
+    if (!firestore || !notifications) return;
+    const batch = writeBatch(firestore);
+    notifications.forEach(n => {
+      const docRef = doc(firestore, 'notifications', n.id);
+      batch.delete(docRef);
+    });
+    await batch.commit();
   };
 
-  const unreadCount = notifications.filter(n => !n.read).length;
+  const unreadCount = useMemo(() => (notifications || []).filter(n => !n.read).length, [notifications]);
 
   return (
-    <NotificationsContext.Provider value={{ notifications, unreadCount, addNotification, markAsRead, markAllAsRead, clearAll }}>
+    <NotificationsContext.Provider value={{ notifications: notifications || [], unreadCount, isLoading, addNotification, markAsRead, markAllAsRead, clearAll }}>
       {children}
     </NotificationsContext.Provider>
   );

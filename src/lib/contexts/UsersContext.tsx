@@ -1,11 +1,14 @@
+
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useMemo } from 'react';
 import { User } from '@/lib/types';
-import { MOCK_USERS } from '@/lib/mock-data';
+import { useFirestore, useCollection, useUser, useMemoFirebase } from '@/firebase';
+import { collection, doc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 
 interface UsersContextType {
   users: User[];
+  isLoading: boolean;
   addUser: (user: User) => void;
   updateUser: (id: string, updates: Partial<User>) => void;
   deleteUser: (id: string) => void;
@@ -14,44 +17,36 @@ interface UsersContextType {
 const UsersContext = createContext<UsersContextType | undefined>(undefined);
 
 export function UsersProvider({ children }: { children: React.ReactNode }) {
-  const [users, setUsers] = useState<User[]>([]);
-  const [isInitialized, setIsInitialized] = useState(false);
+  const firestore = useFirestore();
+  const { user: authUser } = useUser();
 
-  useEffect(() => {
-    const saved = localStorage.getItem('vinsystem_users');
-    if (saved) {
-      try {
-        setUsers(JSON.parse(saved));
-      } catch (e) {
-        console.error("Errore caricamento utenti da localStorage", e);
-        setUsers(MOCK_USERS);
-      }
-    } else {
-      setUsers(MOCK_USERS);
-    }
-    setIsInitialized(true);
-  }, []);
+  const usersQuery = useMemoFirebase(() => {
+    if (!firestore || !authUser) return null;
+    return collection(firestore, 'users');
+  }, [firestore, authUser]);
 
-  useEffect(() => {
-    if (isInitialized) {
-      localStorage.setItem('vinsystem_users', JSON.stringify(users));
-    }
-  }, [users, isInitialized]);
+  const { data: users, isLoading } = useCollection<User>(usersQuery);
 
   const addUser = (user: User) => {
-    setUsers(prev => [user, ...prev]);
+    if (!firestore) return;
+    const docRef = doc(firestore, 'users', user.id);
+    setDoc(docRef, user);
   };
 
   const updateUser = (id: string, updates: Partial<User>) => {
-    setUsers(prev => prev.map(u => u.id === id ? { ...u, ...updates } : u));
+    if (!firestore) return;
+    const docRef = doc(firestore, 'users', id);
+    updateDoc(docRef, updates);
   };
 
   const deleteUser = (id: string) => {
-    setUsers(prev => prev.filter(u => u.id !== id));
+    if (!firestore) return;
+    const docRef = doc(firestore, 'users', id);
+    deleteDoc(docRef);
   };
 
   return (
-    <UsersContext.Provider value={{ users, addUser, updateUser, deleteUser }}>
+    <UsersContext.Provider value={{ users: users || [], isLoading, addUser, updateUser, deleteUser }}>
       {children}
     </UsersContext.Provider>
   );
