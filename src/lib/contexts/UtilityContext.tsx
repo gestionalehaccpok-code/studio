@@ -20,6 +20,7 @@ export function UtilityProvider({ children }: { children: React.ReactNode }) {
   const { user: authUser } = useUser();
 
   const filesQuery = useMemoFirebase(() => {
+    // La query viene attivata solo se l'utente è autenticato per rispettare le regole Firestore
     if (!firestore || !authUser) return null;
     return collection(firestore, 'utility_files');
   }, [firestore, authUser]);

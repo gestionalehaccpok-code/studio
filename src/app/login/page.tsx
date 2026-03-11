@@ -9,9 +9,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
-import { FlaskConical, Loader2, AlertCircle, UserPlus, LogIn, Info } from "lucide-react";
+import { FlaskConical, Loader2, AlertCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useUsers } from "@/lib/contexts/UsersContext";
 
@@ -25,7 +25,7 @@ export default function LoginPage() {
   
   const auth = useAuth();
   const { user, isUserLoading } = useUser();
-  const { users, addUser } = useUsers();
+  const { addUser } = useUsers();
   const router = useRouter();
   const { toast } = useToast();
 
@@ -51,7 +51,10 @@ export default function LoginPage() {
         await initiateEmailSignIn(auth, email, password);
       } else {
         const userCredential = await initiateEmailSignUp(auth, email, password);
-        const role = email.toLowerCase() === 'v.salvo@chemichal.net' ? 'superadmin' : 'consulente';
+        
+        // Assegnazione ruolo: v.salvo@chemichal.net è SEMPRE superadmin
+        const isSuperadmin = email.toLowerCase() === 'v.salvo@chemichal.net';
+        const role = isSuperadmin ? 'superadmin' : 'consulente';
         
         addUser({
           id: userCredential.user.uid,
@@ -59,7 +62,7 @@ export default function LoginPage() {
           email: email,
           role: role as any,
           managedConsultantIds: [],
-          canViewSchedule: role === 'superadmin'
+          canViewSchedule: isSuperadmin
         });
 
         toast({ title: "Account creato", description: "Registrazione avvenuta con successo." });
