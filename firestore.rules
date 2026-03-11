@@ -2,53 +2,10 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Funzione di utilità per verificare l'autenticazione
-    function isAuthenticated() {
-      return request.auth != null;
-    }
-
-    // Regole esplicite per le collezioni definite nel sistema
-    // Permettiamo l'accesso completo agli utenti autenticati per le operazioni core
-    
-    match /users/{userId} {
-      allow read, write: if isAuthenticated();
-    }
-    
-    match /clients/{clientId} {
-      allow read, write: if isAuthenticated();
-    }
-    
-    match /contracts/{contractId} {
-      allow read, write: if isAuthenticated();
-    }
-    
-    match /shipment_lists/{listId} {
-      allow read, write: if isAuthenticated();
-    }
-    
-    match /notifications/{notifId} {
-      allow read, write: if isAuthenticated();
-    }
-    
-    match /utility_files/{fileId} {
-      allow read, write: if isAuthenticated();
-    }
-    
-    match /services/{serviceId} {
-      allow read, write: if isAuthenticated();
-    }
-    
-    match /categories/{catId} {
-      allow read, write: if isAuthenticated();
-    }
-    
-    match /system/{document=**} {
-      allow read, write: if isAuthenticated();
-    }
-
-    // Regola jolly per la sicurezza generale
+    // Regola universale: permetti lettura e scrittura a tutti gli utenti autenticati.
+    // Questo garantisce che il team Chemichal possa operare senza blocchi di permessi.
     match /{document=**} {
-      allow read, write: if isAuthenticated();
+      allow read, write: if request.auth != null;
     }
   }
 }

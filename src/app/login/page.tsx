@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { useAuth, useUser } from "@/firebase";
+import { useAuth, useUser, useFirestore } from "@/firebase";
 import { initiateEmailSignIn, initiateEmailSignUp } from "@/firebase/non-blocking-login";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,6 +14,9 @@ import { useToast } from "@/hooks/use-toast";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useUsers } from "@/lib/contexts/UsersContext";
+import { doc, getDoc, setDoc } from "firebase/firestore";
+
+const SUPERADMIN_EMAIL = 'vinsystem@chemichal.net';
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -24,6 +27,7 @@ export default function LoginPage() {
   const [mode, setMode] = useState<"login" | "signup">("login");
   
   const auth = useAuth();
+  const firestore = useFirestore();
   const { user, isUserLoading } = useUser();
   const { addUser } = useUsers();
   const router = useRouter();
@@ -48,18 +52,33 @@ export default function LoginPage() {
 
     try {
       if (mode === "login") {
-        await initiateEmailSignIn(auth, email, password);
+        const userCredential = await initiateEmailSignIn(auth, email, password);
+        
+        // Verifica se il profilo utente esiste in Firestore, altrimenti crealo (specialmente per il superadmin)
+        if (firestore) {
+          const userDoc = await getDoc(doc(firestore, 'users', userCredential.user.uid));
+          if (!userDoc.exists()) {
+            const isSuper = email.toLowerCase() === SUPERADMIN_EMAIL;
+            const profile = {
+              id: userCredential.user.uid,
+              name: userCredential.user.displayName || (isSuper ? "Superadmin" : "Utente"),
+              email: email.toLowerCase(),
+              role: isSuper ? 'superadmin' : 'consulente',
+              canViewSchedule: isSuper
+            };
+            await setDoc(doc(firestore, 'users', userCredential.user.uid), profile);
+          }
+        }
       } else {
         const userCredential = await initiateEmailSignUp(auth, email, password);
         
-        // Superuser vincolato: vinsystem@chemichal.net
-        const isSuperadmin = email.toLowerCase() === 'vinsystem@chemichal.net';
+        const isSuperadmin = email.toLowerCase() === SUPERADMIN_EMAIL;
         const role = isSuperadmin ? 'superadmin' : 'consulente';
         
         addUser({
           id: userCredential.user.uid,
           name: name,
-          email: email,
+          email: email.toLowerCase(),
           role: role as any,
           managedConsultantIds: [],
           canViewSchedule: isSuperadmin
@@ -70,8 +89,8 @@ export default function LoginPage() {
     } catch (err: any) {
       console.error("Auth Error:", err);
       let message = "Errore durante l'autenticazione.";
-      if (err.code === 'auth/invalid-credential') message = "Email o password errati.";
-      else if (err.code === 'auth/email-already-in-use') message = "Indirizzo email già registrato.";
+      if (err.code === 'auth/invalid-credential') message = "Email o password errati. Se è il primo accesso, prova a registrarti.";
+      else if (err.code === 'auth/email-already-in-use') message = "Indirizzo email già registrato. Prova ad accedere.";
       else if (err.code === 'auth/weak-password') message = "La password deve contenere almeno 6 caratteri.";
       setError(message);
     } finally {
@@ -84,8 +103,8 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4 bg-[url('https://picsum.photos/seed/chemical-bg/1920/1080')] bg-cover bg-center">
       <div className="absolute inset-0 bg-primary/20 backdrop-blur-[2px]"></div>
-      <Card className="w-full max-w-md relative shadow-2xl border-none rounded-3xl">
-        <CardHeader className="space-y-4 text-center pb-2">
+      <Card className="w-full max-w-md relative shadow-2xl border-none rounded-3xl overflow-hidden">
+        <CardHeader className="space-y-4 text-center pb-2 bg-white pt-10">
           <div className="flex justify-center">
             <div className="bg-primary p-3 rounded-2xl shadow-lg">
               <FlaskConical className="h-10 w-10 text-primary-foreground" />
@@ -96,7 +115,7 @@ export default function LoginPage() {
             <CardDescription className="font-bold text-muted-foreground uppercase tracking-widest text-[10px]">Chemichal SpA Solutions</CardDescription>
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="bg-white">
           <Tabs value={mode} onValueChange={(v) => { setMode(v as any); setError(null); }} className="w-full mb-6">
             <TabsList className="grid w-full grid-cols-2 bg-slate-100 p-1 rounded-xl">
               <TabsTrigger value="login" className="rounded-lg font-bold">Accedi</TabsTrigger>
@@ -131,7 +150,7 @@ export default function LoginPage() {
                 value={email} 
                 onChange={e=>setEmail(e.target.value)} 
                 required 
-                placeholder="es. nome.cognome@chemichal.it" 
+                placeholder="es. nome.cognome@esempio.it" 
                 className="bg-slate-50 rounded-xl h-11 border-none shadow-inner" 
               />
             </div>
