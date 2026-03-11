@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Settings2, BookOpen, Trash2, Edit2, Tag, FolderPlus, X, ChevronRight, ClipboardCheck, FlaskConical, Droplets, Pizza, Users, ShieldCheck, Mail, UserPlus, User as UserIcon, Check, Info, MoreVertical, Layers, Clock, Infinity as InfinityIcon, CalendarDays, KeyRound, AlertTriangle } from "lucide-react";
+import { Plus, Settings2, BookOpen, Trash2, Edit2, Tag, FolderPlus, X, ChevronRight, ClipboardCheck, FlaskConical, Droplets, Pizza, Users, ShieldCheck, Mail, UserPlus, User as UserIcon, Check, Info, MoreVertical, Layers, Clock, Infinity as InfinityIcon, CalendarDays, KeyRound, AlertTriangle, Eye, EyeOff } from "lucide-react";
 import { useState, useEffect, useMemo } from "react";
 import { Service, ServiceType, PredefinedAnalysis, InspectionSettings, User, UserRole, Category } from "@/lib/types";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -53,6 +53,7 @@ export default function SettingsPage() {
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
   const [editingService, setEditingService] = useState<Service | null>(null);
   const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
 
   // Forms States
   const [serviceForm, setServiceForm] = useState<Partial<Service>>({
@@ -69,6 +70,7 @@ export default function SettingsPage() {
   const [userForm, setUserForm] = useState<Partial<User>>({
     name: "",
     email: "",
+    password: "",
     role: "consulente",
     managedConsultantIds: [],
     canViewSchedule: false
@@ -115,12 +117,13 @@ export default function SettingsPage() {
       addUser(userData);
       toast({ 
         title: "Nuovo Membro Registrato", 
-        description: `L'account di ${userData.name} è stato creato. L'utente potrà accedere dopo la registrazione della password.` 
+        description: `L'account di ${userData.name} è stato creato con successo.` 
       });
     }
     setIsUserModalOpen(false);
     setEditingUser(null);
-    setUserForm({ name: "", email: "", role: "consulente", managedConsultantIds: [], canViewSchedule: false });
+    setShowPassword(false);
+    setUserForm({ name: "", email: "", password: "", role: "consulente", managedConsultantIds: [], canViewSchedule: false });
   };
 
   const openEditUser = (u: User) => {
@@ -213,7 +216,7 @@ export default function SettingsPage() {
               <CardHeader className="bg-white border-b flex flex-row items-center justify-between">
                 <div>
                   <CardTitle className="text-lg font-bold">Membri del Team</CardTitle>
-                  <CardDescription>Solo il Superadmin può aggiungere nuovi collaboratori e definire i loro ruoli.</CardDescription>
+                  <CardDescription>Crea nuovi account e assegna loro una password per l'accesso immediato.</CardDescription>
                 </div>
                 <Button onClick={() => setIsUserModalOpen(true)} className="gap-2 rounded-xl h-11 px-6 shadow-lg shadow-primary/20">
                   <UserPlus className="h-4 w-4" /> Crea Nuovo Account
@@ -442,15 +445,6 @@ export default function SettingsPage() {
             </DialogHeader>
 
             <div className="p-8 space-y-6">
-              {!editingUser && (
-                <Alert className="bg-amber-50 border-amber-200 rounded-2xl mb-4">
-                  <Info className="h-5 w-5 text-amber-600" />
-                  <AlertDescription className="text-[11px] text-amber-800 font-bold leading-relaxed ml-2">
-                    Dopo aver creato il profilo, l'utente dovrà registrarsi con questa email tramite la procedura "Primo Accesso" o tramite reset password inviato via email.
-                  </AlertDescription>
-                </Alert>
-              )}
-
               <div className="grid gap-6">
                 <div className="space-y-2">
                   <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Nominativo Completo</Label>
@@ -470,6 +464,27 @@ export default function SettingsPage() {
                     placeholder="nome@chemichal.net" 
                     className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-mono"
                   />
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Password di Accesso</Label>
+                  <div className="relative">
+                    <Input 
+                      type={showPassword ? "text" : "password"}
+                      value={userForm.password || ""} 
+                      onChange={(e) => setUserForm({...userForm, password: e.target.value})} 
+                      placeholder="Imposta password..." 
+                      className="h-12 rounded-xl bg-slate-50 border-none shadow-inner pr-12"
+                    />
+                    <button 
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-primary transition-colors"
+                    >
+                      {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                    </button>
+                  </div>
+                  <p className="text-[10px] text-muted-foreground italic ml-1">L'utente potrà accedere direttamente usando questa password.</p>
                 </div>
                 
                 <div className="grid grid-cols-2 gap-4">

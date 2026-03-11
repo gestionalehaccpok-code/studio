@@ -4,7 +4,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth, useUser, useFirestore } from "@/firebase";
-import { initiateEmailSignIn } from "@/firebase/non-blocking-login";
+import { initiateEmailSignIn, initiateEmailSignUp } from "@/firebase/non-blocking-login";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { FlaskConical, Loader2, AlertCircle, LockKeyhole } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc, collection, query, where, getDocs } from "firebase/firestore";
 
 const SUPERADMIN_EMAIL = 'vinsystem@chemichal.net';
 
@@ -42,47 +42,65 @@ export default function LoginPage() {
     setError(null);
 
     try {
-      // Tenta il login
-      const userCredential = await initiateEmailSignIn(auth, email, password);
+      // Tenta il login standard
+      try {
+        await initiateEmailSignIn(auth, email, password);
+      } catch (authErr: any) {
+        // Se il login fallisce perché l'utente non esiste su Firebase Auth,
+        // verifichiamo se è stato pre-autorizzato dal Superadmin su Firestore
+        if (authErr.code === 'auth/invalid-credential' || authErr.code === 'auth/user-not-found') {
+          if (firestore) {
+            const usersRef = collection(firestore, 'users');
+            const q = query(usersRef, where('email', '==', email.toLowerCase()));
+            const querySnapshot = await getDocs(q);
+            
+            if (!querySnapshot.empty) {
+              const userData = querySnapshot.docs[0].data();
+              
+              // Se la password corrisponde a quella assegnata dall'admin
+              if (userData.password === password) {
+                // Eseguiamo l'auto-provisioning dell'account Auth
+                await initiateEmailSignUp(auth, email, password);
+                toast({ title: "Account Attivato", description: "Il tuo account è stato configurato per il primo accesso." });
+                return;
+              }
+            }
+          }
+        }
+        // Se arriviamo qui, è un errore di credenziali reale
+        throw authErr;
+      }
       
-      // Verifica se il profilo utente esiste in Firestore, altrimenti crealo (SOLO per il superadmin principale)
-      if (firestore && userCredential.user) {
-        const userDocRef = doc(firestore, 'users', userCredential.user.uid);
+      // Verifica/Inizializzazione profilo Superadmin post-login
+      if (firestore && auth.currentUser) {
+        const userDocRef = doc(firestore, 'users', auth.currentUser.uid);
         const userDoc = await getDoc(userDocRef);
         
         const isSuper = email.toLowerCase() === SUPERADMIN_EMAIL;
         
-        if (!userDoc.exists()) {
-          if (isSuper) {
-            // Auto-creazione profilo per il primo accesso del Superadmin
-            const profile = {
-              id: userCredential.user.uid,
-              name: "Superadmin Vinsystem",
-              email: email.toLowerCase(),
-              role: 'superadmin',
-              canViewSchedule: true,
-              managedConsultantIds: []
-            };
-            await setDoc(userDocRef, profile);
-            toast({ title: "Profilo Inizializzato", description: "Benvenuto, amministratore globale." });
-          } else {
-            // Per gli altri utenti, se il profilo non esiste in Firestore significa che l'account non è autorizzato
-            setError("Account non configurato correttamente nel sistema. Contatta il Superadmin.");
-            return;
-          }
+        if (!userDoc.exists() && isSuper) {
+          const profile = {
+            id: auth.currentUser.uid,
+            name: "Superadmin Vinsystem",
+            email: email.toLowerCase(),
+            role: 'superadmin',
+            canViewSchedule: true,
+            managedConsultantIds: []
+          };
+          await setDoc(userDocRef, profile);
+          toast({ title: "Profilo Superadmin", description: "Sistema inizializzato correttamente." });
+        } else if (!userDoc.exists()) {
+          setError("Profilo non configurato. Contatta l'amministratore.");
+          return;
         }
       }
     } catch (err: any) {
       let message = "Errore durante l'autenticazione.";
-      
       if (err.code === 'auth/invalid-credential' || err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password') {
-        message = "Email o password errati. Gli account possono essere creati solo dall'amministratore.";
+        message = "Email o password errati. Verifica i dati inseriti.";
       } else if (err.code === 'auth/network-request-failed') {
         message = "Errore di connessione. Controlla la tua rete.";
-      } else {
-        message = "Impossibile accedere. Verifica le tue credenziali.";
       }
-      
       setError(message);
     } finally {
       setLoading(false);
@@ -112,7 +130,7 @@ export default function LoginPage() {
               <LockKeyhole className="h-4 w-4" />
             </div>
             <p className="text-[11px] font-bold text-slate-600 leading-tight">
-              Accesso limitato al personale autorizzato. La creazione degli account è gestita dal Superadmin.
+              Accesso limitato al personale autorizzato. Gli account sono gestiti centralmente dal Superadmin.
             </p>
           </div>
 
