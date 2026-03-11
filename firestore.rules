@@ -2,16 +2,53 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Permetti accesso completo a tutte le collezioni per gli utenti autenticati
-    // Questo risolve l'errore di permessi su utility_files e altre collezioni operative
-    match /{document=**} {
-      allow read, write: if request.auth != null;
+    // Funzione di utilità per verificare l'autenticazione
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Regole esplicite per le collezioni definite nel sistema
+    // Permettiamo l'accesso completo agli utenti autenticati per le operazioni core
+    
+    match /users/{userId} {
+      allow read, write: if isAuthenticated();
     }
     
-    // Regole specifiche per gli utenti: ognuno può gestire il proprio profilo, 
-    // ma i superadmin/ufficio possono vedere tutti i profili per l'assegnazione task
-    match /users/{userId} {
-      allow read, write: if request.auth != null;
+    match /clients/{clientId} {
+      allow read, write: if isAuthenticated();
+    }
+    
+    match /contracts/{contractId} {
+      allow read, write: if isAuthenticated();
+    }
+    
+    match /shipment_lists/{listId} {
+      allow read, write: if isAuthenticated();
+    }
+    
+    match /notifications/{notifId} {
+      allow read, write: if isAuthenticated();
+    }
+    
+    match /utility_files/{fileId} {
+      allow read, write: if isAuthenticated();
+    }
+    
+    match /services/{serviceId} {
+      allow read, write: if isAuthenticated();
+    }
+    
+    match /categories/{catId} {
+      allow read, write: if isAuthenticated();
+    }
+    
+    match /system/{document=**} {
+      allow read, write: if isAuthenticated();
+    }
+
+    // Regola jolly per la sicurezza generale
+    match /{document=**} {
+      allow read, write: if isAuthenticated();
     }
   }
 }
