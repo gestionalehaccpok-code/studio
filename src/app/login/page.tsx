@@ -55,18 +55,21 @@ export default function LoginPage() {
         const userCredential = await initiateEmailSignIn(auth, email, password);
         
         // Verifica se il profilo utente esiste in Firestore, altrimenti crealo (specialmente per il superadmin)
-        if (firestore) {
-          const userDoc = await getDoc(doc(firestore, 'users', userCredential.user.uid));
-          if (!userDoc.exists()) {
-            const isSuper = email.toLowerCase() === SUPERADMIN_EMAIL;
+        if (firestore && userCredential.user) {
+          const userDocRef = doc(firestore, 'users', userCredential.user.uid);
+          const userDoc = await getDoc(userDocRef);
+          
+          const isSuper = email.toLowerCase() === SUPERADMIN_EMAIL;
+          
+          if (!userDoc.exists() && isSuper) {
             const profile = {
               id: userCredential.user.uid,
-              name: userCredential.user.displayName || (isSuper ? "Superadmin" : "Utente"),
+              name: userCredential.user.displayName || "Superadmin Vinsystem",
               email: email.toLowerCase(),
-              role: isSuper ? 'superadmin' : 'consulente',
-              canViewSchedule: isSuper
+              role: 'superadmin',
+              canViewSchedule: true
             };
-            await setDoc(doc(firestore, 'users', userCredential.user.uid), profile);
+            await setDoc(userDocRef, profile);
           }
         }
       } else {
@@ -75,23 +78,35 @@ export default function LoginPage() {
         const isSuperadmin = email.toLowerCase() === SUPERADMIN_EMAIL;
         const role = isSuperadmin ? 'superadmin' : 'consulente';
         
-        addUser({
+        const newUserProfile = {
           id: userCredential.user.uid,
           name: name,
           email: email.toLowerCase(),
           role: role as any,
           managedConsultantIds: [],
           canViewSchedule: isSuperadmin
-        });
+        };
+
+        if (firestore) {
+          await setDoc(doc(firestore, 'users', userCredential.user.uid), newUserProfile);
+        }
 
         toast({ title: "Account creato", description: "Benvenuto nel sistema Vinsystem 2.0." });
       }
     } catch (err: any) {
-      console.error("Auth Error:", err);
+      // NON usiamo console.error qui per evitare che NextJS mostri l'overlay di errore in dev mode
       let message = "Errore durante l'autenticazione.";
-      if (err.code === 'auth/invalid-credential') message = "Email o password errati. Se è il primo accesso, prova a registrarti.";
-      else if (err.code === 'auth/email-already-in-use') message = "Indirizzo email già registrato. Prova ad accedere.";
-      else if (err.code === 'auth/weak-password') message = "La password deve contenere almeno 6 caratteri.";
+      
+      if (err.code === 'auth/invalid-credential' || err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password') {
+        message = "Email o password errati. Se è il primo accesso per questa email, usa la scheda 'Registrati'.";
+      } else if (err.code === 'auth/email-already-in-use') {
+        message = "Indirizzo email già registrato. Prova ad accedere con la tua password.";
+      } else if (err.code === 'auth/weak-password') {
+        message = "La password deve contenere almeno 6 caratteri.";
+      } else if (err.code === 'auth/network-request-failed') {
+        message = "Errore di connessione. Controlla la tua rete.";
+      }
+      
       setError(message);
     } finally {
       setLoading(false);
@@ -124,7 +139,7 @@ export default function LoginPage() {
           </Tabs>
           <form onSubmit={handleSubmit} className="space-y-4">
             {error && (
-              <Alert variant="destructive" className="rounded-xl border-none bg-red-50 text-red-800">
+              <Alert variant="destructive" className="rounded-xl border-none bg-red-50 text-red-800 animate-in fade-in slide-in-from-top-1">
                 <AlertCircle className="h-4 w-4" />
                 <AlertDescription className="font-bold text-xs">{error}</AlertDescription>
               </Alert>
@@ -137,7 +152,7 @@ export default function LoginPage() {
                   value={name} 
                   onChange={e=>setName(e.target.value)} 
                   required 
-                  placeholder="Mario Rossi" 
+                  placeholder="es. Mario Rossi" 
                   className="bg-slate-50 rounded-xl h-11 border-none shadow-inner" 
                 />
               </div>
@@ -150,7 +165,7 @@ export default function LoginPage() {
                 value={email} 
                 onChange={e=>setEmail(e.target.value)} 
                 required 
-                placeholder="es. nome.cognome@esempio.it" 
+                placeholder="es. nome.cognome@email.it" 
                 className="bg-slate-50 rounded-xl h-11 border-none shadow-inner" 
               />
             </div>
