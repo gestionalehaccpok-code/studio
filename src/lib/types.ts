@@ -40,6 +40,15 @@ export interface ClientDocument {
   uploadedAt: string;
 }
 
+export interface UtilityFile {
+  id: string;
+  name: string;
+  size: string;
+  url: string;
+  uploadedAt: string;
+  uploadedBy: string;
+}
+
 export interface Client {
   id: string;
   name: string;

@@ -12,6 +12,7 @@ import {
   CalendarDays,
   ClipboardList,
   Beaker,
+  Library,
 } from "lucide-react";
 import {
   Sidebar,
@@ -64,6 +65,7 @@ export function AppSidebar() {
         // Per il ruolo consulente, controlla se ha il flag canViewSchedule attivo
         condition: (u: any) => u?.role !== 'consulente' || !!u?.canViewSchedule
       },
+      { name: "Utility", href: "/utility", icon: Library, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
       { name: "Laboratorio", href: "/laboratory", icon: Beaker, roles: ['superadmin', 'ufficio'] },
       { name: "Impostazioni", href: "/settings", icon: Settings, roles: ['superadmin'] },
     ];
