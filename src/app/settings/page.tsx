@@ -66,6 +66,10 @@ export default function SettingsPage() {
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [showPassword, setShowPassword] = useState(false);
 
+  // Rename Category States
+  const [categoryToRename, setCategoryToRename] = useState<Category | null>(null);
+  const [renamedCategoryName, setRenamedCategoryName] = useState("");
+
   // Forms States
   const [serviceForm, setServiceForm] = useState<Partial<Service>>({
     name: "",
@@ -164,6 +168,19 @@ export default function SettingsPage() {
   const handleRemoveCategory = (id: string) => {
     deleteCategory(id);
     toast({ title: "Categoria Rimossa" });
+  };
+
+  const handleOpenRename = (cat: Category) => {
+    setCategoryToRename(cat);
+    setRenamedCategoryName(cat.name);
+  };
+
+  const handleSaveRename = () => {
+    if (!categoryToRename || !renamedCategoryName.trim()) return;
+    updateCategory(categoryToRename.id, { ...categoryToRename, name: renamedCategoryName.trim() });
+    setCategoryToRename(null);
+    setRenamedCategoryName("");
+    toast({ title: "Categoria Aggiornata" });
   };
 
   const handleAddSubcategory = (catId: string) => {
@@ -723,11 +740,31 @@ export default function SettingsPage() {
                           <div className="p-2 bg-primary/5 rounded-lg text-primary">
                             <Tag className="h-5 w-5" />
                           </div>
-                          <span className="font-black text-lg text-slate-800">{cat.name}</span>
+                          {categoryToRename?.id === cat.id ? (
+                            <div className="flex gap-2 items-center flex-1">
+                              <Input 
+                                value={renamedCategoryName} 
+                                onChange={(e) => setRenamedCategoryName(e.target.value)}
+                                className="h-8 font-bold text-lg"
+                                autoFocus
+                              />
+                              <Button size="sm" onClick={handleSaveRename}><Check className="h-4 w-4" /></Button>
+                              <Button size="sm" variant="ghost" onClick={() => setCategoryToRename(null)}><X className="h-4 w-4" /></Button>
+                            </div>
+                          ) : (
+                            <span className="font-black text-lg text-slate-800">{cat.name}</span>
+                          )}
                         </div>
-                        <Button variant="ghost" size="icon" className="text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleRemoveCategory(cat.id)}>
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                        <div className="flex items-center gap-1">
+                          {!(categoryToRename?.id === cat.id) && (
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-primary opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleOpenRename(cat)}>
+                              <Edit2 className="h-4 w-4" />
+                            </Button>
+                          )}
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleRemoveCategory(cat.id)}>
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </div>
 
                       <div className="pl-10 space-y-3">
