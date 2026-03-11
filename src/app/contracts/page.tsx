@@ -98,6 +98,7 @@ export default function ContrattiPage() {
   });
   const [isExtractingTrainees, setIsExtractingTrainees] = useState(false);
   const traineeFileInputRef = useRef<HTMLInputElement>(null);
+  const contractAttachmentsRef = useRef<HTMLInputElement>(null);
 
   // Economic States
   const [discount, setDiscount] = useState(0);
@@ -425,7 +426,7 @@ export default function ContrattiPage() {
     setStep(1); setClientSearch(""); setSelectedClientId(null); setIsAddingNewClient(false);
     setSelectedJobTypes([]); setSelectedServiceIds([]); setServiceConfigs({});
     setDiscount(0); setInitialPayment(0); setIsInstallmentPlan(false); setInstallments([]);
-    setOfficeNotes(""); setAttachments(""); setHasSignature(false); setIsDrawing(false); setActiveCategory("all"); setActiveSubcategory("all");
+    setOfficeNotes(""); setAttachments([]); setHasSignature(false); setIsDrawing(false); setActiveCategory("all"); setActiveSubcategory("all");
     setRandomOtpCode(""); setEnteredOtpCode(""); setIsOtpSent(false); setOtpTimestamp(null);
     setSuggestedServices([]); setPaymentNote(""); setPaymentProof(null);
   };
@@ -626,6 +627,19 @@ export default function ContrattiPage() {
         url: URL.createObjectURL(file)
       });
       toast({ title: "Documento Acquisito", description: "Il giustificativo di pagamento verrà allegato al contratto." });
+    }
+  };
+
+  const handleContractAttachmentsUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (files) {
+      const newFiles = Array.from(files).map(file => ({
+        name: file.name,
+        size: (file.size / 1024).toFixed(1) + " KB",
+        url: URL.createObjectURL(file)
+      }));
+      setAttachments(prev => [...prev, ...newFiles]);
+      toast({ title: "Allegati Caricati", description: `Aggiunti ${newFiles.length} documenti alla pratica.` });
     }
   };
 
@@ -1196,72 +1210,138 @@ export default function ContrattiPage() {
                 </div>
               )}
               {step === 4 && (
-                <div className="space-y-6">
-                  {selectedServiceIds.map(id => {
-                    const s = catalogServices.find(x => x.id === id);
-                    const config = serviceConfigs[id];
-                    const isTraining = s?.type === 'formazione';
-                    return (
-                      <Card key={id} className="border-none shadow-sm bg-slate-50/50 overflow-hidden">
-                        <CardHeader className="bg-white border-b py-3 px-4 flex flex-row items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            {isTraining ? <GraduateIcon className="h-4 w-4 text-primary" /> : <Briefcase className="h-4 w-4 text-primary" />}
-                            <CardTitle className="text-sm font-bold">{s?.name}</CardTitle>
-                          </div>
-                        </CardHeader>
-                        <CardContent className="p-4 space-y-4">
-                          <div className="grid grid-cols-3 gap-4">
-                            <Input 
-                              type="number" 
-                              min={1} 
-                              value={config.qty ?? 1} 
-                              onChange={e => {
-                                const val = parseInt(e.target.value);
-                                setServiceConfigs(prev => ({ ...prev, [id]: { ...prev[id], qty: isNaN(val) ? 1 : val } }));
-                              }} 
-                              disabled={isTraining} 
-                            />
-                            <Input 
-                              type="number" 
-                              value={config.price ?? 0} 
-                              onChange={e => {
-                                const val = parseFloat(e.target.value);
-                                setServiceConfigs(prev => ({ ...prev, [id]: { ...prev[id], price: isNaN(val) ? 0 : val } }));
-                              }} 
-                            />
-                            <Select value={config.taxRate.toString()} onValueChange={v => setServiceConfigs(prev => ({ ...prev, [id]: { ...prev[id], taxRate: parseInt(v) } }))}>
-                              <SelectTrigger><SelectValue /></SelectTrigger>
-                              <SelectContent><SelectItem value="22">22%</SelectItem><SelectItem value="10">10%</SelectItem></SelectContent>
-                            </Select>
-                          </div>
-                          {isTraining && (
-                            <div className="pt-4 border-t space-y-4">
-                              <div className="flex items-center justify-between">
-                                <h4 className="text-[10px] font-black uppercase text-slate-500">Corsisti ({config.trainees.length})</h4>
-                                <div className="flex gap-2">
-                                  <Button variant="outline" size="sm" className="h-8 text-[10px] font-bold" onClick={() => traineeFileInputRef.current?.click()} disabled={isExtractingTrainees}>
-                                    {isExtractingTrainees ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scan className="h-3 w-3" />} AI Scan
-                                  </Button>
-                                  <Button size="sm" className="h-8 text-[10px] font-bold" onClick={() => { setActiveServiceForTrainee(id); setIsAddTraineeOpen(true); }}>Aggiungi</Button>
-                                  <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*" onChange={handleExtractTrainees} />
-                                </div>
+                <div className="space-y-10">
+                  <div className="space-y-6">
+                    <h3 className="text-sm font-black uppercase text-primary tracking-widest border-b pb-2 flex items-center gap-2">
+                      <Briefcase className="h-4 w-4" /> Configurazione Servizi Inclusi
+                    </h3>
+                    {selectedServiceIds.map(id => {
+                      const s = catalogServices.find(x => x.id === id);
+                      const config = serviceConfigs[id];
+                      const isTraining = s?.type === 'formazione';
+                      return (
+                        <Card key={id} className="border-none shadow-sm bg-slate-50/50 overflow-hidden">
+                          <CardHeader className="bg-white border-b py-3 px-4 flex flex-row items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              {isTraining ? <GraduateIcon className="h-4 w-4 text-primary" /> : <Briefcase className="h-4 w-4 text-primary" />}
+                              <CardTitle className="text-sm font-bold">{s?.name}</CardTitle>
+                            </div>
+                          </CardHeader>
+                          <CardContent className="p-4 space-y-4">
+                            <div className="grid grid-cols-3 gap-4">
+                              <div className="space-y-1">
+                                <Label className="text-[10px] font-black uppercase text-muted-foreground">Quantità</Label>
+                                <Input 
+                                  type="number" 
+                                  min={1} 
+                                  value={config.qty ?? 1} 
+                                  onChange={e => {
+                                    const val = parseInt(e.target.value);
+                                    setServiceConfigs(prev => ({ ...prev, [id]: { ...prev[id], qty: isNaN(val) ? 1 : val } }));
+                                  }} 
+                                  disabled={isTraining} 
+                                  className="h-9 rounded-lg"
+                                />
                               </div>
-                              <div className="grid grid-cols-2 gap-2">
-                                {config.trainees.map(t => (
-                                  <div key={t.id} className="bg-white p-2 rounded-lg border text-xs flex items-center justify-between">
-                                    <span>{t.name}</span>
-                                    <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setServiceConfigs(prev => ({ ...prev, [id]: { ...prev[id], trainees: prev[id].trainees.filter(x => x.id !== t.id), qty: prev[id].trainees.length - 1 } }))}>
-                                      <Trash2 className="h-3 w-3" />
-                                    </Button>
-                                  </div>
-                                ))}
+                              <div className="space-y-1">
+                                <Label className="text-[10px] font-black uppercase text-muted-foreground">Prezzo Unitario (€)</Label>
+                                <Input 
+                                  type="number" 
+                                  value={config.price ?? 0} 
+                                  onChange={e => {
+                                    const val = parseFloat(e.target.value);
+                                    setServiceConfigs(prev => ({ ...prev, [id]: { ...prev[id], price: isNaN(val) ? 0 : val } }));
+                                  }} 
+                                  className="h-9 rounded-lg"
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <Label className="text-[10px] font-black uppercase text-muted-foreground">IVA (%)</Label>
+                                <Select value={config.taxRate.toString()} onValueChange={v => setServiceConfigs(prev => ({ ...prev, [id]: { ...prev[id], taxRate: parseInt(v) } }))}>
+                                  <SelectTrigger className="h-9 rounded-lg"><SelectValue /></SelectTrigger>
+                                  <SelectContent><SelectItem value="22">22%</SelectItem><SelectItem value="10">10%</SelectItem></SelectContent>
+                                </Select>
                               </div>
                             </div>
-                          )}
-                        </CardContent>
-                      </Card>
-                    );
-                  })}
+                            {isTraining && (
+                              <div className="pt-4 border-t space-y-4">
+                                <div className="flex items-center justify-between">
+                                  <h4 className="text-[10px] font-black uppercase text-slate-500">Corsisti ({config.trainees.length})</h4>
+                                  <div className="flex gap-2">
+                                    <Button variant="outline" size="sm" className="h-8 text-[10px] font-bold" onClick={() => traineeFileInputRef.current?.click()} disabled={isExtractingTrainees}>
+                                      {isExtractingTrainees ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scan className="h-3 w-3" />} AI Scan
+                                    </Button>
+                                    <Button size="sm" className="h-8 text-[10px] font-bold" onClick={() => { setActiveServiceForTrainee(id); setIsAddTraineeOpen(true); }}>Aggiungi</Button>
+                                    <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*" onChange={handleExtractTrainees} />
+                                  </div>
+                                </div>
+                                <div className="grid grid-cols-2 gap-2">
+                                  {config.trainees.map(t => (
+                                    <div key={t.id} className="bg-white p-2 rounded-lg border text-xs flex items-center justify-between">
+                                      <span className="font-medium">{t.name}</span>
+                                      <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => setServiceConfigs(prev => ({ ...prev, [id]: { ...prev[id], trainees: prev[id].trainees.filter(x => x.id !== t.id), qty: prev[id].trainees.length - 1 } }))}>
+                                        <Trash2 className="h-3 w-3" />
+                                      </Button>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </CardContent>
+                        </Card>
+                      );
+                    })}
+                  </div>
+
+                  {/* Nuova Sezione: Note e Allegati */}
+                  <div className="space-y-6 pt-6 border-t">
+                    <h3 className="text-sm font-black uppercase text-primary tracking-widest flex items-center gap-2">
+                      <Info className="h-4 w-4" /> Note e Documentazione Pratica
+                    </h3>
+                    
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                      <div className="space-y-3">
+                        <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Comunicazioni all'Ufficio</Label>
+                        <Textarea 
+                          placeholder="Inserisci qui eventuali note o istruzioni per l'ufficio operativo (es. urgenze, dettagli sopralluogo...)"
+                          className="min-h-[150px] rounded-2xl bg-slate-50 border-none shadow-inner p-4 text-sm"
+                          value={officeNotes}
+                          onChange={(e) => setOfficeNotes(e.target.value)}
+                        />
+                      </div>
+
+                      <div className="space-y-4">
+                        <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Documentazione Allegata (PDF/Immagini)</Label>
+                        <div 
+                          className="border-2 border-dashed border-slate-200 rounded-2xl p-8 flex flex-col items-center justify-center bg-slate-50/50 hover:bg-slate-50 transition-colors cursor-pointer group"
+                          onClick={() => contractAttachmentsRef.current?.click()}
+                        >
+                          <Paperclip className="h-10 w-10 text-slate-300 mb-2 group-hover:text-primary transition-colors" />
+                          <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Trascina o clicca per allegare file</p>
+                          <input type="file" multiple className="hidden" ref={contractAttachmentsRef} onChange={handleContractAttachmentsUpload} />
+                        </div>
+
+                        {attachments.length > 0 && (
+                          <div className="grid gap-2 max-h-[200px] overflow-y-auto pr-2">
+                            {attachments.map((file, idx) => (
+                              <div key={idx} className="flex items-center justify-between p-3 bg-white border rounded-xl shadow-sm animate-in zoom-in-95">
+                                <div className="flex items-center gap-3">
+                                  <div className="p-2 bg-primary/5 text-primary rounded-lg"><FileText className="h-4 w-4" /></div>
+                                  <div className="flex flex-col">
+                                    <span className="text-xs font-bold text-slate-700 truncate max-w-[180px]">{file.name}</span>
+                                    <span className="text-[10px] text-muted-foreground font-black">{file.size}</span>
+                                  </div>
+                                </div>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-red-50" onClick={() => setAttachments(attachments.filter((_, i) => i !== idx))}>
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
                 </div>
               )}
               {step === 5 && (
@@ -1758,11 +1838,14 @@ export default function ContrattiPage() {
                 <TabsContent value="allegati" className="h-full m-0 p-8 overflow-y-auto">
                   <div className="space-y-8">
                     <div className="space-y-4">
-                      <div className="flex items-center gap-2 text-primary"><Info className="h-5 w-5" /><h3 className="font-bold text-lg">Istruzioni del Consulente</h3></div>
+                      <div className="flex items-center gap-2 text-primary"><Info className="h-5 w-5" /><h3 className="font-bold text-lg">Comunicazioni Referente/Ufficio</h3></div>
                       <Card className="bg-white border-primary/10 shadow-inner"><CardContent className="p-6 text-sm text-slate-700 leading-relaxed italic">{viewingContract?.officeNotes || "Nessuna istruzione aggiuntiva."}</CardContent></Card>
                     </div>
                     <div className="space-y-4">
-                      <div className="flex items-center gap-2 text-primary"><Paperclip className="h-5 w-5" /><h3 className="font-bold text-lg">Documentazione Allegata</h3></div>
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2 text-primary"><Paperclip className="h-5 w-5" /><h3 className="font-bold text-lg">Documentazione Allegata</h3></div>
+                        <Badge variant="secondary" className="font-black">{viewingContract?.attachments?.length || 0} File</Badge>
+                      </div>
                       <div className="grid grid-cols-2 gap-4">
                         {viewingContract?.attachments?.map((file, i) => (
                           <div key={i} className="flex items-center justify-between p-4 bg-white border rounded-xl shadow-sm hover:ring-2 ring-primary/10 transition-all group">
@@ -1785,7 +1868,10 @@ export default function ContrattiPage() {
                           </div>
                         ))}
                         {(!viewingContract?.attachments || viewingContract.attachments.length === 0) && (
-                          <p className="col-span-2 text-center text-muted-foreground italic text-sm py-8">Nessun documento allegato.</p>
+                          <div className="col-span-2 py-12 flex flex-col items-center justify-center text-muted-foreground italic bg-slate-50/50 border border-dashed rounded-2xl">
+                            <Paperclip className="h-8 w-8 mb-2 opacity-10" />
+                            <p className="text-sm">Nessun documento allegato.</p>
+                          </div>
                         )}
                       </div>
                     </div>
@@ -2301,7 +2387,7 @@ export default function ContrattiPage() {
                     <span>€{contractFinancials.tax.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
                   </div>
                   {viewingContract.discount > 0 && (
-                    <div className="flex justify-between items-center text-xs font-medium text-red-600">
+                    <div className="flex justify-between items-center text-xs font-black text-red-600">
                       <span>Sconto Applicato</span>
                       <span>- €{viewingContract.discount.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
                     </div>
