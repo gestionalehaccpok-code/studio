@@ -14,7 +14,9 @@ interface ServicesContextType {
   addService: (service: Service) => void;
   updateService: (id: string, service: Service) => void;
   deleteService: (id: string) => void;
-  setCategories: (categories: Category[]) => void;
+  addCategory: (category: Category) => void;
+  updateCategory: (id: string, category: Category) => void;
+  deleteCategory: (id: string) => void;
   setInspectionSettings: (settings: InspectionSettings) => void;
 }
 
@@ -59,13 +61,22 @@ export function ServicesProvider({ children }: { children: React.ReactNode }) {
     deleteDoc(docRef);
   };
 
-  const setCategories = (cats: Category[]) => {
+  const addCategory = (category: Category) => {
     if (!firestore) return;
-    // Questa è una semplificazione, in realtà dovremmo gestire il batch
-    cats.forEach(c => {
-      const docRef = doc(firestore, 'categories', c.id);
-      setDoc(docRef, c);
-    });
+    const docRef = doc(firestore, 'categories', category.id);
+    setDoc(docRef, category);
+  };
+
+  const updateCategory = (id: string, category: Category) => {
+    if (!firestore) return;
+    const docRef = doc(firestore, 'categories', id);
+    setDoc(docRef, category);
+  };
+
+  const deleteCategory = (id: string) => {
+    if (!firestore) return;
+    const docRef = doc(firestore, 'categories', id);
+    deleteDoc(docRef);
   };
 
   const setInspectionSettings = (settings: InspectionSettings) => {
@@ -85,7 +96,9 @@ export function ServicesProvider({ children }: { children: React.ReactNode }) {
       addService, 
       updateService, 
       deleteService,
-      setCategories,
+      addCategory,
+      updateCategory,
+      deleteCategory,
       setInspectionSettings
     }}>
       {children}

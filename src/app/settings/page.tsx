@@ -27,7 +27,18 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
 
 export default function SettingsPage() {
-  const { services, categories, inspectionSettings, addService, updateService, deleteService, setCategories, setInspectionSettings } = useServices();
+  const { 
+    services, 
+    categories, 
+    inspectionSettings, 
+    addService, 
+    updateService, 
+    deleteService, 
+    addCategory, 
+    updateCategory, 
+    deleteCategory, 
+    setInspectionSettings 
+  } = useServices();
   const { users, addUser, updateUser, deleteUser } = useUsers();
   const { user: authUser } = useUser();
   const router = useRouter();
@@ -145,13 +156,13 @@ export default function SettingsPage() {
       name: newCategoryName.trim(),
       subcategories: []
     };
-    setCategories([...categories, newCat]);
+    addCategory(newCat);
     setNewCategoryName("");
     toast({ title: "Categoria Aggiunta" });
   };
 
   const handleRemoveCategory = (id: string) => {
-    setCategories(categories.filter(c => c.id !== id));
+    deleteCategory(id);
     toast({ title: "Categoria Rimossa" });
   };
 
@@ -159,27 +170,22 @@ export default function SettingsPage() {
     const subName = newSubcategoryName[catId];
     if (!subName?.trim()) return;
     
-    const updatedCats = categories.map(c => {
-      if (c.id === catId) {
-        return { ...c, subcategories: [...c.subcategories, subName.trim()] };
-      }
-      return c;
-    });
-    
-    setCategories(updatedCats);
-    setNewSubcategoryName({ ...newSubcategoryName, [catId]: "" });
-    toast({ title: "Sottocategoria Aggiunta" });
+    const cat = categories.find(c => c.id === catId);
+    if (cat) {
+      const updatedCat = { ...cat, subcategories: [...cat.subcategories, subName.trim()] };
+      updateCategory(catId, updatedCat);
+      setNewSubcategoryName({ ...newSubcategoryName, [catId]: "" });
+      toast({ title: "Sottocategoria Aggiunta" });
+    }
   };
 
   const handleRemoveSubcategory = (catId: string, subIdx: number) => {
-    const updatedCats = categories.map(c => {
-      if (c.id === catId) {
-        return { ...c, subcategories: c.subcategories.filter((_, i) => i !== subIdx) };
-      }
-      return c;
-    });
-    setCategories(updatedCats);
-    toast({ title: "Sottocategoria Rimossa" });
+    const cat = categories.find(c => c.id === catId);
+    if (cat) {
+      const updatedCat = { ...cat, subcategories: cat.subcategories.filter((_, i) => i !== subIdx) };
+      updateCategory(catId, updatedCat);
+      toast({ title: "Sottocategoria Rimossa" });
+    }
   };
 
   const currentCategoryObj = categories.find(c => c.name === serviceForm.category);
