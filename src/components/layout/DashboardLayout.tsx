@@ -1,9 +1,13 @@
+
 "use client";
 
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { useUser } from "@/firebase";
 import { SidebarProvider, SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "./AppSidebar";
 import { Separator } from "@/components/ui/separator";
-import { Bell, Check, Trash2, Info, AlertTriangle, MessageSquare } from "lucide-react";
+import { Bell, Check, Trash2, Info, AlertTriangle, Loader2 } from "lucide-react";
 import { 
   Popover, 
   PopoverContent, 
@@ -16,7 +20,28 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const { user, isUserLoading } = useUser();
   const { notifications, unreadCount, markAsRead, markAllAsRead, clearAll } = useNotifications();
+  const router = useRouter();
+
+  // Protezione rotte: se non loggato, vai al login
+  useEffect(() => {
+    if (!isUserLoading && !user) {
+      router.push("/login");
+    }
+  }, [user, isUserLoading, router]);
+
+  // Schermata di caricamento durante il check dell'auth
+  if (isUserLoading || !user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+        <div className="flex flex-col items-center gap-4">
+          <Loader2 className="h-10 w-10 animate-spin text-primary" />
+          <p className="text-xs font-black uppercase tracking-widest text-muted-foreground animate-pulse">Verifica Identità...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <SidebarProvider>
