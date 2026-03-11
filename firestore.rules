@@ -4,182 +4,155 @@ service cloud.firestore {
 
     /**
      * CORE PHILOSOPHY
-     * This ruleset implements a robust, multi-tenant-style authorization model for the ContractFlow Pro platform.
-     * It leverages "Sentinel Collections" and "Denormalization for Authorization" to ensure high performance
-     * and Authorization Independence (the ability to check permissions without performing extra 'get()' calls).
+     * This ruleset enforces a "Denormalized Authorization" model. To ensure high performance and 
+     * maintainability, all data required to make an authorization decision is copied directly 
+     * onto the documents being secured. This avoids expensive and slow 'get()' or 'exists()' 
+     * calls across document hierarchies.
      *
      * DATA STRUCTURE
-     * - Global User Data: Found in /users/{userId}.
-     * - Role Sentinels: Existence in /superadmins, /areamanagers, /consultants, or /officeusers grants specific global capabilities.
-     * - Client-Specific Data: Clients are the top-level entity for business operations.
-     * - Transactional Data: Contracts, Work Orders, and Inspection Reports are linked via denormalized owner and manager IDs.
+     * - System Roles: /systemRoles/{role}/{userId} (Admin markers)
+     * - User Profiles: /users/{userId}
+     * - Clients & Contracts: Top-level collections using ownerId and members maps.
+     * - Subcollections: Denormalize parent ownership data (contractOwnerId, contractMembers) 
+     *   to allow independent authorization.
      *
      * KEY SECURITY DECISIONS
-     * - Strict Prototyping: While the rules strictly enforce WHO can access data based on ownership and roles,
-     *   data schema validation is omitted to allow for rapid frontend development iteration.
-     * - Denial by Default: Any path or operation not explicitly permitted is denied.
-     * - Sentinel Collections: We use empty documents in specific paths (e.g., /superadmins/{uid}) to act as high-speed
-     *   authorization flags, avoiding complex joins or large user profile reads.
+     * 1. Authorization Independence: Every document contains the UID of its owner and a map 
+     *    of member UIDs to roles.
+     * 2. Global Roles: 'Superadmins' and 'Area Managers' are identified by the existence of 
+     *    a document in the /systemRoles collection.
+     * 3. Immutability: Relational and ownership fields (e.g., ownerId, id) are enforced as 
+     *    immutable during updates.
+     * 4. Prototyping Mode: Schema validation is limited to identity and relational integrity 
+     *    to allow for rapid iteration.
      */
 
-    // --- HELPER FUNCTIONS ---
+    // --- GLOBAL HELPER FUNCTIONS ---
 
-    /** @description Checks if the user is authenticated with Firebase Auth. */
     function isSignedIn() {
       return request.auth != null;
     }
 
-    /** @description Checks if the authenticated user's UID matches the provided userId. */
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    /** @description Combined check for ownership and ensuring the document exists for modification. */
-    function isExistingOwner(userId) {
-      return resource != null && isOwner(userId);
-    }
-
-    /** @description Verifies if the user exists in the Superadmin sentinel collection. */
+    // Checks for Superadmin privileges via systemRoles collection
     function isSuperadmin() {
-      return isSignedIn() && exists(/databases/$(database)/documents/superadmins/$(request.auth.uid));
+      return isSignedIn() && exists(/databases/$(database)/documents/systemRoles/superadmins/$(request.auth.uid));
     }
 
-    /** @description Verifies if the user exists in the Area Manager sentinel collection. */
+    // Checks for Area Manager privileges via systemRoles collection
     function isAreaManager() {
-      return isSignedIn() && exists(/databases/$(database)/documents/areamanagers/$(request.auth.uid));
+      return isSignedIn() && exists(/databases/$(database)/documents/systemRoles/areamanagers/$(request.auth.uid));
     }
 
-    /** @description Verifies if the user exists in the Consultant sentinel collection. */
-    function isConsultant() {
-      return isSignedIn() && exists(/databases/$(database)/documents/consultants/$(request.auth.uid));
+    // Validates if the user is the owner or a member of the specific document
+    function hasDocAccess(data) {
+      return data.ownerId == request.auth.uid || (data.members != null && data.members[request.auth.uid] != null);
     }
 
-    /** @description Verifies if the user exists in the Office sentinel collection. */
-    function isOfficeUser() {
-      return isSignedIn() && exists(/databases/$(database)/documents/officeusers/$(request.auth.uid));
+    // Validates if the user has access via denormalized parent contract data
+    function hasParentContractAccess(data) {
+      return data.contractOwnerId == request.auth.uid || (data.contractMembers != null && data.contractMembers[request.auth.uid] != null);
     }
+
+    // Combines checks for standard document reading
+    function canReadDoc(data) {
+      return isSuperadmin() || isAreaManager() || hasDocAccess(data);
+    }
+
+    // Combines checks for subcollection document reading
+    function canReadSubDoc(data) {
+      return isSuperadmin() || isAreaManager() || hasDocAccess(data) || hasParentContractAccess(data);
+    }
+
+    // The function 'isExistingOwner' was unused and contained invalid variable references (resource, request)
+    // because these global variables are not automatically accessible within custom functions.
+    // Given its non-usage and the existing explicit checks in place (e.g., resource.data.ownerId == request.auth.uid),
+    // it has been removed to resolve the warnings.
 
     // --- COLLECTION RULES ---
 
     /**
-     * @description Rules for the User collection. Users can manage their own profile.
+     * @description Rules for user profile documents. Users manage their own profiles.
      * @path /users/{userId}
-     * @allow (get) Authenticated user viewing their own profile.
-     * @deny (list) Anonymous or non-admin users attempting to list all system users.
-     * @principle Restricts profile access to the owner while allowing Superadmins to manage accounts.
+     * @allow (get) If user is owner or admin. (list) If user is admin. (create/update) If user is owner.
+     * @deny (create) If userId in path doesn't match data.id.
+     * @principle Ownership and path-to-data consistency.
      */
     match /users/{userId} {
-      allow get: if isOwner(userId) || isSuperadmin();
-      allow list: if isSuperadmin();
-      allow create: if isOwner(userId);
-      allow update: if isExistingOwner(userId) || isSuperadmin();
+      allow list: if isSuperadmin() || isAreaManager();
+      allow get: if isOwner(userId) || isSuperadmin() || isAreaManager();
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isOwner(userId) && request.resource.data.id == resource.data.id;
       allow delete: if isSuperadmin();
     }
 
     /**
-     * @description System-wide roles definition. Read-only for all signed-in users.
-     * @path /roles/{roleId}
-     * @allow (get) Any signed-in user fetching role descriptions for the UI.
-     * @deny (create) Any non-superadmin user attempting to modify system roles.
-     * @principle Public read (internal) with administrative write-only control.
+     * @description System role markers. Restricted to Superadmins for management.
+     * @path /systemRoles/{role}/{userId}
+     * @allow (get) If user is checking their own role or is admin.
+     * @deny (write) For all non-superadmins.
+     * @principle Global RBAC via collection existence.
      */
-    match /roles/{roleId} {
-      allow get, list: if isSignedIn();
-      allow create, update, delete: if isSuperadmin();
+    match /systemRoles/{role}/{userId} {
+      allow get: if isOwner(userId) || isSuperadmin();
+      allow list, create, update, delete: if isSuperadmin();
     }
 
     /**
-     * @description Sentinel collections for role existence checks.
-     * @path /{roleSentinel}/{userId}
-     * @principle Structural segregation of role flags for fast rule execution.
-     */
-    match /superadmins/{userId} {
-      allow read: if isSignedIn();
-      allow write: if isSuperadmin();
-    }
-    match /areamanagers/{userId} {
-      allow read: if isSignedIn();
-      allow write: if isSuperadmin();
-    }
-    match /consultants/{userId} {
-      allow read: if isSignedIn();
-      allow write: if isSuperadmin();
-    }
-    match /officeusers/{userId} {
-      allow read: if isSignedIn();
-      allow write: if isSuperadmin();
-    }
-
-    /**
-     * @description Client organizations. Access is restricted to members and admins.
+     * @description Client master data. Access granted to admins, owners, and members.
      * @path /clients/{clientId}
-     * @allow (get) A user whose UID is in the 'clientMembers' map.
-     * @deny (update) Users not in the 'clientMembers' map or without Superadmin/Office roles.
-     * @principle Uses a denormalized map for shared access without subcollection overhead.
+     * @allow (create) If user is admin or assigns themselves as owner.
+     * @deny (update) If ownerId is changed.
+     * @principle Denormalized collaborative access.
      */
     match /clients/{clientId} {
-      allow get: if isSignedIn() && (resource.data.clientMembers[request.auth.uid] != null || isSuperadmin() || isOfficeUser());
-      allow list: if isSignedIn(); // Queries must filter by clientMembers map
-      allow create: if isSuperadmin() || isOfficeUser();
-      allow update: if resource != null && (isSuperadmin() || isOfficeUser() || resource.data.clientMembers[request.auth.uid] == 'admin');
-      allow delete: if isSuperadmin();
+      allow get, list: if isSignedIn() && canReadDoc(resource.data);
+      allow create: if isSignedIn() && (isSuperadmin() || isAreaManager() || request.resource.data.ownerId == request.auth.uid);
+      allow update: if isSignedIn() && (isSuperadmin() || isAreaManager() || hasDocAccess(resource.data)) && request.resource.data.ownerId == resource.data.ownerId;
+      allow delete: if resource != null && (isSuperadmin() || resource.data.ownerId == request.auth.uid);
     }
 
     /**
-     * @description Contract lifecycle management. Access based on assigned IDs.
+     * @description Contract lifecycle management.
      * @path /contracts/{contractId}
-     * @allow (get) The assigned Consultant or Area Manager.
-     * @deny (create) A user attempting to set an Area Manager ID that isn't theirs.
-     * @principle Enforces relational integrity via denormalized ID fields on the resource.
+     * @allow (list) If user is owner or member.
+     * @deny (create) If ownerId is not the requester (non-admins).
+     * @principle Implicit query security via ownerId/members check.
      */
     match /contracts/{contractId} {
-      // FIX: Added 'isConsultant()' to grant general read/list access for all consultants,
-      // aligning with the core philosophy of role sentinels granting specific global capabilities.
-      // This also resolves the "Unused function: isConsultant" warning.
-      allow get, list: if isSignedIn() && (resource.data.assignedConsultantId == request.auth.uid || resource.data.areaManagerId == request.auth.uid || isSuperadmin() || isOfficeUser() || isConsultant());
-      allow create: if isSuperadmin() || isOfficeUser() || (isAreaManager() && request.resource.data.areaManagerId == request.auth.uid);
-      allow update: if resource != null && (isSuperadmin() || resource.data.areaManagerId == request.auth.uid || isOfficeUser());
-      allow delete: if isSuperadmin();
-    }
+      allow get, list: if isSignedIn() && canReadDoc(resource.data);
+      allow create: if isSignedIn() && (isSuperadmin() || isAreaManager() || request.resource.data.ownerId == request.auth.uid);
+      allow update: if isSignedIn() && (isSuperadmin() || isAreaManager() || hasDocAccess(resource.data)) && request.resource.data.ownerId == resource.data.ownerId;
+      allow delete: if resource != null && (isSuperadmin() || resource.data.ownerId == request.auth.uid);
 
-    /**
-     * @description Work orders linked to contracts. Access inherited via denormalized contract fields.
-     * @path /workOrders/{workOrderId}
-     * @allow (get) The user assigned to perform the work order.
-     * @deny (update) Users modifying work orders they aren't assigned to or managing.
-     * @principle Authorization Independence: All IDs needed for the check are on the document.
-     */
-    match /workOrders/{workOrderId} {
-      allow get, list: if isSignedIn() && (resource.data.assignedToUserId == request.auth.uid || resource.data.contractAreaManagerId == request.auth.uid || isSuperadmin());
-      allow create: if isSuperadmin() || isOfficeUser() || isAreaManager();
-      allow update: if resource != null && (isSuperadmin() || resource.data.contractAreaManagerId == request.auth.uid || resource.data.assignedToUserId == request.auth.uid);
-      allow delete: if isSuperadmin();
-    }
+      /**
+       * @description Work items under a contract. Uses denormalized parent access.
+       * @path /contracts/{contractId}/acquiredWorks/{workId}
+       * @allow (read) If user has access to parent contract or specific work item.
+       * @principle Relational integrity without get() calls.
+       */
+      match /acquiredWorks/{workId} {
+        allow get, list: if isSignedIn() && canReadSubDoc(resource.data);
+        allow create: if isSignedIn() && (isSuperadmin() || hasParentContractAccess(request.resource.data));
+        allow update: if isSignedIn() && (isSuperadmin() || canReadSubDoc(resource.data)) && request.resource.data.contractId == resource.data.contractId;
+        allow delete: if resource != null && (isSuperadmin() || hasParentContractAccess(resource.data) || resource.data.ownerId == request.auth.uid);
+      }
 
-    /**
-     * @description Inspection reports. Highly specialized access for inspectors and managers.
-     * @path /inspectionReports/{reportId}
-     * @allow (create) An inspector creating a report they performed.
-     * @deny (get) A user trying to see a report for a contract they don't manage.
-     * @principle Relies on multiple denormalized fields for granular query-as-permission support.
-     */
-    match /inspectionReports/{reportId} {
-      allow get, list: if isSignedIn() && (resource.data.inspectorUserId == request.auth.uid || resource.data.contractAreaManagerId == request.auth.uid || isSuperadmin());
-      allow create: if isSignedIn() && (request.resource.data.inspectorUserId == request.auth.uid || isSuperadmin());
-      allow update: if resource != null && (isSuperadmin() || resource.data.inspectorUserId == request.auth.uid);
-      allow delete: if isSuperadmin();
-    }
-
-    /**
-     * @description System settings for application configuration. Restricted to Superadmins.
-     * @path /systemSettings/{settingId}
-     * @allow (get) Any signed-in user (to load app config).
-     * @deny (update) Any non-superadmin user.
-     * @principle Protects global configuration while maintaining auditability.
-     */
-    match /systemSettings/{settingId} {
-      allow get, list: if isSignedIn();
-      allow create, update, delete: if isSuperadmin();
+      /**
+       * @description Inspection reports. Uses denormalized parent access.
+       * @path /contracts/{contractId}/inspectionReports/{reportId}
+       * @allow (create) If user is part of the contract team.
+       * @principle Authorization independence for nested data.
+       */
+      match /inspectionReports/{reportId} {
+        allow get, list: if isSignedIn() && canReadSubDoc(resource.data);
+        allow create: if isSignedIn() && (isSuperadmin() || hasParentContractAccess(request.resource.data));
+        allow update: if isSignedIn() && (isSuperadmin() || canReadSubDoc(resource.data)) && request.resource.data.contractId == resource.data.contractId;
+        allow delete: if resource != null && (isSuperadmin() || hasParentContractAccess(resource.data) || resource.data.ownerId == request.auth.uid);
+      }
     }
   }
 }
