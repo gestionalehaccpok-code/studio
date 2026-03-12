@@ -5,7 +5,7 @@ import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, Calendar, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Users as UsersIcon, ShieldCheck, Network, Trash2, UserPlus, FileCheck, GraduationCap, Upload, Edit2, Clock, FileStack, Paperclip, ExternalLink, FlaskConical, Droplets, Pizza, Check, Wallet, TableProperties, Archive, ArchiveRestore, AlertTriangle, Wand2, Link2, Info } from "lucide-react";
+import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, Calendar, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Users as UsersIcon, ShieldCheck, Network, Trash2, UserPlus, FileCheck, GraduationCap, Upload, Edit2, Clock, FileStack, Paperclip, ExternalLink, FlaskConical, Droplets, Pizza, Check, Wallet, TableProperties, Archive, ArchiveRestore, AlertTriangle, Wand2, Link2, Info, Copy } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
@@ -297,6 +297,28 @@ export default function ClientsPage() {
     }
     
     resetFormData();
+  };
+
+  const handleDuplicateClient = (client: Client) => {
+    const newId = `CLI-DUP-${Date.now()}`;
+    const duplicatedClient: Client = {
+      ...client,
+      id: newId,
+      name: `${client.name} - COPIA`,
+      contractIds: [], // Non duplichiamo i contratti storici
+      createdAt: format(new Date(), 'yyyy-MM-dd'),
+      isArchived: false,
+      documents: [], // Non duplichiamo i file per evitare riferimenti orfani
+      orgChart: client.orgChart ? client.orgChart.map(m => ({
+        ...m,
+        id: `MEM-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`
+      })) : []
+    };
+    addClient(duplicatedClient);
+    toast({ 
+      title: "Anagrafica Duplicata", 
+      description: `Creata una nuova anagrafica: "${duplicatedClient.name}".` 
+    });
   };
 
   const handleToggleArchive = (client: Client) => {
@@ -902,6 +924,9 @@ export default function ClientsPage() {
                               <Button variant="ghost" size="icon" className="h-8 w-8 text-primary hover:bg-primary/10" onClick={() => openManageModal(client)}>
                                 <Settings2 className="h-4 w-4" />
                               </Button>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600 hover:bg-blue-50" onClick={() => handleDuplicateClient(client)} title="Duplica Cliente">
+                                <Copy className="h-4 w-4" />
+                              </Button>
                               {isSuperadmin && (
                                 <Button variant="ghost" size="icon" className="h-8 w-8 text-orange-600 hover:bg-orange-50" onClick={() => handleToggleArchive(client)} title="Archivia Cliente">
                                   <Archive className="h-4 w-4" />
@@ -1063,7 +1088,7 @@ export default function ClientsPage() {
 
               <div className="flex-1 overflow-hidden">
                 <TabsContent value="anagrafica" className="h-full m-0 p-6 overflow-y-auto">
-                  <ClientForm formData={formData} setFormData={setFormData} isEdit />
+                  <ClientForm formData={formData} setFormData={setFormData} />
                   <div className="mt-8 flex justify-end gap-2">
                     <Button variant="ghost" onClick={() => setIsManageModalOpen(false)}>Annulla</Button>
                     <Button className="px-8 font-bold" onClick={handleSaveClient}>Salva Modifiche</Button>
