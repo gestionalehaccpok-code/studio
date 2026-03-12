@@ -596,7 +596,7 @@ export default function SettingsPage() {
 
         {/* MODALE VISUALIZZAZIONE SERVIZI CATEGORIA */}
         <Dialog open={!!viewingCategory} onOpenChange={(open) => !open && setViewingCategory(null)}>
-          <DialogContent className="sm:max-w-[1000px] max-h-[85vh] flex flex-col p-0 overflow-hidden">
+          <DialogContent className="sm:max-w-[1000px] h-[85vh] flex flex-col p-0 overflow-hidden">
             <DialogHeader className="p-6 border-b bg-slate-50/50">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
@@ -905,7 +905,7 @@ export default function SettingsPage() {
                   <Label>Sottocategoria</Label>
                   <Select 
                     value={serviceForm.subcategory || ""} 
-                    onValueChange={(v) => setServiceForm({...serviceForm, subcategory: v})}
+                    onValueChange={(v) => setServiceForm(prev => ({...prev, subcategory: v}))}
                     disabled={!serviceForm.category}
                   >
                     <SelectTrigger>
