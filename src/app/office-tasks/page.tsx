@@ -205,6 +205,26 @@ export default function OfficeTasksPage() {
     }
   };
 
+  const handleResetChecklist = (contractId: string, itemIndex: number) => {
+    const job = jobs.find(j => j.id === contractId);
+    if (!job || !job.items) return;
+
+    const newItems = [...job.items];
+    const checklist = (newItems[itemIndex].operationalChecklist || []).map(item => ({
+      ...item,
+      completed: false,
+      completedAt: undefined,
+      completedBy: undefined
+    }));
+    
+    newItems[itemIndex].operationalChecklist = checklist;
+    updateJob(contractId, { items: newItems });
+    toast({ 
+      title: "Checklist Ripristinata", 
+      description: "Tutti i task della checklist sono stati riportati allo stato non completato." 
+    });
+  };
+
   const handleFinalizeCompletion = () => {
     if (!completingTask) return;
     const job = jobs.find(j => j.id === completingTask.contractId);
@@ -367,7 +387,19 @@ export default function OfficeTasksPage() {
                         <TableCell colSpan={5} className="p-0">
                           <div className="p-8 border-b border-primary/10 grid grid-cols-1 md:grid-cols-2 gap-10">
                             <div className="space-y-4">
-                              <h4 className="text-[10px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><ListTodo className="h-3.5 w-3.5" /> Task Operativi Checklist</h4>
+                              <div className="flex items-center justify-between">
+                                <h4 className="text-[10px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><ListTodo className="h-3.5 w-3.5" /> Task Operativi Checklist</h4>
+                                {task.operationalChecklist?.some((i: any) => i.completed) && (
+                                  <Button 
+                                    variant="ghost" 
+                                    size="sm" 
+                                    className="h-6 text-[9px] font-black uppercase text-destructive hover:bg-red-50 gap-1.5"
+                                    onClick={() => handleResetChecklist(task.contractId, task.itemIndex)}
+                                  >
+                                    <RefreshCw className="h-2.5 w-2.5" /> Reset Checklist
+                                  </Button>
+                                )}
+                              </div>
                               <div className="bg-white p-5 rounded-2xl border-2 border-primary/5 shadow-sm space-y-3">
                                 {task.operationalChecklist.map((item: any) => (
                                   <div key={item.id} className="flex items-center gap-4 group/item">
