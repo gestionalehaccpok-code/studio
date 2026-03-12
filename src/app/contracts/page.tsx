@@ -99,6 +99,7 @@ export default function ContrattiPage() {
   const [isExtractingTrainees, setIsExtractingTrainees] = useState(false);
   const traineeFileInputRef = useRef<HTMLInputElement>(null);
   const contractAttachmentsRef = useRef<HTMLInputElement>(null);
+  const updateAttachmentsRef = useRef<HTMLInputElement>(null);
 
   // Economic States
   const [adjustmentType, setAdjustmentType] = useState<'discount' | 'surcharge'>('discount');
@@ -131,6 +132,9 @@ export default function ContrattiPage() {
     [allJobs, viewingContractId]
   );
 
+  // Detail View Dynamic Edit States
+  const [editedOfficeNotes, setEditedOfficeNotes] = useState("");
+
   const [chatMessage, setChatMessage] = useState("");
   const [isMounted, setIsMounted] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -162,6 +166,13 @@ export default function ContrattiPage() {
   useEffect(() => {
     setIsMounted(true);
   }, []);
+
+  // Effect to sync detail states when a contract is selected
+  useEffect(() => {
+    if (viewingContract) {
+      setEditedOfficeNotes(viewingContract.officeNotes || "");
+    }
+  }, [viewingContract]);
 
   // Wizard Financials Memo
   const wizardFinancials = useMemo(() => {
@@ -647,6 +658,32 @@ export default function ContrattiPage() {
     const messages = [...(contract.internalMessages || []), { id: Date.now().toString(), text: chatMessage, date: format(new Date(), 'dd/MM HH:mm'), authorId: currentUserProfile.id }];
     updateJob(viewingContractId, { internalMessages: messages });
     setChatMessage("");
+  };
+
+  const handleUpdateDetailNotes = () => {
+    if (!viewingContractId) return;
+    updateJob(viewingContractId, { officeNotes: editedOfficeNotes });
+    toast({ title: "Note Aggiornate", description: "Istruzioni operative salvate correttamente." });
+  };
+
+  const handleAddDetailAttachment = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!viewingContractId || !e.target.files) return;
+    const files = Array.from(e.target.files).map(file => ({
+      name: file.name,
+      size: (file.size / 1024).toFixed(1) + " KB",
+      url: URL.createObjectURL(file)
+    }));
+    const currentAttachments = viewingContract?.attachments || [];
+    updateJob(viewingContractId, { attachments: [...currentAttachments, ...files] });
+    toast({ title: "Allegati Aggiunti", description: `Aggiunti ${files.length} file alla pratica.` });
+  };
+
+  const handleRemoveDetailAttachment = (idx: number) => {
+    if (!viewingContractId || !viewingContract) return;
+    const current = [...(viewingContract.attachments || [])];
+    current.splice(idx, 1);
+    updateJob(viewingContractId, { attachments: current });
+    toast({ title: "Allegato Rimosso" });
   };
 
   const formatDateSafe = (dateStr?: string) => {
@@ -1898,6 +1935,85 @@ export default function ContrattiPage() {
                       <div className="flex-1 text-right">
                         <p className="text-[8px] font-black uppercase text-muted-foreground mb-8">Firma Chemichal S.p.A.</p>
                         <p className="text-[10px] font-bold">{users.find(u => u.id === viewingContract?.createdBy)?.name}</p>
+                      </div>
+                    </div>
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="allegati" className="h-full m-0 p-8 overflow-y-auto">
+                  <div className="max-w-4xl mx-auto space-y-10">
+                    {/* Istruzioni Operative */}
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2 text-primary">
+                          <Info className="h-5 w-5" />
+                          <h3 className="font-black text-sm uppercase tracking-widest">Istruzioni Operative</h3>
+                        </div>
+                        {(isAdmin || isSuperadmin || viewingContract?.createdBy === currentUserProfile?.id) && (
+                          <Button size="sm" variant="outline" className="h-8 font-bold text-[10px] uppercase" onClick={handleUpdateDetailNotes}>
+                            Salva Note
+                          </Button>
+                        )}
+                      </div>
+                      <Textarea 
+                        value={editedOfficeNotes}
+                        onChange={(e) => setEditedOfficeNotes(e.target.value)}
+                        placeholder="Inserisci note tecniche o istruzioni per l'ufficio..."
+                        className="min-h-[150px] bg-white border-2 border-primary/5 shadow-inner p-4 text-sm font-medium"
+                      />
+                    </div>
+
+                    <Separator />
+
+                    {/* Fascicolo Allegati */}
+                    <div className="space-y-6">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2 text-primary">
+                          <Paperclip className="h-5 w-5" />
+                          <h3 className="font-black text-sm uppercase tracking-widest">Fascicolo Allegati Pratica</h3>
+                        </div>
+                        <Badge variant="secondary" className="font-black">{(viewingContract?.attachments || []).length} DOCUMENTI</Badge>
+                      </div>
+
+                      {/* Area Upload */}
+                      <div 
+                        className="border-2 border-dashed border-slate-200 rounded-2xl p-8 flex flex-col items-center justify-center bg-slate-50/50 hover:bg-white hover:border-primary/30 transition-all cursor-pointer group"
+                        onClick={() => updateAttachmentsRef.current?.click()}
+                      >
+                        <Upload className="h-10 w-10 text-slate-300 mb-2 group-hover:text-primary transition-colors" />
+                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Trascina o clicca per aggiungere nuovi file</p>
+                        <input type="file" multiple className="hidden" ref={updateAttachmentsRef} onChange={handleAddDetailAttachment} />
+                      </div>
+
+                      {/* Griglia Files */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {(viewingContract?.attachments || []).map((file, i) => (
+                          <div key={i} className="flex items-center justify-between p-4 bg-white border-2 border-slate-50 rounded-2xl shadow-sm hover:ring-2 ring-primary/10 transition-all group">
+                            <div className="flex items-center gap-3">
+                              <div className="p-2.5 bg-slate-100 rounded-xl text-slate-400 group-hover:bg-primary/10 group-hover:text-primary transition-colors">
+                                <FileText className="h-5 w-5" />
+                              </div>
+                              <div className="flex flex-col min-w-0">
+                                <span className="text-xs font-black text-slate-700 truncate max-w-[180px]">{file.name}</span>
+                                <span className="text-[9px] text-muted-foreground uppercase font-black">{file.size}</span>
+                              </div>
+                            </div>
+                            <div className="flex gap-1">
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => { if(file.url) window.open(file.url, '_blank'); }}>
+                                <FileDown className="h-4 w-4" />
+                              </Button>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleRemoveDetailAttachment(i)}>
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </div>
+                        ))}
+                        {(!viewingContract?.attachments || viewingContract.attachments.length === 0) && (
+                          <div className="col-span-2 py-12 flex flex-col items-center justify-center text-muted-foreground italic bg-slate-50 border-2 border-dashed rounded-2xl">
+                            <Paperclip className="h-8 w-8 mb-2 opacity-10" />
+                            <p className="text-xs">Nessun documento allegato alla pratica.</p>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>
