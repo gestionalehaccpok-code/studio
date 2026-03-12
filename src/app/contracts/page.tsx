@@ -1050,7 +1050,7 @@ export default function ContrattiPage() {
             </div>
             {!isConsultant && (
               <div className="space-y-1.5">
-                <Label className="text-[10px) font-black text-muted-foreground uppercase">Referente</Label>
+                <Label className="text-[10px] font-black text-muted-foreground uppercase">Referente</Label>
                 <Select value={createdByFilter} onValueChange={setCreatedByFilter}>
                   <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -1572,12 +1572,14 @@ export default function ContrattiPage() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                       <div className="space-y-3">
                         <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Comunicazioni all'Ufficio</Label>
-                        <Textarea 
-                          placeholder="Note operative (es. urgenze, dettagli sopralluogo...)"
-                          className="min-h-[150px] rounded-2xl bg-slate-50 border-none shadow-inner p-4 text-sm"
-                          value={officeNotes}
-                          onChange={(e) => setOfficeNotes(e.target.value)}
-                        />
+                        <div className="bg-slate-50 rounded-2xl p-1 shadow-inner">
+                          <Textarea 
+                            placeholder="Note operative (es. urgenze, dettagli sopralluogo...)"
+                            className="min-h-[150px] rounded-2xl bg-transparent border-none shadow-none p-4 text-sm"
+                            value={officeNotes}
+                            onChange={(e) => setOfficeNotes(e.target.value)}
+                          />
+                        </div>
                       </div>
 
                       <div className="space-y-4">
@@ -1624,7 +1626,6 @@ export default function ContrattiPage() {
                           type="number" 
                           className="h-11 rounded-xl"
                           value={initialPayment ?? 0} 
-                          disabled={paymentMethod === 'pos' && !isInstallmentPlan}
                           onChange={e => {
                             const val = parseFloat(e.target.value);
                             setInitialPayment(isNaN(val) ? 0 : val);
@@ -1673,9 +1674,9 @@ export default function ContrattiPage() {
                       </div>
                     </div>
 
-                    {['bonifico', 'contanti', 'assegno'].includes(paymentMethod) && (
+                    {['bonifico', 'contanti', 'assegno', 'pos'].includes(paymentMethod) && (
                       <div className="space-y-4 pt-4 border-t animate-in slide-in-from-left-2">
-                        <Label className="text-xs font-black uppercase text-primary tracking-widest">Dettagli Pagamento Manuale</Label>
+                        <Label className="text-xs font-black uppercase text-primary tracking-widest">Dettagli Pagamento</Label>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                           <div className="space-y-1.5">
                             <Label className="text-[10px] uppercase font-bold text-muted-foreground">Note / Riferimenti</Label>
@@ -1709,90 +1710,68 @@ export default function ContrattiPage() {
                       </div>
                     )}
 
-                    {paymentMethod === 'pos' && (
-                      <div className="space-y-6 pt-4 border-t animate-in slide-in-from-left-2">
-                        <div className="space-y-4">
-                          <Label className="text-xs font-black uppercase text-primary tracking-widest">Modalità di Saldo Residuo</Label>
-                          <RadioGroup value={isInstallmentPlan ? 'rateale' : 'unica'} onValueChange={(v) => setIsInstallmentPlan(v === 'rateale')} className="grid grid-cols-2 gap-4">
-                            <div className={cn("p-4 border rounded-xl flex items-center space-x-2 cursor-pointer transition-all", !isInstallmentPlan && "border-primary bg-primary/5 shadow-sm")} onClick={() => setIsInstallmentPlan(false)}>
-                              <RadioGroupItem value="unica" id="unica" /><Label htmlFor="unica" className="font-bold cursor-pointer">Unica Soluzione</Label>
-                            </div>
-                            <div className={cn("p-4 border rounded-xl flex items-center space-x-2 cursor-pointer transition-all", isInstallmentPlan && "border-primary bg-primary/5 shadow-sm")} onClick={() => setIsInstallmentPlan(true)}>
-                              <RadioGroupItem value="rateale" id="rateale" /><Label htmlFor="rateale" className="font-bold cursor-pointer">Piano Rateale</Label>
-                            </div>
-                          </RadioGroup>
-                        </div>
-
-                        <Label className="text-xs font-black uppercase text-blue-600 flex items-center gap-2">
-                          <CreditCard className="h-4 w-4" /> Dati Carta di Credito (Sandbox)
-                        </Label>
-                        <div className="p-6 bg-slate-50 border-2 rounded-2xl space-y-4">
-                          <div className="space-y-1.5">
-                            <Label className="text-[10px] uppercase font-bold text-muted-foreground">Numero Carta</Label>
-                            <Input placeholder="**** **** **** ****" className="bg-white font-mono h-11" />
+                    <div className="space-y-6 pt-4 border-t">
+                      <div className="space-y-4">
+                        <Label className="text-xs font-black uppercase text-primary tracking-widest">Modalità di Saldo Residuo</Label>
+                        <RadioGroup value={isInstallmentPlan ? 'rateale' : 'unica'} onValueChange={(v) => setIsInstallmentPlan(v === 'rateale')} className="grid grid-cols-2 gap-4">
+                          <div className={cn("p-4 border rounded-xl flex items-center space-x-2 cursor-pointer transition-all", !isInstallmentPlan && "border-primary bg-primary/5 shadow-sm")} onClick={() => setIsInstallmentPlan(false)}>
+                            <RadioGroupItem value="unica" id="unica" /><Label htmlFor="unica" className="font-bold cursor-pointer">Unica Soluzione</Label>
                           </div>
-                          <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-1.5">
-                              <Label className="text-[10px] uppercase font-bold text-muted-foreground">Scadenza (MM/AA)</Label>
-                              <Input placeholder="MM / YY" className="bg-white text-center h-11" />
-                            </div>
-                            <div className="space-y-1.5">
-                              <Label className="text-[10px] uppercase font-bold text-muted-foreground">CVC</Label>
-                              <Input placeholder="***" className="bg-white text-center h-11" />
-                            </div>
+                          <div className={cn("p-4 border rounded-xl flex items-center space-x-2 cursor-pointer transition-all", isInstallmentPlan && "border-primary bg-primary/5 shadow-sm")} onClick={() => setIsInstallmentPlan(true)}>
+                            <RadioGroupItem value="rateale" id="rateale" /><Label htmlFor="rateale" className="font-bold cursor-pointer">Piano Rateale</Label>
                           </div>
-                        </div>
-
-                        {isInstallmentPlan && (
-                          <div className="space-y-4 animate-in fade-in">
-                            <div className="flex items-center justify-between bg-blue-50 p-4 rounded-xl border border-blue-100">
-                              <div>
-                                <Label className="text-xs font-black uppercase text-blue-700">Numero di Rate</Label>
-                                <p className="text-[10px] text-blue-600 font-medium italic">Generazione automatica mensile.</p>
-                              </div>
-                              <Select value={numInstallments.toString()} onValueChange={(v) => setNumInstallments(parseInt(v))}>
-                                <SelectTrigger className="w-32 bg-white rounded-xl h-10">
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {[...Array(12)].map((_, i) => (
-                                    <SelectItem key={i+1} value={(i+1).toString()}>{i+1} {i === 0 ? 'Rata' : 'Rate'}</SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            </div>
-                            
-                            <ScrollArea className="h-[250px] pr-4 border rounded-2xl p-4 bg-slate-50/50">
-                              <div className="space-y-3">
-                                {installments.map((inst, idx) => (
-                                  <div key={idx} className="flex gap-3 items-end bg-white p-3 rounded-xl border group relative shadow-sm">
-                                    <div className="flex-1 space-y-1">
-                                      <Label className="text-[9px] font-black uppercase text-muted-foreground">Scadenza Rata {idx + 1}</Label>
-                                      <Input type="date" value={inst.date} onChange={e => { const ni = [...installments]; ni[idx].date = e.target.value; setInstallments(ni); }} className="h-9 text-xs bg-slate-50 border-none shadow-inner" />
-                                    </div>
-                                    <div className="flex-1 space-y-1">
-                                      <Label className="text-[9px] font-black uppercase text-muted-foreground">Importo (€)</Label>
-                                      <Input 
-                                        type="number" 
-                                        value={inst.amount ?? 0} 
-                                        onChange={e => {
-                                          const ni = [...installments];
-                                          const val = parseFloat(e.target.value);
-                                          ni[idx].amount = isNaN(val) ? 0 : val;
-                                          setInstallments(ni);
-                                        }} 
-                                        className="h-9 text-xs bg-slate-50 border-none shadow-inner font-bold"
-                                      />
-                                    </div>
-                                    <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => setInstallments(installments.filter((_, i) => i !== idx))}><Trash2 className="h-4 w-4" /></Button>
-                                  </div>
-                                ))}
-                              </div>
-                            </ScrollArea>
-                          </div>
-                        )}
+                        </RadioGroup>
                       </div>
-                    )}
+
+                      {isInstallmentPlan && (
+                        <div className="space-y-4 animate-in fade-in">
+                          <div className="flex items-center justify-between bg-blue-50 p-4 rounded-xl border border-blue-100">
+                            <div>
+                              <Label className="text-xs font-black uppercase text-blue-700">Numero di Rate</Label>
+                              <p className="text-[10px] text-blue-600 font-medium italic">Generazione automatica mensile.</p>
+                            </div>
+                            <Select value={numInstallments.toString()} onValueChange={(v) => setNumInstallments(parseInt(v))}>
+                              <SelectTrigger className="w-32 bg-white rounded-xl h-10">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {[...Array(12)].map((_, i) => (
+                                  <SelectItem key={i+1} value={(i+1).toString()}>{i+1} {i === 0 ? 'Rata' : 'Rate'}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          
+                          <ScrollArea className="h-[250px] pr-4 border rounded-2xl p-4 bg-slate-50/50">
+                            <div className="space-y-3">
+                              {installments.map((inst, idx) => (
+                                <div key={idx} className="flex gap-3 items-end bg-white p-3 rounded-xl border group relative shadow-sm">
+                                  <div className="flex-1 space-y-1">
+                                    <Label className="text-[9px] font-black uppercase text-muted-foreground">Scadenza Rata {idx + 1}</Label>
+                                    <Input type="date" value={inst.date} onChange={e => { const ni = [...installments]; ni[idx].date = e.target.value; setInstallments(ni); }} className="h-9 text-xs bg-slate-50 border-none shadow-inner" />
+                                  </div>
+                                  <div className="flex-1 space-y-1">
+                                    <Label className="text-[9px] font-black uppercase text-muted-foreground">Importo (€)</Label>
+                                    <Input 
+                                      type="number" 
+                                      value={inst.amount ?? 0} 
+                                      onChange={e => {
+                                        const ni = [...installments];
+                                        const val = parseFloat(e.target.value);
+                                        ni[idx].amount = isNaN(val) ? 0 : val;
+                                        setInstallments(ni);
+                                      }} 
+                                      className="h-9 text-xs bg-slate-50 border-none shadow-inner font-bold"
+                                    />
+                                  </div>
+                                  <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => setInstallments(installments.filter((_, i) => i !== idx))}><Trash2 className="h-4 w-4" /></Button>
+                                </div>
+                              ))}
+                            </div>
+                          </ScrollArea>
+                        </div>
+                      )}
+                    </div>
                   </div>
                   
                   <div className="space-y-6">
@@ -2080,7 +2059,7 @@ export default function ContrattiPage() {
                       
                       <div className="flex justify-between items-start border-b-2 border-slate-100 pb-10 mb-12">
                         <div className="space-y-2">
-                          {logo && <img src={logo.imageUrl} alt="Logo" width={200} height={70} className="mb-4 object-contain" />}
+                          {logo && <img src={logo.imageUrl} alt="Logo" width="200" className="mb-4 object-contain" />}
                           <h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2>
                           <p className="text-[10px] leading-relaxed text-slate-500 font-bold max-w-[250px]">
                             Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
@@ -2228,7 +2207,7 @@ export default function ContrattiPage() {
                       
                       <div className="flex justify-between items-start border-b-2 border-slate-100 pb-10 mb-12">
                         <div className="space-y-2">
-                          {logo && <img src={logo.imageUrl} alt="Logo" width={200} height={70} className="mb-4 object-contain" />}
+                          {logo && <img src={logo.imageUrl} alt="Logo" width="200" className="mb-4 object-contain" />}
                           <h2 className="text-2xl font-black text-blue-700 uppercase">Chemichal S.p.A.</h2>
                           <p className="text-[10px] leading-relaxed text-slate-500 font-bold max-w-[250px]">
                             Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
@@ -2430,7 +2409,7 @@ export default function ContrattiPage() {
                         </CardHeader>
                         <CardContent className="pt-4">
                           <p className="text-3xl font-black text-green-600 tracking-tighter">€{contractFinancials.paid.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</p>
-                          <p className="text-[10px] font-bold text-slate-400 mt-2 uppercase tracking-tight">{( (contractFinancials.paid / contractFinancials.total) * 100 ).toFixed(0)}% del totale</p>
+                          <p className="text-[10px] font-bold text-slate-400 mt-2 uppercase tracking-tight">{( (contractFinancials.paid / (contractFinancials.total || 1)) * 100 ).toFixed(0)}% del totale</p>
                         </CardContent>
                       </Card>
                       <Card className="border-none shadow-sm bg-white overflow-hidden">
@@ -2445,8 +2424,7 @@ export default function ContrattiPage() {
                             {viewingContract?.paymentStatus?.replace('_', ' ')}
                           </Badge>
                         </CardContent>
-                      </Card>
-                    </div>
+                      </div>
 
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
                       <div className="lg:col-span-2 space-y-6">
@@ -2455,11 +2433,18 @@ export default function ContrattiPage() {
                             <Calculator className="h-6 w-6 text-primary" />
                             Piano di Ammortamento
                           </h3>
-                          {isAdmin && contractFinancials.remaining > 0 && (
-                            <Button size="sm" className="h-9 gap-2 rounded-xl font-bold" onClick={() => setIsAddPaymentOpen(true)}>
-                              <Plus className="h-4 w-4" /> Registra Pagamento
-                            </Button>
-                          )}
+                          <div className="flex gap-2">
+                            {isAdmin && contractFinancials.remaining > 0 && (
+                              <>
+                                <Button variant="outline" size="sm" className="h-9 gap-2 rounded-xl font-bold border-primary/20 text-primary">
+                                  <Banknote className="h-4 w-4" /> Genera Piano Rateale
+                                </Button>
+                                <Button size="sm" className="h-9 gap-2 rounded-xl font-bold" onClick={() => setIsAddPaymentOpen(true)}>
+                                  <Plus className="h-4 w-4" /> Registra Pagamento
+                                </Button>
+                              </>
+                            )}
+                          </div>
                         </div>
 
                         {viewingContract?.installments && viewingContract.installments.length > 0 ? (
@@ -2731,7 +2716,7 @@ export default function ContrattiPage() {
                     <SelectContent>
                       <SelectItem value="bonifico">Bonifico</SelectItem>
                       <SelectItem value="contanti">Contanti</SelectItem>
-                      <SelectItem value="assegno">Ansegno</SelectItem>
+                      <SelectItem value="assegno">Assegno</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -2776,7 +2761,7 @@ export default function ContrattiPage() {
                   <div className="space-y-2">
                     <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest ml-1">Assegna Collaboratori</Label>
                     <div className="p-4 bg-white rounded-2xl border-2 border-slate-100 shadow-sm space-y-3 max-h-[300px] overflow-y-auto">
-                      {users.filter(u => u.role === 'ufficio' || u.role === 'consulente' || u.role === 'superadmin').map(user => (
+                      {users.filter(u => u.role === 'ufficio' || u.role === 'superadmin').map(user => (
                         <div key={user.id} className="flex items-center space-x-3 p-2 rounded-xl hover:bg-slate-50 transition-all cursor-pointer group" onClick={() => {
                           const next = assignUsers.includes(user.id) ? assignUsers.filter(id => id !== user.id) : [...assignUsers, user.id];
                           setAssignUsers(next);
