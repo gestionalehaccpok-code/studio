@@ -194,12 +194,21 @@ export default function OfficeTasksPage() {
     
     if (checkIndex !== -1) {
       const isCompleted = !checklist[checkIndex].completed;
-      checklist[checkIndex] = {
+      const updatedItem: any = {
         ...checklist[checkIndex],
-        completed: isCompleted,
-        completedAt: isCompleted ? format(new Date(), 'dd/MM/yyyy HH:mm') : undefined,
-        completedBy: isCompleted ? currentUserProfile.name : undefined
+        completed: isCompleted
       };
+      
+      if (isCompleted) {
+        updatedItem.completedAt = format(new Date(), 'dd/MM/yyyy HH:mm');
+        updatedItem.completedBy = currentUserProfile.name;
+      } else {
+        // Remove keys to avoid sending 'undefined' to Firestore
+        delete updatedItem.completedAt;
+        delete updatedItem.completedBy;
+      }
+      
+      checklist[checkIndex] = updatedItem;
       newItems[itemIndex].operationalChecklist = checklist;
       updateJob(contractId, { items: newItems });
     }
@@ -210,12 +219,11 @@ export default function OfficeTasksPage() {
     if (!job || !job.items) return;
 
     const newItems = [...job.items];
-    const checklist = (newItems[itemIndex].operationalChecklist || []).map(item => ({
-      ...item,
-      completed: false,
-      completedAt: undefined,
-      completedBy: undefined
-    }));
+    const checklist = (newItems[itemIndex].operationalChecklist || []).map(item => {
+      // Create a clean object without completedAt/completedBy to avoid sending 'undefined' to Firestore
+      const { completedAt, completedBy, ...rest } = item;
+      return { ...rest, completed: false };
+    });
     
     newItems[itemIndex].operationalChecklist = checklist;
     updateJob(contractId, { items: newItems });
