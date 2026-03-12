@@ -221,7 +221,7 @@ export default function ContrattiPage() {
   }, [authUser, users]);
 
   const isAdmin = useMemo(() => {
-    return currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio';
+    return currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio' || currentUserProfile?.role === 'capo area';
   }, [currentUserProfile]);
 
   const isSuperadmin = currentUserProfile?.role === 'superadmin';
@@ -368,7 +368,7 @@ export default function ContrattiPage() {
       };
     });
 
-    const { total, subtotal } = wizardFinancials;
+    const { total, subtotal, adjustmentValue } = wizardFinancials;
 
     let pStatus: PaymentStatus = isInstallmentPlan ? 'pagamento_rateale' : (initialPayment === 0 ? 'non_saldato' : (initialPayment < total ? 'parziale' : 'saldato'));
 
@@ -391,8 +391,8 @@ export default function ContrattiPage() {
       value: total,
       originalValue: subtotal,
       adjustmentType: adjustmentType,
-      adjustmentAmount: adjustmentAmount,
-      discount: adjustmentType === 'discount' ? adjustmentAmount : 0,
+      adjustmentAmount: adjustmentAmount, // stored as % now
+      discount: adjustmentType === 'discount' ? adjustmentValue : 0,
       initialPayment: initialPayment,
       paymentMethod: paymentMethod,
       installments: isInstallmentPlan ? installments.map(i => ({ ...i, paid: false })) : [],
@@ -605,7 +605,11 @@ export default function ContrattiPage() {
 
   const wizardFinancials = useMemo(() => {
     const rawSubtotal = selectedServiceIds.reduce((acc, id) => acc + (serviceConfigs[id].price * serviceConfigs[id].qty), 0);
-    const adjustment = adjustmentType === 'discount' ? -adjustmentAmount : adjustmentAmount;
+    
+    // adjustmentAmount is treated as percentage (%)
+    const percentage = adjustmentAmount / 100;
+    const adjustmentValue = rawSubtotal * percentage;
+    const adjustment = adjustmentType === 'discount' ? -adjustmentValue : adjustmentValue;
     const subtotal = Math.max(0, rawSubtotal + adjustment);
     
     // Ricalcolo IVA sull'imponibile regolato
@@ -614,7 +618,7 @@ export default function ContrattiPage() {
     const tax = subtotal * avgTaxRate;
     
     const total = subtotal + tax;
-    return { subtotal, tax, total };
+    return { subtotal, tax, total, adjustmentValue };
   }, [selectedServiceIds, serviceConfigs, adjustmentType, adjustmentAmount]);
 
   const expectedPaymentStatus = useMemo(() => {
@@ -1414,30 +1418,71 @@ export default function ContrattiPage() {
                       </div>
                     </div>
 
-                    {/* Sconto / Maggiorazione */}
+                    {/* Sconto / Maggiorazione (%) */}
                     <div className="space-y-4 pt-4 border-t">
-                      <Label className="text-xs font-black uppercase text-primary tracking-widest">Regolazione Imponibile Servizi</Label>
+                      <Label className="text-xs font-black uppercase text-primary tracking-widest">Regolazione Percentuale Imponibile Servizi</Label>
                       <div className="grid grid-cols-2 gap-6">
                         <RadioGroup value={adjustmentType} onValueChange={(v: any) => setAdjustmentType(v)} className="flex gap-4 items-center h-11">
                           <div className="flex items-center space-x-2">
-                            <RadioGroupItem value="discount" id="adj-discount" /><Label htmlFor="adj-discount" className="text-xs font-bold cursor-pointer">Sconto</Label>
+                            <RadioGroupItem value="discount" id="adj-discount" /><Label htmlFor="adj-discount" className="text-xs font-bold cursor-pointer">Sconto (%)</Label>
                           </div>
                           <div className="flex items-center space-x-2">
-                            <RadioGroupItem value="surcharge" id="adj-surcharge" /><Label htmlFor="adj-surcharge" className="text-xs font-bold cursor-pointer">Maggiorazione</Label>
+                            <RadioGroupItem value="surcharge" id="adj-surcharge" /><Label htmlFor="adj-surcharge" className="text-xs font-bold cursor-pointer">Maggiorazione (%)</Label>
                           </div>
                         </RadioGroup>
                         <div className="space-y-1.5">
-                          <Label className="text-[10px] font-bold uppercase text-muted-foreground">Importo Regolazione (€)</Label>
-                          <Input 
-                            type="number" 
-                            min={0}
-                            value={adjustmentAmount} 
-                            onChange={e => setAdjustmentAmount(parseFloat(e.target.value) || 0)}
-                            className="h-11 rounded-xl font-bold"
-                          />
+                          <Label className="text-[10px] font-bold uppercase text-muted-foreground">Valore Regolazione (%)</Label>
+                          <div className="relative">
+                            <Input 
+                              type="number" 
+                              min={0}
+                              max={100}
+                              value={adjustmentAmount} 
+                              onChange={e => setAdjustmentAmount(parseFloat(e.target.value) || 0)}
+                              className="h-11 rounded-xl font-bold pr-8"
+                            />
+                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground font-black">%</span>
+                          </div>
                         </div>
                       </div>
                     </div>
+
+                    {/* Note e Giustificativo per Pagamenti Manuali */}
+                    {['bonifico', 'contanti', 'assegno'].includes(paymentMethod) && (
+                      <div className="space-y-4 pt-4 border-t animate-in slide-in-from-left-2">
+                        <Label className="text-xs font-black uppercase text-primary tracking-widest">Dettagli Pagamento Manuale</Label>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                          <div className="space-y-1.5">
+                            <Label className="text-[10px] uppercase font-bold text-muted-foreground">Note / Riferimenti</Label>
+                            <Textarea 
+                              placeholder="es. Numero assegno, CRO bonifico, note incasso contanti..." 
+                              className="bg-slate-50 border-none shadow-inner h-24 text-sm"
+                              value={paymentNote}
+                              onChange={(e) => setPaymentNote(e.target.value)}
+                            />
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label className="text-[10px] uppercase font-bold text-muted-foreground">Giustificativo / Foto</Label>
+                            <div 
+                              className="border-2 border-dashed rounded-xl h-24 flex flex-col items-center justify-center bg-slate-50 hover:bg-white cursor-pointer transition-colors"
+                              onClick={() => paymentProofInputRef.current?.click()}
+                            >
+                              {paymentProof ? (
+                                <div className="flex items-center gap-2 text-xs font-bold text-green-600">
+                                  <Check className="h-4 w-4" /> {paymentProof.name}
+                                </div>
+                              ) : (
+                                <>
+                                  <Upload className="h-6 w-6 text-slate-300 mb-1" />
+                                  <span className="text-[10px] font-black text-slate-400 uppercase">Carica Doc/Foto</span>
+                                </>
+                              )}
+                              <input type="file" className="hidden" ref={paymentProofInputRef} onChange={handlePaymentProofUpload} />
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
 
                     {/* Stripe Mock Field for POS */}
                     {paymentMethod === 'pos' && (
@@ -1495,7 +1540,7 @@ export default function ContrattiPage() {
                           </Select>
                         </div>
                         
-                        <ScrollArea className="h-[350px] pr-4 border rounded-2xl p-4 bg-slate-50/50">
+                        <ScrollArea className="h-[250px] pr-4 border rounded-2xl p-4 bg-slate-50/50">
                           <div className="space-y-3">
                             {installments.map((inst, idx) => (
                               <div key={idx} className="flex gap-3 items-end bg-white p-3 rounded-xl border group relative shadow-sm">
@@ -1544,8 +1589,8 @@ export default function ContrattiPage() {
                         </div>
                         {adjustmentAmount > 0 && (
                           <div className={cn("flex justify-between items-center text-xs font-black p-2 rounded-lg", adjustmentType === 'discount' ? "bg-red-50 text-red-600" : "bg-green-50 text-green-600")}>
-                            <span className="uppercase tracking-widest">{adjustmentType === 'discount' ? 'Sconto' : 'Maggiorazione'}</span>
-                            <span>{adjustmentType === 'discount' ? '-' : '+'} €{adjustmentAmount.toLocaleString()}</span>
+                            <span className="uppercase tracking-widest">{adjustmentType === 'discount' ? 'Sconto' : 'Maggiorazione'} ({adjustmentAmount}%)</span>
+                            <span>{adjustmentType === 'discount' ? '-' : '+'} €{wizardFinancials.adjustmentValue.toLocaleString()}</span>
                           </div>
                         )}
                         <Separator className="my-2" />
@@ -1818,7 +1863,7 @@ export default function ContrattiPage() {
                         </div>
                         {viewingContract && viewingContract.discount > 0 && (
                           <div className="flex justify-between items-center text-xs font-medium text-red-600">
-                            <span>Sconto</span>
+                            <span>Sconto Commerciale</span>
                             <span>- €{viewingContract.discount.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
                           </div>
                         )}
@@ -1885,7 +1930,7 @@ export default function ContrattiPage() {
                   <div id="export-trainee-list-container" className="bg-white shadow-xl mx-auto p-12 min-h-[1000px] border max-w-[800px] text-slate-800 flex flex-col">
                     <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-8">
                       <div className="space-y-1">
-                        {logo && <Image src={logo.imageUrl} alt="Logo" width={180} height={60} className="mb-2 object-contain" />}
+                        {logo && <img src={logo.imageUrl} alt="Logo" width={180} height={60} className="mb-2 object-contain" />}
                         <h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2>
                         <p className="text-[10px] leading-relaxed font-medium">Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />P.IVA 01787260767 - Numero Verde 800980404</p>
                       </div>
@@ -2050,7 +2095,7 @@ export default function ContrattiPage() {
                                       )}
                                     </TableCell>
                                     <TableCell className="text-right">
-                                      {isSuperadmin && !inst.paid && (
+                                      {isAdmin && !inst.paid && (
                                         <Button 
                                           size="sm" 
                                           variant="outline" 
@@ -2198,7 +2243,7 @@ export default function ContrattiPage() {
                       <div className="p-4 bg-blue-50 border border-blue-100 rounded-2xl flex gap-3">
                         <Info className="h-5 w-5 text-blue-600 shrink-0" />
                         <p className="text-[10px] text-blue-800 leading-tight">
-                          Gli incassi delle rate devono essere confermati manualmente dal Superadmin per aggiornare lo stato del pagamento.
+                          Gli incassi delle rate devono essere confermati manualmente per aggiornare lo stato del pagamento.
                         </p>
                       </div>
                     </div>
