@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Plus, Search, Check, Trash2, Euro, PenTool, Wallet, Receipt, Eye, Upload, PlusCircle, FileCheck, MessageSquare, Send, Building2, History, Briefcase, Filter, X, Archive, Loader2, FileDown, FileText, AlertCircle, Info, Paperclip, GraduationCap, Calendar, Scan, AlertTriangle, Layers, Smartphone, CheckCircle2, UserPlus, UserCheck, Mail, Phone, User, GraduationCap as GraduateIcon, MinusCircle, UserCog, ClipboardList, ExternalLink, PauseCircle, Clock, ShieldCheck, ListTodo, Banknote, Calculator, ChevronRight, Sparkles, Users, CreditCard, Copy, RefreshCw, UserSearch } from "lucide-react";
+import { Plus, Search, Check, Trash2, Euro, PenTool, Wallet, Receipt, Eye, Upload, PlusCircle, FileCheck, MessageSquare, Send, Building2, History, Briefcase, Filter, X, Archive, Loader2, FileDown, FileText, AlertCircle, Info, Paperclip, GraduationCap, Calendar, Scan, AlertTriangle, Layers, Smartphone, CheckCircle2, UserPlus, UserCheck, Mail, Phone, User, GraduationCap as GraduateIcon, MinusCircle, UserCog, ClipboardList, ExternalLink, PauseCircle, Clock, ShieldCheck, ListTodo, Banknote, Calculator, ChevronRight, Sparkles, Users, CreditCard, Copy, RefreshCw, UserSearch, Edit2 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -89,6 +89,7 @@ export default function ContrattiPage() {
   const [isImportTraineeOpen, setIsImportTraineeOpen] = useState(false);
   const [activeServiceForTrainee, setActiveServiceForTrainee] = useState<string | null>(null);
   const [selectedImportTraineeIds, setSelectedImportTraineeIds] = useState<string[]>([]);
+  const [editingTraineeId, setEditingTraineeId] = useState<string | null>(null);
   const [newTrainee, setNewTrainee] = useState<TraineeInfo>({
     name: "",
     birthPlace: "",
@@ -514,9 +515,27 @@ export default function ContrattiPage() {
   const handleAddTrainee = () => {
     if (!activeServiceForTrainee || !newTrainee.name) return;
     const currentConfig = serviceConfigs[activeServiceForTrainee];
-    const updatedTrainees = [...(currentConfig?.trainees || []), { ...newTrainee, id: `TRN-${Date.now()}` }];
-    setServiceConfigs(prev => ({ ...prev, [activeServiceForTrainee]: { ...currentConfig, trainees: updatedTrainees, qty: updatedTrainees.length } }));
+    
+    let updatedTrainees;
+    if (editingTraineeId) {
+      updatedTrainees = currentConfig.trainees.map(t => 
+        t.id === editingTraineeId ? { ...newTrainee, id: editingTraineeId } : t
+      );
+    } else {
+      updatedTrainees = [...(currentConfig?.trainees || []), { ...newTrainee, id: `TRN-${Date.now()}` }];
+    }
+
+    setServiceConfigs(prev => ({ 
+      ...prev, 
+      [activeServiceForTrainee]: { 
+        ...currentConfig, 
+        trainees: updatedTrainees, 
+        qty: updatedTrainees.length 
+      } 
+    }));
+    
     setNewTrainee({ name: "", birthPlace: "", birthDate: "", jobRole: "", hireDate: "", phone: "", email: "" });
+    setEditingTraineeId(null);
     setIsAddTraineeOpen(false);
   };
 
@@ -845,9 +864,9 @@ export default function ContrattiPage() {
         return selectedServiceIds.every(id => {
           const config = serviceConfigs[id];
           const s = catalogServices.find(x => x.id === id);
-          const isTraining = s?.type === 'formazione';
+          const iisTraining = s?.type === 'formazione';
           // Per i servizi di formazione è obbligatorio inserire almeno un corsista
-          if (isTraining && (!config?.trainees || config.trainees.length === 0)) return false;
+          if (iisTraining && (!config?.trainees || config.trainees.length === 0)) return false;
           return (config?.price ?? 0) >= 0;
         });
       case 5:
@@ -1494,7 +1513,7 @@ export default function ContrattiPage() {
                                     >
                                       <UserSearch className="h-3 w-3" /> Importa
                                     </Button>
-                                    <Button size="sm" className="h-8 text-[10px] font-bold" onClick={() => { setActiveServiceForTrainee(id); setIsAddTraineeOpen(true); }}>Aggiungi</Button>
+                                    <Button size="sm" className="h-8 text-[10px] font-bold" onClick={() => { setEditingTraineeId(null); setActiveServiceForTrainee(id); setIsAddTraineeOpen(true); }}>Aggiungi</Button>
                                     <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*" onChange={handleExtractTrainees} />
                                   </div>
                                 </div>
@@ -1502,12 +1521,22 @@ export default function ContrattiPage() {
                                   {config.trainees.map(t => (
                                     <div key={t.id} className="bg-white p-2 rounded-lg border text-xs flex items-center justify-between">
                                       <span className="font-medium">{t.name}</span>
-                                      <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => setServiceConfigs(prev => {
-                                        const nextTrainees = prev[id].trainees.filter(x => x.id !== t.id);
-                                        return { ...prev, [id]: { ...prev[id], trainees: nextTrainees, qty: Math.max(1, nextTrainees.length) } };
-                                      })}>
-                                        <Trash2 className="h-3 w-3" />
-                                      </Button>
+                                      <div className="flex gap-1">
+                                        <Button variant="ghost" size="icon" className="h-6 w-6 text-primary" onClick={() => {
+                                          setEditingTraineeId(t.id || null);
+                                          setActiveServiceForTrainee(id);
+                                          setNewTrainee(t);
+                                          setIsAddTraineeOpen(true);
+                                        }}>
+                                          <Edit2 className="h-3 w-3" />
+                                        </Button>
+                                        <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => setServiceConfigs(prev => {
+                                          const nextTrainees = prev[id].trainees.filter(x => x.id !== t.id);
+                                          return { ...prev, [id]: { ...prev[id], trainees: nextTrainees, qty: Math.max(1, nextTrainees.length) } };
+                                        })}>
+                                          <Trash2 className="h-3 w-3" />
+                                        </Button>
+                                      </div>
                                     </div>
                                   ))}
                                   {config.trainees.length === 0 && (
@@ -1865,11 +1894,14 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Aggiungi Partecipante Corso */}
-        <Dialog open={isAddTraineeOpen} onOpenChange={setIsAddTraineeOpen}>
+        {/* Modal Aggiungi/Modifica Partecipante Corso */}
+        <Dialog open={isAddTraineeOpen} onOpenChange={(open) => { setIsAddTraineeOpen(open); if(!open) setEditingTraineeId(null); }}>
           <DialogContent className="sm:max-w-[550px] rounded-2xl">
             <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 text-xl font-black"><UserPlus className="h-5 w-5 text-primary" /> Aggiungi Partecipante Corso</DialogTitle>
+              <DialogTitle className="flex items-center gap-2 text-xl font-black">
+                {editingTraineeId ? <Edit2 className="h-5 w-5 text-primary" /> : <UserPlus className="h-5 w-5 text-primary" />} 
+                {editingTraineeId ? 'Modifica Partecipante' : 'Aggiungi Partecipante Corso'}
+              </DialogTitle>
             </DialogHeader>
             <div className="grid gap-6 py-4">
               <div className="space-y-2">
@@ -1903,7 +1935,9 @@ export default function ContrattiPage() {
             </div>
             <DialogFooter>
               <Button variant="ghost" onClick={() => setIsAddTraineeOpen(false)}>Annulla</Button>
-              <Button onClick={handleAddTrainee} className="font-black px-8 rounded-xl">Registra Corsista</Button>
+              <Button onClick={handleAddTrainee} className="font-black px-8 rounded-xl">
+                {editingTraineeId ? 'Aggiorna Dati' : 'Registra Corsista'}
+              </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
