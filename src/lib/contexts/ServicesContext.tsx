@@ -2,7 +2,7 @@
 "use client";
 
 import React, { createContext, useContext, useMemo } from 'react';
-import { Service, Category, InspectionSettings } from '@/lib/types';
+import { Service, Category, InspectionSettings, PaymentSettings } from '@/lib/types';
 import { useFirestore, useCollection, useUser, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, doc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 
@@ -10,6 +10,7 @@ interface ServicesContextType {
   services: Service[];
   categories: Category[];
   inspectionSettings: InspectionSettings;
+  paymentSettings: PaymentSettings;
   isLoading: boolean;
   addService: (service: Service) => void;
   updateService: (id: string, service: Service) => void;
@@ -18,6 +19,7 @@ interface ServicesContextType {
   updateCategory: (id: string, category: Category) => void;
   deleteCategory: (id: string) => void;
   setInspectionSettings: (settings: InspectionSettings) => void;
+  setPaymentSettings: (settings: PaymentSettings) => void;
 }
 
 const ServicesContext = createContext<ServicesContextType | undefined>(undefined);
@@ -28,6 +30,16 @@ const DEFAULT_INSPECTION_SETTINGS: InspectionSettings = {
   alimenti: []
 };
 
+const DEFAULT_PAYMENT_SETTINGS: PaymentSettings = {
+  stripe: {
+    enabled: false,
+    publicKey: "",
+    secretKey: "",
+    webhookSecret: "",
+    mode: 'test'
+  }
+};
+
 export function ServicesProvider({ children }: { children: React.ReactNode }) {
   const firestore = useFirestore();
   const { user: authUser } = useUser();
@@ -36,12 +48,15 @@ export function ServicesProvider({ children }: { children: React.ReactNode }) {
   const servicesQuery = useMemoFirebase(() => (!firestore || !authUser) ? null : collection(firestore, 'services'), [firestore, authUser]);
   const categoriesQuery = useMemoFirebase(() => (!firestore || !authUser) ? null : collection(firestore, 'categories'), [firestore, authUser]);
   const settingsRef = useMemoFirebase(() => (!firestore || !authUser) ? null : doc(firestore, 'system', 'inspection_settings'), [firestore, authUser]);
+  const paymentRef = useMemoFirebase(() => (!firestore || !authUser) ? null : doc(firestore, 'system', 'payment_settings'), [firestore, authUser]);
 
   const { data: services, isLoading: isLoadingServices } = useCollection<Service>(servicesQuery);
   const { data: categories, isLoading: isLoadingCategories } = useCollection<Category>(categoriesQuery);
   const { data: inspectionSettingsData, isLoading: isLoadingSettings } = useDoc<InspectionSettings>(settingsRef);
+  const { data: paymentSettingsData, isLoading: isLoadingPayment } = useDoc<PaymentSettings>(paymentRef);
 
   const inspectionSettings = inspectionSettingsData || DEFAULT_INSPECTION_SETTINGS;
+  const paymentSettings = paymentSettingsData || DEFAULT_PAYMENT_SETTINGS;
 
   const addService = (service: Service) => {
     if (!firestore) return;
@@ -85,13 +100,20 @@ export function ServicesProvider({ children }: { children: React.ReactNode }) {
     setDoc(docRef, settings);
   };
 
-  const isLoading = isLoadingServices || isLoadingCategories || isLoadingSettings;
+  const setPaymentSettings = (settings: PaymentSettings) => {
+    if (!firestore) return;
+    const docRef = doc(firestore, 'system', 'payment_settings');
+    setDoc(docRef, settings);
+  };
+
+  const isLoading = isLoadingServices || isLoadingCategories || isLoadingSettings || isLoadingPayment;
 
   return (
     <ServicesContext.Provider value={{ 
       services: services || [], 
       categories: categories || [], 
       inspectionSettings, 
+      paymentSettings,
       isLoading,
       addService, 
       updateService, 
@@ -99,7 +121,8 @@ export function ServicesProvider({ children }: { children: React.ReactNode }) {
       addCategory,
       updateCategory,
       deleteCategory,
-      setInspectionSettings
+      setInspectionSettings,
+      setPaymentSettings
     }}>
       {children}
     </ServicesContext.Provider>

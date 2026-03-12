@@ -277,6 +277,16 @@ export interface InspectionSettings {
   alimenti: PredefinedAnalysis[];
 }
 
+export interface PaymentSettings {
+  stripe: {
+    enabled: boolean;
+    publicKey: string;
+    secretKey: string;
+    webhookSecret: string;
+    mode: 'test' | 'live';
+  };
+}
+
 export interface Category {
   id: string;
   name: string;

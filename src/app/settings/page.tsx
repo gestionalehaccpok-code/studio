@@ -6,9 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Settings2, BookOpen, Trash2, Edit2, Tag, FolderPlus, X, ChevronRight, ClipboardCheck, FlaskConical, Droplets, Pizza, Users, ShieldCheck, Mail, UserPlus, User as UserIcon, Check, Info, MoreVertical, Layers, Clock, Infinity as InfinityIcon, CalendarDays, KeyRound, AlertTriangle, Eye, EyeOff, Search, LayoutGrid } from "lucide-react";
+import { Plus, Settings2, BookOpen, Trash2, Edit2, Tag, FolderPlus, X, ChevronRight, ClipboardCheck, FlaskConical, Droplets, Pizza, Users, ShieldCheck, Mail, UserPlus, User as UserIcon, Check, Info, MoreVertical, Layers, Clock, Infinity as InfinityIcon, CalendarDays, KeyRound, AlertTriangle, Eye, EyeOff, Search, LayoutGrid, CreditCard, Link2, ExternalLink } from "lucide-react";
 import { useState, useEffect, useMemo } from "react";
-import { Service, ServiceType, PredefinedAnalysis, InspectionSettings, User, UserRole, Category } from "@/lib/types";
+import { Service, ServiceType, PredefinedAnalysis, InspectionSettings, User, UserRole, Category, PaymentSettings } from "@/lib/types";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,19 +25,22 @@ import { useRouter } from "next/navigation";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
+import { Switch } from "@/components/ui/switch";
 
 export default function SettingsPage() {
   const { 
     services, 
     categories, 
     inspectionSettings, 
+    paymentSettings,
     addService, 
     updateService, 
     deleteService, 
     addCategory, 
     updateCategory, 
     deleteCategory, 
-    setInspectionSettings 
+    setInspectionSettings,
+    setPaymentSettings
   } = useServices();
   const { users, addUser, updateUser, deleteUser } = useUsers();
   const { user: authUser } = useUser();
@@ -65,6 +68,15 @@ export default function SettingsPage() {
   const [editingService, setEditingService] = useState<Service | null>(null);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+
+  // Stripe Settings State
+  const [stripeForm, setStripeForm] = useState<PaymentSettings["stripe"]>(paymentSettings.stripe);
+
+  useEffect(() => {
+    if (paymentSettings) {
+      setStripeForm(paymentSettings.stripe);
+    }
+  }, [paymentSettings]);
 
   // Active Category View
   const [viewingCategory, setViewingCategory] = useState<Category | null>(null);
@@ -143,6 +155,11 @@ export default function SettingsPage() {
     setEditingUser(null);
     setShowPassword(false);
     setUserForm({ name: "", email: "", password: "", role: "consulente", managedConsultantIds: [], canViewSchedule: false });
+  };
+
+  const handleSaveStripe = () => {
+    setPaymentSettings({ stripe: stripeForm });
+    toast({ title: "Configurazione salvata", description: "Le impostazioni di Stripe sono state aggiornate." });
   };
 
   const openEditUser = (u: User) => {
@@ -251,6 +268,9 @@ export default function SettingsPage() {
             </TabsTrigger>
             <TabsTrigger value="inspections" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
               <ClipboardCheck className="h-4 w-4" /> Config. Ispezioni
+            </TabsTrigger>
+            <TabsTrigger value="payments" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
+              <CreditCard className="h-4 w-4" /> Pagamenti
             </TabsTrigger>
           </TabsList>
 
@@ -452,6 +472,124 @@ export default function SettingsPage() {
                   </CardContent>
                 </Card>
               ))}
+            </div>
+          </TabsContent>
+
+          {/* TAB PAGAMENTI (STRIPE) */}
+          <TabsContent value="payments" className="animate-in fade-in-50 duration-500">
+            <div className="max-w-4xl mx-auto space-y-6">
+              <Card className="border-none shadow-sm overflow-hidden">
+                <CardHeader className="bg-white border-b flex flex-row items-center justify-between">
+                  <div className="flex items-center gap-4">
+                    <div className="p-3 bg-blue-600 text-white rounded-2xl shadow-lg">
+                      <CreditCard className="h-6 w-6" />
+                    </div>
+                    <div>
+                      <CardTitle className="text-xl font-black tracking-tight">Integrazione Stripe</CardTitle>
+                      <CardDescription>Collega il sistema di pagamento per gestire saldi e incassi digitali.</CardDescription>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <Label htmlFor="stripe-toggle" className="text-[10px] font-black uppercase text-muted-foreground">Stato</Label>
+                    <Switch 
+                      id="stripe-toggle" 
+                      checked={stripeForm.enabled} 
+                      onCheckedChange={(val) => setStripeForm({...stripeForm, enabled: val})}
+                    />
+                  </div>
+                </CardHeader>
+                <CardContent className="p-8 space-y-8">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div className="space-y-6">
+                      <div className="space-y-2">
+                        <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest ml-1">Modalità Operativa</Label>
+                        <Select value={stripeForm.mode} onValueChange={(v: 'test' | 'live') => setStripeForm({...stripeForm, mode: v})}>
+                          <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="test">Test Mode (Sandbox)</SelectItem>
+                            <SelectItem value="live">Live Mode (Produzione)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest ml-1">Stripe Publishable Key</Label>
+                        <div className="relative">
+                          <KeyRound className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                          <Input 
+                            value={stripeForm.publicKey}
+                            onChange={(e) => setStripeForm({...stripeForm, publicKey: e.target.value})}
+                            placeholder="pk_test_..." 
+                            className="h-12 rounded-xl bg-slate-50 border-none shadow-inner pl-12 font-mono text-xs"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest ml-1">Stripe Secret Key</Label>
+                        <div className="relative">
+                          <KeyRound className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                          <Input 
+                            type="password"
+                            value={stripeForm.secretKey}
+                            onChange={(e) => setStripeForm({...stripeForm, secretKey: e.target.value})}
+                            placeholder="sk_test_..." 
+                            className="h-12 rounded-xl bg-slate-50 border-none shadow-inner pl-12 font-mono text-xs"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-6">
+                      <div className="space-y-2">
+                        <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest ml-1">Webhook Secret (Endpoint)</Label>
+                        <div className="relative">
+                          <Link2 className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                          <Input 
+                            value={stripeForm.webhookSecret}
+                            onChange={(e) => setStripeForm({...stripeForm, webhookSecret: e.target.value})}
+                            placeholder="whsec_..." 
+                            className="h-12 rounded-xl bg-slate-50 border-none shadow-inner pl-12 font-mono text-xs"
+                          />
+                        </div>
+                        <p className="text-[10px] text-muted-foreground italic px-1">Necessario per ricevere conferme automatiche di pagamento.</p>
+                      </div>
+
+                      <div className="p-6 bg-slate-50 rounded-2xl border border-dashed flex flex-col gap-4">
+                        <div className="flex items-center gap-3">
+                          <div className={cn(
+                            "h-3 w-3 rounded-full animate-pulse",
+                            stripeForm.enabled && stripeForm.publicKey ? "bg-green-500" : "bg-slate-300"
+                          )} />
+                          <span className="text-xs font-black uppercase text-slate-600">Stato Connessione</span>
+                        </div>
+                        <p className="text-[11px] text-muted-foreground leading-relaxed">
+                          Una volta collegato Stripe, il sistema potrà generare link di pagamento unici per ogni contratto o rata, permettendo ai clienti di pagare con carta di credito o Apple/Google Pay.
+                        </p>
+                        <Button variant="outline" size="sm" className="w-fit text-[10px] font-black uppercase gap-2" asChild>
+                          <a href="https://dashboard.stripe.com/apikeys" target="_blank" rel="noopener noreferrer">
+                            Dashboard Stripe <ExternalLink className="h-3 w-3" />
+                          </a>
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+                <CardFooter className="bg-slate-50/50 p-6 border-t flex justify-end">
+                  <Button onClick={handleSaveStripe} className="px-8 font-black rounded-xl h-11 shadow-lg shadow-primary/20">
+                    Salva Configurazione Pagamenti
+                  </Button>
+                </CardFooter>
+              </Card>
+
+              <Alert className="bg-blue-50 border-blue-100 rounded-2xl">
+                <Info className="h-5 w-5 text-blue-600" />
+                <AlertDescription className="text-xs text-blue-800 font-bold leading-relaxed ml-2">
+                  L'abilitazione di Stripe attiverà automaticamente l'opzione "Paga Ora" nel portale cliente e nelle email di promemoria scadenze. Assicurati che le chiavi inserite siano corrette per la modalità selezionata.
+                </AlertDescription>
+              </Alert>
             </div>
           </TabsContent>
         </Tabs>
