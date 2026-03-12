@@ -177,6 +177,16 @@ export default function ContrattiPage() {
     }
   }, [viewingContract]);
 
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case 'pending': return <Badge variant="outline" className="bg-slate-50 text-slate-600 border-slate-200 uppercase text-[9px] font-black">In attesa</Badge>;
+      case 'in_progress': return <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200 uppercase text-[9px] font-black">In corso</Badge>;
+      case 'completed': return <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 uppercase text-[9px] font-black">Completato</Badge>;
+      case 'suspended': return <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200 uppercase text-[9px] font-black">Sospeso</Badge>;
+      default: return <Badge variant="secondary">{status}</Badge>;
+    }
+  };
+
   // Wizard Financials Memo
   const wizardFinancials = useMemo(() => {
     const rawSubtotal = selectedServiceIds.reduce((acc, id) => {
@@ -2001,7 +2011,7 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Dettaglio Contratto - MIGLIORATO UI */}
+        {/* Modal Dettaglio Contratto */}
         <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
           <DialogContent className="sm:max-w-[1000px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-3xl border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
@@ -2064,10 +2074,8 @@ export default function ContrattiPage() {
 
               <div className="flex-1 overflow-hidden bg-slate-100/50">
                 <TabsContent value="anteprima" className="h-full m-0 p-8 overflow-y-auto">
-                  {/* Visualizzazione "Paper Style" */}
                   <div className="max-w-4xl mx-auto py-10">
                     <div id="export-contract-container" className="bg-white shadow-[0_0_50px_rgba(0,0,0,0.1)] mx-auto p-16 min-h-[1100px] border border-slate-200 max-w-[800px] text-slate-800 flex flex-col relative">
-                      {/* Filigrana o decorazione opzionale */}
                       <div className="absolute top-0 left-0 w-full h-2 bg-primary" />
                       
                       <div className="flex justify-between items-start border-b-2 border-slate-100 pb-10 mb-12">
@@ -2289,7 +2297,6 @@ export default function ContrattiPage() {
 
                 <TabsContent value="pagamenti" className="h-full m-0 p-8 overflow-y-auto">
                   <div className="max-w-5xl mx-auto space-y-10">
-                    {/* Financial Summary Cards */}
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                       <Card className="border-none shadow-sm bg-white overflow-hidden">
                         <CardHeader className="bg-slate-50/50 pb-2">
@@ -2331,7 +2338,6 @@ export default function ContrattiPage() {
                     </div>
 
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
-                      {/* Piano Rateale */}
                       <div className="lg:col-span-2 space-y-6">
                         <div className="flex items-center justify-between">
                           <h3 className="font-black text-lg flex items-center gap-3 text-slate-800">
@@ -2392,7 +2398,6 @@ export default function ContrattiPage() {
                         )}
                       </div>
 
-                      {/* Storico Movimenti */}
                       <div className="space-y-6">
                         <h3 className="font-black text-lg text-slate-800 flex items-center gap-2">
                           <History className="h-5 w-5 text-slate-400" /> Movimenti
@@ -2425,7 +2430,6 @@ export default function ContrattiPage() {
 
                 <TabsContent value="allegati" className="h-full m-0 p-8 overflow-y-auto">
                   <div className="max-w-4xl mx-auto space-y-12">
-                    {/* Istruzioni Operative */}
                     <div className="space-y-6">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3 text-primary">
@@ -2450,7 +2454,6 @@ export default function ContrattiPage() {
 
                     <Separator className="bg-slate-200/50" />
 
-                    {/* Fascicolo Allegati */}
                     <div className="space-y-8">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3 text-primary">
@@ -2464,7 +2467,6 @@ export default function ContrattiPage() {
                         </Badge>
                       </div>
 
-                      {/* Area Upload */}
                       <div 
                         className="border-2 border-dashed border-slate-200 rounded-[2.5rem] p-12 flex flex-col items-center justify-center bg-white hover:bg-primary/[0.02] hover:border-primary/30 transition-all cursor-pointer group shadow-sm"
                         onClick={() => updateAttachmentsRef.current?.click()}
@@ -2477,7 +2479,6 @@ export default function ContrattiPage() {
                         <input type="file" multiple className="hidden" ref={updateAttachmentsRef} onChange={handleAddDetailAttachment} />
                       </div>
 
-                      {/* Griglia Files */}
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         {(viewingContract?.attachments || []).map((file, i) => (
                           <div key={i} className="flex items-center justify-between p-5 bg-white border border-slate-100 rounded-3xl shadow-sm hover:ring-4 ring-primary/5 transition-all group">
@@ -2487,7 +2488,7 @@ export default function ContrattiPage() {
                               </div>
                               <div className="flex flex-col min-w-0">
                                 <span className="text-sm font-black text-slate-700 truncate max-w-[180px] leading-tight mb-0.5">{file.name}</span>
-                                <span className="text-[10px] text-slate-400 uppercase font-black">{file.size}</span>
+                                <span className="text-[10px] text-muted-foreground uppercase font-black">{file.size}</span>
                               </div>
                             </div>
                             <div className="flex gap-1.5">
