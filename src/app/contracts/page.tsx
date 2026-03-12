@@ -448,20 +448,6 @@ export default function ContrattiPage() {
     resetWizard();
   };
 
-  const handleArchiveContract = (jobId: string) => {
-    updateJob(jobId, { status: 'terminated' });
-    toast({ title: "Contratto Archiviato", description: "La lavorazione è stata spostata nell'archivio storico." });
-  };
-
-  const handleDeletePermanent = (jobId: string) => {
-    deleteJob(jobId);
-    toast({
-      title: "Contratto Eliminato",
-      description: "Il protocollo e tutti i dati associati sono stati rimossi definitivamente.",
-      variant: "destructive"
-    });
-  };
-
   const [newClientData, setNewClientData] = useState<Partial<Client>>({
     name: "",
     legalRepresentative: "",
@@ -525,8 +511,19 @@ export default function ContrattiPage() {
       try {
         const { trainees } = await extractTraineeData({ imageDataUri: base64 });
         const currentConfig = serviceConfigs[activeServiceForTrainee];
-        const newTrainees = trainees.map(t => ({ ...t, id: `TRN-AI-${Math.random().toString(36).substr(2, 9)}`, jobRole: "", hireDate: "", email: "", phone: "" }));
-        setServiceConfigs(prev => ({ ...prev, [activeServiceForTrainee]: { ...currentConfig, trainees: [...(currentConfig?.trainees || []), ...newTrainees], qty: (currentConfig?.trainees.length || 0) + newTrainees.length } }));
+        const newTrainees = trainees.map(t => ({ 
+          ...t, 
+          id: `TRN-AI-${Math.random().toString(36).substr(2, 9)}`, 
+          jobRole: "" 
+        }));
+        setServiceConfigs(prev => ({ 
+          ...prev, 
+          [activeServiceForTrainee]: { 
+            ...currentConfig, 
+            trainees: [...(currentConfig?.trainees || []), ...newTrainees], 
+            qty: (currentConfig?.trainees.length || 0) + newTrainees.length 
+          } 
+        }));
         toast({ title: "AI: Estrazione Completata", description: `Rilevati ${trainees.length} corsisti.` });
       } catch (err) {
         toast({ title: "Errore Estrazione", description: "L'AI non è riuscita ad analizzare il documento.", variant: "destructive" });
@@ -858,6 +855,20 @@ export default function ContrattiPage() {
       }
     });
     toast({ title: "Dati Fattura Salvati", description: "Riferimento fattura associato al contratto." });
+  };
+
+  const handleArchiveContract = (jobId: string) => {
+    updateJob(jobId, { status: 'terminated' });
+    toast({ title: "Contratto Archiviato", description: "La lavorazione è stata spostata nell'archivio storico." });
+  };
+
+  const handleDeletePermanent = (jobId: string) => {
+    deleteJob(jobId);
+    toast({
+      title: "Contratto Eliminato",
+      description: "Il protocollo e tutti i dati associati sono stati rimossi definitivamente.",
+      variant: "destructive"
+    });
   };
 
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
@@ -1742,24 +1753,46 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Altri Modali... */}
+        {/* Modal Aggiungi Partecipante Corso */}
         <Dialog open={isAddTraineeOpen} onOpenChange={setIsAddTraineeOpen}>
           <DialogContent className="sm:max-w-[550px] rounded-2xl">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-xl font-black"><UserPlus className="h-5 w-5 text-primary" /> Aggiungi Partecipante Corso</DialogTitle>
             </DialogHeader>
             <div className="grid gap-6 py-4">
-              <div className="space-y-2"><Label className="text-[10px] uppercase font-black text-muted-foreground">Nominativo Completo</Label><Input value={newTrainee.name} onChange={e => setNewTrainee({...newTrainee, name: e.target.value})} placeholder="Nome e Cognome" className="h-10 rounded-xl" /></div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2"><Label className="text-[10px] uppercase font-black text-muted-foreground">Luogo di Nascita</Label><Input value={newTrainee.birthPlace} onChange={e => setNewTrainee({...newTrainee, birthPlace: e.target.value})} className="h-10 rounded-xl" /></div>
-                <div className="space-y-2"><Label className="text-[10px] uppercase font-black text-muted-foreground">Data di Nascita</Label><Input type="date" value={newTrainee.birthDate} onChange={e => setNewTrainee({...newTrainee, birthDate: e.target.value})} className="h-10 rounded-xl" /></div>
+              <div className="space-y-2">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Nominativo Completo</Label>
+                <Input value={newTrainee.name} onChange={e => setNewTrainee({...newTrainee, name: e.target.value})} placeholder="Nome e Cognome" className="h-10 rounded-xl" />
               </div>
               <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2"><Label className="text-[10px] uppercase font-black text-muted-foreground">Ruolo Aziendale</Label><Input value={newTrainee.jobRole} onChange={e => setNewTrainee({...newTrainee, jobRole: e.target.value})} className="h-10 rounded-xl" /></div>
-                <div className="space-y-2"><Label className="text-[10px] uppercase font-black text-muted-foreground">Data Assunzione</Label><Input type="date" value={newTrainee.hireDate} onChange={e => setNewTrainee({...newTrainee, hireDate: e.target.value})} className="h-10 rounded-xl" /></div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Luogo di Nascita</Label>
+                  <Input value={newTrainee.birthPlace} onChange={e => setNewTrainee({...newTrainee, birthPlace: e.target.value})} placeholder="Comune" className="h-10 rounded-xl" />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Data di Nascita</Label>
+                  <Input type="date" value={newTrainee.birthDate} onChange={e => setNewTrainee({...newTrainee, birthDate: e.target.value})} className="h-10 rounded-xl" />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Ruolo Aziendale</Label>
+                <Input value={newTrainee.jobRole} onChange={e => setNewTrainee({...newTrainee, jobRole: e.target.value})} placeholder="es. Operaio, Impiegato, RSPP..." className="h-10 rounded-xl" />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Email</Label>
+                  <Input type="email" value={newTrainee.email} onChange={e => setNewTrainee({...newTrainee, email: e.target.value})} placeholder="nome@mail.it" className="h-10 rounded-xl" />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Recapito Telefonico</Label>
+                  <Input value={newTrainee.phone} onChange={e => setNewTrainee({...newTrainee, phone: e.target.value})} placeholder="Cellulare" className="h-10 rounded-xl" />
+                </div>
               </div>
             </div>
-            <DialogFooter><Button variant="ghost" onClick={() => setIsAddTraineeOpen(false)}>Annulla</Button><Button onClick={handleAddTrainee} className="font-black px-8 rounded-xl">Registra Corsista</Button></DialogFooter>
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setIsAddTraineeOpen(false)}>Annulla</Button>
+              <Button onClick={handleAddTrainee} className="font-black px-8 rounded-xl">Registra Corsista</Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
 
@@ -1887,6 +1920,9 @@ export default function ContrattiPage() {
                 </TabsContent>
               </div>
             </Tabs>
+            <DialogFooter className="p-6 border-t bg-slate-50/50">
+              <Button variant="outline" className="font-black text-xs uppercase tracking-widest rounded-2xl h-12 px-10" onClick={() => setViewingContractId(null)}>Chiudi Dettaglio</Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
 
@@ -1900,8 +1936,6 @@ export default function ContrattiPage() {
             <DialogFooter><Button variant="ghost" onClick={() => setIsConfirmInstallmentOpen(false)}>Annulla</Button><Button onClick={handleConfirmInstallment} className="font-bold px-8 rounded-xl bg-green-600">Conferma Rata</Button></DialogFooter>
           </DialogContent>
         </Dialog>
-
-        {/* Altri Modali (Assignment, Manual Payment)... */}
       </div>
     </DashboardLayout>
   );

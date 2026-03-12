@@ -166,13 +166,29 @@ export default function ScadenzarioPage() {
     }).sort((a, b) => a.deadline.localeCompare(b.deadline));
   }, [allPendingItems, searchClient, searchService, statusFilter, dateFrom, dateTo]);
 
-  const handleToggleComplete = (jobId: string, itemIndex: number) => {
-    const job = jobs.find(j => j.id === jobId);
-    if (!job || !job.items) return;
-    const newItems = [...job.items];
-    newItems[itemIndex] = { ...newItems[itemIndex], status: 'completed' };
-    updateJob(jobId, { items: newItems });
-    toast({ title: "Attività Completata" });
+  const handleExtractTrainees = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsExtractingTrainees(true);
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      const base64 = event.target?.result as string;
+      try {
+        const { trainees } = await extractTraineeData({ imageDataUri: base64 });
+        const newTrainees = trainees.map(t => ({ 
+          ...t, 
+          id: `TRN-AI-${Math.random().toString(36).substr(2, 9)}`, 
+          jobRole: "" 
+        }));
+        setDeadlineTrainees([...deadlineTrainees, ...newTrainees]);
+        toast({ title: "AI: Estrazione Completata", description: `Rilevati ${trainees.length} corsisti.` });
+      } catch (err) {
+        toast({ title: "Errore Estrazione", description: "L'AI non è riuscita ad analizzare il documento.", variant: "destructive" });
+      } finally {
+        setIsExtractingTrainees(false);
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleSaveManualDeadline = () => {
@@ -209,11 +225,6 @@ export default function ScadenzarioPage() {
   const formatDateSafe = (dateStr?: string) => {
     if (!dateStr) return '—';
     try { return format(parseISO(dateStr), 'dd/MM/yyyy'); } catch (e) { return '—'; }
-  };
-
-  const resetFilters = () => {
-    setSearchClient(""); setSearchService(""); setStatusFilter("all");
-    setDateFrom(format(new Date(), 'yyyy-MM-dd')); setDateTo(format(addMonths(new Date(), 3), 'yyyy-MM-dd'));
   };
 
   if (!isMounted) return null;
@@ -256,6 +267,140 @@ export default function ScadenzarioPage() {
             </Table>
           </CardContent>
         </Card>
+
+        {/* Modal Nuova Scadenza */}
+        <Dialog open={isNewDeadlineOpen} onOpenChange={setIsNewDeadlineOpen}>
+          <DialogContent className="sm:max-w-[700px] max-h-[90vh] flex flex-col p-0">
+            <DialogHeader className="p-6 border-b bg-slate-50/50">
+              <DialogTitle className="text-xl font-black">Programma Nuova Scadenza</DialogTitle>
+            </DialogHeader>
+            <div className="flex-1 overflow-y-auto p-8 space-y-8">
+              <div className="space-y-4">
+                <Label className="text-[10px] uppercase font-black">1. Cliente</Label>
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input placeholder="Cerca cliente..." value={clientSearch} onChange={e=>setClientSearch(e.target.value)} className="pl-10" />
+                </div>
+                <ScrollArea className="h-40 border rounded-xl p-2 bg-white">
+                  {clients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).map(c => (
+                    <div key={c.id} className={cn("p-2 rounded-lg cursor-pointer mb-1 text-sm font-bold flex justify-between items-center", selectedClientId === c.id ? "bg-primary text-white" : "hover:bg-slate-50")} onClick={()=>setSelectedClientId(c.id)}>
+                      {c.name} {selectedClientId === c.id && <Check className="h-4 w-4" />}
+                    </div>
+                  ))}
+                </ScrollArea>
+              </div>
+
+              <div className="grid grid-cols-2 gap-6 pt-4 border-t">
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black">2. Tipologia</Label>
+                  <Select value={deadlineType} onValueChange={(v:any)=>setDeadlineType(v)}>
+                    <SelectTrigger className="rounded-xl"><SelectValue /></SelectTrigger>
+                    <SelectContent><SelectItem value="servizio">Servizio Catalogo</SelectItem><SelectItem value="campionamento">Campionamento Tecnico</SelectItem></SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black">3. Prestazione</Label>
+                  <Select value={deadlineSubjectId} onValueChange={(v)=>{setDeadlineSubjectId(v); setDeadlineSubjectName(catalogServices.find(s=>s.id===v)?.name || ""); setDeadlinePrice(catalogServices.find(s=>s.id===v)?.price || 0)}}>
+                    <SelectTrigger className="rounded-xl"><SelectValue placeholder="Scegli..." /></SelectTrigger>
+                    <SelectContent>
+                      {catalogServices.filter(s => (deadlineType === 'servizio' ? s.type !== 'visita ispettiva' : s.type === 'visita ispettiva')).map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-6 pt-4 border-t">
+                <div className="space-y-2"><Label className="text-[10px] uppercase font-black">4. Prima Scadenza</Label><Input type="date" value={deadlineDate} onChange={e=>setDeadlineDate(e.target.value)} className="rounded-xl" /></div>
+                <div className="space-y-2"><Label className="text-[10px] uppercase font-black">5. Prezzo Prestazione (€)</Label><Input type="number" value={deadlinePrice} onChange={e=>setDeadlinePrice(parseFloat(e.target.value))} className="rounded-xl" /></div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-6 pt-4 border-t">
+                <div className="space-y-2"><Label className="text-[10px] uppercase font-black">6. Ripetizioni (N. Volte)</Label><Input type="number" value={repetitions} onChange={e=>setRepetitions(parseInt(e.target.value))} className="rounded-xl" /></div>
+                <div className="space-y-2"><Label className="text-[10px] uppercase font-black">7. Intervallo (Mesi)</Label><Input type="number" value={repeatInterval} onChange={e=>setRepeatInterval(parseInt(e.target.value))} className="rounded-xl" /></div>
+              </div>
+
+              {deadlineSubjectId && catalogServices.find(s=>s.id===deadlineSubjectId)?.type === 'formazione' && (
+                <div className="pt-6 border-t space-y-4">
+                  <div className="flex justify-between items-center">
+                    <Label className="text-[10px] uppercase font-black text-primary">8. Gestione Corsisti</Label>
+                    <div className="flex gap-2">
+                      <Button variant="outline" size="sm" className="h-8 text-[10px] font-bold" onClick={() => traineeFileInputRef.current?.click()} disabled={isExtractingTrainees}>
+                        {isExtractingTrainees ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scan className="h-3 w-3" />} AI Scan
+                      </Button>
+                      <Button size="sm" className="h-8 text-[10px] font-bold" onClick={() => setIsAddTraineeOpen(true)}>Aggiungi</Button>
+                      <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*" onChange={handleExtractTrainees} />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {deadlineTrainees.map((t, idx) => (
+                      <div key={idx} className="bg-slate-50 p-2 rounded-lg border text-xs flex justify-between items-center font-medium">
+                        {t.name} <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={()=>setDeadlineTrainees(deadlineTrainees.filter((_, i)=>i!==idx))}><Trash2 className="h-3 w-3" /></Button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+            <DialogFooter className="p-6 border-t bg-slate-50/50">
+              <Button variant="ghost" onClick={()=>setIsNewDeadlineOpen(false)}>Annulla</Button>
+              <Button onClick={handleSaveManualDeadline} className="font-black px-8 rounded-xl" disabled={!selectedClientId || !deadlineSubjectId}>Conferma Pianificazione</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Aggiungi Partecipante Corso (Schedule) */}
+        <Dialog open={isAddTraineeOpen} onOpenChange={setIsAddTraineeOpen}>
+          <DialogContent className="sm:max-w-[550px] rounded-2xl">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-xl font-black"><UserPlus className="h-5 w-5 text-primary" /> Aggiungi Partecipante Corso</DialogTitle>
+            </DialogHeader>
+            <div className="grid gap-6 py-4">
+              <div className="space-y-2">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Nominativo Completo</Label>
+                <Input value={newTrainee.name} onChange={e => setNewTrainee({...newTrainee, name: e.target.value})} placeholder="Nome e Cognome" className="h-10 rounded-xl" />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Luogo di Nascita</Label>
+                  <Input value={newTrainee.birthPlace} onChange={e => setNewTrainee({...newTrainee, birthPlace: e.target.value})} placeholder="Comune" className="h-10 rounded-xl" />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Data di Nascita</Label>
+                  <Input type="date" value={newTrainee.birthDate} onChange={e => setNewTrainee({...newTrainee, birthDate: e.target.value})} className="h-10 rounded-xl" />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Ruolo Aziendale</Label>
+                <Input value={newTrainee.jobRole} onChange={e => setNewTrainee({...newTrainee, jobRole: e.target.value})} placeholder="es. Operaio, Impiegato, RSPP..." className="h-10 rounded-xl" />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Email</Label>
+                  <Input type="email" value={newTrainee.email} onChange={e => setNewTrainee({...newTrainee, email: e.target.value})} placeholder="nome@mail.it" className="h-10 rounded-xl" />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Recapito Telefonico</Label>
+                  <Input value={newTrainee.phone} onChange={e => setNewTrainee({...newTrainee, phone: e.target.value})} placeholder="Cellulare" className="h-10 rounded-xl" />
+                </div>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setIsAddTraineeOpen(false)}>Annulla</Button>
+              <Button 
+                onClick={() => { 
+                  if(newTrainee.name) { 
+                    setDeadlineTrainees([...deadlineTrainees, {...newTrainee, id: `TRN-${Date.now()}`}]); 
+                    setNewTrainee({name:"", birthPlace:"", birthDate:"", jobRole:"", hireDate:"", phone:"", email:""}); 
+                    setIsAddTraineeOpen(false); 
+                  } 
+                }} 
+                className="font-black px-8 rounded-xl"
+              >
+                Registra Corsista
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         {/* Modal Dettaglio Scadenza */}
         <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
