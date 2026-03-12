@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Plus, Search, Check, Trash2, Euro, PenTool, Wallet, Receipt, Eye, Upload, PlusCircle, FileCheck, MessageSquare, Send, Building2, History, Briefcase, Filter, X, Archive, Loader2, FileDown, FileText, AlertCircle, Info, Paperclip, GraduationCap, Calendar, Scan, AlertTriangle, Layers, Smartphone, CheckCircle2, UserPlus, UserCheck, Mail, Phone, User, GraduationCap as GraduateIcon, MinusCircle, UserCog, ClipboardList, ExternalLink, PauseCircle, Clock, ShieldCheck, ListTodo, Banknote, Calculator, ChevronRight, Sparkles, Users, CreditCard, Copy, RefreshCw } from "lucide-react";
+import { Plus, Search, Check, Trash2, Euro, PenTool, Wallet, Receipt, Eye, Upload, PlusCircle, FileCheck, MessageSquare, Send, Building2, History, Briefcase, Filter, X, Archive, Loader2, FileDown, FileText, AlertCircle, Info, Paperclip, GraduationCap, Calendar, Scan, AlertTriangle, Layers, Smartphone, CheckCircle2, UserPlus, UserCheck, Mail, Phone, User, GraduationCap as GraduateIcon, MinusCircle, UserCog, ClipboardList, ExternalLink, PauseCircle, Clock, ShieldCheck, ListTodo, Banknote, Calculator, ChevronRight, Sparkles, Users, CreditCard, Copy, RefreshCw, UserSearch } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -86,7 +86,9 @@ export default function ContrattiPage() {
 
   // Trainee Management States
   const [isAddTraineeOpen, setIsAddTraineeOpen] = useState(false);
+  const [isImportTraineeOpen, setIsImportTraineeOpen] = useState(false);
   const [activeServiceForTrainee, setActiveServiceForTrainee] = useState<string | null>(null);
+  const [selectedImportTraineeIds, setSelectedImportTraineeIds] = useState<string[]>([]);
   const [newTrainee, setNewTrainee] = useState<TraineeInfo>({
     name: "",
     birthPlace: "",
@@ -516,6 +518,56 @@ export default function ContrattiPage() {
     setServiceConfigs(prev => ({ ...prev, [activeServiceForTrainee]: { ...currentConfig, trainees: updatedTrainees, qty: updatedTrainees.length } }));
     setNewTrainee({ name: "", birthPlace: "", birthDate: "", jobRole: "", hireDate: "", phone: "", email: "" });
     setIsAddTraineeOpen(false);
+  };
+
+  // Logic to collect all trainees already entered in other services
+  const availableTraineesToImport = useMemo(() => {
+    if (!activeServiceForTrainee) return [];
+    
+    // Create a map by name to deduplicate
+    const allTraineesMap: Record<string, TraineeInfo> = {};
+    
+    Object.entries(serviceConfigs).forEach(([svcId, config]) => {
+      // Don't include trainees from the current service we're importing to
+      if (svcId === activeServiceForTrainee) return;
+      
+      config.trainees.forEach(t => {
+        if (!allTraineesMap[t.name]) {
+          allTraineesMap[t.name] = t;
+        }
+      });
+    });
+    
+    return Object.values(allTraineesMap);
+  }, [serviceConfigs, activeServiceForTrainee]);
+
+  const handleImportTrainees = () => {
+    if (!activeServiceForTrainee || selectedImportTraineeIds.length === 0) return;
+    
+    const currentConfig = serviceConfigs[activeServiceForTrainee];
+    const currentTraineeNames = new Set(currentConfig.trainees.map(t => t.name.toLowerCase()));
+    
+    const traineesToAdd = availableTraineesToImport
+      .filter(t => selectedImportTraineeIds.includes(t.name) && !currentTraineeNames.has(t.name.toLowerCase()))
+      .map(t => ({ ...t, id: `TRN-IMP-${Date.now()}-${Math.random().toString(36).substr(2, 5)}` }));
+    
+    if (traineesToAdd.length > 0) {
+      const updatedTrainees = [...currentConfig.trainees, ...traineesToAdd];
+      setServiceConfigs(prev => ({
+        ...prev,
+        [activeServiceForTrainee]: {
+          ...currentConfig,
+          trainees: updatedTrainees,
+          qty: updatedTrainees.length
+        }
+      }));
+      toast({ title: "Corsisti Importati", description: `Aggiunti ${traineesToAdd.length} partecipanti.` });
+    } else {
+      toast({ title: "Nessun nuovo corsista", description: "I nominativi selezionati sono già presenti in questo corso." });
+    }
+    
+    setIsImportTraineeOpen(false);
+    setSelectedImportTraineeIds([]);
   };
 
   const handleExtractTrainees = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1433,6 +1485,15 @@ export default function ContrattiPage() {
                                     <Button variant="outline" size="sm" className="h-8 text-[10px] font-bold" onClick={() => { setActiveServiceForTrainee(id); traineeFileInputRef.current?.click(); }} disabled={isExtractingTrainees}>
                                       {isExtractingTrainees ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scan className="h-3 w-3" />} AI Scan
                                     </Button>
+                                    <Button 
+                                      variant="outline" 
+                                      size="sm" 
+                                      className="h-8 text-[10px] font-bold gap-1.5" 
+                                      onClick={() => { setActiveServiceForTrainee(id); setIsImportTraineeOpen(true); }}
+                                      disabled={availableTraineesToImport.length === 0}
+                                    >
+                                      <UserSearch className="h-3 w-3" /> Importa
+                                    </Button>
                                     <Button size="sm" className="h-8 text-[10px] font-bold" onClick={() => { setActiveServiceForTrainee(id); setIsAddTraineeOpen(true); }}>Aggiungi</Button>
                                     <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*" onChange={handleExtractTrainees} />
                                   </div>
@@ -1847,6 +1908,65 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
+        {/* Modal Importa Corsisti da altri servizi */}
+        <Dialog open={isImportTraineeOpen} onOpenChange={setIsImportTraineeOpen}>
+          <DialogContent className="sm:max-w-[500px] rounded-2xl flex flex-col max-h-[80vh]">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-xl font-black">
+                <UserSearch className="h-5 w-5 text-primary" /> Importa Corsisti Esistenti
+              </DialogTitle>
+              <DialogDescription>
+                Seleziona i nominativi già inseriti in altre lavorazioni di questo contratto.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex-1 overflow-y-auto py-4">
+              {availableTraineesToImport.length > 0 ? (
+                <div className="space-y-2">
+                  {availableTraineesToImport.map((t, idx) => (
+                    <div 
+                      key={idx} 
+                      className={cn(
+                        "flex items-center space-x-3 p-3 rounded-xl border transition-all cursor-pointer",
+                        selectedImportTraineeIds.includes(t.name) ? "bg-primary/5 border-primary shadow-sm" : "bg-white hover:bg-slate-50"
+                      )}
+                      onClick={() => {
+                        setSelectedImportTraineeIds(prev => 
+                          prev.includes(t.name) ? prev.filter(id => id !== t.name) : [...prev, t.name]
+                        );
+                      }}
+                    >
+                      <Checkbox 
+                        id={`import-${idx}`} 
+                        checked={selectedImportTraineeIds.includes(t.name)}
+                        onCheckedChange={() => {}} // Gestito dal div onClick
+                      />
+                      <div className="flex-1">
+                        <Label htmlFor={`import-${idx}`} className="font-bold text-sm text-slate-700 cursor-pointer block">{t.name}</Label>
+                        <p className="text-[10px] text-muted-foreground uppercase font-medium">{t.jobRole || 'Nessun ruolo'}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-12 text-muted-foreground italic flex flex-col items-center gap-3">
+                  <Users className="h-10 w-10 opacity-10" />
+                  <p className="text-sm">Nessun corsista inserito in altri servizi.</p>
+                </div>
+              )}
+            </div>
+            <DialogFooter className="pt-4 border-t">
+              <Button variant="ghost" onClick={() => setIsImportTraineeOpen(false)}>Annulla</Button>
+              <Button 
+                onClick={handleImportTrainees} 
+                disabled={selectedImportTraineeIds.length === 0}
+                className="font-black px-8 rounded-xl"
+              >
+                Importa Selezionati ({selectedImportTraineeIds.length})
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
         {/* Modal Dettaglio Contratto */}
         <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
           <DialogContent className="sm:max-w-[1000px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-2xl">
@@ -1968,7 +2088,7 @@ export default function ContrattiPage() {
                     {/* Fascicolo Allegati */}
                     <div className="space-y-6">
                       <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2 text-primary">
+                        <div className="flex items-center gap-3 text-primary">
                           <Paperclip className="h-5 w-5" />
                           <h3 className="font-black text-sm uppercase tracking-widest">Fascicolo Allegati Pratica</h3>
                         </div>
