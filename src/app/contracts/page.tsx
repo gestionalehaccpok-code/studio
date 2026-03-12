@@ -368,7 +368,7 @@ export default function ContrattiPage() {
       };
     });
 
-    const { subtotal, tax, total } = wizardFinancials;
+    const { total, subtotal } = wizardFinancials;
 
     let pStatus: PaymentStatus = isInstallmentPlan ? 'pagamento_rateale' : (initialPayment === 0 ? 'non_saldato' : (initialPayment < total ? 'parziale' : 'saldato'));
 
@@ -449,7 +449,7 @@ export default function ContrattiPage() {
     setNumInstallments(1);
     setOfficeNotes(""); setAttachments([]); setHasSignature(false); setIsDrawing(false); setActiveCategory("all"); setActiveSubcategory("all");
     setRandomOtpCode(""); setEnteredOtpCode(""); setIsOtpSent(false); setOtpTimestamp(null);
-    setSuggestedServices([]); setPaymentNote(""); setPaymentProof(null);
+    setPaymentNote(""); setPaymentProof(null);
   };
 
   const toggleService = (id: string, initialTrainees: TraineeInfo[] = []) => {
@@ -609,7 +609,6 @@ export default function ContrattiPage() {
     const subtotal = Math.max(0, rawSubtotal + adjustment);
     
     // Ricalcolo IVA sull'imponibile regolato
-    // Per semplicità calcoliamo l'aliquota media applicata ai servizi
     const rawTax = selectedServiceIds.reduce((acc, id) => acc + ((serviceConfigs[id].price * serviceConfigs[id].qty) * (serviceConfigs[id].taxRate / 100)), 0);
     const avgTaxRate = rawSubtotal > 0 ? rawTax / rawSubtotal : 0.22;
     const tax = subtotal * avgTaxRate;
@@ -617,6 +616,14 @@ export default function ContrattiPage() {
     const total = subtotal + tax;
     return { subtotal, tax, total };
   }, [selectedServiceIds, serviceConfigs, adjustmentType, adjustmentAmount]);
+
+  const expectedPaymentStatus = useMemo(() => {
+    const { total } = wizardFinancials;
+    if (isInstallmentPlan) return 'pagamento_rateale';
+    if (initialPayment >= total) return 'saldato';
+    if (initialPayment > 0) return 'parziale';
+    return 'non_saldato';
+  }, [wizardFinancials, initialPayment, isInstallmentPlan]);
 
   const hasTraining = useMemo(() => {
     if (!viewingContract) return false;
@@ -690,13 +697,17 @@ export default function ContrattiPage() {
       case 4:
         return selectedServiceIds.every(id => (serviceConfigs[id]?.price ?? 0) >= 0);
       case 5:
-        return true;
+        // Validazione: deve esserci almeno una somma versata o un piano rateale
+        if (isInstallmentPlan) {
+          return installments.length > 0 && installments.every(i => i.amount > 0);
+        }
+        return !!paymentMethod && (initialPayment >= 0);
       case 6:
         return isStep6Valid;
       default:
         return true;
     }
-  }, [step, selectedClientId, isAddingNewClient, newClientData, selectedJobTypes, selectedServiceIds, serviceConfigs, isStep6Valid]);
+  }, [step, selectedClientId, isAddingNewClient, newClientData, selectedJobTypes, selectedServiceIds, serviceConfigs, isStep6Valid, isInstallmentPlan, installments, paymentMethod, initialPayment]);
 
   // Payment Logic Functions
   const handleSaveManualPayment = () => {
@@ -1374,13 +1385,14 @@ export default function ContrattiPage() {
                 </div>
               )}
               {step === 5 && (
-                <div className="grid grid-cols-2 gap-8">
-                  <div className="space-y-6">
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-bold">Somma Versata (€)</Label>
+                <div className="grid grid-cols-3 gap-8">
+                  <div className="col-span-2 space-y-8">
+                    <div className="grid grid-cols-2 gap-6">
+                      <div className="space-y-2">
+                        <Label className="text-xs font-black uppercase text-muted-foreground">Somma Versata alla Firma (€)</Label>
                         <Input 
                           type="number" 
+                          className="h-11 rounded-xl"
                           value={initialPayment ?? 0} 
                           onChange={e => {
                             const val = parseFloat(e.target.value);
@@ -1388,10 +1400,10 @@ export default function ContrattiPage() {
                           }} 
                         />
                       </div>
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-bold">Metodo</Label>
+                      <div className="space-y-2">
+                        <Label className="text-xs font-black uppercase text-muted-foreground">Metodo di Pagamento</Label>
                         <Select value={paymentMethod} onValueChange={setPaymentMethod}>
-                          <SelectTrigger><SelectValue /></SelectTrigger>
+                          <SelectTrigger className="h-11 rounded-xl"><SelectValue /></SelectTrigger>
                           <SelectContent>
                             <SelectItem value="bonifico">Bonifico</SelectItem>
                             <SelectItem value="contanti">Contanti</SelectItem>
@@ -1402,50 +1414,18 @@ export default function ContrattiPage() {
                       </div>
                     </div>
 
-                    <div className="space-y-4 animate-in fade-in duration-300">
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-bold">Note sul Pagamento</Label>
-                        <Textarea 
-                          placeholder="Inserisci dettagli del pagamento (es. n. assegno, rif. bonifico...)" 
-                          className="min-h-[80px]"
-                          value={paymentNote}
-                          onChange={e => setPaymentNote(e.target.value)}
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-bold">Upload Giustificativo (Foto/PDF)</Label>
-                        <div className="flex gap-2">
-                          <Button 
-                            variant="outline" 
-                            className={cn("flex-1 h-10 border-dashed border-2 gap-2 text-xs font-bold uppercase", paymentProof && "border-green-500 text-green-600 bg-green-50")}
-                            onClick={() => paymentProofInputRef.current?.click()}
-                          >
-                            {paymentProof ? <><FileCheck className="h-4 w-4" /> {paymentProof.name}</> : <><Upload className="h-4 w-4" /> Seleziona Documento</>}
-                          </Button>
-                          <input type="file" className="hidden" ref={paymentProofInputRef} onChange={handlePaymentProofUpload} />
-                          {paymentProof && (
-                            <Button variant="ghost" size="icon" className="h-10 w-10 text-destructive" onClick={() => setPaymentProof(null)}>
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
                     {/* Sconto / Maggiorazione */}
                     <div className="space-y-4 pt-4 border-t">
-                      <Label className="text-xs font-black uppercase text-primary tracking-widest">Regolazione Imponibile</Label>
-                      <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <RadioGroup value={adjustmentType} onValueChange={(v: any) => setAdjustmentType(v)} className="flex gap-4">
-                            <div className="flex items-center space-x-2">
-                              <RadioGroupItem value="discount" id="adj-discount" /><Label htmlFor="adj-discount" className="text-xs font-bold cursor-pointer">Sconto</Label>
-                            </div>
-                            <div className="flex items-center space-x-2">
-                              <RadioGroupItem value="surcharge" id="adj-surcharge" /><Label htmlFor="adj-surcharge" className="text-xs font-bold cursor-pointer">Maggiorazione</Label>
-                            </div>
-                          </RadioGroup>
-                        </div>
+                      <Label className="text-xs font-black uppercase text-primary tracking-widest">Regolazione Imponibile Servizi</Label>
+                      <div className="grid grid-cols-2 gap-6">
+                        <RadioGroup value={adjustmentType} onValueChange={(v: any) => setAdjustmentType(v)} className="flex gap-4 items-center h-11">
+                          <div className="flex items-center space-x-2">
+                            <RadioGroupItem value="discount" id="adj-discount" /><Label htmlFor="adj-discount" className="text-xs font-bold cursor-pointer">Sconto</Label>
+                          </div>
+                          <div className="flex items-center space-x-2">
+                            <RadioGroupItem value="surcharge" id="adj-surcharge" /><Label htmlFor="adj-surcharge" className="text-xs font-bold cursor-pointer">Maggiorazione</Label>
+                          </div>
+                        </RadioGroup>
                         <div className="space-y-1.5">
                           <Label className="text-[10px] font-bold uppercase text-muted-foreground">Importo Regolazione (€)</Label>
                           <Input 
@@ -1453,7 +1433,7 @@ export default function ContrattiPage() {
                             min={0}
                             value={adjustmentAmount} 
                             onChange={e => setAdjustmentAmount(parseFloat(e.target.value) || 0)}
-                            className="h-9 font-bold"
+                            className="h-11 rounded-xl font-bold"
                           />
                         </div>
                       </div>
@@ -1463,21 +1443,21 @@ export default function ContrattiPage() {
                     {paymentMethod === 'pos' && (
                       <div className="space-y-4 pt-4 border-t animate-in slide-in-from-left-2">
                         <Label className="text-xs font-black uppercase text-blue-600 flex items-center gap-2">
-                          <CreditCard className="h-4 w-4" /> Dati Carta di Credito (Stripe Safe)
+                          <CreditCard className="h-4 w-4" /> Dati Carta di Credito (Sandbox)
                         </Label>
-                        <div className="p-4 bg-slate-50 border-2 rounded-2xl space-y-4">
+                        <div className="p-6 bg-slate-50 border-2 rounded-2xl space-y-4">
                           <div className="space-y-1.5">
                             <Label className="text-[10px] uppercase font-bold text-muted-foreground">Numero Carta</Label>
-                            <Input placeholder="**** **** **** ****" className="bg-white font-mono" />
+                            <Input placeholder="**** **** **** ****" className="bg-white font-mono h-11" />
                           </div>
                           <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-1.5">
                               <Label className="text-[10px] uppercase font-bold text-muted-foreground">Scadenza (MM/AA)</Label>
-                              <Input placeholder="MM / YY" className="bg-white text-center" />
+                              <Input placeholder="MM / YY" className="bg-white text-center h-11" />
                             </div>
                             <div className="space-y-1.5">
                               <Label className="text-[10px] uppercase font-bold text-muted-foreground">CVC</Label>
-                              <Input placeholder="***" className="bg-white text-center" />
+                              <Input placeholder="***" className="bg-white text-center h-11" />
                             </div>
                           </div>
                         </div>
@@ -1485,46 +1465,46 @@ export default function ContrattiPage() {
                     )}
 
                     <div className="space-y-4 pt-4 border-t">
-                      <Label className="text-xs font-bold uppercase">Pagamento Saldo</Label>
+                      <Label className="text-xs font-black uppercase text-primary tracking-widest">Modalità di Saldo Residuo</Label>
                       <RadioGroup value={isInstallmentPlan ? 'rateale' : 'unica'} onValueChange={(v) => setIsInstallmentPlan(v === 'rateale')} className="grid grid-cols-2 gap-4">
-                        <div className={cn("p-4 border rounded-xl flex items-center space-x-2 cursor-pointer", !isInstallmentPlan && "border-primary bg-primary/5")} onClick={() => setIsInstallmentPlan(false)}>
-                          <RadioGroupItem value="unica" id="unica" /><Label htmlFor="unica" className="font-bold">Unica Soluzione</Label>
+                        <div className={cn("p-4 border rounded-xl flex items-center space-x-2 cursor-pointer transition-all", !isInstallmentPlan && "border-primary bg-primary/5 shadow-sm")} onClick={() => setIsInstallmentPlan(false)}>
+                          <RadioGroupItem value="unica" id="unica" /><Label htmlFor="unica" className="font-bold cursor-pointer">Unica Soluzione</Label>
                         </div>
-                        <div className={cn("p-4 border rounded-xl flex items-center space-x-2 cursor-pointer", isInstallmentPlan && "border-primary bg-primary/5")} onClick={() => setIsInstallmentPlan(true)}>
-                          <RadioGroupItem value="rateale" id="rateale" /><Label htmlFor="rateale" className="font-bold">Rateale</Label>
+                        <div className={cn("p-4 border rounded-xl flex items-center space-x-2 cursor-pointer transition-all", isInstallmentPlan && "border-primary bg-primary/5 shadow-sm")} onClick={() => setIsInstallmentPlan(true)}>
+                          <RadioGroupItem value="rateale" id="rateale" /><Label htmlFor="rateale" className="font-bold cursor-pointer">Piano Rateale</Label>
                         </div>
                       </RadioGroup>
                     </div>
 
                     {isInstallmentPlan && (
                       <div className="space-y-4 animate-in fade-in">
-                        {paymentMethod === 'pos' && (
-                          <div className="space-y-2 mb-4 bg-blue-50 p-4 rounded-xl border border-blue-100">
-                            <Label className="text-xs font-black uppercase text-blue-700">Numero di Rate (1-12)</Label>
-                            <Select value={numInstallments.toString()} onValueChange={(v) => setNumInstallments(parseInt(v))}>
-                              <SelectTrigger className="bg-white rounded-xl">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {[...Array(12)].map((_, i) => (
-                                  <SelectItem key={i+1} value={(i+1).toString()}>{i+1} {i === 0 ? 'Rata' : 'Rate'}</SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                            <p className="text-[10px] text-blue-600 font-medium italic mt-1">Le rate verranno generate automaticamente a cadenza mensile.</p>
+                        <div className="flex items-center justify-between bg-blue-50 p-4 rounded-xl border border-blue-100">
+                          <div>
+                            <Label className="text-xs font-black uppercase text-blue-700">Numero di Rate</Label>
+                            <p className="text-[10px] text-blue-600 font-medium italic">Generazione automatica a cadenza mensile.</p>
                           </div>
-                        )}
+                          <Select value={numInstallments.toString()} onValueChange={(v) => setNumInstallments(parseInt(v))}>
+                            <SelectTrigger className="w-32 bg-white rounded-xl h-10">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {[...Array(12)].map((_, i) => (
+                                <SelectItem key={i+1} value={(i+1).toString()}>{i+1} {i === 0 ? 'Rata' : 'Rate'}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
                         
-                        <ScrollArea className="max-h-[250px] pr-4">
+                        <ScrollArea className="h-[350px] pr-4 border rounded-2xl p-4 bg-slate-50/50">
                           <div className="space-y-3">
                             {installments.map((inst, idx) => (
-                              <div key={idx} className="flex gap-2 items-end bg-slate-50 p-2 rounded-xl border group relative">
+                              <div key={idx} className="flex gap-3 items-end bg-white p-3 rounded-xl border group relative shadow-sm">
                                 <div className="flex-1 space-y-1">
-                                  <Label className="text-[9px] font-black uppercase text-muted-foreground">Data Prevista</Label>
-                                  <Input type="date" value={inst.date} onChange={e => { const ni = [...installments]; ni[idx].date = e.target.value; setInstallments(ni); }} className="h-8 text-xs bg-white" />
+                                  <Label className="text-[9px] font-black uppercase text-muted-foreground">Scadenza Rata {idx + 1}</Label>
+                                  <Input type="date" value={inst.date} onChange={e => { const ni = [...installments]; ni[idx].date = e.target.value; setInstallments(ni); }} className="h-9 text-xs bg-slate-50 border-none shadow-inner" />
                                 </div>
                                 <div className="flex-1 space-y-1">
-                                  <Label className="text-[9px] font-black uppercase text-muted-foreground">Importo Rata {idx + 1}</Label>
+                                  <Label className="text-[9px] font-black uppercase text-muted-foreground">Importo (€)</Label>
                                   <Input 
                                     type="number" 
                                     value={inst.amount ?? 0} 
@@ -1534,51 +1514,69 @@ export default function ContrattiPage() {
                                       ni[idx].amount = isNaN(val) ? 0 : val;
                                       setInstallments(ni);
                                     }} 
-                                    className="h-8 text-xs bg-white font-bold"
+                                    className="h-9 text-xs bg-slate-50 border-none shadow-inner font-bold"
                                   />
                                 </div>
-                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => setInstallments(installments.filter((_, i) => i !== idx))}><Trash2 className="h-3.5 w-3.5" /></Button>
+                                <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => setInstallments(installments.filter((_, i) => i !== idx))}><Trash2 className="h-4 w-4" /></Button>
                               </div>
                             ))}
                           </div>
                         </ScrollArea>
-                        <Button variant="outline" size="sm" className="w-full h-9 font-bold text-[10px] uppercase border-dashed" onClick={() => setInstallments([...installments, { date: format(new Date(), 'yyyy-MM-dd'), amount: 0 }])}>
-                          <Plus className="h-3 w-3 mr-1" /> Aggiungi Rata Personalizzata
+                        <Button variant="outline" size="sm" className="w-full h-10 font-black text-[10px] uppercase border-dashed border-2 rounded-xl" onClick={() => setInstallments([...installments, { date: format(new Date(), 'yyyy-MM-dd'), amount: 0 }])}>
+                          <Plus className="h-3 w-3 mr-2" /> Aggiungi Rata Personalizzata
                         </Button>
                       </div>
                     )}
                   </div>
                   
-                  <div className="bg-slate-50 p-8 rounded-3xl border-2 border-primary/10 shadow-inner flex flex-col justify-between h-fit sticky top-0">
-                    <div className="space-y-6">
-                      <h3 className="font-black text-xs uppercase text-primary tracking-widest border-b border-primary/10 pb-2">Riepilogo Economico Finale</h3>
+                  {/* Riepilogo Sticky */}
+                  <div className="space-y-6">
+                    <div className="bg-white p-8 rounded-3xl border-2 border-primary/10 shadow-xl flex flex-col h-fit sticky top-0">
+                      <h3 className="font-black text-xs uppercase text-primary tracking-widest border-b border-primary/10 pb-3 mb-6">Riepilogo Economico</h3>
                       <div className="space-y-4">
                         <div className="flex justify-between items-center text-xs">
-                          <span className="font-medium text-slate-500 uppercase tracking-wider">Imponibile Regolato:</span>
+                          <span className="font-medium text-slate-500 uppercase tracking-wider">Imponibile Netto:</span>
                           <span className="font-black text-slate-800">€{wizardFinancials.subtotal.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
                         </div>
                         <div className="flex justify-between items-center text-xs">
-                          <span className="font-medium text-slate-500 uppercase tracking-wider">I.V.A. Stimata:</span>
+                          <span className="font-medium text-slate-500 uppercase tracking-wider">I.V.A. (Media):</span>
                           <span className="font-black text-slate-800">€{wizardFinancials.tax.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
                         </div>
                         {adjustmentAmount > 0 && (
                           <div className={cn("flex justify-between items-center text-xs font-black p-2 rounded-lg", adjustmentType === 'discount' ? "bg-red-50 text-red-600" : "bg-green-50 text-green-600")}>
-                            <span className="uppercase tracking-widest">{adjustmentType === 'discount' ? 'Sconto Applicato' : 'Maggiorazione'}</span>
+                            <span className="uppercase tracking-widest">{adjustmentType === 'discount' ? 'Sconto' : 'Maggiorazione'}</span>
                             <span>{adjustmentType === 'discount' ? '-' : '+'} €{adjustmentAmount.toLocaleString()}</span>
                           </div>
                         )}
-                        <Separator className="bg-primary/10" />
-                        <div className="flex justify-between items-end pt-2">
-                          <span className="text-sm font-black uppercase text-primary tracking-tighter">Totale Contratto</span>
-                          <span className="text-3xl font-black text-primary tracking-tighter">€{wizardFinancials.total.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                        <Separator className="my-2" />
+                        <div className="flex justify-between items-center">
+                          <span className="text-sm font-black uppercase text-slate-900">Totale Contratto:</span>
+                          <span className="text-xl font-black text-primary">€{wizardFinancials.total.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                        </div>
+                        
+                        <div className="pt-4 space-y-3 border-t-2 border-dashed">
+                          <div className="flex justify-between items-center text-xs">
+                            <span className="font-medium text-slate-500 uppercase tracking-wider">Somma Versata:</span>
+                            <span className="font-black text-green-600">€{initialPayment.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                          </div>
+                          <div className="flex justify-between items-center text-xs">
+                            <span className="font-medium text-slate-500 uppercase tracking-wider">Residuo da Saldare:</span>
+                            <span className="font-black text-red-600">€{Math.max(0, wizardFinancials.total - initialPayment).toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                          </div>
+                        </div>
+
+                        <div className="pt-4">
+                          <Badge className="w-full justify-center py-2 uppercase text-[10px] font-black rounded-xl border-none shadow-sm">
+                            {expectedPaymentStatus.replace('_', ' ')}
+                          </Badge>
                         </div>
                       </div>
                     </div>
 
-                    <div className="mt-8 p-4 bg-white rounded-2xl border flex gap-3">
-                      <Info className="h-5 w-5 text-primary shrink-0 mt-0.5" />
-                      <p className="text-[10px] text-slate-500 leading-relaxed font-medium">
-                        Gli importi sono ricalcolati includendo la regolazione inserita. L'IVA viene applicata sull'imponibile post-adjustment.
+                    <div className="p-4 bg-blue-50 border border-blue-100 rounded-2xl flex gap-3">
+                      <Info className="h-5 w-5 text-blue-600 shrink-0 mt-0.5" />
+                      <p className="text-[10px] text-blue-800 leading-relaxed font-bold">
+                        È obbligatorio definire i dettagli del pagamento per procedere alla firma. Assicurati che il totale delle rate o l'acconto siano congrui.
                       </p>
                     </div>
                   </div>
@@ -1590,7 +1588,7 @@ export default function ContrattiPage() {
                     <h3 className="text-xl font-black tracking-tight flex items-center gap-3"><PenTool className="h-6 w-6 text-primary" />Sottoscrizione Documentazione</h3>
                   </div>
                   
-                  {hasTraining && (
+                  {hasTrainingInWizard && (
                     <Alert className="bg-blue-50 border-blue-200">
                       <Info className="h-4 w-4 text-blue-600" />
                       <AlertDescription className="text-xs text-blue-800">
@@ -1758,7 +1756,7 @@ export default function ContrattiPage() {
                   <div id="export-contract-container" className="bg-white shadow-xl mx-auto p-12 min-h-[1000px] border max-w-[800px] text-slate-800 flex flex-col">
                     <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-8">
                       <div className="space-y-1">
-                        {logo && <Image src={logo.imageUrl} alt="Logo" width={180} height={60} className="mb-2 object-contain" />}
+                        {logo && <img src={logo.imageUrl} alt="Logo" width={180} height={60} className="mb-2 object-contain" />}
                         <h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2>
                         <p className="text-[10px] leading-relaxed font-medium">Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />P.IVA 01787260767 - Numero Verde 800980404</p>
                       </div>
