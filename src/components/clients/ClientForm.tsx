@@ -1,10 +1,11 @@
+
 "use client";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
-import { Building2, User, MapPin, Fingerprint, Hash, Mail, Phone, Users, Scan, Loader2, Link2 } from "lucide-react";
+import { Building2, User, MapPin, Fingerprint, Hash, Mail, Phone, Users, Scan, Loader2, Link2, ShieldCheck } from "lucide-react";
 import { Client, User as SystemUser } from "@/lib/types";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { Badge } from "@/components/ui/badge";
@@ -161,6 +162,19 @@ export default function ClientForm({ formData, setFormData, isEdit = false }: Cl
                 placeholder="Nome e Cognome" 
                 value={formData.legalRepresentative || ""}
                 onChange={(e) => handleInputChange('legalRepresentative', e.target.value)}
+              />
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="osaResponsible">Responsabile OSA</Label>
+            <div className="relative">
+              <ShieldCheck className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input 
+                id="osaResponsible" 
+                className="pl-9"
+                placeholder="Nome e Cognome" 
+                value={formData.osaResponsible || ""}
+                onChange={(e) => handleInputChange('osaResponsible', e.target.value)}
               />
             </div>
           </div>

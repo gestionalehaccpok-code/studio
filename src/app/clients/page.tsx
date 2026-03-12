@@ -156,6 +156,7 @@ export default function ClientsPage() {
   const [formData, setFormData] = useState<Partial<Client>>({
     name: "",
     legalRepresentative: "",
+    osaResponsible: "",
     vatNumber: "",
     address: "",
     city: "",
@@ -263,6 +264,7 @@ export default function ClientsPage() {
       id: selectedClient?.id || `CLI-${Date.now()}`,
       name: formData.name!,
       legalRepresentative: formData.legalRepresentative || "",
+      osaResponsible: formData.osaResponsible || "",
       vatNumber: formData.vatNumber!,
       address: formData.address || "",
       city: formData.city || "",
@@ -365,6 +367,7 @@ export default function ClientsPage() {
                 id: `CLI-AI-IMP-${Date.now()}-${i}`,
                 name: result.name,
                 legalRepresentative: result.legalRepresentative || "",
+                osaResponsible: "",
                 vatNumber: result.vatNumber || "",
                 address: result.address || "",
                 city: result.city || "",
@@ -408,6 +411,7 @@ export default function ClientsPage() {
     setFormData({
       name: "",
       legalRepresentative: "",
+      osaResponsible: "",
       vatNumber: "",
       address: "",
       city: "",

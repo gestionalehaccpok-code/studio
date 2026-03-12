@@ -369,6 +369,7 @@ export default function ContrattiPage() {
         id: newId,
         name: newClientData.name!,
         legalRepresentative: newClientData.legalRepresentative || "",
+        osaResponsible: newClientData.osaResponsible || "",
         vatNumber: newClientData.vatNumber!,
         address: newClientData.address || "",
         city: newClientData.city || "",
@@ -455,6 +456,7 @@ export default function ContrattiPage() {
   const [newClientData, setNewClientData] = useState<Partial<Client>>({
     name: "",
     legalRepresentative: "",
+    osaResponsible: "",
     vatNumber: "",
     address: "",
     city: "",
@@ -1317,18 +1319,18 @@ export default function ContrattiPage() {
                     {selectedServiceIds.map(id => {
                       const s = catalogServices.find(x => x.id === id);
                       const config = serviceConfigs[id];
-                      const isTraining = s?.type === 'formazione';
-                      const hasNoTrainees = isTraining && (!config?.trainees || config.trainees.length === 0);
+                      const iisTraining = s?.type === 'formazione';
+                      const hasNoTrainees = iisTraining && (!config?.trainees || config.trainees.length === 0);
 
                       return (
                         <Card key={id} className={cn("border-none shadow-sm bg-slate-50/50 overflow-hidden", hasNoTrainees && "ring-2 ring-red-200")}>
                           <CardHeader className="bg-white border-b py-3 px-4 flex flex-row items-center justify-between">
                             <div className="flex items-center gap-2">
-                              {isTraining ? <GraduateIcon className="h-4 w-4 text-primary" /> : <Briefcase className="h-4 w-4 text-primary" />}
+                              {iisTraining ? <GraduateIcon className="h-4 w-4 text-primary" /> : <Briefcase className="h-4 w-4 text-primary" />}
                               <CardTitle className="text-sm font-bold">{s?.name}</CardTitle>
                             </div>
                             <div className="flex items-center gap-2">
-                              {isTraining && trainingServicesCountInWizard > 1 && config.trainees.length > 0 && (
+                              {iisTraining && trainingServicesCountInWizard > 1 && config.trainees.length > 0 && (
                                 <Button 
                                   variant="outline" 
                                   size="sm" 
@@ -1355,7 +1357,7 @@ export default function ContrattiPage() {
                                     const val = parseInt(e.target.value);
                                     setServiceConfigs(prev => ({ ...prev, [id]: { ...prev[id], qty: isNaN(val) ? 1 : val } }));
                                   }} 
-                                  disabled={isTraining} 
+                                  disabled={iisTraining} 
                                   className="h-9 rounded-lg"
                                 />
                               </div>
@@ -1379,7 +1381,7 @@ export default function ContrattiPage() {
                                 </Select>
                               </div>
                             </div>
-                            {isTraining && (
+                            {iisTraining && (
                               <div className="pt-4 border-t space-y-4">
                                 <div className="flex items-center justify-between">
                                   <div className="flex items-center gap-2">

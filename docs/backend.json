@@ -20,7 +20,9 @@
         "name": { "type": "string" },
         "vatNumber": { "type": "string" },
         "email": { "type": "string" },
-        "address": { "type": "string" }
+        "address": { "type": "string" },
+        "legalRepresentative": { "type": "string" },
+        "osaResponsible": { "type": "string" }
       }
     },
     "Contract": {

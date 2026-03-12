@@ -54,6 +54,7 @@ export interface Client {
   id: string;
   name: string;
   legalRepresentative: string;
+  osaResponsible?: string; // Responsabile OSA (HACCP)
   vatNumber: string;
   address: string;
   city: string;
