@@ -165,14 +165,22 @@ export default function ContrattiPage() {
 
   // Wizard Financials Memo
   const wizardFinancials = useMemo(() => {
-    const rawSubtotal = selectedServiceIds.reduce((acc, id) => acc + (serviceConfigs[id].price * serviceConfigs[id].qty), 0);
+    const rawSubtotal = selectedServiceIds.reduce((acc, id) => {
+      const config = serviceConfigs[id];
+      if (!config) return acc;
+      return acc + (config.price * config.qty);
+    }, 0);
     
-    const percentage = adjustmentAmount / 100;
+    const percentage = (adjustmentAmount || 0) / 100;
     const adjustmentValue = rawSubtotal * percentage;
     const adjustment = adjustmentType === 'discount' ? -adjustmentValue : adjustmentValue;
     const subtotal = Math.max(0, rawSubtotal + adjustment);
     
-    const rawTax = selectedServiceIds.reduce((acc, id) => acc + ((serviceConfigs[id].price * serviceConfigs[id].qty) * (serviceConfigs[id].taxRate / 100)), 0);
+    const rawTax = selectedServiceIds.reduce((acc, id) => {
+      const config = serviceConfigs[id];
+      if (!config) return acc;
+      return acc + ((config.price * config.qty) * (config.taxRate / 100));
+    }, 0);
     const avgTaxRate = rawSubtotal > 0 ? rawTax / rawSubtotal : 0.22;
     const tax = subtotal * avgTaxRate;
     
@@ -706,7 +714,14 @@ export default function ContrattiPage() {
       case 3:
         return selectedServiceIds.length > 0;
       case 4:
-        return selectedServiceIds.every(id => (serviceConfigs[id]?.price ?? 0) >= 0);
+        return selectedServiceIds.every(id => {
+          const config = serviceConfigs[id];
+          const s = catalogServices.find(x => x.id === id);
+          const isTraining = s?.type === 'formazione';
+          // Per i servizi di formazione è obbligatorio inserire almeno un corsista
+          if (isTraining && (!config?.trainees || config.trainees.length === 0)) return false;
+          return (config?.price ?? 0) >= 0;
+        });
       case 5:
         if (isInstallmentPlan) {
           return installments.length > 0 && installments.every(i => i.amount > 0);
@@ -717,7 +732,7 @@ export default function ContrattiPage() {
       default:
         return true;
     }
-  }, [step, selectedClientId, isAddingNewClient, newClientData, selectedJobTypes, selectedServiceIds, serviceConfigs, isStep6Valid, isInstallmentPlan, installments, paymentMethod, initialPayment]);
+  }, [step, selectedClientId, isAddingNewClient, newClientData, selectedJobTypes, selectedServiceIds, serviceConfigs, isStep6Valid, isInstallmentPlan, installments, paymentMethod, initialPayment, catalogServices]);
 
   const handleSaveManualPayment = () => {
     if (!viewingContractId || manualPayAmount <= 0) return;
@@ -1258,13 +1273,18 @@ export default function ContrattiPage() {
                       const s = catalogServices.find(x => x.id === id);
                       const config = serviceConfigs[id];
                       const isTraining = s?.type === 'formazione';
+                      const hasNoTrainees = isTraining && (!config?.trainees || config.trainees.length === 0);
+
                       return (
-                        <Card key={id} className="border-none shadow-sm bg-slate-50/50 overflow-hidden">
+                        <Card key={id} className={cn("border-none shadow-sm bg-slate-50/50 overflow-hidden", hasNoTrainees && "ring-2 ring-red-200")}>
                           <CardHeader className="bg-white border-b py-3 px-4 flex flex-row items-center justify-between">
                             <div className="flex items-center gap-2">
                               {isTraining ? <GraduateIcon className="h-4 w-4 text-primary" /> : <Briefcase className="h-4 w-4 text-primary" />}
                               <CardTitle className="text-sm font-bold">{s?.name}</CardTitle>
                             </div>
+                            {hasNoTrainees && (
+                              <Badge variant="destructive" className="text-[8px] font-black uppercase animate-pulse">Inserimento Obbligatorio</Badge>
+                            )}
                           </CardHeader>
                           <CardContent className="p-4 space-y-4">
                             <div className="grid grid-cols-3 gap-4">
@@ -1305,9 +1325,16 @@ export default function ContrattiPage() {
                             {isTraining && (
                               <div className="pt-4 border-t space-y-4">
                                 <div className="flex items-center justify-between">
-                                  <h4 className="text-[10px] font-black uppercase text-slate-500">Corsisti ({config.trainees.length})</h4>
+                                  <div className="flex items-center gap-2">
+                                    <h4 className="text-[10px] font-black uppercase text-slate-500">Corsisti ({config.trainees.length})</h4>
+                                    {config.trainees.length === 0 && (
+                                      <span className="text-[9px] text-red-500 font-bold italic flex items-center gap-1">
+                                        <AlertCircle className="h-3 w-3" /> Inserisci almeno una persona
+                                      </span>
+                                    )}
+                                  </div>
                                   <div className="flex gap-2">
-                                    <Button variant="outline" size="sm" className="h-8 text-[10px] font-bold" onClick={() => traineeFileInputRef.current?.click()} disabled={isExtractingTrainees}>
+                                    <Button variant="outline" size="sm" className="h-8 text-[10px] font-bold" onClick={() => { setActiveServiceForTrainee(id); traineeFileInputRef.current?.click(); }} disabled={isExtractingTrainees}>
                                       {isExtractingTrainees ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scan className="h-3 w-3" />} AI Scan
                                     </Button>
                                     <Button size="sm" className="h-8 text-[10px] font-bold" onClick={() => { setActiveServiceForTrainee(id); setIsAddTraineeOpen(true); }}>Aggiungi</Button>
@@ -1318,11 +1345,20 @@ export default function ContrattiPage() {
                                   {config.trainees.map(t => (
                                     <div key={t.id} className="bg-white p-2 rounded-lg border text-xs flex items-center justify-between">
                                       <span className="font-medium">{t.name}</span>
-                                      <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => setServiceConfigs(prev => ({ ...prev, [id]: { ...prev[id], trainees: prev[id].trainees.filter(x => x.id !== t.id), qty: prev[id].trainees.length - 1 } }))}>
+                                      <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => setServiceConfigs(prev => {
+                                        const nextTrainees = prev[id].trainees.filter(x => x.id !== t.id);
+                                        return { ...prev, [id]: { ...prev[id], trainees: nextTrainees, qty: Math.max(1, nextTrainees.length) } };
+                                      })}>
                                         <Trash2 className="h-3 w-3" />
                                       </Button>
                                     </div>
                                   ))}
+                                  {config.trainees.length === 0 && (
+                                    <div className="col-span-2 py-4 border border-dashed rounded-lg flex flex-col items-center justify-center text-muted-foreground italic">
+                                      <UserPlus className="h-5 w-5 mb-1 opacity-20" />
+                                      <p className="text-[10px] font-bold uppercase tracking-wider">Nessun corsista inserito</p>
+                                    </div>
+                                  )}
                                 </div>
                               </div>
                             )}
@@ -1578,7 +1614,7 @@ export default function ContrattiPage() {
                         {adjustmentAmount > 0 && (
                           <div className={cn("flex justify-between items-center text-xs font-black p-2 rounded-lg", adjustmentType === 'discount' ? "bg-red-50 text-red-600" : "bg-green-50 text-green-600")}>
                             <span className="uppercase tracking-widest">{adjustmentType === 'discount' ? 'Sconto' : 'Maggiorazione'} ({adjustmentAmount}%)</span>
-                            <span>{adjustmentType === 'discount' ? '-' : '+'} €{wizardFinancials.adjustmentValue.toLocaleString()}</span>
+                            <span>{adjustmentType === 'discount' ? '-' : '+'} €{Math.abs(wizardFinancials.adjustmentValue).toLocaleString()}</span>
                           </div>
                         )}
                         <Separator className="my-2" />
