@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Plus, Search, Check, Trash2, Euro, PenTool, Wallet, Receipt, Eye, Upload, PlusCircle, FileCheck, MessageSquare, Send, Building2, History, Briefcase, Filter, X, Archive, Loader2, FileDown, FileText, AlertCircle, Info, Paperclip, GraduationCap, Calendar, Scan, AlertTriangle, Layers, Smartphone, CheckCircle2, UserPlus, UserCheck, Mail, Phone, User, GraduationCap as GraduateIcon, MinusCircle, UserCog, ClipboardList, ExternalLink, PauseCircle, Clock, ShieldCheck, ListTodo, Banknote, Calculator, ChevronRight, Sparkles, Users, CreditCard, Copy } from "lucide-react";
+import { Plus, Search, Check, Trash2, Euro, PenTool, Wallet, Receipt, Eye, Upload, PlusCircle, FileCheck, MessageSquare, Send, Building2, History, Briefcase, Filter, X, Archive, Loader2, FileDown, FileText, AlertCircle, Info, Paperclip, GraduationCap, Calendar, Scan, AlertTriangle, Layers, Smartphone, CheckCircle2, UserPlus, UserCheck, Mail, Phone, User, GraduationCap as GraduateIcon, MinusCircle, UserCog, ClipboardList, ExternalLink, PauseCircle, Clock, ShieldCheck, ListTodo, Banknote, Calculator, ChevronRight, Sparkles, Users, CreditCard, Copy, RefreshCw } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -258,6 +258,10 @@ export default function ContrattiPage() {
 
   const isAdmin = useMemo(() => {
     return currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio' || currentUserProfile?.role === 'capo area';
+  }, [currentUserProfile]);
+
+  const isAdminOrOffice = useMemo(() => {
+    return currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio';
   }, [currentUserProfile]);
 
   const isSuperadmin = currentUserProfile?.role === 'superadmin';
@@ -615,6 +619,14 @@ export default function ContrattiPage() {
     toast({ title: "Pianificazione Salvata", description: "Lavorazione aggiornata correttamente." });
   };
 
+  const handleReactivateTask = (idx: number) => {
+    if (!viewingContractId || !viewingContract?.items) return;
+    const newItems = [...viewingContract.items];
+    newItems[idx] = { ...newItems[idx], status: 'in_progress' };
+    updateJob(viewingContractId, { items: newItems });
+    toast({ title: "Lavorazione Riattivata", description: "Lo stato è stato riportato 'In Corso'." });
+  };
+
   const handleAddChecklistItem = () => {
     if (!newChecklistItem.trim()) return;
     const newItem: OperationalChecklistItem = {
@@ -806,9 +818,9 @@ export default function ContrattiPage() {
   const handleConfirmInstallment = () => {
     if (!viewingContractId || selectedInstallmentIdx === null) return;
     const contract = allJobs.find(j => j.id === viewingContractId);
-    if (!contract || !contract.installments) return;
+    if (!contract) return;
 
-    const updatedInstallments = [...contract.installments];
+    const updatedInstallments = [...(contract.installments || [])];
     const installment = updatedInstallments[selectedInstallmentIdx];
     
     updatedInstallments[selectedInstallmentIdx] = {
@@ -1889,7 +1901,58 @@ export default function ContrattiPage() {
                   </div>
                 </TabsContent>
 
-                {/* Schede aggiuntive... */}
+                <TabsContent value="lavorazioni" className="h-full m-0 p-8 overflow-y-auto">
+                  <div className="space-y-6">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <ClipboardList className="h-5 w-5 text-primary" />
+                        <h3 className="font-bold text-lg">Pianificazione Servizi</h3>
+                      </div>
+                    </div>
+                    <div className="border rounded-xl bg-white overflow-hidden shadow-sm">
+                      <Table>
+                        <TableHeader className="bg-slate-50">
+                          <TableRow>
+                            <TableHead className="font-bold uppercase text-[10px]">Servizio</TableHead>
+                            <TableHead className="font-bold uppercase text-[10px]">Stato</TableHead>
+                            <TableHead className="font-bold uppercase text-[10px]">Assegnato a</TableHead>
+                            <TableHead className="text-right font-bold uppercase text-[10px]">Azioni</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {viewingContract?.items?.map((item, idx) => (
+                            <TableRow key={idx}>
+                              <TableCell className="text-sm font-bold">{item.name}</TableCell>
+                              <TableCell>
+                                <Badge variant={item.status === 'completed' ? 'default' : 'outline'} className="uppercase text-[9px] font-black">
+                                  {item.status?.replace('_', ' ') || 'Pendente'}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="text-xs font-medium text-slate-600">
+                                {item.assignedToIds?.map(id => users.find(u => u.id === id)?.name).join(', ') || 'Non assegnato'}
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <div className="flex justify-end gap-1">
+                                  {item.status === 'completed' && isAdminOrOffice && (
+                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => handleReactivateTask(idx)} title="Riattiva Lavorazione">
+                                      <RefreshCw className="h-4 w-4" />
+                                    </Button>
+                                  )}
+                                  {isAdmin && (
+                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => openAssignmentModal(idx)} title="Pianifica / Assegna">
+                                      <UserCog className="h-4 w-4" />
+                                    </Button>
+                                  )}
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </div>
+                </TabsContent>
+
                 <TabsContent value="pagamenti" className="h-full m-0 p-8 overflow-y-auto">
                   <div className="grid grid-cols-3 gap-8">
                     <div className="col-span-2 space-y-8">

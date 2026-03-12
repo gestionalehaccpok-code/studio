@@ -94,6 +94,10 @@ export default function OfficeTasksPage() {
     return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
   }, [authUser, users]);
 
+  const isAdminOrOffice = useMemo(() => {
+    return currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio';
+  }, [currentUserProfile]);
+
   const viewingContract = useMemo(() => 
     jobs.find(j => j.id === viewingContractId) || null, 
     [jobs, viewingContractId]
@@ -118,9 +122,9 @@ export default function OfficeTasksPage() {
     
     jobs.filter(j => j.status === 'active' || j.status === 'scheduled').forEach(job => {
       if (job.items) {
+        const client = clients.find(c => c.id === job.clientId);
         job.items.forEach((item, index) => {
           if (item.assignedToIds?.includes(profileId)) {
-            const client = clients.find(c => c.id === job.clientId);
             tasks.push({
               ...item,
               uniqueId: `${job.id}-${index}`,
@@ -348,6 +352,11 @@ export default function OfficeTasksPage() {
                               <Button variant="outline" size="sm" className="h-8 gap-2 text-red-600 border-red-200 font-bold text-[10px] uppercase hover:bg-red-50" onClick={() => handleUpdateStatus(task.contractId, task.itemIndex, 'suspended')}><PauseCircle className="h-3 w-3" /> Sospendi</Button>
                               <Button size="sm" className="h-8 gap-2 bg-green-600 font-bold text-[10px] uppercase" onClick={() => handleUpdateStatus(task.contractId, task.itemIndex, 'completed')}><CheckCircle2 className="h-3 w-3" /> Completa</Button>
                             </>
+                          )}
+                          {task.status === 'completed' && isAdminOrOffice && (
+                            <Button variant="outline" size="sm" className="h-8 gap-2 text-primary border-primary/20 font-bold text-[10px] uppercase hover:bg-primary/5" onClick={() => handleUpdateStatus(task.contractId, task.itemIndex, 'in_progress')}>
+                              <RefreshCw className="h-3 w-3" /> Riattiva
+                            </Button>
                           )}
                           <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(task.contractId)}><Eye className="h-4 w-4" /></Button>
                         </div>
