@@ -2215,6 +2215,117 @@ export default function ContrattiPage() {
                   </div>
                 </TabsContent>
 
+                <TabsContent value="adesione-corsi" className="h-full m-0 p-8 overflow-y-auto">
+                  <div className="max-w-4xl mx-auto py-10 space-y-10">
+                    <div className="flex justify-center">
+                      <Button variant="outline" size="sm" className="gap-2 font-black text-[10px] uppercase rounded-xl h-10 px-6 shadow-md bg-white border-primary/20 text-primary" onClick={handleDownloadTraineesPdf} disabled={isExporting}>
+                        {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} Scarica Modulo Adesione PDF
+                      </Button>
+                    </div>
+
+                    <div id="export-trainee-list-container" className="bg-white shadow-[0_0_50px_rgba(0,0,0,0.1)] mx-auto p-16 min-h-[1100px] border border-slate-200 max-w-[800px] text-slate-800 flex flex-col relative rounded-lg">
+                      <div className="absolute top-0 left-0 w-full h-2 bg-blue-600" />
+                      
+                      <div className="flex justify-between items-start border-b-2 border-slate-100 pb-10 mb-12">
+                        <div className="space-y-2">
+                          {logo && <img src={logo.imageUrl} alt="Logo" width={200} height={70} className="mb-4 object-contain" />}
+                          <h2 className="text-2xl font-black text-blue-700 uppercase">Chemichal S.p.A.</h2>
+                          <p className="text-[10px] leading-relaxed text-slate-500 font-bold max-w-[250px]">
+                            Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
+                            P.IVA 01787260767 - Divisione Formazione
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <h1 className="text-3xl font-black tracking-tighter uppercase text-slate-900 leading-tight">Modulo Adesione<br />Corsi Formazione</h1>
+                          <p className="text-sm font-bold text-blue-600 mt-2">RIF CONT: {viewingContract?.id}</p>
+                        </div>
+                      </div>
+
+                      <div className="space-y-12 flex-1">
+                        <div className="bg-slate-50 p-6 rounded-2xl border border-slate-100">
+                          <h3 className="text-[10px] font-black uppercase text-blue-700 mb-3 tracking-widest">Dati Committente / Azienda</h3>
+                          <div className="grid grid-cols-2 gap-8">
+                            <div>
+                              <p className="text-sm font-black text-slate-800">{allClients.find(c => c.id === viewingContract?.clientId)?.name}</p>
+                              <p className="text-[10px] text-slate-500 font-medium">{allClients.find(c => c.id === viewingContract?.clientId)?.address}, {allClients.find(c => c.id === viewingContract?.clientId)?.city}</p>
+                            </div>
+                            <div className="text-right">
+                              <p className="text-[10px] font-bold text-slate-400 uppercase">Partita IVA</p>
+                              <p className="text-xs font-mono font-bold text-slate-700">{allClients.find(c => c.id === viewingContract?.clientId)?.vatNumber}</p>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="space-y-10">
+                          {viewingContract?.items?.filter(item => catalogServices.find(s => s.id === item.serviceId)?.type === 'formazione').map((course, idx) => (
+                            <div key={idx} className="space-y-4">
+                              <div className="flex items-center gap-3 border-b-2 border-slate-100 pb-2">
+                                <GraduateIcon className="h-5 w-5 text-blue-600" />
+                                <h4 className="text-md font-black text-slate-800 uppercase tracking-tight">{course.name}</h4>
+                              </div>
+                              
+                              <div className="rounded-xl border border-slate-100 overflow-hidden shadow-sm">
+                                <Table>
+                                  <TableHeader className="bg-slate-50">
+                                    <TableRow className="border-none">
+                                      <TableHead className="text-[9px] font-black uppercase text-slate-500 py-3">Nominativo Partecipante</TableHead>
+                                      <TableHead className="text-[9px] font-black uppercase text-slate-500 py-3">Nato a (Prov)</TableHead>
+                                      <TableHead className="text-[9px] font-black uppercase text-slate-500 py-3">Data Nascita</TableHead>
+                                      <TableHead className="text-[9px] font-black uppercase text-slate-500 py-3 text-right">Ruolo/Mansione</TableHead>
+                                    </TableRow>
+                                  </TableHeader>
+                                  <TableBody>
+                                    {course.trainees?.map((t, tIdx) => (
+                                      <TableRow key={tIdx} className="border-slate-50">
+                                        <TableCell className="py-3 font-bold text-xs text-slate-700">{t.name}</TableCell>
+                                        <TableCell className="py-3 text-[10px] font-medium text-slate-600">{t.birthPlace || '—'}</TableCell>
+                                        <TableCell className="py-3 text-[10px] font-medium text-slate-600">{t.birthDate ? format(parseISO(t.birthDate), 'dd/MM/yyyy') : '—'}</TableCell>
+                                        <TableCell className="py-3 text-[10px] font-black text-slate-500 text-right uppercase">{t.jobRole || 'Operaio'}</TableCell>
+                                      </TableRow>
+                                    ))}
+                                  </TableBody>
+                                </Table>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="mt-20 space-y-10">
+                        <p className="text-[9px] leading-relaxed text-slate-400 italic">
+                          Il sottoscritto Rappresentante Legale della ditta in indirizzo, conferma l'adesione ai corsi di formazione sopra indicati e autorizza il trattamento dei dati personali ai sensi del Regolamento UE 2016/679 (GDPR).
+                        </p>
+                        
+                        <div className="grid grid-cols-2 gap-20">
+                          <div className="border-t-2 border-dashed border-slate-200 pt-4">
+                            <p className="text-[8px] font-black uppercase text-slate-400 mb-12 tracking-widest">Timbro e Firma Committente</p>
+                            {viewingContract?.signature?.data ? (
+                              <img src={viewingContract.signature.data} alt="Firma" className="h-16 object-contain grayscale" />
+                            ) : viewingContract?.signature?.method === 'otp' ? (
+                              <div className="text-[8px] text-green-600 font-bold italic">
+                                Sottoscritto via OTP WhatsApp il {format(new Date(), 'dd/MM/yyyy')}
+                              </div>
+                            ) : (
+                              <div className="h-16 flex items-center justify-center border-2 border-dashed border-slate-100 rounded-xl">
+                                <p className="text-[10px] text-slate-200 font-black uppercase tracking-widest">Spazio per Firma</p>
+                              </div>
+                            )}
+                          </div>
+                          <div className="text-right border-t-2 border-dashed border-slate-200 pt-4">
+                            <p className="text-[8px] font-black uppercase text-slate-400 mb-12 tracking-widest">L'Incaricato Chemichal S.p.A.</p>
+                            <p className="text-sm font-black text-slate-800">{users.find(u => u.id === viewingContract?.createdBy)?.name}</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="mt-12 pt-6 border-t border-slate-50 flex justify-between items-center">
+                        <p className="text-[7px] text-slate-300 font-bold uppercase tracking-tighter italic">Vinsystem 2.0 AI - Documento Adesione Corsi</p>
+                        <p className="text-[7px] text-slate-300 font-black">Pagina 1 di 1</p>
+                      </div>
+                    </div>
+                  </div>
+                </TabsContent>
+
                 <TabsContent value="lavorazioni" className="h-full m-0 p-8 overflow-y-auto">
                   <div className="max-w-5xl mx-auto space-y-8">
                     <div className="flex items-center justify-between bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
@@ -2620,7 +2731,7 @@ export default function ContrattiPage() {
                     <SelectContent>
                       <SelectItem value="bonifico">Bonifico</SelectItem>
                       <SelectItem value="contanti">Contanti</SelectItem>
-                      <SelectItem value="assegno">Assegno</SelectItem>
+                      <SelectItem value="assegno">Ansegno</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
