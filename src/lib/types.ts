@@ -160,6 +160,8 @@ export interface Contract {
   endDate: string;
   value: number; // Valore finale dopo sconto
   originalValue?: number; // Valore prima dello sconto
+  adjustmentType?: 'discount' | 'surcharge';
+  adjustmentAmount?: number;
   discount?: number;
   initialPayment?: number; // Somma versata alla stipula
   paymentProofName?: string; // Nome file giustificativo
