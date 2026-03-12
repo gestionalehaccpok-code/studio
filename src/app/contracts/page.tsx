@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Plus, Search, Check, Trash2, Euro, PenTool, Wallet, Receipt, Eye, Upload, PlusCircle, FileCheck, MessageSquare, Send, Building2, History, Briefcase, Filter, X, Archive, Loader2, FileDown, FileText, AlertCircle, Info, Paperclip, GraduationCap, Calendar, Scan, AlertTriangle, Layers, Smartphone, CheckCircle2, UserPlus, UserCheck, Mail, Phone, User, GraduationCap as GraduateIcon, MinusCircle, UserCog, ClipboardList, ExternalLink, PauseCircle, Clock, ShieldCheck, ListTodo, Banknote, Calculator, ChevronRight, Sparkles, Users, CreditCard } from "lucide-react";
+import { Plus, Search, Check, Trash2, Euro, PenTool, Wallet, Receipt, Eye, Upload, PlusCircle, FileCheck, MessageSquare, Send, Building2, History, Briefcase, Filter, X, Archive, Loader2, FileDown, FileText, AlertCircle, Info, Paperclip, GraduationCap, Calendar, Scan, AlertTriangle, Layers, Smartphone, CheckCircle2, UserPlus, UserCheck, Mail, Phone, User, GraduationCap as GraduateIcon, MinusCircle, UserCog, ClipboardList, ExternalLink, PauseCircle, Clock, ShieldCheck, ListTodo, Banknote, Calculator, ChevronRight, Sparkles, Users, CreditCard, Copy } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -537,6 +537,28 @@ export default function ContrattiPage() {
     reader.readAsDataURL(file);
   };
 
+  const handleSyncTraineesToAll = (sourceId: string) => {
+    const sourceTrainees = serviceConfigs[sourceId]?.trainees || [];
+    if (sourceTrainees.length === 0) {
+      toast({ title: "Attenzione", description: "Inserisci almeno un corsista per copiare l'elenco.", variant: "destructive" });
+      return;
+    }
+
+    const nextConfigs = { ...serviceConfigs };
+    selectedServiceIds.forEach(id => {
+      const s = catalogServices.find(x => x.id === id);
+      if (s?.type === 'formazione' && id !== sourceId) {
+        nextConfigs[id] = {
+          ...nextConfigs[id],
+          trainees: [...sourceTrainees],
+          qty: sourceTrainees.length
+        };
+      }
+    });
+    setServiceConfigs(nextConfigs);
+    toast({ title: "Corsisti Sincronizzati", description: "L'elenco è stato applicato a tutti i corsi di formazione selezionati." });
+  };
+
   const startDrawing = (e: any) => { setIsDrawing(true); draw(e); };
   const draw = (e: any) => {
     if (!isDrawing || !canvasRef.current) return;
@@ -655,6 +677,12 @@ export default function ContrattiPage() {
     return selectedServiceIds.some(id => 
       catalogServices.find(s => s.id === id)?.type === 'formazione'
     );
+  }, [selectedServiceIds, catalogServices]);
+
+  const trainingServicesCountInWizard = useMemo(() => {
+    return selectedServiceIds.filter(id => 
+      catalogServices.find(s => s.id === id)?.type === 'formazione'
+    ).length;
   }, [selectedServiceIds, catalogServices]);
 
   const handleSendOtpViaWhatsApp = () => {
@@ -850,16 +878,11 @@ export default function ContrattiPage() {
         {/* Filtri */}
         <Card className="shadow-sm border-none bg-white p-6">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
-            <div className="space-y-1.5">
-              <Label className="text-[10px] font-black text-muted-foreground uppercase">Protocollo</Label>
-              <Input placeholder="es. PRT..." value={protocolFilter} onChange={e => setProtocolFilter(e.target.value)} className="h-9 text-xs" />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-[10px] font-black text-muted-foreground uppercase">Cliente</Label>
-              <Input placeholder="Nome azienda..." value={clientFilter} onChange={e => setClientFilter(e.target.value)} className="h-9 text-xs" />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-[10px] font-black text-muted-foreground uppercase">Pagamento</Label>
+            <div className="space-y-1.5"><Label className="text-[10px] font-black text-muted-foreground uppercase">Protocollo</Label>
+              <Input placeholder="es. PRT..." value={protocolFilter} onChange={e => setProtocolFilter(e.target.value)} className="h-9 text-xs" /></div>
+            <div className="space-y-1.5"><Label className="text-[10px] font-black text-muted-foreground uppercase">Cliente</Label>
+              <Input placeholder="Nome azienda..." value={clientFilter} onChange={e => setClientFilter(e.target.value)} className="h-9 text-xs" /></div>
+            <div className="space-y-1.5"><Label className="text-[10px] font-black text-muted-foreground uppercase">Pagamento</Label>
               <Select value={paymentFilter} onValueChange={setPaymentFilter}>
                 <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -871,8 +894,7 @@ export default function ContrattiPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-1.5">
-              <Label className="text-[10px] font-black text-muted-foreground uppercase">Avanzamento</Label>
+            <div className="space-y-1.5"><Label className="text-[10px] font-black text-muted-foreground uppercase">Avanzamento</Label>
               <Select value={workFilter} onValueChange={setWorkFilter}>
                 <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -1282,9 +1304,21 @@ export default function ContrattiPage() {
                               {isTraining ? <GraduateIcon className="h-4 w-4 text-primary" /> : <Briefcase className="h-4 w-4 text-primary" />}
                               <CardTitle className="text-sm font-bold">{s?.name}</CardTitle>
                             </div>
-                            {hasNoTrainees && (
-                              <Badge variant="destructive" className="text-[8px] font-black uppercase animate-pulse">Inserimento Obbligatorio</Badge>
-                            )}
+                            <div className="flex items-center gap-2">
+                              {isTraining && trainingServicesCountInWizard > 1 && config.trainees.length > 0 && (
+                                <Button 
+                                  variant="outline" 
+                                  size="sm" 
+                                  className="h-7 text-[9px] font-black uppercase border-primary/20 text-primary hover:bg-primary/5 gap-1.5"
+                                  onClick={() => handleSyncTraineesToAll(id)}
+                                >
+                                  <Copy className="h-3 w-3" /> Copia in tutti i corsi
+                                </Button>
+                              )}
+                              {hasNoTrainees && (
+                                <Badge variant="destructive" className="text-[8px] font-black uppercase animate-pulse">Inserimento Obbligatorio</Badge>
+                              )}
+                            </div>
                           </CardHeader>
                           <CardContent className="p-4 space-y-4">
                             <div className="grid grid-cols-3 gap-4">
