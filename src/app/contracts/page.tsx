@@ -838,7 +838,7 @@ export default function ContrattiPage() {
             <p className="text-muted-foreground font-medium">Gestione delle commesse e dei flussi di lavoro.</p>
           </div>
           <Button className="gap-2 rounded-xl shadow-lg" onClick={() => { resetWizard(); setIsNewJobOpen(true); }}>
-            <Plus className="h-4 w-4" /> Nuovo Contratto
+            <Plus className="h-4 w-4" /> Nuovo
           </Button>
         </div>
 
