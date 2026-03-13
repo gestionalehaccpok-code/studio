@@ -16,7 +16,7 @@ import {
   Banknote, Calculator, ChevronRight, Sparkles, CreditCard, 
   RefreshCw, Edit2, Copy, GraduationCap, UserCog,
   ClipboardList, Link2, ChevronLeft, ChevronDown, ChevronUp,
-  Users, AlertCircle, Clock, TrendingDown, TrendingUp, Mail, MapPin
+  Users, AlertCircle, Clock, TrendingDown, TrendingUp, Mail, MapPin, Phone
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { 
@@ -1218,7 +1218,7 @@ export default function ContrattiPage() {
                   <div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><Briefcase className="h-8 w-8" /></div>
                   <div>
                     <DialogTitle className="text-2xl font-black tracking-tight">Protocollo {viewingContract?.id}</DialogTitle>
-                    <DialogDescription className="font-bold text-xs uppercase text-slate-500 tracking-wide flex items-center gap-1.5"><Building2 className="h-3 w-3" />{allClients.find(c => c.id === viewingContract?.clientId)?.name}</DialogDescription>
+                    <DialogDescription className="font-bold text-xs uppercase text-sidebar-foreground tracking-wide flex items-center gap-1.5"><Building2 className="h-3 w-3" />{allClients.find(c => c.id === viewingContract?.clientId)?.name}</DialogDescription>
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
@@ -1433,6 +1433,7 @@ export default function ContrattiPage() {
                                           <div className="flex flex-col gap-0.5 text-[9px] text-muted-foreground font-medium">
                                             <span className="flex items-center gap-1.5"><Calendar className="h-2.5 w-2.5" /> {formatDateSafe(t.birthDate)} - {t.birthPlace || 'N/D'}</span>
                                             {t.email && <span className="flex items-center gap-1.5 truncate"><Mail className="h-2.5 w-2.5" /> {t.email}</span>}
+                                            {t.phone && <span className="flex items-center gap-1.5 truncate"><Phone className="h-2.5 w-2.5" /> {t.phone}</span>}
                                           </div>
                                         </div>
                                       ))}
