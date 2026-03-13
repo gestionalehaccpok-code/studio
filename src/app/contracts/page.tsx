@@ -272,6 +272,35 @@ export default function ContrattiPage() {
     name: "", vatNumber: "", address: "", city: "", province: "", email: "", phone: "", isLegalSameAsOperating: true
   });
 
+  const handleSendOtpViaWhatsApp = () => {
+    let phone = "";
+    if (isAddingNewClient) {
+      phone = newClientData.phone || "";
+    } else {
+      const client = allClients.find(c => c.id === selectedClientId);
+      phone = client?.phone || "";
+    }
+
+    if (!phone) {
+      toast({ 
+        title: "Attenzione", 
+        description: "Il cliente non ha un numero di cellulare registrato per l'invio dell'OTP.", 
+        variant: "destructive" 
+      });
+      return;
+    }
+
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    setRandomOtpCode(code);
+    setIsOtpSent(true);
+    setOtpTimestamp(new Date().toISOString());
+    
+    const message = `Gentile cliente, il tuo codice di validazione per il contratto Chemichal S.p.A. è: ${code}. Inseriscilo nel portale per completare la firma digitale.`;
+    const url = `https://wa.me/${phone.replace(/\s+/g, '')}?text=${encodeURIComponent(message)}`;
+    window.open(url, '_blank');
+    toast({ title: "Codice Inviato", description: `Inviato al numero ${phone}` });
+  };
+
   const handleCreateJob = () => {
     if (!currentUserProfile) return;
     let finalClientId = selectedClientId;
@@ -339,7 +368,7 @@ export default function ContrattiPage() {
       attachments: attachments,
       signature: signatureMethod === 'grafica' 
         ? { method: 'grafica', data: canvasRef.current?.toDataURL() } 
-        : { method: 'otp', otpDetails: { code: randomOtpCode, phone: allClients.find(c => c.id === selectedClientId)?.phone || "", timestamp: otpTimestamp || new Date().toISOString() } }
+        : { method: 'otp', otpDetails: { code: randomOtpCode, phone: (isAddingNewClient ? newClientData.phone : allClients.find(c => c.id === selectedClientId)?.phone) || "", timestamp: otpTimestamp || new Date().toISOString() } }
     };
 
     addJob(newJob);
@@ -1195,7 +1224,7 @@ export default function ContrattiPage() {
                             <div className="bg-white p-4 rounded-2xl shadow-sm w-fit mx-auto"><Smartphone className="h-8 w-8 text-blue-600" /></div>
                             <p className="text-xs font-medium text-blue-700 leading-relaxed">Genera un codice OTP da inviare al cliente tramite WhatsApp. Inserisci il codice comunicato dal cliente per validare legalmente il contratto.</p>
                             {!isOtpSent ? (
-                              <Button className="w-full h-12 bg-blue-600 hover:bg-blue-700 font-black rounded-xl gap-2" onClick={() => { setIsOtpSent(true); setRandomOtpCode("123456"); }}><Send className="h-4 w-4" /> Invia Codice WhatsApp</Button>
+                              <Button className="w-full h-12 bg-blue-600 hover:bg-blue-700 font-black rounded-xl gap-2" onClick={handleSendOtpViaWhatsApp}><Send className="h-4 w-4" /> Invia Codice WhatsApp</Button>
                             ) : (
                               <div className="space-y-4">
                                 <Input placeholder="Inserisci codice 6 cifre" className="h-14 text-center text-2xl font-black tracking-[0.5em]" value={enteredOtpCode} onChange={e => setEnteredOtpCode(e.target.value)} maxLength={6} />

@@ -188,7 +188,7 @@ export default function InspectionsPage() {
     try {
       const result = await populateInspectionReport({ reportDetails: reportNotes });
       setReportNotes(result.populatedReport);
-      toast({ title: "Report Ottimizzato", description: "L'AI ha formattato i tuoi appunti in un verbale professionale." });
+      toast({ title: "Report Ottimizzato", description: "L'AI ha formattati i tuoi appunti in un verbale professionale." });
     } catch (error) {
       toast({ title: "Errore AI", description: "Impossibile contattare l'assistente digitale.", variant: "destructive" });
     } finally {
@@ -199,17 +199,19 @@ export default function InspectionsPage() {
   const handleSendOtpViaWhatsApp = () => {
     const client = allClients.find(c => c.id === selectedClientId);
     if (!client || !client.phone) {
-      toast({ title: "Errore", description: "Il cliente non ha un numero di cellulare registrato.", variant: "destructive" });
+      toast({ title: "Errore", description: "Il cliente non ha un numero di cellulare registrato per l'invio dell'OTP.", variant: "destructive" });
       return;
     }
+    
     const code = Math.floor(100000 + Math.random() * 900000).toString();
     setRandomOtpCode(code);
     setIsOtpSent(true);
     setOtpTimestamp(new Date().toISOString());
-    const message = `Gentile cliente, il tuo codice di validazione per il verbale Chemichal S.p.A. è: ${code}. Inseriscilo nel portale per completare la firma.`;
+    
+    const message = `Gentile cliente, il tuo codice di validazione per il verbale Chemichal S.p.A. è: ${code}. Inseriscilo nel portale per completare la firma digitale.`;
     const url = `https://wa.me/${client.phone.replace(/\s+/g, '')}?text=${encodeURIComponent(message)}`;
     window.open(url, '_blank');
-    toast({ title: "Codice Inviato", description: `Controlla il dispositivo con WhatsApp per il codice: ${code}` });
+    toast({ title: "Codice Inviato", description: `Inviato al numero ${client.phone}` });
   };
 
   const handleSaveReport = () => {
@@ -237,12 +239,10 @@ export default function InspectionsPage() {
   };
 
   const handleDeleteReport = (reportId: string) => {
-    // 1. Rimuovi il verbale dai reports
     const updatedReports = reports.filter(r => r.id !== reportId);
     setReports(updatedReports);
     localStorage.setItem('vinsystem_inspection_reports', JSON.stringify(updatedReports));
 
-    // 2. Rimuovi eventuali campioni collegati dalle liste del laboratorio
     shipmentLists.forEach(list => {
       const filteredSamples = list.samples.filter(s => s.contractId !== reportId);
       if (filteredSamples.length !== list.samples.length) {
