@@ -97,7 +97,7 @@ export default function ContrattiPage() {
   const [attachments, setAttachments] = useState<Array<{ name: string, size: string, url?: string }>>([]);
   const wizardFileInputRef = useRef<HTMLInputElement>(null);
   
-  // Step 2 & 3 Catalog Filtering
+  // Step 2 Catalog Filtering
   const [activeCategory, setActiveCategory] = useState<string>("all");
   const [activeSubcategory, setActiveSubcategory] = useState<string>("all");
 
@@ -382,6 +382,7 @@ export default function ContrattiPage() {
     setNumInstallments(1); setOfficeNotes(""); setAttachments([]); setHasSignature(false); setIsDrawing(false);
     setRandomOtpCode(""); setEnteredOtpCode(""); setIsOtpSent(false); setTraineePool([]);
     setPaymentProofNote(""); setPaymentProofFile(null);
+    setActiveCategory("all"); setActiveSubcategory("all");
   };
 
   const toggleService = (id: string) => {
@@ -825,22 +826,46 @@ export default function ContrattiPage() {
                 <div className="space-y-8 animate-in fade-in duration-500 h-full flex flex-col">
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div><h3 className="text-xl font-black tracking-tight text-slate-800">Selezione Servizi dal Catalogo</h3><p className="text-xs text-muted-foreground font-medium">Seleziona le prestazioni da includere nel preventivo tecnico.</p></div>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
+                      <div className="relative w-full md:w-64">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input 
+                          placeholder="Cerca prestazione..." 
+                          className="h-10 pl-9 rounded-xl border-none bg-white shadow-sm font-medium"
+                          value={searchService}
+                          onChange={e => setSearchService(e.target.value)}
+                        />
+                      </div>
                       <Select value={activeCategory} onValueChange={(v)=>{setActiveCategory(v); setActiveSubcategory("all");}}>
-                        <SelectTrigger className="w-[200px] h-10 rounded-xl bg-white shadow-sm border-none font-bold"><SelectValue placeholder="Categoria" /></SelectTrigger>
+                        <SelectTrigger className="w-[180px] h-10 rounded-xl bg-white shadow-sm border-none font-bold"><SelectValue placeholder="Categoria" /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="all">Tutte le categorie</SelectItem>
                           {catalogCategories.map(c => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}
                         </SelectContent>
                       </Select>
+                      
+                      {activeCategory !== 'all' && (
+                        <Select value={activeSubcategory} onValueChange={setActiveSubcategory}>
+                          <SelectTrigger className="w-[180px] h-10 rounded-xl bg-white shadow-sm border-none font-bold animate-in fade-in slide-in-from-left-2">
+                            <SelectValue placeholder="Sottocategoria" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">Tutte le sottocategorie</SelectItem>
+                            {catalogCategories.find(c => c.name === activeCategory)?.subcategories.map((sub, idx) => (
+                              <SelectItem key={idx} value={sub}>{sub}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
                     </div>
                   </div>
                   <ScrollArea className="flex-1 -mx-2 px-2">
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pb-4">
                       {catalogServices.filter(s => {
                         const matchesCat = activeCategory === 'all' || s.category === activeCategory;
+                        const matchesSub = activeSubcategory === 'all' || s.subcategory === activeSubcategory;
                         const matchesSearch = s.name.toLowerCase().includes(searchService.toLowerCase());
-                        return matchesCat && matchesSearch;
+                        return matchesCat && matchesSub && matchesSearch;
                       }).map(s => (
                         <div 
                           key={s.id} 
@@ -856,6 +881,10 @@ export default function ContrattiPage() {
                               {selectedServiceIds.includes(s.id) && <div className="bg-primary text-white p-1 rounded-full"><Check className="h-3 w-3" /></div>}
                             </div>
                             <p className="font-black text-sm text-slate-800 leading-tight min-h-[40px]">{s.name}</p>
+                            <div className="flex flex-wrap gap-1">
+                              {s.category && <Badge variant="secondary" className="text-[7px] h-3.5 px-1 bg-slate-100 text-slate-500 font-bold uppercase">{s.category}</Badge>}
+                              {s.subcategory && <Badge variant="outline" className="text-[7px] h-3.5 px-1 border-slate-200 text-slate-400 font-bold uppercase">{s.subcategory}</Badge>}
+                            </div>
                           </div>
                           <div className="mt-4 flex items-center justify-between pt-4 border-t border-slate-100">
                             <span className="text-xs font-bold text-slate-400">Listino</span>
@@ -1354,7 +1383,7 @@ export default function ContrattiPage() {
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                         <Card className="border-none shadow-sm bg-white overflow-hidden">
                           <CardHeader className="bg-slate-50/50 pb-2"><CardTitle className="text-[10px] font-black uppercase text-slate-500 tracking-widest flex items-center gap-2"><Euro className="h-3 w-3" /> Valore Contratto</CardTitle></CardHeader>
-                          <CardContent className="pt-4"><p className="text-3xl font-black text-slate-800 tracking-tighter">€{contractFinancials.total.toLocaleString('it-IT')}</p><Badge className="mt-2 bg-blue-50 text-blue-700 font-black text-[8px] uppercase">{viewingContract.paymentMethod}</Badge></CardContent>
+                          <CardContent className="pt-4"><p className="text-3xl font-black text-slate-800 tracking-tighter">€{contractFinancials.total.toLocaleString('it-IT')}</p><Badge className="mt-2 bg-blue-50 text-blue-700 font-black text-[8px] uppercase">{viewingContract.paymentStatus?.replace('_', ' ')}</Badge></CardContent>
                         </Card>
                         <Card className="border-none shadow-sm bg-white overflow-hidden">
                           <CardHeader className="bg-green-50/50 pb-2"><CardTitle className="text-[10px] font-black uppercase text-green-600 tracking-widest flex items-center gap-2"><CheckCircle2 className="h-3 w-3" /> Somma Incassata</CardTitle></CardHeader>
