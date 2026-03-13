@@ -153,6 +153,7 @@ export default function ContrattiPage() {
   const [assignNotes, setAssignNotes] = useState("");
   const [assignUsers, setAssignUsers] = useState<string[]>([]);
   const [assignChecklist, setAssignChecklist] = useState<OperationalChecklistItem[]>([]);
+  const [newChecklistItemLabel, setNewChecklistItemLabel] = useState("");
   const [isAssignmentModalOpen, setIsAssignmentModalOpen] = useState(false);
   const [editedOfficeNotes, setEditedOfficeNotes] = useState("");
 
@@ -564,7 +565,19 @@ export default function ContrattiPage() {
     setAssignNotes(item.assignmentNotes || "");
     setAssignUsers(item.assignedToIds || []);
     setAssignChecklist(item.operationalChecklist || []);
+    setNewChecklistItemLabel("");
     setIsAssignmentModalOpen(true);
+  };
+
+  const handleAddChecklistItem = () => {
+    if (!newChecklistItemLabel.trim()) return;
+    const newItem: OperationalChecklistItem = {
+      id: `CHK-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+      label: newChecklistItemLabel.trim(),
+      completed: false
+    };
+    setAssignChecklist(prev => [...prev, newItem]);
+    setNewChecklistItemLabel("");
   };
 
   const handleSaveAssignment = () => {
@@ -1690,30 +1703,95 @@ export default function ContrattiPage() {
 
         {/* Assignment Modal */}
         <Dialog open={isAssignmentModalOpen} onOpenChange={setIsAssignmentModalOpen}>
-          <DialogContent className="sm:max-w-[650px] rounded-[2.5rem] overflow-hidden p-0 border-none shadow-2xl">
+          <DialogContent className="sm:max-w-[700px] rounded-[2.5rem] overflow-hidden p-0 border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
-              <div className="flex items-center gap-4"><div className="p-4 bg-primary text-white rounded-2xl"><UserPlus className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">Pianificazione Lavorazione</DialogTitle></div></div>
-            </DialogHeader>
-            <div className="p-8 space-y-8">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                <div className="space-y-4">
-                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Team Ufficio Assegnato</Label>
-                  <div className="grid gap-2 max-h-[250px] overflow-y-auto pr-2">
-                    {assignableUsers.map(u => (
-                      <div key={u.id} className={cn("p-3 rounded-xl border flex items-center justify-between cursor-pointer", assignUsers.includes(u.id) ? "bg-primary/5 border-primary" : "bg-white hover:bg-slate-50")} onClick={() => { const current = [...assignUsers]; if (current.includes(u.id)) { setAssignUsers(current.filter(id => id !== u.id)); } else { setAssignUsers([...current, u.id]); } }}>
-                        <div className="flex items-center gap-3"><div className={cn("h-8 w-8 rounded-full flex items-center justify-center font-black text-xs", assignUsers.includes(u.id) ? "bg-primary text-white" : "bg-slate-100 text-slate-500")}>{u.name[0].toUpperCase()}</div><div><p className="text-xs font-bold text-slate-700">{u.name}</p></div></div>
-                        {assignUsers.includes(u.id) && <CheckCircle2 className="h-4 w-4 text-primary" />}
-                      </div>
-                    ))}
-                  </div>
+              <div className="flex items-center gap-4">
+                <div className="p-4 bg-primary text-white rounded-2xl">
+                  <UserPlus className="h-8 w-8" />
                 </div>
-                <div className="space-y-6">
-                  <div className="space-y-2"><Label className="text-[10px] uppercase font-black text-muted-foreground">Scadenza Pianificata</Label><Input type="date" className="h-12 rounded-xl" value={assignDeadline} onChange={e => setAssignDeadline(e.target.value)} /></div>
-                  <div className="space-y-2"><Label className="text-[10px] uppercase font-black text-muted-foreground">Note Operative</Label><Textarea placeholder="Istruzioni..." className="h-[120px]" value={assignNotes} onChange={e => setAssignNotes(e.target.value)} /></div>
+                <div>
+                  <DialogTitle className="text-2xl font-black">Pianificazione Lavorazione</DialogTitle>
+                  <DialogDescription className="text-xs font-bold uppercase text-primary tracking-widest mt-1">Configurazione task e assegnazione team</DialogDescription>
                 </div>
               </div>
-            </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between"><Button variant="ghost" onClick={() => setIsAssignmentModalOpen(false)} className="font-bold rounded-2xl h-12 px-8">Annulla</Button><Button onClick={handleSaveAssignment} className="bg-primary text-white font-black px-10 rounded-xl h-12 shadow-lg gap-2">Salva Pianificazione <Check className="h-4 w-4" /></Button></DialogFooter>
+            </DialogHeader>
+            <ScrollArea className="max-h-[70vh]">
+              <div className="p-8 space-y-8">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                  <div className="space-y-4">
+                    <Label className="text-[10px] uppercase font-black text-muted-foreground">Team Ufficio Assegnato</Label>
+                    <div className="grid gap-2 max-h-[250px] overflow-y-auto pr-2">
+                      {assignableUsers.map(u => (
+                        <div key={u.id} className={cn("p-3 rounded-xl border flex items-center justify-between cursor-pointer", assignUsers.includes(u.id) ? "bg-primary/5 border-primary" : "bg-white hover:bg-slate-50")} onClick={() => { const current = [...assignUsers]; if (current.includes(u.id)) { setAssignUsers(current.filter(id => id !== u.id)); } else { setAssignUsers([...current, u.id]); } }}>
+                          <div className="flex items-center gap-3"><div className={cn("h-8 w-8 rounded-full flex items-center justify-center font-black text-xs", assignUsers.includes(u.id) ? "bg-primary text-white" : "bg-slate-100 text-slate-500")}>{u.name[0].toUpperCase()}</div><div><p className="text-xs font-bold text-slate-700">{u.name}</p></div></div>
+                          {assignUsers.includes(u.id) && <CheckCircle2 className="h-4 w-4 text-primary" />}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="space-y-6">
+                    <div className="space-y-2"><Label className="text-[10px] uppercase font-black text-muted-foreground">Scadenza Pianificata</Label><Input type="date" className="h-12 rounded-xl" value={assignDeadline} onChange={e => setAssignDeadline(e.target.value)} /></div>
+                    <div className="space-y-2"><Label className="text-[10px] uppercase font-black text-muted-foreground">Note Operative</Label><Textarea placeholder="Istruzioni..." className="h-[120px]" value={assignNotes} onChange={e => setAssignNotes(e.target.value)} /></div>
+                  </div>
+                </div>
+
+                <div className="space-y-4 pt-6 border-t">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-[10px] uppercase font-black text-primary flex items-center gap-2 tracking-widest">
+                      <ListTodo className="h-3.5 w-3.5" /> Checklist Operativa Lavorazione
+                    </Label>
+                    <Badge variant="secondary" className="font-bold">{assignChecklist.length} Task</Badge>
+                  </div>
+                  
+                  <div className="flex gap-2">
+                    <Input 
+                      placeholder="Aggiungi un task operativo (es. Sopralluogo, Redazione documento...)" 
+                      value={newChecklistItemLabel}
+                      onChange={e => setNewChecklistItemLabel(e.target.value)}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddChecklistItem();
+                        }
+                      }}
+                      className="h-11 rounded-xl"
+                    />
+                    <Button type="button" onClick={handleAddChecklistItem} className="h-11 rounded-xl px-6 font-bold shadow-sm">
+                      <Plus className="h-4 w-4 mr-2" /> Aggiungi
+                    </Button>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4">
+                    {assignChecklist.map((item) => (
+                      <div key={item.id} className="flex items-center justify-between p-3 bg-white border border-slate-100 rounded-xl shadow-sm group hover:border-primary/30 transition-all animate-in zoom-in-95">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="h-2 w-2 rounded-full bg-primary/30 group-hover:bg-primary transition-colors shrink-0" />
+                          <span className="text-xs font-bold text-slate-700 truncate pr-2 leading-tight">{item.label}</span>
+                        </div>
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="h-8 w-8 text-destructive hover:bg-red-50 hover:text-red-600 rounded-lg shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
+                          onClick={() => setAssignChecklist(prev => prev.filter(i => i.id !== item.id))}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ))}
+                    {assignChecklist.length === 0 && (
+                      <div className="col-span-full py-8 flex flex-col items-center justify-center text-muted-foreground italic bg-slate-50 border border-dashed rounded-2xl">
+                        <ListTodo className="h-8 w-8 mb-2 opacity-10" />
+                        <p className="text-[10px] font-bold uppercase tracking-wider opacity-40">Nessun task operativo definito per questa lavorazione.</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </ScrollArea>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
+              <Button variant="ghost" onClick={() => setIsAssignmentModalOpen(false)} className="font-bold rounded-2xl h-12 px-8">Annulla</Button>
+              <Button onClick={handleSaveAssignment} className="bg-primary text-white font-black px-10 rounded-xl h-12 shadow-lg gap-2">Salva Pianificazione <Check className="h-4 w-4" /></Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       </div>
