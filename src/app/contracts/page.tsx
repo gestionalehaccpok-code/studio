@@ -363,7 +363,6 @@ export default function ContrattiPage() {
       discount: adjustmentType === 'discount' ? adjustmentValue : 0,
       initialPayment: initialPayment,
       paymentMethod: paymentMethod,
-      paymentProofName: paymentProofFile?.name,
       installments: isInstallmentPlan ? installments : [],
       payments: initialPayment > 0 ? [{ id: 'P-INITIAL', date: format(new Date(), 'yyyy-MM-dd'), amount: initialPayment, method: paymentMethod, note: paymentProofNote || 'Acconto alla firma' }] : [],
       items: items,
@@ -372,9 +371,17 @@ export default function ContrattiPage() {
       createdBy: currentUserProfile.id,
       officeNotes: officeNotes,
       attachments: [...attachments, ...(paymentProofFile ? [paymentProofFile] : [])],
+      ...(paymentProofFile?.name && { paymentProofName: paymentProofFile.name }),
       signature: signatureMethod === 'grafica' 
         ? { method: 'grafica', data: canvasRef.current?.toDataURL() } 
-        : { method: 'otp', otpDetails: { code: randomOtpCode, phone: (isAddingNewClient ? newClientData.phone : allClients.find(c => c.id === selectedClientId)?.phone) || "", timestamp: otpTimestamp || new Date().toISOString() } }
+        : { 
+            method: 'otp', 
+            otpDetails: { 
+              code: randomOtpCode, 
+              phone: (isAddingNewClient ? newClientData.phone : allClients.find(c => c.id === selectedClientId)?.phone) || "", 
+              timestamp: otpTimestamp || new Date().toISOString() 
+            } 
+          }
     };
 
     addJob(newJob);
@@ -1048,10 +1055,6 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Altre Modali (Import, Add Trainee, etc) rimangono invariate ma devono essere incluse se presenti nel file originale */}
-        {/* ... (Modali Importa, Aggiungi Corsista, Dettaglio Contratto etc come definite nel file originale) ... */}
-        {/* Includo solo le definizioni minime necessarie per evitare errori di compilazione se non sono già esportate */}
-        
         <Dialog open={isImportTraineeOpen} onOpenChange={setIsImportTraineeOpen}>
           <DialogContent className="sm:max-w-[500px] rounded-[2rem]">
             <DialogHeader><DialogTitle className="flex items-center gap-2 text-xl font-black"><Users className="h-6 w-6 text-primary" /> Importa Corsisti</DialogTitle></DialogHeader>
@@ -1100,7 +1103,7 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Dettaglio Contratto (per Visualizzazione) */}
+        {/* Modal Dettaglio Contratto */}
         <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
           <DialogContent className="sm:max-w-[1000px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
@@ -1156,7 +1159,6 @@ export default function ContrattiPage() {
                     </div>
                   </TabsContent>
                   
-                  {/* ... Altri contenuti dei Tab ... */}
                   <TabsContent value="pagamenti" className="h-full m-0 p-8 overflow-y-auto">
                     <div className="max-w-5xl mx-auto space-y-10">
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -1173,7 +1175,80 @@ export default function ContrattiPage() {
                       </div>
                     </div>
                   </TabsContent>
-                  {/* ... Fine Tab Pagamenti ... */}
+
+                  <TabsContent value="allegati" className="h-full m-0 p-8 overflow-y-auto">
+                    <div className="max-w-4xl mx-auto space-y-12">
+                      <div className="space-y-6">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-3 text-primary">
+                            <div className="p-2.5 bg-primary/10 rounded-xl shadow-sm"><Info className="h-6 w-6" /></div>
+                            <h3 className="font-black text-xl uppercase tracking-tight text-slate-800">Istruzioni Operative</h3>
+                          </div>
+                          {(isAdmin || viewingContract?.createdBy === currentUserProfile?.id) && (
+                            <Button size="sm" variant="outline" className="h-9 font-black text-[10px] uppercase rounded-xl px-5 shadow-sm bg-white" onClick={handleUpdateDetailNotes}>Salva Istruzioni</Button>
+                          )}
+                        </div>
+                        <Textarea value={editedOfficeNotes} onChange={(e) => setEditedOfficeNotes(e.target.value)} placeholder="Inserisci note tecniche o istruzioni operative per chi dovrà gestire la pratica..." className="min-h-[180px] bg-white border-2 border-slate-100 shadow-inner p-6 text-sm font-medium rounded-3xl leading-relaxed focus-visible:ring-primary/20 focus-visible:border-primary/30" />
+                      </div>
+                      <Separator className="bg-slate-200/50" />
+                      <div className="space-y-8">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-3 text-primary">
+                            <div className="p-2.5 bg-primary/10 rounded-xl shadow-sm"><Paperclip className="h-6 w-6" /></div>
+                            <h3 className="font-black text-xl uppercase tracking-tight text-slate-800">Fascicolo Digitale</h3>
+                          </div>
+                          <Badge variant="secondary" className="font-black text-[10px] px-3 h-6 bg-slate-100 text-slate-500 uppercase">{(viewingContract?.attachments || []).length} Documenti</Badge>
+                        </div>
+                        <div className="border-2 border-dashed border-slate-200 rounded-[2.5rem] p-12 flex flex-col items-center justify-center bg-white hover:bg-primary/[0.02] hover:border-primary/30 transition-all cursor-pointer group shadow-sm" onClick={() => updateAttachmentsRef.current?.click()}>
+                          <div className="p-5 bg-slate-50 rounded-full mb-4 group-hover:bg-primary/10 group-hover:scale-110 transition-all duration-300"><Upload className="h-10 w-10 text-slate-300 group-hover:text-primary transition-colors" /></div>
+                          <p className="text-sm font-black text-slate-600 uppercase tracking-widest">Trascina o clicca per aggiungere nuovi file</p>
+                          <p className="text-[10px] text-slate-400 font-bold mt-2 uppercase">PDF, Immagini, Word (Max 10MB)</p>
+                          <input type="file" multiple className="hidden" ref={updateAttachmentsRef} onChange={handleAddDetailAttachment} />
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                          {(viewingContract?.attachments || []).map((file, i) => (
+                            <div key={i} className="flex items-center justify-between p-5 bg-white border border-slate-100 rounded-3xl shadow-sm hover:ring-4 ring-primary/5 transition-all group">
+                              <div className="flex items-center gap-4">
+                                <div className="p-3.5 bg-slate-50 rounded-2xl text-slate-400 group-hover:bg-primary/10 group-hover:text-primary transition-colors"><FileText className="h-6 w-6" /></div>
+                                <div className="flex flex-col min-w-0">
+                                  <span className="text-sm font-black text-slate-700 truncate max-w-[180px] leading-tight mb-0.5">{file.name}</span>
+                                  <span className="text-[10px] text-muted-foreground uppercase font-black">{file.size}</span>
+                                </div>
+                              </div>
+                              <div className="flex gap-1.5">
+                                <Button variant="ghost" size="icon" className="h-10 w-10 text-primary bg-slate-50 hover:bg-primary hover:text-white rounded-xl shadow-sm" onClick={() => { if(file.url) window.open(file.url, '_blank'); }}><FileDown className="h-5 w-5" /></Button>
+                                <Button variant="ghost" size="icon" className="h-10 w-10 text-destructive opacity-0 group-hover:opacity-100 transition-opacity bg-red-50 hover:bg-red-500 hover:text-white rounded-xl" onClick={() => handleRemoveDetailAttachment(i)}><Trash2 className="h-5 w-5" /></Button>
+                              </div>
+                            </div>
+                          ))}
+                          {(!viewingContract?.attachments || viewingContract.attachments.length === 0) && (
+                            <div className="col-span-2 py-20 flex flex-col items-center justify-center text-muted-foreground italic bg-white/50 border-2 border-dashed border-slate-100 rounded-[2.5rem]">
+                              <Paperclip className="h-12 w-12 mb-4 opacity-10" /><p className="text-sm font-bold opacity-30 uppercase tracking-widest">Nessun documento allegato alla pratica</p>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </TabsContent>
+
+                  <TabsContent value="chat" className="h-full m-0 p-8 flex flex-col overflow-hidden">
+                    <div className="flex-1 overflow-y-auto mb-6 pr-4 space-y-6 max-w-4xl mx-auto w-full">
+                      {viewingContract?.internalMessages?.map((msg, i) => {
+                        const isMe = msg.authorId === currentUserProfile?.id;
+                        const author = users.find(u => u.id === msg.authorId);
+                        return (
+                          <div key={i} className={cn("flex flex-col max-w-[85%]", isMe ? "ml-auto items-end" : "mr-auto items-start")}>
+                            <div className={cn("px-5 py-4 rounded-3xl shadow-sm text-sm font-medium leading-relaxed", isMe ? "bg-primary text-white rounded-tr-none shadow-primary/10" : "bg-white border-2 border-slate-50 text-slate-700 rounded-tl-none shadow-slate-100")}>{msg.text}</div>
+                            <div className="flex items-center gap-2 mt-2 px-2"><span className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">{author?.name}</span><div className="h-1 w-1 rounded-full bg-slate-300" /><span className="text-[10px] font-bold text-slate-400">{msg.date}</span></div>
+                          </div>
+                        );
+                      })}
+                      {(!viewingContract?.internalMessages || viewingContract.internalMessages.length === 0) && (
+                        <div className="h-full flex flex-col items-center justify-center text-muted-foreground italic"><div className="p-6 bg-white rounded-full shadow-inner border mb-4"><MessageSquare className="h-12 w-12 opacity-10" /></div><p className="text-sm font-bold opacity-40">Inizia una conversazione con il consulente referente.</p></div>
+                      )}
+                    </div>
+                    <div className="max-w-4xl mx-auto w-full flex gap-3 items-center bg-white p-2 rounded-3xl border-2 border-slate-50 shadow-lg"><Input placeholder="Digita un messaggio interno..." className="border-none shadow-none focus-visible:ring-0 text-sm font-medium h-12 px-4" value={chatMessage} onChange={e => setChatMessage(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleSendMessage()} /><Button size="icon" className="rounded-2xl h-12 w-12 shrink-0 shadow-lg shadow-primary/20 transition-all hover:scale-105" onClick={handleSendMessage} disabled={!chatMessage.trim()}><Send className="h-5 w-5" /></Button></div>
+                  </TabsContent>
                 </div>
               </Tabs>
             )}
