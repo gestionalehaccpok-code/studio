@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -28,7 +27,7 @@ import {
 } from "@/components/ui/select";
 import { 
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
-  AlertDialogDescription, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger 
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger 
 } from "@/components/ui/alert-dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -1303,7 +1302,7 @@ export default function ContrattiPage() {
               </DialogTitle>
             </DialogHeader>
             <div className="flex-1 overflow-y-auto p-6">
-              <ClientForm formData={modalClientData} setFormData={setModalClientData} />
+              <ClientForm formData={modalClientData} setFormData={setFormData} />
             </div>
             <DialogFooter className="p-6 border-t bg-muted/20">
               <Button variant="ghost" onClick={() => setIsClientModalOpen(false)}>Annulla</Button>
