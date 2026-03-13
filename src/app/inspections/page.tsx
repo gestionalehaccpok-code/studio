@@ -148,8 +148,8 @@ export default function InspectionsPage() {
 
   const filteredReports = useMemo(() => {
     return accessibleReports.filter(r => {
-      const contract = allContracts.find(c => c.id === r.contractId);
-      const client = allClients.find(cl => cl.id === (contract?.clientId || r.id.split('-')[0]));
+      const client = allClients.find(cl => cl.id === r.clientId) || 
+                     allClients.find(cl => allContracts.find(j => j.id === r.contractId)?.clientId === cl.id);
       
       const matchesSearch = searchQuery === "" || r.id.toLowerCase().includes(searchQuery.toLowerCase()) || r.contractId.toLowerCase().includes(searchQuery.toLowerCase());
       const matchesClient = clientFilter === "" || client?.name.toLowerCase().includes(clientFilter.toLowerCase());
@@ -221,6 +221,7 @@ export default function InspectionsPage() {
 
     const newReport: InspectionReport = {
       id: `VRB-${format(new Date(), 'yyyy')}-${(reports.length + 1).toString().padStart(3, '0')}`,
+      clientId: selectedClientId,
       contractId: selectedContractId || "GENERIC-CONTRACT",
       date: format(new Date(), 'dd/MM/yyyy'),
       inspectorId: currentUserProfile.id,
@@ -285,7 +286,8 @@ export default function InspectionsPage() {
 
   const handleShareWhatsApp = () => {
     if (!viewingReport) return;
-    const client = allClients.find(c => c.contractIds.includes(viewingReport.contractId) || viewingReport.id.startsWith(c.id));
+    const client = allClients.find(c => c.id === viewingReport.clientId) || 
+                   allClients.find(c => allContracts.find(j => j.id === viewingReport.contractId)?.clientId === c.id);
     const text = `Gentile cliente, le inviamo il verbale di ispezione ${viewingReport.id} del ${viewingReport.date}. Saluti Chemichal SpA`;
     const url = `https://wa.me/${client?.phone.replace(/\s+/g, '') || ''}?text=${encodeURIComponent(text)}`;
     window.open(url, '_blank');
@@ -435,7 +437,8 @@ export default function InspectionsPage() {
               <TableBody>
                 {filteredReports.map(r => {
                   const contract = allContracts.find(c => c.id === r.contractId);
-                  const client = allClients.find(cl => cl.id === (contract?.clientId || selectedClientId));
+                  const client = allClients.find(cl => cl.id === r.clientId) || 
+                                 allClients.find(cl => contract?.clientId === cl.id);
                   const inspector = users.find(u => u.id === r.inspectorId);
                   return (
                     <TableRow key={r.id} className="hover:bg-slate-50/50 transition-colors group">
@@ -553,7 +556,8 @@ export default function InspectionsPage() {
                       <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b pb-1">Dati Committente</h3>
                       <div className="space-y-0.5">
                         {(() => {
-                          const client = allClients.find(c => c.contractIds.includes(viewingReport?.contractId || '') || viewingReport?.id.startsWith(c.id));
+                          const client = allClients.find(c => c.id === viewingReport?.clientId) || 
+                                         allClients.find(c => allContracts.find(j => j.id === viewingReport?.contractId)?.clientId === c.id);
                           return (
                             <>
                               <p className="text-sm font-black text-slate-800">{client?.name || "N/D"}</p>
@@ -714,7 +718,8 @@ export default function InspectionsPage() {
                 <div className="space-y-3">
                   <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b pb-1">Committente</h3>
                   {(() => {
-                    const client = allClients.find(c => c.contractIds.includes(viewingReport.contractId) || viewingReport.id.startsWith(c.id));
+                    const client = allClients.find(c => c.id === viewingReport.clientId) || 
+                                   allClients.find(c => allContracts.find(j => j.id === viewingReport.contractId)?.clientId === c.id);
                     return (
                       <div className="text-xs">
                         <p className="font-black text-slate-800">{client?.name || "N/D"}</p>
@@ -792,7 +797,7 @@ export default function InspectionsPage() {
           </div>
         )}
 
-        {/* Wizard Nuovo Verbale - Design Uniformato al Wizard Contratti */}
+        {/* Wizard Nuovo Verbale */}
         <Dialog open={isNewReportOpen} onOpenChange={(open) => { setIsNewReportOpen(open); if(!open) resetForm(); }}>
           <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50 relative">

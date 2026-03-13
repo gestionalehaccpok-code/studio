@@ -208,6 +208,7 @@ export interface WorkOrder {
 
 export interface InspectionReport {
   id: string;
+  clientId: string;
   contractId: string;
   workOrderId?: string;
   date: string;
