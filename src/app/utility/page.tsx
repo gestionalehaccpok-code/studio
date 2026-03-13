@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -18,7 +19,8 @@ import {
   X,
   FileDown,
   ExternalLink,
-  Check
+  Check,
+  Eye
 } from "lucide-react";
 import { useState, useMemo, useRef } from "react";
 import { useUtility } from "@/lib/contexts/UtilityContext";
@@ -85,25 +87,41 @@ export default function UtilityPage() {
     addFile(newUtilityFile);
     toast({
       title: "File Caricato",
-      description: `Il documento ${selectedFile.name} è ora disponibile per tutti gli utenti.`,
+      description: `Il documento ${selectedFile.name} è ora disponibile. Nota: in questa versione demo, i file sono salvati come riferimenti locali della sessione corrente.`,
     });
 
     setIsNewUploadOpen(false);
     setSelectedFile(null);
   };
 
+  const handleView = (url: string) => {
+    if (!url) return;
+    window.open(url, '_blank');
+  };
+
   const handleDownload = (file: any) => {
-    const link = document.createElement('a');
-    link.href = file.url;
-    link.download = file.name;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    if (!file.url) return;
     
-    toast({
-      title: "Download Avviato",
-      description: `Il file ${file.name} è in fase di scaricamento.`
-    });
+    try {
+      const link = document.createElement('a');
+      link.href = file.url;
+      link.setAttribute('download', file.name);
+      link.setAttribute('target', '_blank');
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      
+      toast({
+        title: "Download Avviato",
+        description: `Il file ${file.name} è in fase di scaricamento.`
+      });
+    } catch (error) {
+      toast({
+        title: "Errore Download",
+        description: "Impossibile scaricare il file. Prova ad aprirlo direttamente.",
+        variant: "destructive"
+      });
+    }
   };
 
   return (
@@ -179,6 +197,15 @@ export default function UtilityPage() {
                     </TableCell>
                     <TableCell className="text-right pr-6">
                       <div className="flex justify-end gap-2">
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="h-9 w-9 text-slate-500 hover:bg-slate-100 rounded-xl"
+                          onClick={() => handleView(file.url)}
+                          title="Visualizza PDF"
+                        >
+                          <Eye className="h-5 w-5" />
+                        </Button>
                         <Button 
                           variant="ghost" 
                           size="icon" 
@@ -286,7 +313,7 @@ export default function UtilityPage() {
               <Alert className="bg-blue-50 border-blue-100">
                 <Info className="h-4 w-4 text-blue-600" />
                 <AlertDescription className="text-[11px] text-blue-800 leading-tight">
-                  I file caricati in questa sezione saranno <strong>visibili e scaricabili da chiunque</strong> abbia accesso alla piattaforma. Carica solo documentazione di pubblica utilità per il team.
+                  I file caricati in questa sezione saranno <strong>visibili e scaricabili da chiunque</strong> abbia accesso alla piattaforma. In questa versione di test, i file risiedono nella memoria del browser.
                 </AlertDescription>
               </Alert>
             </div>
