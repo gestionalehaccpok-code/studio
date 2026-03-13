@@ -942,7 +942,16 @@ export default function ContrattiPage() {
                         <Card key={id} className="overflow-hidden border-none shadow-lg bg-white rounded-3xl">
                           <CardHeader className="bg-slate-50/50 pb-4">
                             <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-4"><div className="p-3 bg-white rounded-2xl shadow-sm text-primary">{isTraining ? <GraduationCap className="h-6 w-6" /> : <ShieldCheck className="h-6 w-6" />}</div><div><CardTitle className="text-lg font-black text-slate-800">{service?.name}</CardTitle><CardDescription className="text-[10px] font-bold uppercase tracking-widest">{service?.type}</CardDescription></div></div>
+                              <div className="flex items-center gap-4">
+                                <div className="p-3 bg-white rounded-2xl shadow-sm text-primary">{isTraining ? <GraduationCap className="h-6 w-6" /> : <ShieldCheck className="h-6 w-6" />}</div>
+                                <div>
+                                  <CardTitle className="text-lg font-black text-slate-800">{service?.name}</CardTitle>
+                                  <div className="flex gap-2 mt-0.5">
+                                    <span className="text-[9px] font-bold uppercase tracking-widest text-primary">{service?.category}</span>
+                                    {service?.subcategory && <span className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground">• {service.subcategory}</span>}
+                                  </div>
+                                </div>
+                              </div>
                               <div className="flex items-center gap-6">
                                 <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Prezzo Un. (€)</Label><Input type="number" className="h-9 w-24 rounded-xl text-xs font-bold" value={config.price} onChange={e => setServiceConfigs({...serviceConfigs, [id]: {...config, price: parseFloat(e.target.value)}})} /></div>
                                 <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Qtà</Label><Input type="number" className="h-9 w-16 rounded-xl text-xs font-bold" value={config.qty} onChange={e => setServiceConfigs({...serviceConfigs, [id]: {...config, qty: parseInt(e.target.value)}})} disabled={isTraining} /></div>
@@ -1292,16 +1301,23 @@ export default function ContrattiPage() {
                               </TableRow>
                             </TableHeader>
                             <TableBody>
-                              {viewingContract?.items?.map((item, idx) => (
-                                <TableRow key={idx} className="border-b border-slate-100 last:border-0">
-                                  <TableCell className="text-xs font-black py-5 pl-6">
-                                    {item.name}
-                                    {item.description && <p className="text-[10px] font-medium text-slate-400 mt-1">{item.description}</p>}
-                                  </TableCell>
-                                  <TableCell className="text-xs text-center font-bold">{item.qty}</TableCell>
-                                  <TableCell className="text-xs text-right font-black pr-6">€{(item.price * item.qty).toLocaleString('it-IT')}</TableCell>
-                                </TableRow>
-                              ))}
+                              {viewingContract?.items?.map((item, idx) => {
+                                const sDetail = catalogServices.find(s => s.id === item.serviceId);
+                                return (
+                                  <TableRow key={idx} className="border-b border-slate-100 last:border-0">
+                                    <TableCell className="text-xs font-black py-5 pl-6">
+                                      {item.name}
+                                      <div className="flex gap-1 mt-1">
+                                        {sDetail?.category && <Badge variant="outline" className="text-[7px] h-3 px-1.5 border-primary/20 text-primary font-black uppercase bg-primary/5">{sDetail.category}</Badge>}
+                                        {sDetail?.subcategory && <Badge variant="outline" className="text-[7px] h-3 px-1.5 border-slate-200 text-slate-400 font-black uppercase">{sDetail.subcategory}</Badge>}
+                                      </div>
+                                      {item.description && <p className="text-[10px] font-medium text-slate-400 mt-1.5">{item.description}</p>}
+                                    </TableCell>
+                                    <TableCell className="text-xs text-center font-bold">{item.qty}</TableCell>
+                                    <TableCell className="text-xs text-right font-black pr-6">€{(item.price * item.qty).toLocaleString('it-IT')}</TableCell>
+                                  </TableRow>
+                                );
+                              })}
                             </TableBody>
                           </Table>
                         </div>
@@ -1358,63 +1374,72 @@ export default function ContrattiPage() {
                       </div>
 
                       <div className="grid gap-8">
-                        {viewingContract.items?.filter(item => (item.trainees?.length || 0) > 0).map((item, sIdx) => (
-                          <div key={sIdx} className="space-y-4">
-                            <div className="flex items-center justify-between border-b pb-2">
-                              <h4 className="font-black text-primary uppercase tracking-widest text-sm flex items-center gap-2">
-                                <ShieldCheck className="h-4 w-4" /> {item.name}
-                              </h4>
-                              <Badge variant="outline" className="font-bold">{item.trainees?.length} Iscritti</Badge>
-                            </div>
-                            
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                              {item.trainees?.map((t, tIdx) => (
-                                <Card key={tIdx} className="border-none shadow-sm hover:ring-2 ring-primary/10 transition-all bg-white overflow-hidden">
-                                  <CardHeader className="bg-slate-50/50 border-b pb-3 pt-4 px-4">
-                                    <div className="flex items-center justify-between">
-                                      <div className="flex flex-col min-w-0">
-                                        <CardTitle className="text-sm font-black text-slate-800 uppercase truncate pr-2">{t.name}</CardTitle>
-                                        {t.jobRole && <span className="text-[10px] font-bold text-primary uppercase mt-0.5">{t.jobRole}</span>}
+                        {viewingContract.items?.filter(item => (item.trainees?.length || 0) > 0).map((item, sIdx) => {
+                          const sDetail = catalogServices.find(s => s.id === item.serviceId);
+                          return (
+                            <div key={sIdx} className="space-y-4">
+                              <div className="flex items-center justify-between border-b pb-2">
+                                <div className="flex flex-col">
+                                  <h4 className="font-black text-primary uppercase tracking-widest text-sm flex items-center gap-2">
+                                    <ShieldCheck className="h-4 w-4" /> {item.name}
+                                  </h4>
+                                  <div className="flex gap-2 mt-1">
+                                    {sDetail?.category && <span className="text-[9px] font-black text-slate-400 uppercase tracking-tighter">Area: {sDetail.category}</span>}
+                                    {sDetail?.subcategory && <span className="text-[9px] font-black text-slate-400 uppercase tracking-tighter">• {sDetail.subcategory}</span>}
+                                  </div>
+                                </div>
+                                <Badge variant="outline" className="font-bold">{item.trainees?.length} Iscritti</Badge>
+                              </div>
+                              
+                              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                {item.trainees?.map((t, tIdx) => (
+                                  <Card key={tIdx} className="border-none shadow-sm hover:ring-2 ring-primary/10 transition-all bg-white overflow-hidden">
+                                    <CardHeader className="bg-slate-50/50 border-b pb-3 pt-4 px-4">
+                                      <div className="flex items-center justify-between">
+                                        <div className="flex flex-col min-w-0">
+                                          <CardTitle className="text-sm font-black text-slate-800 uppercase truncate pr-2">{t.name}</CardTitle>
+                                          {t.jobRole && <span className="text-[10px] font-bold text-primary uppercase mt-0.5">{t.jobRole}</span>}
+                                        </div>
+                                        <Users className="h-3.5 w-3.5 text-slate-400 shrink-0" />
                                       </div>
-                                      <Users className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                                    </div>
-                                  </CardHeader>
-                                  <CardContent className="p-4 space-y-3">
-                                    <div className="space-y-1.5">
-                                      <p className="text-[10px] font-black text-muted-foreground uppercase flex items-center gap-1.5">
-                                        <Calendar className="h-3 w-3" /> Nascita
-                                      </p>
-                                      <p className="text-xs font-bold text-slate-700">
-                                        {formatDateSafe(t.birthDate)} a {t.birthPlace || 'N/D'}
-                                      </p>
-                                    </div>
-                                    <Separator className="bg-slate-100" />
-                                    <div className="grid grid-cols-1 gap-2">
-                                      {t.email ? (
-                                        <div className="flex items-center gap-2 text-[10px] font-medium text-slate-600 truncate">
-                                          <Mail className="h-3 w-3 text-primary shrink-0" /> {t.email}
-                                        </div>
-                                      ) : (
-                                        <div className="flex items-center gap-2 text-[10px] font-medium text-muted-foreground italic">
-                                          <Mail className="h-3 w-3 opacity-30 shrink-0" /> Email non presente
-                                        </div>
-                                      )}
-                                      {t.phone ? (
-                                        <div className="flex items-center gap-2 text-[10px] font-medium text-slate-600">
-                                          <Phone className="h-3 w-3 text-primary shrink-0" /> {t.phone}
-                                        </div>
-                                      ) : (
-                                        <div className="flex items-center gap-2 text-[10px] font-medium text-muted-foreground italic">
-                                          <Phone className="h-3 w-3 opacity-30 shrink-0" /> Telefono non presente
-                                        </div>
-                                      )}
-                                    </div>
-                                  </CardContent>
-                                </Card>
-                              ))}
+                                    </CardHeader>
+                                    <CardContent className="p-4 space-y-3">
+                                      <div className="space-y-1.5">
+                                        <p className="text-[10px] font-black text-muted-foreground uppercase flex items-center gap-1.5">
+                                          <Calendar className="h-3 w-3" /> Nascita
+                                        </p>
+                                        <p className="text-xs font-bold text-slate-700">
+                                          {formatDateSafe(t.birthDate)} a {t.birthPlace || 'N/D'}
+                                        </p>
+                                      </div>
+                                      <Separator className="bg-slate-100" />
+                                      <div className="grid grid-cols-1 gap-2">
+                                        {t.email ? (
+                                          <div className="flex items-center gap-2 text-[10px] font-medium text-slate-600 truncate">
+                                            <Mail className="h-3 w-3 text-primary shrink-0" /> {t.email}
+                                          </div>
+                                        ) : (
+                                          <div className="flex items-center gap-2 text-[10px] font-medium text-muted-foreground italic">
+                                            <Mail className="h-3 w-3 opacity-30 shrink-0" /> Email non presente
+                                          </div>
+                                        )}
+                                        {t.phone ? (
+                                          <div className="flex items-center gap-2 text-[10px] font-medium text-slate-600">
+                                            <Phone className="h-3 w-3 text-primary shrink-0" /> {t.phone}
+                                          </div>
+                                        ) : (
+                                          <div className="flex items-center gap-2 text-[10px] font-medium text-muted-foreground italic">
+                                            <Phone className="h-3 w-3 opacity-30 shrink-0" /> Telefono non presente
+                                          </div>
+                                        )}
+                                      </div>
+                                    </CardContent>
+                                  </Card>
+                                ))}
+                              </div>
                             </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     </div>
                   </TabsContent>
@@ -1589,7 +1614,7 @@ export default function ContrattiPage() {
             <div id="export-trainees-container" className="bg-white p-16 w-[800px] text-slate-800 flex flex-col min-h-[1100px] rounded-lg">
               <div className="flex justify-between items-start border-b-2 border-primary pb-8 mb-10">
                 <div className="space-y-2">
-                  {logo && <img src={logo.imageUrl} alt="Logo" width="180" className="mb-2 object-contain" />}
+                  {logo && <img src={logo.imageUrl} alt="Logo" width={180} className="mb-2 object-contain" />}
                   <h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2>
                   <p className="text-[10px] leading-relaxed text-slate-500 font-bold">
                     Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
@@ -1610,40 +1635,49 @@ export default function ContrattiPage() {
               </div>
 
               <div className="space-y-12 flex-1">
-                {viewingContract.items?.filter(item => (item.trainees?.length || 0) > 0).map((item, idx) => (
-                  <div key={idx} className="space-y-4">
-                    <div className="flex items-center justify-between border-b-2 border-slate-100 pb-2">
-                      <h4 className="font-black text-primary uppercase text-xs tracking-widest">{item.name}</h4>
-                      <p className="text-[10px] font-black text-slate-400 uppercase">{item.trainees?.length} Partecipanti</p>
-                    </div>
-                    <Table>
-                      <TableHeader className="bg-slate-50">
-                        <TableRow>
-                          <TableHead className="text-[9px] font-black uppercase">Nominativo</TableHead>
-                          <TableHead className="text-[9px] font-black uppercase">Data/Luogo Nascita</TableHead>
-                          <TableHead className="text-[9px] font-black uppercase">Mansione</TableHead>
-                          <TableHead className="text-[9px] font-black uppercase text-right">Contatti</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {item.trainees?.map((t, tIdx) => (
-                          <TableRow key={tIdx} className="border-b border-slate-100 last:border-0">
-                            <TableCell className="text-[10px] font-black py-4">{t.name}</TableCell>
-                            <TableCell className="text-[10px] font-medium text-slate-600">
-                              {formatDateSafe(t.birthDate)}<br/>
-                              <span className="text-[8px] font-bold text-slate-400 uppercase">{t.birthPlace || 'N/D'}</span>
-                            </TableCell>
-                            <TableCell className="text-[10px] font-black text-primary uppercase">{t.jobRole || '—'}</TableCell>
-                            <TableCell className="text-[10px] text-right space-y-0.5">
-                              <p className="font-medium text-slate-700">{t.email || '—'}</p>
-                              <p className="font-bold text-slate-400">{t.phone || '—'}</p>
-                            </TableCell>
+                {viewingContract.items?.filter(item => (item.trainees?.length || 0) > 0).map((item, idx) => {
+                  const sDetail = catalogServices.find(s => s.id === item.serviceId);
+                  return (
+                    <div key={idx} className="space-y-4">
+                      <div className="flex flex-col border-b-2 border-slate-100 pb-2">
+                        <div className="flex items-center justify-between">
+                          <h4 className="font-black text-primary uppercase text-xs tracking-widest">{item.name}</h4>
+                          <p className="text-[10px] font-black text-slate-400 uppercase">{item.trainees?.length} Partecipanti</p>
+                        </div>
+                        <div className="flex gap-2 mt-1">
+                          {sDetail?.category && <span className="text-[8px] font-bold text-slate-400 uppercase">Area: {sDetail.category}</span>}
+                          {sDetail?.subcategory && <span className="text-[8px] font-bold text-slate-400 uppercase">• {sDetail.subcategory}</span>}
+                        </div>
+                      </div>
+                      <Table>
+                        <TableHeader className="bg-slate-50">
+                          <TableRow>
+                            <TableHead className="text-[9px] font-black uppercase">Nominativo</TableHead>
+                            <TableHead className="text-[9px] font-black uppercase">Data/Luogo Nascita</TableHead>
+                            <TableHead className="text-[9px] font-black uppercase">Mansione</TableHead>
+                            <TableHead className="text-[9px] font-black uppercase text-right">Contatti</TableHead>
                           </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </div>
-                ))}
+                        </TableHeader>
+                        <TableBody>
+                          {item.trainees?.map((t, tIdx) => (
+                            <TableRow key={tIdx} className="border-b border-slate-100 last:border-0">
+                              <TableCell className="text-[10px] font-black py-4">{t.name}</TableCell>
+                              <TableCell className="text-[10px] font-medium text-slate-600">
+                                {formatDateSafe(t.birthDate)}<br/>
+                                <span className="text-[8px] font-bold text-slate-400 uppercase">{t.birthPlace || 'N/D'}</span>
+                              </TableCell>
+                              <TableCell className="text-[10px] font-black text-primary uppercase">{t.jobRole || '—'}</TableCell>
+                              <TableCell className="text-[10px] text-right space-y-0.5">
+                                <p className="font-medium text-slate-700">{t.email || '—'}</p>
+                                <p className="font-bold text-slate-400">{t.phone || '—'}</p>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  );
+                })}
               </div>
 
               <div className="mt-12 pt-8 border-t border-slate-100 flex justify-between items-end">
