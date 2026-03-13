@@ -16,7 +16,7 @@ import {
   Banknote, Calculator, ChevronRight, Sparkles, CreditCard, 
   RefreshCw, Edit2, Copy, GraduationCap, UserCog,
   ClipboardList, Link2, ChevronLeft, ChevronDown, ChevronUp,
-  Users, AlertCircle, Clock
+  Users, AlertCircle, Clock, TrendingDown, TrendingUp
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { 
@@ -53,6 +53,7 @@ import { extractTraineeData } from "@/ai/flows/ai-trainee-data-extractor";
 import { downloadPdf } from "@/lib/pdf-export";
 import { cn } from "@/lib/utils";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
+import ClientForm from "@/components/clients/ClientForm";
 
 interface ServiceConfig {
   qty: number;
@@ -81,7 +82,14 @@ export default function ContrattiPage() {
   const [clientSearch, setClientSearch] = useState("");
   const [searchService, setSearchService] = useState("");
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
-  const [isAddingNewClient, setIsAddingNewClient] = useState(false);
+  
+  // Client Modal State
+  const [isClientModalOpen, setIsClientModalOpen] = useState(false);
+  const [modalClientData, setModalClientData] = useState<Partial<Client>>({
+    name: "", legalRepresentative: "", osaResponsible: "", vatNumber: "", address: "", city: "", province: "",
+    groupName: "", isLegalSameAsOperating: true, pec: "", sdi: "", email: "", phone: "", assignedUserIds: []
+  });
+
   const [selectedJobTypes, setSelectedJobTypes] = useState<string[]>([]);
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const [serviceConfigs, setServiceConfigs] = useState<Record<string, ServiceConfig>>({});
@@ -254,18 +262,37 @@ export default function ContrattiPage() {
     });
   }, [allJobs, currentUserProfile, allClients, protocolFilter, clientFilter, paymentFilter, workFilter, createdByFilter]);
 
-  const [newClientData, setNewClientData] = useState<Partial<Client>>({
-    name: "", vatNumber: "", address: "", city: "", province: "", email: "", phone: "", isLegalSameAsOperating: true
-  });
+  const handleSaveModalClient = () => {
+    if (!modalClientData.name || !modalClientData.vatNumber || !modalClientData.email) {
+      toast({ title: "Attenzione", description: "Compila i campi obbligatori.", variant: "destructive" });
+      return;
+    }
+    const newId = `CLI-${Date.now()}`;
+    const superAdminIds = users.filter(u => u.role === 'superadmin').map(u => u.id);
+    
+    const clientToRegister: Client = {
+      ...modalClientData as Client,
+      id: newId,
+      assignedUserIds: Array.from(new Set([...superAdminIds, currentUserProfile?.id].filter(Boolean) as string[])),
+      createdAt: format(new Date(), 'yyyy-MM-dd'),
+      contractIds: [],
+      orgChart: [],
+      documents: []
+    };
+    
+    addClient(clientToRegister);
+    setSelectedClientId(newId);
+    setIsClientModalOpen(false);
+    setModalClientData({
+      name: "", legalRepresentative: "", osaResponsible: "", vatNumber: "", address: "", city: "", province: "",
+      groupName: "", isLegalSameAsOperating: true, pec: "", sdi: "", email: "", phone: "", assignedUserIds: []
+    });
+    toast({ title: "Cliente Registrato", description: "Il nuovo cliente è stato creato e selezionato nel wizard." });
+  };
 
   const handleSendOtpViaWhatsApp = () => {
-    let phone = "";
-    if (isAddingNewClient) {
-      phone = newClientData.phone || "";
-    } else {
-      const client = allClients.find(c => c.id === selectedClientId);
-      phone = client?.phone || "";
-    }
+    const client = allClients.find(c => c.id === selectedClientId);
+    const phone = client?.phone || "";
 
     if (!phone) {
       toast({ 
@@ -288,33 +315,10 @@ export default function ContrattiPage() {
   };
 
   const handleCreateJob = () => {
-    if (!currentUserProfile) return;
-    let finalClientId = selectedClientId;
-    let clientName = "";
-
-    if (isAddingNewClient) {
-      const newId = `CLI-${Date.now()}`;
-      const superAdminIds = users.filter(u => u.role === 'superadmin').map(u => u.id);
-      const clientToRegister: Client = {
-        id: newId,
-        name: newClientData.name!,
-        legalRepresentative: newClientData.legalRepresentative || "",
-        vatNumber: newClientData.vatNumber!,
-        address: newClientData.address || "",
-        city: newClientData.city || "",
-        province: newClientData.province || "",
-        isLegalSameAsOperating: newClientData.isLegalSameAsOperating || false,
-        pec: "", sdi: "", email: newClientData.email!, phone: newClientData.phone || "",
-        contractIds: [],
-        assignedUserIds: Array.from(new Set([...superAdminIds, currentUserProfile.id])),
-        createdAt: format(new Date(), 'yyyy-MM-dd'),
-      };
-      addClient(clientToRegister);
-      finalClientId = newId;
-      clientName = clientToRegister.name;
-    } else {
-      clientName = allClients.find(c => c.id === selectedClientId)?.name || "Cliente";
-    }
+    if (!currentUserProfile || !selectedClientId) return;
+    
+    const client = allClients.find(c => c.id === selectedClientId);
+    const clientName = client?.name || "Cliente";
 
     const items: ContractLineItem[] = selectedServiceIds.map(id => {
       const s = catalogServices.find(x => x.id === id);
@@ -331,10 +335,10 @@ export default function ContrattiPage() {
 
     const newJob: Contract = {
       id: `PRT-${format(new Date(), 'yyyy')}-${(allJobs.length + 1).toString().padStart(3, '0')}`,
-      clientId: finalClientId!,
+      clientId: selectedClientId,
       title: `Contratto per ${clientName}`,
       status: 'active',
-      type: 'Nuovo Contratto',
+      type: 'Contratto',
       startDate: format(new Date(), 'yyyy-MM-dd'),
       endDate: format(addMonths(new Date(), 12), 'yyyy-MM-dd'),
       value: total,
@@ -352,27 +356,27 @@ export default function ContrattiPage() {
       createdBy: currentUserProfile.id,
       officeNotes: officeNotes,
       attachments: attachments,
-      ...(paymentProofFile?.name && { paymentProofName: paymentProofFile.name }),
+      ...(paymentProofFile?.name ? { paymentProofName: paymentProofFile.name } : {}),
       signature: signatureMethod === 'grafica' 
         ? (hasSignature ? { method: 'grafica', data: canvasRef.current?.toDataURL() } : undefined)
         : { 
             method: 'otp', 
             otpDetails: { 
               code: randomOtpCode, 
-              phone: (isAddingNewClient ? newClientData.phone : allClients.find(c => c.id === selectedClientId)?.phone) || "", 
+              phone: client?.phone || "", 
               timestamp: otpTimestamp || new Date().toISOString() 
             } 
           }
     };
 
     addJob(newJob);
-    toast({ title: "Contratto Inviato", description: `Protocollo ${newJob.id} attivato e inviato all'amministrazione.` });
+    toast({ title: "Contratto Inviato", description: `Protocollo ${newJob.id} attivato.` });
     setIsNewJobOpen(false);
     resetWizard();
   };
 
   const resetWizard = () => {
-    setStep(1); setClientSearch(""); setSearchService(""); setSelectedClientId(null); setIsAddingNewClient(false);
+    setStep(1); setClientSearch(""); setSearchService(""); setSelectedClientId(null);
     setSelectedJobTypes([]); setSelectedServiceIds([]); setServiceConfigs({});
     setAdjustmentType('discount'); setAdjustmentAmount(0); setInitialPayment(0); setIsInstallmentPlan(false); setInstallments([]);
     setNumInstallments(1); setOfficeNotes(""); setAttachments([]); setHasSignature(false); setIsDrawing(false);
@@ -765,72 +769,55 @@ export default function ContrattiPage() {
                       <h3 className="text-xl font-black tracking-tight text-slate-800">Seleziona Committente</h3>
                       <p className="text-xs text-muted-foreground font-medium">Cerca tra i tuoi clienti o registrane uno nuovo per iniziare.</p>
                     </div>
-                    <Button variant="outline" className="rounded-xl font-bold gap-2" onClick={() => setIsAddingNewClient(!isAddingNewClient)}>
-                      {isAddingNewClient ? <ChevronLeft className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}
-                      {isAddingNewClient ? "Torna alla ricerca" : "Nuovo Cliente"}
+                    <Button variant="outline" className="rounded-xl font-bold gap-2" onClick={() => setIsClientModalOpen(true)}>
+                      <UserPlus className="h-4 w-4" /> Nuovo Cliente
                     </Button>
                   </div>
 
-                  {!isAddingNewClient ? (
-                    <div className="space-y-6">
-                      <div className="relative">
-                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                        <Input 
-                          placeholder="Cerca per Ragione Sociale o P.IVA..." 
-                          className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold"
-                          value={clientSearch}
-                          onChange={e => setClientSearch(e.target.value)}
-                        />
-                      </div>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {filteredSelectableClients.map(c => (
-                          <div 
-                            key={c.id} 
-                            className={cn(
-                              "p-6 rounded-3xl border-2 cursor-pointer transition-all flex items-center justify-between bg-white group hover:ring-4 ring-primary/5",
-                              selectedClientId === c.id ? "border-primary shadow-xl scale-[1.02]" : "border-transparent shadow-sm"
-                            )}
-                            onClick={() => setSelectedClientId(c.id)}
-                          >
-                            <div className="flex items-center gap-4">
-                              <div className={cn(
-                                "p-3 rounded-2xl shadow-sm transition-colors",
-                                selectedClientId === c.id ? "bg-primary text-white" : "bg-slate-50 text-slate-400 group-hover:bg-slate-100"
-                              )}>
-                                <Building2 className="h-6 w-6" />
-                              </div>
-                              <div className="space-y-0.5">
-                                <p className="font-black text-slate-800 leading-tight">{c.name}</p>
-                                <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest">{c.city} • P.IVA {c.vatNumber}</p>
-                              </div>
+                  <div className="space-y-6">
+                    <div className="relative">
+                      <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                      <Input 
+                        placeholder="Cerca per Ragione Sociale o P.IVA..." 
+                        className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold"
+                        value={clientSearch}
+                        onChange={e => setClientSearch(e.target.value)}
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {filteredSelectableClients.map(c => (
+                        <div 
+                          key={c.id} 
+                          className={cn(
+                            "p-6 rounded-3xl border-2 cursor-pointer transition-all flex items-center justify-between bg-white group hover:ring-4 ring-primary/5",
+                            selectedClientId === c.id ? "border-primary shadow-xl scale-[1.02]" : "border-transparent shadow-sm"
+                          )}
+                          onClick={() => setSelectedClientId(c.id)}
+                        >
+                          <div className="flex items-center gap-4">
+                            <div className={cn(
+                              "p-3 rounded-2xl shadow-sm transition-colors",
+                              selectedClientId === c.id ? "bg-primary text-white" : "bg-slate-50 text-slate-400 group-hover:bg-slate-100"
+                            )}>
+                              <Building2 className="h-6 w-6" />
                             </div>
-                            {selectedClientId === c.id && (
-                              <div className="bg-primary text-white p-1 rounded-full"><Check className="h-4 w-4" /></div>
-                            )}
+                            <div className="space-y-0.5">
+                              <p className="font-black text-slate-800 leading-tight">{c.name}</p>
+                              <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest">{c.city} • P.IVA {c.vatNumber}</p>
+                            </div>
                           </div>
-                        ))}
-                        {filteredSelectableClients.length === 0 && (
-                          <div className="col-span-full py-12 text-center text-muted-foreground italic">
-                            Nessun cliente trovato per i criteri inseriti.
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="bg-white p-8 rounded-[2rem] shadow-xl border-none space-y-8 animate-in zoom-in-95 duration-300">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div className="space-y-2"><Label className="text-[10px] uppercase font-black ml-1">Ragione Sociale</Label><Input className="h-12 rounded-xl" value={newClientData.name} onChange={e=>setNewClientData({...newClientData, name: e.target.value})} /></div>
-                        <div className="space-y-2"><Label className="text-[10px] uppercase font-black ml-1">P.IVA / C.F.</Label><Input className="h-12 rounded-xl" value={newClientData.vatNumber} onChange={e=>setNewClientData({...newClientData, vatNumber: e.target.value})} /></div>
-                        <div className="space-y-2"><Label className="text-[10px] uppercase font-black ml-1">Indirizzo Sede</Label><Input className="h-12 rounded-xl" value={newClientData.address} onChange={e=>setNewClientData({...newClientData, address: e.target.value})} /></div>
-                        <div className="grid grid-cols-2 gap-4">
-                          <div className="space-y-2"><Label className="text-[10px] uppercase font-black ml-1">Città</Label><Input className="h-12 rounded-xl" value={newClientData.city} onChange={e=>setNewClientData({...newClientData, city: e.target.value})} /></div>
-                          <div className="space-y-2"><Label className="text-[10px] uppercase font-black ml-1">Prov.</Label><Input className="h-12 rounded-xl" maxLength={2} value={newClientData.province} onChange={e=>setNewClientData({...newClientData, province: e.target.value})} /></div>
+                          {selectedClientId === c.id && (
+                            <div className="bg-primary text-white p-1 rounded-full"><Check className="h-4 w-4" /></div>
+                          )}
                         </div>
-                        <div className="space-y-2"><Label className="text-[10px] uppercase font-black ml-1">Email Aziendale</Label><Input className="h-12 rounded-xl" value={newClientData.email} onChange={e=>setNewClientData({...newClientData, email: e.target.value})} /></div>
-                        <div className="space-y-2"><Label className="text-[10px] uppercase font-black ml-1">Telefono per OTP WhatsApp</Label><Input className="h-12 rounded-xl" value={newClientData.phone} onChange={e=>setNewClientData({...newClientData, phone: e.target.value})} /></div>
-                      </div>
+                      ))}
+                      {filteredSelectableClients.length === 0 && (
+                        <div className="col-span-full py-12 text-center text-muted-foreground italic">
+                          Nessun cliente trovato per i criteri inseriti.
+                        </div>
+                      )}
                     </div>
-                  )}
+                  </div>
                 </div>
               )}
 
@@ -1087,11 +1074,29 @@ export default function ContrattiPage() {
               <Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => step > 1 ? setStep(step - 1) : setIsNewJobOpen(false)}>Annulla</Button>
               <div className="flex gap-3">
                 {step < 6 ? (
-                  <Button className="font-black px-10 rounded-2xl h-12 shadow-lg shadow-primary/20 gap-2" onClick={() => { if(step === 1 && !selectedClientId && !isAddingNewClient) return; setStep(step + 1); }}>Prosegui <ChevronRight className="h-4 w-4" /></Button>
+                  <Button className="font-black px-10 rounded-2xl h-12 shadow-lg shadow-primary/20 gap-2" onClick={() => { if(step === 1 && !selectedClientId) return; setStep(step + 1); }}>Prosegui <ChevronRight className="h-4 w-4" /></Button>
                 ) : (
                   <Button onClick={handleCreateJob} disabled={(signatureMethod === 'grafica' && !hasSignature) || (signatureMethod === 'otp' && enteredOtpCode !== randomOtpCode)} className="bg-primary hover:bg-primary/90 text-white font-black px-12 rounded-2xl shadow-xl shadow-primary/20 h-14 text-lg">Invia Contratto <Send className="h-5 w-5 ml-2" /></Button>
                 )}
               </div>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Nuova Anagrafica Cliente (Richiamata dal Wizard) */}
+        <Dialog open={isClientModalOpen} onOpenChange={setIsClientModalOpen}>
+          <DialogContent className="sm:max-w-[800px] max-h-[90vh] flex flex-col p-0 overflow-hidden">
+            <DialogHeader className="p-6 border-b">
+              <DialogTitle className="flex items-center gap-2 text-2xl">
+                <Building2 className="h-6 w-6 text-primary" /> Nuova Anagrafica Cliente
+              </DialogTitle>
+            </DialogHeader>
+            <div className="flex-1 overflow-y-auto p-6">
+              <ClientForm formData={modalClientData} setFormData={setModalClientData} />
+            </div>
+            <DialogFooter className="p-6 border-t bg-muted/20">
+              <Button variant="ghost" onClick={() => setIsClientModalOpen(false)}>Annulla</Button>
+              <Button className="px-8 font-bold" onClick={handleSaveModalClient}>Salva e Seleziona</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
