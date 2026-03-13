@@ -97,16 +97,18 @@ export default function ContrattiPage() {
 
   // Trainee Management States
   const [isAddTraineeOpen, setIsAddTraineeOpen] = useState(false);
+  const [isImportTraineeOpen, setIsImportTraineeOpen] = useState(false);
   const [activeServiceForTrainee, setActiveServiceForTrainee] = useState<string | null>(null);
   const [newTrainee, setNewTrainee] = useState<TraineeInfo>({
-    name: "", birthPlace: "", birthDate: "", jobRole: "", hireDate: "", phone: "", email: ""
+    name: "", birthPlace: "", birthDate: "", jobRole: "", phone: "", email: ""
   });
   const [isExtractingTrainees, setIsExtractingTrainees] = useState(false);
   const traineeFileInputRef = useRef<HTMLInputElement>(null);
   const updateAttachmentsRef = useRef<HTMLInputElement>(null);
 
-  // New state for Session Trainees (Pool)
+  // Pool for trainees in session
   const [traineePool, setTraineePool] = useState<TraineeInfo[]>([]);
+  const [selectedImportIds, setSelectedImportIds] = useState<string[]>([]);
 
   // Economic States
   const [adjustmentType, setAdjustmentType] = useState<'discount' | 'surcharge'>('discount');
@@ -379,17 +381,31 @@ export default function ContrattiPage() {
       [activeServiceForTrainee]: { ...currentConfig, trainees: updatedTrainees, qty: updatedTrainees.length } 
     }));
 
-    // Add to pool if not already there (simple check by name)
+    // Add to pool
     if (!traineePool.some(t => t.name.toLowerCase() === newTrainee.name.toLowerCase())) {
       setTraineePool(prev => [...prev, traineeWithId]);
     }
 
-    setNewTrainee({ name: "", birthPlace: "", birthDate: "", jobRole: "", hireDate: "", phone: "", email: "" });
+    setNewTrainee({ name: "", birthPlace: "", birthDate: "", jobRole: "", phone: "", email: "" });
     setIsAddTraineeOpen(false);
   };
 
-  const handleSelectFromPool = (t: TraineeInfo) => {
-    setNewTrainee({ ...t });
+  const handleImportFromPool = () => {
+    if (!activeServiceForTrainee || selectedImportIds.length === 0) return;
+    const currentConfig = serviceConfigs[activeServiceForTrainee];
+    const existingTraineeIds = new Set(currentConfig.trainees.map(t => t.id));
+    
+    const traineesToImport = traineePool.filter(t => selectedImportIds.includes(t.id!) && !existingTraineeIds.has(t.id));
+    const updatedTrainees = [...currentConfig.trainees, ...traineesToImport];
+
+    setServiceConfigs(prev => ({
+      ...prev,
+      [activeServiceForTrainee]: { ...currentConfig, trainees: updatedTrainees, qty: updatedTrainees.length }
+    }));
+
+    setIsImportTraineeOpen(false);
+    setSelectedImportIds([]);
+    toast({ title: "Corsisti Importati", description: `Aggiunti ${traineesToImport.length} nuovi corsisti.` });
   };
 
   const handleExtractTrainees = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -426,19 +442,6 @@ export default function ContrattiPage() {
       } finally { setIsExtractingTrainees(false); }
     };
     reader.readAsDataURL(file);
-  };
-
-  const handleSyncTrainees = (sourceId: string) => {
-    const trainees = serviceConfigs[sourceId]?.trainees || [];
-    const nextConfigs = { ...serviceConfigs };
-    selectedServiceIds.forEach(id => {
-      const s = catalogServices.find(x => x.id === id);
-      if (s?.type === 'formazione' && id !== sourceId) {
-        nextConfigs[id] = { ...nextConfigs[id], trainees: [...trainees], qty: trainees.length };
-      }
-    });
-    setServiceConfigs(nextConfigs);
-    toast({ title: "Corsisti Sincronizzati" });
   };
 
   const startDrawing = (e: any) => { setIsDrawing(true); draw(e); };
@@ -875,11 +878,9 @@ export default function ContrattiPage() {
                                   <Users className="h-4 w-4" /> Gestione Corsisti ({config.trainees.length})
                                 </Label>
                                 <div className="flex gap-2">
-                                  {config.trainees.length > 0 && (
-                                    <Button variant="outline" size="sm" className="h-8 gap-2 text-[10px] font-bold" onClick={() => handleSyncTrainees(id)}>
-                                      <RefreshCw className="h-3 w-3" /> Sincronizza altri corsi
-                                    </Button>
-                                  )}
+                                  <Button variant="outline" size="sm" className="h-8 gap-2 text-[10px] font-bold" onClick={() => { setActiveServiceForTrainee(id); setIsImportTraineeOpen(true); }}>
+                                    <Users className="h-3 w-3" /> Importa
+                                  </Button>
                                   <Button variant="outline" size="sm" className="h-8 gap-2 text-[10px] font-bold" onClick={() => { setActiveServiceForTrainee(id); traineeFileInputRef.current?.click(); }} disabled={isExtractingTrainees}>
                                     {isExtractingTrainees ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scan className="h-3 w-3" />} AI Scan
                                   </Button>
@@ -1196,7 +1197,51 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Aggiungi Corsista */}
+        {/* Modal Importa Corsisti dal Pool */}
+        <Dialog open={isImportTraineeOpen} onOpenChange={setIsImportTraineeOpen}>
+          <DialogContent className="sm:max-w-[500px] rounded-[2rem]">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-xl font-black">
+                <Users className="h-6 w-6 text-primary" /> Importa Corsisti
+              </DialogTitle>
+              <DialogDescription>Seleziona i nominativi già inseriti in sessione.</DialogDescription>
+            </DialogHeader>
+            <div className="py-4">
+              <ScrollArea className="h-[300px] pr-4">
+                <div className="space-y-2">
+                  {traineePool.length > 0 ? traineePool.map((t) => (
+                    <div key={t.id} className="flex items-center space-x-3 p-3 bg-slate-50 rounded-xl border group hover:ring-2 ring-primary/10 transition-all">
+                      <Checkbox 
+                        id={`import-${t.id}`} 
+                        checked={selectedImportIds.includes(t.id!)}
+                        onCheckedChange={(checked) => {
+                          setSelectedImportIds(prev => checked ? [...prev, t.id!] : prev.filter(id => id !== t.id));
+                        }}
+                      />
+                      <Label htmlFor={`import-${t.id}`} className="flex-1 cursor-pointer">
+                        <p className="font-bold text-sm text-slate-700">{t.name}</p>
+                        <p className="text-[10px] text-muted-foreground uppercase">{t.jobRole || 'Corsista'}</p>
+                      </Label>
+                    </div>
+                  )) : (
+                    <div className="h-40 flex flex-col items-center justify-center text-center opacity-40">
+                      <Info className="h-8 w-8 mb-2" />
+                      <p className="text-sm font-bold">Nessun corsista in archivio sessione.</p>
+                    </div>
+                  )}
+                </div>
+              </ScrollArea>
+            </div>
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setIsImportTraineeOpen(false)}>Annulla</Button>
+              <Button onClick={handleImportFromPool} className="font-black px-10 rounded-xl" disabled={selectedImportIds.length === 0}>
+                Importa Selezionati ({selectedImportIds.length})
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Aggiungi Corsista Manuale */}
         <Dialog open={isAddTraineeOpen} onOpenChange={setIsAddTraineeOpen}>
           <DialogContent className="sm:max-w-[550px] rounded-[2rem]">
             <DialogHeader>
@@ -1205,24 +1250,6 @@ export default function ContrattiPage() {
               </DialogTitle>
             </DialogHeader>
             <div className="grid gap-6 py-6">
-              {traineePool.length > 0 && (
-                <div className="space-y-2">
-                  <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Nominativi già inseriti in questa sessione</Label>
-                  <div className="flex flex-wrap gap-2 p-3 bg-slate-50 rounded-xl border border-dashed">
-                    {traineePool.map((t, idx) => (
-                      <Badge 
-                        key={idx} 
-                        variant="outline" 
-                        className="cursor-pointer hover:bg-primary hover:text-white transition-colors bg-white font-bold py-1 px-3"
-                        onClick={() => handleSelectFromPool(t)}
-                      >
-                        {t.name}
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
-              )}
-
               <div className="space-y-2">
                 <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Nominativo Completo</Label>
                 <Input value={newTrainee.name} onChange={e => setNewTrainee({...newTrainee, name: e.target.value})} placeholder="Nome e Cognome" className="h-12 rounded-xl bg-slate-50 border-none shadow-inner" />
