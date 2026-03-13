@@ -78,6 +78,7 @@ export default function ContrattiPage() {
 
   // Wizard States
   const [isNewJobOpen, setIsNewJobOpen] = useState(false);
+  const [editingContractId, setEditingContractId] = useState<string | null>(null);
   const [step, setStep] = useState(1);
   const [clientSearch, setClientSearch] = useState("");
   const [searchService, setSearchService] = useState("");
@@ -187,6 +188,10 @@ export default function ContrattiPage() {
 
   const isAdmin = useMemo(() => {
     return currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio' || currentUserProfile?.role === 'capo area';
+  }, [currentUserProfile]);
+
+  const canEditContract = useMemo(() => {
+    return currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio';
   }, [currentUserProfile]);
 
   const assignableUsers = useMemo(() => 
@@ -353,49 +358,108 @@ export default function ContrattiPage() {
     const { total, subtotal, adjustmentValue } = wizardFinancials;
     const pStatus: PaymentStatus = isInstallmentPlan ? 'pagamento_rateale' : (initialPayment === 0 ? 'non_saldato' : (initialPayment < total ? 'parziale' : 'saldato'));
 
-    const newJob: Contract = {
-      id: `PRT-${format(new Date(), 'yyyy')}-${(allJobs.length + 1).toString().padStart(3, '0')}`,
-      clientId: selectedClientId,
-      title: `Contratto per ${clientName}`,
-      status: 'active',
-      type: 'Contratto',
-      startDate: format(new Date(), 'yyyy-MM-dd'),
-      endDate: format(addMonths(new Date(), 12), 'yyyy-MM-dd'),
-      value: total,
-      originalValue: subtotal,
-      adjustmentType: adjustmentType,
-      adjustmentAmount: adjustmentAmount,
-      discount: adjustmentType === 'discount' ? adjustmentValue : 0,
-      initialPayment: initialPayment,
-      paymentMethod: paymentMethod,
-      installments: isInstallmentPlan ? installments : [],
-      payments: initialPayment > 0 ? [{ id: 'P-INITIAL', date: format(new Date(), 'yyyy-MM-dd'), amount: initialPayment, method: paymentMethod, note: paymentProofNote || 'Acconto alla firma' }] : [],
-      items: items,
-      clauses: [],
-      paymentStatus: pStatus,
-      createdBy: currentUserProfile.id,
-      officeNotes: officeNotes,
-      attachments: attachments,
-      ...(paymentProofFile?.name ? { paymentProofName: paymentProofFile.name } : {}),
-      signature: signatureMethod === 'grafica' 
-        ? (hasSignature ? { method: 'grafica', data: canvasRef.current?.toDataURL() } : undefined)
-        : { 
-            method: 'otp', 
-            otpDetails: { 
-              code: randomOtpCode, 
-              phone: client?.phone || "", 
-              timestamp: otpTimestamp || new Date().toISOString() 
-            } 
-          }
-    };
+    if (editingContractId) {
+      const existing = allJobs.find(j => j.id === editingContractId);
+      const updatedJob: Partial<Contract> = {
+        clientId: selectedClientId,
+        title: `Contratto per ${clientName}`,
+        value: total,
+        originalValue: subtotal,
+        adjustmentType: adjustmentType,
+        adjustmentAmount: adjustmentAmount,
+        discount: adjustmentType === 'discount' ? adjustmentValue : 0,
+        initialPayment: initialPayment,
+        paymentMethod: paymentMethod,
+        installments: isInstallmentPlan ? installments : [],
+        items: items,
+        paymentStatus: pStatus,
+        officeNotes: officeNotes,
+        attachments: attachments,
+        ...(paymentProofFile?.name ? { paymentProofName: paymentProofFile.name } : {}),
+      };
+      updateJob(editingContractId, updatedJob);
+      toast({ title: "Contratto Aggiornato", description: `Protocollo ${editingContractId} modificato correttamente.` });
+    } else {
+      const newJob: Contract = {
+        id: `PRT-${format(new Date(), 'yyyy')}-${(allJobs.length + 1).toString().padStart(3, '0')}`,
+        clientId: selectedClientId,
+        title: `Contratto per ${clientName}`,
+        status: 'active',
+        type: 'Contratto',
+        startDate: format(new Date(), 'yyyy-MM-dd'),
+        endDate: format(addMonths(new Date(), 12), 'yyyy-MM-dd'),
+        value: total,
+        originalValue: subtotal,
+        adjustmentType: adjustmentType,
+        adjustmentAmount: adjustmentAmount,
+        discount: adjustmentType === 'discount' ? adjustmentValue : 0,
+        initialPayment: initialPayment,
+        paymentMethod: paymentMethod,
+        installments: isInstallmentPlan ? installments : [],
+        payments: initialPayment > 0 ? [{ id: 'P-INITIAL', date: format(new Date(), 'yyyy-MM-dd'), amount: initialPayment, method: paymentMethod, note: paymentProofNote || 'Acconto alla firma' }] : [],
+        items: items,
+        clauses: [],
+        paymentStatus: pStatus,
+        createdBy: currentUserProfile.id,
+        officeNotes: officeNotes,
+        attachments: attachments,
+        ...(paymentProofFile?.name ? { paymentProofName: paymentProofFile.name } : {}),
+        signature: signatureMethod === 'grafica' 
+          ? (hasSignature ? { method: 'grafica', data: canvasRef.current?.toDataURL() } : undefined)
+          : { 
+              method: 'otp', 
+              otpDetails: { 
+                code: randomOtpCode, 
+                phone: client?.phone || "", 
+                timestamp: otpTimestamp || new Date().toISOString() 
+              } 
+            }
+      };
+      addJob(newJob);
+      toast({ title: "Contratto Inviato", description: `Protocollo ${newJob.id} attivato.` });
+    }
 
-    addJob(newJob);
-    toast({ title: "Contratto Inviato", description: `Protocollo ${newJob.id} attivato.` });
     setIsNewJobOpen(false);
     resetWizard();
   };
 
+  const handleOpenEditWizard = (contract: Contract) => {
+    resetWizard();
+    setEditingContractId(contract.id);
+    setSelectedClientId(contract.clientId);
+    setClientSearch(allClients.find(c => c.id === contract.clientId)?.name || "");
+    
+    const ids: string[] = [];
+    const configs: Record<string, ServiceConfig> = {};
+    
+    contract.items?.forEach(item => {
+      ids.push(item.serviceId);
+      configs[item.serviceId] = {
+        qty: item.qty,
+        price: item.price,
+        taxRate: item.taxRate,
+        trainees: item.trainees || []
+      };
+    });
+
+    setSelectedServiceIds(ids);
+    setServiceConfigs(configs);
+    setAdjustmentType(contract.adjustmentType || 'discount');
+    setAdjustmentAmount(contract.adjustmentAmount || 0);
+    setPaymentMethod(contract.paymentMethod || "bonifico");
+    setInitialPayment(contract.initialPayment || 0);
+    setIsInstallmentPlan((contract.installments?.length || 0) > 0);
+    setNumInstallments(contract.installments?.length || 1);
+    setInstallments(contract.installments || []);
+    setOfficeNotes(contract.officeNotes || "");
+    setAttachments(contract.attachments || []);
+    
+    setIsNewJobOpen(true);
+    setViewingContractId(null);
+  };
+
   const resetWizard = () => {
+    setEditingContractId(null);
     setStep(1); setClientSearch(""); setSearchService(""); setSelectedClientId(null);
     setSelectedServiceIds([]); setServiceConfigs({});
     setAdjustmentType('discount'); setAdjustmentAmount(0); setInitialPayment(0); setIsInstallmentPlan(false); setInstallments([]);
@@ -772,7 +836,7 @@ export default function ContrattiPage() {
             <h1 className="text-3xl font-black tracking-tighter mb-2">Contratti Acquisiti</h1>
             <p className="text-muted-foreground font-medium">Gestione delle commesse e dei flussi di lavoro.</p>
           </div>
-          <Button className="gap-2 rounded-xl shadow-lg" onClick={() => setIsNewJobOpen(true)}>
+          <Button className="gap-2 rounded-xl shadow-lg" onClick={() => { resetWizard(); setIsNewJobOpen(true); }}>
             <Plus className="h-4 w-4" /> Nuovo Contratto
           </Button>
         </div>
@@ -884,9 +948,13 @@ export default function ContrattiPage() {
             <DialogHeader className="p-8 border-b bg-slate-50/50 relative">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
-                  <div className="p-4 bg-primary text-white rounded-2xl shadow-lg shadow-primary/20"><PlusCircle className="h-8 w-8" /></div>
+                  <div className="p-4 bg-primary text-white rounded-2xl shadow-lg shadow-primary/20">
+                    {editingContractId ? <Edit2 className="h-8 w-8" /> : <PlusCircle className="h-8 w-8" />}
+                  </div>
                   <div>
-                    <DialogTitle className="text-3xl font-black tracking-tighter">Nuova Acquisizione Contratto</DialogTitle>
+                    <DialogTitle className="text-3xl font-black tracking-tighter">
+                      {editingContractId ? `Modifica Contratto ${editingContractId}` : "Nuova Acquisizione Contratto"}
+                    </DialogTitle>
                     <DialogDescription className="font-bold text-[10px] uppercase text-primary tracking-widest mt-1">Step {step} di 6 • Configurazione pratica digitale</DialogDescription>
                   </div>
                 </div>
@@ -904,9 +972,11 @@ export default function ContrattiPage() {
                       <h3 className="text-xl font-black tracking-tight text-slate-800">Seleziona Committente</h3>
                       <p className="text-xs text-muted-foreground font-medium">Cerca tra i tuoi clienti o registrane uno nuovo per iniziare.</p>
                     </div>
-                    <Button variant="outline" className="rounded-xl font-bold gap-2" onClick={() => setIsClientModalOpen(true)}>
-                      <UserPlus className="h-4 w-4" /> Nuovo Cliente
-                    </Button>
+                    {!editingContractId && (
+                      <Button variant="outline" className="rounded-xl font-bold gap-2" onClick={() => setIsClientModalOpen(true)}>
+                        <UserPlus className="h-4 w-4" /> Nuovo Cliente
+                      </Button>
+                    )}
                   </div>
 
                   <div className="space-y-6">
@@ -917,6 +987,7 @@ export default function ContrattiPage() {
                         className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold"
                         value={clientSearch}
                         onChange={e => setClientSearch(e.target.value)}
+                        disabled={!!editingContractId}
                       />
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -924,10 +995,11 @@ export default function ContrattiPage() {
                         <div 
                           key={c.id} 
                           className={cn(
-                            "p-6 rounded-3xl border-2 cursor-pointer transition-all flex items-center justify-between bg-white group hover:ring-4 ring-primary/5",
-                            selectedClientId === c.id ? "border-primary shadow-xl scale-[1.02]" : "border-transparent shadow-sm"
+                            "p-6 rounded-3xl border-2 transition-all flex items-center justify-between bg-white group hover:ring-4 ring-primary/5",
+                            selectedClientId === c.id ? "border-primary shadow-xl scale-[1.02]" : "border-transparent shadow-sm",
+                            editingContractId ? "cursor-default" : "cursor-pointer"
                           )}
-                          onClick={() => setSelectedClientId(c.id)}
+                          onClick={() => !editingContractId && setSelectedClientId(c.id)}
                         >
                           <div className="flex items-center gap-4">
                             <div className={cn(
@@ -1094,12 +1166,12 @@ export default function ContrattiPage() {
                                 </div>
                               </div>
                               <div className="flex items-center gap-6">
-                                <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Prezzo Un. (€)</Label><Input type="number" className="h-9 w-24 rounded-xl text-xs font-bold" value={config.price} onChange={e => setServiceConfigs({...serviceConfigs, [id]: {...config, price: parseFloat(e.target.value)}})} /></div>
-                                <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Qtà</Label><Input type="number" className="h-9 w-16 rounded-xl text-xs font-bold" value={config.qty} onChange={e => setServiceConfigs({...serviceConfigs, [id]: {...config, qty: parseInt(e.target.value)}})} disabled={isTraining} /></div>
+                                <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Prezzo Un. (€)</Label><Input type="number" className="h-9 w-24 rounded-xl text-xs font-bold" value={config?.price || 0} onChange={e => setServiceConfigs({...serviceConfigs, [id]: {...config, price: parseFloat(e.target.value)}})} /></div>
+                                <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Qtà</Label><Input type="number" className="h-9 w-16 rounded-xl text-xs font-bold" value={config?.qty || 1} onChange={e => setServiceConfigs({...serviceConfigs, [id]: {...config, qty: parseInt(e.target.value)}})} disabled={isTraining} /></div>
                               </div>
                             </div>
                           </CardHeader>
-                          {isTraining && (
+                          {isTraining && config && (
                             <CardContent className="p-8 border-t border-slate-100 bg-primary/[0.01]">
                               <div className="flex items-center justify-between mb-6">
                                 <Label className="text-sm font-black uppercase text-primary flex items-center gap-2 tracking-tighter"><Users className="h-4 w-4" /> Gestione Corsisti ({config.trainees.length})</Label>
@@ -1237,45 +1309,53 @@ export default function ContrattiPage() {
                 <div className="space-y-8 animate-in fade-in duration-500">
                   <div className="max-w-2xl mx-auto text-center space-y-4">
                     <div className="inline-flex p-4 bg-green-100 text-green-600 rounded-3xl mb-4"><FileCheck className="h-12 w-12" /></div>
-                    <h3 className="text-3xl font-black tracking-tighter text-slate-800">Pronto per l'invio</h3>
-                    <p className="text-slate-500 font-medium leading-relaxed">Cliccando sul tasto sottostante il contratto verrà protocollato e le lavorazioni inserite nel piano operativo aziendale. Procedi con la firma digitale per confermare.</p>
+                    <h3 className="text-3xl font-black tracking-tighter text-slate-800">
+                      {editingContractId ? "Modifica Pronta" : "Pronto per l'invio"}
+                    </h3>
+                    <p className="text-slate-500 font-medium leading-relaxed">
+                      {editingContractId 
+                        ? "Le modifiche verranno salvate e il protocollo esistente verrà aggiornato. Non è necessaria una nuova firma digitale se non richiesto."
+                        : "Cliccando sul tasto sottostante il contratto verrà protocollato e le lavorazioni inserite nel piano operativo aziendale. Procedi con la firma digitale per confermare."}
+                    </p>
                   </div>
 
-                  <div className="max-w-xl mx-auto bg-white p-10 rounded-[3rem] shadow-2xl space-y-10 border-none">
-                    <div className="flex items-center justify-between">
-                      <Label className="text-lg font-black tracking-tight flex items-center gap-3"><PenTool className="h-6 w-6 text-primary" /> Firma del Committente</Label>
-                      <Tabs value={signatureMethod} onValueChange={setSignatureMethod} className="w-auto">
-                        <TabsList className="bg-slate-100 p-1 rounded-xl h-10"><TabsTrigger value="grafica" className="text-[10px] font-black uppercase tracking-widest px-4 rounded-lg">Grafica</TabsTrigger><TabsTrigger value="otp" className="text-[10px] font-black uppercase tracking-widest px-4 rounded-lg">WhatsApp OTP</TabsTrigger></TabsList>
-                      </Tabs>
-                    </div>
-
-                    {signatureMethod === 'grafica' ? (
-                      <div className="space-y-6 flex flex-col items-center">
-                        <div className="relative bg-slate-50 border-2 border-dashed border-slate-200 rounded-[2rem] shadow-inner w-full overflow-hidden">
-                          <canvas ref={canvasRef} width={500} height={250} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={()=>setIsDrawing(false)} onMouseLeave={()=>setIsDrawing(false)} onTouchStart={startDrawing} onTouchMove={draw} onTouchEnd={()=>setIsDrawing(false)} className="w-full cursor-crosshair touch-none" />
-                          {!hasSignature && <div className="absolute inset-0 flex flex-col items-center justify-center opacity-20 pointer-events-none gap-2"><PenTool className="h-12 w-12" /><p className="text-xs font-black uppercase tracking-widest">Firma qui</p></div>}
-                        </div>
-                        <Button variant="ghost" size="sm" className="text-destructive font-black uppercase text-[10px]" onClick={clearSignature}><Trash2 className="h-3 w-3 mr-2" /> Cancella Firma</Button>
+                  {!editingContractId && (
+                    <div className="max-w-xl mx-auto bg-white p-10 rounded-[3rem] shadow-2xl space-y-10 border-none">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-lg font-black tracking-tight flex items-center gap-3"><PenTool className="h-6 w-6 text-primary" /> Firma del Committente</Label>
+                        <Tabs value={signatureMethod} onValueChange={setSignatureMethod} className="w-auto">
+                          <TabsList className="bg-slate-100 p-1 rounded-xl h-10"><TabsTrigger value="grafica" className="text-[10px] font-black uppercase tracking-widest px-4 rounded-lg">Grafica</TabsTrigger><TabsTrigger value="otp" className="text-[10px] font-black uppercase tracking-widest px-4 rounded-lg">WhatsApp OTP</TabsTrigger></TabsList>
+                        </Tabs>
                       </div>
-                    ) : (
-                      <div className="space-y-8 animate-in fade-in">
-                        <div className="p-6 bg-blue-50 border border-blue-100 rounded-3xl text-center space-y-4">
-                          <div className="bg-white p-3 rounded-2xl shadow-sm w-fit mx-auto text-blue-600"><Smartphone className="h-8 w-8" /></div>
-                          <p className="text-xs font-bold text-slate-600 leading-relaxed">Verrà inviato un codice OTP a 6 cifre sul numero WhatsApp del cliente registrato in anagrafica.</p>
-                        </div>
-                        {!isOtpSent ? (
-                          <Button className="w-full h-14 bg-blue-600 hover:bg-blue-700 text-white font-black rounded-2xl shadow-lg shadow-blue-100 text-lg" onClick={handleSendOtpViaWhatsApp}><Send className="h-5 w-5 mr-3" /> Invia Codice WhatsApp</Button>
-                        ) : (
-                          <div className="space-y-4 animate-in zoom-in-95 duration-300">
-                            <div className="space-y-2 text-center"><Label className="text-[10px] uppercase font-black text-muted-foreground">Codice ricevuto dal Cliente</Label><Input placeholder="123456" className="h-16 text-center text-3xl font-black tracking-[0.5em] border-none bg-slate-50 shadow-inner rounded-2xl" value={enteredOtpCode} onChange={e=>setEnteredOtpCode(e.target.value)} maxLength={6} /></div>
-                            {enteredOtpCode === randomOtpCode ? <div className="flex items-center justify-center gap-2 text-green-600 font-bold animate-in fade-in"><CheckCircle2 className="h-5 w-5" /> Codice Validato</div> : enteredOtpCode.length === 6 && <div className="text-center text-destructive text-[10px] font-black uppercase tracking-widest">Codice non corretto</div>}
+
+                      {signatureMethod === 'grafica' ? (
+                        <div className="space-y-6 flex flex-col items-center">
+                          <div className="relative bg-slate-50 border-2 border-dashed border-slate-200 rounded-[2rem] shadow-inner w-full overflow-hidden">
+                            <canvas ref={canvasRef} width={500} height={250} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={()=>setIsDrawing(false)} onMouseLeave={()=>setIsDrawing(false)} onTouchStart={startDrawing} onTouchMove={draw} onTouchEnd={()=>setIsDrawing(false)} className="w-full cursor-crosshair touch-none" />
+                            {!hasSignature && <div className="absolute inset-0 flex flex-col items-center justify-center opacity-20 pointer-events-none gap-2"><PenTool className="h-12 w-12" /><p className="text-xs font-black uppercase tracking-widest">Firma qui</p></div>}
                           </div>
-                        )}
-                      </div>
-                    )}
+                          <Button variant="ghost" size="sm" className="text-destructive font-black uppercase text-[10px]" onClick={clearSignature}><Trash2 className="h-3 w-3 mr-2" /> Cancella Firma</Button>
+                        </div>
+                      ) : (
+                        <div className="space-y-8 animate-in fade-in">
+                          <div className="p-6 bg-blue-50 border border-blue-100 rounded-3xl text-center space-y-4">
+                            <div className="bg-white p-3 rounded-2xl shadow-sm w-fit mx-auto text-blue-600"><Smartphone className="h-8 w-8" /></div>
+                            <p className="text-xs font-bold text-slate-600 leading-relaxed">Verrà inviato un codice OTP a 6 cifre sul numero WhatsApp del cliente registrato in anagrafica.</p>
+                          </div>
+                          {!isOtpSent ? (
+                            <Button className="w-full h-14 bg-blue-600 hover:bg-blue-700 text-white font-black rounded-2xl shadow-lg shadow-blue-100 text-lg" onClick={handleSendOtpViaWhatsApp}><Send className="h-5 w-5 mr-3" /> Invia Codice WhatsApp</Button>
+                          ) : (
+                            <div className="space-y-4 animate-in zoom-in-95 duration-300">
+                              <div className="space-y-2 text-center"><Label className="text-[10px] uppercase font-black text-muted-foreground">Codice ricevuto dal Cliente</Label><Input placeholder="123456" className="h-16 text-center text-3xl font-black tracking-[0.5em] border-none bg-slate-50 shadow-inner rounded-2xl" value={enteredOtpCode} onChange={e=>setEnteredOtpCode(e.target.value)} maxLength={6} /></div>
+                              {enteredOtpCode === randomOtpCode ? <div className="flex items-center justify-center gap-2 text-green-600 font-bold animate-in fade-in"><CheckCircle2 className="h-5 w-5" /> Codice Validato</div> : enteredOtpCode.length === 6 && <div className="text-center text-destructive text-[10px] font-black uppercase tracking-widest">Codice non corretto</div>}
+                            </div>
+                          )}
+                        </div>
+                      )}
 
-                    <Alert className="bg-slate-50 border-none rounded-2xl"><AlertCircle className="h-4 w-4 text-slate-400" /><AlertDescription className="text-[10px] font-bold text-slate-500 leading-relaxed">Con la firma del presente documento, il cliente accetta le condizioni generali di fornitura dei servizi Chemichal S.p.A. e autorizza il trattamento dei dati personali ai sensi del GDPR 2016/679.</AlertDescription></Alert>
-                  </div>
+                      <Alert className="bg-slate-50 border-none rounded-2xl"><AlertCircle className="h-4 w-4 text-slate-400" /><AlertDescription className="text-[10px] font-bold text-slate-500 leading-relaxed">Con la firma del presente documento, il cliente accetta le condizioni generali di fornitura dei servizi Chemichal S.p.A. e autorizza il trattamento dei dati personali ai sensi del GDPR 2016/679.</AlertDescription></Alert>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -1286,7 +1366,9 @@ export default function ContrattiPage() {
                 {step < 6 ? (
                   <Button className="font-black px-10 rounded-2xl h-12 shadow-lg shadow-primary/20 gap-2" onClick={() => { if(step === 1 && !selectedClientId) return; setStep(step + 1); }}>Prosegui <ChevronRight className="h-4 w-4" /></Button>
                 ) : (
-                  <Button onClick={handleCreateJob} disabled={(signatureMethod === 'grafica' && !hasSignature) || (signatureMethod === 'otp' && enteredOtpCode !== randomOtpCode)} className="bg-primary hover:bg-primary/90 text-white font-black px-12 rounded-2xl shadow-xl shadow-primary/20 h-14 text-lg">Invia Contratto <Send className="h-5 w-5 ml-2" /></Button>
+                  <Button onClick={handleCreateJob} disabled={!editingContractId && ((signatureMethod === 'grafica' && !hasSignature) || (signatureMethod === 'otp' && enteredOtpCode !== randomOtpCode))} className="bg-primary hover:bg-primary/90 text-white font-black px-12 rounded-2xl shadow-xl shadow-primary/20 h-14 text-lg">
+                    {editingContractId ? "Salva Modifiche" : "Invia Contratto"} <Send className="h-5 w-5 ml-2" />
+                  </Button>
                 )}
               </div>
             </DialogFooter>
@@ -1378,8 +1460,23 @@ export default function ContrattiPage() {
                 <div className="flex items-center gap-4">
                   <div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><Briefcase className="h-8 w-8" /></div>
                   <div>
-                    <DialogTitle className="text-2xl font-black tracking-tight">Protocollo {viewingContract?.id}</DialogTitle>
-                    <DialogDescription className="font-bold text-xs uppercase text-sidebar-foreground tracking-wide flex items-center gap-1.5"><Building2 className="h-3 w-3" />{allClients.find(c => c.id === viewingContract?.clientId)?.name}</DialogDescription>
+                    <div className="flex items-center gap-3">
+                      <DialogTitle className="text-2xl font-black tracking-tight">Protocollo {viewingContract?.id}</DialogTitle>
+                      {canEditContract && viewingContract && (
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          className="h-8 rounded-lg font-black text-[9px] uppercase border-primary/20 text-primary hover:bg-primary/5 gap-1.5 px-3"
+                          onClick={() => handleOpenEditWizard(viewingContract)}
+                        >
+                          <Edit2 className="h-3 w-3" /> Modifica Contratto
+                        </Button>
+                      )}
+                    </div>
+                    <DialogDescription className="font-bold text-xs uppercase text-sidebar-foreground tracking-wide flex items-center gap-1.5 mt-1">
+                      <Building2 className="h-3 w-3" />
+                      {allClients.find(c => c.id === viewingContract?.clientId)?.name}
+                    </DialogDescription>
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
