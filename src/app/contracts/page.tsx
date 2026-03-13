@@ -90,6 +90,7 @@ export default function ContrattiPage() {
   const [serviceConfigs, setServiceConfigs] = useState<Record<string, ServiceConfig>>({});
   const [officeNotes, setOfficeNotes] = useState("");
   const [attachments, setAttachments] = useState<Array<{ name: string, size: string, url?: string }>>([]);
+  const wizardFileInputRef = useRef<HTMLInputElement>(null);
   
   // Proposed services filtering
   const [activeCategory, setActiveCategory] = useState<string>("all");
@@ -500,6 +501,22 @@ export default function ContrattiPage() {
       } finally { setIsExtractingTrainees(false); }
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleWizardFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) {
+      const newFiles = Array.from(e.target.files).map(file => ({
+        name: file.name,
+        size: (file.size / 1024).toFixed(1) + " KB",
+        url: URL.createObjectURL(file)
+      }));
+      setAttachments(prev => [...prev, ...newFiles]);
+      toast({ title: "File aggiunti", description: `${newFiles.length} documenti pronti per il caricamento.` });
+    }
+  };
+
+  const removeWizardFile = (idx: number) => {
+    setAttachments(prev => prev.filter((_, i) => i !== idx));
   };
 
   const startDrawing = (e: any) => { setIsDrawing(true); draw(e); };
@@ -990,8 +1007,8 @@ export default function ContrattiPage() {
               {step === 4 && (
                 <div className="space-y-10">
                   <div>
-                    <h3 className="text-lg font-black tracking-tight">Riepilogo e Adeguamento Commerciale</h3>
-                    <p className="text-xs text-muted-foreground">Applica eventuali sconti o maggiorazioni sul totale del contratto.</p>
+                    <h3 className="text-lg font-black tracking-tight">Revisione ed Allegati</h3>
+                    <p className="text-xs text-muted-foreground">Applica eventuali sconti ed inserisci la documentazione a corredo.</p>
                   </div>
 
                   <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
@@ -1022,10 +1039,41 @@ export default function ContrattiPage() {
                       </div>
 
                       <div className="space-y-4">
+                        <Label className="text-[10px] uppercase font-black text-muted-foreground px-1">Allegati della Pratica</Label>
+                        <div 
+                          className="border-2 border-dashed border-slate-200 rounded-2xl p-8 flex flex-col items-center justify-center bg-slate-50/50 hover:bg-primary/[0.02] hover:border-primary/30 transition-all cursor-pointer group"
+                          onClick={() => wizardFileInputRef.current?.click()}
+                        >
+                          <Upload className="h-8 w-8 text-slate-300 mb-2 group-hover:text-primary transition-colors" />
+                          <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">Trascina o clicca per allegare documenti (PDF, immagini)</p>
+                          <input type="file" multiple className="hidden" ref={wizardFileInputRef} onChange={handleWizardFileChange} />
+                        </div>
+                        
+                        {attachments.length > 0 && (
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4">
+                            {attachments.map((file, idx) => (
+                              <div key={idx} className="flex items-center justify-between p-3 bg-white border rounded-xl shadow-sm">
+                                <div className="flex items-center gap-3">
+                                  <div className="p-2 bg-slate-100 rounded-lg"><FileText className="h-4 w-4 text-slate-500" /></div>
+                                  <div className="flex flex-col min-w-0">
+                                    <span className="text-xs font-bold text-slate-700 truncate max-w-[150px]">{file.name}</span>
+                                    <span className="text-[9px] text-muted-foreground font-black">{file.size}</span>
+                                  </div>
+                                </div>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={(e) => { e.stopPropagation(); removeWizardFile(idx); }}>
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="space-y-4">
                         <Label className="text-[10px] uppercase font-black text-muted-foreground px-1">Istruzioni / Note per l'Ufficio</Label>
                         <Textarea 
                           placeholder="Inserisci qui eventuali annotazioni operative, indicazioni per la fatturazione o dettagli specifici sulla gestione del contratto..." 
-                          className="min-h-[150px] rounded-2xl bg-slate-50 border-none shadow-inner p-6 text-sm font-medium"
+                          className="min-h-[120px] rounded-2xl bg-slate-50 border-none shadow-inner p-6 text-sm font-medium"
                           value={officeNotes}
                           onChange={(e) => setOfficeNotes(e.target.value)}
                         />
