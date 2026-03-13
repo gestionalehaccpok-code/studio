@@ -167,6 +167,14 @@ export default function ContrattiPage() {
     count: 3, startDate: format(addMonths(new Date(), 1), 'yyyy-MM-dd')
   });
 
+  // Invoice States
+  const [isInvoiceConfirmOpen, setIsInvoiceConfirmOpen] = useState(false);
+  const [isInvoiceInfoModalOpen, setIsInvoiceInfoModalOpen] = useState(false);
+  const [invoiceForm, setInvoiceForm] = useState({
+    number: "",
+    date: format(new Date(), 'yyyy-MM-dd')
+  });
+
   const { toast } = useToast();
 
   useEffect(() => {
@@ -653,6 +661,11 @@ export default function ContrattiPage() {
     setIsAddPaymentOpen(false);
     setNewPaymentData({ amount: 0, method: "bonifico", date: format(new Date(), 'yyyy-MM-dd'), note: "" });
     toast({ title: "Incasso Registrato", description: `Importo di €${payment.amount.toLocaleString('it-IT')} salvato correttamente.` });
+
+    // Check if contract is fully paid to trigger invoice dialog
+    if (totalPaid >= contract.value && !contract.invoiceInfo) {
+      setTimeout(() => setIsInvoiceConfirmOpen(true), 1000);
+    }
   };
 
   const handleToggleInstallmentPaid = (idx: number) => {
@@ -675,6 +688,24 @@ export default function ContrattiPage() {
     });
     
     toast({ title: newInst[idx].paid ? "Rata Pagata" : "Rata Ripristinata" });
+
+    // Check if contract is fully paid to trigger invoice dialog
+    if (newInst[idx].paid && totalPaid >= contract.value && !contract.invoiceInfo) {
+      setTimeout(() => setIsInvoiceConfirmOpen(true), 1000);
+    }
+  };
+
+  const handleSaveInvoiceInfo = () => {
+    if (!viewingContractId || !invoiceForm.number) return;
+    updateJob(viewingContractId, {
+      invoiceInfo: {
+        number: invoiceForm.number,
+        date: invoiceForm.date
+      }
+    });
+    setIsInvoiceInfoModalOpen(false);
+    setInvoiceForm({ number: "", date: format(new Date(), 'yyyy-MM-dd') });
+    toast({ title: "Fattura Registrata", description: "I dati fiscali sono stati associati al contratto." });
   };
 
   const handleGeneratePostInstallments = () => {
@@ -1314,7 +1345,7 @@ export default function ContrattiPage() {
                 <div className="space-y-2"><Label className="text-[10px] uppercase font-black">Mansione Aziendale</Label><Input value={editingTrainee.jobRole} onChange={e => setEditingTrainee({...editingTrainee, jobRole: e.target.value})} className="h-12 rounded-xl bg-slate-50 border-none shadow-inner" /></div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2"><Label className="text-[10px] uppercase font-black">Email</Label><Input type="email" value={editingTrainee.email || ""} onChange={e => setEditingTrainee({...editingTrainee, email: e.target.value})} className="h-12 rounded-xl bg-slate-50 border-none shadow-inner" /></div>
-                  <div className="space-y-2"><Label className="text-[10px] uppercase font-black">Cellulare</Label><Input value={editingTrainee.phone || ""} onChange={e => setEditingTrainee({...editingTrainee, phone: e.target.value})} className="h-12 rounded-xl bg-slate-50 border-none shadow-inner" /></div>
+                  <div className="space-y-2"><Label className="text-[10px] uppercase font-black">Cellulare</Label><Input type="email" value={editingTrainee.phone || ""} onChange={e => setEditingTrainee({...editingTrainee, phone: e.target.value})} className="h-12 rounded-xl bg-slate-50 border-none shadow-inner" /></div>
                 </div>
               </div>
             )}
@@ -1664,7 +1695,17 @@ export default function ContrattiPage() {
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                         <Card className="border-none shadow-sm bg-white overflow-hidden">
                           <CardHeader className="bg-slate-50/50 pb-2"><CardTitle className="text-[10px] font-black uppercase text-slate-500 tracking-widest flex items-center gap-2"><Euro className="h-3 w-3" /> Valore Contratto</CardTitle></CardHeader>
-                          <CardContent className="pt-4"><p className="text-3xl font-black text-slate-800 tracking-tighter">€{contractFinancials.total.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</p><Badge className="mt-2 bg-blue-50 text-blue-700 font-black text-[8px] uppercase">{viewingContract.paymentStatus?.replace('_', ' ')}</Badge></CardContent>
+                          <CardContent className="pt-4">
+                            <p className="text-3xl font-black text-slate-800 tracking-tighter">€{contractFinancials.total.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</p>
+                            <div className="flex items-center gap-2 mt-2">
+                              <Badge className="bg-blue-50 text-blue-700 font-black text-[8px] uppercase">{viewingContract.paymentStatus?.replace('_', ' ')}</Badge>
+                              {viewingContract.invoiceInfo && (
+                                <Badge variant="outline" className="border-primary/30 text-primary font-black text-[8px] uppercase bg-primary/5">
+                                  FATTURATO: {viewingContract.invoiceInfo.number} del {formatDateSafe(viewingContract.invoiceInfo.date)}
+                                </Badge>
+                              )}
+                            </div>
+                          </CardContent>
                         </Card>
                         <Card className="border-none shadow-sm bg-white overflow-hidden">
                           <CardHeader className="bg-green-50/50 pb-2"><CardTitle className="text-[10px] font-black uppercase text-green-600 tracking-widest flex items-center gap-2"><CheckCircle2 className="h-3 w-3" /> Somma Incassata</CardTitle></CardHeader>
@@ -1684,6 +1725,11 @@ export default function ContrattiPage() {
                         {!viewingContract.installments?.length && contractFinancials.remaining > 0 && (
                           <Button variant="outline" className="rounded-xl font-bold gap-2 border-primary/20 text-primary" onClick={() => setIsCreateInstallmentsOpen(true)}>
                             <Calculator className="h-4 w-4" /> Genera Piano Rateale
+                          </Button>
+                        )}
+                        {contractFinancials.remaining <= 0 && !viewingContract.invoiceInfo && (
+                          <Button variant="outline" className="rounded-xl font-bold gap-2 border-primary/20 text-primary" onClick={() => setIsInvoiceInfoModalOpen(true)}>
+                            <FileCheck className="h-4 w-4" /> Associa Fattura
                           </Button>
                         )}
                       </div>
@@ -2084,6 +2130,73 @@ export default function ContrattiPage() {
             <DialogFooter>
               <Button variant="ghost" onClick={() => setIsCreateInstallmentsOpen(false)}>Annulla</Button>
               <Button onClick={handleGeneratePostInstallments} className="font-black px-10 rounded-xl h-12 shadow-lg">Attiva Piano Rateale</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Invoice Confirmation AlertDialog */}
+        <AlertDialog open={isInvoiceConfirmOpen} onOpenChange={setIsInvoiceConfirmOpen}>
+          <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+            <AlertDialogHeader>
+              <div className="flex items-center gap-3 text-primary mb-2">
+                <div className="p-3 bg-primary/10 rounded-2xl">
+                  <FileCheck className="h-6 w-6" />
+                </div>
+                <AlertDialogTitle className="text-2xl font-black tracking-tight">Saldo Completato</AlertDialogTitle>
+              </div>
+              <AlertDialogDescription className="text-sm font-medium text-slate-600 leading-relaxed">
+                Il residuo a saldo per questo contratto è pari a zero. 
+                <br /><br />
+                <span className="font-bold text-slate-900 text-base">È stata già generata una fattura per questo saldo?</span>
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
+              <AlertDialogCancel onClick={() => setIsInvoiceConfirmOpen(false)} className="rounded-xl font-bold border-none shadow-none bg-transparent hover:bg-slate-200">No, più tardi</AlertDialogCancel>
+              <AlertDialogAction 
+                onClick={() => {
+                  setIsInvoiceConfirmOpen(false);
+                  setTimeout(() => setIsInvoiceInfoModalOpen(true), 300);
+                }}
+                className="rounded-xl font-black bg-primary hover:bg-primary/90 px-8"
+              >
+                Sì, inserisci dati
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
+        {/* Invoice Details Modal */}
+        <Dialog open={isInvoiceInfoModalOpen} onOpenChange={setIsInvoiceInfoModalOpen}>
+          <DialogContent className="sm:max-w-[450px] rounded-3xl">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-2xl font-black">
+                <FileText className="h-6 w-6 text-primary" /> Dati Fattura
+              </DialogTitle>
+              <DialogDescription>Inserisci i riferimenti del documento fiscale emesso.</DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-6 py-6">
+              <div className="space-y-2">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Numero Fattura</Label>
+                <Input 
+                  placeholder="es. FATT-2024-001" 
+                  className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold"
+                  value={invoiceForm.number}
+                  onChange={e => setInvoiceForm({...invoiceForm, number: e.target.value})}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Data Emissione</Label>
+                <Input 
+                  type="date" 
+                  className="h-12 rounded-xl bg-slate-50 border-none shadow-inner"
+                  value={invoiceForm.date}
+                  onChange={e => setInvoiceForm({...invoiceForm, date: e.target.value})}
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setIsInvoiceInfoModalOpen(false)}>Salta</Button>
+              <Button onClick={handleSaveInvoiceInfo} className="font-black px-10 rounded-xl h-12 shadow-lg" disabled={!invoiceForm.number}>Associa Fattura</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
