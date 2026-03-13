@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -90,7 +91,6 @@ export default function DashboardPage() {
       filteredJobs = jobs.filter(j => j.createdBy === myId || filteredClients.some(c => c.id === j.clientId));
     }
 
-    // IMPORTANT: Only count ACTUAL contracts (status: active) for financial metrics, not future scheduled ones
     return { jobs: filteredJobs, clients: filteredClients };
   }, [currentUserProfile, jobs, clients]);
 
@@ -170,7 +170,6 @@ export default function DashboardPage() {
 
     if (currentUserProfile && (currentUserProfile.role === 'ufficio' || currentUserProfile.role === 'superadmin')) {
       const myId = currentUserProfile.id;
-      // Only process operational items from ACTIVE contracts
       const myAssignedItems = jobs.filter(j => j.status === 'active')
         .flatMap(j => (j.items || []))
         .filter(item => item.assignedToIds?.includes(myId));
@@ -206,12 +205,10 @@ export default function DashboardPage() {
         }
       ];
 
-      // Se è utente ufficio, nascondi i baseStats economici
       if (isOfficeUser) {
         return adminStats;
       }
 
-      // Se è superadmin, mostra tutto
       return [...adminStats, ...baseStats.slice(0, 3)];
     }
 
@@ -221,12 +218,21 @@ export default function DashboardPage() {
   const analyticalData = useMemo(() => {
     if (!isMounted) return null;
 
+    const start = parseISO(startDate);
+    const end = parseISO(endDate);
+
+    // Filter jobs by date and status active for analytical consistency
+    const filteredJobs = accessibleData.jobs.filter(job => {
+      const jobDate = parseISO(job.startDate);
+      return job.status === 'active' && isWithinInterval(jobDate, { start, end });
+    });
+
     const clientRevenue: Record<string, number> = {};
     const serviceRevenue: Record<string, number> = {};
     let totalServiceRevenue = 0;
 
-    // Aggregazione dati dai contratti attivi
-    accessibleData.jobs.filter(j => j.status === 'active').forEach(job => {
+    // Aggregazione dati dai contratti filtrati per data
+    filteredJobs.forEach(job => {
       // Client Revenue
       if (job.clientId) {
         clientRevenue[job.clientId] = (clientRevenue[job.clientId] || 0) + (job.value || 0);
@@ -259,10 +265,11 @@ export default function DashboardPage() {
         percentage: totalServiceRevenue > 0 ? ((revenue / totalServiceRevenue) * 100).toFixed(1) : "0"
       }))
       .sort((a, b) => b.revenue - a.revenue)
-      .slice(0, 5);
+      .slice(0, 5)
+      .reverse(); // Reverse for correct vertical layout rendering (highest at top)
 
     return { topSpender, lowSpender, topServices };
-  }, [accessibleData, clients, isMounted]);
+  }, [accessibleData, clients, isMounted, startDate, endDate]);
 
   const recentAcquisitions = useMemo(() => {
     return [...accessibleData.jobs]
@@ -343,7 +350,7 @@ export default function DashboardPage() {
                 <CardTitle className="text-lg font-black flex items-center gap-2">
                   <Star className="h-5 w-5 text-primary" /> Top 5 Servizi (per Fatturato)
                 </CardTitle>
-                <CardDescription>Classifica basata sul volume d'affari generato da ogni servizio.</CardDescription>
+                <CardDescription>Classifica basata sul volume d'affari generato da ogni servizio nel periodo scelto.</CardDescription>
               </CardHeader>
               <CardContent className="pt-6">
                 <div className="h-[300px] w-full">
@@ -397,14 +404,14 @@ export default function DashboardPage() {
                       </div>
                       <div className="flex justify-between items-end">
                         <div className="space-y-1">
-                          <p className="text-[9px] font-black uppercase text-muted-foreground">Volume d'affari totale</p>
+                          <p className="text-[9px] font-black uppercase text-muted-foreground">Fatturato nel periodo</p>
                           <p className="text-2xl font-black text-green-600">€{analyticalData.topSpender.total.toLocaleString('it-IT')}</p>
                         </div>
                         <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 font-bold uppercase text-[9px]">Cliente VIP</Badge>
                       </div>
                     </div>
                   ) : (
-                    <p className="text-sm text-muted-foreground italic">Nessun dato disponibile.</p>
+                    <p className="text-sm text-muted-foreground italic">Nessun dato disponibile nel periodo.</p>
                   )}
                 </CardContent>
               </Card>
@@ -427,14 +434,14 @@ export default function DashboardPage() {
                       </div>
                       <div className="flex justify-between items-end">
                         <div className="space-y-1">
-                          <p className="text-[9px] font-black uppercase text-muted-foreground">Volume d'affari minimo</p>
+                          <p className="text-[9px] font-black uppercase text-muted-foreground">Fatturato nel periodo</p>
                           <p className="text-2xl font-black text-red-600">€{analyticalData.lowSpender.total.toLocaleString('it-IT')}</p>
                         </div>
                         <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200 font-bold uppercase text-[9px]">Potenziale Crescita</Badge>
                       </div>
                     </div>
                   ) : (
-                    <p className="text-sm text-muted-foreground italic">Nessun dato disponibile.</p>
+                    <p className="text-sm text-muted-foreground italic">Nessun dato disponibile nel periodo.</p>
                   )}
                 </CardContent>
               </Card>
