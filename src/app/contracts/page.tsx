@@ -39,6 +39,7 @@ import { Label } from "@/components/ui/label";
 import { addMonths, format, parseISO } from "date-fns";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
   Contract, PaymentStatus, Installment, ContractLineItem, 
   TraineeInfo, Client, OperationalChecklistItem, Category
@@ -351,7 +352,7 @@ export default function ContrattiPage() {
       paymentStatus: pStatus,
       createdBy: currentUserProfile.id,
       officeNotes: officeNotes,
-      attachments: [...attachments, ...(paymentProofFile ? [paymentProofFile] : [])],
+      attachments: attachments,
       ...(paymentProofFile?.name && { paymentProofName: paymentProofFile.name }),
       signature: signatureMethod === 'grafica' 
         ? { method: 'grafica', data: canvasRef.current?.toDataURL() } 
