@@ -15,7 +15,8 @@ import {
   Banknote, Calculator, ChevronRight, Sparkles, CreditCard, 
   RefreshCw, Edit2, Copy, GraduationCap, UserCog,
   ClipboardList, Link2, ChevronLeft, ChevronDown, ChevronUp,
-  Users, AlertCircle, Clock, TrendingDown, TrendingUp, Mail, MapPin, Phone
+  Users, AlertCircle, Clock, TrendingDown, TrendingUp, Mail, MapPin, Phone,
+  Coins
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { 
@@ -1249,6 +1250,12 @@ export default function ContrattiPage() {
                     <div className="space-y-8">
                       <h3 className="text-xl font-black tracking-tight text-slate-800">Modalità di Pagamento</h3>
                       <div className="grid gap-4">
+                        <div className={cn("p-6 rounded-3xl border-2 cursor-pointer transition-all bg-white", paymentMethod === 'contanti' ? "border-primary bg-primary/5" : "border-transparent shadow-sm")} onClick={()=>setPaymentMethod('contanti')}>
+                          <div className="flex items-center gap-4"><div className={cn("p-3 rounded-2xl shadow-sm", paymentMethod === 'contanti' ? "bg-primary text-white" : "bg-slate-50 text-slate-400")}><Wallet className="h-6 w-6" /></div><div><p className="font-black text-slate-800">Contanti</p><p className="text-xs text-muted-foreground font-medium">Pagamento in contanti alla stipula</p></div></div>
+                        </div>
+                        <div className={cn("p-6 rounded-3xl border-2 cursor-pointer transition-all bg-white", paymentMethod === 'assegno' ? "border-primary bg-primary/5" : "border-transparent shadow-sm")} onClick={()=>setPaymentMethod('assegno')}>
+                          <div className="flex items-center gap-4"><div className={cn("p-3 rounded-2xl shadow-sm", paymentMethod === 'assegno' ? "bg-primary text-white" : "bg-slate-50 text-slate-400")}><Coins className="h-6 w-6" /></div><div><p className="font-black text-slate-800">Assegno</p><p className="text-xs text-muted-foreground font-medium">Assegno bancario o circolare</p></div></div>
+                        </div>
                         <div className={cn("p-6 rounded-3xl border-2 cursor-pointer transition-all bg-white", paymentMethod === 'bonifico' ? "border-primary bg-primary/5" : "border-transparent shadow-sm")} onClick={()=>setPaymentMethod('bonifico')}>
                           <div className="flex items-center gap-4"><div className={cn("p-3 rounded-2xl shadow-sm", paymentMethod === 'bonifico' ? "bg-primary text-white" : "bg-slate-50 text-slate-400")}><Banknote className="h-6 w-6" /></div><div><p className="font-black text-slate-800">Bonifico Bancario</p><p className="text-xs text-muted-foreground font-medium">Saldo tramite coordinate aziendali</p></div></div>
                         </div>
@@ -1552,7 +1559,7 @@ export default function ContrattiPage() {
                                       {item.description && <p className="text-[10px] font-medium text-slate-400 mt-1.5">{item.description}</p>}
                                     </TableCell>
                                     <TableCell className="text-xs text-center font-bold">{item.qty}</TableCell>
-                                    <TableCell className="text-xs text-right font-black pr-6">€{(item.price * item.qty).toLocaleString('it-IT')}</TableCell>
+                                    <TableCell className="text-xs text-right font-black pr-6">€{(item.price * item.qty).toLocaleString('it-IT', { minimumFractionDigits: 2 })}</TableCell>
                                   </TableRow>
                                 );
                               })}
@@ -1561,11 +1568,11 @@ export default function ContrattiPage() {
                         </div>
 
                         <div className="mt-auto space-y-3 bg-slate-50 p-8 rounded-2xl border-2 border-dashed">
-                          <div className="flex justify-between items-center text-xs font-bold text-slate-500"><span className="uppercase tracking-widest">Subtotale Imponibile</span><span>€{contractFinancials.subtotal.toLocaleString('it-IT')}</span></div>
-                          <div className="flex justify-between items-center text-xs font-bold text-slate-500"><span className="uppercase tracking-widest">IVA 22%</span><span>€{contractFinancials.tax.toLocaleString('it-IT')}</span></div>
-                          {viewingContract.discount > 0 && <div className="flex justify-between items-center text-xs font-black text-red-600"><span className="uppercase tracking-widest">Sconto Commerciale</span><span>- €{viewingContract.discount.toLocaleString('it-IT')}</span></div>}
+                          <div className="flex justify-between items-center text-xs font-bold text-slate-500"><span className="uppercase tracking-widest">Subtotale Imponibile</span><span>€{contractFinancials.subtotal.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
+                          <div className="flex justify-between items-center text-xs font-bold text-slate-500"><span className="uppercase tracking-widest">IVA 22%</span><span>€{contractFinancials.tax.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
+                          {viewingContract.discount > 0 && <div className="flex justify-between items-center text-xs font-black text-red-600"><span className="uppercase tracking-widest">Sconto Commerciale</span><span>- €{viewingContract.discount.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>}
                           <Separator className="my-4 bg-slate-200" />
-                          <div className="flex justify-between items-center"><span className="text-lg font-black uppercase tracking-tighter text-slate-900">Importo Totale</span><span className="text-3xl font-black text-primary tracking-tighter">€{contractFinancials.total.toLocaleString('it-IT')}</span></div>
+                          <div className="flex justify-between items-center"><span className="text-lg font-black uppercase tracking-tighter text-slate-900">Importo Totale</span><span className="text-3xl font-black text-primary tracking-tighter">€{contractFinancials.total.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
                         </div>
 
                         <div className="mt-16 pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-200">
@@ -2175,7 +2182,7 @@ export default function ContrattiPage() {
                   placeholder="es. Saldo acconto, CRO bonifico..."
                   className="h-11 rounded-xl"
                   value={newPaymentData.note}
-                  onChange={e => setNewPaymentData({...newPaymentData, note: e.target.value})}
+                  onChange={(e) => setNewPaymentData({...newPaymentData, note: e.target.value})}
                 />
               </div>
             </div>
