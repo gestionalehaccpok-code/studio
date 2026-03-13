@@ -1302,7 +1302,7 @@ export default function ContrattiPage() {
               </DialogTitle>
             </DialogHeader>
             <div className="flex-1 overflow-y-auto p-6">
-              <ClientForm formData={modalClientData} setFormData={setFormData} />
+              <ClientForm formData={modalClientData} setFormData={setModalClientData} />
             </div>
             <DialogFooter className="p-6 border-t bg-muted/20">
               <Button variant="ghost" onClick={() => setIsClientModalOpen(false)}>Annulla</Button>
