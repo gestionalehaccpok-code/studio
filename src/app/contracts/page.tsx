@@ -1574,84 +1574,84 @@ export default function ContrattiPage() {
                             <p className="text-3xl font-black text-red-600 tracking-tighter">€{contractFinancials.remaining.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</p>
                             <Badge variant={contractFinancials.remaining > 0 ? 'destructive' : 'default'} className="mt-2 uppercase text-[8px] font-black">{viewingContract?.paymentStatus?.replace('_', ' ')}</Badge>
                           </CardContent>
-                        </div>
-                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
-                          <div className="lg:col-span-2 space-y-6">
-                            <div className="flex items-center justify-between">
-                              <h3 className="font-black text-lg flex items-center gap-3 text-slate-800"><Calculator className="h-6 w-6 text-primary" />Piano di Ammortamento</h3>
-                              <div className="flex gap-2">
-                                {isAdmin && contractFinancials.remaining > 0 && (
-                                  <Button variant="outline" size="sm" className="h-9 gap-2 rounded-xl font-bold border-primary/20 text-primary" onClick={() => setIsInstallmentActivationOpen(true)}>
-                                    <Banknote className="h-4 w-4" /> Genera Piano Rateale
-                                  </Button>
-                                )}
-                              </div>
-                            </div>
-                            {viewingContract?.installments && viewingContract.installments.length > 0 ? (
-                              <div className="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
-                                <Table>
-                                  <TableHeader className="bg-slate-50/50">
-                                    <TableRow className="border-none">
-                                      <TableHead className="text-[10px] font-black uppercase pl-8 text-slate-500">Rata</TableHead>
-                                      <TableHead className="text-[10px] font-black uppercase text-slate-500">Scadenza</TableHead>
-                                      <TableHead className="text-[10px] font-black uppercase text-slate-500">Importo</TableHead>
-                                      <TableHead className="text-[10px] font-black uppercase text-slate-500 text-center">Stato</TableHead>
-                                      <TableHead className="text-right font-black uppercase text-[10px] pr-8 text-slate-500">Azioni</TableHead>
-                                    </TableRow>
-                                  </TableHeader>
-                                  <TableBody>
-                                    {viewingContract.installments.map((inst, i) => (
-                                      <TableRow key={i} className="border-slate-50">
-                                        <TableCell className="pl-8 py-5">
-                                          <span className="font-black text-sm text-slate-700">Rata #{i + 1}</span>
-                                        </TableCell>
-                                        <TableCell className="text-xs font-medium text-slate-500">{formatDateSafe(inst.date)}</TableCell>
-                                        <TableCell className="font-black text-sm text-slate-800">€{inst.amount.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</TableCell>
-                                        <TableCell className="text-center">
-                                          {inst.paid ? (
-                                            <Badge className="bg-green-100 text-green-700 border-none font-black text-[8px] uppercase">Saldata</Badge>
-                                          ) : (
-                                            <Badge variant="outline" className="bg-slate-50 text-slate-400 border-slate-200 font-black text-[8px] uppercase">Pendente</Badge>
-                                          )}
-                                        </TableCell>
-                                        <TableCell className="text-right pr-8">
-                                          {isAdmin && !inst.paid && (
-                                            <Button size="sm" variant="outline" className="h-8 rounded-lg font-black text-[9px] uppercase border-primary/20 text-primary hover:bg-primary/5" onClick={() => { setSelectedInstallmentIdx(i); setIsConfirmInstallmentOpen(true); }}>Incassa Rata</Button>
-                                          )}
-                                        </TableCell>
-                                      </TableRow>
-                                    ))}
-                                  </TableBody>
-                                </Table>
-                              </div>
-                            ) : (
-                              <div className="bg-white border-2 border-dashed border-slate-100 rounded-3xl p-16 flex flex-col items-center justify-center text-center">
-                                <CreditCard className="h-12 w-12 text-slate-200 mb-4" />
-                                <p className="text-sm font-bold text-slate-400">Nessun piano rateale attivo per questa pratica.</p>
-                              </div>
-                            )}
-                          </div>
-                          <div className="space-y-6">
-                            <h3 className="font-black text-lg text-slate-800 flex items-center gap-2"><History className="h-5 w-5 text-slate-400" /> Movimenti</h3>
-                            <div className="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm space-y-6">
-                              {viewingContract?.payments && viewingContract.payments.length > 0 ? (
-                                viewingContract.payments.sort((a,b) => b.date.localeCompare(a.date)).map((pay, i) => (
-                                  <div key={pay.id} className="relative pl-6 pb-6 border-l-2 border-slate-100 last:pb-0 last:border-l-transparent">
-                                    <div className="absolute -left-[9px] top-0 h-4 w-4 rounded-full bg-white border-2 border-green-500 shadow-sm" />
-                                    <div className="space-y-1">
-                                      <div className="flex justify-between items-center">
-                                        <span className="text-xs font-black text-slate-800">€{pay.amount.toLocaleString('it-IT')}</span>
-                                        <span className="text-[9px] font-bold text-slate-400 uppercase">{formatDateSafe(pay.date)}</span>
-                                      </div>
-                                      <p className="text-[10px] font-medium text-slate-500 leading-tight">{pay.note || 'Incasso registrato'}</p>
-                                      <Badge className="bg-slate-50 text-slate-400 border-none text-[7px] font-black uppercase px-1.5 h-3.5 tracking-tighter">{pay.method}</Badge>
-                                    </div>
-                                  </div>
-                                ))
-                              ) : (
-                                <p className="text-xs italic text-slate-400 text-center py-4">Nessun movimento registrato.</p>
+                        </Card>
+                      </div>
+                      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+                        <div className="lg:col-span-2 space-y-6">
+                          <div className="flex items-center justify-between">
+                            <h3 className="font-black text-lg flex items-center gap-3 text-slate-800"><Calculator className="h-6 w-6 text-primary" />Piano di Ammortamento</h3>
+                            <div className="flex gap-2">
+                              {isAdmin && contractFinancials.remaining > 0 && (
+                                <Button variant="outline" size="sm" className="h-9 gap-2 rounded-xl font-bold border-primary/20 text-primary" onClick={() => setIsInstallmentActivationOpen(true)}>
+                                  <Banknote className="h-4 w-4" /> Genera Piano Rateale
+                                </Button>
                               )}
                             </div>
+                          </div>
+                          {viewingContract?.installments && viewingContract.installments.length > 0 ? (
+                            <div className="bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden">
+                              <Table>
+                                <TableHeader className="bg-slate-50/50">
+                                  <TableRow className="border-none">
+                                    <TableHead className="text-[10px] font-black uppercase pl-8 text-slate-500">Rata</TableHead>
+                                    <TableHead className="text-[10px] font-black uppercase text-slate-500">Scadenza</TableHead>
+                                    <TableHead className="text-[10px] font-black uppercase text-slate-500">Importo</TableHead>
+                                    <TableHead className="text-[10px] font-black uppercase text-slate-500 text-center">Stato</TableHead>
+                                    <TableHead className="text-right font-black uppercase text-[10px] pr-8 text-slate-500">Azioni</TableHead>
+                                  </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                  {viewingContract.installments.map((inst, i) => (
+                                    <TableRow key={i} className="border-slate-50">
+                                      <TableCell className="pl-8 py-5">
+                                        <span className="font-black text-sm text-slate-700">Rata #{i + 1}</span>
+                                      </TableCell>
+                                      <TableCell className="text-xs font-medium text-slate-500">{formatDateSafe(inst.date)}</TableCell>
+                                      <TableCell className="font-black text-sm text-slate-800">€{inst.amount.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</TableCell>
+                                      <TableCell className="text-center">
+                                        {inst.paid ? (
+                                          <Badge className="bg-green-100 text-green-700 border-none font-black text-[8px] uppercase">Saldata</Badge>
+                                        ) : (
+                                          <Badge variant="outline" className="bg-slate-50 text-slate-400 border-slate-200 font-black text-[8px] uppercase">Pendente</Badge>
+                                        )}
+                                      </TableCell>
+                                      <TableCell className="text-right pr-8">
+                                        {isAdmin && !inst.paid && (
+                                          <Button size="sm" variant="outline" className="h-8 rounded-lg font-black text-[9px] uppercase border-primary/20 text-primary hover:bg-primary/5" onClick={() => { setSelectedInstallmentIdx(i); setIsConfirmInstallmentOpen(true); }}>Incassa Rata</Button>
+                                        )}
+                                      </TableCell>
+                                    </TableRow>
+                                  ))}
+                                </TableBody>
+                              </Table>
+                            </div>
+                          ) : (
+                            <div className="bg-white border-2 border-dashed border-slate-100 rounded-3xl p-16 flex flex-col items-center justify-center text-center">
+                              <CreditCard className="h-12 w-12 text-slate-200 mb-4" />
+                              <p className="text-sm font-bold text-slate-400">Nessun piano rateale attivo per questa pratica.</p>
+                            </div>
+                          )}
+                        </div>
+                        <div className="space-y-6">
+                          <h3 className="font-black text-lg text-slate-800 flex items-center gap-2"><History className="h-5 w-5 text-slate-400" /> Movimenti</h3>
+                          <div className="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm space-y-6">
+                            {viewingContract?.payments && viewingContract.payments.length > 0 ? (
+                              viewingContract.payments.sort((a,b) => b.date.localeCompare(a.date)).map((pay, i) => (
+                                <div key={pay.id} className="relative pl-6 pb-6 border-l-2 border-slate-100 last:pb-0 last:border-l-transparent">
+                                  <div className="absolute -left-[9px] top-0 h-4 w-4 rounded-full bg-white border-2 border-green-500 shadow-sm" />
+                                  <div className="space-y-1">
+                                    <div className="flex justify-between items-center">
+                                      <span className="text-xs font-black text-slate-800">€{pay.amount.toLocaleString('it-IT')}</span>
+                                      <span className="text-[9px] font-bold text-slate-400 uppercase">{formatDateSafe(pay.date)}</span>
+                                    </div>
+                                    <p className="text-[10px] font-medium text-slate-500 leading-tight">{pay.note || 'Incasso registrato'}</p>
+                                    <Badge className="bg-slate-50 text-slate-400 border-none text-[7px] font-black uppercase px-1.5 h-3.5 tracking-tighter">{pay.method}</Badge>
+                                  </div>
+                                </div>
+                              ))
+                            ) : (
+                              <p className="text-xs italic text-slate-400 text-center py-4">Nessun movimento registrato.</p>
+                            )}
                           </div>
                         </div>
                       </div>
