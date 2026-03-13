@@ -90,7 +90,6 @@ export default function ContrattiPage() {
     groupName: "", isLegalSameAsOperating: true, pec: "", sdi: "", email: "", phone: "", assignedUserIds: []
   });
 
-  const [selectedJobTypes, setSelectedJobTypes] = useState<string[]>([]);
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const [serviceConfigs, setServiceConfigs] = useState<Record<string, ServiceConfig>>({});
   const [officeNotes, setOfficeNotes] = useState("");
@@ -112,7 +111,6 @@ export default function ContrattiPage() {
   const [editingTrainee, setEditingTrainee] = useState<TraineeInfo | null>(null);
   const [isExtractingTrainees, setIsExtractingTrainees] = useState(false);
   const traineeFileInputRef = useRef<HTMLInputElement>(null);
-  const updateAttachmentsRef = useRef<HTMLInputElement>(null);
 
   // Pool for trainees in session
   const [traineePool, setTraineePool] = useState<TraineeInfo[]>([]);
@@ -144,20 +142,23 @@ export default function ContrattiPage() {
 
   // Viewing state
   const [viewingContractId, setViewingContractId] = useState<string | null>(null);
-  const viewingContract = useMemo(() => 
-    allJobs.find(j => j.id === viewingContractId) || null, 
-    [allJobs, viewingContractId]
-  );
+  const [isMounted, setIsMounted] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const [chatMessage, setChatMessage] = useState("");
+
+  const [assignmentTargetIdx, setAssignmentTargetIdx] = useState<number | null>(null);
+  const [assignDeadline, setAssignDeadline] = useState("");
+  const [assignNotes, setAssignNotes] = useState("");
+  const [assignUsers, setAssignUsers] = useState<string[]>([]);
+  const [assignChecklist, setAssignChecklist] = useState<OperationalChecklistItem[]>([]);
+  const [isAssignmentModalOpen, setIsAssignmentModalOpen] = useState(false);
+  const [editedOfficeNotes, setEditedOfficeNotes] = useState("");
 
   const { toast } = useToast();
 
   useEffect(() => {
     setIsMounted(true);
   }, []);
-
-  const [isMounted, setIsMounted] = useState(false);
-  const [isExporting, setIsExporting] = useState(false);
-  const [chatMessage, setChatMessage] = useState("");
 
   const currentUserProfile = useMemo(() => {
     if (!authUser) return null;
@@ -172,7 +173,6 @@ export default function ContrattiPage() {
     users.filter(u => u.role === 'superadmin' || u.role === 'ufficio'), 
   [users]);
 
-  // Clients that the user can actually select based on their role
   const selectableClients = useMemo(() => {
     if (!currentUserProfile) return [];
     const { role, id: myId, managedConsultantIds = [] } = currentUserProfile;
@@ -377,7 +377,7 @@ export default function ContrattiPage() {
 
   const resetWizard = () => {
     setStep(1); setClientSearch(""); setSearchService(""); setSelectedClientId(null);
-    setSelectedJobTypes([]); setSelectedServiceIds([]); setServiceConfigs({});
+    setSelectedServiceIds([]); setServiceConfigs({});
     setAdjustmentType('discount'); setAdjustmentAmount(0); setInitialPayment(0); setIsInstallmentPlan(false); setInstallments([]);
     setNumInstallments(1); setOfficeNotes(""); setAttachments([]); setHasSignature(false); setIsDrawing(false);
     setRandomOtpCode(""); setEnteredOtpCode(""); setIsOtpSent(false); setTraineePool([]);
@@ -536,6 +536,8 @@ export default function ContrattiPage() {
   };
 
   const handleDownloadPdf = async () => {
+    if (!viewingContractId) return;
+    const viewingContract = allJobs.find(j => j.id === viewingContractId);
     if (!viewingContract) return;
     setIsExporting(true);
     await downloadPdf('export-contract-container', `Contratto_${viewingContract.id}.pdf`);
@@ -543,6 +545,7 @@ export default function ContrattiPage() {
   };
 
   const openAssignmentModal = (idx: number) => {
+    const viewingContract = allJobs.find(j => j.id === viewingContractId);
     const item = viewingContract?.items?.[idx];
     if (!item) return;
     setAssignmentTargetIdx(idx);
@@ -586,28 +589,17 @@ export default function ContrattiPage() {
     toast({ title: "Note Aggiornate" });
   };
 
-  const handleAddDetailAttachment = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!viewingContractId || !e.target.files) return;
-    const files = Array.from(e.target.files).map(file => ({
-      name: file.name, size: (file.size / 1024).toFixed(1) + " KB", url: URL.createObjectURL(file)
-    }));
-    const currentAttachments = viewingContract?.attachments || [];
-    updateJob(viewingContractId, { attachments: [...currentAttachments, ...files] });
-    toast({ title: "Allegati Aggiunti" });
-  };
-
-  const handleRemoveDetailAttachment = (idx: number) => {
-    if (!viewingContractId || !viewingContract) return;
-    const current = [...(viewingContract.attachments || [])];
-    current.splice(idx, 1);
-    updateJob(viewingContractId, { attachments: current });
-    toast({ title: "Allegato Rimosso" });
-  };
-
   const formatDateSafe = (dateStr?: string) => {
     if (!dateStr || dateStr.trim() === '') return '—';
     try { return format(parseISO(dateStr), 'dd/MM/yyyy'); } catch (e) { return '—'; }
   };
+
+  const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
+
+  const viewingContract = useMemo(() => 
+    allJobs.find(j => j.id === viewingContractId) || null, 
+    [allJobs, viewingContractId]
+  );
 
   const contractFinancials = useMemo(() => {
     if (!viewingContract) return { subtotal: 0, tax: 0, total: 0, paid: 0, remaining: 0 };
@@ -619,16 +611,6 @@ export default function ContrattiPage() {
     const totalPaid = manualPayments + paidInstallments;
     return { subtotal, tax, total, paid: totalPaid, remaining: Math.max(0, total - totalPaid) };
   }, [viewingContract]);
-
-  const [assignmentTargetIdx, setAssignmentTargetIdx] = useState<number | null>(null);
-  const [assignDeadline, setAssignDeadline] = useState("");
-  const [assignNotes, setAssignNotes] = useState("");
-  const [assignUsers, setAssignUsers] = useState<string[]>([]);
-  const [assignChecklist, setAssignChecklist] = useState<OperationalChecklistItem[]>([]);
-  const [isAssignmentModalOpen, setIsAssignmentModalOpen] = useState(false);
-  const [editedOfficeNotes, setEditedOfficeNotes] = useState("");
-
-  const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
 
   return (
     <DashboardLayout>
@@ -746,7 +728,7 @@ export default function ContrattiPage() {
 
         {/* Wizard Dialog */}
         <Dialog open={isNewJobOpen} onOpenChange={setIsNewJobOpen}>
-          <DialogContent className="sm:max-w-[1000px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+          <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50 relative">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
@@ -812,88 +794,137 @@ export default function ContrattiPage() {
                           )}
                         </div>
                       ))}
-                      {filteredSelectableClients.length === 0 && (
-                        <div className="col-span-full py-12 text-center text-muted-foreground italic">
-                          Nessun cliente trovato per i criteri inseriti.
-                        </div>
-                      )}
                     </div>
                   </div>
                 </div>
               )}
 
               {step === 2 && (
-                <div className="space-y-8 animate-in fade-in duration-500 h-full flex flex-col">
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="h-full flex flex-col animate-in fade-in duration-500">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
                     <div><h3 className="text-xl font-black tracking-tight text-slate-800">Selezione Servizi dal Catalogo</h3><p className="text-xs text-muted-foreground font-medium">Seleziona le prestazioni da includere nel preventivo tecnico.</p></div>
-                    <div className="flex flex-wrap gap-2">
-                      <div className="relative w-full md:w-64">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input 
-                          placeholder="Cerca prestazione..." 
-                          className="h-10 pl-9 rounded-xl border-none bg-white shadow-sm font-medium"
-                          value={searchService}
-                          onChange={e => setSearchService(e.target.value)}
-                        />
-                      </div>
-                      <Select value={activeCategory} onValueChange={(v)=>{setActiveCategory(v); setActiveSubcategory("all");}}>
-                        <SelectTrigger className="w-[180px] h-10 rounded-xl bg-white shadow-sm border-none font-bold"><SelectValue placeholder="Categoria" /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="all">Tutte le categorie</SelectItem>
-                          {catalogCategories.map(c => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}
-                        </SelectContent>
-                      </Select>
-                      
-                      {activeCategory !== 'all' && (
-                        <Select value={activeSubcategory} onValueChange={setActiveSubcategory}>
-                          <SelectTrigger className="w-[180px] h-10 rounded-xl bg-white shadow-sm border-none font-bold animate-in fade-in slide-in-from-left-2">
-                            <SelectValue placeholder="Sottocategoria" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="all">Tutte le sottocategorie</SelectItem>
-                            {catalogCategories.find(c => c.name === activeCategory)?.subcategories.map((sub, idx) => (
-                              <SelectItem key={idx} value={sub}>{sub}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      )}
+                    <div className="relative w-full md:w-80">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                      <Input 
+                        placeholder="Cerca prestazione per nome..." 
+                        className="h-12 pl-10 rounded-2xl border-none bg-white shadow-xl font-bold text-sm"
+                        value={searchService}
+                        onChange={e => setSearchService(e.target.value)}
+                      />
                     </div>
                   </div>
-                  <ScrollArea className="flex-1 -mx-2 px-2">
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pb-4">
-                      {catalogServices.filter(s => {
-                        const matchesCat = activeCategory === 'all' || s.category === activeCategory;
-                        const matchesSub = activeSubcategory === 'all' || s.subcategory === activeSubcategory;
-                        const matchesSearch = s.name.toLowerCase().includes(searchService.toLowerCase());
-                        return matchesCat && matchesSub && matchesSearch;
-                      }).map(s => (
-                        <div 
-                          key={s.id} 
-                          className={cn(
-                            "p-5 rounded-2xl border-2 cursor-pointer transition-all flex flex-col justify-between group",
-                            selectedServiceIds.includes(s.id) ? "border-primary bg-primary/5 shadow-lg" : "bg-white border-transparent shadow-sm hover:border-slate-200"
-                          )}
-                          onClick={() => toggleService(s.id)}
-                        >
-                          <div className="space-y-3">
-                            <div className="flex items-center justify-between">
-                              <Badge variant="outline" className="text-[8px] uppercase font-black">{s.type}</Badge>
-                              {selectedServiceIds.includes(s.id) && <div className="bg-primary text-white p-1 rounded-full"><Check className="h-3 w-3" /></div>}
+
+                  <div className="flex-1 flex gap-8 min-h-0 overflow-hidden">
+                    {/* Sidebar a sinistra per le Categorie */}
+                    <div className="w-64 shrink-0 flex flex-col gap-4">
+                      <div className="bg-white rounded-[2rem] shadow-xl overflow-hidden border border-slate-50">
+                        <div className="p-6 bg-slate-50/50 border-b">
+                          <h4 className="text-[10px] font-black uppercase text-primary tracking-widest flex items-center gap-2">
+                            <Layers className="h-3.5 w-3.5" /> Categorie
+                          </h4>
+                        </div>
+                        <ScrollArea className="h-[400px]">
+                          <div className="p-3 space-y-1">
+                            <div 
+                              className={cn(
+                                "p-3 rounded-xl cursor-pointer font-bold text-xs transition-all flex items-center justify-between group",
+                                activeCategory === 'all' ? "bg-primary text-white shadow-lg" : "hover:bg-slate-50 text-slate-600"
+                              )}
+                              onClick={() => { setActiveCategory('all'); setActiveSubcategory('all'); }}
+                            >
+                              <span>Tutte le categorie</span>
+                              {activeCategory === 'all' && <Check className="h-3.5 w-3.5" />}
                             </div>
-                            <p className="font-black text-sm text-slate-800 leading-tight min-h-[40px]">{s.name}</p>
-                            <div className="flex flex-wrap gap-1">
-                              {s.category && <Badge variant="secondary" className="text-[7px] h-3.5 px-1 bg-slate-100 text-slate-500 font-bold uppercase">{s.category}</Badge>}
-                              {s.subcategory && <Badge variant="outline" className="text-[7px] h-3.5 px-1 border-slate-200 text-slate-400 font-bold uppercase">{s.subcategory}</Badge>}
-                            </div>
+                            {catalogCategories.map(c => (
+                              <div 
+                                key={c.id} 
+                                className={cn(
+                                  "p-3 rounded-xl cursor-pointer font-bold text-xs transition-all flex flex-col gap-2 group",
+                                  activeCategory === c.name ? "bg-primary text-white shadow-lg" : "hover:bg-slate-50 text-slate-600"
+                                )}
+                                onClick={() => { setActiveCategory(c.name); setActiveSubcategory('all'); }}
+                              >
+                                <div className="flex items-center justify-between w-full">
+                                  <span>{c.name}</span>
+                                  {activeCategory === c.name && <Check className="h-3.5 w-3.5" />}
+                                </div>
+                              </div>
+                            ))}
                           </div>
-                          <div className="mt-4 flex items-center justify-between pt-4 border-t border-slate-100">
-                            <span className="text-xs font-bold text-slate-400">Listino</span>
-                            <span className="font-black text-primary">€{s.price.toLocaleString('it-IT')}</span>
+                        </ScrollArea>
+                      </div>
+
+                      {/* Sottocategorie sotto la categoria selezionata se applicabile */}
+                      {activeCategory !== 'all' && (
+                        <div className="bg-white rounded-[2rem] shadow-xl overflow-hidden border border-slate-50 animate-in slide-in-from-left-4 duration-300">
+                          <div className="p-6 bg-slate-50/50 border-b">
+                            <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Sottocategorie</h4>
+                          </div>
+                          <div className="p-3 space-y-1">
+                            <div 
+                              className={cn(
+                                "p-3 rounded-xl cursor-pointer font-bold text-[10px] uppercase transition-all flex items-center justify-between",
+                                activeSubcategory === 'all' ? "bg-slate-100 text-primary border-primary/20" : "text-slate-500 hover:bg-slate-50"
+                              )}
+                              onClick={() => setActiveSubcategory('all')}
+                            >
+                              Tutte
+                            </div>
+                            {catalogCategories.find(c => c.name === activeCategory)?.subcategories.map((sub, idx) => (
+                              <div 
+                                key={idx} 
+                                className={cn(
+                                  "p-3 rounded-xl cursor-pointer font-bold text-[10px] uppercase transition-all flex items-center justify-between",
+                                  activeSubcategory === sub ? "bg-slate-100 text-primary border-primary/20" : "text-slate-500 hover:bg-slate-50"
+                                )}
+                                onClick={() => setActiveSubcategory(sub)}
+                              >
+                                {sub}
+                              </div>
+                            ))}
                           </div>
                         </div>
-                      ))}
+                      )}
                     </div>
-                  </ScrollArea>
+
+                    {/* Area principale per i servizi */}
+                    <div className="flex-1 flex flex-col min-w-0">
+                      <ScrollArea className="flex-1 -mx-2 px-2">
+                        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4 pb-4">
+                          {catalogServices.filter(s => {
+                            const matchesCat = activeCategory === 'all' || s.category === activeCategory;
+                            const matchesSub = activeSubcategory === 'all' || s.subcategory === activeSubcategory;
+                            const matchesSearch = s.name.toLowerCase().includes(searchService.toLowerCase());
+                            return matchesCat && matchesSub && matchesSearch;
+                          }).map(s => (
+                            <div 
+                              key={s.id} 
+                              className={cn(
+                                "p-5 rounded-[2rem] border-2 cursor-pointer transition-all flex flex-col justify-between group",
+                                selectedServiceIds.includes(s.id) ? "border-primary bg-primary/5 shadow-xl scale-[1.02]" : "bg-white border-transparent shadow-sm hover:border-slate-200"
+                              )}
+                              onClick={() => toggleService(s.id)}
+                            >
+                              <div className="space-y-3">
+                                <div className="flex items-center justify-between">
+                                  <Badge variant="outline" className="text-[8px] uppercase font-black tracking-widest">{s.type}</Badge>
+                                  {selectedServiceIds.includes(s.id) && <div className="bg-primary text-white p-1 rounded-full"><Check className="h-3 w-3" /></div>}
+                                </div>
+                                <p className="font-black text-sm text-slate-800 leading-tight min-h-[40px]">{s.name}</p>
+                                <div className="flex flex-wrap gap-1">
+                                  {s.subcategory && <Badge variant="outline" className="text-[7px] h-3.5 px-1.5 border-slate-200 text-slate-400 font-black uppercase">{s.subcategory}</Badge>}
+                                </div>
+                              </div>
+                              <div className="mt-4 flex items-center justify-between pt-4 border-t border-slate-100">
+                                <span className="text-[10px] font-black uppercase text-slate-400">Prezzo Listino</span>
+                                <span className="font-black text-primary text-lg">€{s.price.toLocaleString('it-IT')}</span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </ScrollArea>
+                    </div>
+                  </div>
                 </div>
               )}
 
