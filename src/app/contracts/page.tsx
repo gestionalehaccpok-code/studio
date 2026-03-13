@@ -853,42 +853,35 @@ export default function ContrattiPage() {
                           </div>
                         </ScrollArea>
                       </div>
-
-                      {/* Sottocategorie sotto la categoria selezionata se applicabile */}
-                      {activeCategory !== 'all' && (
-                        <div className="bg-white rounded-[2rem] shadow-xl overflow-hidden border border-slate-50 animate-in slide-in-from-left-4 duration-300">
-                          <div className="p-6 bg-slate-50/50 border-b">
-                            <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Sottocategorie</h4>
-                          </div>
-                          <div className="p-3 space-y-1">
-                            <div 
-                              className={cn(
-                                "p-3 rounded-xl cursor-pointer font-bold text-[10px] uppercase transition-all flex items-center justify-between",
-                                activeSubcategory === 'all' ? "bg-slate-100 text-primary border-primary/20" : "text-slate-500 hover:bg-slate-50"
-                              )}
-                              onClick={() => setActiveSubcategory('all')}
-                            >
-                              Tutte
-                            </div>
-                            {catalogCategories.find(c => c.name === activeCategory)?.subcategories.map((sub, idx) => (
-                              <div 
-                                key={idx} 
-                                className={cn(
-                                  "p-3 rounded-xl cursor-pointer font-bold text-[10px] uppercase transition-all flex items-center justify-between",
-                                  activeSubcategory === sub ? "bg-slate-100 text-primary border-primary/20" : "text-slate-500 hover:bg-slate-50"
-                                )}
-                                onClick={() => setActiveSubcategory(sub)}
-                              >
-                                {sub}
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
                     </div>
 
                     {/* Area principale per i servizi */}
                     <div className="flex-1 flex flex-col min-w-0">
+                      {/* Sottocategorie in alto orizzontali */}
+                      {activeCategory !== 'all' && (
+                        <div className="mb-6 flex flex-wrap gap-2 p-1 bg-white/50 rounded-2xl animate-in slide-in-from-top-2 duration-300">
+                          <Button 
+                            variant={activeSubcategory === 'all' ? 'default' : 'outline'} 
+                            size="sm" 
+                            onClick={() => setActiveSubcategory('all')}
+                            className="rounded-full text-[10px] font-black uppercase h-8 px-4"
+                          >
+                            Tutte le sottocategorie
+                          </Button>
+                          {catalogCategories.find(c => c.name === activeCategory)?.subcategories.map((sub, idx) => (
+                            <Button 
+                              key={idx} 
+                              variant={activeSubcategory === sub ? 'default' : 'outline'} 
+                              size="sm" 
+                              onClick={() => setActiveSubcategory(sub)}
+                              className="rounded-full text-[10px] font-black uppercase h-8 px-4"
+                            >
+                              {sub}
+                            </Button>
+                          ))}
+                        </div>
+                      )}
+
                       <ScrollArea className="flex-1 -mx-2 px-2">
                         <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4 pb-4">
                           {catalogServices.filter(s => {
