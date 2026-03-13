@@ -16,7 +16,7 @@ import {
   Banknote, Calculator, ChevronRight, Sparkles, CreditCard, 
   RefreshCw, Edit2, Copy, GraduationCap, UserCog,
   ClipboardList, Link2, ChevronLeft, ChevronDown, ChevronUp,
-  Users, AlertCircle, Clock, TrendingDown, TrendingUp
+  Users, AlertCircle, Clock, TrendingDown, TrendingUp, Mail
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { 
@@ -816,7 +816,6 @@ export default function ContrattiPage() {
                   </div>
 
                   <div className="flex-1 flex gap-8 min-h-0 overflow-hidden">
-                    {/* Sidebar a sinistra per le Categorie */}
                     <aside className="w-64 shrink-0 flex flex-col bg-white rounded-[2.5rem] shadow-xl border border-slate-50 overflow-hidden">
                       <div className="p-6 bg-slate-50/50 border-b">
                         <h4 className="text-[10px] font-black uppercase text-primary tracking-widest flex items-center gap-2">
@@ -854,9 +853,7 @@ export default function ContrattiPage() {
                       </ScrollArea>
                     </aside>
 
-                    {/* Area principale per i servizi */}
                     <div className="flex-1 flex flex-col min-w-0">
-                      {/* Sottocategorie in alto orizzontali */}
                       {activeCategory !== 'all' && (
                         <div className="mb-6 flex flex-wrap gap-2 p-1 bg-white/50 rounded-2xl animate-in slide-in-from-top-2 duration-300 shrink-0">
                           <Button 
@@ -1213,7 +1210,6 @@ export default function ContrattiPage() {
 
         <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*" onChange={handleExtractTrainees} />
 
-        {/* Detail Dialog */}
         <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
           <DialogContent className="sm:max-w-[1000px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
@@ -1227,7 +1223,7 @@ export default function ContrattiPage() {
                 </div>
                 <div className="flex items-center gap-3">
                   <Button variant="outline" size="sm" className="gap-2 font-black text-[10px] uppercase rounded-xl h-10 px-5 shadow-sm bg-white" onClick={handleDownloadPdf} disabled={isExporting}>
-                    {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} Scarica Contratto
+                    {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} Scarica PDF
                   </Button>
                 </div>
               </div>
