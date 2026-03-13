@@ -54,6 +54,7 @@ import { downloadPdf } from "@/lib/pdf-export";
 import { cn } from "@/lib/utils";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import ClientForm from "@/components/clients/ClientForm";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 interface ServiceConfig {
   qty: number;
@@ -744,7 +745,7 @@ export default function ContrattiPage() {
               </div>
             </DialogHeader>
 
-            <div className="flex-1 overflow-y-auto p-10 bg-slate-50/30">
+            <div className={cn("flex-1 p-10 bg-slate-50/30 min-h-0", step === 2 ? "overflow-hidden flex flex-col" : "overflow-y-auto")}>
               {step === 1 && (
                 <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -800,8 +801,8 @@ export default function ContrattiPage() {
               )}
 
               {step === 2 && (
-                <div className="h-full flex flex-col animate-in fade-in duration-500">
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+                <div className="h-full flex flex-col animate-in fade-in duration-500 overflow-hidden">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 shrink-0">
                     <div><h3 className="text-xl font-black tracking-tight text-slate-800">Selezione Servizi dal Catalogo</h3><p className="text-xs text-muted-foreground font-medium">Seleziona le prestazioni da includere nel preventivo tecnico.</p></div>
                     <div className="relative w-full md:w-80">
                       <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -816,50 +817,48 @@ export default function ContrattiPage() {
 
                   <div className="flex-1 flex gap-8 min-h-0 overflow-hidden">
                     {/* Sidebar a sinistra per le Categorie */}
-                    <div className="w-64 shrink-0 flex flex-col gap-4">
-                      <div className="bg-white rounded-[2rem] shadow-xl overflow-hidden border border-slate-50">
-                        <div className="p-6 bg-slate-50/50 border-b">
-                          <h4 className="text-[10px] font-black uppercase text-primary tracking-widest flex items-center gap-2">
-                            <Layers className="h-3.5 w-3.5" /> Categorie
-                          </h4>
-                        </div>
-                        <ScrollArea className="h-[400px]">
-                          <div className="p-3 space-y-1">
-                            <div 
-                              className={cn(
-                                "p-3 rounded-xl cursor-pointer font-bold text-xs transition-all flex items-center justify-between group",
-                                activeCategory === 'all' ? "bg-primary text-white shadow-lg" : "hover:bg-slate-50 text-slate-600"
-                              )}
-                              onClick={() => { setActiveCategory('all'); setActiveSubcategory('all'); }}
-                            >
-                              <span>Tutte le categorie</span>
-                              {activeCategory === 'all' && <Check className="h-3.5 w-3.5" />}
-                            </div>
-                            {catalogCategories.map(c => (
-                              <div 
-                                key={c.id} 
-                                className={cn(
-                                  "p-3 rounded-xl cursor-pointer font-bold text-xs transition-all flex flex-col gap-2 group",
-                                  activeCategory === c.name ? "bg-primary text-white shadow-lg" : "hover:bg-slate-50 text-slate-600"
-                                )}
-                                onClick={() => { setActiveCategory(c.name); setActiveSubcategory('all'); }}
-                              >
-                                <div className="flex items-center justify-between w-full">
-                                  <span>{c.name}</span>
-                                  {activeCategory === c.name && <Check className="h-3.5 w-3.5" />}
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        </ScrollArea>
+                    <aside className="w-64 shrink-0 flex flex-col bg-white rounded-[2.5rem] shadow-xl border border-slate-50 overflow-hidden">
+                      <div className="p-6 bg-slate-50/50 border-b">
+                        <h4 className="text-[10px] font-black uppercase text-primary tracking-widest flex items-center gap-2">
+                          <Layers className="h-3.5 w-3.5" /> Categorie
+                        </h4>
                       </div>
-                    </div>
+                      <ScrollArea className="flex-1">
+                        <div className="p-3 space-y-1">
+                          <div 
+                            className={cn(
+                              "p-3 rounded-xl cursor-pointer font-bold text-xs transition-all flex items-center justify-between group",
+                              activeCategory === 'all' ? "bg-primary text-white shadow-lg" : "hover:bg-slate-50 text-slate-600"
+                            )}
+                            onClick={() => { setActiveCategory('all'); setActiveSubcategory('all'); }}
+                          >
+                            <span>Tutte le categorie</span>
+                            {activeCategory === 'all' && <Check className="h-3.5 w-3.5" />}
+                          </div>
+                          {catalogCategories.map(c => (
+                            <div 
+                              key={c.id} 
+                              className={cn(
+                                "p-3 rounded-xl cursor-pointer font-bold text-xs transition-all flex flex-col gap-2 group",
+                                activeCategory === c.name ? "bg-primary text-white shadow-lg" : "hover:bg-slate-50 text-slate-600"
+                              )}
+                              onClick={() => { setActiveCategory(c.name); setActiveSubcategory('all'); }}
+                            >
+                              <div className="flex items-center justify-between w-full">
+                                <span>{c.name}</span>
+                                {activeCategory === c.name && <Check className="h-3.5 w-3.5" />}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </ScrollArea>
+                    </aside>
 
                     {/* Area principale per i servizi */}
                     <div className="flex-1 flex flex-col min-w-0">
                       {/* Sottocategorie in alto orizzontali */}
                       {activeCategory !== 'all' && (
-                        <div className="mb-6 flex flex-wrap gap-2 p-1 bg-white/50 rounded-2xl animate-in slide-in-from-top-2 duration-300">
+                        <div className="mb-6 flex flex-wrap gap-2 p-1 bg-white/50 rounded-2xl animate-in slide-in-from-top-2 duration-300 shrink-0">
                           <Button 
                             variant={activeSubcategory === 'all' ? 'default' : 'outline'} 
                             size="sm" 
