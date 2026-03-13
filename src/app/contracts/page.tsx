@@ -962,6 +962,7 @@ export default function ContrattiPage() {
                                     <div className="space-y-1 text-[10px] text-muted-foreground font-medium">
                                       <p className="flex items-center gap-1.5"><Calendar className="h-2.5 w-2.5" /> {formatDateSafe(t.birthDate)} - {t.birthPlace}</p>
                                       {t.email && <p className="flex items-center gap-1.5"><Mail className="h-2.5 w-2.5" /> {t.email}</p>}
+                                      {t.phone && <p className="flex items-center gap-1.5"><Phone className="h-2.5 w-2.5" /> {t.phone}</p>}
                                     </div>
                                   </div>
                                 ))}
@@ -1233,6 +1234,13 @@ export default function ContrattiPage() {
                 <div className="px-8 bg-white border-b shadow-sm relative z-10">
                   <TabsList className="bg-transparent h-14 p-0 gap-8">
                     <TabsTrigger value="anteprima" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 font-black text-xs uppercase tracking-widest gap-2"><Eye className="h-4 w-4" /> Documento</TabsTrigger>
+                    
+                    {viewingContract.items?.some(item => (item.trainees?.length || 0) > 0) && (
+                      <TabsTrigger value="formazione" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 font-black text-xs uppercase tracking-widest gap-2">
+                        <GraduationCap className="h-4 w-4" /> Corsisti
+                      </TabsTrigger>
+                    )}
+
                     <TabsTrigger value="lavorazioni" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 font-black text-xs uppercase tracking-widest gap-2"><ClipboardList className="h-4 w-4" /> Pianificazione</TabsTrigger>
                     <TabsTrigger value="pagamenti" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 font-black text-xs uppercase tracking-widest gap-2"><Wallet className="h-4 w-4" /> Pagamenti</TabsTrigger>
                     <TabsTrigger value="allegati" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 font-black text-xs uppercase tracking-widest gap-2"><Paperclip className="h-4 w-4" /> Note & Allegati</TabsTrigger>
@@ -1288,34 +1296,6 @@ export default function ContrattiPage() {
                           </Table>
                         </div>
 
-                        {/* ANTEPRIMA CORSISTI NEL DOCUMENTO */}
-                        {viewingContract.items?.some(item => (item.trainees?.length || 0) > 0) && (
-                          <div className="mb-12 animate-in fade-in duration-700">
-                            <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 mb-4 tracking-widest">Allegato Partecipanti Formazione</h3>
-                            <div className="space-y-6">
-                              {viewingContract.items?.filter(item => (item.trainees?.length || 0) > 0).map((item, sIdx) => (
-                                <div key={sIdx} className="space-y-3">
-                                  <p className="text-[9px] font-black uppercase text-slate-400">Servizio: {item.name}</p>
-                                  <div className="grid grid-cols-2 gap-3">
-                                    {item.trainees?.map((t, tIdx) => (
-                                      <div key={tIdx} className="p-3 border rounded-xl bg-slate-50/50 flex flex-col gap-1">
-                                        <p className="text-[10px] font-black text-slate-800 uppercase leading-none">{t.name}</p>
-                                        <p className="text-[8px] font-bold text-slate-500">
-                                          Nato a {t.birthPlace || '—'} il {formatDateSafe(t.birthDate)}
-                                        </p>
-                                        <div className="flex items-center gap-3 mt-1 opacity-60">
-                                          {t.email && <span className="flex items-center gap-1 text-[8px] font-medium"><Mail className="h-2 w-2" /> {t.email}</span>}
-                                          {t.phone && <span className="flex items-center gap-1 text-[8px] font-medium"><Phone className="h-2 w-2" /> {t.phone}</span>}
-                                        </div>
-                                      </div>
-                                    ))}
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-
                         <div className="mt-auto space-y-3 bg-slate-50 p-8 rounded-2xl border-2 border-dashed">
                           <div className="flex justify-between items-center text-xs font-bold text-slate-500"><span className="uppercase tracking-widest">Subtotale Imponibile</span><span>€{contractFinancials.subtotal.toLocaleString('it-IT')}</span></div>
                           <div className="flex justify-between items-center text-xs font-bold text-slate-500"><span className="uppercase tracking-widest">IVA 22%</span><span>€{contractFinancials.tax.toLocaleString('it-IT')}</span></div>
@@ -1340,6 +1320,69 @@ export default function ContrattiPage() {
                             <p className="text-sm font-black text-slate-800">{users.find(u => u.id === viewingContract?.createdBy)?.name}</p>
                           </div>
                         </div>
+                      </div>
+                    </div>
+                  </TabsContent>
+
+                  <TabsContent value="formazione" className="h-full m-0 p-8 overflow-y-auto">
+                    <div className="max-w-5xl mx-auto space-y-8">
+                      <div className="flex items-center gap-3">
+                        <div className="p-3 bg-primary text-white rounded-2xl shadow-lg">
+                          <GraduationCap className="h-8 w-8" />
+                        </div>
+                        <div>
+                          <h3 className="text-2xl font-black tracking-tight text-slate-800">Anagrafiche Partecipanti</h3>
+                          <p className="text-sm text-muted-foreground font-medium">Dettaglio dei corsisti registrati per i servizi di formazione.</p>
+                        </div>
+                      </div>
+
+                      <div className="grid gap-8">
+                        {viewingContract.items?.filter(item => (item.trainees?.length || 0) > 0).map((item, sIdx) => (
+                          <div key={sIdx} className="space-y-4">
+                            <div className="flex items-center justify-between border-b pb-2">
+                              <h4 className="font-black text-primary uppercase tracking-widest text-sm flex items-center gap-2">
+                                <ShieldCheck className="h-4 w-4" /> {item.name}
+                              </h4>
+                              <Badge variant="outline" className="font-bold">{item.trainees?.length} Iscritti</Badge>
+                            </div>
+                            
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                              {item.trainees?.map((t, tIdx) => (
+                                <Card key={tIdx} className="border-none shadow-sm hover:ring-2 ring-primary/10 transition-all bg-white overflow-hidden">
+                                  <CardHeader className="bg-slate-50/50 border-b pb-3 pt-4 px-4">
+                                    <div className="flex items-center justify-between">
+                                      <CardTitle className="text-sm font-black text-slate-800 uppercase truncate pr-2">{t.name}</CardTitle>
+                                      <Users className="h-3.5 w-3.5 text-slate-400" />
+                                    </div>
+                                  </CardHeader>
+                                  <CardContent className="p-4 space-y-3">
+                                    <div className="space-y-1.5">
+                                      <p className="text-[10px] font-black text-muted-foreground uppercase flex items-center gap-1.5">
+                                        <Calendar className="h-3 w-3" /> Nascita
+                                      </p>
+                                      <p className="text-xs font-bold text-slate-700">
+                                        {formatDateSafe(t.birthDate)} a {t.birthPlace || 'N/D'}
+                                      </p>
+                                    </div>
+                                    <Separator className="bg-slate-100" />
+                                    <div className="grid grid-cols-1 gap-2">
+                                      {t.email && (
+                                        <div className="flex items-center gap-2 text-[10px] font-medium text-slate-600 truncate">
+                                          <Mail className="h-3 w-3 text-primary" /> {t.email}
+                                        </div>
+                                      )}
+                                      {t.phone && (
+                                        <div className="flex items-center gap-2 text-[10px] font-medium text-slate-600">
+                                          <Phone className="h-3 w-3 text-primary" /> {t.phone}
+                                        </div>
+                                      )}
+                                    </div>
+                                  </CardContent>
+                                </Card>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
                       </div>
                     </div>
                   </TabsContent>
