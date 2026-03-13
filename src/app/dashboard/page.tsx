@@ -98,7 +98,7 @@ export default function DashboardPage() {
     const start = parseISO(startDate);
     const end = parseISO(endDate);
 
-    // Filter by date interval AND only ACTIVE contracts for performance stats
+    // Filter by date interval AND only ACTIVE/TERMINATED contracts for performance stats
     const filteredJobs = accessibleData.jobs.filter(job => {
       const jobDate = parseISO(job.startDate);
       return (job.status === 'active' || job.status === 'terminated') && isWithinInterval(jobDate, { start, end });
@@ -250,8 +250,12 @@ export default function DashboardPage() {
       }))
       .sort((a, b) => b.total - a.total);
 
+    // Get Top 5 Spenders
     const topSpenders = sortedClients.slice(0, 5);
-    const lowSpenders = sortedClients.filter(c => c.total > 0).slice(-5).reverse();
+    
+    // Get Low 5 Spenders (exclude those with zero revenue if possible)
+    const positiveRevenueClients = sortedClients.filter(c => c.total > 0);
+    const lowSpenders = positiveRevenueClients.slice(-5).reverse();
 
     const topServices = Object.entries(serviceRevenue)
       .map(([name, revenue]) => ({ 
