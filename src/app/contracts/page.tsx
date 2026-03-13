@@ -16,7 +16,7 @@ import {
   Banknote, Calculator, ChevronRight, Sparkles, CreditCard, 
   RefreshCw, Edit2, Copy, GraduationCap, UserCog,
   ClipboardList, Link2, ChevronLeft, ChevronDown, ChevronUp,
-  Users, AlertCircle, Clock, TrendingDown, TrendingUp, Mail
+  Users, AlertCircle, Clock, TrendingDown, TrendingUp, Mail, MapPin
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { 
@@ -1106,7 +1106,7 @@ export default function ContrattiPage() {
                           <Button className="w-full h-14 bg-blue-600 hover:bg-blue-700 text-white font-black rounded-2xl shadow-lg shadow-blue-100 text-lg" onClick={handleSendOtpViaWhatsApp}><Send className="h-5 w-5 mr-3" /> Invia Codice WhatsApp</Button>
                         ) : (
                           <div className="space-y-4 animate-in zoom-in-95 duration-300">
-                            <div className="space-y-2 text-center"><Label className="text-[10px] uppercase font-black text-slate-400">Codice ricevuto dal Cliente</Label><Input placeholder="123456" className="h-16 text-center text-3xl font-black tracking-[0.5em] border-none bg-slate-50 shadow-inner rounded-2xl" value={enteredOtpCode} onChange={e=>setEnteredOtpCode(e.target.value)} maxLength={6} /></div>
+                            <div className="space-y-2 text-center"><Label className="text-[10px] uppercase font-black text-muted-foreground">Codice ricevuto dal Cliente</Label><Input placeholder="123456" className="h-16 text-center text-3xl font-black tracking-[0.5em] border-none bg-slate-50 shadow-inner rounded-2xl" value={enteredOtpCode} onChange={e=>setEnteredOtpCode(e.target.value)} maxLength={6} /></div>
                             {enteredOtpCode === randomOtpCode ? <div className="flex items-center justify-center gap-2 text-green-600 font-bold animate-in fade-in"><CheckCircle2 className="h-5 w-5" /> Codice Validato</div> : enteredOtpCode.length === 6 && <div className="text-center text-destructive text-[10px] font-black uppercase tracking-widest">Codice non corretto</div>}
                           </div>
                         )}
@@ -1288,6 +1288,34 @@ export default function ContrattiPage() {
                           </Table>
                         </div>
 
+                        {/* ANTEPRIMA CORSISTI NEL DOCUMENTO */}
+                        {viewingContract.items?.some(item => (item.trainees?.length || 0) > 0) && (
+                          <div className="mb-12 animate-in fade-in duration-700">
+                            <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 mb-4 tracking-widest">Allegato Partecipanti Formazione</h3>
+                            <div className="space-y-6">
+                              {viewingContract.items?.filter(item => (item.trainees?.length || 0) > 0).map((item, sIdx) => (
+                                <div key={sIdx} className="space-y-3">
+                                  <p className="text-[9px] font-black uppercase text-slate-400">Servizio: {item.name}</p>
+                                  <div className="grid grid-cols-2 gap-3">
+                                    {item.trainees?.map((t, tIdx) => (
+                                      <div key={tIdx} className="p-3 border rounded-xl bg-slate-50/50 flex flex-col gap-1">
+                                        <p className="text-[10px] font-black text-slate-800 uppercase leading-none">{t.name}</p>
+                                        <p className="text-[8px] font-bold text-slate-500">
+                                          Nato a {t.birthPlace || '—'} il {formatDateSafe(t.birthDate)}
+                                        </p>
+                                        <div className="flex items-center gap-3 mt-1 opacity-60">
+                                          {t.email && <span className="flex items-center gap-1 text-[8px] font-medium"><Mail className="h-2 w-2" /> {t.email}</span>}
+                                          {t.phone && <span className="flex items-center gap-1 text-[8px] font-medium"><Phone className="h-2 w-2" /> {t.phone}</span>}
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
                         <div className="mt-auto space-y-3 bg-slate-50 p-8 rounded-2xl border-2 border-dashed">
                           <div className="flex justify-between items-center text-xs font-bold text-slate-500"><span className="uppercase tracking-widest">Subtotale Imponibile</span><span>€{contractFinancials.subtotal.toLocaleString('it-IT')}</span></div>
                           <div className="flex justify-between items-center text-xs font-bold text-slate-500"><span className="uppercase tracking-widest">IVA 22%</span><span>€{contractFinancials.tax.toLocaleString('it-IT')}</span></div>
@@ -1331,6 +1359,7 @@ export default function ContrattiPage() {
                       <div className="grid gap-4">
                         {viewingContract.items?.map((item, idx) => {
                           const isAssigned = (item.assignedToIds || []).length > 0;
+                          const hasTrainees = (item.trainees?.length || 0) > 0;
                           return (
                             <Card key={idx} className="overflow-hidden border-none shadow-sm hover:ring-2 ring-primary/10 transition-all">
                               <CardContent className="p-0">
@@ -1340,7 +1369,7 @@ export default function ContrattiPage() {
                                       "p-3 rounded-2xl shadow-sm",
                                       item.status === 'completed' ? "bg-green-100 text-green-600" : "bg-slate-100 text-slate-500"
                                     )}>
-                                      <ClipboardList className="h-6 w-6" />
+                                      {hasTrainees ? <GraduationCap className="h-6 w-6" /> : <ClipboardList className="h-6 w-6" />}
                                     </div>
                                     <div className="space-y-1">
                                       <p className="font-black text-slate-800 leading-tight">{item.name}</p>
@@ -1389,6 +1418,27 @@ export default function ContrattiPage() {
                                     </Button>
                                   </div>
                                 </div>
+
+                                {/* PREVIEW CORSISTI NELLA CARD DI PIANIFICAZIONE */}
+                                {hasTrainees && (
+                                  <div className="px-6 pb-6 pt-2 border-t border-slate-100 bg-slate-50/30">
+                                    <div className="flex items-center gap-2 mb-3">
+                                      <Users className="h-3 w-3 text-primary" />
+                                      <span className="text-[10px] font-black uppercase text-primary tracking-widest">Partecipanti Registrati ({item.trainees?.length})</span>
+                                    </div>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                                      {item.trainees?.map((t, tIdx) => (
+                                        <div key={tIdx} className="bg-white p-3 rounded-xl border border-slate-100 shadow-sm space-y-1">
+                                          <p className="text-xs font-bold text-slate-700 uppercase truncate">{t.name}</p>
+                                          <div className="flex flex-col gap-0.5 text-[9px] text-muted-foreground font-medium">
+                                            <span className="flex items-center gap-1.5"><Calendar className="h-2.5 w-2.5" /> {formatDateSafe(t.birthDate)} - {t.birthPlace || 'N/D'}</span>
+                                            {t.email && <span className="flex items-center gap-1.5 truncate"><Mail className="h-2.5 w-2.5" /> {t.email}</span>}
+                                          </div>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
                               </CardContent>
                             </Card>
                           );
