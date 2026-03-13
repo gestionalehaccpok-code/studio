@@ -95,6 +95,7 @@ export default function ScadenzarioPage() {
   const [selectedWorkId, setSelectedWorkId] = useState<string>("");
 
   const [deadlineTrainees, setDeadlineTrainees] = useState<TraineeInfo[]>([]);
+  const [traineePool, setTraineePool] = useState<TraineeInfo[]>([]); // Pool per riuso anagrafiche
   const [isAddTraineeOpen, setIsAddTraineeOpen] = useState(false);
   const [newTrainee, setNewTrainee] = useState<TraineeInfo>({
     name: "", birthPlace: "", birthDate: "", jobRole: "", hireDate: "", phone: "", email: ""
@@ -181,6 +182,13 @@ export default function ScadenzarioPage() {
           jobRole: "" 
         }));
         setDeadlineTrainees([...deadlineTrainees, ...newTrainees]);
+        setTraineePool(prev => {
+          const next = [...prev];
+          newTrainees.forEach(nt => {
+            if (!next.some(t => t.name.toLowerCase() === nt.name.toLowerCase())) next.push(nt);
+          });
+          return next;
+        });
         toast({ title: "AI: Estrazione Completata", description: `Rilevati ${trainees.length} corsisti.` });
       } catch (err) {
         toast({ title: "Errore Estrazione", description: "L'AI non è riuscita ad analizzare il documento.", variant: "destructive" });
@@ -219,7 +227,7 @@ export default function ScadenzarioPage() {
   const resetDeadlineForm = () => {
     setSelectedClientId(""); setDeadlineSubjectId(""); setDeadlineSubjectName(""); setDeadlineType("servizio");
     setDeadlineDate(format(new Date(), 'yyyy-MM-dd')); setDeadlinePrice(0); setRepetitions(2); setRepeatInterval(12);
-    setDeadlineTrainees([]);
+    setDeadlineTrainees([]); setTraineePool([]);
   };
 
   const formatDateSafe = (dateStr?: string) => {
@@ -355,6 +363,24 @@ export default function ScadenzarioPage() {
               <DialogTitle className="flex items-center gap-2 text-xl font-black"><UserPlus className="h-5 w-5 text-primary" /> Aggiungi Partecipante Corso</DialogTitle>
             </DialogHeader>
             <div className="grid gap-6 py-4">
+              {traineePool.length > 0 && (
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Nominativi già inseriti</Label>
+                  <div className="flex flex-wrap gap-2 p-3 bg-slate-50 rounded-xl border border-dashed">
+                    {traineePool.map((t, idx) => (
+                      <Badge 
+                        key={idx} 
+                        variant="outline" 
+                        className="cursor-pointer hover:bg-primary hover:text-white transition-colors bg-white font-bold py-1 px-3"
+                        onClick={() => setNewTrainee({...t})}
+                      >
+                        {t.name}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="space-y-2">
                 <Label className="text-[10px] uppercase font-black text-muted-foreground">Nominativo Completo</Label>
                 <Input value={newTrainee.name} onChange={e => setNewTrainee({...newTrainee, name: e.target.value})} placeholder="Nome e Cognome" className="h-10 rounded-xl" />
@@ -389,7 +415,11 @@ export default function ScadenzarioPage() {
               <Button 
                 onClick={() => { 
                   if(newTrainee.name) { 
-                    setDeadlineTrainees([...deadlineTrainees, {...newTrainee, id: `TRN-${Date.now()}`}]); 
+                    const traineeWithId = {...newTrainee, id: `TRN-${Date.now()}`};
+                    setDeadlineTrainees([...deadlineTrainees, traineeWithId]); 
+                    if (!traineePool.some(t => t.name.toLowerCase() === newTrainee.name.toLowerCase())) {
+                      setTraineePool(prev => [...prev, traineeWithId]);
+                    }
                     setNewTrainee({name:"", birthPlace:"", birthDate:"", jobRole:"", hireDate:"", phone:"", email:""}); 
                     setIsAddTraineeOpen(false); 
                   } 

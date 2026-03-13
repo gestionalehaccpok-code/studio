@@ -105,6 +105,9 @@ export default function ContrattiPage() {
   const traineeFileInputRef = useRef<HTMLInputElement>(null);
   const updateAttachmentsRef = useRef<HTMLInputElement>(null);
 
+  // New state for Session Trainees (Pool)
+  const [traineePool, setTraineePool] = useState<TraineeInfo[]>([]);
+
   // Economic States
   const [adjustmentType, setAdjustmentType] = useState<'discount' | 'surcharge'>('discount');
   const [adjustmentAmount, setAdjustmentAmount] = useState(0);
@@ -346,7 +349,7 @@ export default function ContrattiPage() {
     setSelectedJobTypes([]); setSelectedServiceIds([]); setServiceConfigs({});
     setAdjustmentType('discount'); setAdjustmentAmount(0); setInitialPayment(0); setIsInstallmentPlan(false); setInstallments([]);
     setNumInstallments(1); setOfficeNotes(""); setAttachments([]); setHasSignature(false); setIsDrawing(false);
-    setRandomOtpCode(""); setEnteredOtpCode(""); setIsOtpSent(false);
+    setRandomOtpCode(""); setEnteredOtpCode(""); setIsOtpSent(false); setTraineePool([]);
   };
 
   const toggleService = (id: string) => {
@@ -368,13 +371,25 @@ export default function ContrattiPage() {
   const handleAddTrainee = () => {
     if (!activeServiceForTrainee || !newTrainee.name) return;
     const currentConfig = serviceConfigs[activeServiceForTrainee];
-    const updatedTrainees = [...(currentConfig?.trainees || []), { ...newTrainee, id: `TRN-${Date.now()}` }];
+    const traineeWithId = { ...newTrainee, id: `TRN-${Date.now()}` };
+    const updatedTrainees = [...(currentConfig?.trainees || []), traineeWithId];
+    
     setServiceConfigs(prev => ({ 
       ...prev, 
       [activeServiceForTrainee]: { ...currentConfig, trainees: updatedTrainees, qty: updatedTrainees.length } 
     }));
+
+    // Add to pool if not already there (simple check by name)
+    if (!traineePool.some(t => t.name.toLowerCase() === newTrainee.name.toLowerCase())) {
+      setTraineePool(prev => [...prev, traineeWithId]);
+    }
+
     setNewTrainee({ name: "", birthPlace: "", birthDate: "", jobRole: "", hireDate: "", phone: "", email: "" });
     setIsAddTraineeOpen(false);
+  };
+
+  const handleSelectFromPool = (t: TraineeInfo) => {
+    setNewTrainee({ ...t });
   };
 
   const handleExtractTrainees = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -388,10 +403,23 @@ export default function ContrattiPage() {
         const { trainees } = await extractTraineeData({ imageDataUri: base64 });
         const currentConfig = serviceConfigs[activeServiceForTrainee];
         const newTrainees = trainees.map(t => ({ ...t, id: `TRN-AI-${Math.random().toString(36).substr(2, 9)}`, jobRole: "" }));
+        
         setServiceConfigs(prev => ({ 
           ...prev, 
           [activeServiceForTrainee]: { ...currentConfig, trainees: [...(currentConfig?.trainees || []), ...newTrainees], qty: (currentConfig?.trainees.length || 0) + newTrainees.length } 
         }));
+
+        // Add to pool
+        setTraineePool(prev => {
+          const next = [...prev];
+          newTrainees.forEach(nt => {
+            if (!next.some(t => t.name.toLowerCase() === nt.name.toLowerCase())) {
+              next.push(nt);
+            }
+          });
+          return next;
+        });
+
         toast({ title: "AI Scan Completato", description: `Estratti ${trainees.length} corsisti.` });
       } catch (err) {
         toast({ title: "Errore Estrazione", variant: "destructive" });
@@ -689,7 +717,7 @@ export default function ContrattiPage() {
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                         <Input placeholder="Cerca azienda..." value={clientSearch} onChange={e => setClientSearch(e.target.value)} className="pl-10 h-11" />
                       </div>
-                      <ScrollArea className="h-[250px] border rounded-xl p-2 bg-slate-50/50">
+                      <ScrollArea className="h-[250px] border rounded-xl p-2 bg-slate-50/50 shadow-inner">
                         {accessibleClients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).map(c => (
                           <div key={c.id} className={cn("p-4 rounded-lg cursor-pointer transition-all border mb-2 flex items-center justify-between group", selectedClientId === c.id ? "bg-primary text-white border-primary shadow-md" : "bg-white hover:bg-slate-50")} onClick={() => setSelectedClientId(c.id)}>
                             <div className="flex items-center gap-3">
@@ -843,8 +871,8 @@ export default function ContrattiPage() {
                           {isTraining && (
                             <div className="pt-6 border-t space-y-4">
                               <div className="flex items-center justify-between">
-                                <Label className="text-[10px] font-black uppercase text-primary flex items-center gap-2">
-                                  <Users className="h-3 w-3" /> Gestione Corsisti ({config.trainees.length})
+                                <Label className="text-sm font-black uppercase text-primary flex items-center gap-2">
+                                  <Users className="h-4 w-4" /> Gestione Corsisti ({config.trainees.length})
                                 </Label>
                                 <div className="flex gap-2">
                                   {config.trainees.length > 0 && (
@@ -1159,12 +1187,12 @@ export default function ContrattiPage() {
               )}
             </div>
 
-            <DialogFooter className="p-6 border-t bg-slate-50/50 flex flex-row items-center justify-between sm:justify-between">
+            <div className="p-6 border-t bg-slate-50/50 flex flex-row items-center justify-between sm:justify-between">
               <Button variant="ghost" className="font-black text-xs uppercase tracking-widest text-slate-400" onClick={() => step > 1 ? setStep(step - 1) : setIsNewJobOpen(false)}>{step === 1 ? "Annulla" : "Indietro"}</Button>
               <Button className="px-10 h-12 rounded-2xl font-black uppercase text-xs tracking-widest shadow-lg shadow-primary/20 gap-2" onClick={() => { if(step < 6) setStep(step + 1); else handleCreateJob(); }} disabled={step === 6 && ((signatureMethod === 'grafica' && !hasSignature) || (signatureMethod === 'otp' && enteredOtpCode !== randomOtpCode))}>
                 {step < 6 ? "Prosegui" : "Attiva Contratto"} <ChevronRight className="h-4 w-4" />
               </Button>
-            </DialogFooter>
+            </div>
           </DialogContent>
         </Dialog>
 
@@ -1177,6 +1205,24 @@ export default function ContrattiPage() {
               </DialogTitle>
             </DialogHeader>
             <div className="grid gap-6 py-6">
+              {traineePool.length > 0 && (
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Nominativi già inseriti in questa sessione</Label>
+                  <div className="flex flex-wrap gap-2 p-3 bg-slate-50 rounded-xl border border-dashed">
+                    {traineePool.map((t, idx) => (
+                      <Badge 
+                        key={idx} 
+                        variant="outline" 
+                        className="cursor-pointer hover:bg-primary hover:text-white transition-colors bg-white font-bold py-1 px-3"
+                        onClick={() => handleSelectFromPool(t)}
+                      >
+                        {t.name}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="space-y-2">
                 <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Nominativo Completo</Label>
                 <Input value={newTrainee.name} onChange={e => setNewTrainee({...newTrainee, name: e.target.value})} placeholder="Nome e Cognome" className="h-12 rounded-xl bg-slate-50 border-none shadow-inner" />
@@ -1194,6 +1240,16 @@ export default function ContrattiPage() {
               <div className="space-y-2">
                 <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Mansione Aziendale</Label>
                 <Input value={newTrainee.jobRole} onChange={e => setNewTrainee({...newTrainee, jobRole: e.target.value})} placeholder="es. Operaio, Addetto Cucina..." className="h-12 rounded-xl bg-slate-50 border-none shadow-inner" />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Email</Label>
+                  <Input type="email" value={newTrainee.email} onChange={e => setNewTrainee({...newTrainee, email: e.target.value})} placeholder="nome@mail.it" className="h-12 rounded-xl bg-slate-50 border-none shadow-inner" />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Telefono</Label>
+                  <Input value={newTrainee.phone} onChange={e => setNewTrainee({...newTrainee, phone: e.target.value})} placeholder="Recapito" className="h-12 rounded-xl bg-slate-50 border-none shadow-inner" />
+                </div>
               </div>
             </div>
             <DialogFooter>
