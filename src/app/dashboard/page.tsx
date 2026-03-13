@@ -222,21 +222,21 @@ export default function DashboardPage() {
     if (!isMounted) return null;
 
     const clientRevenue: Record<string, number> = {};
-    const serviceCounts: Record<string, number> = {};
-    let totalServiceCount = 0;
+    const serviceRevenue: Record<string, number> = {};
+    let totalServiceRevenue = 0;
 
-    // Only analytical data for ACTIVE contracts
+    // Aggregazione dati dai contratti attivi
     accessibleData.jobs.filter(j => j.status === 'active').forEach(job => {
       // Client Revenue
       if (job.clientId) {
         clientRevenue[job.clientId] = (clientRevenue[job.clientId] || 0) + (job.value || 0);
       }
 
-      // Service Counts
+      // Service Revenue (Fatturato per ogni tipologia di servizio)
       job.items?.forEach(item => {
-        const qty = item.qty || 1;
-        serviceCounts[item.name] = (serviceCounts[item.name] || 0) + qty;
-        totalServiceCount += qty;
+        const itemVal = (item.price || 0) * (item.qty || 1);
+        serviceRevenue[item.name] = (serviceRevenue[item.name] || 0) + itemVal;
+        totalServiceRevenue += itemVal;
       });
     });
 
@@ -251,13 +251,14 @@ export default function DashboardPage() {
     const topSpender = sortedClients[0] || null;
     const lowSpender = sortedClients.filter(c => c.total > 0).pop() || null;
 
-    const topServices = Object.entries(serviceCounts)
-      .map(([name, count]) => ({ 
+    // Top 5 servizi classificati per fatturato generato
+    const topServices = Object.entries(serviceRevenue)
+      .map(([name, revenue]) => ({ 
         name, 
-        count,
-        percentage: totalServiceCount > 0 ? ((count / totalServiceCount) * 100).toFixed(1) : "0"
+        revenue,
+        percentage: totalServiceRevenue > 0 ? ((revenue / totalServiceRevenue) * 100).toFixed(1) : "0"
       }))
-      .sort((a, b) => b.count - a.count)
+      .sort((a, b) => b.revenue - a.revenue)
       .slice(0, 5);
 
     return { topSpender, lowSpender, topServices };
@@ -340,9 +341,9 @@ export default function DashboardPage() {
             <Card className="col-span-4 shadow-sm border-none bg-white overflow-hidden">
               <CardHeader className="bg-slate-50/50 border-b">
                 <CardTitle className="text-lg font-black flex items-center gap-2">
-                  <Star className="h-5 w-5 text-primary" /> Top 5 Servizi più Venduti
+                  <Star className="h-5 w-5 text-primary" /> Top 5 Servizi (per Fatturato)
                 </CardTitle>
-                <CardDescription>Classifica basata sulla quantità di prestazioni a contratto.</CardDescription>
+                <CardDescription>Classifica basata sul volume d'affari generato da ogni servizio.</CardDescription>
               </CardHeader>
               <CardContent className="pt-6">
                 <div className="h-[300px] w-full">
@@ -359,7 +360,7 @@ export default function DashboardPage() {
                         style={{ fontSize: '10px', fontWeight: 'bold' }} 
                       />
                       <Bar 
-                        dataKey="count" 
+                        dataKey="revenue" 
                         fill="hsl(var(--primary))" 
                         radius={[0, 4, 4, 0]} 
                         barSize={20}
