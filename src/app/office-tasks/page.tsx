@@ -51,7 +51,8 @@ import {
   Mail,
   Phone,
   ClipboardCheck,
-  Plus
+  Plus,
+  FileCheck
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -783,7 +784,7 @@ export default function OfficeTasksPage() {
               </div>
             </div>
 
-            <DialogFooter className="p-8 border-t bg-slate-50/50">
+            <DialogFooter className="p-8 border-t bg-red-50/50">
               <Button variant="ghost" onClick={() => setSuspendingTask(null)} className="font-bold rounded-3xl h-12 px-8">Annulla</Button>
               <Button 
                 onClick={handleFinalizeSuspension} 
