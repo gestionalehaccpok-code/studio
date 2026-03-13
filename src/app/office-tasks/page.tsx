@@ -50,7 +50,8 @@ import {
   Calendar,
   Mail,
   Phone,
-  ClipboardCheck
+  ClipboardCheck,
+  Plus
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
