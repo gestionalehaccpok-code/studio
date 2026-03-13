@@ -145,6 +145,7 @@ export default function ContrattiPage() {
   const [viewingContractId, setViewingContractId] = useState<string | null>(null);
   const [isMounted, setIsMounted] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [isExportingTrainees, setIsExportingTrainees] = useState(false);
   const [chatMessage, setChatMessage] = useState("");
 
   const [assignmentTargetIdx, setAssignmentTargetIdx] = useState<number | null>(null);
@@ -247,7 +248,7 @@ export default function ContrattiPage() {
   const filteredAcquisitiJobs = useMemo(() => {
     if (!currentUserProfile) return [];
     return allJobs.filter(job => {
-      if (job.status !== 'active') return false;
+      if (job.status !== 'active' && job.status !== 'scheduled') return false;
       if (currentUserProfile.role === 'consulente' && job.createdBy !== currentUserProfile.id) return false;
       const client = allClients.find(c => c.id === job.clientId);
       const matchesProtocol = job.id.toLowerCase().includes(protocolFilter.toLowerCase());
@@ -543,6 +544,15 @@ export default function ContrattiPage() {
     setIsExporting(true);
     await downloadPdf('export-contract-container', `Contratto_${viewingContract.id}.pdf`);
     setIsExporting(false);
+  };
+
+  const handleDownloadTraineesPdf = async () => {
+    if (!viewingContractId) return;
+    const viewingContract = allJobs.find(j => j.id === viewingContractId);
+    if (!viewingContract) return;
+    setIsExportingTrainees(true);
+    await downloadPdf('export-trainees-container', `Partecipanti_${viewingContract.id}.pdf`);
+    setIsExportingTrainees(false);
   };
 
   const openAssignmentModal = (idx: number) => {
@@ -1260,7 +1270,7 @@ export default function ContrattiPage() {
                         <div className="grid grid-cols-2 gap-12 mb-12">
                           <div className="space-y-3">
                             <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Committente</h3>
-                            <div className="space-y-1">
+                            <div className="space-y-0.5">
                               <p className="text-lg font-black text-slate-800">{allClients.find(c => c.id === viewingContract?.clientId)?.name}</p>
                               <p className="text-xs text-slate-500 font-medium">{allClients.find(c => c.id === viewingContract?.clientId)?.address}, {allClients.find(c => c.id === viewingContract?.clientId)?.city}</p>
                               <p className="text-[10px] font-mono text-muted-foreground uppercase">P.IVA: {allClients.find(c => c.id === viewingContract?.clientId)?.vatNumber}</p>
@@ -1326,14 +1336,25 @@ export default function ContrattiPage() {
 
                   <TabsContent value="formazione" className="h-full m-0 p-8 overflow-y-auto">
                     <div className="max-w-5xl mx-auto space-y-8">
-                      <div className="flex items-center gap-3">
-                        <div className="p-3 bg-primary text-white rounded-2xl shadow-lg">
-                          <GraduationCap className="h-8 w-8" />
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <div className="p-3 bg-primary text-white rounded-2xl shadow-lg">
+                            <GraduationCap className="h-8 w-8" />
+                          </div>
+                          <div>
+                            <h3 className="text-2xl font-black tracking-tight text-slate-800">Anagrafiche Partecipanti</h3>
+                            <p className="text-sm text-muted-foreground font-medium">Dettaglio dei corsisti registrati per i servizi di formazione.</p>
+                          </div>
                         </div>
-                        <div>
-                          <h3 className="text-2xl font-black tracking-tight text-slate-800">Anagrafiche Partecipanti</h3>
-                          <p className="text-sm text-muted-foreground font-medium">Dettaglio dei corsisti registrati per i servizi di formazione.</p>
-                        </div>
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          className="gap-2 font-black text-[10px] uppercase rounded-xl h-10 px-5 shadow-sm bg-white" 
+                          onClick={handleDownloadTraineesPdf} 
+                          disabled={isExportingTrainees}
+                        >
+                          {isExportingTrainees ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} Scarica Elenco
+                        </Button>
                       </div>
 
                       <div className="grid gap-8">
@@ -1351,8 +1372,11 @@ export default function ContrattiPage() {
                                 <Card key={tIdx} className="border-none shadow-sm hover:ring-2 ring-primary/10 transition-all bg-white overflow-hidden">
                                   <CardHeader className="bg-slate-50/50 border-b pb-3 pt-4 px-4">
                                     <div className="flex items-center justify-between">
-                                      <CardTitle className="text-sm font-black text-slate-800 uppercase truncate pr-2">{t.name}</CardTitle>
-                                      <Users className="h-3.5 w-3.5 text-slate-400" />
+                                      <div className="flex flex-col min-w-0">
+                                        <CardTitle className="text-sm font-black text-slate-800 uppercase truncate pr-2">{t.name}</CardTitle>
+                                        {t.jobRole && <span className="text-[10px] font-bold text-primary uppercase mt-0.5">{t.jobRole}</span>}
+                                      </div>
+                                      <Users className="h-3.5 w-3.5 text-slate-400 shrink-0" />
                                     </div>
                                   </CardHeader>
                                   <CardContent className="p-4 space-y-3">
@@ -1366,14 +1390,22 @@ export default function ContrattiPage() {
                                     </div>
                                     <Separator className="bg-slate-100" />
                                     <div className="grid grid-cols-1 gap-2">
-                                      {t.email && (
+                                      {t.email ? (
                                         <div className="flex items-center gap-2 text-[10px] font-medium text-slate-600 truncate">
-                                          <Mail className="h-3 w-3 text-primary" /> {t.email}
+                                          <Mail className="h-3 w-3 text-primary shrink-0" /> {t.email}
+                                        </div>
+                                      ) : (
+                                        <div className="flex items-center gap-2 text-[10px] font-medium text-muted-foreground italic">
+                                          <Mail className="h-3 w-3 opacity-30 shrink-0" /> Email non presente
                                         </div>
                                       )}
-                                      {t.phone && (
+                                      {t.phone ? (
                                         <div className="flex items-center gap-2 text-[10px] font-medium text-slate-600">
-                                          <Phone className="h-3 w-3 text-primary" /> {t.phone}
+                                          <Phone className="h-3 w-3 text-primary shrink-0" /> {t.phone}
+                                        </div>
+                                      ) : (
+                                        <div className="flex items-center gap-2 text-[10px] font-medium text-muted-foreground italic">
+                                          <Phone className="h-3 w-3 opacity-30 shrink-0" /> Telefono non presente
                                         </div>
                                       )}
                                     </div>
@@ -1550,6 +1582,77 @@ export default function ContrattiPage() {
             <DialogFooter className="p-8 border-t bg-slate-50/50"><Button variant="outline" className="font-black text-xs uppercase rounded-2xl h-12 px-12" onClick={() => setViewingContractId(null)}>Chiudi</Button></DialogFooter>
           </DialogContent>
         </Dialog>
+
+        {/* Modal Nuova Scadenza (Hidden Container per PDF Elenco Corsisti) */}
+        {viewingContract && (
+          <div className="fixed -left-[2000px] top-0 pointer-events-none">
+            <div id="export-trainees-container" className="bg-white p-16 w-[800px] text-slate-800 flex flex-col min-h-[1100px] rounded-lg">
+              <div className="flex justify-between items-start border-b-2 border-primary pb-8 mb-10">
+                <div className="space-y-2">
+                  {logo && <img src={logo.imageUrl} alt="Logo" width="180" className="mb-2 object-contain" />}
+                  <h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2>
+                  <p className="text-[10px] leading-relaxed text-slate-500 font-bold">
+                    Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
+                    P.IVA 01787260767 - Numero Verde 800980404
+                  </p>
+                </div>
+                <div className="text-right">
+                  <h1 className="text-2xl font-black uppercase tracking-tighter mb-1">Elenco Partecipanti</h1>
+                  <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">Protocollo: {viewingContract.id}</p>
+                  <p className="text-[10px] font-bold mt-2">Data Estrazione: {format(new Date(), 'dd/MM/yyyy HH:mm')}</p>
+                </div>
+              </div>
+
+              <div className="mb-10 space-y-2">
+                <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b pb-1">Committente</h3>
+                <p className="text-sm font-black text-slate-800">{allClients.find(c => c.id === viewingContract.clientId)?.name}</p>
+                <p className="text-xs text-slate-500 font-medium">{allClients.find(c => c.id === viewingContract.clientId)?.address}, {allClients.find(c => c.id === viewingContract.clientId)?.city}</p>
+              </div>
+
+              <div className="space-y-12 flex-1">
+                {viewingContract.items?.filter(item => (item.trainees?.length || 0) > 0).map((item, idx) => (
+                  <div key={idx} className="space-y-4">
+                    <div className="flex items-center justify-between border-b-2 border-slate-100 pb-2">
+                      <h4 className="font-black text-primary uppercase text-xs tracking-widest">{item.name}</h4>
+                      <p className="text-[10px] font-black text-slate-400 uppercase">{item.trainees?.length} Partecipanti</p>
+                    </div>
+                    <Table>
+                      <TableHeader className="bg-slate-50">
+                        <TableRow>
+                          <TableHead className="text-[9px] font-black uppercase">Nominativo</TableHead>
+                          <TableHead className="text-[9px] font-black uppercase">Data/Luogo Nascita</TableHead>
+                          <TableHead className="text-[9px] font-black uppercase">Mansione</TableHead>
+                          <TableHead className="text-[9px] font-black uppercase text-right">Contatti</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {item.trainees?.map((t, tIdx) => (
+                          <TableRow key={tIdx} className="border-b border-slate-100 last:border-0">
+                            <TableCell className="text-[10px] font-black py-4">{t.name}</TableCell>
+                            <TableCell className="text-[10px] font-medium text-slate-600">
+                              {formatDateSafe(t.birthDate)}<br/>
+                              <span className="text-[8px] font-bold text-slate-400 uppercase">{t.birthPlace || 'N/D'}</span>
+                            </TableCell>
+                            <TableCell className="text-[10px] font-black text-primary uppercase">{t.jobRole || '—'}</TableCell>
+                            <TableCell className="text-[10px] text-right space-y-0.5">
+                              <p className="font-medium text-slate-700">{t.email || '—'}</p>
+                              <p className="font-bold text-slate-400">{t.phone || '—'}</p>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-12 pt-8 border-t border-slate-100 flex justify-between items-end">
+                <p className="text-[8px] text-muted-foreground italic">Documento generato dal sistema Vinsystem 2.0 AI</p>
+                <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest">© Chemichal S.p.A.</p>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Assignment Modal */}
         <Dialog open={isAssignmentModalOpen} onOpenChange={setIsAssignmentModalOpen}>
