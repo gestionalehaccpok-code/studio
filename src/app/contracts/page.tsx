@@ -97,11 +97,13 @@ export default function ContrattiPage() {
 
   // Trainee Management States
   const [isAddTraineeOpen, setIsAddTraineeOpen] = useState(false);
+  const [isEditTraineeOpen, setIsEditTraineeOpen] = useState(false);
   const [isImportTraineeOpen, setIsImportTraineeOpen] = useState(false);
   const [activeServiceForTrainee, setActiveServiceForTrainee] = useState<string | null>(null);
   const [newTrainee, setNewTrainee] = useState<TraineeInfo>({
     name: "", birthPlace: "", birthDate: "", jobRole: "", phone: "", email: ""
   });
+  const [editingTrainee, setEditingTrainee] = useState<TraineeInfo | null>(null);
   const [isExtractingTrainees, setIsExtractingTrainees] = useState(false);
   const traineeFileInputRef = useRef<HTMLInputElement>(null);
   const updateAttachmentsRef = useRef<HTMLInputElement>(null);
@@ -388,6 +390,33 @@ export default function ContrattiPage() {
 
     setNewTrainee({ name: "", birthPlace: "", birthDate: "", jobRole: "", phone: "", email: "" });
     setIsAddTraineeOpen(false);
+  };
+
+  const handleSaveEditTrainee = () => {
+    if (!editingTrainee || !editingTrainee.id) return;
+
+    // 1. Update Pool
+    setTraineePool(prev => prev.map(t => t.id === editingTrainee.id ? editingTrainee : t));
+
+    // 2. Update all service configs (propagate changes)
+    setServiceConfigs(prev => {
+      const newState = { ...prev };
+      for (const serviceId in newState) {
+        if (newState[serviceId].trainees) {
+          newState[serviceId] = {
+            ...newState[serviceId],
+            trainees: newState[serviceId].trainees.map(t => 
+              t.id === editingTrainee.id ? editingTrainee : t
+            )
+          };
+        }
+      }
+      return newState;
+    });
+
+    setIsEditTraineeOpen(false);
+    setEditingTrainee(null);
+    toast({ title: "Anagrafica Aggiornata", description: "Le modifiche sono state applicate a tutti i corsi associati." });
   };
 
   const handleImportFromPool = () => {
@@ -742,7 +771,7 @@ export default function ContrattiPage() {
                   )}
                   <Separator />
                   <div className="space-y-4">
-                    <Label className="text-[10px] uppercase font-black text-muted-foreground">Tipologia Pratica</Label>
+                    <Label className="text-[10px] uppercase font-black text-muted-foreground px-1">Tipologia Pratica</Label>
                     <div className="grid grid-cols-2 gap-4">
                       {['nuovo', 'rinnovo'].map(type => (
                         <button key={type} className={cn("p-6 rounded-xl border-2 text-left transition-all relative overflow-hidden", selectedJobTypes.includes(type) ? "border-primary bg-primary/5 shadow-inner" : "hover:border-slate-300 bg-white")} onClick={() => setSelectedJobTypes([type])}>
@@ -897,12 +926,20 @@ export default function ContrattiPage() {
                                       <p className="text-xs font-bold text-slate-700 truncate">{t.name}</p>
                                       <p className="text-[9px] text-muted-foreground uppercase font-medium">{t.jobRole || 'Operaio'}</p>
                                     </div>
-                                    <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive opacity-0 group-hover/t:opacity-100 transition-opacity" onClick={() => {
-                                      const updated = config.trainees.filter((_, i) => i !== tIdx);
-                                      setServiceConfigs(prev => ({ ...prev, [id]: { ...config, trainees: updated, qty: updated.length } }));
-                                    }}>
-                                      <Trash2 className="h-3 w-3" />
-                                    </Button>
+                                    <div className="flex gap-1">
+                                      <Button variant="ghost" size="icon" className="h-6 w-6 text-primary opacity-0 group-hover/t:opacity-100 transition-opacity" onClick={() => {
+                                        setEditingTrainee({ ...t });
+                                        setIsEditTraineeOpen(true);
+                                      }}>
+                                        <Edit2 className="h-3 w-3" />
+                                      </Button>
+                                      <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive opacity-0 group-hover/t:opacity-100 transition-opacity" onClick={() => {
+                                        const updated = config.trainees.filter((_, i) => i !== tIdx);
+                                        setServiceConfigs(prev => ({ ...prev, [id]: { ...config, trainees: updated, qty: updated.length } }));
+                                      }}>
+                                        <Trash2 className="h-3 w-3" />
+                                      </Button>
+                                    </div>
                                   </div>
                                 ))}
                                 {config.trainees.length === 0 && (
@@ -931,7 +968,7 @@ export default function ContrattiPage() {
                   <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
                     <div className="lg:col-span-2 space-y-8">
                       <div className="bg-white p-8 rounded-3xl border-2 border-primary/5 shadow-sm space-y-6">
-                        <Label className="text-xs font-black uppercase text-slate-500 tracking-widest">Adeguamento Imponibile (%)</Label>
+                        <Label className="text-xs font-black uppercase text-slate-500 tracking-widest px-1">Adeguamento Imponibile (%)</Label>
                         <div className="flex items-center gap-6">
                           <RadioGroup value={adjustmentType} onValueChange={(v: any) => setAdjustmentType(v)} className="flex gap-4">
                             <div className={cn("flex items-center space-x-2 px-4 py-3 rounded-xl border transition-all cursor-pointer", adjustmentType === 'discount' ? "bg-green-50 border-green-200 text-green-700" : "bg-white hover:bg-slate-50")}>
@@ -1282,6 +1319,54 @@ export default function ContrattiPage() {
             <DialogFooter>
               <Button variant="ghost" onClick={() => setIsAddTraineeOpen(false)}>Annulla</Button>
               <Button onClick={handleAddTrainee} className="font-black px-10 rounded-xl h-12 shadow-lg shadow-primary/20">Registra Corsista</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Modifica Corsista */}
+        <Dialog open={isEditTraineeOpen} onOpenChange={setIsEditTraineeOpen}>
+          <DialogContent className="sm:max-w-[550px] rounded-[2rem]">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-xl font-black">
+                <Edit2 className="h-6 w-6 text-primary" /> Modifica Anagrafica Corsista
+              </DialogTitle>
+              <DialogDescription>Le modifiche verranno propagate a tutti i corsi del contratto.</DialogDescription>
+            </DialogHeader>
+            {editingTrainee && (
+              <div className="grid gap-6 py-6">
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Nominativo Completo</Label>
+                  <Input value={editingTrainee.name} onChange={e => setEditingTrainee({...editingTrainee, name: e.target.value})} placeholder="Nome e Cognome" className="h-12 rounded-xl bg-slate-50 border-none shadow-inner" />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Luogo di Nascita</Label>
+                    <Input value={editingTrainee.birthPlace} onChange={e => setEditingTrainee({...editingTrainee, birthPlace: e.target.value})} placeholder="Comune" className="h-12 rounded-xl bg-slate-50 border-none shadow-inner" />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Data di Nascita</Label>
+                    <Input type="date" value={editingTrainee.birthDate} onChange={e => setEditingTrainee({...editingTrainee, birthDate: e.target.value})} className="h-12 rounded-xl bg-slate-50 border-none shadow-inner" />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Mansione Aziendale</Label>
+                  <Input value={editingTrainee.jobRole} onChange={e => setEditingTrainee({...editingTrainee, jobRole: e.target.value})} placeholder="Mansione" className="h-12 rounded-xl bg-slate-50 border-none shadow-inner" />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Email</Label>
+                    <Input type="email" value={editingTrainee.email} onChange={e => setEditingTrainee({...editingTrainee, email: e.target.value})} placeholder="Email" className="h-12 rounded-xl bg-slate-50 border-none shadow-inner" />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Telefono</Label>
+                    <Input value={editingTrainee.phone} onChange={e => setEditingTrainee({...editingTrainee, phone: e.target.value})} placeholder="Telefono" className="h-12 rounded-xl bg-slate-50 border-none shadow-inner" />
+                  </div>
+                </div>
+              </div>
+            )}
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setIsEditTraineeOpen(false)}>Annulla</Button>
+              <Button onClick={handleSaveEditTrainee} className="font-black px-10 rounded-xl h-12 shadow-lg shadow-primary/20">Salva Modifiche</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
