@@ -101,7 +101,7 @@ export default function DashboardPage() {
     // Filter by date interval AND only ACTIVE contracts for performance stats
     const filteredJobs = accessibleData.jobs.filter(job => {
       const jobDate = parseISO(job.startDate);
-      return job.status === 'active' && isWithinInterval(jobDate, { start, end });
+      return (job.status === 'active' || job.status === 'terminated') && isWithinInterval(jobDate, { start, end });
     });
 
     const totalRevenue = filteredJobs.reduce((acc, job) => acc + (job.value || 0), 0);
@@ -221,24 +221,20 @@ export default function DashboardPage() {
     const start = parseISO(startDate);
     const end = parseISO(endDate);
 
-    // Filter jobs by date and status active for analytical consistency
     const filteredJobs = accessibleData.jobs.filter(job => {
       const jobDate = parseISO(job.startDate);
-      return job.status === 'active' && isWithinInterval(jobDate, { start, end });
+      return (job.status === 'active' || job.status === 'terminated') && isWithinInterval(jobDate, { start, end });
     });
 
     const clientRevenue: Record<string, number> = {};
     const serviceRevenue: Record<string, number> = {};
     let totalServiceRevenue = 0;
 
-    // Aggregazione dati dai contratti filtrati per data
     filteredJobs.forEach(job => {
-      // Client Revenue
       if (job.clientId) {
         clientRevenue[job.clientId] = (clientRevenue[job.clientId] || 0) + (job.value || 0);
       }
 
-      // Service Revenue (Fatturato per ogni tipologia di servizio)
       job.items?.forEach(item => {
         const itemVal = (item.price || 0) * (item.qty || 1);
         serviceRevenue[item.name] = (serviceRevenue[item.name] || 0) + itemVal;
@@ -254,10 +250,9 @@ export default function DashboardPage() {
       }))
       .sort((a, b) => b.total - a.total);
 
-    const topSpender = sortedClients[0] || null;
-    const lowSpender = sortedClients.filter(c => c.total > 0).pop() || null;
+    const topSpenders = sortedClients.slice(0, 5);
+    const lowSpenders = sortedClients.filter(c => c.total > 0).slice(-5).reverse();
 
-    // Top 5 servizi classificati per fatturato generato
     const topServices = Object.entries(serviceRevenue)
       .map(([name, revenue]) => ({ 
         name, 
@@ -266,14 +261,14 @@ export default function DashboardPage() {
       }))
       .sort((a, b) => b.revenue - a.revenue)
       .slice(0, 5)
-      .reverse(); // Reverse for correct vertical layout rendering (highest at top)
+      .reverse();
 
-    return { topSpender, lowSpender, topServices };
+    return { topSpenders, lowSpenders, topServices };
   }, [accessibleData, clients, isMounted, startDate, endDate]);
 
   const recentAcquisitions = useMemo(() => {
     return [...accessibleData.jobs]
-      .filter(j => j.status === 'active')
+      .filter(j => j.status === 'active' || j.status === 'terminated')
       .sort((a, b) => b.startDate.localeCompare(a.startDate))
       .slice(0, 5);
   }, [accessibleData.jobs]);
@@ -342,7 +337,6 @@ export default function DashboardPage() {
           ))}
         </div>
 
-        {/* Analytical Section for Superadmin and Consultant */}
         {(isSuperadmin || isConsultant) && analyticalData && (
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-7">
             <Card className="col-span-4 shadow-sm border-none bg-white overflow-hidden">
@@ -392,26 +386,27 @@ export default function DashboardPage() {
                     <div className="p-1.5 bg-green-100 text-green-600 rounded-lg">
                       <TrendingUp className="h-4 w-4" />
                     </div>
-                    <CardTitle className="text-sm font-black uppercase tracking-widest text-green-700">Top Spender</CardTitle>
+                    <CardTitle className="text-sm font-black uppercase tracking-widest text-green-700">Top 5 Spender</CardTitle>
                   </div>
                 </CardHeader>
-                <CardContent className="pt-6">
-                  {analyticalData.topSpender ? (
-                    <div className="space-y-4">
-                      <div className="flex flex-col">
-                        <span className="text-lg font-black text-slate-800">{analyticalData.topSpender.client?.name}</span>
-                        <span className="text-[10px] font-mono text-muted-foreground uppercase">{analyticalData.topSpender.client?.vatNumber}</span>
-                      </div>
-                      <div className="flex justify-between items-end">
-                        <div className="space-y-1">
-                          <p className="text-[9px] font-black uppercase text-muted-foreground">Fatturato nel periodo</p>
-                          <p className="text-2xl font-black text-green-600">€{analyticalData.topSpender.total.toLocaleString('it-IT')}</p>
+                <CardContent className="p-0">
+                  {analyticalData.topSpenders.length > 0 ? (
+                    <div className="divide-y divide-green-50">
+                      {analyticalData.topSpenders.map((item, i) => (
+                        <div key={item.id} className="p-4 flex items-center justify-between hover:bg-green-50/30 transition-colors">
+                          <div className="flex flex-col">
+                            <span className="text-sm font-black text-slate-800">{item.client?.name}</span>
+                            <span className="text-[9px] font-mono text-muted-foreground uppercase">{item.client?.vatNumber}</span>
+                          </div>
+                          <div className="text-right">
+                            <span className="text-sm font-black text-green-600">€{item.total.toLocaleString('it-IT')}</span>
+                            {i === 0 && <Badge className="block bg-green-100 text-green-700 text-[7px] uppercase h-3 px-1 mt-0.5">VIP</Badge>}
+                          </div>
                         </div>
-                        <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 font-bold uppercase text-[9px]">Cliente VIP</Badge>
-                      </div>
+                      ))}
                     </div>
                   ) : (
-                    <p className="text-sm text-muted-foreground italic">Nessun dato disponibile nel periodo.</p>
+                    <p className="p-6 text-sm text-muted-foreground italic">Nessun dato disponibile.</p>
                   )}
                 </CardContent>
               </Card>
@@ -422,26 +417,27 @@ export default function DashboardPage() {
                     <div className="p-1.5 bg-red-100 text-red-600 rounded-lg">
                       <TrendingDown className="h-4 w-4" />
                     </div>
-                    <CardTitle className="text-sm font-black uppercase tracking-widest text-green-700">Low Spender</CardTitle>
+                    <CardTitle className="text-sm font-black uppercase tracking-widest text-red-700">Low 5 Spender</CardTitle>
                   </div>
                 </CardHeader>
-                <CardContent className="pt-6">
-                  {analyticalData.lowSpender ? (
-                    <div className="space-y-4">
-                      <div className="flex flex-col">
-                        <span className="text-lg font-black text-slate-800">{analyticalData.lowSpender.client?.name}</span>
-                        <span className="text-[10px] font-mono text-muted-foreground uppercase">{analyticalData.lowSpender.client?.vatNumber}</span>
-                      </div>
-                      <div className="flex justify-between items-end">
-                        <div className="space-y-1">
-                          <p className="text-[9px] font-black uppercase text-muted-foreground">Fatturato nel periodo</p>
-                          <p className="text-2xl font-black text-red-600">€{analyticalData.lowSpender.total.toLocaleString('it-IT')}</p>
+                <CardContent className="p-0">
+                  {analyticalData.lowSpenders.length > 0 ? (
+                    <div className="divide-y divide-red-50">
+                      {analyticalData.lowSpenders.map((item) => (
+                        <div key={item.id} className="p-4 flex items-center justify-between hover:bg-red-50/30 transition-colors">
+                          <div className="flex flex-col">
+                            <span className="text-sm font-black text-slate-800">{item.client?.name}</span>
+                            <span className="text-[9px] font-mono text-muted-foreground uppercase">{item.client?.vatNumber}</span>
+                          </div>
+                          <div className="text-right">
+                            <span className="text-sm font-black text-red-600">€{item.total.toLocaleString('it-IT')}</span>
+                            <Badge variant="outline" className="block text-[7px] uppercase h-3 px-1 mt-0.5 border-red-200 text-red-600 bg-white">UPSELL</Badge>
+                          </div>
                         </div>
-                        <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200 font-bold uppercase text-[9px]">Potenziale Crescita</Badge>
-                      </div>
+                      ))}
                     </div>
                   ) : (
-                    <p className="text-sm text-muted-foreground italic">Nessun dato disponibile nel periodo.</p>
+                    <p className="p-6 text-sm text-muted-foreground italic">Nessun dato disponibile.</p>
                   )}
                 </CardContent>
               </Card>
@@ -449,7 +445,6 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* Historical/Financial Section ONLY for Area Managers */}
         {(currentUserProfile?.role === 'capo area') && (
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-7">
             <Card className="col-span-4 shadow-sm border-none bg-white">
