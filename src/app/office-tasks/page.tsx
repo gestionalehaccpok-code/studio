@@ -52,7 +52,9 @@ import {
   Phone,
   ClipboardCheck,
   Plus,
-  FileCheck
+  FileCheck,
+  Wallet,
+  Coins
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
