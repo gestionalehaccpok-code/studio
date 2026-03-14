@@ -2438,10 +2438,10 @@ export default function ContrattiPage() {
                       </div>
                     </div>
                     <div className="p-8 space-y-8">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                         <div className="space-y-4">
                           <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-2">
-                            <Users className="h-3 w-3" /> Responsabilità Globale (Assegna a Superuser/Ufficio)
+                            <Users className="h-3 w-3" /> Responsabilità Globale
                           </Label>
                           <div className="grid gap-2 max-h-[200px] overflow-y-auto pr-2">
                             {assignableUsers.map(u => (
@@ -2456,16 +2456,33 @@ export default function ContrattiPage() {
                           </div>
                         </div>
                         <div className="space-y-4">
+                          <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-2">
+                            <Calendar className="h-3 w-3" /> Scadenza Pianificazione Globale
+                          </Label>
+                          <Input 
+                            type="date" 
+                            className="h-12 rounded-xl bg-slate-50 border-none shadow-inner text-lg font-bold" 
+                            value={assignDeadline} 
+                            onChange={e => setAssignDeadline(e.target.value)} 
+                          />
+                          <Alert className="bg-blue-50 border-none">
+                            <Info className="h-4 w-4 text-blue-600" />
+                            <AlertDescription className="text-[10px] font-bold text-blue-800 leading-tight">
+                              L'impostazione di questa data aggiornerà automaticamente la scadenza di TUTTI i servizi contenuti nel contratto.
+                            </AlertDescription>
+                          </Alert>
+                        </div>
+                        <div className="space-y-4">
                           <div className="flex items-center justify-between">
                             <Label className="text-[10px] uppercase font-black text-primary flex items-center gap-2 tracking-widest">
-                              <ListTodo className="h-3.5 w-3.5" /> Checklist Globale Commessa
+                              <ListTodo className="h-3.5 w-3.5" /> Checklist Globale
                             </Label>
                             <Badge variant="secondary" className="font-bold">{assignChecklist.length} Task</Badge>
                           </div>
                           
                           <div className="flex gap-2">
                             <Input 
-                              placeholder="Nuova attività trasversale..." 
+                              placeholder="Nuova attività..." 
                               value={newChecklistItemLabel}
                               onChange={e => setNewChecklistItemLabel(e.target.value)}
                               onKeyDown={e => e.key === 'Enter' && handleAddChecklistItem()}
@@ -2488,9 +2505,20 @@ export default function ContrattiPage() {
                       </div>
                       <div className="flex justify-end pt-4 border-t">
                         <Button className="font-black px-10 rounded-xl h-12 shadow-lg" onClick={() => {
-                          if(!viewingContractId) return;
-                          updateJob(viewingContractId, { globalAssignedToIds: assignUsers, globalChecklist: assignChecklist });
-                          toast({ title: "Configurazione Globale Salvata", description: "Le modifiche sono state applicate alla gestione della commessa." });
+                          if(!viewingContractId || !viewingContract) return;
+                          
+                          // Update all items with the global deadline
+                          const newItems = viewingContract.items?.map(item => ({
+                            ...item,
+                            plannedDeadline: assignDeadline
+                          }));
+
+                          updateJob(viewingContractId, { 
+                            globalAssignedToIds: assignUsers, 
+                            globalChecklist: assignChecklist,
+                            items: newItems
+                          });
+                          toast({ title: "Configurazione Globale Salvata", description: "Le modifiche sono state applicate alla gestione della commessa e a tutti i servizi." });
                         }}>Salva Gestione Globale</Button>
                       </div>
                     </div>

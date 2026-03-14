@@ -1009,7 +1009,7 @@ export default function OfficeTasksPage() {
                         <div className="mt-auto space-y-3 bg-slate-50 p-8 rounded-2xl border-2 border-dashed">
                           <div className="flex justify-between items-center text-xs font-bold text-slate-500"><span className="uppercase tracking-widest">Subtotale Imponibile</span><span>€{contractFinancials.subtotal.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
                           <div className="flex justify-between items-center text-xs font-bold text-slate-500"><span className="uppercase tracking-widest">IVA 22%</span><span>€{contractFinancials.tax.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
-                          {viewingContract.discount > 0 && <div className="flex justify-between items-center text-xs font-black text-red-600"><span className="uppercase tracking-widest">Sconto Commerciale</span><span>- €{viewingContract.discount.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>}
+                          {viewingContract?.discount > 0 && <div className="flex justify-between items-center text-xs font-black text-red-600"><span className="uppercase tracking-widest">Sconto Commerciale</span><span>- €{viewingContract.discount.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>}
                           <Separator className="my-4 bg-slate-200" />
                           <div className="flex justify-between items-center"><span className="text-lg font-black uppercase tracking-tighter text-slate-900">Importo Totale</span><span className="text-3xl font-black text-primary tracking-tighter">€{contractFinancials.total.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
                         </div>
@@ -1501,7 +1501,6 @@ export default function OfficeTasksPage() {
               <div className="space-y-2">{logo && <img src={logo.imageUrl} alt="Logo" width="140" className="mb-4 object-contain" />}<h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2><p className="text-[10px] leading-relaxed text-slate-500 font-bold max-w-[250px]">Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />P.IVA 01787260767 - Numero Verde 800980404</p></div>
               <div className="text-right space-y-1"><h1 className="text-4xl font-black tracking-tighter uppercase text-slate-900">Contratto</h1><p className="text-sm font-black text-primary">RIF: {viewingContract?.id}</p><p className="text-[10px] font-bold text-slate-400">Emesso il {viewingContract?.startDate}</p></div>
             </div>
-            
             <div className="grid grid-cols-2 gap-12 mb-12">
               <div className="space-y-3">
                 <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Committente</h3>
@@ -1516,7 +1515,6 @@ export default function OfficeTasksPage() {
                 <p className="text-sm font-black text-slate-800">{users.find(u => u.id === viewingContract?.createdBy)?.name}</p>
               </div>
             </div>
-
             <div className="border rounded-xl overflow-hidden mb-8">
               <Table>
                 <TableHeader className="bg-slate-50">
@@ -1547,7 +1545,6 @@ export default function OfficeTasksPage() {
                 </TableBody>
               </Table>
             </div>
-
             {viewingContract?.paymentMethod === 'bonifico' && (
               <div className="mb-12 p-6 bg-blue-50/50 border-2 border-dashed border-blue-100 rounded-2xl">
                 <p className="text-[10px] font-black uppercase text-blue-600 mb-2 flex items-center gap-2">
@@ -1557,7 +1554,6 @@ export default function OfficeTasksPage() {
                 <p className="text-sm font-mono font-black text-primary mt-1">IBAN: IT26T0542441990000000155732</p>
               </div>
             )}
-
             <div className="mt-auto space-y-3 bg-slate-50 p-8 rounded-2xl border-2 border-dashed">
               <div className="flex justify-between items-center text-xs font-bold text-slate-500"><span className="uppercase tracking-widest">Subtotale Imponibile</span><span>€{contractFinancials.subtotal.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
               <div className="flex justify-between items-center text-xs font-bold text-slate-500"><span className="uppercase tracking-widest">IVA 22%</span><span>€{contractFinancials.tax.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
@@ -1565,7 +1561,6 @@ export default function OfficeTasksPage() {
               <Separator className="my-4 bg-slate-200" />
               <div className="flex justify-between items-center"><span className="text-lg font-black uppercase tracking-tighter text-slate-900">Importo Totale</span><span className="text-3xl font-black text-primary tracking-tighter">€{contractFinancials.total.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
             </div>
-
             <div className="mt-16 pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-200">
               <div className="flex-1">
                 <p className="text-[9px] font-black uppercase text-slate-400 mb-12">Firma del Committente</p>
@@ -1769,10 +1764,10 @@ export default function OfficeTasksPage() {
                       </div>
                     </div>
                     <div className="p-8 space-y-8">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                         <div className="space-y-4">
                           <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-2">
-                            <Users className="h-3 w-3" /> Responsabilità Globale (Assegna a Superuser/Ufficio)
+                            <Users className="h-3 w-3" /> Responsabilità Globale
                           </Label>
                           <div className="grid gap-2 max-h-[200px] overflow-y-auto pr-2">
                             {users.filter(u => u.role === 'superadmin' || u.role === 'ufficio').map(u => (
@@ -1787,16 +1782,33 @@ export default function OfficeTasksPage() {
                           </div>
                         </div>
                         <div className="space-y-4">
+                          <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-2">
+                            <Calendar className="h-3 w-3" /> Scadenza Pianificazione Globale
+                          </Label>
+                          <Input 
+                            type="date" 
+                            className="h-12 rounded-xl bg-slate-50 border-none shadow-inner text-lg font-bold" 
+                            value={assignDeadline} 
+                            onChange={e => setAssignDeadline(e.target.value)} 
+                          />
+                          <Alert className="bg-blue-50 border-none">
+                            <Info className="h-4 w-4 text-blue-600" />
+                            <AlertDescription className="text-[10px] font-bold text-blue-800 leading-tight">
+                              L'impostazione di questa data aggiornerà automaticamente la scadenza di TUTTI i servizi contenuti nel contratto.
+                            </AlertDescription>
+                          </Alert>
+                        </div>
+                        <div className="space-y-4">
                           <div className="flex items-center justify-between">
                             <Label className="text-[10px] uppercase font-black text-primary flex items-center gap-2 tracking-widest">
-                              <ListTodo className="h-3.5 w-3.5" /> Checklist Globale Commessa
+                              <ListTodo className="h-3.5 w-3.5" /> Checklist Globale
                             </Label>
                             <Badge variant="secondary" className="font-bold">{assignChecklist.length} Task</Badge>
                           </div>
                           
                           <div className="flex gap-2">
                             <Input 
-                              placeholder="Nuova attività trasversale..." 
+                              placeholder="Nuova attività..." 
                               value={newChecklistItemLabel}
                               onChange={e => setNewChecklistItemLabel(e.target.value)}
                               onKeyDown={e => e.key === 'Enter' && handleAddChecklistItem()}
@@ -1819,9 +1831,20 @@ export default function OfficeTasksPage() {
                       </div>
                       <div className="flex justify-end pt-4 border-t">
                         <Button className="font-black px-10 rounded-xl h-12 shadow-lg" onClick={() => {
-                          if(!viewingContractId) return;
-                          updateJob(viewingContractId, { globalAssignedToIds: assignUsers, globalChecklist: assignChecklist });
-                          toast({ title: "Configurazione Globale Salvata" });
+                          if(!viewingContractId || !viewingContract) return;
+                          
+                          // Update all items with the global deadline
+                          const newItems = viewingContract.items?.map(item => ({
+                            ...item,
+                            plannedDeadline: assignDeadline
+                          }));
+
+                          updateJob(viewingContractId, { 
+                            globalAssignedToIds: assignUsers, 
+                            globalChecklist: assignChecklist,
+                            items: newItems
+                          });
+                          toast({ title: "Configurazione Globale Salvata", description: "Le modifiche sono state applicate alla gestione della commessa e a tutti i servizi." });
                         }}>Salva Gestione Globale</Button>
                       </div>
                     </div>
