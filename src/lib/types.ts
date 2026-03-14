@@ -200,21 +200,6 @@ export interface Contract {
   globalStatus?: 'pending' | 'in_progress' | 'completed';
 }
 
-export interface WorkPlanVisit {
-  clientId: string;
-  clientName: string;
-  reason: string;
-  status: 'in_attesa' | 'completato' | 'non_completato';
-}
-
-export interface WorkPlan {
-  id: string;
-  dates: string[];
-  createdBy: string;
-  createdAt: string;
-  visits: WorkPlanVisit[];
-}
-
 export interface WorkOrder {
   id: string;
   contractId: string;
@@ -233,7 +218,7 @@ export interface InspectionReport {
   inspectorId: string;
   content: string;
   status: 'draft' | 'finalized';
-  inspectionData?: InspectionData;
+  inspectionData?: inspectionData;
   signature?: {
     method: 'grafica' | 'otp';
     data?: string;
