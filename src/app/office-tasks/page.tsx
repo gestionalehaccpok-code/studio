@@ -55,7 +55,8 @@ import {
   FileCheck,
   Wallet,
   Coins,
-  LayoutGrid
+  LayoutGrid,
+  Trophy
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -181,6 +182,24 @@ export default function OfficeTasksPage() {
     const tasks: any[] = [];
     
     jobs.filter(j => j.status === 'active' || j.status === 'scheduled').forEach(job => {
+      // Check for global assignment
+      if (job.globalAssignedToIds?.includes(profileId)) {
+        const client = clients.find(c => c.id === job.clientId);
+        tasks.push({
+          id: `GLOBAL-${job.id}`,
+          uniqueId: `GLOBAL-${job.id}`,
+          name: "GESTIONE GLOBALE COMMESSA",
+          itemIndex: -1, // Indicates global
+          contractId: job.id,
+          clientName: client?.name || "N/D",
+          deadline: job.endDate,
+          status: job.globalStatus || 'in_progress',
+          operationalChecklist: job.globalChecklist || [],
+          isGlobal: true
+        });
+      }
+
+      // Check individual items
       if (job.items) {
         const client = clients.find(c => c.id === job.clientId);
         job.items.forEach((item, index) => {
@@ -223,8 +242,16 @@ export default function OfficeTasksPage() {
 
   const handleUpdateStatus = (contractId: string, itemIndex: number, newStatus: string) => {
     const job = jobs.find(j => j.id === contractId);
-    if (!job || !job.items) return;
+    if (!job) return;
 
+    if (itemIndex === -1) {
+      // Global task status update
+      updateJob(contractId, { globalStatus: newStatus as any });
+      toast({ title: "Stato Globale Aggiornato" });
+      return;
+    }
+
+    if (!job.items) return;
     const task = myTasks.find(t => t.contractId === contractId && t.itemIndex === itemIndex);
 
     if (newStatus === 'completed') {
@@ -246,8 +273,24 @@ export default function OfficeTasksPage() {
 
   const handleToggleChecklistItem = (contractId: string, itemIndex: number, checklistId: string) => {
     const job = jobs.find(j => j.id === contractId);
-    if (!job || !job.items || !currentUserProfile) return;
+    if (!job || !currentUserProfile) return;
 
+    if (itemIndex === -1) {
+      // Handle Global Checklist
+      const checklist = [...(job.globalChecklist || [])];
+      const checkIndex = checklist.findIndex(i => i.id === checklistId);
+      if (checkIndex !== -1) {
+        const isCompleted = !checklist[checkIndex].completed;
+        const updatedItem: any = { ...checklist[checkIndex], completed: isCompleted };
+        if (isCompleted) { updatedItem.completedAt = format(new Date(), 'dd/MM/yyyy HH:mm'); updatedItem.completedBy = currentUserProfile.name; }
+        else { delete updatedItem.completedAt; delete updatedItem.completedBy; }
+        checklist[checkIndex] = updatedItem;
+        updateJob(contractId, { globalChecklist: checklist });
+      }
+      return;
+    }
+
+    if (!job.items) return;
     const newItems = [...job.items];
     const checklist = [...(newItems[itemIndex].operationalChecklist || [])];
     const checkIndex = checklist.findIndex(i => i.id === checklistId);
@@ -275,8 +318,19 @@ export default function OfficeTasksPage() {
 
   const handleResetChecklist = (contractId: string, itemIndex: number) => {
     const job = jobs.find(j => j.id === contractId);
-    if (!job || !job.items) return;
+    if (!job) return;
 
+    if (itemIndex === -1) {
+      const checklist = (job.globalChecklist || []).map(item => {
+        const { completedAt, completedBy, ...rest } = item;
+        return { ...rest, completed: false };
+      });
+      updateJob(contractId, { globalChecklist: checklist });
+      toast({ title: "Checklist Globale Ripristinata" });
+      return;
+    }
+
+    if (!job.items) return;
     const newItems = [...job.items];
     const checklist = (newItems[itemIndex].operationalChecklist || []).map(item => {
       const { completedAt, completedBy, ...rest } = item;
@@ -572,11 +626,17 @@ export default function OfficeTasksPage() {
                   <TableRow><TableCell colSpan={5} className="h-32 text-center text-muted-foreground">Caricamento task...</TableCell></TableRow>
                 ) : filteredTasks.map((task) => (
                   <React.Fragment key={task.uniqueId}>
-                    <TableRow className={cn("hover:bg-slate-50/50 border-b-0", expandedTasks.includes(task.uniqueId) && "bg-primary/5")}>
-                      <TableCell className="pl-6">{getStatusBadge(task.status)}</TableCell>
+                    <TableRow className={cn("hover:bg-slate-50/50 border-b-0", expandedTasks.includes(task.uniqueId) && "bg-primary/5", task.isGlobal && "ring-2 ring-primary/20 bg-primary/[0.02]")}>
+                      <TableCell className="pl-6">
+                        {task.isGlobal ? <Badge className="bg-primary text-white text-[8px] font-black uppercase mb-1 block w-fit">Global</Badge> : null}
+                        {getStatusBadge(task.status)}
+                      </TableCell>
                       <TableCell>
                         <div className="flex flex-col">
-                          <span className="font-bold text-sm text-slate-800">{task.name}</span>
+                          <span className="font-bold text-sm text-slate-800 flex items-center gap-2">
+                            {task.isGlobal && <Trophy className="h-3.5 w-3.5 text-primary" />}
+                            {task.name}
+                          </span>
                           <button onClick={() => toggleExpand(task.uniqueId)} className="text-[10px] font-black text-primary uppercase flex items-center gap-1 mt-1 hover:underline">
                             {expandedTasks.includes(task.uniqueId) ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
                             Vedi Checklist ({task.operationalChecklist?.filter((i:any)=>i.completed).length || 0}/{task.operationalChecklist?.length || 0})
@@ -587,17 +647,12 @@ export default function OfficeTasksPage() {
                       <TableCell className="text-xs font-bold text-slate-600">{format(parseISO(task.deadline), 'dd/MM/yyyy')}</TableCell>
                       <TableCell className="text-right pr-6">
                         <div className="flex justify-end gap-2">
-                          {task.status === 'pending' && <Button size="sm" className="h-8 gap-2 bg-blue-600 font-bold text-[10px] uppercase" onClick={() => handleUpdateStatus(task.contractId, task.itemIndex, 'in_progress')}><PlayCircle className="h-3 w-3" /> Inizia</Button>}
-                          {task.status === 'in_progress' && (
+                          {!task.isGlobal && task.status === 'pending' && <Button size="sm" className="h-8 gap-2 bg-blue-600 font-bold text-[10px] uppercase" onClick={() => handleUpdateStatus(task.contractId, task.itemIndex, 'in_progress')}><PlayCircle className="h-3 w-3" /> Inizia</Button>}
+                          {!task.isGlobal && task.status === 'in_progress' && (
                             <>
                               <Button variant="outline" size="sm" className="h-8 gap-2 text-red-600 border-red-200 font-bold text-[10px] uppercase hover:bg-red-50" onClick={() => handleUpdateStatus(task.contractId, task.itemIndex, 'suspended')}><PauseCircle className="h-3 w-3" /> Sospendi</Button>
                               <Button size="sm" className="h-8 gap-2 bg-green-600 font-bold text-[10px] uppercase" onClick={() => handleUpdateStatus(task.contractId, task.itemIndex, 'completed')}><CheckCircle2 className="h-3 w-3" /> Completa</Button>
                             </>
-                          )}
-                          {task.status === 'completed' && isAdminOrOffice && (
-                            <Button variant="outline" size="sm" className="h-8 gap-2 text-primary border-primary/20 font-bold text-[10px] uppercase hover:bg-primary/5" onClick={() => handleUpdateStatus(task.contractId, task.itemIndex, 'in_progress')}>
-                              <RefreshCw className="h-3 w-3" /> Riattiva
-                            </Button>
                           )}
                           <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(task.contractId)}><Eye className="h-4 w-4" /></Button>
                         </div>
@@ -609,7 +664,7 @@ export default function OfficeTasksPage() {
                           <div className="p-8 border-b border-primary/10 grid grid-cols-1 md:grid-cols-2 gap-10">
                             <div className="space-y-4">
                               <div className="flex items-center justify-between">
-                                <h4 className="text-[10px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><ListTodo className="h-3.5 w-3.5" /> Task Operativi Checklist</h4>
+                                <h4 className="text-[10px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><ListTodo className="h-3.5 w-3.5" /> Checklist Operativa {task.isGlobal ? 'Globale' : ''}</h4>
                                 {task.operationalChecklist?.some((i: any) => i.completed) && (
                                   <Button 
                                     variant="ghost" 
@@ -644,10 +699,10 @@ export default function OfficeTasksPage() {
                               </div>
                             </div>
                             <div className="space-y-4">
-                              <h4 className="text-[10px] font-black uppercase text-slate-500 flex items-center gap-2 tracking-widest"><Info className="h-3.5 w-3.5" /> Istruzioni Referente</h4>
+                              <h4 className="text-[10px] font-black uppercase text-slate-500 flex items-center gap-2 tracking-widest"><Info className="h-3.5 w-3.5" /> Note ed Istruzioni</h4>
                               <Card className="bg-white border-none shadow-inner rounded-2xl h-full min-h-[120px]">
                                 <CardContent className="p-6 text-sm text-slate-600 leading-relaxed font-medium">
-                                  {task.assignmentNotes ? `"${task.assignmentNotes}"` : "Nessuna nota operativa aggiuntiva inserita dal consulente."}
+                                  {task.isGlobal ? "Sei il responsabile globale della commessa. Assicurati che tutti i servizi procedano regolarmente e gestisci i task trasversali." : (task.assignmentNotes ? `"${task.assignmentNotes}"` : "Nessuna nota operativa aggiuntiva inserita dal consulente.")}
                                 </CardContent>
                               </Card>
                             </div>
@@ -717,7 +772,7 @@ export default function OfficeTasksPage() {
                 >
                   <FileText className="h-10 w-10 text-slate-300 mb-2 group-hover:text-primary transition-colors" />
                   <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Trascina o seleziona PDF/Immagini</p>
-                  <input type="file" multiple className="hidden" ref={fileInputRef} onChange={handleFileChange} />
+                  <input type="file" multiple className="hidden" ref={fileInputRef} accept=".pdf,image/*" onChange={handleFileChange} />
                 </div>
                 
                 {completionFiles.length > 0 && (
@@ -779,7 +834,7 @@ export default function OfficeTasksPage() {
                 <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Motivazione Blocco Operativo</Label>
                 <div className="bg-slate-100/50 rounded-2xl p-1">
                   <Textarea 
-                    placeholder="Specifica il motivo per cui l'attività non può proseguire (es. mancanza dati cliente, attesa sopralluogo...)" 
+                    placeholder="Specifica il motivo per cui l'attività non può proseguire..." 
                     className="min-h-[150px] bg-transparent border-none shadow-none text-sm p-4 focus-visible:ring-0"
                     value={suspensionReason}
                     onChange={(e) => setSuspensionReason(e.target.value)}
@@ -974,7 +1029,6 @@ export default function OfficeTasksPage() {
                                   </h4>
                                   <div className="flex gap-2 mt-1">
                                     {sDetail?.category && <span className="text-[9px] font-black text-slate-400 uppercase tracking-tighter">Area: {sDetail.category}</span>}
-                                    {sDetail?.subcategory && <span className="text-[9px] font-black text-slate-400 uppercase tracking-tighter">• {sDetail.subcategory}</span>}
                                   </div>
                                 </div>
                                 <Badge variant="outline" className="font-bold">{item.trainees?.length} Iscritti</Badge>
@@ -1045,7 +1099,14 @@ export default function OfficeTasksPage() {
                             <Button 
                               variant="outline" 
                               className="bg-primary/5 text-primary border-primary/20 px-4 h-10 rounded-xl font-bold gap-2"
-                              onClick={() => setIsGlobalPlanningOpen(true)}
+                              onClick={() => {
+                                if(!viewingContract) return;
+                                setAssignDeadline(viewingContract.endDate);
+                                setAssignNotes("");
+                                setAssignUsers(viewingContract.globalAssignedToIds || []);
+                                setAssignChecklist(viewingContract.globalChecklist || []);
+                                setIsGlobalPlanningOpen(true);
+                              }}
                             >
                               <LayoutGrid className="h-4 w-4" /> Pianificazione Globale
                             </Button>
@@ -1658,88 +1719,161 @@ export default function OfficeTasksPage() {
             </DialogHeader>
             <div className="flex-1 overflow-hidden">
               <ScrollArea className="h-full p-8 bg-slate-50/30">
-                <div className="space-y-6">
-                  {viewingContract?.items?.map((item, idx) => {
-                    const isAssigned = (item.assignedToIds || []).length > 0;
-                    return (
-                      <Card key={idx} className="border-none shadow-sm bg-white overflow-hidden group">
-                        <div className="p-6">
-                          <div className="flex items-center justify-between mb-6">
-                            <div className="flex items-center gap-4">
-                              <div className="p-2.5 bg-slate-100 rounded-xl text-slate-500 group-hover:bg-primary/10 group-hover:text-primary transition-colors">
-                                <ShieldCheck className="h-5 w-5" />
+                <div className="space-y-10">
+                  {/* Gestione Strategica Globale */}
+                  <Card className="border-none shadow-md bg-white overflow-hidden ring-4 ring-primary/5">
+                    <div className="p-6 bg-primary/5 border-b border-primary/10">
+                      <div className="flex items-center gap-3">
+                        <Trophy className="h-6 w-6 text-primary" />
+                        <h4 className="font-black text-lg text-primary uppercase tracking-tight">Gestione Strategica della Commessa</h4>
+                      </div>
+                    </div>
+                    <div className="p-8 space-y-8">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <div className="space-y-4">
+                          <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-2">
+                            <Users className="h-3 w-3" /> Responsabilità Globale (Assegna a Superuser/Ufficio)
+                          </Label>
+                          <div className="grid gap-2 max-h-[200px] overflow-y-auto pr-2">
+                            {users.filter(u => u.role === 'superadmin' || u.role === 'ufficio').map(u => (
+                              <div key={u.id} className={cn("p-3 rounded-xl border flex items-center justify-between cursor-pointer transition-all", assignUsers.includes(u.id) ? "bg-primary border-primary text-white shadow-md" : "bg-white hover:bg-slate-50")} onClick={() => { const current = [...assignUsers]; if (current.includes(u.id)) { setAssignUsers(current.filter(id => id !== u.id)); } else { setAssignUsers([...current, u.id]); } }}>
+                                <div className="flex items-center gap-3">
+                                  <div className={cn("h-8 w-8 rounded-full flex items-center justify-center font-black text-xs", assignUsers.includes(u.id) ? "bg-white text-primary" : "bg-slate-100 text-slate-500")}>{u.name[0].toUpperCase()}</div>
+                                  <p className="text-xs font-bold">{u.name}</p>
+                                </div>
+                                {assignUsers.includes(u.id) && <CheckCircle2 className="h-4 w-4 text-white" />}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                        <div className="space-y-4">
+                          <div className="flex items-center justify-between">
+                            <Label className="text-[10px] uppercase font-black text-primary flex items-center gap-2 tracking-widest">
+                              <ListTodo className="h-3.5 w-3.5" /> Checklist Globale Commessa
+                            </Label>
+                            <Badge variant="secondary" className="font-bold">{assignChecklist.length} Task</Badge>
+                          </div>
+                          
+                          <div className="flex gap-2">
+                            <Input 
+                              placeholder="Nuova attività trasversale..." 
+                              value={newChecklistItemLabel}
+                              onChange={e => setNewChecklistItemLabel(e.target.value)}
+                              onKeyDown={e => e.key === 'Enter' && handleAddChecklistItem()}
+                              className="h-11 rounded-xl bg-slate-50 border-none shadow-inner"
+                            />
+                            <Button onClick={handleAddChecklistItem} className="h-11 rounded-xl font-bold">Add</Button>
+                          </div>
+
+                          <div className="space-y-2 max-h-[200px] overflow-y-auto pr-2">
+                            {assignChecklist.map((item) => (
+                              <div key={item.id} className="flex items-center justify-between p-3 bg-slate-50 border rounded-xl group">
+                                <span className="text-xs font-bold text-slate-700">{item.label}</span>
+                                <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive opacity-0 group-hover:opacity-100" onClick={() => setAssignChecklist(prev => prev.filter(i => i.id !== item.id))}>
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex justify-end pt-4 border-t">
+                        <Button className="font-black px-10 rounded-xl h-12 shadow-lg" onClick={() => {
+                          if(!viewingContractId) return;
+                          updateJob(viewingContractId, { globalAssignedToIds: assignUsers, globalChecklist: assignChecklist });
+                          toast({ title: "Configurazione Globale Salvata" });
+                        }}>Salva Gestione Globale</Button>
+                      </div>
+                    </div>
+                  </Card>
+
+                  <Separator />
+
+                  {/* Lista Servizi Singoli */}
+                  <div className="space-y-6">
+                    <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">Dettaglio Servizi in Pianificazione</h4>
+                    {viewingContract?.items?.map((item, idx) => {
+                      const isAssigned = (item.assignedToIds || []).length > 0;
+                      return (
+                        <Card key={idx} className="border-none shadow-sm bg-white overflow-hidden group">
+                          <div className="p-6">
+                            <div className="flex items-center justify-between mb-6">
+                              <div className="flex items-center gap-4">
+                                <div className="p-2.5 bg-slate-100 rounded-xl text-slate-500 group-hover:bg-primary/10 group-hover:text-primary transition-colors">
+                                  <ShieldCheck className="h-5 w-5" />
+                                </div>
+                                <div>
+                                  <h4 className="font-black text-slate-800 leading-tight">{item.name}</h4>
+                                  <div className="flex items-center gap-3 mt-1">
+                                    <Badge variant="outline" className="text-[8px] font-black uppercase bg-slate-50 text-slate-400 border-slate-200">QTÀ {item.qty}</Badge>
+                                    <span className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-1">
+                                      <Clock className="h-3 w-3" /> Scadenza: {formatDateSafe(item.plannedDeadline || viewingContract.endDate)}
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-4">
+                                <div className="text-right hidden md:block">
+                                  <p className="text-[9px] font-black uppercase text-slate-400 mb-1">Stato Lavorazione</p>
+                                  <Badge className={cn(
+                                    "uppercase text-[9px] font-black",
+                                    item.status === 'completed' ? "bg-green-600" : 
+                                    item.status === 'in_progress' ? "bg-blue-600" : 
+                                    item.status === 'suspended' ? "bg-red-600" : "bg-slate-400"
+                                  )}>
+                                    {item.status || 'pending'}
+                                  </Badge>
+                                </div>
+                                <Button 
+                                  variant="outline" 
+                                  size="sm" 
+                                  className="h-10 rounded-xl font-bold border-primary/20 text-primary hover:bg-primary/5 gap-2"
+                                  onClick={() => openAssignmentModal(idx)}
+                                >
+                                  <UserCog className="h-4 w-4" /> Gestisci Task
+                                </Button>
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-6 border-t border-slate-100">
+                              <div>
+                                <p className="text-[10px] font-black uppercase text-slate-400 mb-3 flex items-center gap-2">
+                                  <Users className="h-3 w-3" /> Team Assegnato
+                                </p>
+                                <div className="flex flex-wrap gap-2">
+                                  {isAssigned ? item.assignedToIds?.map(uid => {
+                                    const user = users.find(u => u.id === uid);
+                                    return (
+                                      <Badge key={uid} variant="secondary" className="h-7 px-3 rounded-lg gap-2 bg-slate-100 text-slate-700 font-bold border-none">
+                                        <div className="h-4 w-4 rounded-full bg-primary text-white text-[8px] flex items-center justify-center font-black">
+                                          {user?.name?.[0].toUpperCase()}
+                                        </div>
+                                        {user?.name}
+                                      </Badge>
+                                    );
+                                  }) : (
+                                    <span className="text-[10px] text-muted-foreground italic font-medium bg-slate-50 px-3 py-1.5 rounded-lg border border-dashed">Nessun operatore assegnato</span>
+                                  )}
+                                </div>
                               </div>
                               <div>
-                                <h4 className="font-black text-slate-800 leading-tight">{item.name}</h4>
-                                <div className="flex items-center gap-3 mt-1">
-                                  <Badge variant="outline" className="text-[8px] font-black uppercase bg-slate-50 text-slate-400 border-slate-200">QTÀ {item.qty}</Badge>
-                                  <span className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-1">
-                                    <Clock className="h-3 w-3" /> Scadenza: {formatDateSafe(item.plannedDeadline || viewingContract.endDate)}
-                                  </span>
+                                <p className="text-[10px] font-black uppercase text-slate-400 mb-3 flex items-center justify-between">
+                                  <span className="flex items-center gap-2"><ListTodo className="h-3 w-3" /> Avanzamento Checklist</span>
+                                  <span className="font-bold text-primary">{item.operationalChecklist?.filter(i => i.completed).length || 0}/{item.operationalChecklist?.length || 0} Task</span>
+                                </p>
+                                <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                                  <div 
+                                    className="h-full bg-primary transition-all duration-500" 
+                                    style={{ width: `${item.operationalChecklist?.length ? (item.operationalChecklist.filter(i => i.completed).length / item.operationalChecklist.length) * 100 : 0}%` }} 
+                                  />
                                 </div>
                               </div>
                             </div>
-                            <div className="flex items-center gap-4">
-                              <div className="text-right hidden md:block">
-                                <p className="text-[9px] font-black uppercase text-slate-400 mb-1">Stato Lavorazione</p>
-                                <Badge className={cn(
-                                  "uppercase text-[9px] font-black",
-                                  item.status === 'completed' ? "bg-green-600" : 
-                                  item.status === 'in_progress' ? "bg-blue-600" : 
-                                  item.status === 'suspended' ? "bg-red-600" : "bg-slate-400"
-                                )}>
-                                  {item.status || 'pending'}
-                                </Badge>
-                              </div>
-                              <Button 
-                                variant="outline" 
-                                size="sm" 
-                                className="h-10 rounded-xl font-bold border-primary/20 text-primary hover:bg-primary/5 gap-2"
-                                onClick={() => openAssignmentModal(idx)}
-                              >
-                                <UserCog className="h-4 w-4" /> Gestisci Task
-                              </Button>
-                            </div>
                           </div>
-
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-6 border-t border-slate-100">
-                            <div>
-                              <p className="text-[10px] font-black uppercase text-slate-400 mb-3 flex items-center gap-2">
-                                <Users className="h-3 w-3" /> Team Assegnato
-                              </p>
-                              <div className="flex flex-wrap gap-2">
-                                {isAssigned ? item.assignedToIds?.map(uid => {
-                                  const user = users.find(u => u.id === uid);
-                                  return (
-                                    <Badge key={uid} variant="secondary" className="h-7 px-3 rounded-lg gap-2 bg-slate-100 text-slate-700 font-bold border-none">
-                                      <div className="h-4 w-4 rounded-full bg-primary text-white text-[8px] flex items-center justify-center font-black">
-                                        {user?.name?.[0].toUpperCase()}
-                                      </div>
-                                      {user?.name}
-                                    </Badge>
-                                  );
-                                }) : (
-                                  <span className="text-[10px] text-muted-foreground italic font-medium bg-slate-50 px-3 py-1.5 rounded-lg border border-dashed">Nessun operatore assegnato</span>
-                                )}
-                              </div>
-                            </div>
-                            <div>
-                              <p className="text-[10px] font-black uppercase text-slate-400 mb-3 flex items-center justify-between">
-                                <span className="flex items-center gap-2"><ListTodo className="h-3 w-3" /> Avanzamento Checklist</span>
-                                <span className="font-bold text-primary">{item.operationalChecklist?.filter(i => i.completed).length || 0}/{item.operationalChecklist?.length || 0} Task</span>
-                              </p>
-                              <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                                <div 
-                                  className="h-full bg-primary transition-all duration-500" 
-                                  style={{ width: `${item.operationalChecklist?.length ? (item.operationalChecklist.filter(i => i.completed).length / item.operationalChecklist.length) * 100 : 0}%` }} 
-                                />
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </Card>
-                    );
-                  })}
+                        </Card>
+                      );
+                    })}
+                  </div>
                 </div>
               </ScrollArea>
             </div>

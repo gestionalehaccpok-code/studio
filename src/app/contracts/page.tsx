@@ -17,7 +17,7 @@ import {
   RefreshCw, Edit2, Copy, GraduationCap, UserCog,
   ClipboardList, Link2, ChevronLeft, ChevronDown, ChevronUp,
   Users, AlertCircle, Clock, TrendingDown, TrendingUp, Mail, MapPin, Phone,
-  Coins, LayoutGrid, LayoutList
+  Coins, LayoutGrid, LayoutList, Trophy
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { 
@@ -1356,7 +1356,7 @@ export default function ContrattiPage() {
                             <canvas ref={canvasRef} width={500} height={250} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={()=>setIsDrawing(false)} onMouseLeave={()=>setIsDrawing(false)} onTouchStart={startDrawing} onTouchMove={draw} onTouchEnd={()=>setIsDrawing(false)} className="w-full cursor-crosshair touch-none" />
                             {!hasSignature && <div className="absolute inset-0 flex flex-col items-center justify-center opacity-20 pointer-events-none gap-2"><PenTool className="h-12 w-12" /><p className="text-xs font-black uppercase tracking-widest">Firma qui</p></div>}
                           </div>
-                          <Button variant="ghost" size="sm" className="text-destructive font-black uppercase text-[10px]" onClick={clearSignature}><Trash2 className="h-3 w-3 mr-2" /> Cancella Firma</Button>
+                          <button onClick={clearSignature} className="text-destructive font-black uppercase text-[10px] flex items-center gap-2"><Trash2 className="h-3 w-3" /> Cancella Firma</button>
                         </div>
                       ) : (
                         <div className="space-y-8 animate-in fade-in">
@@ -1728,7 +1728,13 @@ export default function ContrattiPage() {
                             <Button 
                               variant="outline" 
                               className="bg-primary/5 text-primary border-primary/20 px-4 h-10 rounded-xl font-bold gap-2"
-                              onClick={() => setIsGlobalPlanningOpen(true)}
+                              onClick={() => {
+                                setAssignDeadline(viewingContract.endDate);
+                                setAssignNotes("");
+                                setAssignUsers(viewingContract.globalAssignedToIds || []);
+                                setAssignChecklist(viewingContract.globalChecklist || []);
+                                setIsGlobalPlanningOpen(true);
+                              }}
                             >
                               <LayoutGrid className="h-4 w-4" /> Pianificazione Globale
                             </Button>
@@ -1974,7 +1980,14 @@ export default function ContrattiPage() {
                           {(viewingContract?.attachments || []).map((file, i) => (
                             <div key={i} className="flex items-center justify-between p-5 bg-white border border-slate-100 rounded-3xl shadow-sm group">
                               <div className="flex items-center gap-4"><FileText className="h-6 w-6 text-slate-400" /><div className="flex flex-col"><span className="text-sm font-black text-slate-700 truncate max-w-[180px]">{file.name}</span><span className="text-[10px] text-muted-foreground uppercase font-black">{file.size}</span></div></div>
-                              <Button variant="ghost" size="icon" onClick={() => file.url && window.open(file.url, '_blank')}><FileDown className="h-5 w-5" /></Button>
+                              <Button variant="ghost" size="icon" onClick={() => {
+                                if(file.url) {
+                                  const link = document.createElement('a');
+                                  link.href = file.url;
+                                  link.download = file.name;
+                                  link.click();
+                                }
+                              }}><FileDown className="h-5 w-5" /></Button>
                             </div>
                           ))}
                         </div>
@@ -2282,88 +2295,161 @@ export default function ContrattiPage() {
             </DialogHeader>
             <div className="flex-1 overflow-hidden">
               <ScrollArea className="h-full p-8 bg-slate-50/30">
-                <div className="space-y-6">
-                  {viewingContract?.items?.map((item, idx) => {
-                    const isAssigned = (item.assignedToIds || []).length > 0;
-                    return (
-                      <Card key={idx} className="border-none shadow-sm bg-white overflow-hidden group">
-                        <div className="p-6">
-                          <div className="flex items-center justify-between mb-6">
-                            <div className="flex items-center gap-4">
-                              <div className="p-2.5 bg-slate-100 rounded-xl text-slate-500 group-hover:bg-primary/10 group-hover:text-primary transition-colors">
-                                <ShieldCheck className="h-5 w-5" />
+                <div className="space-y-10">
+                  {/* Gestione Strategica Globale */}
+                  <Card className="border-none shadow-md bg-white overflow-hidden ring-4 ring-primary/5">
+                    <div className="p-6 bg-primary/5 border-b border-primary/10">
+                      <div className="flex items-center gap-3">
+                        <Trophy className="h-6 w-6 text-primary" />
+                        <h4 className="font-black text-lg text-primary uppercase tracking-tight">Gestione Strategica della Commessa</h4>
+                      </div>
+                    </div>
+                    <div className="p-8 space-y-8">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <div className="space-y-4">
+                          <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-2">
+                            <Users className="h-3 w-3" /> Responsabilità Globale (Assegna a Superuser/Ufficio)
+                          </Label>
+                          <div className="grid gap-2 max-h-[200px] overflow-y-auto pr-2">
+                            {assignableUsers.map(u => (
+                              <div key={u.id} className={cn("p-3 rounded-xl border flex items-center justify-between cursor-pointer transition-all", assignUsers.includes(u.id) ? "bg-primary border-primary text-white shadow-md" : "bg-white hover:bg-slate-50")} onClick={() => { const current = [...assignUsers]; if (current.includes(u.id)) { setAssignUsers(current.filter(id => id !== u.id)); } else { setAssignUsers([...current, u.id]); } }}>
+                                <div className="flex items-center gap-3">
+                                  <div className={cn("h-8 w-8 rounded-full flex items-center justify-center font-black text-xs", assignUsers.includes(u.id) ? "bg-white text-primary" : "bg-slate-100 text-slate-500")}>{u.name[0].toUpperCase()}</div>
+                                  <p className="text-xs font-bold">{u.name}</p>
+                                </div>
+                                {assignUsers.includes(u.id) && <CheckCircle2 className="h-4 w-4 text-white" />}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                        <div className="space-y-4">
+                          <div className="flex items-center justify-between">
+                            <Label className="text-[10px] uppercase font-black text-primary flex items-center gap-2 tracking-widest">
+                              <ListTodo className="h-3.5 w-3.5" /> Checklist Globale Commessa
+                            </Label>
+                            <Badge variant="secondary" className="font-bold">{assignChecklist.length} Task</Badge>
+                          </div>
+                          
+                          <div className="flex gap-2">
+                            <Input 
+                              placeholder="Nuova attività trasversale..." 
+                              value={newChecklistItemLabel}
+                              onChange={e => setNewChecklistItemLabel(e.target.value)}
+                              onKeyDown={e => e.key === 'Enter' && handleAddChecklistItem()}
+                              className="h-11 rounded-xl bg-slate-50 border-none shadow-inner"
+                            />
+                            <Button onClick={handleAddChecklistItem} className="h-11 rounded-xl font-bold">Add</Button>
+                          </div>
+
+                          <div className="space-y-2 max-h-[200px] overflow-y-auto pr-2">
+                            {assignChecklist.map((item) => (
+                              <div key={item.id} className="flex items-center justify-between p-3 bg-slate-50 border rounded-xl group">
+                                <span className="text-xs font-bold text-slate-700">{item.label}</span>
+                                <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive opacity-0 group-hover:opacity-100" onClick={() => setAssignChecklist(prev => prev.filter(i => i.id !== item.id))}>
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex justify-end pt-4 border-t">
+                        <Button className="font-black px-10 rounded-xl h-12 shadow-lg" onClick={() => {
+                          if(!viewingContractId) return;
+                          updateJob(viewingContractId, { globalAssignedToIds: assignUsers, globalChecklist: assignChecklist });
+                          toast({ title: "Configurazione Globale Salvata", description: "Le modifiche sono state applicate alla gestione della commessa." });
+                        }}>Salva Gestione Globale</Button>
+                      </div>
+                    </div>
+                  </Card>
+
+                  <Separator />
+
+                  {/* Lista Servizi Singoli */}
+                  <div className="space-y-6">
+                    <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">Dettaglio Servizi in Pianificazione</h4>
+                    {viewingContract?.items?.map((item, idx) => {
+                      const isAssigned = (item.assignedToIds || []).length > 0;
+                      return (
+                        <Card key={idx} className="border-none shadow-sm bg-white overflow-hidden group">
+                          <div className="p-6">
+                            <div className="flex items-center justify-between mb-6">
+                              <div className="flex items-center gap-4">
+                                <div className="p-2.5 bg-slate-100 rounded-xl text-slate-500 group-hover:bg-primary/10 group-hover:text-primary transition-colors">
+                                  <ShieldCheck className="h-5 w-5" />
+                                </div>
+                                <div>
+                                  <h4 className="font-black text-slate-800 leading-tight">{item.name}</h4>
+                                  <div className="flex items-center gap-3 mt-1">
+                                    <Badge variant="outline" className="text-[8px] font-black uppercase bg-slate-50 text-slate-400 border-slate-200">QTÀ {item.qty}</Badge>
+                                    <span className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-1">
+                                      <Clock className="h-3 w-3" /> Scadenza: {formatDateSafe(item.plannedDeadline || viewingContract.endDate)}
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-4">
+                                <div className="text-right hidden md:block">
+                                  <p className="text-[9px] font-black uppercase text-slate-400 mb-1">Stato Lavorazione</p>
+                                  <Badge className={cn(
+                                    "uppercase text-[9px] font-black",
+                                    item.status === 'completed' ? "bg-green-600" : 
+                                    item.status === 'in_progress' ? "bg-blue-600" : 
+                                    item.status === 'suspended' ? "bg-red-600" : "bg-slate-400"
+                                  )}>
+                                    {item.status || 'pending'}
+                                  </Badge>
+                                </div>
+                                <Button 
+                                  variant="outline" 
+                                  size="sm" 
+                                  className="h-10 rounded-xl font-bold border-primary/20 text-primary hover:bg-primary/5 gap-2"
+                                  onClick={() => openAssignmentModal(idx)}
+                                >
+                                  <UserCog className="h-4 w-4" /> Gestisci Task
+                                </Button>
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-6 border-t border-slate-100">
+                              <div>
+                                <p className="text-[10px] font-black uppercase text-slate-400 mb-3 flex items-center gap-2">
+                                  <Users className="h-3 w-3" /> Team Assegnato
+                                </p>
+                                <div className="flex flex-wrap gap-2">
+                                  {isAssigned ? item.assignedToIds?.map(uid => {
+                                    const user = users.find(u => u.id === uid);
+                                    return (
+                                      <Badge key={uid} variant="secondary" className="h-7 px-3 rounded-lg gap-2 bg-slate-100 text-slate-700 font-bold border-none">
+                                        <div className="h-4 w-4 rounded-full bg-primary text-white text-[8px] flex items-center justify-center font-black">
+                                          {user?.name?.[0].toUpperCase()}
+                                        </div>
+                                        {user?.name}
+                                      </Badge>
+                                    );
+                                  }) : (
+                                    <span className="text-[10px] text-muted-foreground italic font-medium bg-slate-50 px-3 py-1.5 rounded-lg border border-dashed">Nessun operatore assegnato</span>
+                                  )}
+                                </div>
                               </div>
                               <div>
-                                <h4 className="font-black text-slate-800 leading-tight">{item.name}</h4>
-                                <div className="flex items-center gap-3 mt-1">
-                                  <Badge variant="outline" className="text-[8px] font-black uppercase bg-slate-50 text-slate-400 border-slate-200">QTÀ {item.qty}</Badge>
-                                  <span className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-1">
-                                    <Clock className="h-3 w-3" /> Scadenza: {formatDateSafe(item.plannedDeadline || viewingContract.endDate)}
-                                  </span>
+                                <p className="text-[10px] font-black uppercase text-slate-400 mb-3 flex items-center justify-between">
+                                  <span className="flex items-center gap-2"><ListTodo className="h-3 w-3" /> Avanzamento Checklist</span>
+                                  <span className="font-bold text-primary">{item.operationalChecklist?.filter(i => i.completed).length || 0}/{item.operationalChecklist?.length || 0} Task</span>
+                                </p>
+                                <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                                  <div 
+                                    className="h-full bg-primary transition-all duration-500" 
+                                    style={{ width: `${item.operationalChecklist?.length ? (item.operationalChecklist.filter(i => i.completed).length / item.operationalChecklist.length) * 100 : 0}%` }} 
+                                  />
                                 </div>
                               </div>
                             </div>
-                            <div className="flex items-center gap-4">
-                              <div className="text-right hidden md:block">
-                                <p className="text-[9px] font-black uppercase text-slate-400 mb-1">Stato Lavorazione</p>
-                                <Badge className={cn(
-                                  "uppercase text-[9px] font-black",
-                                  item.status === 'completed' ? "bg-green-600" : 
-                                  item.status === 'in_progress' ? "bg-blue-600" : 
-                                  item.status === 'suspended' ? "bg-red-600" : "bg-slate-400"
-                                )}>
-                                  {item.status || 'pending'}
-                                </Badge>
-                              </div>
-                              <Button 
-                                variant="outline" 
-                                size="sm" 
-                                className="h-10 rounded-xl font-bold border-primary/20 text-primary hover:bg-primary/5 gap-2"
-                                onClick={() => openAssignmentModal(idx)}
-                              >
-                                <UserCog className="h-4 w-4" /> Gestisci Task
-                              </Button>
-                            </div>
                           </div>
-
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-6 border-t border-slate-100">
-                            <div>
-                              <p className="text-[10px] font-black uppercase text-slate-400 mb-3 flex items-center gap-2">
-                                <Users className="h-3 w-3" /> Team Assegnato
-                              </p>
-                              <div className="flex flex-wrap gap-2">
-                                {isAssigned ? item.assignedToIds?.map(uid => {
-                                  const user = users.find(u => u.id === uid);
-                                  return (
-                                    <Badge key={uid} variant="secondary" className="h-7 px-3 rounded-lg gap-2 bg-slate-100 text-slate-700 font-bold border-none">
-                                      <div className="h-4 w-4 rounded-full bg-primary text-white text-[8px] flex items-center justify-center font-black">
-                                        {user?.name?.[0].toUpperCase()}
-                                      </div>
-                                      {user?.name}
-                                    </Badge>
-                                  );
-                                }) : (
-                                  <span className="text-[10px] text-muted-foreground italic font-medium bg-slate-50 px-3 py-1.5 rounded-lg border border-dashed">Nessun operatore assegnato</span>
-                                )}
-                              </div>
-                            </div>
-                            <div>
-                              <p className="text-[10px] font-black uppercase text-slate-400 mb-3 flex items-center justify-between">
-                                <span className="flex items-center gap-2"><ListTodo className="h-3 w-3" /> Avanzamento Checklist</span>
-                                <span className="font-bold text-primary">{item.operationalChecklist?.filter(i => i.completed).length || 0}/{item.operationalChecklist?.length || 0} Task</span>
-                              </p>
-                              <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                                <div 
-                                  className="h-full bg-primary transition-all duration-500" 
-                                  style={{ width: `${item.operationalChecklist?.length ? (item.operationalChecklist.filter(i => i.completed).length / item.operationalChecklist.length) * 100 : 0}%` }} 
-                                />
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </Card>
-                    );
-                  })}
+                        </Card>
+                      );
+                    })}
+                  </div>
                 </div>
               </ScrollArea>
             </div>

@@ -195,6 +195,9 @@ export interface Contract {
   }>;
   officeNotes?: string;
   attachments?: Array<{ name: string, size: string, url?: string }>;
+  globalAssignedToIds?: string[];
+  globalChecklist?: OperationalChecklistItem[];
+  globalStatus?: 'pending' | 'in_progress' | 'completed';
 }
 
 export interface WorkPlanVisit {
