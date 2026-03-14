@@ -2,7 +2,7 @@
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHeader, TableRow, TableHead } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -847,7 +847,7 @@ export default function OfficeTasksPage() {
                       <div className="bg-white shadow-xl mx-auto p-16 min-h-[1100px] border border-slate-200 max-w-[800px] text-slate-800 flex flex-col relative rounded-lg">
                         <div className="absolute top-0 left-0 w-full h-2 bg-primary" />
                         <div className="flex justify-between items-start border-b-2 border-slate-100 pb-10 mb-12">
-                          <div className="space-y-2">{logo && <img src={logo.imageUrl} alt="Logo" width="200" className="mb-4 object-contain" />}<h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2><p className="text-[10px] leading-relaxed text-slate-500 font-bold max-w-[250px]">Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />P.IVA 01787260767 - Numero Verde 800980404</p></div>
+                          <div className="space-y-2">{logo && <img src={logo.imageUrl} alt="Logo" width="150" className="mb-4 object-contain" />}<h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2><p className="text-[10px] leading-relaxed text-slate-500 font-bold max-w-[250px]">Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />P.IVA 01787260767 - Numero Verde 800980404</p></div>
                           <div className="text-right space-y-1"><h1 className="text-4xl font-black tracking-tighter uppercase text-slate-900">Contratto</h1><p className="text-sm font-black text-primary">RIF: {viewingContract?.id}</p><p className="text-[10px] font-bold text-slate-400">Emesso il {viewingContract?.startDate}</p></div>
                         </div>
                         
@@ -1371,7 +1371,7 @@ export default function OfficeTasksPage() {
             <div id="office-tasks-contract-pdf-export" className="bg-white p-16 w-[800px] text-slate-800 flex flex-col min-h-[1100px] rounded-lg">
               <div className="absolute top-0 left-0 w-full h-2 bg-primary" />
               <div className="flex justify-between items-start border-b-2 border-slate-100 pb-10 mb-12">
-                <div className="space-y-2">{logo && <img src={logo.imageUrl} alt="Logo" width="200" className="mb-4 object-contain" />}<h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2><p className="text-[10px] leading-relaxed text-slate-500 font-bold max-w-[250px]">Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />P.IVA 01787260767 - Numero Verde 800980404</p></div>
+                <div className="space-y-2">{logo && <img src={logo.imageUrl} alt="Logo" width="150" className="mb-4 object-contain" />}<h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2><p className="text-[10px] leading-relaxed text-slate-500 font-bold max-w-[250px]">Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />P.IVA 01787260767 - Numero Verde 800980404</p></div>
                 <div className="text-right space-y-1"><h1 className="text-4xl font-black tracking-tighter uppercase text-slate-900">Contratto</h1><p className="text-sm font-black text-primary">RIF: {viewingContract.id}</p><p className="text-[10px] font-bold text-slate-400">Emesso il {viewingContract.startDate}</p></div>
               </div>
               
@@ -1449,7 +1449,7 @@ export default function OfficeTasksPage() {
             <div id="office-tasks-trainees-pdf-export" className="bg-white p-16 w-[800px] text-slate-800 flex flex-col min-h-[1100px] rounded-lg">
               <div className="flex justify-between items-start border-b-2 border-primary pb-8 mb-10">
                 <div className="space-y-2">
-                  {logo && <img src={logo.imageUrl} alt="Logo" width={180} className="mb-2 object-contain" />}
+                  {logo && <img src={logo.imageUrl} alt="Logo" width={140} className="mb-2 object-contain" />}
                   <h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2>
                   <p className="text-[10px] leading-relaxed text-slate-500 font-bold">
                     Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
@@ -1657,11 +1657,11 @@ export default function OfficeTasksPage() {
                 <div className="p-3 bg-primary/10 rounded-2xl"><FileCheck className="h-6 w-6" /></div>
                 <AlertDialogTitle className="text-2xl font-black tracking-tight">Saldo Completato</AlertDialogTitle>
               </div>
-              <AlertDialogDescription className="text-sm font-medium text-slate-600">È stata già generata una fattura per questo saldo?</AlertDialogDescription>
+              <AlertDialogDescription className="text-sm font-medium text-slate-600">&Egrave; stata gi&agrave; generata una fattura per questo saldo?</AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
               <AlertDialogCancel onClick={() => setIsInvoiceConfirmOpen(false)} className="rounded-xl font-bold">No</AlertDialogCancel>
-              <AlertDialogAction onClick={() => { setIsInvoiceConfirmOpen(false); setTimeout(() => setIsInvoiceInfoModalOpen(true), 300); }} className="rounded-xl font-black px-8">Sì, inserisci dati</AlertDialogAction>
+              <AlertDialogAction onClick={() => { setIsInvoiceConfirmOpen(false); setTimeout(() => setIsInvoiceInfoModalOpen(true), 300); }} className="rounded-xl font-black px-8">S&igrave;, inserisci dati</AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>

@@ -388,7 +388,7 @@ export default function LaboratoryPage() {
                                 </Badge>
                                 <span className="text-[10px] font-medium text-slate-500 flex items-center gap-1">
                                   <MapPin className="h-2.5 w-2.5" /> {s.point}
-                                  {s.type === 'acqua' && s.temp && <span className="text-blue-600 font-black ml-1">• {s.temp}°C</span>}
+                                  {s.type === 'acqua' && s.temp && <span className="text-blue-600 font-black ml-1">• {s.temp}&deg;C</span>}
                                 </span>
                               </div>
                             </TableCell>
@@ -687,7 +687,7 @@ export default function LaboratoryPage() {
           <div id="shipment-list-pdf" className="bg-white p-12 w-[800px] text-slate-800 flex flex-col min-h-[1100px]">
             <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-10">
               <div className="space-y-1">
-                {logo && <Image src={logo.imageUrl} alt="Logo" width={180} height={60} className="mb-2 object-contain" />}
+                {logo && <Image src={logo.imageUrl} alt="Logo" width={140} height={45} className="mb-2 object-contain" />}
                 <h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2>
                 <p className="text-[9px] font-medium leading-relaxed">
                   Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
@@ -750,7 +750,7 @@ export default function LaboratoryPage() {
                         <p className="text-[8px] text-muted-foreground">{s.time}</p>
                       </TableCell>
                       <TableCell className="text-right">
-                        {s.type === 'acqua' && <p className="text-[9px] font-black text-blue-600">{s.temp}°C</p>}
+                        {s.type === 'acqua' && <p className="text-[9px] font-black text-blue-600">{s.temp}&deg;C</p>}
                         <div className="flex flex-col items-end gap-0.5 mt-1">
                           <p className="text-[8px] font-bold text-muted-foreground uppercase">{s.type}</p>
                         </div>

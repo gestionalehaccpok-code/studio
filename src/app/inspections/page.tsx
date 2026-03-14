@@ -537,7 +537,7 @@ export default function InspectionsPage() {
                 <div className="bg-white shadow-xl border p-12 text-slate-800 space-y-10 min-h-[1000px] relative rounded-lg">
                   <div className="flex justify-between items-start border-b-2 border-primary pb-6">
                     <div className="space-y-1">
-                      {logo && <img src={logo.imageUrl} alt="Logo" width="200" className="mb-2 object-contain" />}
+                      {logo && <img src={logo.imageUrl} alt="Logo" width="140" className="mb-2 object-contain" />}
                       <h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2>
                       <p className="text-[10px] leading-relaxed font-medium">
                         Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
@@ -629,7 +629,7 @@ export default function InspectionsPage() {
                                     <p className="italic text-blue-600/70 mt-0.5 font-medium">{w.pointDescription}</p>
                                   </div>
                                   <div className="flex flex-col items-end gap-1">
-                                    <span className="bg-white px-2 py-0.5 rounded border border-blue-100 text-[8px] font-black text-blue-600">{w.temperature}°C</span>
+                                    <span className="bg-white px-2 py-0.5 rounded border border-blue-100 text-[8px] font-black text-blue-600">{w.temperature} &deg;C</span>
                                     <span className="text-[8px] font-bold text-blue-500">Ore {w.time}</span>
                                   </div>
                                 </div>
@@ -700,7 +700,7 @@ export default function InspectionsPage() {
             <div id="viewing-report-export-container" className="bg-white p-12 w-[800px] text-slate-800 flex flex-col min-h-[1100px]">
               <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-10">
                 <div className="space-y-1">
-                  {logo && <img src={logo.imageUrl} alt="Logo" width="180" className="mb-2 object-contain" />}
+                  {logo && <img src={logo.imageUrl} alt="Logo" width="140" className="mb-2 object-contain" />}
                   <h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2>
                   <p className="text-[10px] leading-relaxed font-medium">
                     Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
@@ -764,7 +764,7 @@ export default function InspectionsPage() {
                       {viewingReport.inspectionData?.prelieviAcqua.map((w, i) => (
                         <div key={i} className="flex justify-between items-center text-[9px] border-b border-slate-50 pb-1">
                           <span className="font-bold text-blue-700">ACQUA: {w.analysisName} ({w.pointDescription})</span>
-                          <span className="font-medium">{w.temperature}°C | Ora: {w.time}</span>
+                          <span className="font-medium">{w.temperature} &deg;C | Ora: {w.time}</span>
                         </div>
                       ))}
                       {viewingReport.inspectionData?.prelieviAlimenti.map((a, i) => (
@@ -990,7 +990,7 @@ export default function InspectionsPage() {
                                 </Select>
                               </div>
                               <div className="space-y-1.5">
-                                <Label className="text-[9px] font-black uppercase text-slate-400">Temp. (°C)</Label>
+                                <Label className="text-[9px] font-black uppercase text-slate-400">Temp. (&deg;C)</Label>
                                 <Input type="number" value={w.temperature} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].temperature = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="h-10 rounded-xl bg-slate-50 border-none" />
                               </div>
                             </div>
