@@ -1,3 +1,4 @@
+
 "use client";
 
 import {
@@ -61,7 +62,6 @@ export function AppSidebar() {
         href: "/schedule", 
         icon: CalendarDays, 
         roles: ['superadmin', 'ufficio', 'capo area', 'consulente'],
-        // Per il ruolo consulente, controlla se ha il flag canViewSchedule attivo
         condition: (u: any) => u?.role !== 'consulente' || !!u?.canViewSchedule
       },
       { name: "Verbali Ispezione", href: "/inspections", icon: ClipboardCheck, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
@@ -107,7 +107,7 @@ export function AppSidebar() {
                   <SidebarMenuItem key={item.name}>
                     <SidebarMenuButton asChild isActive={isActive} tooltip={item.name} className="h-10 px-3">
                       <Link href={item.href} className="flex items-center gap-3">
-                        <item.icon className={cn("h-5 w-5 transition-colors", isActive ? "text-primary" : "text-slate-500")} />
+                        <item.icon className={cn("h-5 w-5 transition-colors", isActive ? "text-primary" : "text-slate-50")} />
                         <span className={cn("font-bold text-sm", isActive ? "text-primary" : "text-slate-700")}>{item.name}</span>
                         {isActive && <div className="ml-auto h-1.5 w-1.5 rounded-full bg-primary" />}
                       </Link>

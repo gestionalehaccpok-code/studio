@@ -34,28 +34,6 @@
         "status": { "type": "string" },
         "items": { "type": "array" }
       }
-    },
-    "WorkPlan": {
-      "title": "Work Plan",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "dates": { "type": "array", "items": { "type": "string" } },
-        "createdBy": { "type": "string" },
-        "createdAt": { "type": "string" },
-        "visits": { 
-          "type": "array", 
-          "items": { 
-            "type": "object",
-            "properties": {
-              "clientId": { "type": "string" },
-              "clientName": { "type": "string" },
-              "reason": { "type": "string" },
-              "status": { "type": "string", "enum": ["in_attesa", "completato", "non_completato"] }
-            }
-          } 
-        }
-      }
     }
   },
   "auth": {
@@ -66,7 +44,6 @@
       { "path": "/users/{userId}", "definition": { "entityName": "User", "description": "System users and roles" } },
       { "path": "/clients/{clientId}", "definition": { "entityName": "Client", "description": "Client master data" } },
       { "path": "/contracts/{contractId}", "definition": { "entityName": "Contract", "description": "Contracts and jobs" } },
-      { "path": "/work_plans/{planId}", "definition": { "entityName": "WorkPlan", "description": "Daily/Weekly work schedules" } },
       { "path": "/shipment_lists/{listId}", "definition": { "entityName": "ShipmentList", "description": "Lab shipment lists" } },
       { "path": "/notifications/{notifId}", "definition": { "entityName": "Notification", "description": "System notifications" } },
       { "path": "/utility_files/{fileId}", "definition": { "entityName": "UtilityFile", "description": "Company shared files" } },
