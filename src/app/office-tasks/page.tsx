@@ -844,7 +844,7 @@ export default function OfficeTasksPage() {
                 <div className="flex-1 overflow-hidden bg-slate-100/50">
                   <TabsContent value="anteprima" className="h-full m-0 p-8 overflow-y-auto">
                     <div className="max-w-4xl mx-auto py-10">
-                      <div id="office-tasks-contract-pdf-export" className="bg-white shadow-xl mx-auto p-16 min-h-[1100px] border border-slate-200 max-w-[800px] text-slate-800 flex flex-col relative rounded-lg">
+                      <div className="bg-white shadow-xl mx-auto p-16 min-h-[1100px] border border-slate-200 max-w-[800px] text-slate-800 flex flex-col relative rounded-lg">
                         <div className="absolute top-0 left-0 w-full h-2 bg-primary" />
                         <div className="flex justify-between items-start border-b-2 border-slate-100 pb-10 mb-12">
                           <div className="space-y-2">{logo && <img src={logo.imageUrl} alt="Logo" width="200" className="mb-4 object-contain" />}<h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2><p className="text-[10px] leading-relaxed text-slate-500 font-bold max-w-[250px]">Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />P.IVA 01787260767 - Numero Verde 800980404</p></div>
@@ -1364,9 +1364,88 @@ export default function OfficeTasksPage() {
           </DialogContent>
         </Dialog>
 
-        {/* HIDDEN CONTAINER FOR TRAINEES PDF */}
+        {/* HIDDEN CONTAINER FOR PDF EXPORTS */}
         {viewingContract && (
           <div className="fixed -left-[2000px] top-0 pointer-events-none">
+            {/* 1. PDF CONTRATTO */}
+            <div id="office-tasks-contract-pdf-export" className="bg-white p-16 w-[800px] text-slate-800 flex flex-col min-h-[1100px] rounded-lg">
+              <div className="absolute top-0 left-0 w-full h-2 bg-primary" />
+              <div className="flex justify-between items-start border-b-2 border-slate-100 pb-10 mb-12">
+                <div className="space-y-2">{logo && <img src={logo.imageUrl} alt="Logo" width="200" className="mb-4 object-contain" />}<h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2><p className="text-[10px] leading-relaxed text-slate-500 font-bold max-w-[250px]">Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />P.IVA 01787260767 - Numero Verde 800980404</p></div>
+                <div className="text-right space-y-1"><h1 className="text-4xl font-black tracking-tighter uppercase text-slate-900">Contratto</h1><p className="text-sm font-black text-primary">RIF: {viewingContract.id}</p><p className="text-[10px] font-bold text-slate-400">Emesso il {viewingContract.startDate}</p></div>
+              </div>
+              
+              <div className="grid grid-cols-2 gap-12 mb-12">
+                <div className="space-y-3">
+                  <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Committente</h3>
+                  <div className="space-y-0.5">
+                    <p className="text-lg font-black text-slate-800">{clients.find(c => c.id === viewingContract.clientId)?.name}</p>
+                    <p className="text-xs text-slate-500 font-medium">{clients.find(c => c.id === viewingContract.clientId)?.address}, {clients.find(c => c.id === viewingContract.clientId)?.city}</p>
+                    <p className="text-[10px] font-mono text-muted-foreground uppercase">P.IVA: {clients.find(c => c.id === viewingContract.clientId)?.vatNumber}</p>
+                  </div>
+                </div>
+                <div className="space-y-3 text-right">
+                  <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Referente Chemichal</h3>
+                  <p className="text-sm font-black text-slate-800">{users.find(u => u.id === viewingContract.createdBy)?.name}</p>
+                </div>
+              </div>
+
+              <div className="border rounded-xl overflow-hidden mb-12">
+                <Table>
+                  <TableHeader className="bg-slate-50">
+                    <TableRow>
+                      <TableHead className="text-[10px] font-black uppercase py-4 pl-6">Servizio</TableHead>
+                      <TableHead className="text-[10px] font-black text-center uppercase">Qtà</TableHead>
+                      <TableHead className="text-[10px] font-black text-right uppercase pr-6">Totale</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {viewingContract.items?.map((item, idx) => {
+                      const sDetail = catalogServices.find(s => s.id === item.serviceId);
+                      return (
+                        <TableRow key={idx} className="border-b border-slate-100 last:border-0">
+                          <TableCell className="text-xs font-black py-5 pl-6">
+                            {item.name}
+                            <div className="flex gap-1 mt-1">
+                              {sDetail?.category && <Badge variant="outline" className="text-[7px] h-3 px-1.5 border-primary/20 text-primary font-black uppercase bg-primary/5">{sDetail.category}</Badge>}
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-xs text-center font-bold">{item.qty}</TableCell>
+                          <TableCell className="text-xs text-right font-black pr-6">€{(item.price * item.qty).toLocaleString('it-IT', { minimumFractionDigits: 2 })}</TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+
+              <div className="mt-auto space-y-3 bg-slate-50 p-8 rounded-2xl border-2 border-dashed">
+                <div className="flex justify-between items-center text-xs font-bold text-slate-500"><span className="uppercase tracking-widest">Subtotale Imponibile</span><span>€{contractFinancials.subtotal.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
+                <div className="flex justify-between items-center text-xs font-bold text-slate-500"><span className="uppercase tracking-widest">IVA 22%</span><span>€{contractFinancials.tax.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
+                {viewingContract.discount > 0 && <div className="flex justify-between items-center text-xs font-black text-red-600"><span className="uppercase tracking-widest">Sconto Commerciale</span><span>- €{viewingContract.discount.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>}
+                <Separator className="my-4 bg-slate-200" />
+                <div className="flex justify-between items-center"><span className="text-lg font-black uppercase tracking-tighter text-slate-900">Importo Totale</span><span className="text-3xl font-black text-primary tracking-tighter">€{contractFinancials.total.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
+              </div>
+
+              <div className="mt-16 pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-200">
+                <div className="flex-1">
+                  <p className="text-[9px] font-black uppercase text-slate-400 mb-12">Firma del Committente</p>
+                  {viewingContract?.signature?.data && <img src={viewingContract.signature.data} alt="Firma" className="h-16 object-contain" />}
+                  {viewingContract?.signature?.method === 'otp' && viewingContract.signature.otpDetails && (
+                    <div className="text-[10px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100 space-y-1">
+                      <p className="flex items-center gap-2"><Smartphone className="h-4 w-4" /> Validato tramite OTP WhatsApp</p>
+                      <p className="text-slate-500 font-bold opacity-70">Transazione: {format(parseISO(viewingContract.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}</p>
+                    </div>
+                  )}
+                </div>
+                <div className="flex-1 text-right">
+                  <p className="text-[9px] font-black uppercase text-slate-400 mb-12">L'Incaricato Chemichal S.p.A.</p>
+                  <p className="text-sm font-black text-slate-800">{users.find(u => u.id === viewingContract?.createdBy)?.name}</p>
+                </div>
+              </div>
+            </div>
+
+            {/* 2. PDF ELENCO CORSISTI */}
             <div id="office-tasks-trainees-pdf-export" className="bg-white p-16 w-[800px] text-slate-800 flex flex-col min-h-[1100px] rounded-lg">
               <div className="flex justify-between items-start border-b-2 border-primary pb-8 mb-10">
                 <div className="space-y-2">
@@ -1402,7 +1481,6 @@ export default function OfficeTasksPage() {
                         </div>
                         <div className="flex gap-2 mt-1">
                           {sDetail?.category && <span className="text-[8px] font-bold text-slate-400 uppercase">Area: {sDetail.category}</span>}
-                          {sDetail?.subcategory && <span className="text-[8px] font-bold text-slate-400 uppercase">• {sDetail.subcategory}</span>}
                         </div>
                       </div>
                       <Table>
@@ -1444,7 +1522,7 @@ export default function OfficeTasksPage() {
           </div>
         )}
 
-        {/* MODALE ASSEGNAZIONE PIANIFICAZIONE (Vinsystem 2.0 AI) */}
+        {/* MODALE ASSEGNAZIONE PIANIFICAZIONE (Lavorazioni Ufficio) */}
         <Dialog open={isAssignmentModalOpen} onOpenChange={setIsAssignmentModalOpen}>
           <DialogContent className="sm:max-w-[700px] rounded-[2.5rem] overflow-hidden p-0 border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
