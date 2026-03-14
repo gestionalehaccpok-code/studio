@@ -376,7 +376,7 @@ export default function ContrattiPage() {
         paymentStatus: pStatus,
         officeNotes: officeNotes,
         attachments: attachments,
-        ...(paymentProofFile?.name ? { paymentProofName: paymentProofFile.name } : {}),
+        ...(paymentProofName ? { paymentProofName: paymentProofFile?.name } : {}),
       };
       updateJob(editingContractId, updatedJob);
       toast({ title: "Contratto Aggiornato", description: `Protocollo ${editingContractId} modificato correttamente.` });
@@ -1266,6 +1266,16 @@ export default function ContrattiPage() {
                       
                       <div className="bg-white p-8 rounded-[2.5rem] shadow-xl space-y-6">
                         <div className="space-y-3"><Label className="text-[10px] font-black uppercase text-slate-400">Acconto Versato alla Firma (€)</Label><Input type="number" className="h-12 rounded-xl text-xl font-black" value={initialPayment} onChange={e=>setInitialPayment(parseFloat(e.target.value))} /></div>
+                        
+                        {paymentMethod === 'bonifico' && (
+                          <div className="p-4 bg-blue-50 border border-blue-100 rounded-2xl animate-in fade-in">
+                            <p className="text-[10px] font-black uppercase text-blue-600 mb-1 flex items-center gap-2">
+                              <Info className="h-3 w-3" /> Coordinate Bancarie Chemichal S.p.A.
+                            </p>
+                            <p className="text-xs font-bold text-slate-700">IBAN: <span className="font-mono text-primary font-black">IT26T0542441990000000155732</span></p>
+                          </div>
+                        )}
+
                         {initialPayment > 0 && (
                           <div className="space-y-4 pt-4 border-t animate-in fade-in">
                             <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Giustificativo di Pagamento</Label><Input placeholder="es. Numero assegno, CRO bonifico..." className="h-10 text-sm" value={paymentProofNote} onChange={e=>setPaymentProofNote(e.target.value)} /></div>
@@ -1536,11 +1546,12 @@ export default function ContrattiPage() {
                           </div>
                         </div>
 
-                        <div className="border rounded-xl overflow-hidden mb-12">
+                        <div className="border rounded-xl overflow-hidden mb-8">
                           <Table>
                             <TableHeader className="bg-slate-50">
                               <TableRow>
                                 <TableHead className="text-[10px] font-black uppercase py-4 pl-6">Servizio</TableHead>
+                                <TableHead className="text-[10px] font-black text-right uppercase">Prezzo Unit.</TableHead>
                                 <TableHead className="text-[10px] font-black text-center uppercase">Qtà</TableHead>
                                 <TableHead className="text-[10px] font-black text-right uppercase pr-6">Totale</TableHead>
                               </TableRow>
@@ -1558,6 +1569,7 @@ export default function ContrattiPage() {
                                       </div>
                                       {item.description && <p className="text-[10px] font-medium text-slate-400 mt-1.5">{item.description}</p>}
                                     </TableCell>
+                                    <TableCell className="text-xs text-right font-medium text-slate-600">€{item.price.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</TableCell>
                                     <TableCell className="text-xs text-center font-bold">{item.qty}</TableCell>
                                     <TableCell className="text-xs text-right font-black pr-6">€{(item.price * item.qty).toLocaleString('it-IT', { minimumFractionDigits: 2 })}</TableCell>
                                   </TableRow>
@@ -1566,6 +1578,16 @@ export default function ContrattiPage() {
                             </TableBody>
                           </Table>
                         </div>
+
+                        {viewingContract?.paymentMethod === 'bonifico' && (
+                          <div className="mb-12 p-6 bg-blue-50/50 border-2 border-dashed border-blue-100 rounded-2xl">
+                            <p className="text-[10px] font-black uppercase text-blue-600 mb-2 flex items-center gap-2">
+                              <Banknote className="h-3 w-3" /> Coordinate per il pagamento (Bonifico Bancario)
+                            </p>
+                            <p className="text-xs font-bold text-slate-700">Intestatario: <span className="font-black">Chemichal S.p.A.</span></p>
+                            <p className="text-sm font-mono font-black text-primary mt-1">IBAN: IT26T0542441990000000155732</p>
+                          </div>
+                        )}
 
                         <div className="mt-auto space-y-3 bg-slate-50 p-8 rounded-2xl border-2 border-dashed">
                           <div className="flex justify-between items-center text-xs font-bold text-slate-500"><span className="uppercase tracking-widest">Subtotale Imponibile</span><span>€{contractFinancials.subtotal.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
@@ -1985,11 +2007,12 @@ export default function ContrattiPage() {
                 </div>
               </div>
 
-              <div className="border rounded-xl overflow-hidden mb-12">
+              <div className="border rounded-xl overflow-hidden mb-8">
                 <Table>
                   <TableHeader className="bg-slate-50">
                     <TableRow>
                       <TableHead className="text-[10px] font-black uppercase py-4 pl-6">Servizio</TableHead>
+                      <TableHead className="text-[10px] font-black text-right uppercase">Prezzo Unit.</TableHead>
                       <TableHead className="text-[10px] font-black text-center uppercase">Qtà</TableHead>
                       <TableHead className="text-[10px] font-black text-right uppercase pr-6">Totale</TableHead>
                     </TableRow>
@@ -2005,6 +2028,7 @@ export default function ContrattiPage() {
                               {sDetail?.category && <Badge variant="outline" className="text-[7px] h-3 px-1.5 border-primary/20 text-primary font-black uppercase bg-primary/5">{sDetail.category}</Badge>}
                             </div>
                           </TableCell>
+                          <TableCell className="text-xs text-right font-medium text-slate-600">€{item.price.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</TableCell>
                           <TableCell className="text-xs text-center font-bold">{item.qty}</TableCell>
                           <TableCell className="text-xs text-right font-black pr-6">€{(item.price * item.qty).toLocaleString('it-IT', { minimumFractionDigits: 2 })}</TableCell>
                         </TableRow>
@@ -2013,6 +2037,14 @@ export default function ContrattiPage() {
                   </TableBody>
                 </Table>
               </div>
+
+              {viewingContract.paymentMethod === 'bonifico' && (
+                <div className="mb-12 p-6 bg-blue-50/50 border-2 border-dashed border-blue-100 rounded-2xl">
+                  <p className="text-[10px] font-black uppercase text-blue-600 mb-2">Coordinate Bancarie Chemichal S.p.A.</p>
+                  <p className="text-xs font-bold text-slate-700">Intestatario: <span className="font-black">Chemichal S.p.A.</span></p>
+                  <p className="text-sm font-mono font-black text-primary mt-1">IBAN: IT26T0542441990000000155732</p>
+                </div>
+              )}
 
               <div className="mt-auto space-y-3 bg-slate-50 p-8 rounded-2xl border-2 border-dashed">
                 <div className="flex justify-between items-center text-xs font-bold text-slate-500"><span className="uppercase tracking-widest">Subtotale Imponibile</span><span>€{contractFinancials.subtotal.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>

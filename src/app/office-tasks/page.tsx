@@ -866,11 +866,12 @@ export default function OfficeTasksPage() {
                           </div>
                         </div>
 
-                        <div className="border rounded-xl overflow-hidden mb-12">
+                        <div className="border rounded-xl overflow-hidden mb-8">
                           <Table>
                             <TableHeader className="bg-slate-50">
                               <TableRow>
                                 <TableHead className="text-[10px] font-black uppercase py-4 pl-6">Servizio</TableHead>
+                                <TableHead className="text-[10px] font-black text-right uppercase">Prezzo Unit.</TableHead>
                                 <TableHead className="text-[10px] font-black text-center uppercase">Qtà</TableHead>
                                 <TableHead className="text-[10px] font-black text-right uppercase pr-6">Totale</TableHead>
                               </TableRow>
@@ -888,6 +889,7 @@ export default function OfficeTasksPage() {
                                       </div>
                                       {item.description && <p className="text-[10px] font-medium text-slate-400 mt-1.5">{item.description}</p>}
                                     </TableCell>
+                                    <TableCell className="text-xs text-right font-medium text-slate-600">€{item.price.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</TableCell>
                                     <TableCell className="text-xs text-center font-bold">{item.qty}</TableCell>
                                     <TableCell className="text-xs text-right font-black pr-6">€{(item.price * item.qty).toLocaleString('it-IT', { minimumFractionDigits: 2 })}</TableCell>
                                   </TableRow>
@@ -896,6 +898,16 @@ export default function OfficeTasksPage() {
                             </TableBody>
                           </Table>
                         </div>
+
+                        {viewingContract?.paymentMethod === 'bonifico' && (
+                          <div className="mb-12 p-6 bg-blue-50/50 border-2 border-dashed border-blue-100 rounded-2xl">
+                            <p className="text-[10px] font-black uppercase text-blue-600 mb-2 flex items-center gap-2">
+                              <Banknote className="h-3 w-3" /> Coordinate per il pagamento (Bonifico Bancario)
+                            </p>
+                            <p className="text-xs font-bold text-slate-700">Intestatario: <span className="font-black">Chemichal S.p.A.</span></p>
+                            <p className="text-sm font-mono font-black text-primary mt-1">IBAN: IT26T0542441990000000155732</p>
+                          </div>
+                        )}
 
                         <div className="mt-auto space-y-3 bg-slate-50 p-8 rounded-2xl border-2 border-dashed">
                           <div className="flex justify-between items-center text-xs font-bold text-slate-500"><span className="uppercase tracking-widest">Subtotale Imponibile</span><span>€{contractFinancials.subtotal.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
@@ -1390,11 +1402,12 @@ export default function OfficeTasksPage() {
                 </div>
               </div>
 
-              <div className="border rounded-xl overflow-hidden mb-12">
+              <div className="border rounded-xl overflow-hidden mb-8">
                 <Table>
                   <TableHeader className="bg-slate-50">
                     <TableRow>
                       <TableHead className="text-[10px] font-black uppercase py-4 pl-6">Servizio</TableHead>
+                      <TableHead className="text-[10px] font-black text-right uppercase">Prezzo Unit.</TableHead>
                       <TableHead className="text-[10px] font-black text-center uppercase">Qtà</TableHead>
                       <TableHead className="text-[10px] font-black text-right uppercase pr-6">Totale</TableHead>
                     </TableRow>
@@ -1410,6 +1423,7 @@ export default function OfficeTasksPage() {
                               {sDetail?.category && <Badge variant="outline" className="text-[7px] h-3 px-1.5 border-primary/20 text-primary font-black uppercase bg-primary/5">{sDetail.category}</Badge>}
                             </div>
                           </TableCell>
+                          <TableCell className="text-xs text-right font-medium text-slate-600">€{item.price.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</TableCell>
                           <TableCell className="text-xs text-center font-bold">{item.qty}</TableCell>
                           <TableCell className="text-xs text-right font-black pr-6">€{(item.price * item.qty).toLocaleString('it-IT', { minimumFractionDigits: 2 })}</TableCell>
                         </TableRow>
@@ -1418,6 +1432,14 @@ export default function OfficeTasksPage() {
                   </TableBody>
                 </Table>
               </div>
+
+              {viewingContract.paymentMethod === 'bonifico' && (
+                <div className="mb-12 p-6 bg-blue-50/50 border-2 border-dashed border-blue-100 rounded-2xl">
+                  <p className="text-[10px] font-black uppercase text-blue-600 mb-2">Coordinate Bancarie Chemichal S.p.A.</p>
+                  <p className="text-xs font-bold text-slate-700">Intestatario: <span className="font-black">Chemichal S.p.A.</span></p>
+                  <p className="text-sm font-mono font-black text-primary mt-1">IBAN: IT26T0542441990000000155732</p>
+                </div>
+              )}
 
               <div className="mt-auto space-y-3 bg-slate-50 p-8 rounded-2xl border-2 border-dashed">
                 <div className="flex justify-between items-center text-xs font-bold text-slate-500"><span className="uppercase tracking-widest">Subtotale Imponibile</span><span>€{contractFinancials.subtotal.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
@@ -1599,7 +1621,7 @@ export default function OfficeTasksPage() {
               </div>
             </ScrollArea>
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
-              <Button variant="ghost" onClick={() => setIsAssignmentModalOpen(false)} className="font-bold rounded-2xl h-12 px-8">Annulla</Button>
+              <Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => setIsAssignmentModalOpen(false)}>Annulla</Button>
               <Button onClick={handleSaveAssignment} className="bg-primary text-white font-black px-10 rounded-xl h-12 shadow-lg gap-2">Salva Pianificazione <Check className="h-4 w-4" /></Button>
             </DialogFooter>
           </DialogContent>
@@ -1657,11 +1679,13 @@ export default function OfficeTasksPage() {
                 <div className="p-3 bg-primary/10 rounded-2xl"><FileCheck className="h-6 w-6" /></div>
                 <AlertDialogTitle className="text-2xl font-black tracking-tight">Saldo Completato</AlertDialogTitle>
               </div>
-              <AlertDialogDescription className="text-sm font-medium text-slate-600">&Egrave; stata gi&agrave; generata una fattura per questo saldo?</AlertDialogDescription>
+              <AlertDialogDescription className="text-sm font-medium text-slate-600 leading-relaxed">
+                È stata già generata una fattura per questo saldo?
+              </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
-              <AlertDialogCancel onClick={() => setIsInvoiceConfirmOpen(false)} className="rounded-xl font-bold">No</AlertDialogCancel>
-              <AlertDialogAction onClick={() => { setIsInvoiceConfirmOpen(false); setTimeout(() => setIsInvoiceInfoModalOpen(true), 300); }} className="rounded-xl font-black px-8">S&igrave;, inserisci dati</AlertDialogAction>
+              <AlertDialogCancel onClick={() => setIsInvoiceConfirmOpen(false)} className="rounded-xl font-bold border-none shadow-none bg-transparent hover:bg-slate-200">No</AlertDialogCancel>
+              <AlertDialogAction onClick={() => { setIsInvoiceConfirmOpen(false); setTimeout(() => setIsInvoiceInfoModalOpen(true), 300); }} className="rounded-xl font-black bg-primary hover:bg-primary/90 px-8">Sì, inserisci dati</AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
