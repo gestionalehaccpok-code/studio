@@ -96,6 +96,7 @@ export default function OfficeTasksPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [expandedTasks, setExpandedTasks] = useState<string[]>([]);
+  const [activeTab, setActiveTab] = useState<"single" | "global">("single");
 
   // Task Management States
   const [completingTask, setCompletingTask] = useState<any | null>(null);
@@ -201,8 +202,8 @@ export default function OfficeTasksPage() {
         tasks.push({
           id: `GLOBAL-${job.id}`,
           uniqueId: `GLOBAL-${job.id}`,
-          name: job.id, // Show protocol ID instead of "GESTIONE GLOBALE COMMESSA"
-          itemIndex: -1, // Indicates global
+          name: job.id,
+          itemIndex: -1, 
           contractId: job.id,
           clientName: client?.name || "N/D",
           deadline: job.endDate,
@@ -227,7 +228,8 @@ export default function OfficeTasksPage() {
               contractStartDate: job.startDate,
               assignmentNotes: item.assignmentNotes,
               contractCreatedBy: job.createdBy,
-              operationalChecklist: item.operationalChecklist || []
+              operationalChecklist: item.operationalChecklist || [],
+              isGlobal: false
             });
           }
         });
@@ -237,8 +239,17 @@ export default function OfficeTasksPage() {
     return tasks.sort((a, b) => a.deadline.localeCompare(b.deadline));
   }, [jobs, currentUserProfile, clients, isMounted]);
 
-  const filteredTasks = useMemo(() => {
-    return myTasks.filter(t => {
+  const filteredGlobalTasks = useMemo(() => {
+    return myTasks.filter(t => t.isGlobal).filter(t => {
+      const matchesSearch = t.clientName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                           t.contractId.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesStatus = statusFilter === "all" || t.status === statusFilter;
+      return matchesSearch && matchesStatus;
+    });
+  }, [myTasks, searchQuery, statusFilter]);
+
+  const filteredSingleTasks = useMemo(() => {
+    return myTasks.filter(t => !t.isGlobal).filter(t => {
       const matchesSearch = t.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
                            t.clientName.toLowerCase().includes(searchQuery.toLowerCase()) ||
                            t.contractId.toLowerCase().includes(searchQuery.toLowerCase());
@@ -258,7 +269,6 @@ export default function OfficeTasksPage() {
     if (!job) return;
 
     if (itemIndex === -1) {
-      // Global task status manual update (if needed, but usually derived now)
       updateJob(contractId, { globalStatus: newStatus as any });
       toast({ title: "Stato Globale Aggiornato" });
       return;
@@ -281,7 +291,7 @@ export default function OfficeTasksPage() {
     newItems[itemIndex] = { ...newItems[itemIndex], status: newStatus as any };
     updateJob(contractId, { items: newItems });
     
-    toast({ title: "Stato Aggiornato", description: `La lavorazione è stata segnata come ${newStatus.replace('_', ' ')}.` });
+    toast({ title: "Stato Aggiornato" });
   };
 
   const handleReopenTask = (contractId: string, itemIndex: number) => {
@@ -289,7 +299,6 @@ export default function OfficeTasksPage() {
     if (!job) return;
 
     if (itemIndex === -1) {
-      // Per le globali, la riapertura ripristina lo stato a pending per la gestione globale manuale
       updateJob(contractId, { globalStatus: 'pending' });
       toast({ title: "Gestione Globale Riportata in Attesa" });
       return;
@@ -299,7 +308,7 @@ export default function OfficeTasksPage() {
     const newItems = [...job.items];
     newItems[itemIndex] = { ...newItems[itemIndex], status: 'pending' };
     updateJob(contractId, { items: newItems });
-    toast({ title: "Lavorazione Riaperta", description: "Lo stato è stato riportato 'In Attesa'." });
+    toast({ title: "Lavorazione Riaperta" });
   };
 
   const handleToggleChecklistItem = (contractId: string, itemIndex: number, checklistId: string) => {
@@ -307,7 +316,6 @@ export default function OfficeTasksPage() {
     if (!job || !currentUserProfile) return;
 
     if (itemIndex === -1) {
-      // Handle Global Checklist
       const checklist = [...(job.globalChecklist || [])];
       const checkIndex = checklist.findIndex(i => i.id === checklistId);
       if (checkIndex !== -1) {
@@ -328,19 +336,9 @@ export default function OfficeTasksPage() {
     
     if (checkIndex !== -1) {
       const isCompleted = !checklist[checkIndex].completed;
-      const updatedItem: any = {
-        ...checklist[checkIndex],
-        completed: isCompleted
-      };
-      
-      if (isCompleted) {
-        updatedItem.completedAt = format(new Date(), 'dd/MM/yyyy HH:mm');
-        updatedItem.completedBy = currentUserProfile.name;
-      } else {
-        delete updatedItem.completedAt;
-        delete updatedItem.completedBy;
-      }
-      
+      const updatedItem: any = { ...checklist[checkIndex], completed: isCompleted };
+      if (isCompleted) { updatedItem.completedAt = format(new Date(), 'dd/MM/yyyy HH:mm'); updatedItem.completedBy = currentUserProfile.name; }
+      else { delete updatedItem.completedAt; delete updatedItem.completedBy; }
       checklist[checkIndex] = updatedItem;
       newItems[itemIndex].operationalChecklist = checklist;
       updateJob(contractId, { items: newItems });
@@ -367,13 +365,9 @@ export default function OfficeTasksPage() {
       const { completedAt, completedBy, ...rest } = item;
       return { ...rest, completed: false };
     });
-    
     newItems[itemIndex].operationalChecklist = checklist;
     updateJob(contractId, { items: newItems });
-    toast({ 
-      title: "Checklist Ripristinata", 
-      description: "Tutti i task della checklist sono stati riportati allo stato non completato." 
-    });
+    toast({ title: "Checklist Ripristinata" });
   };
 
   const handleFinalizeCompletion = () => {
@@ -430,7 +424,6 @@ export default function OfficeTasksPage() {
 
   const handleRegisterPayment = () => {
     if (!viewingContractId || !newPaymentData.amount || !viewingContract) return;
-
     const payment: PaymentEntry = {
       id: `PAY-${Date.now()}`,
       date: newPaymentData.date || format(new Date(), 'yyyy-MM-dd'),
@@ -438,61 +431,33 @@ export default function OfficeTasksPage() {
       method: newPaymentData.method || "bonifico",
       note: newPaymentData.note
     };
-
     const updatedPayments = [...(viewingContract.payments || []), payment];
-    const totalPaid = updatedPayments.reduce((acc, p) => acc + p.amount, 0) + 
-                      (viewingContract.installments?.reduce((acc, i) => i.paid ? acc + i.amount : acc, 0) || 0);
-    
+    const totalPaid = updatedPayments.reduce((acc, p) => acc + p.amount, 0) + (viewingContract.installments?.reduce((acc, i) => i.paid ? acc + i.amount : acc, 0) || 0);
     let newStatus: PaymentStatus = 'parziale';
     if (totalPaid >= viewingContract.value) newStatus = 'saldato';
     else if (totalPaid === 0) newStatus = 'non_saldato';
-
-    updateJob(viewingContractId, { 
-      payments: updatedPayments,
-      paymentStatus: viewingContract.installments?.length ? 'pagamento_rateale' : newStatus
-    });
-
+    updateJob(viewingContractId, { payments: updatedPayments, paymentStatus: viewingContract.installments?.length ? 'pagamento_rateale' : newStatus });
     setIsAddPaymentOpen(false);
     setNewPaymentData({ amount: 0, method: "bonifico", date: format(new Date(), 'yyyy-MM-dd'), note: "" });
-    toast({ title: "Incasso Registrato", description: `Importo di €${payment.amount.toLocaleString('it-IT')} salvato correttamente.` });
-
-    if (totalPaid >= viewingContract.value && !viewingContract.invoiceInfo) {
-      setTimeout(() => setIsInvoiceConfirmOpen(true), 1000);
-    }
+    toast({ title: "Incasso Registrato" });
+    if (totalPaid >= viewingContract.value && !viewingContract.invoiceInfo) { setTimeout(() => setIsInvoiceConfirmOpen(true), 1000); }
   };
 
   const handleToggleInstallmentPaid = (idx: number) => {
     if (!viewingContractId || !viewingContract) return;
-
     const newInst = [...(viewingContract.installments || [])];
     newInst[idx] = { ...newInst[idx], paid: !newInst[idx].paid };
-
-    const totalPaid = (viewingContract.payments?.reduce((acc, p) => acc + p.amount, 0) || 0) + 
-                      newInst.reduce((acc, i) => i.paid ? acc + i.amount : acc, 0);
-    
+    const totalPaid = (viewingContract.payments?.reduce((acc, p) => acc + p.amount, 0) || 0) + newInst.reduce((acc, i) => i.paid ? acc + i.amount : acc, 0);
     let newStatus: PaymentStatus = 'pagamento_rateale';
     if (totalPaid >= viewingContract.value) newStatus = 'saldato';
-
-    updateJob(viewingContractId, { 
-      installments: newInst,
-      paymentStatus: newStatus
-    });
-    
+    updateJob(viewingContractId, { installments: newInst, paymentStatus: newStatus });
     toast({ title: newInst[idx].paid ? "Rata Pagata" : "Rata Ripristinata" });
-
-    if (newInst[idx].paid && totalPaid >= viewingContract.value && !viewingContract.invoiceInfo) {
-      setTimeout(() => setIsInvoiceConfirmOpen(true), 1000);
-    }
+    if (newInst[idx].paid && totalPaid >= viewingContract.value && !viewingContract.invoiceInfo) { setTimeout(() => setIsInvoiceConfirmOpen(true), 1000); }
   };
 
   const handleSaveInvoiceInfo = () => {
     if (!viewingContractId || !invoiceForm.number) return;
-    updateJob(viewingContractId, {
-      invoiceInfo: {
-        number: invoiceForm.number,
-        date: invoiceForm.date
-      }
-    });
+    updateJob(viewingContractId, { invoiceInfo: { number: invoiceForm.number, date: invoiceForm.date } });
     setIsInvoiceInfoModalOpen(false);
     setInvoiceForm({ number: "", date: format(new Date(), 'yyyy-MM-dd') });
     toast({ title: "Fattura Registrata" });
@@ -500,27 +465,15 @@ export default function OfficeTasksPage() {
 
   const handleGeneratePostInstallments = () => {
     if (!viewingContractId || !viewingContract) return;
-
     const alreadyPaid = (viewingContract.payments?.reduce((acc, p) => acc + p.amount, 0) || 0);
     const residuo = Math.max(0, viewingContract.value - alreadyPaid);
-    
     const amountPerInstallment = residuo / postInstallmentPlan.count;
     const newInst: Installment[] = [];
     const baseDate = parseISO(postInstallmentPlan.startDate);
-
     for (let i = 0; i < postInstallmentPlan.count; i++) {
-      newInst.push({
-        date: format(addMonths(baseDate, i), 'yyyy-MM-dd'),
-        amount: parseFloat(amountPerInstallment.toFixed(2)),
-        paid: false
-      });
+      newInst.push({ date: format(addMonths(baseDate, i), 'yyyy-MM-dd'), amount: parseFloat(amountPerInstallment.toFixed(2)), paid: false });
     }
-
-    updateJob(viewingContractId, { 
-      installments: newInst,
-      paymentStatus: 'pagamento_rateale'
-    });
-
+    updateJob(viewingContractId, { installments: newInst, paymentStatus: 'pagamento_rateale' });
     setIsCreateInstallmentsOpen(false);
     toast({ title: "Piano Rateale Generato" });
   };
@@ -552,13 +505,7 @@ export default function OfficeTasksPage() {
   const handleSaveAssignment = () => {
     if (!viewingContractId || assignmentTargetIdx === null || !viewingContract) return;
     const newItems = [...(viewingContract.items || [])];
-    newItems[assignmentTargetIdx] = {
-      ...newItems[assignmentTargetIdx],
-      assignedToIds: assignUsers,
-      plannedDeadline: assignDeadline,
-      assignmentNotes: assignNotes,
-      operationalChecklist: assignChecklist
-    };
+    newItems[assignmentTargetIdx] = { ...newItems[assignmentTargetIdx], assignedToIds: assignUsers, plannedDeadline: assignDeadline, assignmentNotes: assignNotes, operationalChecklist: assignChecklist };
     updateJob(viewingContractId, { items: newItems });
     setIsAssignmentModalOpen(false);
     setAssignmentTargetIdx(null);
@@ -567,24 +514,10 @@ export default function OfficeTasksPage() {
 
   const handleSaveGlobalPlanning = () => {
     if(!viewingContractId || !viewingContract) return;
-    
-    // Explicitly update all items with the global deadline entered in the modal
-    const newItems = (viewingContract.items || []).map(item => ({
-      ...item,
-      plannedDeadline: assignDeadline
-    }));
-
-    updateJob(viewingContractId, { 
-      globalAssignedToIds: assignUsers, 
-      globalChecklist: assignChecklist,
-      items: newItems
-    });
-    
+    const newItems = (viewingContract.items || []).map(item => ({ ...item, plannedDeadline: assignDeadline }));
+    updateJob(viewingContractId, { globalAssignedToIds: assignUsers, globalChecklist: assignChecklist, items: newItems });
     setIsGlobalPlanningOpen(false);
-    toast({ 
-      title: "Pianificazione Globale Salvata", 
-      description: "Le modifiche e la data di scadenza sono state applicate a tutti i servizi." 
-    });
+    toast({ title: "Pianificazione Globale Salvata" });
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -617,6 +550,129 @@ export default function OfficeTasksPage() {
 
   if (!isMounted) return null;
 
+  const TaskTable = ({ tasks }: { tasks: any[] }) => (
+    <Table>
+      <TableHeader>
+        <TableRow className="bg-slate-50/50">
+          <TableHead className="font-black uppercase text-[10px] pl-6">Stato</TableHead>
+          <TableHead className="font-black uppercase text-[10px]">Attività / Protocollo</TableHead>
+          <TableHead className="font-black uppercase text-[10px]">Cliente</TableHead>
+          <TableHead className="font-black uppercase text-[10px]">Scadenza</TableHead>
+          <TableHead className="text-right font-black uppercase text-[10px] pr-6">Azioni</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {tasks.map((task) => (
+          <React.Fragment key={task.uniqueId}>
+            <TableRow className={cn("hover:bg-slate-50/50 border-b-0", expandedTasks.includes(task.uniqueId) && "bg-primary/5", task.isGlobal && "ring-2 ring-primary/20 bg-primary/[0.02]")}>
+              <TableCell className="pl-6">
+                {getStatusBadge(task.status)}
+              </TableCell>
+              <TableCell>
+                <div className="flex flex-col">
+                  <span className="font-bold text-sm text-slate-800 flex items-center gap-2">
+                    {task.isGlobal && <Trophy className="h-3.5 w-3.5 text-primary" />}
+                    {task.name}
+                  </span>
+                  <button onClick={() => toggleExpand(task.uniqueId)} className="text-[10px] font-black text-primary uppercase flex items-center gap-1 mt-1 hover:underline">
+                    {expandedTasks.includes(task.uniqueId) ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                    Vedi Checklist ({task.operationalChecklist?.filter((i:any)=>i.completed).length || 0}/{task.operationalChecklist?.length || 0})
+                  </button>
+                </div>
+              </TableCell>
+              <TableCell className="text-sm font-medium text-slate-600">{task.clientName}</TableCell>
+              <TableCell className="text-xs font-bold text-slate-600">{format(parseISO(task.deadline), 'dd/MM/yyyy')}</TableCell>
+              <TableCell className="text-right pr-6">
+                <div className="flex justify-end gap-2">
+                  {task.status === 'completed' ? (
+                    <Button size="sm" variant="outline" className="h-8 gap-2 border-primary/20 text-primary font-bold text-[10px] uppercase hover:bg-primary/5" onClick={() => handleReopenTask(task.contractId, task.itemIndex)}>
+                      <RefreshCw className="h-3 w-3" /> Riapri
+                    </Button>
+                  ) : (
+                    <>
+                      {!task.isGlobal && task.status === 'pending' && <Button size="sm" className="h-8 gap-2 bg-blue-600 font-bold text-[10px] uppercase" onClick={() => handleUpdateStatus(task.contractId, task.itemIndex, 'in_progress')}><PlayCircle className="h-3 w-3" /> Inizia</Button>}
+                      {!task.isGlobal && task.status === 'in_progress' && (
+                        <>
+                          <Button variant="outline" size="sm" className="h-8 gap-2 text-red-600 border-red-200 font-bold text-[10px] uppercase hover:bg-red-50" onClick={() => handleUpdateStatus(task.contractId, task.itemIndex, 'suspended')}><PauseCircle className="h-3 w-3" /> Sospendi</Button>
+                          <Button size="sm" className="h-8 gap-2 bg-green-600 font-bold text-[10px] uppercase" onClick={() => handleUpdateStatus(task.contractId, task.itemIndex, 'completed')}><CheckCircle2 className="h-3 w-3" /> Completa</Button>
+                        </>
+                      )}
+                    </>
+                  )}
+                  <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(task.contractId)}><Eye className="h-4 w-4" /></Button>
+                </div>
+              </TableCell>
+            </TableRow>
+            {expandedTasks.includes(task.uniqueId) && (
+              <TableRow className="bg-primary/[0.03] animate-in fade-in slide-in-from-top-1">
+                <TableCell colSpan={5} className="p-0">
+                  <div className="p-8 border-b border-primary/10 grid grid-cols-1 md:grid-cols-2 gap-10">
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <h4 className="text-[10px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><ListTodo className="h-3.5 w-3.5" /> Checklist Operativa {task.isGlobal ? 'Globale' : ''}</h4>
+                        {task.operationalChecklist?.some((i: any) => i.completed) && (
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            className="h-6 text-[9px] font-black uppercase text-destructive hover:bg-red-50 gap-1.5"
+                            onClick={() => handleResetChecklist(task.contractId, task.itemIndex)}
+                          >
+                            <RefreshCw className="h-2.5 w-2.5" /> Reset Checklist
+                          </Button>
+                        )}
+                      </div>
+                      <div className="bg-white p-5 rounded-2xl border-2 border-primary/5 shadow-sm space-y-3">
+                        {task.operationalChecklist.map((item: any) => (
+                          <div key={item.id} className="flex items-center gap-4 group/item">
+                            <Checkbox id={item.id} checked={item.completed} onCheckedChange={() => handleToggleChecklistItem(task.contractId, task.itemIndex, item.id)} className="h-5 w-5" />
+                            <div className="flex-1">
+                              <Label htmlFor={item.id} className={cn("text-xs font-bold cursor-pointer transition-colors", item.completed ? "line-through text-muted-foreground" : "text-slate-700")}>
+                                {item.label}
+                              </Label>
+                              {item.completedAt && (
+                                <p className="text-[9px] text-green-600 font-medium mt-0.5">Spuntato il {item.completedAt} da {item.completedBy}</p>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                        {task.operationalChecklist.length === 0 && (
+                          <div className="flex flex-col items-center justify-center py-6 text-muted-foreground italic">
+                            <Info className="h-6 w-6 opacity-20 mb-2" />
+                            <p className="text-[10px] font-bold uppercase tracking-wider">Nessuna procedura specifica impostata.</p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <div className="space-y-4">
+                      <h4 className="text-[10px] font-black uppercase text-slate-500 flex items-center gap-2 tracking-widest"><Info className="h-3.5 w-3.5" /> Note ed Istruzioni</h4>
+                      <Card className="bg-white border-none shadow-inner rounded-2xl h-full min-h-[120px]">
+                        <CardContent className="p-6 text-sm text-slate-600 leading-relaxed font-medium">
+                          {task.isGlobal ? "Sei il responsabile globale della commessa. Assicurati che tutti i servizi procedano regolarmente e gestisci i task trasversali." : (task.assignmentNotes ? `"${task.assignmentNotes}"` : "Nessuna nota operativa aggiuntiva inserita dal consulente.")}
+                        </CardContent>
+                      </Card>
+                    </div>
+                  </div>
+                </TableCell>
+              </TableRow>
+            )}
+          </React.Fragment>
+        ))}
+        {tasks.length === 0 && (
+          <TableRow>
+            <TableCell colSpan={5} className="h-64 text-center">
+              <div className="flex flex-col items-center justify-center gap-3 text-muted-foreground italic">
+                <div className="bg-slate-50 p-6 rounded-full mb-2">
+                  <CheckCircle2 className="h-12 w-12 opacity-10" />
+                </div>
+                <p className="text-sm font-bold text-slate-400">Nessuna attività trovata in questa sezione.</p>
+              </div>
+            </TableCell>
+          </TableRow>
+        )}
+      </TableBody>
+    </Table>
+  );
+
   return (
     <DashboardLayout>
       <div className="space-y-8">
@@ -627,7 +683,7 @@ export default function OfficeTasksPage() {
           </div>
           <div className="flex gap-2">
             <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20 px-4 py-2 rounded-xl font-bold shadow-sm">
-              {myTasks.filter(t => t.status !== 'completed').length} Task in Gestione
+              {myTasks.filter(t => t.status !== 'completed').length} Task Totali
             </Badge>
           </div>
         </div>
@@ -636,7 +692,7 @@ export default function OfficeTasksPage() {
           <CardHeader className="pb-4 border-b bg-slate-50/30">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <CardTitle className="text-lg font-bold flex items-center gap-2">
-                <Filter className="h-4 w-4 text-primary" /> Filtri Task
+                <Filter className="h-4 w-4 text-primary" /> Filtri Operativi
               </CardTitle>
               <div className="flex flex-1 max-w-2xl gap-4">
                 <div className="relative flex-1">
@@ -664,129 +720,26 @@ export default function OfficeTasksPage() {
             </div>
           </CardHeader>
           <CardContent className="p-0">
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-slate-50/50">
-                  <TableHead className="font-black uppercase text-[10px] pl-6">Stato</TableHead>
-                  <TableHead className="font-black uppercase text-[10px]">Prestazione</TableHead>
-                  <TableHead className="font-black uppercase text-[10px]">Cliente</TableHead>
-                  <TableHead className="font-black uppercase text-[10px]">Scadenza</TableHead>
-                  <TableHead className="text-right font-black uppercase text-[10px] pr-6">Azioni</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {isLoadingJobs ? (
-                  <TableRow><TableCell colSpan={5} className="h-32 text-center text-muted-foreground">Caricamento task...</TableCell></TableRow>
-                ) : filteredTasks.map((task) => (
-                  <React.Fragment key={task.uniqueId}>
-                    <TableRow className={cn("hover:bg-slate-50/50 border-b-0", expandedTasks.includes(task.uniqueId) && "bg-primary/5", task.isGlobal && "ring-2 ring-primary/20 bg-primary/[0.02]")}>
-                      <TableCell className="pl-6">
-                        {task.isGlobal ? <Badge className="bg-primary text-white text-[8px] font-black uppercase mb-1 block w-fit">Global</Badge> : null}
-                        {getStatusBadge(task.status)}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-col">
-                          <span className="font-bold text-sm text-slate-800 flex items-center gap-2">
-                            {task.isGlobal && <Trophy className="h-3.5 w-3.5 text-primary" />}
-                            {task.name}
-                          </span>
-                          <button onClick={() => toggleExpand(task.uniqueId)} className="text-[10px] font-black text-primary uppercase flex items-center gap-1 mt-1 hover:underline">
-                            {expandedTasks.includes(task.uniqueId) ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-                            Vedi Checklist ({task.operationalChecklist?.filter((i:any)=>i.completed).length || 0}/{task.operationalChecklist?.length || 0})
-                          </button>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-sm font-medium text-slate-600">{task.clientName}</TableCell>
-                      <TableCell className="text-xs font-bold text-slate-600">{format(parseISO(task.deadline), 'dd/MM/yyyy')}</TableCell>
-                      <TableCell className="text-right pr-6">
-                        <div className="flex justify-end gap-2">
-                          {task.status === 'completed' ? (
-                            <Button size="sm" variant="outline" className="h-8 gap-2 border-primary/20 text-primary font-bold text-[10px] uppercase hover:bg-primary/5" onClick={() => handleReopenTask(task.contractId, task.itemIndex)}>
-                              <RefreshCw className="h-3 w-3" /> Riapri
-                            </Button>
-                          ) : (
-                            <>
-                              {!task.isGlobal && task.status === 'pending' && <Button size="sm" className="h-8 gap-2 bg-blue-600 font-bold text-[10px] uppercase" onClick={() => handleUpdateStatus(task.contractId, task.itemIndex, 'in_progress')}><PlayCircle className="h-3 w-3" /> Inizia</Button>}
-                              {!task.isGlobal && task.status === 'in_progress' && (
-                                <>
-                                  <Button variant="outline" size="sm" className="h-8 gap-2 text-red-600 border-red-200 font-bold text-[10px] uppercase hover:bg-red-50" onClick={() => handleUpdateStatus(task.contractId, task.itemIndex, 'suspended')}><PauseCircle className="h-3 w-3" /> Sospendi</Button>
-                                  <Button size="sm" className="h-8 gap-2 bg-green-600 font-bold text-[10px] uppercase" onClick={() => handleUpdateStatus(task.contractId, task.itemIndex, 'completed')}><CheckCircle2 className="h-3 w-3" /> Completa</Button>
-                                </>
-                              )}
-                            </>
-                          )}
-                          <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(task.contractId)}><Eye className="h-4 w-4" /></Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                    {expandedTasks.includes(task.uniqueId) && (
-                      <TableRow className="bg-primary/[0.03] animate-in fade-in slide-in-from-top-1">
-                        <TableCell colSpan={5} className="p-0">
-                          <div className="p-8 border-b border-primary/10 grid grid-cols-1 md:grid-cols-2 gap-10">
-                            <div className="space-y-4">
-                              <div className="flex items-center justify-between">
-                                <h4 className="text-[10px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><ListTodo className="h-3.5 w-3.5" /> Checklist Operativa {task.isGlobal ? 'Globale' : ''}</h4>
-                                {task.operationalChecklist?.some((i: any) => i.completed) && (
-                                  <Button 
-                                    variant="ghost" 
-                                    size="sm" 
-                                    className="h-6 text-[9px] font-black uppercase text-destructive hover:bg-red-50 gap-1.5"
-                                    onClick={() => handleResetChecklist(task.contractId, task.itemIndex)}
-                                  >
-                                    <RefreshCw className="h-2.5 w-2.5" /> Reset Checklist
-                                  </Button>
-                                )}
-                              </div>
-                              <div className="bg-white p-5 rounded-2xl border-2 border-primary/5 shadow-sm space-y-3">
-                                {task.operationalChecklist.map((item: any) => (
-                                  <div key={item.id} className="flex items-center gap-4 group/item">
-                                    <Checkbox id={item.id} checked={item.completed} onCheckedChange={() => handleToggleChecklistItem(task.contractId, task.itemIndex, item.id)} className="h-5 w-5" />
-                                    <div className="flex-1">
-                                      <Label htmlFor={item.id} className={cn("text-xs font-bold cursor-pointer transition-colors", item.completed ? "line-through text-muted-foreground" : "text-slate-700")}>
-                                        {item.label}
-                                      </Label>
-                                      {item.completedAt && (
-                                        <p className="text-[9px] text-green-600 font-medium mt-0.5">Spuntato il {item.completedAt} da {item.completedBy}</p>
-                                      )}
-                                    </div>
-                                  </div>
-                                ))}
-                                {task.operationalChecklist.length === 0 && (
-                                  <div className="flex flex-col items-center justify-center py-6 text-muted-foreground italic">
-                                    <Info className="h-6 w-6 opacity-20 mb-2" />
-                                    <p className="text-[10px] font-bold uppercase tracking-wider">Nessuna procedura specifica impostata.</p>
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                            <div className="space-y-4">
-                              <h4 className="text-[10px] font-black uppercase text-slate-500 flex items-center gap-2 tracking-widest"><Info className="h-3.5 w-3.5" /> Note ed Istruzioni</h4>
-                              <Card className="bg-white border-none shadow-inner rounded-2xl h-full min-h-[120px]">
-                                <CardContent className="p-6 text-sm text-slate-600 leading-relaxed font-medium">
-                                  {task.isGlobal ? "Sei il responsabile globale della commessa. Assicurati che tutti i servizi procedano regolarmente e gestisci i task trasversali." : (task.assignmentNotes ? `"${task.assignmentNotes}"` : "Nessuna nota operativa aggiuntiva inserita dal consulente.")}
-                                </CardContent>
-                              </Card>
-                            </div>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </React.Fragment>
-                ))}
-                {filteredTasks.length === 0 && !isLoadingJobs && (
-                  <TableRow>
-                    <TableCell colSpan={5} className="h-64 text-center">
-                      <div className="flex flex-col items-center justify-center gap-3 text-muted-foreground italic">
-                        <div className="bg-slate-50 p-6 rounded-full mb-2">
-                          <CheckCircle2 className="h-12 w-12 opacity-10" />
-                        </div>
-                        <p className="text-sm font-bold text-slate-400">Non ci sono lavorazioni assegnate che corrispondono ai filtri.</p>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
+            <Tabs value={activeTab} onValueChange={(v: any) => setActiveTab(v)} className="w-full">
+              <div className="px-6 py-2 bg-slate-50/50 border-b">
+                <TabsList className="bg-white border p-1 h-10 shadow-sm rounded-lg">
+                  <TabsTrigger value="single" className="rounded-md gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white h-8">
+                    <ClipboardList className="h-3.5 w-3.5" /> Servizi Singoli ({filteredSingleTasks.length})
+                  </TabsTrigger>
+                  <TabsTrigger value="global" className="rounded-md gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white h-8">
+                    <LayoutGrid className="h-3.5 w-3.5" /> Gestione Globale Commesse ({filteredGlobalTasks.length})
+                  </TabsTrigger>
+                </TabsList>
+              </div>
+
+              <TabsContent value="single" className="m-0 border-none">
+                <TaskTable tasks={filteredSingleTasks} />
+              </TabsContent>
+
+              <TabsContent value="global" className="m-0 border-none">
+                <TaskTable tasks={filteredGlobalTasks} />
+              </TabsContent>
+            </Tabs>
           </CardContent>
         </Card>
 
@@ -1513,7 +1466,7 @@ export default function OfficeTasksPage() {
           </DialogContent>
         </Dialog>
 
-        {/* FINANCIAL MODALS (REGISTER PAYMENT, GENERATE INSTALLMENTS, INVOICE) */}
+        {/* FINANCIAL MODALS */}
         <Dialog open={isAddPaymentOpen} onOpenChange={setIsAddPaymentOpen}>
           <DialogContent className="sm:max-w-[500px] rounded-3xl">
             <DialogHeader>
@@ -1576,7 +1529,7 @@ export default function OfficeTasksPage() {
           </AlertDialogContent>
         </AlertDialog>
 
-        {/* MODALE ASSEGNAZIONE PIANIFICAZIONE (Lavorazioni Ufficio) */}
+        {/* MODALE ASSEGNAZIONE PIANIFICAZIONE */}
         <Dialog open={isAssignmentModalOpen} onOpenChange={setIsAssignmentModalOpen}>
           <DialogContent className="sm:max-w-[700px] rounded-[2.5rem] overflow-hidden p-0 border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
