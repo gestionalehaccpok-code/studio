@@ -17,7 +17,7 @@ import {
   RefreshCw, Edit2, Copy, GraduationCap, UserCog,
   ClipboardList, Link2, ChevronLeft, ChevronDown, ChevronUp,
   Users, AlertCircle, Clock, TrendingDown, TrendingUp, Mail, MapPin, Phone,
-  Coins, LayoutGrid, LayoutList, Trophy
+  Coins, LayoutGrid, LayoutList, Trophy, ArchiveRestore
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { 
@@ -189,6 +189,8 @@ export default function ContrattiPage() {
     return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
   }, [authUser, users]);
 
+  const isSuperadmin = useMemo(() => currentUserProfile?.role === 'superadmin', [currentUserProfile]);
+
   const isAdmin = useMemo(() => {
     return currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio' || currentUserProfile?.role === 'capo area';
   }, [currentUserProfile]);
@@ -293,6 +295,18 @@ export default function ContrattiPage() {
       return matchesProtocol && matchesClient && matchesPayment && matchesWork && matchesCreatedBy;
     });
   }, [allJobs, currentUserProfile, allClients, protocolFilter, clientFilter, paymentFilter, workFilter, createdByFilter]);
+
+  const filteredArchivedJobs = useMemo(() => {
+    if (!currentUserProfile) return [];
+    return allJobs.filter(job => {
+      if (job.status !== 'terminated' && job.status !== 'expired') return false;
+      if (currentUserProfile.role === 'consulente' && job.createdBy !== currentUserProfile.id) return false;
+      const client = allClients.find(c => c.id === job.clientId);
+      const matchesProtocol = job.id.toLowerCase().includes(protocolFilter.toLowerCase());
+      const matchesClient = client?.name.toLowerCase().includes(clientFilter.toLowerCase());
+      return matchesProtocol && matchesClient;
+    });
+  }, [allJobs, currentUserProfile, allClients, protocolFilter, clientFilter]);
 
   const handleSaveModalClient = () => {
     if (!modalClientData.name || !modalClientData.vatNumber || !modalClientData.email) {
@@ -462,6 +476,16 @@ export default function ContrattiPage() {
     
     setIsNewJobOpen(true);
     setViewingContractId(null);
+  };
+
+  const handleArchiveContract = (id: string) => {
+    updateJob(id, { status: 'terminated' });
+    toast({ title: "Contratto Archiviato", description: "La pratica è stata spostata nell'archivio storico." });
+  };
+
+  const handleRestoreContract = (id: string) => {
+    updateJob(id, { status: 'active' });
+    toast({ title: "Contratto Ripristinato", description: "La pratica è stata riportata nelle lavorazioni attive." });
   };
 
   const resetWizard = () => {
@@ -892,7 +916,7 @@ export default function ContrattiPage() {
               <Briefcase className="h-4 w-4" /> Lavorazioni Attive ({filteredAcquisitiJobs.length})
             </TabsTrigger>
             <TabsTrigger value="archived" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
-              <Archive className="h-4 w-4" /> Archivio Storico
+              <Archive className="h-4 w-4" /> Archivio Storico ({filteredArchivedJobs.length})
             </TabsTrigger>
           </TabsList>
 
@@ -916,8 +940,10 @@ export default function ContrattiPage() {
                       const client = allClients.find(c => c.id === contract.clientId);
                       const creator = users.find(u => u.id === contract.createdBy);
                       const progressValue = calculateJobProgress(contract.items);
+                      const isFullyCompleted = progressValue === 100;
+
                       return (
-                        <TableRow key={contract.id} className="hover:bg-slate-50/50 transition-colors">
+                        <TableRow key={contract.id} className="hover:bg-slate-50/50 transition-colors group">
                           <TableCell className="font-mono text-xs font-black text-primary uppercase">{contract.id}</TableCell>
                           <TableCell className="font-bold text-sm text-slate-700">{client?.name || 'N/D'}</TableCell>
                           <TableCell className="text-xs font-medium text-slate-500">{creator?.name}</TableCell>
@@ -934,13 +960,117 @@ export default function ContrattiPage() {
                           </TableCell>
                           <TableCell className="text-right font-black text-primary">€{contract.value.toLocaleString('it-IT')}</TableCell>
                           <TableCell className="text-right">
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(contract.id)}>
-                              <Eye className="h-4 w-4" />
-                            </Button>
+                            <div className="flex justify-end gap-1">
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(contract.id)}>
+                                <Eye className="h-4 w-4" />
+                              </Button>
+                              {isSuperadmin && isFullyCompleted && (
+                                <Button 
+                                  variant="ghost" 
+                                  size="icon" 
+                                  className="h-8 w-8 text-orange-600 hover:bg-orange-50" 
+                                  title="Archivia Contratto"
+                                  onClick={() => handleArchiveContract(contract.id)}
+                                >
+                                  <Archive className="h-4 w-4" />
+                                </Button>
+                              )}
+                            </div>
                           </TableCell>
                         </TableRow>
                       );
                     })}
+                    {filteredAcquisitiJobs.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={7} className="h-32 text-center text-muted-foreground italic">Nessuna lavorazione attiva trovata.</TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="archived" className="space-y-6">
+            <Card className="shadow-sm border-none bg-white overflow-hidden">
+              <CardContent className="p-0">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-slate-50/50">
+                      <TableHead className="font-bold">Protocollo</TableHead>
+                      <TableHead className="font-bold">Cliente</TableHead>
+                      <TableHead className="font-bold">Stato</TableHead>
+                      <TableHead className="font-bold">Data Fine</TableHead>
+                      <TableHead className="text-right font-bold">Importo Totale</TableHead>
+                      <TableHead className="text-right font-bold">Azioni</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredArchivedJobs.map((contract) => {
+                      const client = allClients.find(c => c.id === contract.clientId);
+                      return (
+                        <TableRow key={contract.id} className="hover:bg-slate-50/50 transition-colors opacity-80 grayscale-[0.3]">
+                          <TableCell className="font-mono text-xs font-black text-slate-500 uppercase">{contract.id}</TableCell>
+                          <TableCell className="font-bold text-sm text-slate-700">{client?.name || 'N/D'}</TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="uppercase text-[9px] font-black">
+                              {contract.status}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-xs font-medium text-slate-500">{contract.endDate}</TableCell>
+                          <TableCell className="text-right font-black text-slate-700">€{contract.value.toLocaleString('it-IT')}</TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex justify-end gap-1">
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(contract.id)}>
+                                <Eye className="h-4 w-4" />
+                              </Button>
+                              {isSuperadmin && (
+                                <>
+                                  <Button 
+                                    variant="ghost" 
+                                    size="icon" 
+                                    className="h-8 w-8 text-green-600 hover:bg-green-50" 
+                                    title="Ripristina Contratto"
+                                    onClick={() => handleRestoreContract(contract.id)}
+                                  >
+                                    <ArchiveRestore className="h-4 w-4" />
+                                  </Button>
+                                  <AlertDialog>
+                                    <AlertDialogTrigger asChild>
+                                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-red-50">
+                                        <Trash2 className="h-4 w-4" />
+                                      </Button>
+                                    </AlertDialogTrigger>
+                                    <AlertDialogContent className="rounded-2xl">
+                                      <AlertDialogHeader>
+                                        <AlertDialogTitle className="text-2xl font-black">Eliminazione Definitiva</AlertDialogTitle>
+                                        <AlertDialogDescription>
+                                          Sei sicuro di voler eliminare permanentemente il protocollo <strong>{contract.id}</strong>? Tutti i dati e i verbali collegati andranno persi.
+                                        </AlertDialogDescription>
+                                      </AlertDialogHeader>
+                                      <AlertDialogFooter>
+                                        <AlertDialogCancel className="font-bold rounded-xl">Annulla</AlertDialogCancel>
+                                        <AlertDialogAction 
+                                          className="bg-red-600 hover:bg-red-700 text-white font-black rounded-xl"
+                                          onClick={() => deleteJob(contract.id)}
+                                        >
+                                          Elimina Ora
+                                        </AlertDialogAction>
+                                      </AlertDialogFooter>
+                                    </AlertDialogContent>
+                                  </AlertDialog>
+                                </>
+                              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                    {filteredArchivedJobs.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={6} className="h-32 text-center text-muted-foreground italic">L'archivio storico è vuoto.</TableCell>
+                      </TableRow>
+                    )}
                   </TableBody>
                 </Table>
               </CardContent>
@@ -989,7 +1119,7 @@ export default function ContrattiPage() {
                     <div className="relative">
                       <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                       <Input 
-                        placeholder="Cerca per Ragione Sociale o P.IVA..." 
+                        placeholder="Cerca per Ragione Sociale..." 
                         className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold"
                         value={clientSearch}
                         onChange={e => setClientSearch(e.target.value)}
