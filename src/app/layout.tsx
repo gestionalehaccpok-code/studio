@@ -1,3 +1,4 @@
+
 import type {Metadata} from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
@@ -8,6 +9,7 @@ import { ServicesProvider } from "@/lib/contexts/ServicesContext";
 import { UsersProvider } from "@/lib/contexts/UsersContext";
 import { NotificationsProvider } from "@/lib/contexts/NotificationsContext";
 import { UtilityProvider } from "@/lib/contexts/UtilityContext";
+import { WorkPlansProvider } from "@/lib/contexts/WorkPlansContext";
 import { FirebaseClientProvider } from '@/firebase/client-provider';
 
 export const metadata: Metadata = {
@@ -33,14 +35,16 @@ export default function RootLayout({
             <ClientsProvider>
               <ServicesProvider>
                 <JobsProvider>
-                  <LabProvider>
-                    <NotificationsProvider>
-                      <UtilityProvider>
-                        {children}
-                        <Toaster />
-                      </UtilityProvider>
-                    </NotificationsProvider>
-                  </LabProvider>
+                  <WorkPlansProvider>
+                    <LabProvider>
+                      <NotificationsProvider>
+                        <UtilityProvider>
+                          {children}
+                          <Toaster />
+                        </UtilityProvider>
+                      </NotificationsProvider>
+                    </LabProvider>
+                  </WorkPlansProvider>
                 </JobsProvider>
               </ServicesProvider>
             </ClientsProvider>
