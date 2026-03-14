@@ -54,7 +54,8 @@ import {
   Plus,
   FileCheck,
   Wallet,
-  Coins
+  Coins,
+  LayoutGrid
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -130,6 +131,7 @@ export default function OfficeTasksPage() {
 
   // Assignment Modal State
   const [isAssignmentModalOpen, setIsAssignmentModalOpen] = useState(false);
+  const [isGlobalPlanningOpen, setIsGlobalPlanningOpen] = useState(false);
   const [assignmentTargetIdx, setAssignmentTargetIdx] = useState<number | null>(null);
   const [assignDeadline, setAssignDeadline] = useState("");
   const [assignNotes, setAssignNotes] = useState("");
@@ -1038,9 +1040,20 @@ export default function OfficeTasksPage() {
                           <h3 className="text-xl font-black tracking-tight text-slate-800 uppercase tracking-widest">Pianificazione Operativa</h3>
                           <p className="text-xs text-muted-foreground font-medium">Assegna i servizi inclusi nel contratto al personale dell'ufficio.</p>
                         </div>
-                        <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20 px-4 h-8 rounded-full font-bold">
-                          {viewingContract.items?.length || 0} Servizi Contrattualizzati
-                        </Badge>
+                        <div className="flex gap-2">
+                          {isAdminOrOffice && (
+                            <Button 
+                              variant="outline" 
+                              className="bg-primary/5 text-primary border-primary/20 px-4 h-10 rounded-xl font-bold gap-2"
+                              onClick={() => setIsGlobalPlanningOpen(true)}
+                            >
+                              <LayoutGrid className="h-4 w-4" /> Pianificazione Globale
+                            </Button>
+                          )}
+                          <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20 px-4 h-8 rounded-full font-bold">
+                            {viewingContract.items?.length || 0} Servizi Contrattualizzati
+                          </Badge>
+                        </div>
                       </div>
 
                       <div className="grid gap-4">
@@ -1094,15 +1107,17 @@ export default function OfficeTasksPage() {
                                         {item.status || 'pending'}
                                       </Badge>
                                     </div>
-                                    <Button 
-                                      variant="outline" 
-                                      size="sm" 
-                                      className="font-black text-[10px] uppercase rounded-xl h-9 px-4 border-primary/20 text-primary"
-                                      onClick={() => openAssignmentModal(idx)}
-                                    >
-                                      <UserCog className="h-3.5 w-3.5 mr-1.5" /> 
-                                      {isAssigned ? "Modifica" : "Assegna"}
-                                    </Button>
+                                    {isAdminOrOffice && (
+                                      <Button 
+                                        variant="outline" 
+                                        size="sm" 
+                                        className="font-black text-[10px] uppercase rounded-xl h-9 px-4 border-primary/20 text-primary"
+                                        onClick={() => openAssignmentModal(idx)}
+                                      >
+                                        <UserCog className="h-3.5 w-3.5 mr-1.5" /> 
+                                        {isAssigned ? "Modifica" : "Assegna"}
+                                      </Button>
+                                    )}
                                   </div>
                                 </div>
 
@@ -1623,6 +1638,113 @@ export default function OfficeTasksPage() {
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
               <Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => setIsAssignmentModalOpen(false)}>Annulla</Button>
               <Button onClick={handleSaveAssignment} className="bg-primary text-white font-black px-10 rounded-xl h-12 shadow-lg gap-2">Salva Pianificazione <Check className="h-4 w-4" /></Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Global Planning Modal */}
+        <Dialog open={isGlobalPlanningOpen} onOpenChange={setIsGlobalPlanningOpen}>
+          <DialogContent className="sm:max-w-[1000px] h-[85vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <div className="flex items-center gap-4">
+                <div className="p-4 bg-primary text-white rounded-2xl shadow-lg">
+                  <LayoutGrid className="h-8 w-8" />
+                </div>
+                <div>
+                  <DialogTitle className="text-2xl font-black">Pianificazione Globale Commessa</DialogTitle>
+                  <DialogDescription className="text-xs font-bold uppercase text-primary mt-1">Gestione centralizzata di tutti i servizi del contratto</DialogDescription>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="flex-1 overflow-hidden">
+              <ScrollArea className="h-full p-8 bg-slate-50/30">
+                <div className="space-y-6">
+                  {viewingContract?.items?.map((item, idx) => {
+                    const isAssigned = (item.assignedToIds || []).length > 0;
+                    return (
+                      <Card key={idx} className="border-none shadow-sm bg-white overflow-hidden group">
+                        <div className="p-6">
+                          <div className="flex items-center justify-between mb-6">
+                            <div className="flex items-center gap-4">
+                              <div className="p-2.5 bg-slate-100 rounded-xl text-slate-500 group-hover:bg-primary/10 group-hover:text-primary transition-colors">
+                                <ShieldCheck className="h-5 w-5" />
+                              </div>
+                              <div>
+                                <h4 className="font-black text-slate-800 leading-tight">{item.name}</h4>
+                                <div className="flex items-center gap-3 mt-1">
+                                  <Badge variant="outline" className="text-[8px] font-black uppercase bg-slate-50 text-slate-400 border-slate-200">QTÀ {item.qty}</Badge>
+                                  <span className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-1">
+                                    <Clock className="h-3 w-3" /> Scadenza: {formatDateSafe(item.plannedDeadline || viewingContract.endDate)}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-4">
+                              <div className="text-right hidden md:block">
+                                <p className="text-[9px] font-black uppercase text-slate-400 mb-1">Stato Lavorazione</p>
+                                <Badge className={cn(
+                                  "uppercase text-[9px] font-black",
+                                  item.status === 'completed' ? "bg-green-600" : 
+                                  item.status === 'in_progress' ? "bg-blue-600" : 
+                                  item.status === 'suspended' ? "bg-red-600" : "bg-slate-400"
+                                )}>
+                                  {item.status || 'pending'}
+                                </Badge>
+                              </div>
+                              <Button 
+                                variant="outline" 
+                                size="sm" 
+                                className="h-10 rounded-xl font-bold border-primary/20 text-primary hover:bg-primary/5 gap-2"
+                                onClick={() => openAssignmentModal(idx)}
+                              >
+                                <UserCog className="h-4 w-4" /> Gestisci Task
+                              </Button>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-6 border-t border-slate-100">
+                            <div>
+                              <p className="text-[10px] font-black uppercase text-slate-400 mb-3 flex items-center gap-2">
+                                <Users className="h-3 w-3" /> Team Assegnato
+                              </p>
+                              <div className="flex flex-wrap gap-2">
+                                {isAssigned ? item.assignedToIds?.map(uid => {
+                                  const user = users.find(u => u.id === uid);
+                                  return (
+                                    <Badge key={uid} variant="secondary" className="h-7 px-3 rounded-lg gap-2 bg-slate-100 text-slate-700 font-bold border-none">
+                                      <div className="h-4 w-4 rounded-full bg-primary text-white text-[8px] flex items-center justify-center font-black">
+                                        {user?.name?.[0].toUpperCase()}
+                                      </div>
+                                      {user?.name}
+                                    </Badge>
+                                  );
+                                }) : (
+                                  <span className="text-[10px] text-muted-foreground italic font-medium bg-slate-50 px-3 py-1.5 rounded-lg border border-dashed">Nessun operatore assegnato</span>
+                                )}
+                              </div>
+                            </div>
+                            <div>
+                              <p className="text-[10px] font-black uppercase text-slate-400 mb-3 flex items-center justify-between">
+                                <span className="flex items-center gap-2"><ListTodo className="h-3 w-3" /> Avanzamento Checklist</span>
+                                <span className="font-bold text-primary">{item.operationalChecklist?.filter(i => i.completed).length || 0}/{item.operationalChecklist?.length || 0} Task</span>
+                              </p>
+                              <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                                <div 
+                                  className="h-full bg-primary transition-all duration-500" 
+                                  style={{ width: `${item.operationalChecklist?.length ? (item.operationalChecklist.filter(i => i.completed).length / item.operationalChecklist.length) * 100 : 0}%` }} 
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </Card>
+                    );
+                  })}
+                </div>
+              </ScrollArea>
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50">
+              <Button variant="outline" className="font-black text-xs uppercase tracking-widest rounded-2xl h-12 px-12" onClick={() => setIsGlobalPlanningOpen(false)}>Chiudi Pianificazione</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
