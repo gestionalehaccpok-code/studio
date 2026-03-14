@@ -3,15 +3,15 @@
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Calendar, User, Search, Check, Trash2, Edit2, Info, Clock, CheckCircle2, XCircle, Building2, ChevronRight, Loader2, ListTodo } from "lucide-react";
+import { Plus, Calendar, User, Search, Check, Trash2, Info, Clock, CheckCircle2, XCircle, Building2, ChevronRight, ListTodo } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { useWorkPlans } from "@/lib/contexts/WorkPlansContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useUser } from "@/firebase";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
@@ -19,7 +19,6 @@ import { format, parseISO } from "date-fns";
 import { cn } from "@/lib/utils";
 import { WorkPlan, WorkPlanVisit } from "@/lib/types";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export default function WorkPlansPage() {
   const { workPlans, addWorkPlan, updateWorkPlan, deleteWorkPlan } = useWorkPlans();
@@ -121,7 +120,7 @@ export default function WorkPlansPage() {
     setIsVisitModalOpen(false);
     setSelectedPlanId(null);
     setEditingVisitIdx(null);
-    toast({ title: "Visita aggiornata" });
+    toast({ title: "Esito visita aggiornato" });
   };
 
   return (
@@ -133,7 +132,7 @@ export default function WorkPlansPage() {
             <p className="text-muted-foreground font-medium text-sm">Programma le visite presso i clienti e monitorane l'esito.</p>
           </div>
           <Button className="rounded-xl shadow-lg gap-2 h-11 px-6 font-bold" onClick={() => setIsAddModalOpen(true)}>
-            <Plus className="h-4 w-4" /> Nuovo Piano
+            <Plus className="h-4 w-4" /> Nuovo
           </Button>
         </div>
 
@@ -217,7 +216,7 @@ export default function WorkPlansPage() {
 
         {/* MODAL NUOVO PIANO */}
         <Dialog open={isAddModalOpen} onOpenChange={setIsAddModalOpen}>
-          <DialogContent className="sm:max-w-[700px] h-[85vh] flex flex-col p-0 overflow-hidden">
+          <DialogContent className="sm:max-w-[700px] h-[85vh] flex flex-col p-0 overflow-hidden rounded-2xl">
             <DialogHeader className="p-6 border-b bg-slate-50/50">
               <DialogTitle className="text-2xl font-black flex items-center gap-3">
                 <Calendar className="h-6 w-6 text-primary" /> Programmazione Piano di Lavoro
@@ -368,7 +367,7 @@ export default function WorkPlansPage() {
             </div>
 
             <DialogFooter className="p-8 border-t bg-slate-50/50">
-              <Button variant="ghost" onClick={() => setIsVisitModalOpen(false)} className="font-bold rounded-xl px-8 h-12">Chiudi</Button>
+              <Button variant="ghost" onClick={() => setIsVisitModalOpen(false)} className="font-bold rounded-xl px-8 h-12">Annulla</Button>
               <Button onClick={handleUpdateVisit} className="bg-primary text-white font-black px-10 rounded-xl h-12 shadow-lg gap-2">
                 Salva Modifiche <Check className="h-4 w-4" />
               </Button>
