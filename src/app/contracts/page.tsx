@@ -1016,7 +1016,7 @@ export default function ContrattiPage() {
                             </div>
                             <div className="space-y-0.5">
                               <p className="font-black text-slate-800 leading-tight">{c.name}</p>
-                              <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest">{c.city} • P.IVA {c.vatNumber}</p>
+                              <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest">{c.city} • {c.address}</p>
                             </div>
                           </div>
                           {selectedClientId === c.id && (
@@ -1435,6 +1435,7 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
+        {/* Modal Modifica Corsista */}
         <Dialog open={isEditTraineeOpen} onOpenChange={setIsEditTraineeOpen}>
           <DialogContent className="sm:max-w-[550px] rounded-3xl">
             <DialogHeader><DialogTitle className="flex items-center gap-3 text-2xl font-black"><Edit2 className="h-7 w-7 text-primary" /> Modifica Anagrafica</DialogTitle></DialogHeader>
@@ -1456,6 +1457,7 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
+        {/* Modal Importa Corsisti */}
         <Dialog open={isImportTraineeOpen} onOpenChange={setIsImportTraineeOpen}>
           <DialogContent className="sm:max-w-[600px] rounded-3xl">
             <DialogHeader><DialogTitle className="text-2xl font-black">Importa dai già inseriti</DialogTitle></DialogHeader>
@@ -1475,6 +1477,7 @@ export default function ContrattiPage() {
 
         <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*" onChange={handleExtractTrainees} />
 
+        {/* Modal Dettaglio Contratto Unificato */}
         <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
           <DialogContent className="sm:max-w-[1000px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
@@ -1763,7 +1766,7 @@ export default function ContrattiPage() {
                                     <div className="space-y-1">
                                       <p className="font-black text-slate-800 leading-tight">{item.name}</p>
                                       <div className="flex items-center gap-3">
-                                        <Badge variant="outline" className="text-[9px] font-black uppercase bg-slate-50 text-slate-500">QTÀ {item.qty}</Badge>
+                                        <Badge variant="outline" className="text-[9px] font-black uppercase bg-slate-50 text-slate-400 border-slate-200">QTÀ {item.qty}</Badge>
                                         <div className="flex items-center gap-1.5 text-[10px] font-bold text-muted-foreground uppercase">
                                           <Clock className="h-3 w-3" /> Scadenza: {formatDateSafe(item.plannedDeadline || viewingContract.endDate)}
                                         </div>
@@ -2345,7 +2348,7 @@ export default function ContrattiPage() {
                             {assignChecklist.map((item) => (
                               <div key={item.id} className="flex items-center justify-between p-3 bg-slate-50 border rounded-xl group">
                                 <span className="text-xs font-bold text-slate-700">{item.label}</span>
-                                <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive opacity-0 group-hover:opacity-100" onClick={() => setAssignChecklist(prev => prev.filter(i => i.id !== item.id))}>
+                                <Button variant="ghost" size="icon" className="h-3.5 w-3.5 text-destructive opacity-0 group-hover:opacity-100" onClick={() => setAssignChecklist(prev => prev.filter(i => i.id !== item.id))}>
                                   <Trash2 className="h-3.5 w-3.5" />
                                 </Button>
                               </div>

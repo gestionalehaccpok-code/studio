@@ -673,7 +673,7 @@ export default function InspectionsPage() {
                         <div className="text-[9px] font-bold text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100 space-y-1">
                           <p className="flex items-center gap-2"><Smartphone className="h-4 w-4" /> Validato tramite OTP WhatsApp</p>
                           <p className="text-slate-500 font-bold opacity-70">Cell: {viewingReport.signature.otpDetails.phone}</p>
-                          <p className="text-slate-500 font-bold opacity-70">Transazione: {format(parseISO(viewingReport.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}</p>
+                          <p className="text-slate-500 font-bold opacity-70">Transazione: {format(parseISO(viewingContract.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}</p>
                         </div>
                       )}
                     </div>
@@ -856,7 +856,7 @@ export default function InspectionsPage() {
                             </div>
                             <div className="space-y-0.5">
                               <p className="font-black text-slate-800 leading-tight">{c.name}</p>
-                              <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest">{c.city} • P.IVA {c.vatNumber}</p>
+                              <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest">{c.city} • {c.address}</p>
                             </div>
                           </div>
                           {selectedClientId === c.id && (
