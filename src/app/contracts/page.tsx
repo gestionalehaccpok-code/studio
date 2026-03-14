@@ -31,6 +31,11 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger 
 } from "@/components/ui/alert-dialog";
+import { 
+  Collapsible, 
+  CollapsibleContent, 
+  CollapsibleTrigger 
+} from "@/components/ui/collapsible";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
@@ -158,6 +163,7 @@ export default function ContrattiPage() {
   const [newChecklistItemLabel, setNewChecklistItemLabel] = useState("");
   const [isAssignmentModalOpen, setIsAssignmentModalOpen] = useState(false);
   const [isGlobalPlanningOpen, setIsGlobalPlanningOpen] = useState(false);
+  const [isStrategicSectionOpen, setIsStrategicSectionOpen] = useState(true);
   const [editedOfficeNotes, setEditedOfficeNotes] = useState("");
 
   // Payment Management States
@@ -1894,7 +1900,7 @@ export default function ContrattiPage() {
                               <LayoutGrid className="h-4 w-4" /> Pianificazione Globale
                             </Button>
                           )}
-                          <Badge variant="secondary">{jobs.filter(j => j.clientId === selectedClient?.id).length} Record</Badge>
+                          <Badge variant="secondary">{allJobs.filter(j => j.clientId === selectedClientId).length} Record</Badge>
                         </div>
                       </div>
 
@@ -2449,85 +2455,99 @@ export default function ContrattiPage() {
             <div className="flex-1 overflow-hidden">
               <ScrollArea className="h-full p-8 bg-slate-50/30">
                 <div className="space-y-10">
-                  {/* Gestione Strategica Globale */}
-                  <Card className="border-none shadow-md bg-white overflow-hidden ring-4 ring-primary/5">
-                    <div className="p-6 bg-primary/5 border-b border-primary/10">
+                  {/* Gestione Strategica Globale (Collapsible) */}
+                  <Collapsible 
+                    open={isStrategicSectionOpen} 
+                    onOpenChange={setIsStrategicSectionOpen}
+                    className="space-y-4"
+                  >
+                    <div className="flex items-center justify-between px-2">
                       <div className="flex items-center gap-3">
                         <Trophy className="h-6 w-6 text-primary" />
-                        <h4 className="font-black text-lg text-primary uppercase tracking-tight">Gestione Strategica della Commessa</h4>
+                        <h4 className="font-black text-lg text-slate-800 uppercase tracking-tight">Gestione Strategica della Commessa</h4>
                       </div>
+                      <CollapsibleTrigger asChild>
+                        <Button variant="ghost" size="sm" className="rounded-full gap-2 font-bold text-[10px] uppercase">
+                          {isStrategicSectionOpen ? <><ChevronUp className="h-4 w-4" /> Nascondi Controlli</> : <><ChevronDown className="h-4 w-4" /> Espandi Controlli</>}
+                        </Button>
+                      </CollapsibleTrigger>
                     </div>
-                    <div className="p-8 space-y-8">
-                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                        <div className="space-y-4">
-                          <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-2">
-                            <Users className="h-3 w-3" /> Responsabilità Globale
-                          </Label>
-                          <div className="grid gap-2 max-h-[200px] overflow-y-auto pr-2">
-                            {assignableUsers.map(u => (
-                              <div key={u.id} className={cn("p-3 rounded-xl border flex items-center justify-between cursor-pointer transition-all", assignUsers.includes(u.id) ? "bg-primary border-primary text-white shadow-md" : "bg-white hover:bg-slate-50")} onClick={() => { const current = [...assignUsers]; if (current.includes(u.id)) { setAssignUsers(current.filter(id => id !== u.id)); } else { setAssignUsers([...current, u.id]); } }}>
-                                <div className="flex items-center gap-3">
-                                  <div className={cn("h-8 w-8 rounded-full flex items-center justify-center font-black text-xs", assignUsers.includes(u.id) ? "bg-white text-primary" : "bg-slate-100 text-slate-500")}>{u.name[0].toUpperCase()}</div>
-                                  <p className="text-xs font-bold">{u.name}</p>
-                                </div>
-                                {assignUsers.includes(u.id) && <CheckCircle2 className="h-4 w-4 text-white" />}
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                        <div className="space-y-4">
-                          <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-2">
-                            <Calendar className="h-3 w-3" /> Scadenza Pianificazione Globale
-                          </Label>
-                          <Input 
-                            type="date" 
-                            className="h-12 rounded-xl bg-slate-50 border-none shadow-inner text-lg font-bold" 
-                            value={assignDeadline} 
-                            onChange={e => setAssignDeadline(e.target.value)} 
-                          />
-                          <Alert className="bg-blue-50 border-none">
-                            <Info className="h-4 w-4 text-blue-600" />
-                            <AlertDescription className="text-[10px] font-bold text-blue-800 leading-tight">
-                              L'impostazione di questa data aggiornerà automaticamente la scadenza di TUTTI i servizi contenuti nel contratto al momento del salvataggio.
-                            </AlertDescription>
-                          </Alert>
-                        </div>
-                        <div className="space-y-4">
-                          <div className="flex items-center justify-between">
-                            <Label className="text-[10px] uppercase font-black text-primary flex items-center gap-2 tracking-widest">
-                              <ListTodo className="h-3.5 w-3.5" /> Checklist Globale
-                            </Label>
-                            <Badge variant="secondary" className="font-bold">{assignChecklist.length} Task</Badge>
-                          </div>
-                          
-                          <div className="flex gap-2">
-                            <Input 
-                              placeholder="Nuova attività..." 
-                              value={newChecklistItemLabel}
-                              onChange={e => setNewChecklistItemLabel(e.target.value)}
-                              onKeyDown={e => e.key === 'Enter' && handleAddChecklistItem()}
-                              className="h-11 rounded-xl bg-slate-50 border-none shadow-inner"
-                            />
-                            <Button onClick={handleAddChecklistItem} className="h-11 rounded-xl font-bold">Add</Button>
-                          </div>
 
-                          <div className="space-y-2 max-h-[200px] overflow-y-auto pr-2">
-                            {assignChecklist.map((item) => (
-                              <div key={item.id} className="flex items-center justify-between p-3 bg-slate-50 border rounded-xl group">
-                                <span className="text-xs font-bold text-slate-700">{item.label}</span>
-                                <Button variant="ghost" size="icon" className="h-3.5 w-3.5 text-destructive opacity-0 group-hover:opacity-100" onClick={() => setAssignChecklist(prev => prev.filter(i => i.id !== item.id))}>
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </Button>
+                    <CollapsibleContent className="animate-in fade-in slide-in-from-top-2 duration-300">
+                      <Card className="border-none shadow-md bg-white overflow-hidden ring-4 ring-primary/5">
+                        <div className="p-8 space-y-8">
+                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                            <div className="space-y-4">
+                              <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-2">
+                                <Users className="h-3 w-3" /> Responsabilità Globale
+                              </Label>
+                              <div className="grid gap-2 max-h-[200px] overflow-y-auto pr-2">
+                                {assignableUsers.map(u => (
+                                  <div key={u.id} className={cn("p-3 rounded-xl border flex items-center justify-between cursor-pointer transition-all", assignUsers.includes(u.id) ? "bg-primary border-primary text-white shadow-md" : "bg-white hover:bg-slate-50")} onClick={() => { const current = [...assignUsers]; if (current.includes(u.id)) { setAssignUsers(current.filter(id => id !== u.id)); } else { setAssignUsers([...current, u.id]); } }}>
+                                    <div className="flex items-center gap-3">
+                                      <div className={cn("h-8 w-8 rounded-full flex items-center justify-center font-black text-xs", assignUsers.includes(u.id) ? "bg-white text-primary" : "bg-slate-100 text-slate-500")}>{u.name[0].toUpperCase()}</div>
+                                      <p className="text-xs font-bold">{u.name}</p>
+                                    </div>
+                                    {assignUsers.includes(u.id) && <CheckCircle2 className="h-4 w-4 text-white" />}
+                                  </div>
+                                ))}
                               </div>
-                            ))}
+                            </div>
+                            <div className="space-y-4">
+                              <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-2">
+                                <Calendar className="h-3 w-3" /> Scadenza Pianificazione Globale
+                              </Label>
+                              <Input 
+                                type="date" 
+                                className="h-12 rounded-xl bg-slate-50 border-none shadow-inner text-lg font-bold" 
+                                value={assignDeadline} 
+                                onChange={e => setAssignDeadline(e.target.value)} 
+                              />
+                              <Alert className="bg-blue-50 border-none">
+                                <Info className="h-4 w-4 text-blue-600" />
+                                <AlertDescription className="text-[10px] font-bold text-blue-800 leading-tight">
+                                  L'impostazione di questa data aggiornerà automaticamente la scadenza di TUTTI i servizi contenuti nel contratto al momento del salvataggio.
+                                </AlertDescription>
+                              </Alert>
+                            </div>
+                            <div className="space-y-4">
+                              <div className="flex items-center justify-between">
+                                <Label className="text-[10px] uppercase font-black text-primary flex items-center gap-2 tracking-widest">
+                                  <ListTodo className="h-3.5 w-3.5" /> Checklist Globale
+                                </Label>
+                                <Badge variant="secondary" className="font-bold">{assignChecklist.length} Task</Badge>
+                              </div>
+                              
+                              <div className="flex gap-2">
+                                <Input 
+                                  placeholder="Nuova attività..." 
+                                  value={newChecklistItemLabel}
+                                  onChange={e => setNewChecklistItemLabel(e.target.value)}
+                                  onKeyDown={e => e.key === 'Enter' && handleAddChecklistItem()}
+                                  className="h-11 rounded-xl bg-slate-50 border-none shadow-inner"
+                                />
+                                <Button onClick={handleAddChecklistItem} className="h-11 rounded-xl font-bold">Add</Button>
+                              </div>
+
+                              <div className="space-y-2 max-h-[200px] overflow-y-auto pr-2">
+                                {assignChecklist.map((item) => (
+                                  <div key={item.id} className="flex items-center justify-between p-3 bg-slate-50 border rounded-xl group">
+                                    <span className="text-xs font-bold text-slate-700">{item.label}</span>
+                                    <Button variant="ghost" size="icon" className="h-3.5 w-3.5 text-destructive opacity-0 group-hover:opacity-100" onClick={() => setAssignChecklist(prev => prev.filter(i => i.id !== item.id))}>
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex justify-end pt-4 border-t">
+                            <Button className="font-black px-10 rounded-xl h-12 shadow-lg" onClick={handleSaveGlobalPlanning}>Salva Gestione Globale</Button>
                           </div>
                         </div>
-                      </div>
-                      <div className="flex justify-end pt-4 border-t">
-                        <Button className="font-black px-10 rounded-xl h-12 shadow-lg" onClick={handleSaveGlobalPlanning}>Salva Gestione Globale</Button>
-                      </div>
-                    </div>
-                  </Card>
+                      </Card>
+                    </CollapsibleContent>
+                  </Collapsible>
 
                   <Separator />
 
@@ -2741,7 +2761,7 @@ export default function ContrattiPage() {
                 </div>
                 <AlertDialogTitle className="text-2xl font-black tracking-tight">Saldo Completato</AlertDialogTitle>
               </div>
-              <AlertDialogDescription className="text-sm font-medium text-slate-600 leading-relaxed">
+              <AlertDialogDescription className="text-sm font-medium text-slate-600 shadow-sm leading-relaxed">
                 Il residuo a saldo per questo contratto è pari a zero. 
                 <br /><br />
                 <span className="font-bold text-slate-900 text-base">È stata già generata una fattura per questo saldo?</span>
