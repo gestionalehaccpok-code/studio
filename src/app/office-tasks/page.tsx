@@ -201,7 +201,7 @@ export default function OfficeTasksPage() {
         tasks.push({
           id: `GLOBAL-${job.id}`,
           uniqueId: `GLOBAL-${job.id}`,
-          name: "GESTIONE GLOBALE COMMESSA",
+          name: job.id, // Show protocol ID instead of "GESTIONE GLOBALE COMMESSA"
           itemIndex: -1, // Indicates global
           contractId: job.id,
           clientName: client?.name || "N/D",
@@ -1564,12 +1564,6 @@ export default function OfficeTasksPage() {
               <div className="flex-1">
                 <p className="text-[9px] font-black uppercase text-slate-400 mb-12">Firma del Committente</p>
                 {viewingContract?.signature?.data && <img src={viewingContract.signature.data} alt="Firma" className="h-16 object-contain" />}
-                {viewingContract?.signature?.method === 'otp' && viewingContract.signature.otpDetails && (
-                  <div className="text-[10px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100 space-y-1">
-                    <p className="flex items-center gap-2"><Smartphone className="h-4 w-4" /> Validato tramite OTP WhatsApp</p>
-                    <p className="text-slate-500 font-bold opacity-70">Transazione: {format(parseISO(viewingContract.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}</p>
-                  </div>
-                )}
               </div>
               <div className="flex-1 text-right">
                 <p className="text-[9px] font-black uppercase text-slate-400 mb-12">L'Incaricato Chemichal S.p.A.</p>
