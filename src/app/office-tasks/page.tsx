@@ -289,18 +289,17 @@ export default function OfficeTasksPage() {
     if (!job) return;
 
     if (itemIndex === -1) {
-      // Per le globali, la riapertura è simbolica poiché lo stato è derivato,
-      // ma possiamo resettare il flag globalStatus se presente
-      updateJob(contractId, { globalStatus: 'in_progress' });
-      toast({ title: "Gestione Globale Riaperta" });
+      // Per le globali, la riapertura ripristina lo stato a pending per la gestione globale manuale
+      updateJob(contractId, { globalStatus: 'pending' });
+      toast({ title: "Gestione Globale Riportata in Attesa" });
       return;
     }
 
     if (!job.items) return;
     const newItems = [...job.items];
-    newItems[itemIndex] = { ...newItems[itemIndex], status: 'in_progress' };
+    newItems[itemIndex] = { ...newItems[itemIndex], status: 'pending' };
     updateJob(contractId, { items: newItems });
-    toast({ title: "Lavorazione Riaperta", description: "Lo stato è stato riportato 'In Corso'." });
+    toast({ title: "Lavorazione Riaperta", description: "Lo stato è stato riportato 'In Attesa'." });
   };
 
   const handleToggleChecklistItem = (contractId: string, itemIndex: number, checklistId: string) => {
