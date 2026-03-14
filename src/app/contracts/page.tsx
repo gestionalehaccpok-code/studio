@@ -835,6 +835,28 @@ export default function ContrattiPage() {
     toast({ title: "Piano Rateale Generato", description: `Create ${newInst.length} scadenze per un totale di €${residuo.toLocaleString('it-IT')}.` });
   };
 
+  const handleSaveGlobalPlanning = () => {
+    if(!viewingContractId || !viewingContract) return;
+    
+    // Explicitly update all items with the global deadline entered in the modal
+    const newItems = (viewingContract.items || []).map(item => ({
+      ...item,
+      plannedDeadline: assignDeadline
+    }));
+
+    updateJob(viewingContractId, { 
+      globalAssignedToIds: assignUsers, 
+      globalChecklist: assignChecklist,
+      items: newItems
+    });
+    
+    setIsGlobalPlanningOpen(false);
+    toast({ 
+      title: "Pianificazione Globale Salvata", 
+      description: "Le modifiche e la data di scadenza sono state applicate a tutti i servizi." 
+    });
+  };
+
   const formatDateSafe = (dateStr?: string) => {
     if (!dateStr || dateStr.trim() === '') return '—';
     try { return format(parseISO(dateStr), 'dd/MM/yyyy'); } catch (e) { return '—'; }
@@ -1872,9 +1894,7 @@ export default function ContrattiPage() {
                               <LayoutGrid className="h-4 w-4" /> Pianificazione Globale
                             </Button>
                           )}
-                          <Badge variant="outline" className="bg-slate-50 text-slate-500 border-slate-200 px-4 h-10 rounded-xl font-bold">
-                            {viewingContract.items?.length || 0} Servizi Contrattualizzati
-                          </Badge>
+                          <Badge variant="secondary">{jobs.filter(j => j.clientId === selectedClient?.id).length} Record</Badge>
                         </div>
                       </div>
 
@@ -2468,7 +2488,7 @@ export default function ContrattiPage() {
                           <Alert className="bg-blue-50 border-none">
                             <Info className="h-4 w-4 text-blue-600" />
                             <AlertDescription className="text-[10px] font-bold text-blue-800 leading-tight">
-                              L'impostazione di questa data aggiornerà automaticamente la scadenza di TUTTI i servizi contenuti nel contratto.
+                              L'impostazione di questa data aggiornerà automaticamente la scadenza di TUTTI i servizi contenuti nel contratto al momento del salvataggio.
                             </AlertDescription>
                           </Alert>
                         </div>
@@ -2504,22 +2524,7 @@ export default function ContrattiPage() {
                         </div>
                       </div>
                       <div className="flex justify-end pt-4 border-t">
-                        <Button className="font-black px-10 rounded-xl h-12 shadow-lg" onClick={() => {
-                          if(!viewingContractId || !viewingContract) return;
-                          
-                          // Update all items with the global deadline
-                          const newItems = viewingContract.items?.map(item => ({
-                            ...item,
-                            plannedDeadline: assignDeadline
-                          }));
-
-                          updateJob(viewingContractId, { 
-                            globalAssignedToIds: assignUsers, 
-                            globalChecklist: assignChecklist,
-                            items: newItems
-                          });
-                          toast({ title: "Configurazione Globale Salvata", description: "Le modifiche sono state applicate alla gestione della commessa e a tutti i servizi." });
-                        }}>Salva Gestione Globale</Button>
+                        <Button className="font-black px-10 rounded-xl h-12 shadow-lg" onClick={handleSaveGlobalPlanning}>Salva Gestione Globale</Button>
                       </div>
                     </div>
                   </Card>
@@ -2544,7 +2549,10 @@ export default function ContrattiPage() {
                                   <div className="flex items-center gap-3 mt-1">
                                     <Badge variant="outline" className="text-[8px] font-black uppercase bg-slate-50 text-slate-400 border-slate-200">QTÀ {item.qty}</Badge>
                                     <span className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-1">
-                                      <Clock className="h-3 w-3" /> Scadenza: {formatDateSafe(item.plannedDeadline || viewingContract.endDate)}
+                                      <Clock className="h-3 w-3" /> Scadenza: {formatDateSafe(assignDeadline || item.plannedDeadline || viewingContract.endDate)}
+                                      {assignDeadline && assignDeadline !== item.plannedDeadline && (
+                                        <Badge variant="outline" className="ml-2 text-[7px] bg-orange-50 text-orange-600 border-orange-200 py-0 px-1">IN AGGIORNAMENTO</Badge>
+                                      )}
                                     </span>
                                   </div>
                                 </div>
@@ -2615,7 +2623,7 @@ export default function ContrattiPage() {
               </ScrollArea>
             </div>
             <DialogFooter className="p-8 border-t bg-slate-50/50">
-              <Button variant="outline" className="font-black text-xs uppercase tracking-widest rounded-2xl h-12 px-12" onClick={() => setIsGlobalPlanningOpen(false)}>Chiudi Pianificazione</Button>
+              <Button onClick={handleSaveGlobalPlanning} className="font-black text-xs uppercase tracking-widest rounded-2xl h-12 px-12 shadow-lg">Salva e Chiudi Pianificazione</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
