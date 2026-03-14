@@ -687,7 +687,7 @@ export default function LaboratoryPage() {
           <div id="shipment-list-pdf" className="bg-white p-12 w-[800px] text-slate-800 flex flex-col min-h-[1100px]">
             <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-10">
               <div className="space-y-1">
-                {logo && <Image src={logo.imageUrl} alt="Logo" width={140} height={45} className="mb-2 object-contain" />}
+                {logo && <img src={logo.imageUrl} alt="Logo" width={140} className="mb-2 object-contain" />}
                 <h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2>
                 <p className="text-[9px] font-medium leading-relaxed">
                   Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
