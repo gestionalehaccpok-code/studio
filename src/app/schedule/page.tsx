@@ -152,21 +152,22 @@ export default function ScadenzarioPage() {
     accessibleJobs.forEach(job => {
       if (job.items) {
         const client = clients.find(c => c.id === job.clientId);
-        job.items.forEach((item, itemIndex) => {
+        job.items.forEach((item, index) => {
           items.push({
+            uniqueId: `${job.id}-${index}`,
             jobId: job.id, 
-            itemIndex,
+            itemIndex: index,
             jobStatus: job.status,
             clientId: job.clientId,
             clientName: client?.name || "N/D",
             serviceName: item.name, 
             serviceId: item.serviceId,
-            deadline: job.endDate, 
+            deadline: item.plannedDeadline || job.endDate, 
             status: item.status || 'pending',
             assignedToIds: item.assignedToIds || [],
             trainees: item.trainees || [],
             assignmentNotes: item.assignmentNotes,
-            createdBy: job.createdBy // Added for team filtering
+            createdBy: job.createdBy
           });
         });
       }
@@ -386,12 +387,12 @@ export default function ScadenzarioPage() {
         </div>
 
         <Card className="shadow-sm border-none bg-white p-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6 gap-4 items-end">
-            <div className="space-y-1.5 lg:col-span-1 xl:col-span-1">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 items-end">
+            <div className="space-y-1.5">
               <Label className="text-[10px] uppercase font-black text-muted-foreground">Cliente</Label>
               <Input placeholder="Ragione sociale..." value={searchClient} onChange={e=>setSearchClient(e.target.value)} className="h-9 text-xs" />
             </div>
-            <div className="space-y-1.5 lg:col-span-1 xl:col-span-1">
+            <div className="space-y-1.5">
               <Label className="text-[10px] uppercase font-black text-muted-foreground">Servizio</Label>
               <Select value={serviceFilter} onValueChange={setServiceFilter}>
                 <SelectTrigger className="h-9 text-xs">
@@ -405,7 +406,21 @@ export default function ScadenzarioPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-1.5 lg:col-span-1 xl:col-span-1">
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground">Stato</Label>
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="h-9 text-xs">
+                  <SelectValue placeholder="Tutti gli stati" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tutti gli stati</SelectItem>
+                  <SelectItem value="pending">In attesa</SelectItem>
+                  <SelectItem value="in_progress">In corso</SelectItem>
+                  <SelectItem value="completed">Completati</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
               <Label className="text-[10px] uppercase font-black text-muted-foreground">Team / Referente</Label>
               <Select value={teamFilter} onValueChange={setTeamFilter}>
                 <SelectTrigger className="h-9 text-xs">
@@ -419,19 +434,19 @@ export default function ScadenzarioPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-1.5 lg:col-span-1 xl:col-span-1">
+            <div className="space-y-1.5">
               <Label className="text-[10px] uppercase font-black text-muted-foreground">Periodo Dal</Label>
               <Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-9 text-xs" />
             </div>
-            <div className="space-y-1.5 lg:col-span-1 xl:col-span-1">
+            <div className="space-y-1.5">
               <Label className="text-[10px] uppercase font-black text-muted-foreground">Periodo Al</Label>
               <Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-9 text-xs" />
             </div>
-            <div className="flex gap-2 h-9 items-center">
-              <Button variant="ghost" size="sm" onClick={resetFilters} className="text-[10px] font-black uppercase gap-2 flex-1">
-                <X className="h-3 w-3" /> Reset
-              </Button>
-            </div>
+          </div>
+          <div className="flex justify-end mt-4">
+            <Button variant="ghost" size="sm" onClick={resetFilters} className="text-[10px] font-black uppercase gap-2">
+              <X className="h-3 w-3" /> Resetta Filtri
+            </Button>
           </div>
         </Card>
 
@@ -451,10 +466,10 @@ export default function ScadenzarioPage() {
               <TableBody>
                 {isLoadingJobs ? (
                   <TableRow><TableCell colSpan={6} className="h-32 text-center text-muted-foreground">Caricamento dati...</TableCell></TableRow>
-                ) : filteredItems.map((item, idx) => {
+                ) : filteredItems.map((item) => {
                   const creator = users.find(u => u.id === item.createdBy);
                   return (
-                    <TableRow key={idx} className="hover:bg-slate-50/50 transition-colors group">
+                    <TableRow key={item.uniqueId} className="hover:bg-slate-50/50 transition-colors group">
                       <TableCell className="pl-6">
                         <div className="flex flex-col">
                           <span className="font-black text-sm text-slate-800">{format(parseISO(item.deadline), 'dd/MM/yyyy')}</span>
