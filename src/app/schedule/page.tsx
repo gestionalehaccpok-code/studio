@@ -50,7 +50,8 @@ import {
   Droplets,
   Pizza,
   Beaker,
-  Thermometer
+  Thermometer,
+  Tag
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -61,7 +62,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { Contract, TraineeInfo, InspectionData } from "@/lib/types";
+import { Contract, TraineeInfo, InspectionData, Service } from "@/lib/types";
 import { extractTraineeData } from "@/ai/flows/ai-trainee-data-extractor";
 import { useRouter } from "next/navigation";
 import React from "react";
@@ -70,7 +71,7 @@ export default function ScadenzarioPage() {
   const { jobs, addJob, updateJob, deleteJob, isLoading: isLoadingJobs } = useJobs();
   const { clients } = useClients();
   const { users } = useUsers();
-  const { services: catalogServices, inspectionSettings } = useServices();
+  const { services: catalogServices, categories: catalogCategories, inspectionSettings } = useServices();
   const { user: authUser } = useUser();
   const { toast } = useToast();
   const router = useRouter();
@@ -88,7 +89,6 @@ export default function ScadenzarioPage() {
   const [viewingContractId, setViewingContractId] = useState<string | null>(null);
 
   const [isNewDeadlineOpen, setIsNewDeadlineOpen] = useState(false);
-  const [deadlineTab, setDeadlineTab] = useState<"manual" | "import">("manual");
   const [selectedClientId, setSelectedClientId] = useState<string>("");
   const [deadlineSubjectId, setDeadlineSubjectId] = useState("");
   const [deadlineSubjectName, setDeadlineSubjectName] = useState("");
@@ -99,6 +99,10 @@ export default function ScadenzarioPage() {
   const [repeatInterval, setRepeatInterval] = useState(12);
   const [clientSearch, setClientSearch] = useState("");
 
+  // Category Filtering for Modal
+  const [activeCategory, setActiveCategory] = useState<string>("all");
+  const [activeSubcategory, setActiveSubcategory] = useState<string>("all");
+
   const [deadlineTrainees, setDeadlineTrainees] = useState<TraineeInfo[]>([]);
   const [traineePool, setTraineePool] = useState<TraineeInfo[]>([]); 
   const [isAddTraineeOpen, setIsAddTraineeOpen] = useState(false);
@@ -108,7 +112,6 @@ export default function ScadenzarioPage() {
   const [isExtractingTrainees, setIsExtractingTrainees] = useState(false);
   const traineeFileInputRef = useRef<HTMLInputElement>(null);
 
-  // Inspection Configuration State for deadlines
   const [inspectionData, setInspectionData] = useState<InspectionData>({
     tamponi: [],
     prelieviAcqua: [],
@@ -180,6 +183,21 @@ export default function ScadenzarioPage() {
     }).sort((a, b) => a.deadline.localeCompare(b.deadline));
   }, [allPendingItems, searchClient, searchService, statusFilter, dateFrom, dateTo]);
 
+  // Modal Service Filtering Logic
+  const filteredCatalogServices = useMemo(() => {
+    return catalogServices.filter(s => {
+      const matchesType = (deadlineType === 'servizio' ? s.type !== 'visita ispettiva' : s.type === 'visita ispettiva');
+      const matchesCategory = activeCategory === 'all' || s.category === activeCategory;
+      const matchesSubcategory = activeSubcategory === 'all' || s.subcategory === activeSubcategory;
+      return matchesType && matchesCategory && matchesSubcategory;
+    });
+  }, [catalogServices, deadlineType, activeCategory, activeSubcategory]);
+
+  const subcategoriesForActiveCategory = useMemo(() => {
+    if (activeCategory === 'all') return [];
+    return catalogCategories.find(c => c.name === activeCategory)?.subcategories || [];
+  }, [activeCategory, catalogCategories]);
+
   const handleExtractTrainees = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -250,6 +268,7 @@ export default function ScadenzarioPage() {
     setSelectedClientId(""); setDeadlineSubjectId(""); setDeadlineSubjectName(""); setDeadlineType("servizio");
     setDeadlineDate(format(new Date(), 'yyyy-MM-dd')); setDeadlinePrice(0); setRepetitions(2); setRepeatInterval(12);
     setDeadlineTrainees([]); setTraineePool([]); setClientSearch("");
+    setActiveCategory("all"); setActiveSubcategory("all");
     setInspectionData({ tamponi: [], prelieviAcqua: [], prelieviAlimenti: [], checklist: [] });
   };
 
@@ -404,41 +423,73 @@ export default function ScadenzarioPage() {
                 </Card>
               </div>
 
-              {/* Sezione 2: Dati Servizio */}
+              {/* Sezione 2: Dati Servizio con Categorie e Sottocategorie */}
               <div className="space-y-4">
                 <div className="flex items-center gap-2 mb-2">
                   <div className="h-6 w-6 rounded-full bg-primary text-white flex items-center justify-center text-[10px] font-black">2</div>
                   <Label className="text-[11px] uppercase font-black text-slate-500 tracking-wider">Configurazione Prestazione</Label>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="space-y-2">
-                    <Label className="text-[10px] uppercase font-black ml-1">Tipologia Attività</Label>
-                    <Select value={deadlineType} onValueChange={(v:any)=>setDeadlineType(v)}>
-                      <SelectTrigger className="h-12 rounded-xl bg-white border-none shadow-sm"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="servizio">Prestazione Catalogo</SelectItem>
-                        <SelectItem value="campionamento">Ispezione / Campionamento</SelectItem>
-                      </SelectContent>
-                    </Select>
+                <Card className="border-none shadow-sm bg-white p-8 rounded-3xl">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <div className="space-y-2">
+                      <Label className="text-[10px] uppercase font-black ml-1">Tipologia Attività</Label>
+                      <Select value={deadlineType} onValueChange={(v:any)=>{setDeadlineType(v); setActiveCategory("all"); setActiveSubcategory("all"); setDeadlineSubjectId("");}}>
+                        <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="servizio">Prestazione Standard</SelectItem>
+                          <SelectItem value="campionamento">Ispezione / Campionamento</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label className="text-[10px] uppercase font-black ml-1">Categoria</Label>
+                      <Select value={activeCategory} onValueChange={(v)=>{setActiveCategory(v); setActiveSubcategory("all"); setDeadlineSubjectId("");}}>
+                        <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner">
+                          <SelectValue placeholder="Tutte le aree" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">Tutte le categorie</SelectItem>
+                          {catalogCategories.map(c => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label className="text-[10px] uppercase font-black ml-1">Sottocategoria</Label>
+                      <Select 
+                        value={activeSubcategory} 
+                        onValueChange={(v)=>{setActiveSubcategory(v); setDeadlineSubjectId("");}}
+                        disabled={activeCategory === 'all'}
+                      >
+                        <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner">
+                          <SelectValue placeholder="Scegli..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">Tutte le sottocategorie</SelectItem>
+                          {subcategoriesForActiveCategory.map((sub, i) => <SelectItem key={i} value={sub}>{sub}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label className="text-[10px] uppercase font-black ml-1">Servizio Finale</Label>
+                      <Select value={deadlineSubjectId} onValueChange={(v)=>{
+                        const s = catalogServices.find(x=>x.id===v);
+                        setDeadlineSubjectId(v); 
+                        setDeadlineSubjectName(s?.name || ""); 
+                        setDeadlinePrice(s?.price || 0)
+                      }}>
+                        <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner">
+                          <SelectValue placeholder="Seleziona..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {filteredCatalogServices.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </div>
-                  <div className="space-y-2">
-                    <Label className="text-[10px] uppercase font-black ml-1">Seleziona Servizio</Label>
-                    <Select value={deadlineSubjectId} onValueChange={(v)=>{
-                      const s = catalogServices.find(x=>x.id===v);
-                      setDeadlineSubjectId(v); 
-                      setDeadlineSubjectName(s?.name || ""); 
-                      setDeadlinePrice(s?.price || 0)
-                    }}>
-                      <SelectTrigger className="h-12 rounded-xl bg-white border-none shadow-sm"><SelectValue placeholder="Scegli prestazione..." /></SelectTrigger>
-                      <SelectContent>
-                        {catalogServices
-                          .filter(s => (deadlineType === 'servizio' ? s.type !== 'visita ispettiva' : s.type === 'visita ispettiva'))
-                          .map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)
-                        }
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
+                </Card>
               </div>
 
               {/* SEZIONE DINAMICA: CONFIGURAZIONE VERBALI (Appare se campionamento) */}
