@@ -22,7 +22,6 @@ import {
   ClipboardList,
   Clock,
   AlertTriangle,
-  FileDown,
   Plus,
   Check,
   Briefcase,
@@ -277,7 +276,7 @@ export default function ScadenzarioPage() {
       const baseDate = parseISO(item.date);
       for (let i = 0; i < item.repetitions; i++) {
         const currentDeadlineDate = format(addMonths(baseDate, i * item.interval), 'yyyy-MM-dd');
-        const newJob: Contract = {
+        const newJob: any = {
           id: `SCD-${Date.now()}-${item.serviceId}-${i}`,
           clientId: selectedClientId,
           title: `Scadenza: ${item.name}`,
@@ -296,10 +295,15 @@ export default function ScadenzarioPage() {
             trainees: item.trainees 
           }],
           clauses: [],
-          createdBy: currentUserProfile.id,
-          inspectionData: item.inspectionData
+          createdBy: currentUserProfile.id
         };
-        addJob(newJob);
+
+        // Evita di passare campi undefined a Firestore
+        if (item.inspectionData) {
+          newJob.inspectionData = item.inspectionData;
+        }
+
+        addJob(newJob as Contract);
       }
     });
 
