@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -208,6 +209,23 @@ export default function ScadenzarioPage() {
     if (!selectedClientId) return [];
     return jobs.filter(j => j.clientId === selectedClientId && (j.status === 'active' || j.status === 'terminated'));
   }, [selectedClientId, jobs]);
+
+  // Occurrences preview logic
+  const generatedOccurrences = useMemo(() => {
+    if (!deadlineDate || repetitions <= 0) return [];
+    const list = [];
+    try {
+      const baseDate = parseISO(deadlineDate);
+      for (let i = 0; i < repetitions; i++) {
+        const date = addMonths(baseDate, i * (repeatInterval || 1));
+        list.push({
+          date: format(date, 'yyyy-MM-dd'),
+          price: deadlinePrice || 0
+        });
+      }
+    } catch (e) { return []; }
+    return list;
+  }, [deadlineDate, repetitions, repeatInterval, deadlinePrice]);
 
   const handleExtractTrainees = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -440,16 +458,6 @@ export default function ScadenzarioPage() {
                     <div className="h-6 w-6 rounded-full bg-primary text-white flex items-center justify-center text-[10px] font-black">1</div>
                     <Label className="text-[11px] uppercase font-black text-slate-500 tracking-wider">Identificazione Committente</Label>
                   </div>
-                  {selectedClientId && contractsOfSelectedClient.length > 0 && (
-                    <Button 
-                      variant="outline" 
-                      size="sm" 
-                      className="rounded-xl h-9 font-black text-[10px] uppercase border-primary/20 text-primary gap-2"
-                      onClick={() => setIsImportModalOpen(true)}
-                    >
-                      <Copy className="h-3.5 w-3.5" /> Importa da Contratto
-                    </Button>
-                  )}
                 </div>
                 <div className="relative">
                   <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
@@ -498,6 +506,25 @@ export default function ScadenzarioPage() {
                   <div className="h-6 w-6 rounded-full bg-primary text-white flex items-center justify-center text-[10px] font-black">2</div>
                   <Label className="text-[11px] uppercase font-black text-slate-500 tracking-wider">Configurazione Prestazione</Label>
                 </div>
+
+                {selectedClientId && contractsOfSelectedClient.length > 0 && (
+                  <div className="animate-in fade-in slide-in-from-top-2 mb-4">
+                    <Alert className="bg-primary/5 border-primary/20 rounded-2xl py-4 flex items-center gap-4">
+                      <Briefcase className="h-5 w-5 text-primary shrink-0" />
+                      <AlertDescription className="text-xs font-bold text-slate-700 flex items-center justify-between w-full">
+                        <span>Sono presenti {contractsOfSelectedClient.length} contratti attivi per questo cliente.</span>
+                        <Button 
+                          variant="link" 
+                          className="h-auto p-0 text-primary font-black uppercase text-[10px] gap-1 hover:no-underline hover:opacity-70"
+                          onClick={() => setIsImportModalOpen(true)}
+                        >
+                          Sfoglia prestazioni a contratto <ChevronRight className="h-3 w-3" />
+                        </Button>
+                      </AlertDescription>
+                    </Alert>
+                  </div>
+                )}
+
                 <Card className="border-none shadow-sm bg-white p-8 rounded-3xl">
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                     <div className="space-y-2">
@@ -719,6 +746,38 @@ export default function ScadenzarioPage() {
                     <Input type="number" value={repeatInterval} onChange={e=>setRepeatInterval(parseInt(e.target.value))} className="h-11 rounded-xl bg-white border-none shadow-sm" />
                   </div>
                 </div>
+
+                {/* Prospetto Scadenze */}
+                {generatedOccurrences.length > 0 && (
+                  <div className="mt-8 space-y-4 animate-in fade-in duration-500">
+                    <div className="flex items-center gap-2">
+                      <Clock className="h-4 w-4 text-slate-400" />
+                      <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest">Prospetto Scadenze e Costi nel Tempo</Label>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+                      {generatedOccurrences.map((occ, i) => (
+                        <div key={i} className="bg-white border rounded-2xl p-4 shadow-sm flex flex-col gap-2 relative overflow-hidden group hover:ring-2 ring-primary/10 transition-all">
+                          <div className="absolute top-0 left-0 w-1 h-full bg-primary/20 group-hover:bg-primary transition-colors" />
+                          <div className="flex justify-between items-center">
+                            <Badge variant="secondary" className="text-[8px] font-black h-4 px-1.5 bg-slate-100 text-slate-500 border-none">SCADENZA #{i+1}</Badge>
+                            <span className="text-[10px] font-black text-primary">€{occ.price.toLocaleString('it-IT')}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Calendar className="h-3.5 w-3.5 text-slate-400" />
+                            <span className="text-xs font-bold text-slate-700">{formatDateSafe(occ.date)}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="bg-primary/5 p-4 rounded-2xl flex justify-between items-center border border-primary/10">
+                      <div className="flex items-center gap-2">
+                        <Euro className="h-4 w-4 text-primary" />
+                        <span className="text-[10px] font-black uppercase text-primary">Impegno Economico Totale Programmato</span>
+                      </div>
+                      <span className="text-lg font-black text-primary">€{(deadlinePrice * repetitions).toLocaleString('it-IT')}</span>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Sezione 4: Corsisti */}
