@@ -313,6 +313,14 @@ export default function ScadenzarioPage() {
     setDeadlinePrice(item.price);
     setDeadlineType(catalogService?.type === 'visita ispettiva' ? 'campionamento' : 'servizio');
     
+    // Auto-populate repeat interval based on service duration
+    if (catalogService?.duration && catalogService.duration !== 'none') {
+      const durationInt = parseInt(catalogService.duration);
+      if (!isNaN(durationInt)) {
+        setRepeatInterval(durationInt);
+      }
+    }
+
     if (item.trainees) {
       setDeadlineTrainees(item.trainees);
     }
@@ -574,7 +582,12 @@ export default function ScadenzarioPage() {
                         const s = catalogServices.find(x=>x.id===v);
                         setDeadlineSubjectId(v); 
                         setDeadlineSubjectName(s?.name || ""); 
-                        setDeadlinePrice(s?.price || 0)
+                        setDeadlinePrice(s?.price || 0);
+                        // Auto-populate repeat interval from catalog duration
+                        if (s?.duration && s.duration !== 'none') {
+                          const durationInt = parseInt(s.duration);
+                          if (!isNaN(durationInt)) setRepeatInterval(durationInt);
+                        }
                       }}>
                         <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner">
                           <SelectValue placeholder="Seleziona..." />
