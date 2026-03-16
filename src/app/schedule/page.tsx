@@ -52,7 +52,8 @@ import {
   Thermometer,
   Tag,
   FileText,
-  Copy
+  Copy,
+  ShieldCheck
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -66,6 +67,7 @@ import { cn } from "@/lib/utils";
 import { Contract, TraineeInfo, InspectionData, Service } from "@/lib/types";
 import { extractTraineeData } from "@/ai/flows/ai-trainee-data-extractor";
 import { useRouter } from "next/navigation";
+import { PlaceHolderImages } from "@/lib/placeholder-images";
 import React from "react";
 
 export default function ScadenzarioPage() {
@@ -179,7 +181,7 @@ export default function ScadenzarioPage() {
         const itemDate = parseISO(item.deadline);
         const start = startOfDay(parseISO(dateFrom));
         const end = endOfDay(parseISO(dateTo));
-        matchesDate = isWithinInterval(itemDate, { start, end });
+        matchesDate = isWithinInterval(itemDate, { start: startOfDay(start), end: endOfDay(end) });
       } catch (e) { matchesDate = true; }
 
       return matchesClient && matchesService && matchesStatus && matchesDate;
@@ -312,6 +314,13 @@ export default function ScadenzarioPage() {
     toast({ title: "Dati Importati", description: `Configurazione caricata dal contratto ${contractId}.` });
   };
 
+  const formatDateSafe = (dateStr?: string) => {
+    if (!dateStr || dateStr.trim() === '') return '—';
+    try { return format(parseISO(dateStr), 'dd/MM/yyyy'); } catch (e) { return '—'; }
+  };
+
+  const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
+
   if (!isMounted) return null;
 
   return (
@@ -403,15 +412,22 @@ export default function ScadenzarioPage() {
         <Dialog open={isNewDeadlineOpen} onOpenChange={(open) => { setIsNewDeadlineOpen(open); if(!open) resetDeadlineForm(); }}>
           <DialogContent className="sm:max-w-[950px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50 relative">
-              <div className="flex items-center gap-4">
-                <div className="p-4 bg-primary text-white rounded-2xl shadow-lg shadow-primary/20">
-                  <CalendarDays className="h-8 w-8" />
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <div className="p-4 bg-primary text-white rounded-2xl shadow-lg shadow-primary/20">
+                    <CalendarDays className="h-8 w-8" />
+                  </div>
+                  <div>
+                    <DialogTitle className="text-2xl font-black tracking-tight">Programmazione Scadenza</DialogTitle>
+                    <DialogDescription className="font-bold text-[10px] uppercase text-primary tracking-widest mt-1">
+                      Inserimento ricorrenza tecnica nello scadenzario centrale
+                    </DialogDescription>
+                  </div>
                 </div>
-                <div>
-                  <DialogTitle className="text-2xl font-black tracking-tight">Programmazione Scadenza</DialogTitle>
-                  <DialogDescription className="font-bold text-[10px] uppercase text-primary tracking-widest mt-1">
-                    Inserimento ricorrenza tecnica nello scadenzario centrale
-                  </DialogDescription>
+                <div className="flex gap-1.5">
+                  {[1,2,3,4,5].map(s => (
+                    <div key={s} className={cn("h-2 w-10 rounded-full transition-all duration-500", s <= 1 ? "bg-primary shadow-sm" : "bg-slate-200")} />
+                  ))}
                 </div>
               </div>
             </DialogHeader>
