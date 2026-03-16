@@ -71,6 +71,20 @@ import { useRouter } from "next/navigation";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import React from "react";
 
+interface ScheduledItemConfig {
+  id: string;
+  serviceId: string;
+  name: string;
+  type: "servizio" | "campionamento";
+  date: string;
+  price: number;
+  repetitions: number;
+  interval: number;
+  defaultDuration: string;
+  trainees: TraineeInfo[];
+  inspectionData?: InspectionData;
+}
+
 export default function ScadenzarioPage() {
   const { jobs, addJob, updateJob, deleteJob, isLoading: isLoadingJobs } = useJobs();
   const { clients } = useClients();
@@ -93,34 +107,18 @@ export default function ScadenzarioPage() {
 
   const [isNewDeadlineOpen, setIsNewDeadlineOpen] = useState(false);
   const [selectedClientId, setSelectedClientId] = useState<string>("");
-  const [deadlineSubjectId, setDeadlineSubjectId] = useState("");
-  const [deadlineSubjectName, setDeadlineSubjectName] = useState("");
-  const [deadlineType, setDeadlineType] = useState<"servizio" | "campionamento">("servizio");
-  const [deadlineDate, setDeadlineDate] = useState(format(new Date(), 'yyyy-MM-dd'));
-  const [deadlinePrice, setDeadlinePrice] = useState<number>(0);
-  const [repetitions, setRepetitions] = useState(2); 
-  const [repeatInterval, setRepeatInterval] = useState(12);
   const [clientSearch, setClientSearch] = useState("");
 
   // Category Filtering for Modal
   const [activeCategory, setActiveCategory] = useState<string>("all");
   const [activeSubcategory, setActiveSubcategory] = useState<string>("all");
 
-  const [deadlineTrainees, setDeadlineTrainees] = useState<TraineeInfo[]>([]);
-  const [traineePool, setTraineePool] = useState<TraineeInfo[]>([]); 
-  const [isAddTraineeOpen, setIsAddTraineeOpen] = useState(false);
-  const [newTrainee, setNewTrainee] = useState<TraineeInfo>({
-    name: "", birthPlace: "", birthDate: "", jobRole: "", hireDate: "", phone: "", email: ""
-  });
+  // Multi-item scheduling state
+  const [scheduledItems, setScheduledItems] = useState<ScheduledItemConfig[]>([]);
+  
   const [isExtractingTrainees, setIsExtractingTrainees] = useState(false);
   const traineeFileInputRef = useRef<HTMLInputElement>(null);
-
-  const [inspectionData, setInspectionData] = useState<InspectionData>({
-    tamponi: [],
-    prelieviAcqua: [],
-    prelieviAlimenti: [],
-    checklist: []
-  });
+  const [activeItemForExtraction, setActiveItemForExtraction] = useState<string | null>(null);
 
   // Import from Contract State
   const [isImportSelectorOpen, setIsImportModalOpen] = useState(false);
@@ -192,12 +190,11 @@ export default function ScadenzarioPage() {
   // Modal Service Filtering Logic
   const filteredCatalogServices = useMemo(() => {
     return catalogServices.filter(s => {
-      const matchesType = (deadlineType === 'servizio' ? s.type !== 'visita ispettiva' : s.type === 'visita ispettiva');
       const matchesCategory = activeCategory === 'all' || s.category === activeCategory;
       const matchesSubcategory = activeSubcategory === 'all' || s.subcategory === activeSubcategory;
-      return matchesType && matchesCategory && matchesSubcategory;
+      return matchesCategory && matchesSubcategory;
     });
-  }, [catalogServices, deadlineType, activeCategory, activeSubcategory]);
+  }, [catalogServices, activeCategory, activeSubcategory]);
 
   const subcategoriesForActiveCategory = useMemo(() => {
     if (activeCategory === 'all') return [];
@@ -210,26 +207,41 @@ export default function ScadenzarioPage() {
     return jobs.filter(j => j.clientId === selectedClientId && (j.status === 'active' || j.status === 'terminated'));
   }, [selectedClientId, jobs]);
 
-  // Occurrences preview logic
-  const generatedOccurrences = useMemo(() => {
-    if (!deadlineDate || repetitions <= 0) return [];
-    const list = [];
-    try {
-      const baseDate = parseISO(deadlineDate);
-      for (let i = 0; i < repetitions; i++) {
-        const date = addMonths(baseDate, i * (repeatInterval || 1));
-        list.push({
-          date: format(date, 'yyyy-MM-dd'),
-          price: deadlinePrice || 0
-        });
-      }
-    } catch (e) { return []; }
-    return list;
-  }, [deadlineDate, repetitions, repeatInterval, deadlinePrice]);
+  const handleAddServiceToList = (serviceId: string) => {
+    const s = catalogServices.find(x => x.id === serviceId);
+    if (!s) return;
+
+    const defaultDur = s.duration && s.duration !== 'none' ? parseInt(s.duration) : 12;
+
+    const newItem: ScheduledItemConfig = {
+      id: `ITEM-${Date.now()}`,
+      serviceId: s.id,
+      name: s.name,
+      type: s.type === 'visita ispettiva' ? 'campionamento' : 'servizio',
+      date: format(new Date(), 'yyyy-MM-dd'),
+      price: s.price || 0,
+      repetitions: 2,
+      interval: defaultDur,
+      defaultDuration: s.duration || "12",
+      trainees: [],
+      inspectionData: s.type === 'visita ispettiva' ? { tamponi: [], prelieviAcqua: [], prelieviAlimenti: [], checklist: [] } : undefined
+    };
+
+    setScheduledItems([...scheduledItems, newItem]);
+    toast({ title: "Servizio Aggiunto", description: `${s.name} inserito in pianificazione.` });
+  };
+
+  const handleRemoveScheduledItem = (id: string) => {
+    setScheduledItems(scheduledItems.filter(item => item.id !== id));
+  };
+
+  const updateScheduledItem = (id: string, updates: Partial<ScheduledItemConfig>) => {
+    setScheduledItems(scheduledItems.map(item => item.id === id ? { ...item, ...updates } : item));
+  };
 
   const handleExtractTrainees = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file || !activeItemForExtraction) return;
     setIsExtractingTrainees(true);
     const reader = new FileReader();
     reader.onload = async (event) => {
@@ -241,64 +253,67 @@ export default function ScadenzarioPage() {
           id: `TRN-AI-${Math.random().toString(36).substr(2, 9)}`, 
           jobRole: "" 
         }));
-        setDeadlineTrainees([...deadlineTrainees, ...newTrainees]);
-        setTraineePool(prev => {
-          const next = [...prev];
-          newTrainees.forEach(nt => {
-            if (!next.some(t => t.name.toLowerCase() === nt.name.toLowerCase())) next.push(nt);
-          });
-          return next;
-        });
+        
+        const item = scheduledItems.find(i => i.id === activeItemForExtraction);
+        if (item) {
+          updateScheduledItem(activeItemForExtraction, { trainees: [...item.trainees, ...newTrainees] });
+        }
+        
         toast({ title: "AI Scan Completato", description: `Estratti ${trainees.length} partecipanti.` });
       } catch (err) {
         toast({ title: "Errore Scansione", description: "Impossibile analizzare l'immagine.", variant: "destructive" });
       } finally {
         setIsExtractingTrainees(false);
+        setActiveItemForExtraction(null);
       }
     };
     reader.readAsDataURL(file);
   };
 
   const handleSaveManualDeadline = () => {
-    if (!selectedClientId || !deadlineSubjectName || !currentUserProfile) return;
-    const baseDate = parseISO(deadlineDate);
-    for (let i = 0; i < repetitions; i++) {
-      const currentDeadlineDate = format(addMonths(baseDate, i * repeatInterval), 'yyyy-MM-dd');
-      const newJob: Contract = {
-        id: `SCD-${Date.now()}-${i}`,
-        clientId: selectedClientId,
-        title: `Scadenza: ${deadlineSubjectName}`,
-        status: 'scheduled',
-        type: deadlineType === 'servizio' ? 'Servizio Programmato' : 'Campionamento Tecnico',
-        startDate: format(new Date(), 'yyyy-MM-dd'),
-        endDate: currentDeadlineDate,
-        value: deadlinePrice,
-        items: [{ 
-          serviceId: deadlineSubjectId || 'manual', 
-          name: deadlineSubjectName, 
-          qty: deadlineTrainees.length > 0 ? deadlineTrainees.length : 1, 
-          price: deadlinePrice, 
-          taxRate: 22, 
-          status: 'pending', 
-          trainees: deadlineTrainees 
-        }],
-        clauses: [],
-        createdBy: currentUserProfile.id,
-        inspectionData: deadlineType === 'campionamento' ? inspectionData : undefined
-      };
-      addJob(newJob);
-    }
+    if (!selectedClientId || scheduledItems.length === 0 || !currentUserProfile) return;
+
+    scheduledItems.forEach(item => {
+      const baseDate = parseISO(item.date);
+      for (let i = 0; i < item.repetitions; i++) {
+        const currentDeadlineDate = format(addMonths(baseDate, i * item.interval), 'yyyy-MM-dd');
+        const newJob: Contract = {
+          id: `SCD-${Date.now()}-${item.serviceId}-${i}`,
+          clientId: selectedClientId,
+          title: `Scadenza: ${item.name}`,
+          status: 'scheduled',
+          type: item.type === 'servizio' ? 'Servizio Programmato' : 'Campionamento Tecnico',
+          startDate: format(new Date(), 'yyyy-MM-dd'),
+          endDate: currentDeadlineDate,
+          value: item.price,
+          items: [{ 
+            serviceId: item.serviceId, 
+            name: item.name, 
+            qty: item.trainees.length > 0 ? item.trainees.length : 1, 
+            price: item.price, 
+            taxRate: 22, 
+            status: 'pending', 
+            trainees: item.trainees 
+          }],
+          clauses: [],
+          createdBy: currentUserProfile.id,
+          inspectionData: item.inspectionData
+        };
+        addJob(newJob);
+      }
+    });
+
     setIsNewDeadlineOpen(false);
     resetDeadlineForm();
-    toast({ title: "Scadenze Programmate", description: `Inserite ${repetitions} ricorrenze nello scadenzario.` });
+    toast({ title: "Scadenze Programmate", description: `Inserite le ricorrenze nello scadenzario centrale.` });
   };
 
   const resetDeadlineForm = () => {
-    setSelectedClientId(""); setDeadlineSubjectId(""); setDeadlineSubjectName(""); setDeadlineType("servizio");
-    setDeadlineDate(format(new Date(), 'yyyy-MM-dd')); setDeadlinePrice(0); setRepetitions(2); setRepeatInterval(12);
-    setDeadlineTrainees([]); setTraineePool([]); setClientSearch("");
-    setActiveCategory("all"); setActiveSubcategory("all");
-    setInspectionData({ tamponi: [], prelieviAcqua: [], prelieviAlimenti: [], checklist: [] });
+    setSelectedClientId("");
+    setClientSearch("");
+    setScheduledItems([]);
+    setActiveCategory("all");
+    setActiveSubcategory("all");
   };
 
   const handleImportFromContract = (contractId: string, itemIdx: number) => {
@@ -307,35 +322,23 @@ export default function ScadenzarioPage() {
     if (!item) return;
 
     const catalogService = catalogServices.find(s => s.id === item.serviceId);
-    
-    setDeadlineSubjectId(item.serviceId);
-    setDeadlineSubjectName(item.name);
-    setDeadlinePrice(item.price);
-    setDeadlineType(catalogService?.type === 'visita ispettiva' ? 'campionamento' : 'servizio');
-    
-    // Auto-populate repeat interval based on service duration
-    if (catalogService?.duration && catalogService.duration !== 'none') {
-      const durationInt = parseInt(catalogService.duration);
-      if (!isNaN(durationInt)) {
-        setRepeatInterval(durationInt);
-      }
-    }
+    const defaultDur = catalogService?.duration && catalogService.duration !== 'none' ? parseInt(catalogService.duration) : 12;
 
-    if (item.trainees) {
-      setDeadlineTrainees(item.trainees);
-    }
+    const newItem: ScheduledItemConfig = {
+      id: `ITEM-IMP-${Date.now()}-${itemIdx}`,
+      serviceId: item.serviceId,
+      name: item.name,
+      type: catalogService?.type === 'visita ispettiva' ? 'campionamento' : 'servizio',
+      date: format(new Date(), 'yyyy-MM-dd'),
+      price: item.price,
+      repetitions: 2,
+      interval: defaultDur,
+      defaultDuration: catalogService?.duration || "12",
+      trainees: item.trainees || [],
+      inspectionData: contract.inspectionData
+    };
 
-    if (contract?.inspectionData) {
-      setInspectionData(contract.inspectionData);
-    }
-
-    if (catalogService?.category) {
-      setActiveCategory(catalogService.category);
-      if (catalogService.subcategory) {
-        setActiveSubcategory(catalogService.subcategory);
-      }
-    }
-
+    setScheduledItems([...scheduledItems, newItem]);
     setIsImportModalOpen(false);
     toast({ title: "Dati Importati", description: `Configurazione caricata dal contratto ${contractId}.` });
   };
@@ -436,7 +439,7 @@ export default function ScadenzarioPage() {
 
         {/* Modal Nuova Scadenza */}
         <Dialog open={isNewDeadlineOpen} onOpenChange={(open) => { setIsNewDeadlineOpen(open); if(!open) resetDeadlineForm(); }}>
-          <DialogContent className="sm:max-w-[950px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+          <DialogContent className="sm:max-w-[1000px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50 relative">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
@@ -449,11 +452,6 @@ export default function ScadenzarioPage() {
                       Inserimento ricorrenza tecnica nello scadenzario centrale
                     </DialogDescription>
                   </div>
-                </div>
-                <div className="flex gap-1.5">
-                  {[1,2,3,4,5].map(s => (
-                    <div key={s} className={cn("h-2 w-10 rounded-full transition-all duration-500", s <= 1 ? "bg-primary shadow-sm" : "bg-slate-200")} />
-                  ))}
                 </div>
               </div>
             </DialogHeader>
@@ -476,7 +474,7 @@ export default function ScadenzarioPage() {
                     onChange={e => setClientSearch(e.target.value)}
                   />
                 </div>
-                <ScrollArea className="h-64 rounded-[2rem] border-none bg-transparent">
+                <ScrollArea className="h-48 rounded-[2rem] border-none bg-transparent">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {clients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase()) || c.vatNumber.includes(clientSearch)).map(c => (
                       <div 
@@ -508,353 +506,176 @@ export default function ScadenzarioPage() {
                 </ScrollArea>
               </div>
 
-              {/* Sezione 2: Dati Servizio */}
-              <div className="space-y-4">
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="h-6 w-6 rounded-full bg-primary text-white flex items-center justify-center text-[10px] font-black">2</div>
-                  <Label className="text-[11px] uppercase font-black text-slate-500 tracking-wider">Configurazione Prestazione</Label>
-                </div>
-
-                {selectedClientId && contractsOfSelectedClient.length > 0 && (
-                  <div className="animate-in fade-in slide-in-from-top-2 mb-4">
-                    <Alert className="bg-primary/5 border-primary/20 rounded-2xl py-4 flex items-center gap-4">
-                      <Briefcase className="h-5 w-5 text-primary shrink-0" />
-                      <AlertDescription className="text-xs font-bold text-slate-700 flex items-center justify-between w-full">
-                        <span>Sono presenti {contractsOfSelectedClient.length} contratti attivi per questo cliente.</span>
-                        <Button 
-                          variant="link" 
-                          className="h-auto p-0 text-primary font-black uppercase text-[10px] gap-1 hover:no-underline hover:opacity-70"
-                          onClick={() => setIsImportModalOpen(true)}
-                        >
-                          Sfoglia prestazioni a contratto <ChevronRight className="h-3 w-3" />
-                        </Button>
-                      </AlertDescription>
-                    </Alert>
-                  </div>
-                )}
-
-                <Card className="border-none shadow-sm bg-white p-8 rounded-3xl">
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                    <div className="space-y-2">
-                      <Label className="text-[10px] uppercase font-black ml-1">Tipologia Attività</Label>
-                      <Select value={deadlineType} onValueChange={(v:any)=>{setDeadlineType(v); setActiveCategory("all"); setActiveSubcategory("all"); setDeadlineSubjectId("");}}>
-                        <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner"><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="servizio">Prestazione Standard</SelectItem>
-                          <SelectItem value="campionamento">Ispezione / Campionamento</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label className="text-[10px] uppercase font-black ml-1">Categoria</Label>
-                      <Select value={activeCategory} onValueChange={(v)=>{setActiveCategory(v); setActiveSubcategory("all"); setDeadlineSubjectId("");}}>
-                        <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner">
-                          <SelectValue placeholder="Tutte le aree" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="all">Tutte le categorie</SelectItem>
-                          {catalogCategories.map(c => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}
-                        </SelectContent>
-                      </Select>
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label className="text-[10px] uppercase font-black ml-1">Sottocategoria</Label>
-                      <Select 
-                        value={activeSubcategory} 
-                        onValueChange={(v)=>{setActiveSubcategory(v); setDeadlineSubjectId("");}}
-                        disabled={activeCategory === 'all'}
-                      >
-                        <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner">
-                          <SelectValue placeholder="Scegli..." />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="all">Tutte le sottocategorie</SelectItem>
-                          {subcategoriesForActiveCategory.map((sub, i) => <SelectItem key={i} value={sub}>{sub}</SelectItem>)}
-                        </SelectContent>
-                      </Select>
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label className="text-[10px] uppercase font-black ml-1">Servizio Finale</Label>
-                      <Select value={deadlineSubjectId} onValueChange={(v)=>{
-                        const s = catalogServices.find(x=>x.id===v);
-                        setDeadlineSubjectId(v); 
-                        setDeadlineSubjectName(s?.name || ""); 
-                        setDeadlinePrice(s?.price || 0);
-                        // Auto-populate repeat interval from catalog duration
-                        if (s?.duration && s.duration !== 'none') {
-                          const durationInt = parseInt(s.duration);
-                          if (!isNaN(durationInt)) setRepeatInterval(durationInt);
-                        }
-                      }}>
-                        <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner">
-                          <SelectValue placeholder="Seleziona..." />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {filteredCatalogServices.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-                </Card>
-              </div>
-
-              {/* SEZIONE DINAMICA: CONFIGURAZIONE VERBALI */}
-              {deadlineType === 'campionamento' && (
-                <div className="space-y-6 animate-in fade-in slide-in-from-top-4 duration-500 bg-white p-8 rounded-[2rem] border-2 border-primary/10 shadow-xl">
+              {/* Sezione 2: Selezione Prestazioni */}
+              {selectedClientId && (
+                <div className="space-y-6 animate-in fade-in duration-500">
                   <div className="flex items-center justify-between border-b pb-4">
-                    <div className="flex items-center gap-3">
-                      <div className="p-2 bg-primary/10 text-primary rounded-xl">
-                        <FlaskConical className="h-6 w-6" />
+                    <div className="flex items-center gap-2">
+                      <div className="h-6 w-6 rounded-full bg-primary text-white flex items-center justify-center text-[10px] font-black">2</div>
+                      <Label className="text-[11px] uppercase font-black text-slate-500 tracking-wider">Aggiunta Prestazioni al Catalogo</Label>
+                    </div>
+                    {contractsOfSelectedClient.length > 0 && (
+                      <Button 
+                        variant="outline" 
+                        size="sm" 
+                        className="rounded-xl font-black text-[10px] uppercase border-primary/20 text-primary hover:bg-primary/5 gap-2 h-9"
+                        onClick={() => setIsImportModalOpen(true)}
+                      >
+                        <Copy className="h-3.5 w-3.5" /> Importa da Contratto
+                      </Button>
+                    )}
+                  </div>
+
+                  <Card className="border-none shadow-sm bg-white p-6 rounded-3xl">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div className="space-y-1.5">
+                        <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Categoria</Label>
+                        <Select value={activeCategory} onValueChange={(v)=>{setActiveCategory(v); setActiveSubcategory("all");}}>
+                          <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none"><SelectValue placeholder="Area..." /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">Tutte le categorie</SelectItem>
+                            {catalogCategories.map(c => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}
+                          </SelectContent>
+                        </Select>
                       </div>
-                      <div>
-                        <h3 className="text-lg font-black tracking-tight text-slate-800">Configurazione Tecnica Campionamenti</h3>
-                        <p className="text-[10px] text-muted-foreground font-bold uppercase">Specifica le matrici e i parametri per l'ispezione</p>
+                      <div className="space-y-1.5">
+                        <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Sottocategoria</Label>
+                        <Select value={activeSubcategory} onValueChange={setActiveSubcategory} disabled={activeCategory === 'all'}>
+                          <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none"><SelectValue placeholder="Ambito..." /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">Tutte le sottocategorie</SelectItem>
+                            {subcategoriesForActiveCategory.map((sub, i) => <SelectItem key={i} value={sub}>{sub}</SelectItem>)}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Servizio</Label>
+                        <Select onValueChange={handleAddServiceToList}>
+                          <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none"><SelectValue placeholder="Seleziona e aggiungi..." /></SelectTrigger>
+                          <SelectContent>
+                            {filteredCatalogServices.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+                          </SelectContent>
+                        </Select>
                       </div>
                     </div>
-                  </div>
-
-                  {/* Matrice Tamponi */}
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <Label className="text-[10px] font-black uppercase text-primary flex items-center gap-2">
-                        <FlaskConical className="h-3.5 w-3.5" /> Tamponi Superficie
-                      </Label>
-                      <Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[9px] uppercase border-primary/20" onClick={() => {
-                        setInspectionData({ ...inspectionData, tamponi: [...inspectionData.tamponi, { id: `T-${Date.now()}`, analysisId: "", analysisName: "", time: "09:00", description: "", pointDescription: "" }] });
-                      }}><Plus className="h-3 w-3 mr-1" /> Add</Button>
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {inspectionData.tamponi.map((t, i) => (
-                        <div key={t.id} className="p-4 bg-slate-50 rounded-2xl border border-slate-100 grid grid-cols-2 gap-3 relative group">
-                          <div className="space-y-1">
-                            <Label className="text-[8px] font-black uppercase text-slate-400">Analisi</Label>
-                            <Select value={t.analysisId} onValueChange={(v) => {
-                              const name = inspectionSettings.tamponi.find(x => x.id === v)?.name || "";
-                              const nl = [...inspectionData.tamponi]; nl[i] = { ...nl[i], analysisId: v, analysisName: name };
-                              setInspectionData({ ...inspectionData, tamponi: nl });
-                            }}>
-                              <SelectTrigger className="h-8 text-[10px] bg-white border-none shadow-sm"><SelectValue placeholder="..." /></SelectTrigger>
-                              <SelectContent>{inspectionSettings.tamponi.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent>
-                            </Select>
-                          </div>
-                          <div className="space-y-1">
-                            <Label className="text-[8px] font-black uppercase text-slate-400">Punto Prelievo</Label>
-                            <Input value={t.pointDescription} onChange={(e) => {
-                              const nl = [...inspectionData.tamponi]; nl[i].pointDescription = e.target.value;
-                              setInspectionData({ ...inspectionData, tamponi: nl });
-                            }} className="h-8 text-[10px] bg-white border-none shadow-sm" placeholder="es. Tagliere" />
-                          </div>
-                          <Button variant="ghost" size="icon" className="absolute -top-2 -right-2 h-6 w-6 bg-white border shadow-sm text-destructive opacity-0 group-hover:opacity-100 transition-opacity rounded-full" onClick={() => setInspectionData({ ...inspectionData, tamponi: inspectionData.tamponi.filter((_, idx) => idx !== i) })}>
-                            <X className="h-3 w-3" />
-                          </Button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Matrice Acqua */}
-                  <div className="space-y-4 pt-4 border-t border-slate-100">
-                    <div className="flex items-center justify-between">
-                      <Label className="text-[10px] font-black uppercase text-blue-600 flex items-center gap-2">
-                        <Droplets className="h-3.5 w-3.5" /> Acqua Consumo
-                      </Label>
-                      <Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[9px] uppercase border-blue-200 text-blue-600" onClick={() => {
-                        setInspectionData({ ...inspectionData, prelieviAcqua: [...inspectionData.prelieviAcqua, { id: `W-${Date.now()}`, analysisId: "", analysisName: "", time: "09:00", temperature: "15", description: "", pointDescription: "" }] });
-                      }}><Plus className="h-3 w-3 mr-1" /> Add</Button>
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {inspectionData.prelieviAcqua.map((w, i) => (
-                        <div key={w.id} className="p-4 bg-blue-50/30 rounded-2xl border border-blue-100 grid grid-cols-2 gap-3 relative group">
-                          <div className="space-y-1">
-                            <Label className="text-[8px] font-black uppercase text-slate-400">Analisi</Label>
-                            <Select value={w.analysisId} onValueChange={(v) => {
-                              const name = inspectionSettings.acqua.find(x => x.id === v)?.name || "";
-                              const nl = [...inspectionData.prelieviAcqua]; nl[i] = { ...nl[i], analysisId: v, analysisName: name };
-                              setInspectionData({ ...inspectionData, prelieviAcqua: nl });
-                            }}>
-                              <SelectTrigger className="h-8 text-[10px] bg-white border-none shadow-sm"><SelectValue placeholder="..." /></SelectTrigger>
-                              <SelectContent>{inspectionSettings.acqua.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent>
-                            </Select>
-                          </div>
-                          <div className="space-y-1">
-                            <Label className="text-[8px] font-black uppercase text-slate-400">Punto / Comune</Label>
-                            <Input value={w.pointDescription} onChange={(e) => {
-                              const nl = [...inspectionData.prelieviAcqua]; nl[i].pointDescription = e.target.value;
-                              setInspectionData({ ...inspectionData, prelieviAcqua: nl });
-                            }} className="h-8 text-[10px] bg-white border-none shadow-sm" placeholder="es. Rubinetto" />
-                          </div>
-                          <Button variant="ghost" size="icon" className="absolute -top-2 -right-2 h-6 w-6 bg-white border shadow-sm text-destructive opacity-0 group-hover:opacity-100 transition-opacity rounded-full" onClick={() => setInspectionData({ ...inspectionData, prelieviAcqua: inspectionData.prelieviAcqua.filter((_, idx) => idx !== i) })}>
-                            <X className="h-3 w-3" />
-                          </Button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Matrice Alimenti */}
-                  <div className="space-y-4 pt-4 border-t border-slate-100">
-                    <div className="flex items-center justify-between">
-                      <Label className="text-[10px] font-black uppercase text-orange-600 flex items-center gap-2">
-                        <Pizza className="h-3.5 w-3.5" /> Matrice Alimentare
-                      </Label>
-                      <Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[9px] uppercase border-orange-200 text-orange-600" onClick={() => {
-                        setInspectionData({ ...inspectionData, prelieviAlimenti: [...inspectionData.prelieviAlimenti, { id: `A-${Date.now()}`, analysisId: "", analysisName: "", time: "09:00", description: "", pointDescription: "" }] });
-                      }}><Plus className="h-3 w-3 mr-1" /> Add</Button>
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {inspectionData.prelieviAlimenti.map((a, i) => (
-                        <div key={a.id} className="p-4 bg-orange-50/30 rounded-2xl border border-orange-100 grid grid-cols-2 gap-3 relative group">
-                          <div className="space-y-1">
-                            <Label className="text-[8px] font-black uppercase text-slate-400">Analisi</Label>
-                            <Select value={a.analysisId} onValueChange={(v) => {
-                              const name = inspectionSettings.alimenti.find(x => x.id === v)?.name || "";
-                              const nl = [...inspectionData.prelieviAlimenti]; nl[i] = { ...nl[i], analysisId: v, analysisName: name };
-                              setInspectionData({ ...inspectionData, prelieviAlimenti: nl });
-                            }}>
-                              <SelectTrigger className="h-8 text-[10px] bg-white border-none shadow-sm"><SelectValue placeholder="..." /></SelectTrigger>
-                              <SelectContent>{inspectionSettings.alimenti.map(opt => <SelectItem key={opt.id} value={opt.id}>{opt.name}</SelectItem>)}</SelectContent>
-                            </Select>
-                          </div>
-                          <div className="space-y-1">
-                            <Label className="text-[8px] font-black uppercase text-slate-400">Descrizione Alimento</Label>
-                            <Input value={a.pointDescription} onChange={(e) => {
-                              const nl = [...inspectionData.prelieviAlimenti]; nl[i].pointDescription = e.target.value;
-                              setInspectionData({ ...inspectionData, prelieviAlimenti: nl });
-                            }} className="h-8 text-[10px] bg-white border-none shadow-sm" placeholder="es. Mozzarella" />
-                          </div>
-                          <Button variant="ghost" size="icon" className="absolute -top-2 -right-2 h-6 w-6 bg-white border shadow-sm text-destructive opacity-0 group-hover:opacity-100 transition-opacity rounded-full" onClick={() => setInspectionData({ ...inspectionData, prelieviAlimenti: inspectionData.prelieviAlimenti.filter((_, idx) => idx !== i) })}>
-                            <X className="h-3 w-3" />
-                          </Button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+                  </Card>
                 </div>
               )}
 
-              {/* Sezione 3: Pianificazione Temporale */}
-              <div className="space-y-4">
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="h-6 w-6 rounded-full bg-primary text-white flex items-center justify-center text-[10px] font-black">3</div>
-                  <Label className="text-[11px] uppercase font-black text-slate-500 tracking-wider">Pianificazione Temporale e Costi</Label>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                  <div className="space-y-2">
-                    <Label className="text-[10px] uppercase font-black ml-1">Prima Scadenza</Label>
-                    <Input type="date" value={deadlineDate} onChange={e=>setDeadlineDate(e.target.value)} className="h-11 rounded-xl bg-white border-none shadow-sm" />
+              {/* Sezione 3: Configurazione Voci in Pianificazione */}
+              {scheduledItems.length > 0 && (
+                <div className="space-y-6 animate-in fade-in duration-500">
+                  <div className="flex items-center gap-2 mb-4">
+                    <div className="h-6 w-6 rounded-full bg-primary text-white flex items-center justify-center text-[10px] font-black">3</div>
+                    <Label className="text-[11px] uppercase font-black text-slate-500 tracking-wider">Pianificazione Temporale e Costi Individuali</Label>
                   </div>
-                  <div className="space-y-2">
-                    <Label className="text-[10px] uppercase font-black ml-1">Prezzo (€)</Label>
-                    <Input type="number" value={deadlinePrice} onChange={e=>setDeadlinePrice(parseFloat(e.target.value))} className="h-11 rounded-xl bg-white border-none shadow-sm font-bold" />
-                  </div>
-                  <div className="space-y-2">
-                    <Label className="text-[10px] uppercase font-black ml-1">Ricorrenze (N.)</Label>
-                    <Input type="number" value={repetitions} onChange={e=>setRepetitions(parseInt(e.target.value))} className="h-11 rounded-xl bg-white border-none shadow-sm" />
-                  </div>
-                  <div className="space-y-2">
-                    <Label className="text-[10px] uppercase font-black ml-1">Intervallo (Mesi)</Label>
-                    <Input type="number" value={repeatInterval} onChange={e=>setRepeatInterval(parseInt(e.target.value))} className="h-11 rounded-xl bg-white border-none shadow-sm" />
-                  </div>
-                </div>
 
-                {/* Prospetto Scadenze */}
-                {generatedOccurrences.length > 0 && (
-                  <div className="mt-8 space-y-4 animate-in fade-in duration-500">
-                    <div className="flex items-center gap-2">
-                      <Clock className="h-4 w-4 text-slate-400" />
-                      <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest">Prospetto Scadenze e Costi nel Tempo</Label>
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-                      {generatedOccurrences.map((occ, i) => (
-                        <div key={i} className="bg-white border rounded-2xl p-4 shadow-sm flex flex-col gap-2 relative overflow-hidden group hover:ring-2 ring-primary/10 transition-all">
-                          <div className="absolute top-0 left-0 w-1 h-full bg-primary/20 group-hover:bg-primary transition-colors" />
-                          <div className="flex justify-between items-center">
-                            <Badge variant="secondary" className="text-[8px] font-black h-4 px-1.5 bg-slate-100 text-slate-500 border-none">SCADENZA #{i+1}</Badge>
-                            <span className="text-[10px] font-black text-primary">€{occ.price.toLocaleString('it-IT')}</span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <Calendar className="h-3.5 w-3.5 text-slate-400" />
-                            <span className="text-xs font-bold text-slate-700">{formatDateSafe(occ.date)}</span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="bg-primary/5 p-4 rounded-2xl flex justify-between items-center border border-primary/10">
-                      <div className="flex items-center gap-2">
-                        <Euro className="h-4 w-4 text-primary" />
-                        <span className="text-[10px] font-black uppercase text-primary">Impegno Economico Totale Programmato</span>
-                      </div>
-                      <span className="text-lg font-black text-primary">€{(deadlinePrice * repetitions).toLocaleString('it-IT')}</span>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Sezione 4: Corsisti */}
-              {deadlineSubjectId && catalogServices.find(s=>s.id===deadlineSubjectId)?.type === 'formazione' && (
-                <div className="space-y-4 animate-in fade-in slide-in-from-top-4 duration-500">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <div className="h-6 w-6 rounded-full bg-primary text-white flex items-center justify-center text-[10px] font-black">4</div>
-                      <Label className="text-[11px] uppercase font-black text-primary tracking-wider flex items-center gap-2">
-                        <GraduationCap className="h-4 w-4" /> Gestione Corsisti
-                      </Label>
-                    </div>
-                    <div className="flex gap-2">
-                      <Button variant="outline" size="sm" className="h-8 rounded-lg font-black text-[9px] uppercase border-primary/20 text-primary hover:bg-primary/5 gap-1.5" onClick={() => traineeFileInputRef.current?.click()} disabled={isExtractingTrainees}>
-                        {isExtractingTrainees ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scan className="h-3 w-3" />} Scanner AI
-                      </Button>
-                      <Button size="sm" className="h-8 rounded-lg font-black text-[9px] uppercase gap-1.5" onClick={() => setIsAddTraineeOpen(true)}>
-                        <Plus className="h-3 w-3" /> Aggiungi
-                      </Button>
-                      <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*" onChange={handleExtractTrainees} />
-                    </div>
-                  </div>
-                  
-                  <Card className="border-none shadow-md bg-white overflow-hidden">
-                    <CardContent className="p-6">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        {deadlineTrainees.map((t, idx) => (
-                          <div key={idx} className="bg-slate-50 p-3 rounded-xl border border-slate-100 flex items-center justify-between group">
-                            <div className="flex items-center gap-3">
-                              <div className="p-2 bg-white rounded-lg shadow-sm text-primary">
-                                <Users className="h-4 w-4" />
+                  <div className="grid gap-6">
+                    {scheduledItems.map((item) => (
+                      <Card key={item.id} className="overflow-hidden border-none shadow-lg bg-white rounded-3xl group">
+                        <div className="p-6">
+                          <div className="flex items-center justify-between mb-6">
+                            <div className="flex items-center gap-4">
+                              <div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm">
+                                {item.type === 'campionamento' ? <FlaskConical className="h-6 w-6" /> : <ShieldCheck className="h-6 w-6" />}
                               </div>
-                              <div className="flex flex-col">
-                                <span className="text-xs font-black text-slate-700 uppercase tracking-tight">{t.name}</span>
-                                <span className="text-[9px] text-muted-foreground font-bold uppercase">{t.jobRole || 'Corsista'}</span>
+                              <div>
+                                <h4 className="font-black text-slate-800 leading-tight">{item.name}</h4>
+                                <Badge variant="outline" className="mt-1 uppercase text-[8px] font-black border-primary/20 text-primary">
+                                  {item.type}
+                                </Badge>
                               </div>
                             </div>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={()=>setDeadlineTrainees(deadlineTrainees.filter((_, i)=>i!==idx))}>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive rounded-full" onClick={() => handleRemoveScheduledItem(item.id)}>
                               <Trash2 className="h-4 w-4" />
                             </Button>
                           </div>
-                        ))}
-                        {deadlineTrainees.length === 0 && (
-                          <div className="col-span-full py-8 flex flex-col items-center justify-center text-muted-foreground italic bg-slate-50/50 border border-dashed rounded-xl">
-                            <GraduationCap className="h-8 w-8 mb-2 opacity-10" />
-                            <p className="text-[10px] font-bold uppercase tracking-widest opacity-40">Nessun partecipante registrato.</p>
+
+                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 pt-6 border-t border-slate-50">
+                            <div className="space-y-2">
+                              <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Prima Scadenza</Label>
+                              <Input 
+                                type="date" 
+                                value={item.date} 
+                                onChange={e => updateScheduledItem(item.id, { date: e.target.value })} 
+                                className="h-10 rounded-xl bg-slate-50 border-none shadow-inner font-bold"
+                              />
+                            </div>
+                            <div className="space-y-2">
+                              <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Prezzo Un. (€)</Label>
+                              <Input 
+                                type="number" 
+                                value={item.price} 
+                                onChange={e => updateScheduledItem(item.id, { price: parseFloat(e.target.value) })} 
+                                className="h-10 rounded-xl bg-slate-50 border-none shadow-inner font-black text-primary"
+                              />
+                            </div>
+                            <div className="space-y-2">
+                              <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Ricorrenze (N.)</Label>
+                              <Input 
+                                type="number" 
+                                value={item.repetitions} 
+                                onChange={e => updateScheduledItem(item.id, { repetitions: parseInt(e.target.value) })} 
+                                className="h-10 rounded-xl bg-slate-50 border-none shadow-inner"
+                              />
+                            </div>
+                            <div className="space-y-2">
+                              <div className="flex justify-between items-center ml-1">
+                                <Label className="text-[10px] uppercase font-black text-slate-400">Intervallo (Mesi)</Label>
+                                <span className="text-[8px] font-black text-primary uppercase">Default: {item.defaultDuration}m</span>
+                              </div>
+                              <Input 
+                                type="number" 
+                                value={item.interval} 
+                                onChange={e => updateScheduledItem(item.id, { interval: parseInt(e.target.value) })} 
+                                className="h-10 rounded-xl bg-slate-50 border-none shadow-inner"
+                              />
+                            </div>
                           </div>
-                        )}
-                      </div>
-                    </CardContent>
-                  </Card>
+
+                          {/* Anteprima scadenze per questa voce */}
+                          <div className="mt-6 pt-4 border-t border-dashed">
+                            <p className="text-[9px] font-black uppercase text-slate-400 mb-2 flex items-center gap-2">
+                              <Clock className="h-3 w-3" /> Prospetto Ricorrenze per questa voce
+                            </p>
+                            <div className="flex flex-wrap gap-2">
+                              {Array.from({ length: item.repetitions }).map((_, i) => {
+                                const occDate = format(addMonths(parseISO(item.date), i * item.interval), 'dd/MM/yyyy');
+                                return (
+                                  <Badge key={i} variant="secondary" className="bg-white border text-[8px] font-bold px-2 py-1 h-6">
+                                    #{i+1}: {occDate}
+                                  </Badge>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
+                      </Card>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
 
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
               <Button variant="ghost" className="font-bold rounded-2xl h-12 px-10" onClick={()=>setIsNewDeadlineOpen(false)}>Annulla</Button>
-              <Button 
-                onClick={handleSaveManualDeadline} 
-                className="bg-primary hover:bg-primary/90 text-white font-black px-12 rounded-2xl shadow-xl shadow-primary/20 h-14" 
-                disabled={!selectedClientId || !deadlineSubjectId}
-              >
-                Conferma Pianificazione <ChevronRight className="h-5 w-5 ml-2" />
-              </Button>
+              <div className="flex items-center gap-6">
+                {scheduledItems.length > 0 && (
+                  <div className="text-right hidden md:block">
+                    <p className="text-[10px] font-black uppercase text-slate-400">Impegno Totale Stimato</p>
+                    <p className="text-xl font-black text-primary">
+                      €{scheduledItems.reduce((acc, item) => acc + (item.price * item.repetitions), 0).toLocaleString('it-IT')}
+                    </p>
+                  </div>
+                )}
+                <Button 
+                  onClick={handleSaveManualDeadline} 
+                  className="bg-primary hover:bg-primary/90 text-white font-black px-12 rounded-2xl shadow-xl shadow-primary/20 h-14" 
+                  disabled={!selectedClientId || scheduledItems.length === 0}
+                >
+                  Conferma Tutte le Scadenze <CheckCircle2 className="h-5 w-5 ml-2" />
+                </Button>
+              </div>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -922,66 +743,6 @@ export default function ScadenzarioPage() {
             </div>
             <DialogFooter className="p-4 border-t bg-slate-50/50">
               <Button variant="ghost" className="rounded-xl font-bold" onClick={() => setIsImportModalOpen(false)}>Chiudi</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-
-        {/* Modal Aggiungi Partecipante Corso */}
-        <Dialog open={isAddTraineeOpen} onOpenChange={setIsAddTraineeOpen}>
-          <DialogContent className="sm:max-w-[550px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
-            <DialogHeader className="p-6 border-b bg-slate-50/50">
-              <div className="flex items-center gap-3">
-                <div className="p-3 bg-primary text-white rounded-xl shadow-sm">
-                  <UserPlus className="h-6 w-6" />
-                </div>
-                <DialogTitle className="text-xl font-black">Nuova Anagrafica Partecipante</DialogTitle>
-              </div>
-            </DialogHeader>
-            <div className="p-8 space-y-6">
-              <div className="space-y-2">
-                <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Nominativo Completo</Label>
-                <Input value={newTrainee.name} onChange={e => setNewTrainee({...newTrainee, name: e.target.value})} placeholder="Nome e Cognome" className="h-12 rounded-xl bg-slate-50 border-none shadow-inner" />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Luogo di Nascita</Label>
-                  <Input value={newTrainee.birthPlace} onChange={e => setNewTrainee({...newTrainee, birthPlace: e.target.value})} placeholder="Comune" className="h-12 rounded-xl bg-slate-50 border-none shadow-inner" />
-                </div>
-                <div className="space-y-2">
-                  <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Data di Nascita</Label>
-                  <Input type="date" value={newTrainee.birthDate} onChange={e => setNewTrainee({...newTrainee, birthDate: e.target.value})} className="h-12 rounded-xl bg-slate-50 border-none shadow-inner" />
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Ruolo Aziendale</Label>
-                <Input value={newTrainee.jobRole} onChange={e => setNewTrainee({...newTrainee, jobRole: e.target.value})} placeholder="es. Operaio, Impiegato, RSPP..." className="h-12 rounded-xl bg-slate-50 border-none shadow-inner" />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Email</Label>
-                  <Input type="email" value={newTrainee.email} onChange={e => setNewTrainee({...newTrainee, email: e.target.value})} placeholder="nome@mail.it" className="h-12 rounded-xl bg-slate-50 border-none shadow-inner" />
-                </div>
-                <div className="space-y-2">
-                  <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Recapito Telefonico</Label>
-                  <Input value={newTrainee.phone} onChange={e => setNewTrainee({...newTrainee, phone: e.target.value})} placeholder="Cellulare" className="h-12 rounded-xl bg-slate-50 border-none shadow-inner" />
-                </div>
-              </div>
-            </div>
-            <DialogFooter className="p-6 border-t bg-slate-50/50">
-              <Button variant="ghost" onClick={() => setIsAddTraineeOpen(false)} className="font-bold">Annulla</Button>
-              <Button 
-                onClick={() => { 
-                  if(newTrainee.name) { 
-                    const traineeWithId = {...newTrainee, id: `TRN-${Date.now()}`};
-                    setDeadlineTrainees([...deadlineTrainees, traineeWithId]); 
-                    setNewTrainee({name:"", birthPlace:"", birthDate:"", jobRole:"", hireDate:"", phone:"", email:""}); 
-                    setIsAddTraineeOpen(false); 
-                  } 
-                }} 
-                className="font-black px-10 rounded-xl h-12 shadow-lg"
-              >
-                Salva Corsista
-              </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
