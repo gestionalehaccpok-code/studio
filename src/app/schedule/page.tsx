@@ -53,7 +53,9 @@ import {
   Tag,
   FileText,
   Copy,
-  ShieldCheck
+  ShieldCheck,
+  ChevronDown,
+  ChevronUp
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -186,7 +188,6 @@ export default function ScadenzarioPage() {
     }).sort((a, b) => a.deadline.localeCompare(b.deadline));
   }, [allPendingItems, searchClient, searchService, statusFilter, dateFrom, dateTo]);
 
-  // Modal Service Filtering Logic
   const filteredCatalogServices = useMemo(() => {
     return catalogServices.filter(s => {
       const matchesCategory = activeCategory === 'all' || s.category === activeCategory;
@@ -200,7 +201,6 @@ export default function ScadenzarioPage() {
     return catalogCategories.find(c => c.name === activeCategory)?.subcategories || [];
   }, [activeCategory, catalogCategories]);
 
-  // Contracts for Selected Client
   const contractsOfSelectedClient = useMemo(() => {
     if (!selectedClientId) return [];
     return jobs.filter(j => j.clientId === selectedClientId && (j.status === 'active' || j.status === 'terminated'));
@@ -298,7 +298,6 @@ export default function ScadenzarioPage() {
           createdBy: currentUserProfile.id
         };
 
-        // Evita di passare campi undefined a Firestore
         if (item.inspectionData) {
           newJob.inspectionData = item.inspectionData;
         }
@@ -345,11 +344,6 @@ export default function ScadenzarioPage() {
     setScheduledItems([...scheduledItems, newItem]);
     setIsImportModalOpen(false);
     toast({ title: "Dati Importati", description: `Configurazione caricata dal contratto ${contractId}.` });
-  };
-
-  const formatDateSafe = (dateStr?: string) => {
-    if (!dateStr || dateStr.trim() === '') return '—';
-    try { return format(parseISO(dateStr), 'dd/MM/yyyy'); } catch (e) { return '—'; }
   };
 
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
@@ -461,7 +455,6 @@ export default function ScadenzarioPage() {
             </DialogHeader>
 
             <div className="flex-1 overflow-y-auto p-10 bg-slate-50/30 space-y-10">
-              {/* Sezione 1: Cliente */}
               <div className="space-y-6">
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-2">
@@ -510,7 +503,6 @@ export default function ScadenzarioPage() {
                 </ScrollArea>
               </div>
 
-              {/* Sezione 2: Selezione Prestazioni */}
               {selectedClientId && (
                 <div className="space-y-6 animate-in fade-in duration-500">
                   <div className="flex items-center justify-between border-b pb-4">
@@ -566,7 +558,6 @@ export default function ScadenzarioPage() {
                 </div>
               )}
 
-              {/* Sezione 3: Configurazione Voci in Pianificazione */}
               {scheduledItems.length > 0 && (
                 <div className="space-y-6 animate-in fade-in duration-500">
                   <div className="flex items-center gap-2 mb-4">
@@ -575,87 +566,177 @@ export default function ScadenzarioPage() {
                   </div>
 
                   <div className="grid gap-6">
-                    {scheduledItems.map((item) => (
-                      <Card key={item.id} className="overflow-hidden border-none shadow-lg bg-white rounded-3xl group">
-                        <div className="p-6">
-                          <div className="flex items-center justify-between mb-6">
-                            <div className="flex items-center gap-4">
-                              <div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm">
-                                {item.type === 'campionamento' ? <FlaskConical className="h-6 w-6" /> : <ShieldCheck className="h-6 w-6" />}
-                              </div>
-                              <div>
-                                <h4 className="font-black text-slate-800 leading-tight">{item.name}</h4>
-                                <Badge variant="outline" className="mt-1 uppercase text-[8px] font-black border-primary/20 text-primary">
-                                  {item.type}
-                                </Badge>
-                              </div>
-                            </div>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive rounded-full" onClick={() => handleRemoveScheduledItem(item.id)}>
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-
-                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 pt-6 border-t border-slate-50">
-                            <div className="space-y-2">
-                              <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Prima Scadenza</Label>
-                              <Input 
-                                type="date" 
-                                value={item.date} 
-                                onChange={e => updateScheduledItem(item.id, { date: e.target.value })} 
-                                className="h-10 rounded-xl bg-slate-50 border-none shadow-inner font-bold"
-                              />
-                            </div>
-                            <div className="space-y-2">
-                              <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Prezzo Un. (€)</Label>
-                              <Input 
-                                type="number" 
-                                value={item.price} 
-                                onChange={e => updateScheduledItem(item.id, { price: parseFloat(e.target.value) })} 
-                                className="h-10 rounded-xl bg-slate-50 border-none shadow-inner font-black text-primary"
-                              />
-                            </div>
-                            <div className="space-y-2">
-                              <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Ricorrenze (N.)</Label>
-                              <Input 
-                                type="number" 
-                                value={item.repetitions} 
-                                onChange={e => updateScheduledItem(item.id, { repetitions: parseInt(e.target.value) })} 
-                                className="h-10 rounded-xl bg-slate-50 border-none shadow-inner"
-                              />
-                            </div>
-                            <div className="space-y-2">
-                              <div className="flex justify-between items-center ml-1">
-                                <Label className="text-[10px] uppercase font-black text-slate-400">Intervallo (Mesi)</Label>
-                                <span className="text-[8px] font-black text-primary uppercase">Default: {item.defaultDuration}m</span>
-                              </div>
-                              <Input 
-                                type="number" 
-                                value={item.interval} 
-                                onChange={e => updateScheduledItem(item.id, { interval: parseInt(e.target.value) })} 
-                                className="h-10 rounded-xl bg-slate-50 border-none shadow-inner"
-                              />
-                            </div>
-                          </div>
-
-                          {/* Anteprima scadenze per questa voce */}
-                          <div className="mt-6 pt-4 border-t border-dashed">
-                            <p className="text-[9px] font-black uppercase text-slate-400 mb-2 flex items-center gap-2">
-                              <Clock className="h-3 w-3" /> Prospetto Ricorrenze per questa voce
-                            </p>
-                            <div className="flex flex-wrap gap-2">
-                              {Array.from({ length: item.repetitions }).map((_, i) => {
-                                const occDate = format(addMonths(parseISO(item.date), i * item.interval), 'dd/MM/yyyy');
-                                return (
-                                  <Badge key={i} variant="secondary" className="bg-white border text-[8px] font-bold px-2 py-1 h-6">
-                                    #{i+1}: {occDate}
+                    {scheduledItems.map((item) => {
+                      const serviceInfo = catalogServices.find(s => s.id === item.serviceId);
+                      const isTraining = serviceInfo?.type === 'formazione';
+                      return (
+                        <Card key={item.id} className="overflow-hidden border-none shadow-lg bg-white rounded-3xl group">
+                          <div className="p-6">
+                            <div className="flex items-center justify-between mb-6">
+                              <div className="flex items-center gap-4">
+                                <div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm">
+                                  {item.type === 'campionamento' ? <FlaskConical className="h-6 w-6" /> : isTraining ? <GraduationCap className="h-6 w-6" /> : <ShieldCheck className="h-6 w-6" />}
+                                </div>
+                                <div>
+                                  <h4 className="font-black text-slate-800 leading-tight">{item.name}</h4>
+                                  <Badge variant="outline" className="mt-1 uppercase text-[8px] font-black border-primary/20 text-primary">
+                                    {item.type}
                                   </Badge>
-                                );
-                              })}
+                                </div>
+                              </div>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive rounded-full" onClick={() => handleRemoveScheduledItem(item.id)}>
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 pt-6 border-t border-slate-50">
+                              <div className="space-y-2">
+                                <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Prima Scadenza</Label>
+                                <Input 
+                                  type="date" 
+                                  value={item.date} 
+                                  onChange={e => updateScheduledItem(item.id, { date: e.target.value })} 
+                                  className="h-10 rounded-xl bg-slate-50 border-none shadow-inner font-bold"
+                                />
+                              </div>
+                              <div className="space-y-2">
+                                <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Prezzo Un. (€)</Label>
+                                <Input 
+                                  type="number" 
+                                  value={item.price} 
+                                  onChange={e => updateScheduledItem(item.id, { price: parseFloat(e.target.value) })} 
+                                  className="h-10 rounded-xl bg-slate-50 border-none shadow-inner font-black text-primary"
+                                />
+                              </div>
+                              <div className="space-y-2">
+                                <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Ricorrenze (N.)</Label>
+                                <Input 
+                                  type="number" 
+                                  value={item.repetitions} 
+                                  onChange={e => updateScheduledItem(item.id, { repetitions: parseInt(e.target.value) })} 
+                                  className="h-10 rounded-xl bg-slate-50 border-none shadow-inner"
+                                />
+                              </div>
+                              <div className="space-y-2">
+                                <div className="flex justify-between items-center ml-1">
+                                  <Label className="text-[10px] uppercase font-black text-slate-400">Intervallo (Mesi)</Label>
+                                  <span className="text-[8px] font-black text-primary uppercase">Default: {item.defaultDuration}m</span>
+                                </div>
+                                <Input 
+                                  type="number" 
+                                  value={item.interval} 
+                                  onChange={e => updateScheduledItem(item.id, { interval: parseInt(e.target.value) })} 
+                                  className="h-10 rounded-xl bg-slate-50 border-none shadow-inner"
+                                />
+                              </div>
+                            </div>
+
+                            {isTraining && (
+                              <div className="mt-8 space-y-4 pt-6 border-t border-dashed border-slate-200">
+                                <div className="flex items-center justify-between">
+                                  <div className="flex items-center gap-2">
+                                    <Users className="h-4 w-4 text-primary" />
+                                    <Label className="text-[10px] uppercase font-black text-primary tracking-widest">Nominativi Partecipanti ({item.trainees.length})</Label>
+                                  </div>
+                                  <div className="flex gap-2">
+                                    <Button 
+                                      variant="outline" 
+                                      size="sm" 
+                                      className="h-8 rounded-lg font-black text-[9px] uppercase border-primary/20 text-primary gap-1.5"
+                                      onClick={() => { setActiveItemForExtraction(item.id); traineeFileInputRef.current?.click(); }}
+                                      disabled={isExtractingTrainees}
+                                    >
+                                      {isExtractingTrainees ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scan className="h-3 w-3" />} AI Scan
+                                    </Button>
+                                    <Button 
+                                      variant="outline" 
+                                      size="sm" 
+                                      className="h-8 rounded-lg font-black text-[9px] uppercase border-primary/20 text-primary gap-1.5"
+                                      onClick={() => updateScheduledItem(item.id, { trainees: [...item.trainees, { name: "", birthPlace: "", birthDate: "", jobRole: "" }] })}
+                                    >
+                                      <Plus className="h-3 w-3" /> Aggiungi
+                                    </Button>
+                                  </div>
+                                </div>
+                                
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                                  {item.trainees.map((t, tIdx) => (
+                                    <div key={tIdx} className="bg-slate-50/50 p-3 rounded-xl border border-slate-100 shadow-sm space-y-2 relative group/trainee transition-all hover:bg-white">
+                                      <div className="flex flex-col gap-1.5">
+                                        <Input 
+                                          placeholder="Nome e Cognome..." 
+                                          value={t.name} 
+                                          onChange={(e) => {
+                                            const nt = [...item.trainees];
+                                            nt[tIdx].name = e.target.value;
+                                            updateScheduledItem(item.id, { trainees: nt });
+                                          }}
+                                          className="h-8 text-xs font-bold border-none bg-white shadow-none focus-visible:ring-1 ring-primary/20"
+                                        />
+                                        <div className="flex gap-2">
+                                          <Input 
+                                            placeholder="Luogo nascita..." 
+                                            value={t.birthPlace} 
+                                            onChange={(e) => {
+                                              const nt = [...item.trainees];
+                                              nt[tIdx].birthPlace = e.target.value;
+                                              updateScheduledItem(item.id, { trainees: nt });
+                                            }}
+                                            className="h-7 text-[9px] font-medium border-none bg-white/50"
+                                          />
+                                          <Input 
+                                            type="date"
+                                            value={t.birthDate} 
+                                            onChange={(e) => {
+                                              const nt = [...item.trainees];
+                                              nt[tIdx].birthDate = e.target.value;
+                                              updateScheduledItem(item.id, { trainees: nt });
+                                            }}
+                                            className="h-7 text-[9px] font-medium border-none bg-white/50"
+                                          />
+                                        </div>
+                                      </div>
+                                      <Button 
+                                        variant="ghost" 
+                                        size="icon" 
+                                        className="absolute -top-2 -right-2 h-6 w-6 bg-red-100 text-red-600 rounded-full opacity-0 group-hover/trainee:opacity-100 transition-opacity shadow-sm"
+                                        onClick={() => {
+                                          updateScheduledItem(item.id, { trainees: item.trainees.filter((_, i) => i !== tIdx) });
+                                        }}
+                                      >
+                                        <X className="h-3 w-3" />
+                                      </Button>
+                                    </div>
+                                  ))}
+                                  {item.trainees.length === 0 && (
+                                    <div className="col-span-full py-6 flex flex-col items-center justify-center text-muted-foreground italic bg-slate-50 border border-dashed rounded-xl">
+                                      <Users className="h-6 w-6 mb-2 opacity-10" />
+                                      <p className="text-[10px] font-bold uppercase tracking-widest">Nessun partecipante inserito.</p>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            )}
+
+                            <div className="mt-6 pt-4 border-t border-dashed">
+                              <p className="text-[9px] font-black uppercase text-slate-400 mb-2 flex items-center gap-2">
+                                <Clock className="h-3 w-3" /> Prospetto Ricorrenze per questa voce
+                              </p>
+                              <div className="flex flex-wrap gap-2">
+                                {Array.from({ length: item.repetitions }).map((_, i) => {
+                                  const occDate = format(addMonths(parseISO(item.date), i * item.interval), 'dd/MM/yyyy');
+                                  return (
+                                    <Badge key={i} variant="secondary" className="bg-white border text-[8px] font-bold px-2 py-1 h-6">
+                                      #{i+1}: {occDate}
+                                    </Badge>
+                                  );
+                                })}
+                              </div>
                             </div>
                           </div>
-                        </div>
-                      </Card>
-                    ))}
+                        </Card>
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -808,7 +889,7 @@ export default function ScadenzarioPage() {
                                 </div>
                                 <div className="text-right">
                                   <p className="text-[10px] font-black uppercase text-slate-400 mb-1">Scadenza Attesa</p>
-                                  <p className="text-lg font-black text-slate-700">{formatDateSafe(contract.endDate)}</p>
+                                  <p className="text-lg font-black text-slate-700">{contract.endDate ? format(parseISO(contract.endDate), 'dd/MM/yyyy') : '—'}</p>
                                 </div>
                               </div>
 
@@ -859,7 +940,7 @@ export default function ScadenzarioPage() {
                                           {t.jobRole && <Badge variant="secondary" className="text-[8px] font-bold uppercase">{t.jobRole}</Badge>}
                                         </div>
                                         <div className="grid grid-cols-2 gap-3 text-[10px] text-muted-foreground border-t pt-3 font-medium">
-                                          <div className="flex items-center gap-1.5"><Calendar className="h-3 w-3 text-primary" /> {formatDateSafe(t.birthDate)}</div>
+                                          <div className="flex items-center gap-1.5"><Calendar className="h-3 w-3 text-primary" /> {t.birthDate ? format(parseISO(t.birthDate), 'dd/MM/yyyy') : '—'}</div>
                                           <div className="flex items-center gap-1.5"><MapPin className="h-3 w-3 text-primary" /> {t.birthPlace || '—'}</div>
                                           {t.email && <div className="flex items-center gap-1.5 truncate"><Mail className="h-3 w-3 text-primary" /> {t.email}</div>}
                                           {t.phone && <div className="flex items-center gap-1.5 truncate"><Phone className="h-3 w-3 text-primary" /> {t.phone}</div>}
@@ -883,6 +964,8 @@ export default function ScadenzarioPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*" onChange={handleExtractTrainees} />
       </div>
     </DashboardLayout>
   );
