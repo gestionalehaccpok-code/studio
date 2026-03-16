@@ -55,7 +55,9 @@ import {
   Copy,
   ShieldCheck,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Link2,
+  LayoutGrid
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -71,6 +73,31 @@ import { extractTraineeData } from "@/ai/flows/ai-trainee-data-extractor";
 import { useRouter } from "next/navigation";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import React from "react";
+
+const PROVINCE_TO_REGION: Record<string, string> = {
+  'CH': 'Abruzzo', 'AQ': 'Abruzzo', 'PE': 'Abruzzo', 'TE': 'Abruzzo',
+  'MT': 'Basilicata', 'PZ': 'Basilicata',
+  'CZ': 'Calabria', 'CS': 'Calabria', 'KR': 'Calabria', 'RC': 'Calabria', 'VV': 'Calabria',
+  'AV': 'Campania', 'BN': 'Campania', 'CE': 'Campania', 'NA': 'Campania', 'SA': 'Campania',
+  'BO': 'Emilia-Romagna', 'FE': 'Emilia-Romagna', 'FC': 'Emilia-Romagna', 'MO': 'Emilia-Romagna', 'PR': 'Emilia-Romagna', 'PC': 'Emilia-Romagna', 'RA': 'Emilia-Romagna', 'RE': 'Emilia-Romagna', 'RN': 'Emilia-Romagna',
+  'GO': 'Friuli-Venezia Giulia', 'PN': 'Friuli-Venezia Giulia', 'TS': 'Friuli-Venezia Giulia', 'UD': 'Friuli-Venezia Giulia',
+  'FR': 'Lazio', 'LT': 'Lazio', 'RI': 'Lazio', 'RM': 'Lazio', 'VT': 'Lazio',
+  'GE': 'Liguria', 'IM': 'Liguria', 'SP': 'Liguria', 'SV': 'Liguria',
+  'BG': 'Lombardia', 'BS': 'Lombardia', 'CO': 'Lombardia', 'CR': 'Lombardia', 'LC': 'Lombardia', 'LO': 'Lombardia', 'MN': 'Lombardia', 'MI': 'Lombardia', 'MB': 'Lombardia', 'PV': 'Lombardia', 'SO': 'Lombardia', 'VA': 'Lombardia',
+  'AN': 'Marche', 'AP': 'Marche', 'FM': 'Marche', 'MC': 'Marche', 'PU': 'Marche',
+  'CB': 'Molise', 'IS': 'Molise',
+  'AL': 'Piemonte', 'AT': 'Piemonte', 'BI': 'Piemonte', 'CN': 'Piemonte', 'NO': 'Piemonte', 'TO': 'Piemonte', 'VB': 'Piemonte', 'VC': 'Piemonte',
+  'BA': 'Puglia', 'BT': 'Puglia', 'BR': 'Puglia', 'FG': 'Puglia', 'LE': 'Puglia', 'TA': 'Puglia',
+  'CA': 'Sardegna', 'NU': 'Sardegna', 'OR': 'Sardegna', 'SS': 'Sardegna', 'SU': 'Sardegna',
+  'AG': 'Sicilia', 'CL': 'Sicilia', 'CT': 'Sicilia', 'EN': 'Sicilia', 'ME': 'Sicilia', 'PA': 'Sicilia', 'RG': 'Sicilia', 'SR': 'Sicilia', 'TP': 'Sicilia',
+  'AR': 'Toscana', 'FI': 'Toscana', 'GR': 'Toscana', 'LI': 'Toscana', 'LU': 'Toscana', 'MS': 'Toscana', 'PI': 'Toscana', 'PT': 'Toscana', 'PO': 'Toscana', 'SI': 'Toscana',
+  'BZ': 'Trentino-Alto Adige', 'TN': 'Trentino-Alto Adige',
+  'PG': 'Umbria', 'TR': 'Umbria',
+  'AO': 'Valle d\'Aosta',
+  'BL': 'Veneto', 'PD': 'Veneto', 'RO': 'Veneto', 'TV': 'Veneto', 'VE': 'Veneto', 'VR': 'Veneto', 'VI': 'Veneto',
+};
+
+const REGIONS = Object.values(PROVINCE_TO_REGION).filter((v, i, a) => a.indexOf(v) === i).sort();
 
 interface ScheduledItemConfig {
   id: string;
@@ -100,9 +127,14 @@ export default function ScadenzarioPage() {
 
   // Filter States
   const [searchClient, setSearchClient] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [subcategoryFilter, setSubcategoryFilter] = useState("all");
   const [serviceFilter, setServiceFilter] = useState("all");
   const [teamFilter, setTeamFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [regionFilter, setRegionFilter] = useState("all");
+  const [provinceFilter, setProvinceFilter] = useState("");
+  const [cityFilter, setCityFilter] = useState("");
   const [dateFrom, setDateFrom] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [dateTo, setDateTo] = useState(format(addMonths(new Date(), 3), 'yyyy-MM-dd'));
 
@@ -147,8 +179,6 @@ export default function ScadenzarioPage() {
 
   const allPendingItems = useMemo(() => {
     const items: any[] = [];
-    // Only show items explicitly marked as 'scheduled'.
-    // Active contract items are managed in "Office Tasks" and "Contracts" sections.
     const accessibleJobs = jobs.filter(job => job.status === 'scheduled');
 
     accessibleJobs.forEach(job => {
@@ -162,6 +192,8 @@ export default function ScadenzarioPage() {
             jobStatus: job.status,
             clientId: job.clientId,
             clientName: client?.name || "N/D",
+            clientProvince: client?.province || "",
+            clientCity: client?.city || "",
             serviceName: item.name, 
             serviceId: item.serviceId,
             deadline: item.plannedDeadline || job.endDate, 
@@ -179,11 +211,21 @@ export default function ScadenzarioPage() {
 
   const filteredItems = useMemo(() => {
     return allPendingItems.filter(item => {
+      const sDetail = catalogServices.find(s => s.id === item.serviceId);
+      
       const matchesClient = item.clientName.toLowerCase().includes(searchClient.toLowerCase());
+      const matchesCategory = categoryFilter === "all" || sDetail?.category === categoryFilter;
+      const matchesSubcategory = subcategoryFilter === "all" || sDetail?.subcategory === subcategoryFilter;
       const matchesService = serviceFilter === "all" || item.serviceId === serviceFilter;
       const matchesTeam = teamFilter === "all" || item.createdBy === teamFilter;
       const matchesStatus = statusFilter === "all" || item.status === statusFilter;
       
+      // Geographic matches
+      const clientRegion = PROVINCE_TO_REGION[item.clientProvince.toUpperCase()] || "";
+      const matchesRegion = regionFilter === "all" || clientRegion === regionFilter;
+      const matchesProvince = !provinceFilter || item.clientProvince.toLowerCase().includes(provinceFilter.toLowerCase());
+      const matchesCity = !cityFilter || item.clientCity.toLowerCase().includes(cityFilter.toLowerCase());
+
       let matchesDate = true;
       try {
         const itemDate = parseISO(item.deadline);
@@ -192,9 +234,18 @@ export default function ScadenzarioPage() {
         matchesDate = isWithinInterval(itemDate, { start: startOfDay(start), end: endOfDay(end) });
       } catch (e) { matchesDate = true; }
 
-      return matchesClient && matchesService && matchesTeam && matchesStatus && matchesDate;
+      return matchesClient && 
+             matchesCategory && 
+             matchesSubcategory && 
+             matchesService && 
+             matchesTeam && 
+             matchesStatus && 
+             matchesRegion && 
+             matchesProvince && 
+             matchesCity && 
+             matchesDate;
     }).sort((a, b) => a.deadline.localeCompare(b.deadline));
-  }, [allPendingItems, searchClient, serviceFilter, teamFilter, statusFilter, dateFrom, dateTo]);
+  }, [allPendingItems, catalogServices, searchClient, categoryFilter, subcategoryFilter, serviceFilter, teamFilter, statusFilter, regionFilter, provinceFilter, cityFilter, dateFrom, dateTo]);
 
   const filteredCatalogServices = useMemo(() => {
     return catalogServices.filter(s => {
@@ -208,6 +259,20 @@ export default function ScadenzarioPage() {
     if (activeCategory === 'all') return [];
     return catalogCategories.find(c => c.name === activeCategory)?.subcategories || [];
   }, [activeCategory, catalogCategories]);
+
+  const subcategoriesForFilterCategory = useMemo(() => {
+    if (categoryFilter === 'all') return [];
+    return catalogCategories.find(c => c.name === categoryFilter)?.subcategories || [];
+  }, [categoryFilter, catalogCategories]);
+
+  const servicesForFilterSubcategory = useMemo(() => {
+    if (categoryFilter === 'all') return catalogServices;
+    return catalogServices.filter(s => {
+      const matchesCat = s.category === categoryFilter;
+      const matchesSub = subcategoryFilter === 'all' || s.subcategory === subcategoryFilter;
+      return matchesCat && matchesSub;
+    });
+  }, [categoryFilter, subcategoryFilter, catalogServices]);
 
   const contractsOfSelectedClient = useMemo(() => {
     if (!selectedClientId) return [];
@@ -285,7 +350,6 @@ export default function ScadenzarioPage() {
       for (let i = 0; i < item.repetitions; i++) {
         const currentDeadlineDate = format(addMonths(baseDate, i * item.interval), 'yyyy-MM-dd');
         
-        // Clean optional fields to avoid Firestore undefined error
         const cleanInspectionData = item.inspectionData && (
           item.inspectionData.tamponi.length > 0 || 
           item.inspectionData.prelieviAcqua.length > 0 || 
@@ -364,9 +428,14 @@ export default function ScadenzarioPage() {
 
   const resetFilters = () => {
     setSearchClient("");
+    setCategoryFilter("all");
+    setSubcategoryFilter("all");
     setServiceFilter("all");
     setTeamFilter("all");
     setStatusFilter("all");
+    setRegionFilter("all");
+    setProvinceFilter("");
+    setCityFilter("");
     setDateFrom(format(new Date(), 'yyyy-MM-dd'));
     setDateTo(format(addMonths(new Date(), 3), 'yyyy-MM-dd'));
   };
@@ -389,22 +458,45 @@ export default function ScadenzarioPage() {
         </div>
 
         <Card className="shadow-sm border-none bg-white p-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 items-end">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-6">
+            {/* Prima riga: Cliente e Servizio (Cascading) */}
             <div className="space-y-1.5">
               <Label className="text-[10px] uppercase font-black text-muted-foreground">Cliente</Label>
               <Input placeholder="Ragione sociale..." value={searchClient} onChange={e=>setSearchClient(e.target.value)} className="h-9 text-xs" />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-[10px] uppercase font-black text-muted-foreground">Servizio</Label>
+              <Label className="text-[10px] uppercase font-black text-muted-foreground">Area / Categoria</Label>
+              <Select value={categoryFilter} onValueChange={(v) => { setCategoryFilter(v); setSubcategoryFilter("all"); setServiceFilter("all"); }}>
+                <SelectTrigger className="h-9 text-xs">
+                  <SelectValue placeholder="Tutte" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tutte le categorie</SelectItem>
+                  {catalogCategories.map(c => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground">Sottocategoria</Label>
+              <Select value={subcategoryFilter} onValueChange={(v) => { setSubcategoryFilter(v); setServiceFilter("all"); }} disabled={categoryFilter === 'all'}>
+                <SelectTrigger className="h-9 text-xs">
+                  <SelectValue placeholder="Tutte" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tutte le sottocategorie</SelectItem>
+                  {subcategoriesForFilterCategory.map((sub, i) => <SelectItem key={i} value={sub}>{sub}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground">Prestazione Specifica</Label>
               <Select value={serviceFilter} onValueChange={setServiceFilter}>
                 <SelectTrigger className="h-9 text-xs">
-                  <SelectValue placeholder="Tutti i servizi" />
+                  <SelectValue placeholder="Tutte" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Tutti i servizi</SelectItem>
-                  {catalogServices.map(s => (
-                    <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
-                  ))}
+                  {servicesForFilterSubcategory.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
@@ -422,8 +514,30 @@ export default function ScadenzarioPage() {
                 </SelectContent>
               </Select>
             </div>
+
+            {/* Seconda riga: Geografia e Team */}
             <div className="space-y-1.5">
-              <Label className="text-[10px] uppercase font-black text-muted-foreground">Team / Referente</Label>
+              <Label className="text-[10px] uppercase font-black text-muted-foreground">Regione</Label>
+              <Select value={regionFilter} onValueChange={setRegionFilter}>
+                <SelectTrigger className="h-9 text-xs">
+                  <SelectValue placeholder="Tutte" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tutte le regioni</SelectItem>
+                  {REGIONS.map(reg => <SelectItem key={reg} value={reg}>{reg}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground">Provincia (Sigla)</Label>
+              <Input placeholder="es. MI" maxLength={2} value={provinceFilter} onChange={e=>setProvinceFilter(e.target.value)} className="h-9 text-xs uppercase" />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground">Città</Label>
+              <Input placeholder="Comune..." value={cityFilter} onChange={e=>setCityFilter(e.target.value)} className="h-9 text-xs" />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground">Referente / Team</Label>
               <Select value={teamFilter} onValueChange={setTeamFilter}>
                 <SelectTrigger className="h-9 text-xs">
                   <SelectValue placeholder="Tutto il team" />
@@ -436,17 +550,19 @@ export default function ScadenzarioPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-1.5">
-              <Label className="text-[10px] uppercase font-black text-muted-foreground">Periodo Dal</Label>
-              <Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-9 text-xs" />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-[10px] uppercase font-black text-muted-foreground">Periodo Al</Label>
-              <Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-9 text-xs" />
+            <div className="flex items-end gap-2">
+              <div className="flex-1 space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Dal</Label>
+                <Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-9 text-xs" />
+              </div>
+              <div className="flex-1 space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Al</Label>
+                <Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-9 text-xs" />
+              </div>
             </div>
           </div>
-          <div className="flex justify-end mt-4">
-            <Button variant="ghost" size="sm" onClick={resetFilters} className="text-[10px] font-black uppercase gap-2">
+          <div className="flex justify-end mt-6">
+            <Button variant="ghost" size="sm" onClick={resetFilters} className="text-[10px] font-black uppercase gap-2 h-9">
               <X className="h-3 w-3" /> Resetta Filtri
             </Button>
           </div>
@@ -458,7 +574,7 @@ export default function ScadenzarioPage() {
               <TableHeader>
                 <TableRow className="bg-slate-50/50 h-12">
                   <TableHead className="font-black uppercase text-[10px] pl-6">Scadenza</TableHead>
-                  <TableHead className="font-black uppercase text-[10px]">Cliente</TableHead>
+                  <TableHead className="font-black uppercase text-[10px]">Cliente / Zona</TableHead>
                   <TableHead className="font-black uppercase text-[10px]">Servizio / Prestazione</TableHead>
                   <TableHead className="font-black uppercase text-[10px]">Referente</TableHead>
                   <TableHead className="font-black uppercase text-[10px]">Stato</TableHead>
@@ -470,6 +586,7 @@ export default function ScadenzarioPage() {
                   <TableRow><TableCell colSpan={6} className="h-32 text-center text-muted-foreground">Caricamento dati...</TableCell></TableRow>
                 ) : filteredItems.map((item) => {
                   const creator = users.find(u => u.id === item.createdBy);
+                  const region = PROVINCE_TO_REGION[item.clientProvince.toUpperCase()] || "N/D";
                   return (
                     <TableRow key={item.uniqueId} className="hover:bg-slate-50/50 transition-colors group">
                       <TableCell className="pl-6">
@@ -479,14 +596,24 @@ export default function ScadenzarioPage() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <span className="font-bold text-sm text-slate-700">{item.clientName}</span>
+                        <div className="flex flex-col">
+                          <span className="font-bold text-sm text-slate-700">{item.clientName}</span>
+                          <div className="flex items-center gap-1.5 text-[9px] font-black uppercase text-muted-foreground tracking-tighter mt-0.5">
+                            <MapPin className="h-2.5 w-2.5" /> {item.clientCity} ({item.clientProvince}) • {region}
+                          </div>
+                        </div>
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
                           <div className="p-1.5 bg-primary/10 rounded-lg text-primary">
                             {item.serviceName.toLowerCase().includes('formazione') ? <GraduationCap className="h-3.5 w-3.5" /> : <ShieldCheck className="h-3.5 w-3.5" />}
                           </div>
-                          <span className="font-medium text-xs text-slate-600">{item.serviceName}</span>
+                          <div className="flex flex-col">
+                            <span className="font-bold text-xs text-slate-700">{item.serviceName}</span>
+                            {catalogServices.find(s=>s.id===item.serviceId)?.category && (
+                              <span className="text-[8px] font-black text-primary uppercase">{catalogServices.find(s=>s.id===item.serviceId)?.category}</span>
+                            )}
+                          </div>
                         </div>
                       </TableCell>
                       <TableCell>
@@ -513,7 +640,7 @@ export default function ScadenzarioPage() {
                 {!isLoadingJobs && filteredItems.length === 0 && (
                   <TableRow>
                     <TableCell colSpan={6} className="h-48 text-center text-muted-foreground italic">
-                      Nessuna scadenza trovata nel periodo selezionato.
+                      Nessuna scadenza trovata per i criteri selezionati.
                     </TableCell>
                   </TableRow>
                 )}
@@ -542,6 +669,7 @@ export default function ScadenzarioPage() {
             </DialogHeader>
 
             <div className="flex-1 overflow-y-auto p-10 bg-slate-50/30 space-y-10">
+              {/* Step 1: Client Selection */}
               <div className="space-y-6">
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-2">
@@ -862,7 +990,6 @@ export default function ScadenzarioPage() {
               <ScrollArea className="h-full p-6">
                 <div className="space-y-6">
                   {contractsOfSelectedClient.map(contract => {
-                    // Filter items that are not yet scheduled
                     const unpostedItems = (contract.items || []).filter(item => {
                       return !allPendingItems.some(scheduled => 
                         scheduled.clientId === selectedClientId && 
@@ -913,12 +1040,6 @@ export default function ScadenzarioPage() {
                     <div className="flex flex-col items-center justify-center py-16 text-muted-foreground italic">
                       <Info className="h-10 w-10 opacity-10 mb-2" />
                       <p className="text-sm">Nessun contratto attivo trovato per questo cliente.</p>
-                    </div>
-                  )}
-                  {contractsOfSelectedClient.length > 0 && contractsOfSelectedClient.every(c => (c.items || []).every(item => allPendingItems.some(s => s.clientId === selectedClientId && s.serviceId === item.serviceId && s.jobStatus === 'scheduled'))) && (
-                    <div className="flex flex-col items-center justify-center py-16 text-muted-foreground italic text-center px-8">
-                      <CheckCircle2 className="h-10 w-10 opacity-10 mb-2 text-green-600" />
-                      <p className="text-sm font-bold text-slate-500">Tutti i servizi contrattualizzati sono già stati inseriti nello scadenzario.</p>
                     </div>
                   )}
                 </div>
