@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -382,45 +381,51 @@ export default function ScadenzarioPage() {
             </DialogHeader>
 
             <div className="flex-1 overflow-y-auto p-10 bg-slate-50/30 space-y-10">
-              {/* Sezione 1: Cliente */}
-              <div className="space-y-4">
+              {/* Sezione 1: Cliente (Identico ai Contratti) */}
+              <div className="space-y-6">
                 <div className="flex items-center gap-2 mb-2">
                   <div className="h-6 w-6 rounded-full bg-primary text-white flex items-center justify-center text-[10px] font-black">1</div>
                   <Label className="text-[11px] uppercase font-black text-slate-500 tracking-wider">Identificazione Committente</Label>
                 </div>
-                <Card className="border-none shadow-sm bg-white overflow-hidden">
-                  <div className="p-6 space-y-4">
-                    <div className="relative">
-                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      <Input 
-                        placeholder="Cerca cliente per nome o P.IVA..." 
-                        value={clientSearch} 
-                        onChange={e=>setClientSearch(e.target.value)} 
-                        className="pl-10 h-12 rounded-xl bg-slate-50 border-none shadow-inner" 
-                      />
-                    </div>
-                    <ScrollArea className="h-48 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-2">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                        {clients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).map(c => (
-                          <div 
-                            key={c.id} 
-                            className={cn(
-                              "p-3 rounded-xl cursor-pointer transition-all flex items-center justify-between group",
-                              selectedClientId === c.id ? "bg-primary text-white shadow-md scale-[1.02]" : "bg-white hover:bg-slate-100 text-slate-700"
-                            )} 
-                            onClick={()=>setSelectedClientId(c.id)}
-                          >
-                            <div className="flex items-center gap-3">
-                              <Building2 className={cn("h-4 w-4", selectedClientId === c.id ? "text-white" : "text-slate-400")} />
-                              <span className="text-xs font-bold truncate max-w-[200px]">{c.name}</span>
-                            </div>
-                            {selectedClientId === c.id && <CheckCircle2 className="h-4 w-4" />}
+                <div className="relative">
+                  <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                  <Input 
+                    placeholder="Cerca per Ragione Sociale o P.IVA..." 
+                    className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold"
+                    value={clientSearch}
+                    onChange={e => setClientSearch(e.target.value)}
+                  />
+                </div>
+                <ScrollArea className="h-64 rounded-[2rem] border-none bg-transparent">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {clients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase()) || c.vatNumber.includes(clientSearch)).map(c => (
+                      <div 
+                        key={c.id} 
+                        className={cn(
+                          "p-6 rounded-3xl border-2 transition-all flex items-center justify-between bg-white group hover:ring-4 ring-primary/5 cursor-pointer",
+                          selectedClientId === c.id ? "border-primary shadow-xl scale-[1.02]" : "border-transparent shadow-sm"
+                        )}
+                        onClick={() => setSelectedClientId(c.id)}
+                      >
+                        <div className="flex items-center gap-4">
+                          <div className={cn(
+                            "p-3 rounded-2xl shadow-sm transition-colors",
+                            selectedClientId === c.id ? "bg-primary text-white" : "bg-slate-50 text-slate-400 group-hover:bg-slate-100"
+                          )}>
+                            <Building2 className="h-6 w-6" />
                           </div>
-                        ))}
+                          <div className="space-y-0.5">
+                            <p className="font-black text-slate-800 leading-tight">{c.name}</p>
+                            <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest">{c.city} • {c.address}</p>
+                          </div>
+                        </div>
+                        {selectedClientId === c.id && (
+                          <div className="bg-primary text-white p-1 rounded-full"><Check className="h-4 w-4" /></div>
+                        )}
                       </div>
-                    </ScrollArea>
+                    ))}
                   </div>
-                </Card>
+                </ScrollArea>
               </div>
 
               {/* Sezione 2: Dati Servizio con Categorie e Sottocategorie */}
@@ -680,7 +685,7 @@ export default function ScadenzarioPage() {
                           <div key={idx} className="bg-slate-50 p-3 rounded-xl border border-slate-100 flex items-center justify-between group">
                             <div className="flex items-center gap-3">
                               <div className="p-2 bg-white rounded-lg shadow-sm text-primary">
-                                <UserIcon className="h-4 w-4" />
+                                <Users className="h-4 w-4" />
                               </div>
                               <div className="flex flex-col">
                                 <span className="text-xs font-black text-slate-700 uppercase tracking-tight">{t.name}</span>
