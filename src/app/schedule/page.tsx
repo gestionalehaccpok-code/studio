@@ -158,6 +158,7 @@ export default function ScadenzarioPage() {
             clientId: job.clientId,
             clientName: client?.name || "N/D",
             serviceName: item.name, 
+            serviceId: item.serviceId,
             deadline: job.endDate, 
             status: item.status || 'pending',
             assignedToIds: item.assignedToIds || [],
@@ -745,14 +746,6 @@ export default function ScadenzarioPage() {
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
               <Button variant="ghost" className="font-bold rounded-2xl h-12 px-10" onClick={()=>setIsNewDeadlineOpen(false)}>Annulla</Button>
               <div className="flex items-center gap-6">
-                {scheduledItems.length > 0 && (
-                  <div className="text-right hidden md:block">
-                    <p className="text-[10px] font-black uppercase text-slate-400">Impegno Totale Stimato</p>
-                    <p className="text-xl font-black text-primary">
-                      €{scheduledItems.reduce((acc, item) => acc + (item.price * item.repetitions), 0).toLocaleString('it-IT')}
-                    </p>
-                  </div>
-                )}
                 <Button 
                   onClick={handleSaveManualDeadline} 
                   className="bg-primary hover:bg-primary/90 text-white font-black px-12 rounded-2xl shadow-xl shadow-primary/20 h-14" 
@@ -782,45 +775,64 @@ export default function ScadenzarioPage() {
             <div className="flex-1 overflow-hidden">
               <ScrollArea className="h-full p-6">
                 <div className="space-y-6">
-                  {contractsOfSelectedClient.map(contract => (
-                    <div key={contract.id} className="space-y-3">
-                      <div className="flex items-center gap-2 border-b pb-1">
-                        <Badge variant="outline" className="font-mono text-[9px] uppercase bg-slate-50">{contract.id}</Badge>
-                        <span className="text-[10px] font-black text-muted-foreground uppercase">{contract.startDate}</span>
-                      </div>
-                      <div className="grid gap-2">
-                        {contract.items?.map((item, idx) => (
-                          <div 
-                            key={`${contract.id}-${idx}`} 
-                            className="p-4 bg-white border rounded-2xl flex items-center justify-between hover:ring-2 ring-primary/20 cursor-pointer transition-all shadow-sm"
-                            onClick={() => handleImportFromContract(contract.id, idx)}
-                          >
-                            <div className="flex items-center gap-4">
-                              <div className="p-2 bg-slate-50 rounded-xl text-primary border shadow-sm">
-                                {catalogServices.find(s=>s.id===item.serviceId)?.type === 'formazione' ? <GraduationCap className="h-5 w-5" /> : <ShieldCheck className="h-5 w-5" />}
+                  {contractsOfSelectedClient.map(contract => {
+                    // Filter items that are not yet scheduled
+                    const unpostedItems = (contract.items || []).filter(item => {
+                      return !allPendingItems.some(scheduled => 
+                        scheduled.clientId === selectedClientId && 
+                        scheduled.serviceId === item.serviceId &&
+                        scheduled.jobStatus === 'scheduled'
+                      );
+                    });
+
+                    if (unpostedItems.length === 0) return null;
+
+                    return (
+                      <div key={contract.id} className="space-y-3">
+                        <div className="flex items-center gap-2 border-b pb-1">
+                          <Badge variant="outline" className="font-mono text-[9px] uppercase bg-slate-50">{contract.id}</Badge>
+                          <span className="text-[10px] font-black text-muted-foreground uppercase">{contract.startDate}</span>
+                        </div>
+                        <div className="grid gap-2">
+                          {unpostedItems.map((item, idx) => (
+                            <div 
+                              key={`${contract.id}-${idx}`} 
+                              className="p-4 bg-white border rounded-2xl flex items-center justify-between hover:ring-2 ring-primary/20 cursor-pointer transition-all shadow-sm"
+                              onClick={() => handleImportFromContract(contract.id, contract.items!.indexOf(item))}
+                            >
+                              <div className="flex items-center gap-4">
+                                <div className="p-2 bg-slate-50 rounded-xl text-primary border shadow-sm">
+                                  {catalogServices.find(s=>s.id===item.serviceId)?.type === 'formazione' ? <GraduationCap className="h-5 w-5" /> : <ShieldCheck className="h-5 w-5" />}
+                                </div>
+                                <div className="flex flex-col">
+                                  <span className="font-bold text-sm text-slate-700">{item.name}</span>
+                                  <span className="text-[9px] font-black text-primary uppercase">€{item.price.toLocaleString('it-IT')}</span>
+                                </div>
                               </div>
-                              <div className="flex flex-col">
-                                <span className="font-bold text-sm text-slate-700">{item.name}</span>
-                                <span className="text-[9px] font-black text-primary uppercase">€{item.price.toLocaleString('it-IT')}</span>
+                              <div className="flex items-center gap-2">
+                                {item.trainees && item.trainees.length > 0 && (
+                                  <Badge variant="secondary" className="text-[8px] font-black h-4 px-1.5">{item.trainees.length} CORSISTI</Badge>
+                                )}
+                                <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-primary">
+                                  <Plus className="h-4 w-4" />
+                                </Button>
                               </div>
                             </div>
-                            <div className="flex items-center gap-2">
-                              {item.trainees && item.trainees.length > 0 && (
-                                <Badge variant="secondary" className="text-[8px] font-black h-4 px-1.5">{item.trainees.length} CORSISTI</Badge>
-                              )}
-                              <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-primary">
-                                <Plus className="h-4 w-4" />
-                              </Button>
-                            </div>
-                          </div>
-                        ))}
+                          ))}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                   {contractsOfSelectedClient.length === 0 && (
                     <div className="flex flex-col items-center justify-center py-16 text-muted-foreground italic">
                       <Info className="h-10 w-10 opacity-10 mb-2" />
                       <p className="text-sm">Nessun contratto attivo trovato per questo cliente.</p>
+                    </div>
+                  )}
+                  {contractsOfSelectedClient.length > 0 && contractsOfSelectedClient.every(c => (c.items || []).every(item => allPendingItems.some(s => s.clientId === selectedClientId && s.serviceId === item.serviceId && s.jobStatus === 'scheduled'))) && (
+                    <div className="flex flex-col items-center justify-center py-16 text-muted-foreground italic text-center px-8">
+                      <CheckCircle2 className="h-10 w-10 opacity-10 mb-2 text-green-600" />
+                      <p className="text-sm font-bold text-slate-500">Tutti i servizi contrattualizzati sono già stati inseriti nello scadenzario.</p>
                     </div>
                   )}
                 </div>
