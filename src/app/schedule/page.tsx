@@ -50,7 +50,9 @@ import {
   Pizza,
   Beaker,
   Thermometer,
-  Tag
+  Tag,
+  FileText,
+  Copy
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -81,7 +83,6 @@ export default function ScadenzarioPage() {
   const [searchClient, setSearchClient] = useState("");
   const [searchService, setSearchService] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [consultantFilter, setConsultantFilter] = useState("all");
   const [dateFrom, setDateFrom] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [dateTo, setDateTo] = useState(format(addMonths(new Date(), 3), 'yyyy-MM-dd'));
 
@@ -117,6 +118,9 @@ export default function ScadenzarioPage() {
     prelieviAlimenti: [],
     checklist: []
   });
+
+  // Import from Contract State
+  const [isImportSelectorOpen, setIsImportModalOpen] = useState(false);
 
   useEffect(() => {
     setIsMounted(true);
@@ -197,6 +201,12 @@ export default function ScadenzarioPage() {
     return catalogCategories.find(c => c.name === activeCategory)?.subcategories || [];
   }, [activeCategory, catalogCategories]);
 
+  // Contracts for Selected Client
+  const contractsOfSelectedClient = useMemo(() => {
+    if (!selectedClientId) return [];
+    return jobs.filter(j => j.clientId === selectedClientId && (j.status === 'active' || j.status === 'terminated'));
+  }, [selectedClientId, jobs]);
+
   const handleExtractTrainees = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -271,9 +281,35 @@ export default function ScadenzarioPage() {
     setInspectionData({ tamponi: [], prelieviAcqua: [], prelieviAlimenti: [], checklist: [] });
   };
 
-  const formatDateSafe = (dateStr?: string) => {
-    if (!dateStr) return '—';
-    try { return format(parseISO(dateStr), 'dd/MM/yyyy'); } catch (e) { return '—'; }
+  const handleImportFromContract = (contractId: string, itemIdx: number) => {
+    const contract = jobs.find(j => j.id === contractId);
+    const item = contract?.items?.[itemIdx];
+    if (!item) return;
+
+    const catalogService = catalogServices.find(s => s.id === item.serviceId);
+    
+    setDeadlineSubjectId(item.serviceId);
+    setDeadlineSubjectName(item.name);
+    setDeadlinePrice(item.price);
+    setDeadlineType(catalogService?.type === 'visita ispettiva' ? 'campionamento' : 'servizio');
+    
+    if (item.trainees) {
+      setDeadlineTrainees(item.trainees);
+    }
+
+    if (contract?.inspectionData) {
+      setInspectionData(contract.inspectionData);
+    }
+
+    if (catalogService?.category) {
+      setActiveCategory(catalogService.category);
+      if (catalogService.subcategory) {
+        setActiveSubcategory(catalogService.subcategory);
+      }
+    }
+
+    setIsImportModalOpen(false);
+    toast({ title: "Dati Importati", description: `Configurazione caricata dal contratto ${contractId}.` });
   };
 
   if (!isMounted) return null;
@@ -319,7 +355,7 @@ export default function ScadenzarioPage() {
                   <TableRow key={idx} className="hover:bg-slate-50/50 transition-colors group">
                     <TableCell className="pl-6">
                       <div className="flex flex-col">
-                        <span className="font-black text-sm text-slate-800">{formatDateSafe(item.deadline)}</span>
+                        <span className="font-black text-sm text-slate-800">{format(parseISO(item.deadline), 'dd/MM/yyyy')}</span>
                         <span className="text-[9px] text-muted-foreground uppercase font-bold">Rif. {item.jobId}</span>
                       </div>
                     </TableCell>
@@ -381,11 +417,23 @@ export default function ScadenzarioPage() {
             </DialogHeader>
 
             <div className="flex-1 overflow-y-auto p-10 bg-slate-50/30 space-y-10">
-              {/* Sezione 1: Cliente (Identico ai Contratti) */}
+              {/* Sezione 1: Cliente */}
               <div className="space-y-6">
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="h-6 w-6 rounded-full bg-primary text-white flex items-center justify-center text-[10px] font-black">1</div>
-                  <Label className="text-[11px] uppercase font-black text-slate-500 tracking-wider">Identificazione Committente</Label>
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-2">
+                    <div className="h-6 w-6 rounded-full bg-primary text-white flex items-center justify-center text-[10px] font-black">1</div>
+                    <Label className="text-[11px] uppercase font-black text-slate-500 tracking-wider">Identificazione Committente</Label>
+                  </div>
+                  {selectedClientId && contractsOfSelectedClient.length > 0 && (
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      className="rounded-xl h-9 font-black text-[10px] uppercase border-primary/20 text-primary gap-2"
+                      onClick={() => setIsImportModalOpen(true)}
+                    >
+                      <Copy className="h-3.5 w-3.5" /> Importa da Contratto
+                    </Button>
+                  )}
                 </div>
                 <div className="relative">
                   <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
@@ -428,7 +476,7 @@ export default function ScadenzarioPage() {
                 </ScrollArea>
               </div>
 
-              {/* Sezione 2: Dati Servizio con Categorie e Sottocategorie */}
+              {/* Sezione 2: Dati Servizio */}
               <div className="space-y-4">
                 <div className="flex items-center gap-2 mb-2">
                   <div className="h-6 w-6 rounded-full bg-primary text-white flex items-center justify-center text-[10px] font-black">2</div>
@@ -497,7 +545,7 @@ export default function ScadenzarioPage() {
                 </Card>
               </div>
 
-              {/* SEZIONE DINAMICA: CONFIGURAZIONE VERBALI (Appare se campionamento) */}
+              {/* SEZIONE DINAMICA: CONFIGURAZIONE VERBALI */}
               {deadlineType === 'campionamento' && (
                 <div className="space-y-6 animate-in fade-in slide-in-from-top-4 duration-500 bg-white p-8 rounded-[2rem] border-2 border-primary/10 shadow-xl">
                   <div className="flex items-center justify-between border-b pb-4">
@@ -657,7 +705,7 @@ export default function ScadenzarioPage() {
                 </div>
               </div>
 
-              {/* Sezione 4: Corsisti (Se Formazione) */}
+              {/* Sezione 4: Corsisti */}
               {deadlineSubjectId && catalogServices.find(s=>s.id===deadlineSubjectId)?.type === 'formazione' && (
                 <div className="space-y-4 animate-in fade-in slide-in-from-top-4 duration-500">
                   <div className="flex items-center justify-between">
@@ -723,7 +771,74 @@ export default function ScadenzarioPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Aggiungi Partecipante Corso (Schedule) */}
+        {/* Modal Importa da Contratto (Sub-dialog) */}
+        <Dialog open={isImportSelectorOpen} onOpenChange={setIsImportModalOpen}>
+          <DialogContent className="sm:max-w-[700px] h-[70vh] flex flex-col p-0 overflow-hidden rounded-[2rem] border-none shadow-2xl">
+            <DialogHeader className="p-6 border-b bg-slate-50/50">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-primary text-white rounded-xl shadow-sm">
+                  <FileText className="h-6 w-6" />
+                </div>
+                <div>
+                  <DialogTitle className="text-xl font-black">Importa Dati da Contratto</DialogTitle>
+                  <DialogDescription className="text-[10px] font-bold uppercase text-muted-foreground">Seleziona una prestazione già contrattualizzata</DialogDescription>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="flex-1 overflow-hidden">
+              <ScrollArea className="h-full p-6">
+                <div className="space-y-6">
+                  {contractsOfSelectedClient.map(contract => (
+                    <div key={contract.id} className="space-y-3">
+                      <div className="flex items-center gap-2 border-b pb-1">
+                        <Badge variant="outline" className="font-mono text-[9px] uppercase bg-slate-50">{contract.id}</Badge>
+                        <span className="text-[10px] font-black text-muted-foreground uppercase">{contract.startDate}</span>
+                      </div>
+                      <div className="grid gap-2">
+                        {contract.items?.map((item, idx) => (
+                          <div 
+                            key={`${contract.id}-${idx}`} 
+                            className="p-4 bg-white border rounded-2xl flex items-center justify-between hover:ring-2 ring-primary/20 cursor-pointer transition-all shadow-sm"
+                            onClick={() => handleImportFromContract(contract.id, idx)}
+                          >
+                            <div className="flex items-center gap-4">
+                              <div className="p-2 bg-slate-50 rounded-xl text-primary border shadow-sm">
+                                {catalogServices.find(s=>s.id===item.serviceId)?.type === 'formazione' ? <GraduationCap className="h-5 w-5" /> : <ShieldCheck className="h-5 w-5" />}
+                              </div>
+                              <div className="flex flex-col">
+                                <span className="font-bold text-sm text-slate-700">{item.name}</span>
+                                <span className="text-[9px] font-black text-primary uppercase">€{item.price.toLocaleString('it-IT')}</span>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              {item.trainees && item.trainees.length > 0 && (
+                                <Badge variant="secondary" className="text-[8px] font-black h-4 px-1.5">{item.trainees.length} CORSISTI</Badge>
+                              )}
+                              <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-primary">
+                                <Plus className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                  {contractsOfSelectedClient.length === 0 && (
+                    <div className="flex flex-col items-center justify-center py-16 text-muted-foreground italic">
+                      <Info className="h-10 w-10 opacity-10 mb-2" />
+                      <p className="text-sm">Nessun contratto attivo trovato per questo cliente.</p>
+                    </div>
+                  )}
+                </div>
+              </ScrollArea>
+            </div>
+            <DialogFooter className="p-4 border-t bg-slate-50/50">
+              <Button variant="ghost" className="rounded-xl font-bold" onClick={() => setIsImportModalOpen(false)}>Chiudi</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Aggiungi Partecipante Corso */}
         <Dialog open={isAddTraineeOpen} onOpenChange={setIsAddTraineeOpen}>
           <DialogContent className="sm:max-w-[550px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-6 border-b bg-slate-50/50">
@@ -735,24 +850,6 @@ export default function ScadenzarioPage() {
               </div>
             </DialogHeader>
             <div className="p-8 space-y-6">
-              {traineePool.length > 0 && (
-                <div className="space-y-2">
-                  <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Suggeriti (già inseriti)</Label>
-                  <div className="flex flex-wrap gap-2 p-3 bg-slate-50 rounded-xl border border-dashed">
-                    {traineePool.map((t, idx) => (
-                      <Badge 
-                        key={idx} 
-                        variant="outline" 
-                        className="cursor-pointer hover:bg-primary hover:text-white transition-colors bg-white font-bold py-1 px-3 border-slate-200"
-                        onClick={() => setNewTrainee({...t})}
-                      >
-                        {t.name}
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
-              )}
-
               <div className="space-y-2">
                 <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Nominativo Completo</Label>
                 <Input value={newTrainee.name} onChange={e => setNewTrainee({...newTrainee, name: e.target.value})} placeholder="Nome e Cognome" className="h-12 rounded-xl bg-slate-50 border-none shadow-inner" />
@@ -789,9 +886,6 @@ export default function ScadenzarioPage() {
                   if(newTrainee.name) { 
                     const traineeWithId = {...newTrainee, id: `TRN-${Date.now()}`};
                     setDeadlineTrainees([...deadlineTrainees, traineeWithId]); 
-                    if (!traineePool.some(t => t.name.toLowerCase() === newTrainee.name.toLowerCase())) {
-                      setTraineePool(prev => [...prev, traineeWithId]);
-                    }
                     setNewTrainee({name:"", birthPlace:"", birthDate:"", jobRole:"", hireDate:"", phone:"", email:""}); 
                     setIsAddTraineeOpen(false); 
                   } 
