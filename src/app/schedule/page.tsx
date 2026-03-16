@@ -98,8 +98,10 @@ export default function ScadenzarioPage() {
   const [isMounted, setIsMounted] = useState(false);
   const [now, setNow] = useState<Date | null>(null);
 
+  // Filter States
   const [searchClient, setSearchClient] = useState("");
-  const [searchService, setSearchService] = useState("");
+  const [serviceFilter, setServiceFilter] = useState("all");
+  const [teamFilter, setTeamFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [dateFrom, setDateFrom] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [dateTo, setDateTo] = useState(format(addMonths(new Date(), 3), 'yyyy-MM-dd'));
@@ -163,7 +165,8 @@ export default function ScadenzarioPage() {
             status: item.status || 'pending',
             assignedToIds: item.assignedToIds || [],
             trainees: item.trainees || [],
-            assignmentNotes: item.assignmentNotes
+            assignmentNotes: item.assignmentNotes,
+            createdBy: job.createdBy // Added for team filtering
           });
         });
       }
@@ -174,7 +177,8 @@ export default function ScadenzarioPage() {
   const filteredItems = useMemo(() => {
     return allPendingItems.filter(item => {
       const matchesClient = item.clientName.toLowerCase().includes(searchClient.toLowerCase());
-      const matchesService = item.serviceName.toLowerCase().includes(searchService.toLowerCase());
+      const matchesService = serviceFilter === "all" || item.serviceId === serviceFilter;
+      const matchesTeam = teamFilter === "all" || item.createdBy === teamFilter;
       const matchesStatus = statusFilter === "all" || item.status === statusFilter;
       
       let matchesDate = true;
@@ -185,9 +189,9 @@ export default function ScadenzarioPage() {
         matchesDate = isWithinInterval(itemDate, { start: startOfDay(start), end: endOfDay(end) });
       } catch (e) { matchesDate = true; }
 
-      return matchesClient && matchesService && matchesStatus && matchesDate;
+      return matchesClient && matchesService && matchesTeam && matchesStatus && matchesDate;
     }).sort((a, b) => a.deadline.localeCompare(b.deadline));
-  }, [allPendingItems, searchClient, searchService, statusFilter, dateFrom, dateTo]);
+  }, [allPendingItems, searchClient, serviceFilter, teamFilter, statusFilter, dateFrom, dateTo]);
 
   const filteredCatalogServices = useMemo(() => {
     return catalogServices.filter(s => {
@@ -277,6 +281,14 @@ export default function ScadenzarioPage() {
       const baseDate = parseISO(item.date);
       for (let i = 0; i < item.repetitions; i++) {
         const currentDeadlineDate = format(addMonths(baseDate, i * item.interval), 'yyyy-MM-dd');
+        
+        // Clean optional fields to avoid Firestore undefined error
+        const cleanInspectionData = item.inspectionData && (
+          item.inspectionData.tamponi.length > 0 || 
+          item.inspectionData.prelieviAcqua.length > 0 || 
+          item.inspectionData.prelieviAlimenti.length > 0
+        ) ? item.inspectionData : null;
+
         const newJob: any = {
           id: `SCD-${Date.now()}-${item.serviceId}-${i}`,
           clientId: selectedClientId,
@@ -299,8 +311,8 @@ export default function ScadenzarioPage() {
           createdBy: currentUserProfile.id
         };
 
-        if (item.inspectionData) {
-          newJob.inspectionData = item.inspectionData;
+        if (cleanInspectionData) {
+          newJob.inspectionData = cleanInspectionData;
         }
 
         addJob(newJob as Contract);
@@ -347,6 +359,15 @@ export default function ScadenzarioPage() {
     toast({ title: "Dati Importati", description: `Configurazione caricata dal contratto ${contractId}.` });
   };
 
+  const resetFilters = () => {
+    setSearchClient("");
+    setServiceFilter("all");
+    setTeamFilter("all");
+    setStatusFilter("all");
+    setDateFrom(format(new Date(), 'yyyy-MM-dd'));
+    setDateTo(format(addMonths(new Date(), 3), 'yyyy-MM-dd'));
+  };
+
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
 
   if (!isMounted) return null;
@@ -365,11 +386,52 @@ export default function ScadenzarioPage() {
         </div>
 
         <Card className="shadow-sm border-none bg-white p-6">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
-            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground">Cliente</Label><Input placeholder="Ragione sociale..." value={searchClient} onChange={e=>setSearchClient(e.target.value)} className="h-9 text-xs" /></div>
-            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground">Servizio</Label><Input placeholder="Cerca prestazione..." value={searchService} onChange={e=>setSearchService(e.target.value)} className="h-9 text-xs" /></div>
-            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground">Periodo Dal</Label><Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-9 text-xs" /></div>
-            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground">Periodo Al</Label><Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-9 text-xs" /></div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6 gap-4 items-end">
+            <div className="space-y-1.5 lg:col-span-1 xl:col-span-1">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground">Cliente</Label>
+              <Input placeholder="Ragione sociale..." value={searchClient} onChange={e=>setSearchClient(e.target.value)} className="h-9 text-xs" />
+            </div>
+            <div className="space-y-1.5 lg:col-span-1 xl:col-span-1">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground">Servizio</Label>
+              <Select value={serviceFilter} onValueChange={setServiceFilter}>
+                <SelectTrigger className="h-9 text-xs">
+                  <SelectValue placeholder="Tutti i servizi" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tutti i servizi</SelectItem>
+                  {catalogServices.map(s => (
+                    <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5 lg:col-span-1 xl:col-span-1">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground">Team / Referente</Label>
+              <Select value={teamFilter} onValueChange={setTeamFilter}>
+                <SelectTrigger className="h-9 text-xs">
+                  <SelectValue placeholder="Tutto il team" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tutto il team</SelectItem>
+                  {users.filter(u => u.role !== 'ufficio').map(u => (
+                    <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5 lg:col-span-1 xl:col-span-1">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground">Periodo Dal</Label>
+              <Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-9 text-xs" />
+            </div>
+            <div className="space-y-1.5 lg:col-span-1 xl:col-span-1">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground">Periodo Al</Label>
+              <Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-9 text-xs" />
+            </div>
+            <div className="flex gap-2 h-9 items-center">
+              <Button variant="ghost" size="sm" onClick={resetFilters} className="text-[10px] font-black uppercase gap-2 flex-1">
+                <X className="h-3 w-3" /> Reset
+              </Button>
+            </div>
           </div>
         </Card>
 
@@ -381,52 +443,59 @@ export default function ScadenzarioPage() {
                   <TableHead className="font-black uppercase text-[10px] pl-6">Scadenza</TableHead>
                   <TableHead className="font-black uppercase text-[10px]">Cliente</TableHead>
                   <TableHead className="font-black uppercase text-[10px]">Servizio / Prestazione</TableHead>
+                  <TableHead className="font-black uppercase text-[10px]">Referente</TableHead>
                   <TableHead className="font-black uppercase text-[10px]">Stato</TableHead>
                   <TableHead className="text-right font-black uppercase text-[10px] pr-6">Azioni</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {isLoadingJobs ? (
-                  <TableRow><TableCell colSpan={5} className="h-32 text-center text-muted-foreground">Caricamento dati...</TableCell></TableRow>
-                ) : filteredItems.map((item, idx) => (
-                  <TableRow key={idx} className="hover:bg-slate-50/50 transition-colors group">
-                    <TableCell className="pl-6">
-                      <div className="flex flex-col">
-                        <span className="font-black text-sm text-slate-800">{format(parseISO(item.deadline), 'dd/MM/yyyy')}</span>
-                        <span className="text-[9px] text-muted-foreground uppercase font-bold">Rif. {item.jobId}</span>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <span className="font-bold text-sm text-slate-700">{item.clientName}</span>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-2">
-                        <div className="p-1.5 bg-primary/10 rounded-lg text-primary">
-                          {item.serviceName.toLowerCase().includes('formazione') ? <GraduationCap className="h-3.5 w-3.5" /> : <ShieldCheck className="h-3.5 w-3.5" />}
+                  <TableRow><TableCell colSpan={6} className="h-32 text-center text-muted-foreground">Caricamento dati...</TableCell></TableRow>
+                ) : filteredItems.map((item, idx) => {
+                  const creator = users.find(u => u.id === item.createdBy);
+                  return (
+                    <TableRow key={idx} className="hover:bg-slate-50/50 transition-colors group">
+                      <TableCell className="pl-6">
+                        <div className="flex flex-col">
+                          <span className="font-black text-sm text-slate-800">{format(parseISO(item.deadline), 'dd/MM/yyyy')}</span>
+                          <span className="text-[9px] text-muted-foreground uppercase font-bold">Rif. {item.jobId}</span>
                         </div>
-                        <span className="font-medium text-xs text-slate-600">{item.serviceName}</span>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className={cn(
-                        "uppercase text-[9px] font-black px-2 py-0.5",
-                        item.status === 'completed' ? "bg-green-50 text-green-700 border-green-200" :
-                        item.status === 'in_progress' ? "bg-blue-50 text-blue-700 border-blue-200" :
-                        "bg-slate-100 text-slate-500 border-slate-200"
-                      )}>
-                        {item.status === 'pending' ? 'In Attesa' : item.status.replace('_', ' ')}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right pr-6">
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-primary opacity-0 group-hover:opacity-100" onClick={()=>setViewingContractId(item.jobId)}>
-                        <ChevronRight className="h-4 w-4" />
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                      </TableCell>
+                      <TableCell>
+                        <span className="font-bold text-sm text-slate-700">{item.clientName}</span>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <div className="p-1.5 bg-primary/10 rounded-lg text-primary">
+                            {item.serviceName.toLowerCase().includes('formazione') ? <GraduationCap className="h-3.5 w-3.5" /> : <ShieldCheck className="h-3.5 w-3.5" />}
+                          </div>
+                          <span className="font-medium text-xs text-slate-600">{item.serviceName}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <span className="text-xs font-medium text-slate-500">{creator?.name || "N/D"}</span>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className={cn(
+                          "uppercase text-[9px] font-black px-2 py-0.5",
+                          item.status === 'completed' ? "bg-green-50 text-green-700 border-green-200" :
+                          item.status === 'in_progress' ? "bg-blue-50 text-blue-700 border-blue-200" :
+                          "bg-slate-100 text-slate-500 border-slate-200"
+                        )}>
+                          {item.status === 'pending' ? 'In Attesa' : item.status.replace('_', ' ')}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right pr-6">
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-primary opacity-0 group-hover:opacity-100" onClick={()=>setViewingContractId(item.jobId)}>
+                          <ChevronRight className="h-4 w-4" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
                 {!isLoadingJobs && filteredItems.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={5} className="h-48 text-center text-muted-foreground italic">
+                    <TableCell colSpan={6} className="h-48 text-center text-muted-foreground italic">
                       Nessuna scadenza trovata nel periodo selezionato.
                     </TableCell>
                   </TableRow>
@@ -438,7 +507,7 @@ export default function ScadenzarioPage() {
 
         {/* Modal Nuova Scadenza */}
         <Dialog open={isNewDeadlineOpen} onOpenChange={(open) => { setIsNewDeadlineOpen(open); if(!open) resetDeadlineForm(); }}>
-          <DialogContent className="sm:max-w-[1000px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+          <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50 relative">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
