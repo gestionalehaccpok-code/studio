@@ -147,7 +147,9 @@ export default function ScadenzarioPage() {
 
   const allPendingItems = useMemo(() => {
     const items: any[] = [];
-    const accessibleJobs = jobs.filter(job => job.status === 'active' || job.status === 'scheduled');
+    // Only show items explicitly marked as 'scheduled'.
+    // Active contract items are managed in "Office Tasks" and "Contracts" sections.
+    const accessibleJobs = jobs.filter(job => job.status === 'scheduled');
 
     accessibleJobs.forEach(job => {
       if (job.items) {
