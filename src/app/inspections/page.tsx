@@ -14,6 +14,7 @@ import { useClients } from "@/lib/contexts/ClientsContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useLab } from "@/lib/contexts/LabContext";
+import { useInspections } from "@/lib/contexts/InspectionsContext";
 import { useUser } from "@/firebase";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -47,11 +48,11 @@ export default function InspectionsPage() {
   const { users } = useUsers();
   const { user: authUser } = useUser();
   const { shipmentLists, updateShipmentList } = useLab();
+  const { reports, addReport, deleteReport } = useInspections();
   const { inspectionSettings } = useServices();
   const { toast } = useToast();
   
   // States
-  const [reports, setReports] = useState<InspectionReport[]>([]);
   const [isNewReportOpen, setIsNewReportOpen] = useState(false);
   const [viewingReport, setViewingReport] = useState<InspectionReport | null>(null);
   const [isMounted, setIsMounted] = useState(false);
@@ -108,21 +109,7 @@ export default function InspectionsPage() {
 
   useEffect(() => {
     setIsMounted(true);
-    const saved = localStorage.getItem('vinsystem_inspection_reports');
-    if (saved) {
-      try {
-        setReports(JSON.parse(saved));
-      } catch (e) {
-        console.error("Errore caricamento verbali", e);
-      }
-    }
   }, []);
-
-  useEffect(() => {
-    if (isMounted) {
-      localStorage.setItem('vinsystem_inspection_reports', JSON.stringify(reports));
-    }
-  }, [reports, isMounted]);
 
   const accessibleReports = useMemo(() => {
     if (!currentUserProfile) return [];
@@ -233,16 +220,14 @@ export default function InspectionsPage() {
         : { method: 'otp', otpDetails: { code: randomOtpCode, phone: client?.phone || "N/D", timestamp: otpTimestamp || new Date().toISOString() } }
     };
 
-    setReports([newReport, ...reports]);
+    addReport(newReport);
     setIsNewReportOpen(false);
     resetForm();
     toast({ title: "Verbale Ispezione Finalizzato", description: `Il verbale ${newReport.id} è stato salvato e archiviato.` });
   };
 
   const handleDeleteReport = (reportId: string) => {
-    const updatedReports = reports.filter(r => r.id !== reportId);
-    setReports(updatedReports);
-    localStorage.setItem('vinsystem_inspection_reports', JSON.stringify(updatedReports));
+    deleteReport(reportId);
 
     shipmentLists.forEach(list => {
       const filteredSamples = list.samples.filter(s => s.contractId !== reportId);
@@ -673,7 +658,7 @@ export default function InspectionsPage() {
                         <div className="text-[9px] font-bold text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100 space-y-1">
                           <p className="flex items-center gap-2"><Smartphone className="h-4 w-4" /> Validato tramite OTP WhatsApp</p>
                           <p className="text-slate-500 font-bold opacity-70">Cell: {viewingReport.signature.otpDetails.phone}</p>
-                          <p className="text-slate-500 font-bold opacity-70">Transazione: {format(parseISO(viewingContract.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}</p>
+                          <p className="text-slate-500 font-bold opacity-70">Transazione: {viewingReport.signature.otpDetails.timestamp ? format(parseISO(viewingReport.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm') : 'N/D'}</p>
                         </div>
                       )}
                     </div>

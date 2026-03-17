@@ -34,6 +34,34 @@
         "status": { "type": "string" },
         "items": { "type": "array" }
       }
+    },
+    "InspectionReport": {
+      "title": "Inspection Report",
+      "description": "Report of a technical inspection including compliance checklists and laboratory samples.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "clientId": { "type": "string" },
+        "contractId": { "type": "string" },
+        "date": { "type": "string" },
+        "inspectorId": { "type": "string" },
+        "content": { "type": "string" },
+        "status": { "type": "string", "enum": ["draft", "finalized"] },
+        "inspectionData": { "type": "object" },
+        "signature": { "type": "object" }
+      },
+      "required": ["id", "clientId", "contractId", "date", "inspectorId", "status"]
+    },
+    "ShipmentList": {
+      "title": "Shipment List",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "type": "string" },
+        "date": { "type": "string" },
+        "status": { "type": "string" },
+        "samples": { "type": "array" }
+      }
     }
   },
   "auth": {
@@ -44,6 +72,7 @@
       { "path": "/users/{userId}", "definition": { "entityName": "User", "description": "System users and roles" } },
       { "path": "/clients/{clientId}", "definition": { "entityName": "Client", "description": "Client master data" } },
       { "path": "/contracts/{contractId}", "definition": { "entityName": "Contract", "description": "Contracts and jobs" } },
+      { "path": "/reports/{reportId}", "definition": { "entityName": "InspectionReport", "description": "Technical inspection reports and samples" } },
       { "path": "/shipment_lists/{listId}", "definition": { "entityName": "ShipmentList", "description": "Lab shipment lists" } },
       { "path": "/notifications/{notifId}", "definition": { "entityName": "Notification", "description": "System notifications" } },
       { "path": "/utility_files/{fileId}", "definition": { "entityName": "UtilityFile", "description": "Company shared files" } },

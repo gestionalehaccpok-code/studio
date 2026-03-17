@@ -22,6 +22,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useLab } from "@/lib/contexts/LabContext";
+import { useInspections } from "@/lib/contexts/InspectionsContext";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { LabSample, ShipmentList, AnalysisType, ListStatus, InspectionReport } from "@/lib/types";
 import Image from "next/image";
@@ -38,10 +39,10 @@ export default function LaboratoryPage() {
   const { users } = useUsers();
   const { user: authUser } = useUser();
   const { shipmentLists, addShipmentList, updateShipmentList, deleteShipmentList, addSamplesToList } = useLab();
+  const { reports } = useInspections();
   const { toast } = useToast();
   const router = useRouter();
   
-  const [reports, setReports] = useState<InspectionReport[]>([]);
   const [selectedSamples, setSelectedSamples] = useState<string[]>([]);
   const [isMounted, setIsMounted] = useState(false);
   const [isListModalOpen, setIsListModalOpen] = useState(false);
@@ -73,21 +74,13 @@ export default function LaboratoryPage() {
     if (isMounted && currentUserProfile && !['superadmin', 'ufficio'].includes(currentUserProfile.role)) {
       router.push('/dashboard');
     }
-    const savedReports = localStorage.getItem('vinsystem_inspection_reports');
-    if (savedReports) {
-      try {
-        setReports(JSON.parse(savedReports));
-      } catch (e) {
-        console.error("Errore caricamento verbali", e);
-      }
-    }
   }, [isMounted, currentUserProfile, router]);
 
   const allSamples = useMemo(() => {
     const samples: LabSample[] = [];
-    reports.forEach(report => {
+    reports.filter(r => r.status === 'finalized').forEach(report => {
       const contract = allJobs.find(j => j.id === report.contractId);
-      const client = allClients.find(c => c.id === (contract?.clientId || report.id.split('-')[0]));
+      const client = allClients.find(c => c.id === (report.clientId || contract?.clientId));
       
       if (report.inspectionData) {
         // Tamponi
@@ -337,7 +330,7 @@ export default function LaboratoryPage() {
 
                 <div className="border rounded-xl overflow-hidden">
                   <Table>
-                    <TableHeader className="bg-slate-50/50">
+                    <TableHeader>
                       <TableRow>
                         <TableHead className="w-12 text-center">
                           <Checkbox 

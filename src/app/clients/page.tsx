@@ -9,6 +9,7 @@ import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, 
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
+import { useInspections } from "@/lib/contexts/InspectionsContext";
 import { useUser } from "@/firebase";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -62,6 +63,7 @@ const REGIONS = Object.values(PROVINCE_TO_REGION).filter((v, i, a) => a.indexOf(
 export default function ClientsPage() {
   const { clients, addClient, updateClient, deleteClient } = useClients();
   const { jobs, deleteJobs } = useJobs();
+  const { reports, deleteReports } = useInspections();
   const { users } = useUsers();
   const { services, categories: catalogCategories } = useServices();
   const { user: authUser } = useUser();
@@ -76,7 +78,6 @@ export default function ClientsPage() {
   const [isManageModalOpen, setIsManageModalOpen] = useState(false);
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
   const [isMounted, setIsMounted] = useState(false);
-  const [reports, setReports] = useState<InspectionReport[]>([]);
   const [viewingReport, setViewingReport] = useState<InspectionReport | null>(null);
   const [viewingContract, setViewingContract] = useState<Contract | null>(null);
   const [isExporting, setIsExporting] = useState(false);
@@ -103,14 +104,6 @@ export default function ClientsPage() {
 
   useEffect(() => {
     setIsMounted(true);
-    const savedReports = localStorage.getItem('vinsystem_inspection_reports');
-    if (savedReports) {
-      try {
-        setReports(JSON.parse(savedReports));
-      } catch (e) {
-        console.error("Errore caricamento verbali", e);
-      }
-    }
   }, []);
 
   // Reset page when filters or tabs change
@@ -323,16 +316,21 @@ export default function ClientsPage() {
     });
   };
 
-  const handleDeletePermanent = (client: Client) => {
+  const handleDeletePermanent = async (client: Client) => {
     const clientJobs = jobs.filter(j => j.clientId === client.id);
     const jobIds = clientJobs.map(j => j.id);
+    
     deleteClient(client.id);
     if (jobIds.length > 0) {
-      deleteJobs(jobIds);
+      await deleteJobs(jobIds);
     }
-    const remainingReports = reports.filter(r => !jobIds.includes(r.contractId));
-    setReports(remainingReports);
-    localStorage.setItem('vinsystem_inspection_reports', JSON.stringify(remainingReports));
+    
+    // Cancella anche i verbali associati
+    const clientReports = reports.filter(r => r.clientId === client.id || jobIds.includes(r.contractId));
+    if (clientReports.length > 0) {
+      await deleteReports(clientReports.map(r => r.id));
+    }
+
     toast({
       title: "Cliente Eliminato",
       description: `L'anagrafica di ${client.name} e tutti i dati correlati sono stati rimossi dal sistema.`,
@@ -1198,7 +1196,6 @@ export default function ClientsPage() {
 
                       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                         {(formData.orgChart || []).map((member) => {
-                          const memberTrainings = (member.name) ? [] : []; // logic removed for brevity as per instructions
                           return (
                             <Card key={member.id} className="group relative overflow-hidden hover:ring-2 ring-primary/20 transition-all">
                               <CardHeader className="pb-2 border-b bg-slate-50/50">
@@ -1406,7 +1403,7 @@ export default function ClientsPage() {
                             <ClipboardCheck className="h-5 w-5 text-orange-600" />
                             <h3 className="text-lg font-bold">Verbali Ispezione Tecnica</h3>
                           </div>
-                          <Badge variant="secondary" className="bg-orange-100 text-orange-700">{reports.filter(r => jobs.find(j => j.id === r.contractId && j.clientId === selectedClient?.id)).length} Verbali</Badge>
+                          <Badge variant="secondary" className="bg-orange-100 text-orange-700">{reports.filter(r => r.clientId === selectedClient?.id).length} Verbali</Badge>
                         </div>
 
                         <div className="border rounded-lg overflow-hidden bg-white shadow-sm">
@@ -1421,7 +1418,7 @@ export default function ClientsPage() {
                               </TableRow>
                             </TableHeader>
                             <TableBody>
-                              {reports.filter(r => jobs.find(j => j.id === r.contractId && j.clientId === selectedClient?.id)).map(report => (
+                              {reports.filter(r => r.clientId === selectedClient?.id).map(report => (
                                 <TableRow key={report.id}>
                                   <TableCell className="font-mono text-xs font-black text-orange-600">{report.id}</TableCell>
                                   <TableCell className="text-xs font-medium">{report.date}</TableCell>
@@ -1436,7 +1433,7 @@ export default function ClientsPage() {
                                   </TableCell>
                                 </TableRow>
                               ))}
-                              {reports.filter(r => jobs.find(j => j.id === r.contractId && j.clientId === selectedClient?.id)).length === 0 && (
+                              {reports.filter(r => r.clientId === selectedClient?.id).length === 0 && (
                                 <TableRow>
                                   <TableCell colSpan={5} className="h-20 text-center text-muted-foreground italic text-xs">
                                     Nessun verbale ispettivo emesso per questo cliente.
@@ -1470,7 +1467,14 @@ export default function ClientsPage() {
                             </TableRow>
                           </TableHeader>
                           <TableBody>
-                            {/* logic removed for brevity */}
+                            {jobs.filter(j => j.clientId === selectedClient?.id).flatMap(j => (j.items || []).map((it, idx) => (
+                              <TableRow key={`${j.id}-${idx}`}>
+                                <TableCell className="text-sm font-bold">{it.name}</TableCell>
+                                <TableCell className="text-center text-xs">{j.startDate}</TableCell>
+                                <TableCell className="text-center text-xs">{j.endDate}</TableCell>
+                                <TableCell className="text-right font-mono text-[10px] text-primary">{j.id}</TableCell>
+                              </TableRow>
+                            )))}
                           </TableBody>
                         </Table>
                       </div>
