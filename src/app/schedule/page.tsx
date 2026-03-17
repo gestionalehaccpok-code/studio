@@ -58,7 +58,8 @@ import {
   ChevronUp,
   Link2,
   LayoutGrid,
-  Save
+  Save,
+  Settings2
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
