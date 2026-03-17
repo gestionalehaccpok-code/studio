@@ -31,6 +31,7 @@ export interface OrgMember {
   email?: string;
   trainingDocName?: string;
   trainingDocUrl?: string;
+  trainingExpiryDate?: string;
 }
 
 export interface ClientDocument {
