@@ -1232,6 +1232,7 @@ export default function OfficeTasksPage() {
                   
                   <TabsContent value="pagamenti" className="h-full m-0 p-8 overflow-y-auto">
                     <div className="max-w-5xl mx-auto space-y-10">
+                      {/* Riepilogo Saldo */}
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                         <Card className="border-none shadow-sm bg-white overflow-hidden">
                           <CardHeader className="bg-slate-50/50 pb-2"><CardTitle className="text-[10px] font-black uppercase text-slate-500 tracking-widest flex items-center gap-2"><Euro className="h-3 w-3" /> Valore Contratto</CardTitle></CardHeader>
@@ -1257,22 +1258,26 @@ export default function OfficeTasksPage() {
                         </Card>
                       </div>
 
-                      <div className="flex gap-3">
-                        <Button className="rounded-xl font-bold gap-2" onClick={() => setIsAddPaymentOpen(true)}>
-                          <Plus className="h-4 w-4" /> Registra Incasso
-                        </Button>
-                        {!viewingContract.installments?.length && contractFinancials.remaining > 0 && (
-                          <Button variant="outline" className="rounded-xl font-bold gap-2 border-primary/20 text-primary" onClick={() => setIsCreateInstallmentsOpen(true)}>
-                            <Calculator className="h-4 w-4" /> Genera Piano Rateale
+                      {/* Azioni Finanziarie */}
+                      {isAdminOrOffice && (
+                        <div className="flex gap-3">
+                          <Button className="rounded-xl font-bold gap-2" onClick={() => setIsAddPaymentOpen(true)}>
+                            <Plus className="h-4 w-4" /> Registra Incasso
                           </Button>
-                        )}
-                        {contractFinancials.remaining <= 0 && !viewingContract.invoiceInfo && (
-                          <Button variant="outline" className="rounded-xl font-bold gap-2 border-primary/20 text-primary" onClick={() => setIsInvoiceInfoModalOpen(true)}>
-                            <FileCheck className="h-4 w-4" /> Associa Fattura
-                          </Button>
-                        )}
-                      </div>
+                          {!viewingContract.installments?.length && contractFinancials.remaining > 0 && (
+                            <Button variant="outline" className="rounded-xl font-bold gap-2 border-primary/20 text-primary" onClick={() => setIsCreateInstallmentsOpen(true)}>
+                              <Calculator className="h-4 w-4" /> Genera Piano Rateale
+                            </Button>
+                          )}
+                          {contractFinancials.remaining <= 0 && !viewingContract.invoiceInfo && (
+                            <Button variant="outline" className="rounded-xl font-bold gap-2 border-primary/20 text-primary" onClick={() => setIsInvoiceInfoModalOpen(true)}>
+                              <FileCheck className="h-4 w-4" /> Associa Fattura
+                            </Button>
+                          )}
+                        </div>
+                      )}
 
+                      {/* Storico Pagamenti Manuali */}
                       <div className="space-y-4">
                         <h3 className="text-sm font-black uppercase text-slate-500 tracking-widest flex items-center gap-2">
                           <History className="h-4 w-4" /> Storico Incassi Registrati
@@ -1306,6 +1311,7 @@ export default function OfficeTasksPage() {
                         </div>
                       </div>
 
+                      {/* Piano Rateale */}
                       {viewingContract.installments && viewingContract.installments.length > 0 && (
                         <div className="space-y-4">
                           <h3 className="text-sm font-black uppercase text-slate-500 tracking-widest flex items-center gap-2">
@@ -1332,17 +1338,19 @@ export default function OfficeTasksPage() {
                                   </div>
                                   <div className="flex justify-between items-center">
                                     <p className="text-lg font-black text-primary">€{inst.amount.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</p>
-                                    <Button 
-                                      size="sm" 
-                                      variant={inst.paid ? "ghost" : "default"}
-                                      className={cn(
-                                        "h-8 text-[9px] font-black uppercase rounded-lg",
-                                        inst.paid ? "text-slate-400" : "bg-green-600 hover:bg-green-700"
-                                      )}
-                                      onClick={() => handleToggleInstallmentPaid(idx)}
-                                    >
-                                      {inst.paid ? 'Annulla Pagato' : 'Segna Pagata'}
-                                    </Button>
+                                    {isAdminOrOffice && (
+                                      <Button 
+                                        size="sm" 
+                                        variant={inst.paid ? "ghost" : "default"}
+                                        className={cn(
+                                          "h-8 text-[9px] font-black uppercase rounded-lg",
+                                          inst.paid ? "text-slate-400" : "bg-green-600 hover:bg-green-700"
+                                        )}
+                                        onClick={() => handleToggleInstallmentPaid(idx)}
+                                      >
+                                        {inst.paid ? 'Annulla Pagato' : 'Segna Pagata'}
+                                      </Button>
+                                    )}
                                   </div>
                                 </CardContent>
                               </Card>
@@ -1354,62 +1362,38 @@ export default function OfficeTasksPage() {
                   </TabsContent>
 
                   <TabsContent value="allegati" className="h-full m-0 p-8 overflow-y-auto">
-                    <div className="max-w-4xl mx-auto space-y-8">
-                      <div className="space-y-4">
-                        <div className="flex items-center gap-3 text-primary">
-                          <div className="p-2 bg-primary/10 rounded-lg"><Info className="h-5 w-5" /></div>
-                          <h3 className="font-black text-lg uppercase tracking-tight">Istruzioni operative del Consulente</h3>
-                        </div>
-                        <Card className="bg-white border-2 border-primary/5 shadow-inner rounded-3xl">
-                          <CardContent className="p-8 text-sm text-slate-700 leading-relaxed italic font-medium">
-                            {viewingContract?.officeNotes ? `"${viewingContract.officeNotes}"` : "Nessuna istruzione aggiuntiva inserita per questa pratica."}
-                          </CardContent>
-                        </Card>
-                      </div>
-                      
-                      <div className="space-y-4">
+                    <div className="max-w-4xl mx-auto space-y-12">
+                      <div className="space-y-6">
                         <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-3 text-primary">
-                            <div className="p-2 bg-primary/10 rounded-lg"><Paperclip className="h-5 w-5" /></div>
-                            <h3 className="font-black text-lg uppercase tracking-tight">Documentazione allegata</h3>
-                          </div>
-                          <Badge variant="secondary" className="font-black">{viewingContract?.attachments?.length || 0} ALLEGATI</Badge>
+                          <div className="flex items-center gap-3 text-primary"><div className="p-2.5 bg-primary/10 rounded-xl shadow-sm"><Info className="h-6 w-6" /></div><h3 className="font-black text-xl uppercase tracking-tight text-slate-800">Istruzioni Operative</h3></div>
+                          {isAdminOrOffice && (
+                            <Button size="sm" variant="outline" className="h-9 font-black text-[10px] uppercase rounded-xl px-5 shadow-sm bg-white" onClick={handleUpdateDetailNotes}>Salva Istruzioni</Button>
+                          )}
                         </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          {viewingContract?.attachments?.map((file, i) => (
-                            <div key={i} className="flex items-center justify-between p-5 bg-white border-2 border-slate-50 rounded-3xl shadow-sm hover:ring-4 ring-primary/5 transition-all group">
-                              <div className="flex items-center gap-4">
-                                <div className="p-3 bg-slate-50 rounded-2xl text-slate-400 group-hover:bg-primary/10 group-hover:text-primary transition-colors">
-                                  <FileText className="h-6 w-6" />
-                                </div>
-                                <div className="flex flex-col">
-                                  <span className="text-sm font-black text-slate-700 truncate max-w-[180px]">{file.name}</span>
-                                  <span className="text-[10px] text-muted-foreground uppercase font-black">{file.size}</span>
-                                </div>
-                              </div>
-                              <Button 
-                                variant="ghost" 
-                                size="icon"
-                                className="h-10 w-10 text-primary bg-slate-50 hover:bg-primary hover:text-white rounded-xl"
-                                onClick={() => {
-                                  if (file.url) {
-                                    const link = document.createElement('a');
-                                    link.href = file.url;
-                                    link.download = file.name;
-                                    link.click();
-                                  }
-                                }}
-                              >
-                                <FileDown className="h-5 w-5" />
-                              </Button>
+                        <Textarea 
+                          value={editedOfficeNotes} 
+                          onChange={(e) => setEditedOfficeNotes(e.target.value)} 
+                          placeholder="Note tecniche..." 
+                          className="min-h-[180px] bg-white rounded-3xl" 
+                          readOnly={!isAdminOrOffice}
+                        />
+                      </div>
+                      <div className="space-y-8">
+                        <div className="flex items-center justify-between"><div className="flex items-center gap-3 text-primary"><div className="p-2.5 bg-primary/10 rounded-xl shadow-sm"><Paperclip className="h-6 w-6" /></div><h3 className="font-black text-xl uppercase tracking-tight text-slate-800">Fascicolo Digitale</h3></div></div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                          {(viewingContract?.attachments || []).map((file, i) => (
+                            <div key={i} className="flex items-center justify-between p-5 bg-white border border-slate-100 rounded-3xl shadow-sm group">
+                              <div className="flex items-center gap-4"><FileText className="h-6 w-6 text-slate-400" /><div className="flex flex-col"><span className="text-sm font-black text-slate-700 truncate max-w-[180px]">{file.name}</span><span className="text-[10px] text-muted-foreground uppercase font-black">{file.size}</span></div></div>
+                              <Button variant="ghost" size="icon" onClick={() => {
+                                if(file.url) {
+                                  const link = document.createElement('a');
+                                  link.href = file.url;
+                                  link.download = file.name;
+                                  link.click();
+                                }
+                              }}><FileDown className="h-5 w-5" /></Button>
                             </div>
                           ))}
-                          {(!viewingContract?.attachments || viewingContract.attachments.length === 0) && (
-                            <div className="col-span-2 py-16 flex flex-col items-center justify-center text-muted-foreground italic bg-white border-2 border-dashed border-slate-100 rounded-3xl">
-                              <Paperclip className="h-12 w-12 mb-3 opacity-10" />
-                              <p className="text-sm font-bold opacity-40">Nessun documento allegato dal consulente.</p>
-                            </div>
-                          )}
                         </div>
                       </div>
                     </div>
@@ -1445,23 +1429,25 @@ export default function OfficeTasksPage() {
                         </div>
                       )}
                     </div>
-                    <div className="max-w-4xl mx-auto w-full flex gap-3 items-center bg-white p-2 rounded-3xl border-2 border-slate-50 shadow-lg">
-                      <Input 
-                        placeholder="Digita un messaggio interno..." 
-                        className="border-none shadow-none focus-visible:ring-0 text-sm font-medium h-12 px-4"
-                        value={chatMessage}
-                        onChange={e => setChatMessage(e.target.value)}
-                        onKeyDown={e => e.key === 'Enter' && handleSendMessage()}
-                      />
-                      <Button 
-                        size="icon" 
-                        className="rounded-2xl h-12 w-12 shrink-0 shadow-lg shadow-primary/20 transition-all hover:scale-105"
-                        onClick={handleSendMessage} 
-                        disabled={!chatMessage.trim()}
-                      >
-                        <Send className="h-5 w-5" />
-                      </Button>
-                    </div>
+                    {isAdminOrOffice && (
+                      <div className="max-w-4xl mx-auto w-full flex gap-3 items-center bg-white p-2 rounded-3xl border-2 border-slate-50 shadow-lg">
+                        <Input 
+                          placeholder="Digita un messaggio interno..." 
+                          className="border-none shadow-none focus-visible:ring-0 text-sm font-medium h-12 px-4"
+                          value={chatMessage}
+                          onChange={e => setChatMessage(e.target.value)}
+                          onKeyDown={e => e.key === 'Enter' && handleSendMessage()}
+                        />
+                        <Button 
+                          size="icon" 
+                          className="rounded-2xl h-12 w-12 shrink-0 shadow-lg shadow-primary/20 transition-all hover:scale-105"
+                          onClick={handleSendMessage} 
+                          disabled={!chatMessage.trim()}
+                        >
+                          <Send className="h-5 w-5" />
+                        </Button>
+                      </div>
+                    )}
                   </TabsContent>
                 </div>
               </Tabs>

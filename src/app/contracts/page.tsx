@@ -334,34 +334,6 @@ export default function ContrattiPage() {
     });
   }, [allJobs, currentUserProfile, allClients, protocolFilter, clientFilter]);
 
-  const handleSaveModalClient = () => {
-    if (!modalClientData.name || !modalClientData.vatNumber || !modalClientData.email) {
-      toast({ title: "Attenzione", description: "Compila i campi obbligatori.", variant: "destructive" });
-      return;
-    }
-    const newId = `CLI-${Date.now()}`;
-    const superAdminIds = users.filter(u => u.role === 'superadmin').map(u => u.id);
-    
-    const clientToRegister: Client = {
-      ...modalClientData as Client,
-      id: newId,
-      assignedUserIds: Array.from(new Set([...superAdminIds, currentUserProfile?.id].filter(Boolean) as string[])),
-      createdAt: format(new Date(), 'yyyy-MM-dd'),
-      contractIds: [],
-      orgChart: [],
-      documents: []
-    };
-    
-    addClient(clientToRegister);
-    setSelectedClientId(newId);
-    setIsClientModalOpen(false);
-    setModalClientData({
-      name: "", legalRepresentative: "", osaResponsible: "", vatNumber: "", address: "", city: "", province: "",
-      groupName: "", isLegalSameAsOperating: true, pec: "", sdi: "", email: "", phone: "", assignedUserIds: []
-    });
-    toast({ title: "Cliente Registrato", description: "Il nuovo cliente è stato creato e selezionato nel wizard." });
-  };
-
   const handleSendOtpViaWhatsApp = () => {
     const client = allClients.find(c => c.id === selectedClientId);
     const phone = client?.phone || "";
@@ -2046,21 +2018,23 @@ export default function ContrattiPage() {
                       </div>
 
                       {/* Azioni Finanziarie */}
-                      <div className="flex gap-3">
-                        <Button className="rounded-xl font-bold gap-2" onClick={() => setIsAddPaymentOpen(true)}>
-                          <Plus className="h-4 w-4" /> Registra Incasso
-                        </Button>
-                        {!viewingContract.installments?.length && contractFinancials.remaining > 0 && (
-                          <Button variant="outline" className="rounded-xl font-bold gap-2 border-primary/20 text-primary" onClick={() => setIsCreateInstallmentsOpen(true)}>
-                            <Calculator className="h-4 w-4" /> Genera Piano Rateale
+                      {isAdminOrOffice && (
+                        <div className="flex gap-3">
+                          <Button className="rounded-xl font-bold gap-2" onClick={() => setIsAddPaymentOpen(true)}>
+                            <Plus className="h-4 w-4" /> Registra Incasso
                           </Button>
-                        )}
-                        {contractFinancials.remaining <= 0 && !viewingContract.invoiceInfo && (
-                          <Button variant="outline" className="rounded-xl font-bold gap-2 border-primary/20 text-primary" onClick={() => setIsInvoiceInfoModalOpen(true)}>
-                            <FileCheck className="h-4 w-4" /> Associa Fattura
-                          </Button>
-                        )}
-                      </div>
+                          {!viewingContract.installments?.length && contractFinancials.remaining > 0 && (
+                            <Button variant="outline" className="rounded-xl font-bold gap-2 border-primary/20 text-primary" onClick={() => setIsCreateInstallmentsOpen(true)}>
+                              <Calculator className="h-4 w-4" /> Genera Piano Rateale
+                            </Button>
+                          )}
+                          {contractFinancials.remaining <= 0 && !viewingContract.invoiceInfo && (
+                            <Button variant="outline" className="rounded-xl font-bold gap-2 border-primary/20 text-primary" onClick={() => setIsInvoiceInfoModalOpen(true)}>
+                              <FileCheck className="h-4 w-4" /> Associa Fattura
+                            </Button>
+                          )}
+                        </div>
+                      )}
 
                       {/* Storico Pagamenti Manuali */}
                       <div className="space-y-4">
@@ -2123,17 +2097,19 @@ export default function ContrattiPage() {
                                   </div>
                                   <div className="flex justify-between items-center">
                                     <p className="text-lg font-black text-primary">€{inst.amount.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</p>
-                                    <Button 
-                                      size="sm" 
-                                      variant={inst.paid ? "ghost" : "default"}
-                                      className={cn(
-                                        "h-8 text-[9px] font-black uppercase rounded-lg",
-                                        inst.paid ? "text-slate-400" : "bg-green-600 hover:bg-green-700"
-                                      )}
-                                      onClick={() => handleToggleInstallmentPaid(idx)}
-                                    >
-                                      {inst.paid ? 'Annulla Pagato' : 'Segna Pagata'}
-                                    </Button>
+                                    {isAdminOrOffice && (
+                                      <Button 
+                                        size="sm" 
+                                        variant={inst.paid ? "ghost" : "default"}
+                                        className={cn(
+                                          "h-8 text-[9px] font-black uppercase rounded-lg",
+                                          inst.paid ? "text-slate-400" : "bg-green-600 hover:bg-green-700"
+                                        )}
+                                        onClick={() => handleToggleInstallmentPaid(idx)}
+                                      >
+                                        {inst.paid ? 'Annulla Pagato' : 'Segna Pagata'}
+                                      </Button>
+                                    )}
                                   </div>
                                 </CardContent>
                               </Card>
@@ -2149,9 +2125,17 @@ export default function ContrattiPage() {
                       <div className="space-y-6">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-3 text-primary"><div className="p-2.5 bg-primary/10 rounded-xl shadow-sm"><Info className="h-6 w-6" /></div><h3 className="font-black text-xl uppercase tracking-tight text-slate-800">Istruzioni Operative</h3></div>
-                          <Button size="sm" variant="outline" className="h-9 font-black text-[10px] uppercase rounded-xl px-5 shadow-sm bg-white" onClick={handleUpdateDetailNotes}>Salva Istruzioni</Button>
+                          {isAdminOrOffice && (
+                            <Button size="sm" variant="outline" className="h-9 font-black text-[10px] uppercase rounded-xl px-5 shadow-sm bg-white" onClick={handleUpdateDetailNotes}>Salva Istruzioni</Button>
+                          )}
                         </div>
-                        <Textarea value={editedOfficeNotes} onChange={(e) => setEditedOfficeNotes(e.target.value)} placeholder="Note tecniche..." className="min-h-[180px] bg-white rounded-3xl" />
+                        <Textarea 
+                          value={editedOfficeNotes} 
+                          onChange={(e) => setEditedOfficeNotes(e.target.value)} 
+                          placeholder="Note tecniche..." 
+                          className="min-h-[180px] bg-white rounded-3xl" 
+                          readOnly={!isAdminOrOffice}
+                        />
                       </div>
                       <div className="space-y-8">
                         <div className="flex items-center justify-between"><div className="flex items-center gap-3 text-primary"><div className="p-2.5 bg-primary/10 rounded-xl shadow-sm"><Paperclip className="h-6 w-6" /></div><h3 className="font-black text-xl uppercase tracking-tight text-slate-800">Fascicolo Digitale</h3></div></div>
@@ -2183,7 +2167,12 @@ export default function ContrattiPage() {
                         </div>
                       ))}
                     </div>
-                    <div className="max-w-4xl mx-auto w-full flex gap-3 items-center bg-white p-2 rounded-3xl border-2 border-slate-50 shadow-lg"><Input placeholder="Messaggio..." className="border-none shadow-none h-12 px-4" value={chatMessage} onChange={e => setChatMessage(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleSendMessage()} /><Button size="icon" className="rounded-2xl h-12 w-12" onClick={handleSendMessage} disabled={!chatMessage.trim()}><Send className="h-5 w-5" /></Button></div>
+                    {isAdminOrOffice && (
+                      <div className="max-w-4xl mx-auto w-full flex gap-3 items-center bg-white p-2 rounded-3xl border-2 border-slate-50 shadow-lg">
+                        <Input placeholder="Messaggio..." className="border-none shadow-none h-12 px-4" value={chatMessage} onChange={e => setChatMessage(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleSendMessage()} />
+                        <Button size="icon" className="rounded-2xl h-12 w-12" onClick={handleSendMessage} disabled={!chatMessage.trim()}><Send className="h-5 w-5" /></Button>
+                      </div>
+                    )}
                   </TabsContent>
                 </div>
               </Tabs>
@@ -2542,8 +2531,13 @@ export default function ContrattiPage() {
                                 <Input 
                                   placeholder="Nuova attività..." 
                                   value={newChecklistItemLabel}
-                                  onChange={e => setNewChecklistItemLabel(e.target.value)}
-                                  onKeyDown={e => e.key === 'Enter' && handleAddChecklistItem()}
+                                  onChange={(e) => setNewChecklistItemLabel(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      handleAddChecklistItem();
+                                    }
+                                  }}
                                   className="h-11 rounded-xl bg-slate-50 border-none shadow-inner"
                                 />
                                 <Button onClick={handleAddChecklistItem} className="h-11 rounded-xl font-bold">Add</Button>
@@ -2609,14 +2603,16 @@ export default function ContrattiPage() {
                                     {item.status || 'pending'}
                                   </Badge>
                                 </div>
-                                <Button 
-                                  variant="outline" 
-                                  size="sm" 
-                                  className="h-10 rounded-xl font-bold border-primary/20 text-primary hover:bg-primary/5 gap-2"
-                                  onClick={() => openAssignmentModal(idx)}
-                                >
-                                  <UserCog className="h-4 w-4" /> Gestisci Task
-                                </Button>
+                                {isAdminOrOffice && (
+                                  <Button 
+                                    variant="outline" 
+                                    size="sm" 
+                                    className="h-10 rounded-xl font-bold border-primary/20 text-primary hover:bg-primary/5 gap-2"
+                                    onClick={() => openAssignmentModal(idx)}
+                                  >
+                                    <UserCog className="h-4 w-4" /> Gestisci Task
+                                  </Button>
+                                )}
                               </div>
                             </div>
 
