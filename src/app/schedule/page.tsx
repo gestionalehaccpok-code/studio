@@ -59,7 +59,8 @@ import {
   Link2,
   LayoutGrid,
   Save,
-  Settings2
+  Settings2,
+  UserX
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -152,6 +153,11 @@ export default function ScadenzarioPage() {
   const [editingDetailNotes, setEditingDeadlineNotes] = useState("");
   const [isNonRenewalAlertOpen, setIsNonRenewalAlertOpen] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
+
+  // Trainee Non-Renewal States
+  const [isTraineeNonRenewalModalOpen, setIsTraineeNonRenewalModalOpen] = useState(false);
+  const [activeTraineeForNonRenewal, setActiveTraineeForNonRenewal] = useState<{itemIdx: number, traineeIdx: number} | null>(null);
+  const [traineeNonRenewalReason, setTraineeNonRenewalReason] = useState("");
 
   const [isNewDeadlineOpen, setIsNewDeadlineOpen] = useState(false);
   const [selectedClientId, setSelectedClientId] = useState<string>("");
@@ -421,13 +427,11 @@ export default function ScadenzarioPage() {
       const currentContract = jobs.find(j => j.id === viewingContractId);
       if (!currentContract) throw new Error("Contract not found");
 
-      // Parse current ID parts: SCD-{batchTimestamp}-{serviceId}-{index}
       const parts = currentContract.id.split('-');
       const isSeries = parts.length >= 4 && parts[0] === 'SCD';
       
       const batch = writeBatch(firestore);
 
-      // Handle Non-Renewal: delete future occurrences
       if (editingDetailStatus === 'not_renewed') {
         if (isSeries) {
           const batchTimestamp = parts[1];
@@ -445,7 +449,6 @@ export default function ScadenzarioPage() {
         }
       }
 
-      // Update Current Contract
       const updatedItems = currentContract.items?.map(it => ({ 
         ...it, 
         status: editingDetailStatus as any,
@@ -457,7 +460,6 @@ export default function ScadenzarioPage() {
         items: updatedItems
       });
 
-      // Cascading Date Update for future occurrences if series
       if (isSeries && editingDetailDate !== currentContract.endDate && editingDetailStatus !== 'not_renewed') {
         const batchTimestamp = parts[1];
         const serviceId = parts[2];
@@ -477,10 +479,9 @@ export default function ScadenzarioPage() {
             const fcIndex = parseInt(fcParts[3]);
             const indexDiff = fcIndex - currentIndex;
             
-            // Recalculate based on the original interval
             const originalFirst = jobs.find(j => j.id === `SCD-${batchTimestamp}-${serviceId}-0`);
             const originalSecond = jobs.find(j => j.id === `SCD-${batchTimestamp}-${serviceId}-1`);
-            let interval = 12; // default
+            let interval = 12;
             if (originalFirst && originalSecond) {
               const d1 = parseISO(originalFirst.endDate);
               const d2 = parseISO(originalSecond.endDate);
@@ -507,6 +508,53 @@ export default function ScadenzarioPage() {
       setIsUpdating(false);
       setIsNonRenewalAlertOpen(false);
     }
+  };
+
+  const handleTraineeNonRenewal = async (itemIdx: number, traineeIdx: number, reason: string) => {
+    if (!viewingContractId) return;
+    const contract = jobs.find(j => j.id === viewingContractId);
+    if (!contract || !contract.items) return;
+
+    const newItems = [...contract.items];
+    const item = { ...newItems[itemIdx] };
+    const trainees = [...(item.trainees || [])];
+    
+    trainees[traineeIdx] = {
+      ...trainees[traineeIdx],
+      isNotRenewed: true,
+      nonRenewalReason: reason
+    };
+    
+    item.trainees = trainees;
+    newItems[itemIdx] = item;
+
+    updateJob(viewingContractId, { items: newItems });
+    setIsTraineeNonRenewalModalOpen(false);
+    setActiveTraineeForNonRenewal(null);
+    setTraineeNonRenewalReason("");
+    toast({ title: "Corsista non rinnovato", description: "Lo stato è stato aggiornato correttamente." });
+  };
+
+  const handleRevertTraineeNonRenewal = (itemIdx: number, traineeIdx: number) => {
+    if (!viewingContractId) return;
+    const contract = jobs.find(j => j.id === viewingContractId);
+    if (!contract || !contract.items) return;
+
+    const newItems = [...contract.items];
+    const item = { ...newItems[itemIdx] };
+    const trainees = [...(item.trainees || [])];
+    
+    trainees[traineeIdx] = {
+      ...trainees[traineeIdx],
+      isNotRenewed: false,
+      nonRenewalReason: undefined
+    };
+    
+    item.trainees = trainees;
+    newItems[itemIdx] = item;
+
+    updateJob(viewingContractId, { items: newItems });
+    toast({ title: "Corsista ripristinato", description: "Il corsista è tornato in lista attiva." });
   };
 
   const resetDeadlineForm = () => {
@@ -1339,11 +1387,53 @@ export default function ScadenzarioPage() {
                                   </Label>
                                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     {item.trainees.map((t, tIdx) => (
-                                      <div key={tIdx} className="p-4 bg-slate-50/50 rounded-2xl border border-slate-100 flex flex-col gap-3 group hover:bg-white hover:ring-2 ring-primary/5 transition-all">
+                                      <div key={tIdx} className={cn(
+                                        "p-4 rounded-2xl border flex flex-col gap-3 group transition-all",
+                                        t.isNotRenewed ? "bg-red-50/30 border-red-100 grayscale-[0.5]" : "bg-slate-50/50 border-slate-100 hover:bg-white hover:ring-2 ring-primary/5"
+                                      )}>
                                         <div className="flex items-center justify-between">
-                                          <span className="font-black text-sm text-slate-700 uppercase tracking-tight">{t.name}</span>
-                                          {t.jobRole && <Badge variant="secondary" className="text-[8px] font-bold uppercase">{t.jobRole}</Badge>}
+                                          <div className="flex items-center gap-2">
+                                            <span className={cn("font-black text-sm uppercase tracking-tight", t.isNotRenewed ? "text-red-700" : "text-slate-700")}>
+                                              {t.name}
+                                            </span>
+                                            {t.isNotRenewed && <Badge variant="destructive" className="text-[7px] h-3 px-1 font-black uppercase">NON RINNOVATO</Badge>}
+                                          </div>
+                                          
+                                          {isAdminOrOffice && (
+                                            <div className="opacity-0 group-hover:opacity-100 transition-opacity">
+                                              {t.isNotRenewed ? (
+                                                <Button 
+                                                  variant="ghost" 
+                                                  size="sm" 
+                                                  className="h-7 text-[9px] font-black text-green-600 uppercase bg-green-50"
+                                                  onClick={() => handleRevertTraineeNonRenewal(idx, tIdx)}
+                                                >
+                                                  <RefreshCw className="h-3 w-3 mr-1" /> Ripristina
+                                                </Button>
+                                              ) : (
+                                                <Button 
+                                                  variant="ghost" 
+                                                  size="sm" 
+                                                  className="h-7 text-[9px] font-black text-red-600 uppercase bg-red-50"
+                                                  onClick={() => {
+                                                    setActiveTraineeForNonRenewal({ itemIdx: idx, traineeIdx: tIdx });
+                                                    setIsTraineeNonRenewalModalOpen(true);
+                                                  }}
+                                                >
+                                                  <UserX className="h-3 w-3 mr-1" /> Non Rinnovare
+                                                </Button>
+                                              )}
+                                            </div>
+                                          )}
                                         </div>
+
+                                        {t.isNotRenewed && t.nonRenewalReason && (
+                                          <div className="bg-white/50 p-2 rounded-lg border border-red-100">
+                                            <p className="text-[9px] font-black uppercase text-red-600 mb-0.5">Motivo Non Rinnovo:</p>
+                                            <p className="text-[10px] font-medium text-slate-600 italic">"{t.nonRenewalReason}"</p>
+                                          </div>
+                                        )}
+
                                         <div className="grid grid-cols-2 gap-3 text-[10px] text-muted-foreground border-t pt-3 font-medium">
                                           <div className="flex items-center gap-1.5"><Calendar className="h-3 w-3 text-primary" /> {t.birthDate ? format(parseISO(t.birthDate), 'dd/MM/yyyy') : '—'}</div>
                                           <div className="flex items-center gap-1.5"><MapPin className="h-3 w-3 text-primary" /> {t.birthPlace || '—'}</div>
@@ -1366,6 +1456,62 @@ export default function ScadenzarioPage() {
             </div>
             <DialogFooter className="p-8 border-t bg-slate-50/50">
               <Button onClick={()=>setViewingContractId(null)} className="px-12 font-black rounded-2xl h-12 uppercase text-xs tracking-widest">Chiudi Dettaglio</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Non Rinnovo Singolo Corsista */}
+        <Dialog open={isTraineeNonRenewalModalOpen} onOpenChange={setIsTraineeNonRenewalModalOpen}>
+          <DialogContent className="sm:max-w-[450px] rounded-3xl">
+            <DialogHeader>
+              <div className="p-3 bg-red-100 text-red-600 rounded-xl w-fit mb-4">
+                <UserX className="h-6 w-6" />
+              </div>
+              <DialogTitle className="text-xl font-black">Escludi dal Rinnovo</DialogTitle>
+              <DialogDescription>
+                Stai segnando questo partecipante come non più idoneo al rinnovo del servizio. Inserisci la motivazione.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="py-4 space-y-4">
+              <div className="space-y-2">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Motivazione Esclusione</Label>
+                <Select value={traineeNonRenewalReason} onValueChange={setTraineeNonRenewalReason}>
+                  <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none">
+                    <SelectValue placeholder="Scegli un motivo..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Non più in forza presso l'azienda">Non più in forza presso l'azienda</SelectItem>
+                    <SelectItem value="Cambio mansione - non richiesto">Cambio mansione - non richiesto</SelectItem>
+                    <SelectItem value="Richiesta esplicita del committente">Richiesta esplicita del committente</SelectItem>
+                    <SelectItem value="Altro">Altro (specifica nelle note)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              
+              {traineeNonRenewalReason === 'Altro' && (
+                <div className="space-y-2 animate-in slide-in-from-top-2">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Specifica Motivo</Label>
+                  <Input 
+                    placeholder="Scrivi qui..." 
+                    className="h-11 rounded-xl"
+                    onChange={(e) => setTraineeNonRenewalReason(e.target.value)}
+                  />
+                </div>
+              )}
+            </div>
+            <DialogFooter>
+              <Button variant="ghost" className="rounded-xl font-bold" onClick={() => setIsTraineeNonRenewalModalOpen(false)}>Annulla</Button>
+              <Button 
+                className="bg-red-600 hover:bg-red-700 text-white font-black rounded-xl h-11 px-8 shadow-lg shadow-red-100"
+                disabled={!traineeNonRenewalReason}
+                onClick={() => {
+                  if (activeTraineeForNonRenewal) {
+                    handleTraineeNonRenewal(activeTraineeForNonRenewal.itemIdx, activeTraineeForNonRenewal.traineeIdx, traineeNonRenewalReason);
+                  }
+                }}
+              >
+                Conferma Esclusione
+              </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>

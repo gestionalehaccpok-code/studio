@@ -121,6 +121,8 @@ export interface TraineeInfo {
   hireDate?: string;
   email?: string;
   phone?: string;
+  isNotRenewed?: boolean;
+  nonRenewalReason?: string;
 }
 
 export interface OperationalChecklistItem {
@@ -218,7 +220,7 @@ export interface InspectionReport {
   inspectorId: string;
   content: string;
   status: 'draft' | 'finalized';
-  inspectionData?: inspectionData;
+  inspectionData?: InspectionData;
   signature?: {
     method: 'grafica' | 'otp';
     data?: string;
