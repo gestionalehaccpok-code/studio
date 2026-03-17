@@ -12,7 +12,7 @@ import { useUsers } from "@/lib/contexts/UsersContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useUser, useFirestore } from "@/firebase";
 import { useMemo, useState, useEffect, useRef } from "react";
-import { format, isWithinInterval, parseISO, addMonths, startOfDay, endOfDay, differenceInMonths } from "date-fns";
+import { format, isWithinInterval, parseISO, addMonths, startOfDay, endOfDay, differenceInMonths, isValid } from "date-fns";
 import { 
   CalendarDays, 
   Search, 
@@ -365,7 +365,10 @@ export default function ScadenzarioPage() {
     const batchTimestamp = Date.now();
 
     scheduledItems.forEach(item => {
-      const baseDate = parseISO(item.date);
+      const parsedBase = parseISO(item.date);
+      if (!isValid(parsedBase)) return;
+
+      const baseDate = parsedBase;
       for (let i = 0; i < item.repetitions; i++) {
         const currentDeadlineDate = format(addMonths(baseDate, i * item.interval), 'yyyy-MM-dd');
         
@@ -463,29 +466,35 @@ export default function ScadenzarioPage() {
         const oldDate = parseISO(currentContract.endDate);
         const newDate = parseISO(editingDetailDate);
         
-        const futureContracts = jobs.filter(j => {
-          const p = j.id.split('-');
-          return p[0] === 'SCD' && p[1] === batchTimestamp && p[2] === serviceId && parseInt(p[3]) > currentIndex;
-        });
-
-        futureContracts.forEach(fc => {
-          const fcParts = fc.id.split('-');
-          const fcIndex = parseInt(fcParts[3]);
-          const indexDiff = fcIndex - currentIndex;
-          
-          // Recalculate based on the original interval
-          const originalFirst = jobs.find(j => j.id === `SCD-${batchTimestamp}-${serviceId}-0`);
-          const originalSecond = jobs.find(j => j.id === `SCD-${batchTimestamp}-${serviceId}-1`);
-          let interval = 12; // default
-          if (originalFirst && originalSecond) {
-            interval = differenceInMonths(parseISO(originalSecond.endDate), parseISO(originalFirst.endDate));
-          }
-
-          const recalculatedDate = format(addMonths(newDate, indexDiff * interval), 'yyyy-MM-dd');
-          batch.update(doc(firestore, 'contracts', fc.id), {
-            endDate: recalculatedDate
+        if (isValid(newDate)) {
+          const futureContracts = jobs.filter(j => {
+            const p = j.id.split('-');
+            return p[0] === 'SCD' && p[1] === batchTimestamp && p[2] === serviceId && parseInt(p[3]) > currentIndex;
           });
-        });
+
+          futureContracts.forEach(fc => {
+            const fcParts = fc.id.split('-');
+            const fcIndex = parseInt(fcParts[3]);
+            const indexDiff = fcIndex - currentIndex;
+            
+            // Recalculate based on the original interval
+            const originalFirst = jobs.find(j => j.id === `SCD-${batchTimestamp}-${serviceId}-0`);
+            const originalSecond = jobs.find(j => j.id === `SCD-${batchTimestamp}-${serviceId}-1`);
+            let interval = 12; // default
+            if (originalFirst && originalSecond) {
+              const d1 = parseISO(originalFirst.endDate);
+              const d2 = parseISO(originalSecond.endDate);
+              if (isValid(d1) && isValid(d2)) {
+                interval = differenceInMonths(d2, d1);
+              }
+            }
+
+            const recalculatedDate = format(addMonths(newDate, indexDiff * interval), 'yyyy-MM-dd');
+            batch.update(doc(firestore, 'contracts', fc.id), {
+              endDate: recalculatedDate
+            });
+          });
+        }
       }
 
       await batch.commit();
@@ -1091,7 +1100,13 @@ export default function ScadenzarioPage() {
                               </p>
                               <div className="flex flex-wrap gap-2">
                                 {Array.from({ length: item.repetitions }).map((_, i) => {
-                                  const occDate = format(addMonths(parseISO(item.date), i * item.interval), 'dd/MM/yyyy');
+                                  let occDate = '—';
+                                  try {
+                                    const base = parseISO(item.date);
+                                    if (isValid(base)) {
+                                      occDate = format(addMonths(base, i * item.interval), 'dd/MM/yyyy');
+                                    }
+                                  } catch (e) {}
                                   return (
                                     <Badge key={i} variant="secondary" className="bg-white border text-[8px] font-bold px-2 py-1 h-6">
                                       #{i+1}: {occDate}
