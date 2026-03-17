@@ -1146,7 +1146,7 @@ export default function ContrattiPage() {
                   {[1,2,3,4,5,6].map(s => (<div key={s} className={cn("h-2 w-10 rounded-full transition-all duration-500", s <= step ? "bg-primary shadow-sm" : "bg-slate-200")} />))}
                 </div>
               </div>
-            </Header>
+            </DialogHeader>
 
             <div className={cn("flex-1 p-10 bg-slate-50/30 min-h-0", step === 2 ? "overflow-hidden flex flex-col" : "overflow-y-auto")}>
               {step === 1 && (
