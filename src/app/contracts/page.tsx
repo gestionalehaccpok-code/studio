@@ -358,6 +358,54 @@ export default function ContrattiPage() {
     toast({ title: "Codice Inviato", description: `Inviato al numero ${phone}` });
   };
 
+  const handleSaveModalClient = () => {
+    if (!modalClientData.name || !modalClientData.vatNumber || !modalClientData.email) {
+      toast({
+        title: "Attenzione",
+        description: "Compila i campi obbligatori (Ragione Sociale, P.IVA, Email).",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    const newId = `CLI-WIZ-${Date.now()}`;
+    const clientData: Client = {
+      id: newId,
+      name: modalClientData.name!,
+      legalRepresentative: modalClientData.legalRepresentative || "",
+      osaResponsible: modalClientData.osaResponsible || "",
+      vatNumber: modalClientData.vatNumber!,
+      address: modalClientData.address || "",
+      city: modalClientData.city || "",
+      province: (modalClientData.province || "").toUpperCase().substring(0, 2),
+      groupName: modalClientData.groupName || "",
+      isLegalSameAsOperating: modalClientData.isLegalSameAsOperating || false,
+      legalAddress: modalClientData.isLegalSameAsOperating ? modalClientData.address : modalClientData.legalAddress,
+      legalCity: modalClientData.isLegalSameAsOperating ? modalClientData.city : modalClientData.legalCity,
+      legalProvince: modalClientData.isLegalSameAsOperating ? modalClientData.province : modalClientData.legalProvince,
+      pec: modalClientData.pec || "",
+      sdi: modalClientData.sdi || "",
+      email: modalClientData.email!,
+      phone: modalClientData.phone || "",
+      contractIds: [],
+      assignedUserIds: currentUserProfile ? [currentUserProfile.id] : [],
+      createdAt: format(new Date(), 'yyyy-MM-dd'),
+      orgChart: [],
+      documents: [],
+      isArchived: false
+    };
+
+    addClient(clientData);
+    setSelectedClientId(newId);
+    setClientSearch(clientData.name);
+    setIsClientModalOpen(false);
+    
+    toast({ 
+      title: "Cliente Creato", 
+      description: `${clientData.name} è stato registrato e selezionato.` 
+    });
+  };
+
   const handleCreateJob = () => {
     if (!currentUserProfile || !selectedClientId) return;
     
@@ -1450,7 +1498,7 @@ export default function ContrattiPage() {
                         <CardContent className="pt-8 space-y-6">
                           <div className="flex justify-between items-center"><span className="text-xs font-bold uppercase opacity-70">Totale Contratto</span><span className="text-xl font-black">€{wizardFinancials.total.toLocaleString('it-IT')}</span></div>
                           <div className="flex justify-between items-center"><span className="text-xs font-bold uppercase opacity-70">Acconto Inserito</span><span className="text-xl font-black">- €{initialPayment.toLocaleString('it-IT')}</span></div>
-                          <Separator className="bg-white/20" />
+                          <Separator className="my-4 bg-white/20" />
                           <div className="flex justify-between items-end"><span className="text-sm font-black uppercase tracking-tighter">Totale da Saldare</span><span className="text-4xl font-black">€{(wizardFinancials.total - initialPayment).toLocaleString('it-IT')}</span></div>
                         </CardContent>
                       </Card>
