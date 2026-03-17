@@ -10,6 +10,7 @@ import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
+import { useNotifications } from "@/lib/contexts/NotificationsContext";
 import { useUser, useFirestore } from "@/firebase";
 import { useMemo, useState, useEffect, useRef } from "react";
 import { format, isWithinInterval, parseISO, addMonths, startOfDay, endOfDay, differenceInMonths, isValid } from "date-fns";
@@ -60,7 +61,8 @@ import {
   LayoutGrid,
   Save,
   Settings2,
-  UserX
+  UserX,
+  Send
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -124,6 +126,7 @@ export default function ScadenzarioPage() {
   const { clients } = useClients();
   const { users } = useUsers();
   const { services: catalogServices, categories: catalogCategories, inspectionSettings } = useServices();
+  const { addNotification } = useNotifications();
   const { user: authUser } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
@@ -153,6 +156,10 @@ export default function ScadenzarioPage() {
   const [editingDetailNotes, setEditingDeadlineNotes] = useState("");
   const [isNonRenewalAlertOpen, setIsNonRenewalAlertOpen] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
+
+  // Variation Request State
+  const [requestMessage, setRequestMessage] = useState("");
+  const [isSendingRequest, setIsSendingRequest] = useState(false);
 
   // Trainee Non-Renewal States
   const [isTraineeNonRenewalModalOpen, setIsTraineeNonRenewalModalOpen] = useState(false);
@@ -510,6 +517,39 @@ export default function ScadenzarioPage() {
     }
   };
 
+  const handleSendRequest = async () => {
+    if (!viewingContractId || !requestMessage.trim() || !currentUserProfile) return;
+    setIsSendingRequest(true);
+    
+    const contract = jobs.find(j => j.id === viewingContractId);
+    const client = clients.find(c => c.id === contract?.clientId);
+    const adminUsers = users.filter(u => u.role === 'superadmin' || u.role === 'ufficio');
+
+    try {
+      // Notifica tutti gli admin e ufficio
+      adminUsers.forEach(admin => {
+        addNotification({
+          userId: admin.id,
+          title: `Richiesta Variazione: ${contract?.id}`,
+          message: `${currentUserProfile.name} richiede per ${client?.name}: ${requestMessage}`,
+          type: 'system',
+          link: `/schedule`
+        });
+      });
+
+      toast({ 
+        title: "Richiesta Inviata", 
+        description: "L'ufficio è stato notificato della tua richiesta di variazione." 
+      });
+      setRequestMessage("");
+    } catch (err) {
+      console.error(err);
+      toast({ title: "Errore", description: "Impossibile inviare la richiesta.", variant: "destructive" });
+    } finally {
+      setIsSendingRequest(false);
+    }
+  };
+
   const handleTraineeNonRenewal = async (itemIdx: number, traineeIdx: number, reason: string) => {
     if (!viewingContractId) return;
     const contract = jobs.find(j => j.id === viewingContractId);
@@ -631,9 +671,11 @@ export default function ScadenzarioPage() {
             <h1 className="text-3xl font-black tracking-tighter mb-2">Scadenzario Centrale</h1>
             <p className="text-muted-foreground font-medium">Monitoraggio delle scadenze operative per i clienti assegnati.</p>
           </div>
-          <Button className="rounded-xl shadow-lg h-11 px-6 gap-2" onClick={() => { resetDeadlineForm(); setIsNewDeadlineOpen(true); }}>
-            <PlusCircle className="h-5 w-5" /> Nuova Scadenza
-          </Button>
+          {isAdminOrOffice && (
+            <Button className="rounded-xl shadow-lg h-11 px-6 gap-2" onClick={() => { resetDeadlineForm(); setIsNewDeadlineOpen(true); }}>
+              <PlusCircle className="h-5 w-5" /> Nuova Scadenza
+            </Button>
+          )}
         </div>
 
         <Card className="shadow-sm border-none bg-white p-6">
@@ -1188,7 +1230,7 @@ export default function ScadenzarioPage() {
         </Dialog>
 
         {/* Modal Dettaglio Scadenza */}
-        <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
+        <Dialog open={!!viewingContractId} onOpenChange={(open) => { !open && setViewingContractId(null); setRequestMessage(""); }}>
           <DialogContent className="sm:max-w-[900px] h-[85vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
               <div className="flex items-center gap-4">
@@ -1209,8 +1251,8 @@ export default function ScadenzarioPage() {
 
                 return (
                   <div className="space-y-10">
-                    {/* Admin Controls */}
-                    {isAdminOrOffice && (
+                    {/* Admin Controls - Only for Superadmin/Ufficio */}
+                    {isAdminOrOffice ? (
                       <Card className="border-none shadow-sm bg-white overflow-hidden ring-4 ring-primary/5">
                         <CardHeader className="bg-slate-50/50 border-b pb-4">
                           <CardTitle className="text-xs font-black uppercase text-primary tracking-widest flex items-center gap-2">
@@ -1248,7 +1290,7 @@ export default function ScadenzarioPage() {
                                 className="min-h-[100px] rounded-xl bg-slate-50 border-none shadow-inner text-sm font-medium p-4 focus-visible:ring-1 ring-primary/20"
                                 value={editingDetailNotes}
                                 onChange={(e) => setEditingDeadlineNotes(e.target.value)}
-                                placeholder="Inserisci note aggiuntive per questa attività (es. motivazioni slittamento, accordi verbali...)"
+                                placeholder="Inserisci note aggiuntive per questa attività..."
                               />
                             </div>
                           </div>
@@ -1274,9 +1316,8 @@ export default function ScadenzarioPage() {
                                     <AlertDialogDescription className="text-sm font-medium text-slate-600 leading-relaxed">
                                       Hai impostato lo stato su <strong className="text-red-600">"Non Rinnovato"</strong>. <br /><br />
                                       Questa azione rimuoverà <strong>TUTTE le date successive</strong> di questo servizio dallo scadenzario. 
-                                      Il servizio non verrà più riproposto per il cliente {client?.name}.
                                       <br /><br />
-                                      <span className="font-bold text-slate-900">Sei sicuro di voler procedere? L'operazione è irreversibile.</span>
+                                      <span className="font-bold text-slate-900">Sei sicuro di procedere?</span>
                                     </AlertDialogDescription>
                                   </AlertDialogHeader>
                                   <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
@@ -1300,6 +1341,41 @@ export default function ScadenzarioPage() {
                                 {isUpdating ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Save className="h-4 w-4" /> Salva Modifiche</>}
                               </Button>
                             )}
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ) : (
+                      /* Request Variation - For Consultants/Area Managers */
+                      <Card className="border-none shadow-sm bg-white overflow-hidden ring-4 ring-primary/5">
+                        <CardHeader className="bg-slate-50/50 border-b pb-4">
+                          <CardTitle className="text-xs font-black uppercase text-primary tracking-widest flex items-center gap-2">
+                            <MessageSquare className="h-4 w-4" /> Richiedi Variazione Operativa
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent className="p-6 space-y-4">
+                          <Alert className="bg-blue-50 border-none rounded-2xl">
+                            <Info className="h-4 w-4 text-blue-600" />
+                            <AlertDescription className="text-[11px] text-blue-800 font-bold leading-relaxed ml-2">
+                              In qualità di Consulente/Capo Area, puoi richiedere modifiche a questa scadenza (es. rinvio, non rinnovo, dettagli corsisti). La richiesta sarà notificata all'Ufficio.
+                            </AlertDescription>
+                          </Alert>
+                          <div className="space-y-2">
+                            <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Messaggio per l'Ufficio</Label>
+                            <Textarea 
+                              placeholder="Specifica cosa deve essere modificato e il motivo..." 
+                              className="min-h-[100px] rounded-xl bg-slate-50 border-none shadow-inner text-sm font-medium p-4 focus-visible:ring-1 ring-primary/20"
+                              value={requestMessage}
+                              onChange={(e) => setRequestMessage(e.target.value)}
+                            />
+                          </div>
+                          <div className="flex justify-end pt-2">
+                            <Button 
+                              className="bg-primary text-white font-black rounded-xl h-11 px-10 shadow-lg shadow-primary/20 gap-2 transition-all hover:scale-105"
+                              onClick={handleSendRequest}
+                              disabled={!requestMessage.trim() || isSendingRequest}
+                            >
+                              {isSendingRequest ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Send className="h-4 w-4" /> Invia Richiesta</>}
+                            </Button>
                           </div>
                         </CardContent>
                       </Card>
@@ -1335,8 +1411,11 @@ export default function ScadenzarioPage() {
                                   </div>
                                   <div>
                                     <h4 className="text-xl font-black text-slate-800 leading-tight uppercase tracking-tighter">{item.name}</h4>
-                                    <Badge variant="outline" className="mt-2 uppercase text-[9px] font-black border-primary/20 text-primary bg-primary/5">
-                                      Stato Attuale: {item.status || 'pending'}
+                                    <Badge variant="outline" className={cn(
+                                      "mt-2 uppercase text-[9px] font-black border-primary/20 text-primary bg-primary/5",
+                                      item.status === 'not_renewed' && "text-red-600 bg-red-50 border-red-100"
+                                    )}>
+                                      Stato: {item.status || 'pending'}
                                     </Badge>
                                   </div>
                                 </div>
@@ -1346,37 +1425,10 @@ export default function ScadenzarioPage() {
                                 </div>
                               </div>
 
-                              {contract.inspectionData && (
-                                <div className="space-y-4 pt-6 border-t">
-                                  <Label className="text-[10px] uppercase font-black text-primary flex items-center gap-2">
-                                    <FlaskConical className="h-3.5 w-3.5" /> Parametri Tecnici Pre-configurati
-                                  </Label>
-                                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                    {contract.inspectionData.tamponi.length > 0 && (
-                                      <div className="p-4 bg-slate-50 rounded-xl border">
-                                        <p className="text-[9px] font-black uppercase text-slate-400 mb-2">Tamponi ({contract.inspectionData.tamponi.length})</p>
-                                        <ul className="text-[10px] space-y-1 font-bold">
-                                          {contract.inspectionData.tamponi.map((t, i) => <li key={i}>• {t.analysisName} ({t.pointDescription})</li>)}
-                                        </ul>
-                                      </div>
-                                    )}
-                                    {contract.inspectionData.prelieviAcqua.length > 0 && (
-                                      <div className="p-4 bg-blue-50/50 rounded-xl border border-blue-100">
-                                        <p className="text-[9px] font-black uppercase text-blue-600 mb-2">Acque ({contract.inspectionData.prelieviAcqua.length})</p>
-                                        <ul className="text-[10px] space-y-1 font-bold">
-                                          {contract.inspectionData.prelieviAcqua.map((w, i) => <li key={i}>• {w.analysisName} ({w.pointDescription})</li>)}
-                                        </ul>
-                                      </div>
-                                    )}
-                                    {contract.inspectionData.prelieviAlimenti.length > 0 && (
-                                      <div className="p-4 bg-orange-50/50 rounded-xl border border-orange-100">
-                                        <p className="text-[9px] font-black uppercase text-orange-600 mb-2">Alimenti ({contract.inspectionData.prelieviAlimenti.length})</p>
-                                        <ul className="text-[10px] space-y-1 font-bold">
-                                          {contract.inspectionData.prelieviAlimenti.map((a, i) => <li key={i}>• {a.analysisName} ({a.pointDescription})</li>)}
-                                        </ul>
-                                      </div>
-                                    )}
-                                  </div>
+                              {item.assignmentNotes && (
+                                <div className="p-4 bg-slate-50 rounded-xl border border-dashed text-xs text-slate-600 font-medium italic">
+                                  <Label className="text-[9px] uppercase font-black text-slate-400 block mb-1 not-italic">Note Operative Salvate:</Label>
+                                  "{item.assignmentNotes}"
                                 </div>
                               )}
 
@@ -1429,7 +1481,7 @@ export default function ScadenzarioPage() {
 
                                         {t.isNotRenewed && t.nonRenewalReason && (
                                           <div className="bg-white/50 p-2 rounded-lg border border-red-100">
-                                            <p className="text-[9px] font-black uppercase text-red-600 mb-0.5">Motivo Non Rinnovo:</p>
+                                            <p className="text-[9px] font-black uppercase text-red-600 mb-0.5">Motivo:</p>
                                             <p className="text-[10px] font-medium text-slate-600 italic">"{t.nonRenewalReason}"</p>
                                           </div>
                                         )}
