@@ -286,6 +286,9 @@ export default function ContrattiPage() {
   const filteredAcquisitiJobs = useMemo(() => {
     if (!currentUserProfile) return [];
     return allJobs.filter(job => {
+      // Escludi le scadenze inserite dallo scadenzario centrale (ID che iniziano con SCD-)
+      if (job.id.startsWith('SCD-')) return false;
+
       if (job.status !== 'active' && job.status !== 'scheduled') return false;
       if (currentUserProfile.role === 'consulente' && job.createdBy !== currentUserProfile.id) return false;
       const client = allClients.find(c => c.id === job.clientId);
@@ -305,6 +308,9 @@ export default function ContrattiPage() {
   const filteredArchivedJobs = useMemo(() => {
     if (!currentUserProfile) return [];
     return allJobs.filter(job => {
+      // Escludi le scadenze inserite dallo scadenzario centrale (ID che iniziano con SCD-)
+      if (job.id.startsWith('SCD-')) return false;
+
       if (job.status !== 'terminated' && job.status !== 'expired') return false;
       if (currentUserProfile.role === 'consulente' && job.createdBy !== currentUserProfile.id) return false;
       const client = allClients.find(c => c.id === job.clientId);
