@@ -987,7 +987,7 @@ export default function ScadenzarioPage() {
                                       variant="outline" 
                                       size="sm" 
                                       className="h-8 rounded-lg font-black text-[9px] uppercase border-primary/20 text-primary gap-1.5"
-                                      onClick={() => updateScheduledItem(item.id, { trainees: [...item.trainees, { name: "", birthPlace: "", birthDate: "", jobRole: "" }] })}
+                                      onClick={() => updateScheduledItem(item.id, { trainees: [...item.trainees, { name: "", birthPlace: "", birthDate: "", jobRole: "", email: "", phone: "" }] })}
                                     >
                                       <Plus className="h-3 w-3" /> Aggiungi
                                     </Button>
@@ -1025,6 +1025,38 @@ export default function ScadenzarioPage() {
                                             onChange={(e) => {
                                               const nt = [...item.trainees];
                                               nt[tIdx].birthDate = e.target.value;
+                                              updateScheduledItem(item.id, { trainees: nt });
+                                            }}
+                                            className="h-7 text-[9px] font-medium border-none bg-white/50"
+                                          />
+                                        </div>
+                                        <Input 
+                                          placeholder="Mansione..." 
+                                          value={t.jobRole} 
+                                          onChange={(e) => {
+                                            const nt = [...item.trainees];
+                                            nt[tIdx].jobRole = e.target.value;
+                                            updateScheduledItem(item.id, { trainees: nt });
+                                          }}
+                                          className="h-7 text-[9px] font-medium border-none bg-white/50"
+                                        />
+                                        <div className="flex gap-2">
+                                          <Input 
+                                            placeholder="Email..." 
+                                            value={t.email} 
+                                            onChange={(e) => {
+                                              const nt = [...item.trainees];
+                                              nt[tIdx].email = e.target.value;
+                                              updateScheduledItem(item.id, { trainees: nt });
+                                            }}
+                                            className="h-7 text-[9px] font-medium border-none bg-white/50"
+                                          />
+                                          <Input 
+                                            placeholder="Telefono..." 
+                                            value={t.phone} 
+                                            onChange={(e) => {
+                                              const nt = [...item.trainees];
+                                              nt[tIdx].phone = e.target.value;
                                               updateScheduledItem(item.id, { trainees: nt });
                                             }}
                                             className="h-7 text-[9px] font-medium border-none bg-white/50"
