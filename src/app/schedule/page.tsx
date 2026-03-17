@@ -64,6 +64,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -148,6 +149,7 @@ export default function ScadenzarioPage() {
   // States for detail editing
   const [editingDetailDate, setEditingDeadlineDate] = useState("");
   const [editingDetailStatus, setEditingDeadlineStatus] = useState("");
+  const [editingDetailNotes, setEditingDeadlineNotes] = useState("");
   const [isNonRenewalAlertOpen, setIsNonRenewalAlertOpen] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
 
@@ -441,7 +443,12 @@ export default function ScadenzarioPage() {
       }
 
       // Update Current Contract
-      const updatedItems = currentContract.items?.map(it => ({ ...it, status: editingDetailStatus })) || [];
+      const updatedItems = currentContract.items?.map(it => ({ 
+        ...it, 
+        status: editingDetailStatus as any,
+        assignmentNotes: editingDetailNotes 
+      })) || [];
+
       batch.update(doc(firestore, 'contracts', currentContract.id), {
         endDate: editingDetailDate,
         items: updatedItems
@@ -467,7 +474,6 @@ export default function ScadenzarioPage() {
           const indexDiff = fcIndex - currentIndex;
           
           // Recalculate based on the original interval
-          // First, let's find the original interval by looking at the first two occurrences
           const originalFirst = jobs.find(j => j.id === `SCD-${batchTimestamp}-${serviceId}-0`);
           const originalSecond = jobs.find(j => j.id === `SCD-${batchTimestamp}-${serviceId}-1`);
           let interval = 12; // default
@@ -552,6 +558,7 @@ export default function ScadenzarioPage() {
     if (viewingContract) {
       setEditingDeadlineDate(viewingContract.endDate);
       setEditingDeadlineStatus(viewingContract.items?.[0]?.status || 'pending');
+      setEditingDeadlineNotes(viewingContract.items?.[0]?.assignmentNotes || "");
     }
   }, [viewingContract]);
 
@@ -1116,7 +1123,7 @@ export default function ScadenzarioPage() {
                           </CardTitle>
                         </CardHeader>
                         <CardContent className="p-6">
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-end">
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                             <div className="space-y-2">
                               <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Data Scadenza</Label>
                               <Input 
@@ -1139,6 +1146,15 @@ export default function ScadenzarioPage() {
                                   <SelectItem value="not_renewed">Non Rinnovato</SelectItem>
                                 </SelectContent>
                               </Select>
+                            </div>
+                            <div className="space-y-2 col-span-1 md:col-span-2">
+                              <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Note Operative / Commenti</Label>
+                              <Textarea 
+                                className="min-h-[100px] rounded-xl bg-slate-50 border-none shadow-inner text-sm font-medium p-4 focus-visible:ring-1 ring-primary/20"
+                                value={editingDetailNotes}
+                                onChange={(e) => setEditingDeadlineNotes(e.target.value)}
+                                placeholder="Inserisci note aggiuntive per questa attività (es. motivazioni slittamento, accordi verbali...)"
+                              />
                             </div>
                           </div>
                           
