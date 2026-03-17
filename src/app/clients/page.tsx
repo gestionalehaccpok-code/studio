@@ -5,7 +5,7 @@ import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, Calendar, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Users as UsersIcon, ShieldCheck, Network, Trash2, UserPlus, FileCheck, GraduationCap, Upload, Edit2, Clock, FileStack, Paperclip, ExternalLink, FlaskConical, Droplets, Pizza, Check, Wallet, TableProperties, Archive, ArchiveRestore, AlertTriangle, Wand2, Link2, Info, Copy, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, FileWarning } from "lucide-react";
+import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, Calendar, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Users as UsersIcon, ShieldCheck, Network, Trash2, UserPlus, FileCheck, GraduationCap, Upload, Edit2, Clock, FileStack, Paperclip, ExternalLink, FlaskConical, Droplets, Pizza, Check, Wallet, TableProperties, Archive, ArchiveRestore, AlertTriangle, Wand2, Link2, Info, Copy, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, FileWarning, Smartphone, Send, CheckCircle2 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
@@ -466,15 +466,12 @@ export default function ClientsPage() {
   const handleDownloadReportPdf = async () => {
     if (!viewingReport) return;
     setIsExporting(true);
-    await downloadPdf('client-report-preview', `Verbale_${viewingReport.id}.pdf`);
+    await downloadPdf('client-report-export-container', `Verbale_${viewingReport.id}.pdf`);
     setIsExporting(false);
   };
 
   const handleShareReportWhatsApp = async () => {
     if (!selectedClient || !viewingReport) return;
-    setIsExporting(true);
-    await downloadPdf('client-report-preview', `Verbale_${viewingReport.id}.pdf`);
-    setIsExporting(false);
     const text = `Gentile cliente, le inviamo il verbale tecnico ${viewingReport.id} del ${viewingReport.date}. Saluti Chemichal S.p.A.`;
     const url = `https://wa.me/${selectedClient.phone.replace(/\s+/g, '')}?text=${encodeURIComponent(text)}`;
     window.open(url, '_blank');
@@ -1671,12 +1668,290 @@ export default function ClientsPage() {
         {/* Modal Visualizzazione Verbale */}
         <Dialog open={!!viewingReport} onOpenChange={(open) => !open && setViewingReport(null)}>
           <DialogContent className="sm:max-w-[950px] max-h-[90vh] flex flex-col p-0 overflow-hidden rounded-2xl">
-            <DialogHeader className="sr-only">
-              <DialogTitle>Visualizzazione Verbale Ispezione {viewingReport?.id}</DialogTitle>
+            <DialogHeader className="p-6 border-b bg-slate-50/50">
+              <div className="flex items-center justify-between">
+                <div>
+                  <DialogTitle className="text-2xl font-black tracking-tight flex items-center gap-3">
+                    <ClipboardCheck className="h-6 w-6 text-primary" />
+                    Verbale Ispezione {viewingReport?.id}
+                  </DialogTitle>
+                  <DialogDescription className="font-bold text-[10px] uppercase text-primary mt-1">
+                    Eseguito il {viewingReport?.date} da {users.find(u => u.id === viewingReport?.inspectorId)?.name}
+                  </DialogDescription>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="sm" className="gap-2 font-bold border-green-200 text-green-600" onClick={handleShareReportWhatsApp}>
+                    <MessageSquare className="h-4 w-4" /> WhatsApp
+                  </Button>
+                  <Button variant="outline" size="sm" className="gap-2 font-bold" onClick={handleDownloadReportPdf} disabled={isExporting}>
+                    {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} Scarica PDF
+                  </Button>
+                </div>
+              </div>
             </DialogHeader>
-            {/* ... il resto del contenuto rimosso per brevità ma presente nel file originale ... */}
+
+            <div className="flex-1 overflow-y-auto p-8 bg-slate-100/30">
+              <div className="max-w-4xl mx-auto space-y-8">
+                <div className="bg-white shadow-xl border p-12 text-slate-800 space-y-10 min-h-[1000px] relative rounded-lg">
+                  <div className="flex justify-between items-start border-b-2 border-primary pb-6">
+                    <div className="space-y-1">
+                      {logo && <img src={logo.imageUrl} alt="Logo" width="140" className="mb-2 object-contain" />}
+                      <h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2>
+                      <p className="text-[10px] leading-relaxed font-medium">
+                        Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
+                        P.IVA 01787260767 - Numero Verde 800980404
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <h1 className="text-2xl font-black uppercase tracking-tighter">Verbale Ispezione</h1>
+                      <p className="text-sm font-bold text-muted-foreground">ID: {viewingReport?.id}</p>
+                      <p className="text-[10px] font-bold">Data: {viewingReport?.date}</p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-12">
+                    <div className="space-y-3">
+                      <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b pb-1">Dati Committente</h3>
+                      <div className="space-y-0.5">
+                        {(() => {
+                          const client = allFilteredClients.find(c => c.id === viewingReport?.clientId) || 
+                                         clients.find(c => c.id === viewingReport?.clientId);
+                          return (
+                            <>
+                              <p className="text-sm font-black text-slate-800">{client?.name || "N/D"}</p>
+                              <p className="text-xs text-slate-600">{client?.address}, {client?.city} ({client?.province})</p>
+                              <p className="text-xs font-mono text-muted-foreground uppercase">P.IVA: {client?.vatNumber}</p>
+                            </>
+                          );
+                        })()}
+                      </div>
+                    </div>
+                    <div className="space-y-3 text-right">
+                      <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b pb-1">Riferimenti Tecnici</h3>
+                      <p className="text-xs font-medium">Protocollo: <span className="font-mono font-bold text-primary">{viewingReport?.contractId}</span></p>
+                      <p className="text-xs font-medium">Ispettore: <span className="font-bold">{users.find(u => u.id === viewingReport?.inspectorId)?.name}</span></p>
+                    </div>
+                  </div>
+
+                  {viewingReport?.inspectionData?.checklist && (
+                    <div className="space-y-4">
+                      <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b pb-1">Verifiche di Conformità</h3>
+                      <div className="grid gap-2">
+                        {viewingReport.inspectionData.checklist.map((item, i) => (
+                          <div key={i} className="flex items-center justify-between text-xs py-2 px-3 bg-slate-50/50 border rounded-lg">
+                            <span className="flex-1 pr-4 font-medium text-slate-700">{item.label}</span>
+                            <Badge variant="outline" className={cn(
+                              "uppercase text-[8px] font-black px-3 py-0.5",
+                              item.status === 'conforme' ? "bg-green-100 text-green-700 border-green-200" :
+                              item.status === 'non_conforme' ? "bg-red-100 text-red-700 border-red-200" : "bg-slate-100 text-slate-500"
+                            )}>
+                              {item.status.replace('_', ' ')}
+                            </Badge>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {((viewingReport?.inspectionData?.tamponi?.length || 0) > 0 || 
+                    (viewingReport?.inspectionData?.prelieviAcqua?.length || 0) > 0 || 
+                    (viewingReport?.inspectionData?.prelieviAlimenti?.length || 0) > 0) && (
+                    <div className="space-y-4">
+                      <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b pb-1">Campionamenti Eseguiti</h3>
+                      <div className="space-y-6">
+                        {(viewingReport?.inspectionData?.tamponi?.length || 0) > 0 && (
+                          <div className="space-y-2">
+                            <p className="text-[9px] font-black uppercase text-muted-foreground flex items-center gap-2"><FlaskConical className="h-3 w-3 text-primary" /> Tamponi</p>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                              {viewingReport?.inspectionData?.tamponi.map((t, i) => (
+                                <div key={i} className="p-3 bg-slate-50/50 rounded-xl border text-[10px] flex justify-between items-start">
+                                  <div>
+                                    <p className="font-black text-slate-800">{t.analysisName}</p>
+                                    <p className="italic text-muted-foreground mt-0.5 font-medium">{t.pointDescription}</p>
+                                  </div>
+                                  <span className="bg-white px-2 py-0.5 rounded border text-[8px] font-bold">Ore {t.time}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {(viewingReport?.inspectionData?.prelieviAcqua?.length || 0) > 0 && (
+                          <div className="space-y-2">
+                            <p className="text-[9px] font-black uppercase text-blue-600 flex items-center gap-2"><Droplets className="h-4 w-4" /> Analisi Matrice Acqua</p>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                              {viewingReport?.inspectionData?.prelieviAcqua.map((w, i) => (
+                                <div key={i} className="p-3 bg-blue-50/30 rounded-xl border border-blue-100 text-[10px] flex justify-between items-start">
+                                  <div>
+                                    <p className="font-black text-blue-800">{w.analysisName}</p>
+                                    <p className="italic text-blue-600/70 mt-0.5 font-medium">{w.pointDescription}</p>
+                                  </div>
+                                  <div className="flex flex-col items-end gap-1">
+                                    <span className="bg-white px-2 py-0.5 rounded border border-blue-100 text-[8px] font-black text-blue-600">{w.temperature} &deg;C</span>
+                                    <span className="text-[8px] font-bold text-blue-500">Ore {w.time}</span>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {(viewingReport?.inspectionData?.prelieviAlimenti?.length || 0) > 0 && (
+                          <div className="space-y-2">
+                            <p className="text-[9px] font-black uppercase text-orange-600 flex items-center gap-2"><Pizza className="h-4 w-4" /> Matrici Alimentari</p>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                              {viewingReport?.inspectionData?.prelieviAlimenti.map((a, i) => (
+                                <div key={i} className="p-3 bg-orange-50/30 rounded-xl border border-orange-100 text-[10px] flex justify-between items-start">
+                                  <div>
+                                    <p className="font-black text-orange-800">{a.analysisName}</p>
+                                    <p className="italic text-orange-600/70 mt-0.5 font-medium">{a.pointDescription}</p>
+                                  </div>
+                                  <span className="bg-white px-2 py-0.5 rounded border border-orange-100 text-[8px] font-bold text-orange-600">Ore {a.time}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="space-y-4">
+                    <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b pb-1">Osservazioni e Prescrizioni</h3>
+                    <div className="whitespace-pre-wrap text-xs leading-relaxed text-slate-700 font-medium bg-slate-50/30 p-4 rounded-xl border border-dashed">
+                      {viewingReport?.content}
+                    </div>
+                  </div>
+
+                  <div className="mt-12 pt-12 flex justify-between gap-12 border-t border-dashed border-slate-300">
+                    <div className="flex-1 pt-2">
+                      <p className="text-[8px] font-black uppercase text-muted-foreground mb-8">Il Committente (Timbro e Firma)</p>
+                      {viewingReport?.signature?.data && <img src={viewingReport.signature.data} alt="Firma" className="h-16 object-contain" />}
+                      {viewingReport?.signature?.method === 'otp' && viewingReport.signature.otpDetails && (
+                        <div className="text-[9px] font-bold text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100 space-y-1">
+                          <p className="flex items-center gap-2"><Smartphone className="h-4 w-4" /> Validato tramite OTP WhatsApp</p>
+                          <p className="text-slate-500 font-bold opacity-70">Transazione: {viewingReport.signature.otpDetails.timestamp ? format(parseISO(viewingReport.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm') : 'N/D'}</p>
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex-1 pt-2 text-right">
+                      <p className="text-[8px] font-black uppercase text-muted-foreground mb-8">L'Ispettore Chemichal S.p.A.</p>
+                      <p className="text-xs font-bold text-slate-800">{users.find(u => u.id === viewingReport?.inspectorId)?.name}</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <DialogFooter className="p-6 border-t bg-slate-50/50">
+              <Button variant="outline" className="font-bold rounded-xl px-8" onClick={() => setViewingReport(null)}>
+                Chiudi Anteprima
+              </Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        {/* Hidden Container per PDF Verbale */}
+        {viewingReport && (
+          <div className="fixed -left-[2000px] top-0 pointer-events-none">
+            <div id="client-report-export-container" className="bg-white p-12 w-[800px] text-slate-800 flex flex-col min-h-[1100px]">
+              <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-10">
+                <div className="space-y-1">
+                  {logo && <img src={logo.imageUrl} alt="Logo" width="140" className="mb-2 object-contain" />}
+                  <h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2>
+                  <p className="text-[10px] leading-relaxed font-medium">
+                    Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
+                    P.IVA 01787260767 - Numero Verde 800980404
+                  </p>
+                </div>
+                <div className="text-right">
+                  <h1 className="text-2xl font-black uppercase tracking-tighter mb-1">Verbale Ispezione</h1>
+                  <p className="text-sm font-bold text-muted-foreground">ID: {viewingReport.id}</p>
+                  <p className="text-xs font-bold">Data: {viewingReport.date}</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-12 mb-10">
+                <div className="space-y-3">
+                  <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b pb-1">Committente</h3>
+                  {(() => {
+                    const client = clients.find(c => c.id === viewingReport.clientId);
+                    return (
+                      <div className="text-xs">
+                        <p className="font-black text-slate-800">{client?.name || "N/D"}</p>
+                        <p className="text-slate-600">{client?.address}, {client?.city} ({client?.province})</p>
+                        <p className="font-mono text-muted-foreground uppercase">P.IVA: {client?.vatNumber}</p>
+                      </div>
+                    );
+                  })()}
+                </div>
+                <div className="space-y-3 text-right">
+                  <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b pb-1">Riferimenti</h3>
+                  <p className="text-xs">Protocollo: <span className="font-mono font-bold text-primary">{viewingReport.contractId}</span></p>
+                  <p className="text-xs">Ispettore: <span className="font-bold">{users.find(u => u.id === viewingReport.inspectorId)?.name}</span></p>
+                </div>
+              </div>
+
+              <div className="space-y-8 flex-1">
+                <div className="space-y-4">
+                  <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b pb-1">Esito Verifiche</h3>
+                  <div className="grid gap-1">
+                    {viewingReport.inspectionData?.checklist.map((item, i) => (
+                      <div key={i} className="flex items-center justify-between text-[10px] py-1 border-b border-slate-50">
+                        <span className="font-medium text-slate-700">{item.label}</span>
+                        <span className="font-black uppercase text-slate-800">{item.status}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {((viewingReport?.inspectionData?.tamponi?.length || 0) > 0 || 
+                  (viewingReport?.inspectionData?.prelieviAcqua?.length || 0) > 0 || 
+                  (viewingReport?.inspectionData?.prelieviAlimenti?.length || 0) > 0) && (
+                  <div className="space-y-4">
+                    <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b pb-1">Campionamenti Eseguiti</h3>
+                    <div className="space-y-4">
+                      {viewingReport.inspectionData?.tamponi.map((t, i) => (
+                        <div key={i} className="flex justify-between items-center text-[9px] border-b border-slate-50 pb-1">
+                          <span className="font-bold text-slate-800">TAMPONE: {t.analysisName} ({t.pointDescription})</span>
+                          <span className="font-medium">Ora: {t.time}</span>
+                        </div>
+                      ))}
+                      {viewingReport.inspectionData?.prelieviAcqua.map((w, i) => (
+                        <div key={i} className="flex justify-between items-center text-[9px] border-b border-slate-50 pb-1">
+                          <span className="font-bold text-blue-700">ACQUA: {w.analysisName} ({w.pointDescription})</span>
+                          <span className="font-medium">{w.temperature} &deg;C | Ora: {w.time}</span>
+                        </div>
+                      ))}
+                      {viewingReport.inspectionData?.prelieviAlimenti.map((a, i) => (
+                        <div key={i} className="flex justify-between items-center text-[9px] border-b border-slate-50 pb-1">
+                          <span className="font-bold text-orange-700">ALIMENTO: {a.analysisName} ({a.pointDescription})</span>
+                          <span className="font-medium">Ora: {a.time}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-4">
+                  <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b pb-1">Osservazioni e Prescrizioni</h3>
+                  <div className="text-xs leading-relaxed text-slate-700 whitespace-pre-wrap font-medium">{viewingReport.content}</div>
+                </div>
+              </div>
+
+              <div className="mt-12 grid grid-cols-2 gap-12 pt-12 border-t-2 border-dashed border-slate-300">
+                <div>
+                  <p className="text-[8px] font-black uppercase text-muted-foreground mb-10">Il Committente (Timbro e Firma)</p>
+                  {viewingReport.signature?.data && <img src={viewingReport.signature.data} alt="Firma" className="h-12 object-contain" />}
+                </div>
+                <div className="text-right">
+                  <p className="text-[8px] font-black uppercase text-muted-foreground mb-10">L'Ispettore Chemichal S.p.A.</p>
+                  <p className="text-xs font-bold text-slate-800">{users.find(u => u.id === viewingReport.inspectorId)?.name}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </DashboardLayout>
   );
