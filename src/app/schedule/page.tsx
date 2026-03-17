@@ -62,7 +62,8 @@ import {
   Save,
   Settings2,
   UserX,
-  Send
+  Send,
+  RefreshCw
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -208,12 +209,35 @@ export default function ScadenzarioPage() {
   }, [isMounted, currentUserProfile, router]);
 
   const allPendingItems = useMemo(() => {
-    const items: any[] = [];
-    const accessibleJobs = jobs.filter(job => job.status === 'scheduled');
+    if (!currentUserProfile || !isMounted) return [];
 
-    accessibleJobs.forEach(job => {
-      if (job.items) {
-        const client = clients.find(c => c.id === job.clientId);
+    const role = currentUserProfile.role;
+    const myId = currentUserProfile.id;
+    const managedIds = currentUserProfile.managedConsultantIds || [];
+    const myTeamIds = [myId, ...managedIds];
+
+    const items: any[] = [];
+    const scheduledJobs = jobs.filter(job => job.status === 'scheduled');
+
+    scheduledJobs.forEach(job => {
+      const client = clients.find(c => c.id === job.clientId);
+      if (!client) return;
+
+      // Visibility Check per Ruolo
+      let isVisible = false;
+      if (role === 'superadmin' || role === 'ufficio') {
+        isVisible = true;
+      } else if (role === 'capo area') {
+        // Capo area: vede se stesso e il suo team (sia per creatore che per assegnazione cliente)
+        const creatorMatch = myTeamIds.includes(job.createdBy || "");
+        const clientMatch = (client.assignedUserIds || []).some(uid => myTeamIds.includes(uid));
+        isVisible = creatorMatch || clientMatch;
+      } else if (role === 'consulente') {
+        // Consulente: vede solo se è assegnato all'anagrafica cliente
+        isVisible = (client.assignedUserIds || []).includes(myId);
+      }
+
+      if (isVisible && job.items) {
         job.items.forEach((item, index) => {
           items.push({
             uniqueId: `${job.id}-${index}`,
@@ -237,7 +261,7 @@ export default function ScadenzarioPage() {
       }
     });
     return items;
-  }, [jobs, clients]);
+  }, [jobs, clients, currentUserProfile, isMounted]);
 
   const filteredItems = useMemo(() => {
     return allPendingItems.filter(item => {
