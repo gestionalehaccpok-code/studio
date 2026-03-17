@@ -10,9 +10,9 @@ import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
-import { useUser } from "@/firebase";
+import { useUser, useFirestore } from "@/firebase";
 import { useMemo, useState, useEffect, useRef } from "react";
-import { format, isWithinInterval, parseISO, addMonths, startOfDay, endOfDay } from "date-fns";
+import { format, isWithinInterval, parseISO, addMonths, startOfDay, endOfDay, differenceInMonths } from "date-fns";
 import { 
   CalendarDays, 
   Search, 
@@ -57,12 +57,14 @@ import {
   ChevronDown,
   ChevronUp,
   Link2,
-  LayoutGrid
+  LayoutGrid,
+  Save
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -72,6 +74,7 @@ import { Contract, TraineeInfo, InspectionData, Service } from "@/lib/types";
 import { extractTraineeData } from "@/ai/flows/ai-trainee-data-extractor";
 import { useRouter } from "next/navigation";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
+import { writeBatch, doc } from "firebase/firestore";
 import React from "react";
 
 const PROVINCE_TO_REGION: Record<string, string> = {
@@ -119,6 +122,7 @@ export default function ScadenzarioPage() {
   const { users } = useUsers();
   const { services: catalogServices, categories: catalogCategories, inspectionSettings } = useServices();
   const { user: authUser } = useUser();
+  const firestore = useFirestore();
   const { toast } = useToast();
   const router = useRouter();
   
@@ -139,6 +143,12 @@ export default function ScadenzarioPage() {
   const [dateTo, setDateTo] = useState(format(addMonths(new Date(), 3), 'yyyy-MM-dd'));
 
   const [viewingContractId, setViewingContractId] = useState<string | null>(null);
+  
+  // States for detail editing
+  const [editingDetailDate, setEditingDeadlineDate] = useState("");
+  const [editingDetailStatus, setEditingDeadlineStatus] = useState("");
+  const [isNonRenewalAlertOpen, setIsNonRenewalAlertOpen] = useState(false);
+  const [isUpdating, setIsUpdating] = useState(false);
 
   const [isNewDeadlineOpen, setIsNewDeadlineOpen] = useState(false);
   const [selectedClientId, setSelectedClientId] = useState<string>("");
@@ -167,6 +177,10 @@ export default function ScadenzarioPage() {
     if (!authUser) return null;
     return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
   }, [authUser, users]);
+
+  const isAdminOrOffice = useMemo(() => {
+    return currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio';
+  }, [currentUserProfile]);
 
   useEffect(() => {
     if (isMounted && currentUserProfile) {
@@ -345,6 +359,8 @@ export default function ScadenzarioPage() {
   const handleSaveManualDeadline = () => {
     if (!selectedClientId || scheduledItems.length === 0 || !currentUserProfile) return;
 
+    const batchTimestamp = Date.now();
+
     scheduledItems.forEach(item => {
       const baseDate = parseISO(item.date);
       for (let i = 0; i < item.repetitions; i++) {
@@ -357,7 +373,7 @@ export default function ScadenzarioPage() {
         ) ? item.inspectionData : null;
 
         const newJob: any = {
-          id: `SCD-${Date.now()}-${item.serviceId}-${i}`,
+          id: `SCD-${batchTimestamp}-${item.serviceId}-${i}`,
           clientId: selectedClientId,
           title: `Scadenza: ${item.name}`,
           status: 'scheduled',
@@ -389,6 +405,92 @@ export default function ScadenzarioPage() {
     setIsNewDeadlineOpen(false);
     resetDeadlineForm();
     toast({ title: "Scadenze Programmate", description: `Inserite le ricorrenze nello scadenzario centrale.` });
+  };
+
+  const handleUpdateDeadlineDetail = async () => {
+    if (!viewingContractId || !firestore) return;
+    setIsUpdating(true);
+
+    try {
+      const currentContract = jobs.find(j => j.id === viewingContractId);
+      if (!currentContract) throw new Error("Contract not found");
+
+      // Parse current ID parts: SCD-{batchTimestamp}-{serviceId}-{index}
+      const parts = currentContract.id.split('-');
+      const isSeries = parts.length >= 4 && parts[0] === 'SCD';
+      
+      const batch = writeBatch(firestore);
+
+      // Handle Non-Renewal: delete future occurrences
+      if (editingDetailStatus === 'not_renewed') {
+        if (isSeries) {
+          const batchTimestamp = parts[1];
+          const serviceId = parts[2];
+          const currentIndex = parseInt(parts[3]);
+
+          const futureContracts = jobs.filter(j => {
+            const p = j.id.split('-');
+            return p[0] === 'SCD' && p[1] === batchTimestamp && p[2] === serviceId && parseInt(p[3]) > currentIndex;
+          });
+
+          futureContracts.forEach(fc => {
+            batch.delete(doc(firestore, 'contracts', fc.id));
+          });
+        }
+      }
+
+      // Update Current Contract
+      const updatedItems = currentContract.items?.map(it => ({ ...it, status: editingDetailStatus })) || [];
+      batch.update(doc(firestore, 'contracts', currentContract.id), {
+        endDate: editingDetailDate,
+        items: updatedItems
+      });
+
+      // Cascading Date Update for future occurrences if series
+      if (isSeries && editingDetailDate !== currentContract.endDate && editingDetailStatus !== 'not_renewed') {
+        const batchTimestamp = parts[1];
+        const serviceId = parts[2];
+        const currentIndex = parseInt(parts[3]);
+        
+        const oldDate = parseISO(currentContract.endDate);
+        const newDate = parseISO(editingDetailDate);
+        
+        const futureContracts = jobs.filter(j => {
+          const p = j.id.split('-');
+          return p[0] === 'SCD' && p[1] === batchTimestamp && p[2] === serviceId && parseInt(p[3]) > currentIndex;
+        });
+
+        futureContracts.forEach(fc => {
+          const fcParts = fc.id.split('-');
+          const fcIndex = parseInt(fcParts[3]);
+          const indexDiff = fcIndex - currentIndex;
+          
+          // Recalculate based on the original interval
+          // First, let's find the original interval by looking at the first two occurrences
+          const originalFirst = jobs.find(j => j.id === `SCD-${batchTimestamp}-${serviceId}-0`);
+          const originalSecond = jobs.find(j => j.id === `SCD-${batchTimestamp}-${serviceId}-1`);
+          let interval = 12; // default
+          if (originalFirst && originalSecond) {
+            interval = differenceInMonths(parseISO(originalSecond.endDate), parseISO(originalFirst.endDate));
+          }
+
+          const recalculatedDate = format(addMonths(newDate, indexDiff * interval), 'yyyy-MM-dd');
+          batch.update(doc(firestore, 'contracts', fc.id), {
+            endDate: recalculatedDate
+          });
+        });
+      }
+
+      await batch.commit();
+      toast({ title: "Scadenza Aggiornata", description: "Le modifiche sono state applicate correttamente." });
+      setViewingContractId(null);
+    } catch (err) {
+      console.error(err);
+      toast({ title: "Errore", description: "Impossibile aggiornare la scadenza.", variant: "destructive" });
+    } finally {
+      setIsUpdating(false);
+      setIsNonRenewalAlertOpen(false);
+    }
   };
 
   const resetDeadlineForm = () => {
@@ -440,6 +542,18 @@ export default function ScadenzarioPage() {
     setDateTo(format(addMonths(new Date(), 3), 'yyyy-MM-dd'));
   };
 
+  const viewingContract = useMemo(() => 
+    jobs.find(j => j.id === viewingContractId) || null, 
+    [jobs, viewingContractId]
+  );
+
+  useEffect(() => {
+    if (viewingContract) {
+      setEditingDeadlineDate(viewingContract.endDate);
+      setEditingDeadlineStatus(viewingContract.items?.[0]?.status || 'pending');
+    }
+  }, [viewingContract]);
+
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
 
   if (!isMounted) return null;
@@ -459,7 +573,6 @@ export default function ScadenzarioPage() {
 
         <Card className="shadow-sm border-none bg-white p-6">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-6">
-            {/* Prima riga: Cliente e Servizio (Cascading) */}
             <div className="space-y-1.5">
               <Label className="text-[10px] uppercase font-black text-muted-foreground">Cliente</Label>
               <Input placeholder="Ragione sociale..." value={searchClient} onChange={e=>setSearchClient(e.target.value)} className="h-9 text-xs" />
@@ -515,7 +628,6 @@ export default function ScadenzarioPage() {
               </Select>
             </div>
 
-            {/* Seconda riga: Geografia e Team */}
             <div className="space-y-1.5">
               <Label className="text-[10px] uppercase font-black text-muted-foreground">Regione</Label>
               <Select value={regionFilter} onValueChange={setRegionFilter}>
@@ -624,6 +736,7 @@ export default function ScadenzarioPage() {
                           "uppercase text-[9px] font-black px-2 py-0.5",
                           item.status === 'completed' ? "bg-green-50 text-green-700 border-green-200" :
                           item.status === 'in_progress' ? "bg-blue-50 text-blue-700 border-blue-200" :
+                          item.status === 'not_renewed' ? "bg-red-50 text-red-700 border-red-200" :
                           "bg-slate-100 text-slate-500 border-slate-200"
                         )}>
                           {item.status === 'pending' ? 'In Attesa' : item.status.replace('_', ' ')}
@@ -669,7 +782,6 @@ export default function ScadenzarioPage() {
             </DialogHeader>
 
             <div className="flex-1 overflow-y-auto p-10 bg-slate-50/30 space-y-10">
-              {/* Step 1: Client Selection */}
               <div className="space-y-6">
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-2">
@@ -972,6 +1084,228 @@ export default function ScadenzarioPage() {
           </DialogContent>
         </Dialog>
 
+        {/* Modal Dettaglio Scadenza */}
+        <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
+          <DialogContent className="sm:max-w-[900px] h-[85vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-primary/10 text-primary rounded-2xl">
+                  <Info className="h-8 w-8" />
+                </div>
+                <div>
+                  <DialogTitle className="text-2xl font-black">Dettaglio Attività Programmata</DialogTitle>
+                  <DialogDescription className="font-bold text-[10px] uppercase text-primary tracking-widest mt-1">Informazioni complete sulla scadenza</DialogDescription>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="flex-1 overflow-y-auto p-10 bg-slate-100/30">
+              {(() => {
+                const contract = jobs.find(j => j.id === viewingContractId);
+                const client = clients.find(c => c.id === contract?.clientId);
+                if (!contract) return null;
+
+                return (
+                  <div className="space-y-10">
+                    {/* Admin Controls */}
+                    {isAdminOrOffice && (
+                      <Card className="border-none shadow-sm bg-white overflow-hidden ring-4 ring-primary/5">
+                        <CardHeader className="bg-slate-50/50 border-b pb-4">
+                          <CardTitle className="text-xs font-black uppercase text-primary tracking-widest flex items-center gap-2">
+                            <Settings2 className="h-4 w-4" /> Gestione Amministrativa Scadenza
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent className="p-6">
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-end">
+                            <div className="space-y-2">
+                              <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Data Scadenza</Label>
+                              <Input 
+                                type="date" 
+                                className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold"
+                                value={editingDetailDate}
+                                onChange={(e) => setEditingDeadlineDate(e.target.value)}
+                              />
+                            </div>
+                            <div className="space-y-2">
+                              <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Stato Operativo</Label>
+                              <Select value={editingDetailStatus} onValueChange={setEditingDeadlineStatus}>
+                                <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="pending">In Attesa</SelectItem>
+                                  <SelectItem value="in_progress">In Corso</SelectItem>
+                                  <SelectItem value="completed">Completato</SelectItem>
+                                  <SelectItem value="not_renewed">Non Rinnovato</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+                          </div>
+                          
+                          <div className="mt-6 pt-6 border-t flex items-center justify-between">
+                            <p className="text-[10px] text-muted-foreground italic max-w-[350px]">
+                              Nota: spostando la data, anche le eventuali ricorrenze future verranno ricalcolate.
+                            </p>
+                            
+                            {editingDetailStatus === 'not_renewed' ? (
+                              <AlertDialog open={isNonRenewalAlertOpen} onOpenChange={setIsNonRenewalAlertOpen}>
+                                <AlertDialogTrigger asChild>
+                                  <Button className="bg-red-600 hover:bg-red-700 text-white font-black rounded-xl h-11 px-8 shadow-lg shadow-red-100 gap-2">
+                                    Conferma Chiusura Serie <AlertTriangle className="h-4 w-4" />
+                                  </Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                                  <AlertDialogHeader>
+                                    <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4">
+                                      <AlertCircle className="h-8 w-8" />
+                                    </div>
+                                    <AlertDialogTitle className="text-2xl font-black">Interruzione Serie Scadenze</AlertDialogTitle>
+                                    <AlertDialogDescription className="text-sm font-medium text-slate-600 leading-relaxed">
+                                      Hai impostato lo stato su <strong className="text-red-600">"Non Rinnovato"</strong>. <br /><br />
+                                      Questa azione rimuoverà <strong>TUTTE le date successive</strong> di questo servizio dallo scadenzario. 
+                                      Il servizio non verrà più riproposto per il cliente {client?.name}.
+                                      <br /><br />
+                                      <span className="font-bold text-slate-900">Sei sicuro di voler procedere? L'operazione è irreversibile.</span>
+                                    </AlertDialogDescription>
+                                  </AlertDialogHeader>
+                                  <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
+                                    <AlertDialogCancel className="rounded-xl font-bold border-none shadow-none">Annulla</AlertDialogCancel>
+                                    <AlertDialogAction 
+                                      className="rounded-xl font-black bg-red-600 hover:bg-red-700 px-8"
+                                      onClick={handleUpdateDeadlineDetail}
+                                      disabled={isUpdating}
+                                    >
+                                      {isUpdating ? <Loader2 className="h-4 w-4 animate-spin" /> : "Conferma e Rimuovi Future"}
+                                    </AlertDialogAction>
+                                  </AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
+                            ) : (
+                              <Button 
+                                onClick={handleUpdateDeadlineDetail} 
+                                disabled={isUpdating}
+                                className="bg-primary hover:bg-primary/90 text-white font-black rounded-xl h-11 px-10 shadow-lg shadow-primary/20 gap-2"
+                              >
+                                {isUpdating ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Save className="h-4 w-4" /> Salva Modifiche</>}
+                              </Button>
+                            )}
+                          </div>
+                        </CardContent>
+                      </Card>
+                    )}
+
+                    <Card className="border-none shadow-sm bg-white overflow-hidden">
+                      <div className="p-8 flex flex-col md:flex-row md:items-center justify-between gap-8">
+                        <div className="space-y-2">
+                          <Label className="text-[10px] uppercase font-black text-primary tracking-widest">Committente</Label>
+                          <p className="text-2xl font-black text-slate-800 tracking-tight">{client?.name}</p>
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground font-medium">
+                            <MapPin className="h-3.5 w-3.5" /> {client?.address}, {client?.city}
+                          </div>
+                        </div>
+                        <div className="text-right p-4 bg-slate-50 rounded-2xl border">
+                          <Label className="text-[10px] uppercase font-black text-muted-foreground">Protocollo Sistema</Label>
+                          <p className="font-mono text-sm font-black text-slate-700 uppercase mt-1">{contract?.id}</p>
+                        </div>
+                      </div>
+                    </Card>
+
+                    <div className="space-y-6">
+                      <h3 className="font-black text-xs uppercase text-slate-400 tracking-widest px-2">Dettaglio Prestazioni Incluse</h3>
+                      {contract?.items?.map((item, idx) => {
+                        const isTraining = catalogServices.find(s => s.id === item.serviceId)?.type === 'formazione';
+                        return (
+                          <Card key={idx} className="border-none shadow-md bg-white overflow-hidden">
+                            <div className="p-8 space-y-8">
+                              <div className="flex justify-between items-start">
+                                <div className="flex items-center gap-4">
+                                  <div className="p-3 bg-primary text-white rounded-2xl shadow-lg">
+                                    {isTraining ? <GraduationCap className="h-6 w-6" /> : <Briefcase className="h-6 w-6" />}
+                                  </div>
+                                  <div>
+                                    <h4 className="text-xl font-black text-slate-800 leading-tight uppercase tracking-tighter">{item.name}</h4>
+                                    <Badge variant="outline" className="mt-2 uppercase text-[9px] font-black border-primary/20 text-primary bg-primary/5">
+                                      Stato Attuale: {item.status || 'pending'}
+                                    </Badge>
+                                  </div>
+                                </div>
+                                <div className="text-right">
+                                  <p className="text-[10px] font-black uppercase text-slate-400 mb-1">Data Pianificata</p>
+                                  <p className="text-lg font-black text-slate-700">{contract.endDate ? format(parseISO(contract.endDate), 'dd/MM/yyyy') : '—'}</p>
+                                </div>
+                              </div>
+
+                              {contract.inspectionData && (
+                                <div className="space-y-4 pt-6 border-t">
+                                  <Label className="text-[10px] uppercase font-black text-primary flex items-center gap-2">
+                                    <FlaskConical className="h-3.5 w-3.5" /> Parametri Tecnici Pre-configurati
+                                  </Label>
+                                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                    {contract.inspectionData.tamponi.length > 0 && (
+                                      <div className="p-4 bg-slate-50 rounded-xl border">
+                                        <p className="text-[9px] font-black uppercase text-slate-400 mb-2">Tamponi ({contract.inspectionData.tamponi.length})</p>
+                                        <ul className="text-[10px] space-y-1 font-bold">
+                                          {contract.inspectionData.tamponi.map((t, i) => <li key={i}>• {t.analysisName} ({t.pointDescription})</li>)}
+                                        </ul>
+                                      </div>
+                                    )}
+                                    {contract.inspectionData.prelieviAcqua.length > 0 && (
+                                      <div className="p-4 bg-blue-50/50 rounded-xl border border-blue-100">
+                                        <p className="text-[9px] font-black uppercase text-blue-600 mb-2">Acque ({contract.inspectionData.prelieviAcqua.length})</p>
+                                        <ul className="text-[10px] space-y-1 font-bold">
+                                          {contract.inspectionData.prelieviAcqua.map((w, i) => <li key={i}>• {w.analysisName} ({w.pointDescription})</li>)}
+                                        </ul>
+                                      </div>
+                                    )}
+                                    {contract.inspectionData.prelieviAlimenti.length > 0 && (
+                                      <div className="p-4 bg-orange-50/50 rounded-xl border border-orange-100">
+                                        <p className="text-[9px] font-black uppercase text-orange-600 mb-2">Alimenti ({contract.inspectionData.prelieviAlimenti.length})</p>
+                                        <ul className="text-[10px] space-y-1 font-bold">
+                                          {contract.inspectionData.prelieviAlimenti.map((a, i) => <li key={i}>• {a.analysisName} ({a.pointDescription})</li>)}
+                                        </ul>
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
+
+                              {isTraining && item.trainees && item.trainees.length > 0 && (
+                                <div className="space-y-4 pt-6 border-t">
+                                  <Label className="text-[10px] uppercase font-black text-primary flex items-center gap-2">
+                                    <Users className="h-3.5 w-3.5" /> Partecipanti Registrati ({item.trainees.length})
+                                  </Label>
+                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    {item.trainees.map((t, tIdx) => (
+                                      <div key={tIdx} className="p-4 bg-slate-50/50 rounded-2xl border border-slate-100 flex flex-col gap-3 group hover:bg-white hover:ring-2 ring-primary/5 transition-all">
+                                        <div className="flex items-center justify-between">
+                                          <span className="font-black text-sm text-slate-700 uppercase tracking-tight">{t.name}</span>
+                                          {t.jobRole && <Badge variant="secondary" className="text-[8px] font-bold uppercase">{t.jobRole}</Badge>}
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-3 text-[10px] text-muted-foreground border-t pt-3 font-medium">
+                                          <div className="flex items-center gap-1.5"><Calendar className="h-3 w-3 text-primary" /> {t.birthDate ? format(parseISO(t.birthDate), 'dd/MM/yyyy') : '—'}</div>
+                                          <div className="flex items-center gap-1.5"><MapPin className="h-3 w-3 text-primary" /> {t.birthPlace || '—'}</div>
+                                          {t.email && <div className="flex items-center gap-1.5 truncate"><Mail className="h-3 w-3 text-primary" /> {t.email}</div>}
+                                          {t.phone && <div className="flex items-center gap-1.5 truncate"><Phone className="h-3 w-3 text-primary" /> {t.phone}</div>}
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          </Card>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50">
+              <Button onClick={()=>setViewingContractId(null)} className="px-12 font-black rounded-2xl h-12 uppercase text-xs tracking-widest">Chiudi Dettaglio</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
         {/* Modal Importa da Contratto (Sub-dialog) */}
         <Dialog open={isImportSelectorOpen} onOpenChange={setIsImportModalOpen}>
           <DialogContent className="sm:max-w-[700px] h-[70vh] flex flex-col p-0 overflow-hidden rounded-[2rem] border-none shadow-2xl">
@@ -1047,139 +1381,6 @@ export default function ScadenzarioPage() {
             </div>
             <DialogFooter className="p-4 border-t bg-slate-50/50">
               <Button variant="ghost" className="rounded-xl font-bold" onClick={() => setIsImportModalOpen(false)}>Chiudi</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-
-        {/* Modal Dettaglio Scadenza */}
-        <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
-          <DialogContent className="sm:max-w-[900px] h-[85vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
-            <DialogHeader className="p-8 border-b bg-slate-50/50">
-              <div className="flex items-center gap-4">
-                <div className="p-3 bg-primary/10 text-primary rounded-2xl">
-                  <Info className="h-8 w-8" />
-                </div>
-                <div>
-                  <DialogTitle className="text-2xl font-black">Dettaglio Attività Programmata</DialogTitle>
-                  <DialogDescription className="font-bold text-[10px] uppercase text-primary tracking-widest mt-1">Informazioni complete sulla scadenza</DialogDescription>
-                </div>
-              </div>
-            </DialogHeader>
-            <div className="flex-1 overflow-y-auto p-10 bg-slate-100/30">
-              {(() => {
-                const contract = jobs.find(j => j.id === viewingContractId);
-                const client = clients.find(c => c.id === contract?.clientId);
-                return (
-                  <div className="space-y-10">
-                    <Card className="border-none shadow-sm bg-white overflow-hidden">
-                      <div className="p-8 flex flex-col md:flex-row md:items-center justify-between gap-8">
-                        <div className="space-y-2">
-                          <Label className="text-[10px] uppercase font-black text-primary tracking-widest">Committente</Label>
-                          <p className="text-2xl font-black text-slate-800 tracking-tight">{client?.name}</p>
-                          <div className="flex items-center gap-2 text-xs text-muted-foreground font-medium">
-                            <MapPin className="h-3.5 w-3.5" /> {client?.address}, {client?.city}
-                          </div>
-                        </div>
-                        <div className="text-right p-4 bg-slate-50 rounded-2xl border">
-                          <Label className="text-[10px] uppercase font-black text-muted-foreground">Protocollo Sistema</Label>
-                          <p className="font-mono text-sm font-black text-slate-700 uppercase mt-1">{contract?.id}</p>
-                        </div>
-                      </div>
-                    </Card>
-
-                    <div className="space-y-6">
-                      <h3 className="font-black text-xs uppercase text-slate-400 tracking-widest px-2">Dettaglio Prestazioni Incluse</h3>
-                      {contract?.items?.map((item, idx) => {
-                        const isTraining = catalogServices.find(s => s.id === item.serviceId)?.type === 'formazione';
-                        return (
-                          <Card key={idx} className="border-none shadow-md bg-white overflow-hidden">
-                            <div className="p-8 space-y-8">
-                              <div className="flex justify-between items-start">
-                                <div className="flex items-center gap-4">
-                                  <div className="p-3 bg-primary text-white rounded-2xl shadow-lg">
-                                    {isTraining ? <GraduationCap className="h-6 w-6" /> : <Briefcase className="h-6 w-6" />}
-                                  </div>
-                                  <div>
-                                    <h4 className="text-xl font-black text-slate-800 leading-tight uppercase tracking-tighter">{item.name}</h4>
-                                    <Badge variant="outline" className="mt-2 uppercase text-[9px] font-black border-primary/20 text-primary bg-primary/5">
-                                      Stato: {item.status || 'pendente'}
-                                    </Badge>
-                                  </div>
-                                </div>
-                                <div className="text-right">
-                                  <p className="text-[10px] font-black uppercase text-slate-400 mb-1">Scadenza Attesa</p>
-                                  <p className="text-lg font-black text-slate-700">{contract.endDate ? format(parseISO(contract.endDate), 'dd/MM/yyyy') : '—'}</p>
-                                </div>
-                              </div>
-
-                              {contract.inspectionData && (
-                                <div className="space-y-4 pt-6 border-t">
-                                  <Label className="text-[10px] uppercase font-black text-primary flex items-center gap-2">
-                                    <FlaskConical className="h-3.5 w-3.5" /> Parametri Tecnici Pre-configurati
-                                  </Label>
-                                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                    {contract.inspectionData.tamponi.length > 0 && (
-                                      <div className="p-4 bg-slate-50 rounded-xl border">
-                                        <p className="text-[9px] font-black uppercase text-slate-400 mb-2">Tamponi ({contract.inspectionData.tamponi.length})</p>
-                                        <ul className="text-[10px] space-y-1 font-bold">
-                                          {contract.inspectionData.tamponi.map((t, i) => <li key={i}>• {t.analysisName} ({t.pointDescription})</li>)}
-                                        </ul>
-                                      </div>
-                                    )}
-                                    {contract.inspectionData.prelieviAcqua.length > 0 && (
-                                      <div className="p-4 bg-blue-50/50 rounded-xl border border-blue-100">
-                                        <p className="text-[9px] font-black uppercase text-blue-600 mb-2">Acque ({contract.inspectionData.prelieviAcqua.length})</p>
-                                        <ul className="text-[10px] space-y-1 font-bold">
-                                          {contract.inspectionData.prelieviAcqua.map((w, i) => <li key={i}>• {w.analysisName} ({w.pointDescription})</li>)}
-                                        </ul>
-                                      </div>
-                                    )}
-                                    {contract.inspectionData.prelieviAlimenti.length > 0 && (
-                                      <div className="p-4 bg-orange-50/50 rounded-xl border border-orange-100">
-                                        <p className="text-[9px] font-black uppercase text-orange-600 mb-2">Alimenti ({contract.inspectionData.prelieviAlimenti.length})</p>
-                                        <ul className="text-[10px] space-y-1 font-bold">
-                                          {contract.inspectionData.prelieviAlimenti.map((a, i) => <li key={i}>• {a.analysisName} ({a.pointDescription})</li>)}
-                                        </ul>
-                                      </div>
-                                    )}
-                                  </div>
-                                </div>
-                              )}
-
-                              {isTraining && item.trainees && item.trainees.length > 0 && (
-                                <div className="space-y-4 pt-6 border-t">
-                                  <Label className="text-[10px] uppercase font-black text-primary flex items-center gap-2">
-                                    <Users className="h-3.5 w-3.5" /> Partecipanti Registrati ({item.trainees.length})
-                                  </Label>
-                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    {item.trainees.map((t, tIdx) => (
-                                      <div key={tIdx} className="p-4 bg-slate-50/50 rounded-2xl border border-slate-100 flex flex-col gap-3 group hover:bg-white hover:ring-2 ring-primary/5 transition-all">
-                                        <div className="flex items-center justify-between">
-                                          <span className="font-black text-sm text-slate-700 uppercase tracking-tight">{t.name}</span>
-                                          {t.jobRole && <Badge variant="secondary" className="text-[8px] font-bold uppercase">{t.jobRole}</Badge>}
-                                        </div>
-                                        <div className="grid grid-cols-2 gap-3 text-[10px] text-muted-foreground border-t pt-3 font-medium">
-                                          <div className="flex items-center gap-1.5"><Calendar className="h-3 w-3 text-primary" /> {t.birthDate ? format(parseISO(t.birthDate), 'dd/MM/yyyy') : '—'}</div>
-                                          <div className="flex items-center gap-1.5"><MapPin className="h-3 w-3 text-primary" /> {t.birthPlace || '—'}</div>
-                                          {t.email && <div className="flex items-center gap-1.5 truncate"><Mail className="h-3 w-3 text-primary" /> {t.email}</div>}
-                                          {t.phone && <div className="flex items-center gap-1.5 truncate"><Phone className="h-3 w-3 text-primary" /> {t.phone}</div>}
-                                        </div>
-                                      </div>
-                                    ))}
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-                          </Card>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })()}
-            </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50">
-              <Button onClick={()=>setViewingContractId(null)} className="px-12 font-black rounded-2xl h-12 uppercase text-xs tracking-widest">Chiudi Dettaglio</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
