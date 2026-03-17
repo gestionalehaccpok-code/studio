@@ -850,9 +850,44 @@ export default function ScadenzarioPage() {
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right pr-6">
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-primary opacity-0 group-hover:opacity-100" onClick={()=>setViewingContractId(item.jobId)}>
-                          <ChevronRight className="h-4 w-4" />
-                        </Button>
+                        <div className="flex justify-end gap-1">
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-primary opacity-0 group-hover:opacity-100" onClick={()=>setViewingContractId(item.jobId)}>
+                            <ChevronRight className="h-4 w-4" />
+                          </Button>
+                          {isAdminOrOffice && (
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 hover:bg-red-50" title="Elimina Scadenza">
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent className="rounded-2xl border-none shadow-2xl">
+                                <AlertDialogHeader>
+                                  <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4">
+                                    <Trash2 className="h-8 w-8" />
+                                  </div>
+                                  <AlertDialogTitle className="text-2xl font-black">Elimina Scadenza</AlertDialogTitle>
+                                  <AlertDialogDescription className="text-sm font-medium text-slate-600 leading-relaxed">
+                                    Sei sicuro di voler eliminare permanentemente questa scadenza? <br /><br />
+                                    <span className="font-bold text-slate-900">L'azione è irreversibile e il record verrà rimosso dallo scadenzario centrale.</span>
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
+                                  <AlertDialogCancel className="rounded-xl font-bold border-none shadow-none">Annulla</AlertDialogCancel>
+                                  <AlertDialogAction 
+                                    className="rounded-xl font-black bg-red-600 hover:bg-red-700 px-8"
+                                    onClick={() => {
+                                      deleteJob(item.jobId);
+                                      toast({ title: "Scadenza Rimossa", description: "Il record è stato eliminato con successo." });
+                                    }}
+                                  >
+                                    Conferma Eliminazione
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          )}
+                        </div>
                       </TableCell>
                     </TableRow>
                   );
