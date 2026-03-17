@@ -290,7 +290,14 @@ export default function ContrattiPage() {
       if (job.id.startsWith('SCD-')) return false;
 
       if (job.status !== 'active' && job.status !== 'scheduled') return false;
-      if (currentUserProfile.role === 'consulente' && job.createdBy !== currentUserProfile.id) return false;
+      
+      const role = currentUserProfile.role;
+      const myId = currentUserProfile.id;
+      const myTeamIds = [myId, ...(currentUserProfile.managedConsultantIds || [])];
+
+      if (role === 'consulente' && job.createdBy !== myId) return false;
+      if (role === 'capo area' && !myTeamIds.includes(job.createdBy || "")) return false;
+
       const client = allClients.find(c => c.id === job.clientId);
       const matchesProtocol = job.id.toLowerCase().includes(protocolFilter.toLowerCase());
       const matchesClient = client?.name.toLowerCase().includes(clientFilter.toLowerCase());
@@ -312,7 +319,14 @@ export default function ContrattiPage() {
       if (job.id.startsWith('SCD-')) return false;
 
       if (job.status !== 'terminated' && job.status !== 'expired') return false;
-      if (currentUserProfile.role === 'consulente' && job.createdBy !== currentUserProfile.id) return false;
+      
+      const role = currentUserProfile.role;
+      const myId = currentUserProfile.id;
+      const myTeamIds = [myId, ...(currentUserProfile.managedConsultantIds || [])];
+
+      if (role === 'consulente' && job.createdBy !== myId) return false;
+      if (role === 'capo area' && !myTeamIds.includes(job.createdBy || "")) return false;
+
       const client = allClients.find(c => c.id === job.clientId);
       const matchesProtocol = job.id.toLowerCase().includes(protocolFilter.toLowerCase());
       const matchesClient = client?.name.toLowerCase().includes(clientFilter.toLowerCase());
@@ -1132,7 +1146,7 @@ export default function ContrattiPage() {
                   {[1,2,3,4,5,6].map(s => (<div key={s} className={cn("h-2 w-10 rounded-full transition-all duration-500", s <= step ? "bg-primary shadow-sm" : "bg-slate-200")} />))}
                 </div>
               </div>
-            </DialogHeader>
+            </Header>
 
             <div className={cn("flex-1 p-10 bg-slate-50/30 min-h-0", step === 2 ? "overflow-hidden flex flex-col" : "overflow-y-auto")}>
               {step === 1 && (
