@@ -83,7 +83,7 @@ import { useUser } from "@/firebase";
 import { downloadPdf } from "@/lib/pdf-export";
 import { cn } from "@/lib/utils";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
-import { extractTraineeData } from "@/ai/flows/ai-trainee-data-extractor";
+import { extractTraineeData } from "@/ai/flows/extract-trainee-data";
 import { Separator } from "@/components/ui/separator";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -170,6 +170,10 @@ export default function ContrattiPage() {
   // Pagamenti & Rate States
   const [isAddPaymentOpen, setIsAddPaymentOpen] = useState(false);
   const [isCreateInstallmentsOpen, setIsCreateInstallmentsOpen] = useState(false);
+  const [isConfirmInstallmentPaidOpen, setIsConfirmInstallmentPaidOpen] = useState(false);
+  const [activeInstallmentIdx, setActiveInstallmentIdx] = useState<number | null>(null);
+  const [installmentPaymentDate, setInstallmentPaymentDate] = useState(format(new Date(), 'yyyy-MM-dd'));
+
   const [newPaymentData, setNewPaymentData] = useState({
     amount: 0,
     method: "bonifico",
@@ -582,10 +586,42 @@ export default function ContrattiPage() {
 
   const handleToggleInstallmentPaid = (idx: number) => {
     if (!viewingContractId || !viewingContract) return;
+    const currentStatus = viewingContract.installments?.[idx]?.paid;
+    
+    if (currentStatus) {
+      // Se era già pagata, la riportiamo in attesa direttamente
+      const newInst = [...(viewingContract.installments || [])];
+      newInst[idx] = { ...newInst[idx], paid: false, paidDate: undefined };
+      updateJob(viewingContractId, { installments: newInst });
+      toast({ title: "Rata Ripristinata" });
+    } else {
+      // Se non è pagata, apriamo la modale di conferma data
+      setActiveInstallmentIdx(idx);
+      setInstallmentPaymentDate(format(new Date(), 'yyyy-MM-dd'));
+      setIsConfirmInstallmentPaidOpen(true);
+    }
+  };
+
+  const handleConfirmInstallmentPayment = () => {
+    if (!viewingContractId || activeInstallmentIdx === null || !viewingContract) return;
+    
     const newInst = [...(viewingContract.installments || [])];
-    newInst[idx] = { ...newInst[idx], paid: !newInst[idx].paid };
+    newInst[activeInstallmentIdx] = { 
+      ...newInst[activeInstallmentIdx], 
+      paid: true, 
+      paidDate: installmentPaymentDate 
+    };
+    
     updateJob(viewingContractId, { installments: newInst });
-    toast({ title: newInst[idx].paid ? "Rata Pagata" : "Rata Ripristinata" });
+    setIsConfirmInstallmentPaidOpen(false);
+    setActiveInstallmentIdx(null);
+    toast({ title: "Incasso Rata Registrato" });
+  };
+
+  const handleDeleteInstallmentPlan = () => {
+    if (!viewingContractId || !viewingContract) return;
+    updateJob(viewingContractId, { installments: undefined, paymentStatus: (viewingContract.payments?.length || 0) > 0 ? 'parziale' : 'non_saldato' });
+    toast({ title: "Piano Rateale Eliminato" });
   };
 
   const calculateProgress = (items?: ContractLineItem[]) => {
@@ -1167,7 +1203,25 @@ export default function ContrattiPage() {
                       {isAdminOrOffice && (
                         <div className="flex gap-3">
                           <Button className="rounded-xl font-bold gap-2" onClick={() => setIsAddPaymentOpen(true)}><Plus className="h-4 w-4" /> Registra Incasso</Button>
-                          {!viewingContract.installments?.length && contractFinancials.remaining > 0 && (<Button variant="outline" className="rounded-xl font-bold gap-2" onClick={() => setIsCreateInstallmentsOpen(true)}><Calculator className="h-4 w-4" /> Genera Piano Rateale</Button>)}
+                          {!viewingContract.installments?.length && contractFinancials.remaining > 0 ? (
+                            <Button variant="outline" className="rounded-xl font-bold gap-2" onClick={() => setIsCreateInstallmentsOpen(true)}><Calculator className="h-4 w-4" /> Genera Piano Rateale</Button>
+                          ) : viewingContract.installments?.length ? (
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button variant="outline" className="rounded-xl font-bold gap-2 border-red-200 text-red-600 hover:bg-red-50"><Trash2 className="h-4 w-4" /> Elimina Piano Rateale</Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>Sei sicuro?</AlertDialogTitle>
+                                  <AlertDialogDescription>L'eliminazione del piano rateale non cancellerà gli incassi già registrati, ma rimuoverà tutte le scadenze future previste.</AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Annulla</AlertDialogCancel>
+                                  <AlertDialogAction onClick={handleDeleteInstallmentPlan} className="bg-red-600">Elimina</AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          ) : null}
                         </div>
                       )}
                       <div className="space-y-4">
@@ -1189,7 +1243,13 @@ export default function ContrattiPage() {
                             {viewingContract.installments.map((inst, idx) => (
                               <Card key={idx} className={cn("border p-4 transition-all", inst.paid ? "bg-green-50/50 border-green-100" : "bg-white border-slate-100")}>
                                 <div className="flex justify-between items-start mb-4"><div><p className="text-[10px] font-black uppercase text-muted-foreground">Rata #{idx + 1}</p><p className="text-sm font-bold">{inst.date}</p></div><Badge variant={inst.paid ? 'default' : 'outline'} className={cn("uppercase text-[8px] font-black", inst.paid ? "bg-green-600" : "text-slate-400")}>{inst.paid ? 'Incassata' : 'In attesa'}</Badge></div>
-                                <div className="flex justify-between items-center"><p className="text-lg font-black text-primary">€{inst.amount.toLocaleString('it-IT')}</p>{isAdminOrOffice && <Button size="sm" variant={inst.paid ? "ghost" : "default"} className={cn("h-8 text-[9px] font-black uppercase", inst.paid ? "text-slate-400" : "bg-green-600")} onClick={() => handleToggleInstallmentPaid(idx)}>{inst.paid ? 'Ripristina' : 'Paga'}</Button>}</div>
+                                <div className="flex justify-between items-center">
+                                  <div className="flex flex-col">
+                                    <p className="text-lg font-black text-primary">€{inst.amount.toLocaleString('it-IT')}</p>
+                                    {inst.paid && inst.paidDate && <p className="text-[8px] font-black text-green-600 uppercase">Pagata il: {format(parseISO(inst.paidDate), 'dd/MM/yyyy')}</p>}
+                                  </div>
+                                  {isAdminOrOffice && <Button size="sm" variant={inst.paid ? "ghost" : "default"} className={cn("h-8 text-[9px] font-black uppercase", inst.paid ? "text-slate-400" : "bg-green-600")} onClick={() => handleToggleInstallmentPaid(idx)}>{inst.paid ? 'Ripristina' : 'Paga'}</Button>}
+                                </div>
                               </Card>
                             ))}
                           </div>
@@ -1216,6 +1276,26 @@ export default function ContrattiPage() {
               </Tabs>
             )}
             <DialogFooter className="p-8 border-t bg-slate-50/50"><Button variant="outline" className="font-black text-xs uppercase rounded-2xl h-12 px-10" onClick={() => setViewingContractId(null)}>Chiudi</Button></DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Conferma Data Pagamento Rata */}
+        <Dialog open={isConfirmInstallmentPaidOpen} onOpenChange={setIsConfirmInstallmentPaidOpen}>
+          <DialogContent className="sm:max-w-[400px]">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 font-black text-xl"><CheckCircle2 className="h-6 w-6 text-green-600" /> Conferma Incasso Rata</DialogTitle>
+              <DialogDescription>Inserisci la data in cui è stato ricevuto effettivamente il pagamento della rata.</DialogDescription>
+            </DialogHeader>
+            <div className="py-6 space-y-4">
+              <div className="space-y-2">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Data di Incasso</Label>
+                <Input type="date" value={installmentPaymentDate} onChange={e => setInstallmentPaymentDate(e.target.value)} className="h-12 rounded-xl text-lg font-black" />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setIsConfirmInstallmentPaidOpen(false)}>Annulla</Button>
+              <Button onClick={handleConfirmInstallmentPayment} className="bg-green-600 hover:bg-green-700 font-bold px-8">Conferma Pagamento</Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
 

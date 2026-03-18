@@ -96,6 +96,7 @@ export interface Installment {
   date: string;
   amount: number;
   paid?: boolean;
+  paidDate?: string;
 }
 
 export interface PaymentEntry {
