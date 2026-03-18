@@ -564,7 +564,7 @@ export default function ContrattiPage() {
                         <>
                           <Label className="text-[10px] font-black uppercase text-primary tracking-widest">Sottocategorie e Servizi</Label>
                           <Tabs value={activeSubcategory || 'all'} onValueChange={setActiveSubcategory} className="space-y-6">
-                            <TabsList className="bg-white border p-1 rounded-xl h-10 w-fit">
+                            <TabsList className="bg-white border p-1 rounded-xl h-auto w-full flex-wrap justify-start gap-1">
                               <TabsTrigger value="all" className="rounded-lg text-[10px] font-black uppercase">Tutti</TabsTrigger>
                               {catalogCategories.find(c => c.name === activeCategory)?.subcategories.map(sub => (
                                 <TabsTrigger key={sub} value={sub} className="rounded-lg text-[10px] font-black uppercase">{sub}</TabsTrigger>
@@ -627,9 +627,9 @@ export default function ContrattiPage() {
                                 <Label className="text-[9px] font-black uppercase text-slate-400 ml-1">Prezzo Unitario</Label>
                                 <div className="relative">
                                   <Euro className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
-                                  <Input 
+                                  <input 
                                     type="number" 
-                                    className="h-8 w-28 pl-6 text-xs font-black bg-slate-50 border-none shadow-inner" 
+                                    className="h-8 w-28 pl-6 text-xs font-black bg-slate-50 border-none shadow-inner rounded-lg focus:ring-1 ring-primary outline-none" 
                                     value={item.price} 
                                     onChange={e => handleUpdateItem(idx, { price: Number(e.target.value) })}
                                   />
@@ -637,9 +637,9 @@ export default function ContrattiPage() {
                               </div>
                               <div className="space-y-1">
                                 <Label className="text-[9px] font-black uppercase text-slate-400 ml-1">Quantità</Label>
-                                <Input 
+                                <input 
                                   type="number" 
-                                  className="h-8 w-16 text-center text-xs font-black bg-slate-50 border-none shadow-inner" 
+                                  className="h-8 w-16 text-center text-xs font-black bg-slate-50 border-none shadow-inner rounded-lg focus:ring-1 ring-primary outline-none" 
                                   value={item.qty} 
                                   onChange={e => handleUpdateItem(idx, { qty: Number(e.target.value) })}
                                   min={1}
