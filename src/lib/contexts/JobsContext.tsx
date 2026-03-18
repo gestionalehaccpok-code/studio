@@ -1,10 +1,11 @@
-
 "use client";
 
 import React, { createContext, useContext, useMemo } from 'react';
 import { Contract } from '@/lib/types';
 import { useFirestore, useCollection, useUser, useMemoFirebase } from '@/firebase';
 import { collection, doc, setDoc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 interface JobsContextType {
   jobs: Contract[];
@@ -31,19 +32,36 @@ export function JobsProvider({ children }: { children: React.ReactNode }) {
   const addJob = (job: Contract) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'contracts', job.id);
-    setDoc(docRef, job);
+    setDoc(docRef, job).catch(async () => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: docRef.path,
+        operation: 'create',
+        requestResourceData: job,
+      }));
+    });
   };
 
   const updateJob = (id: string, updates: Partial<Contract>) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'contracts', id);
-    updateDoc(docRef, updates);
+    updateDoc(docRef, updates).catch(async () => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: docRef.path,
+        operation: 'update',
+        requestResourceData: updates,
+      }));
+    });
   };
 
   const deleteJob = (id: string) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'contracts', id);
-    deleteDoc(docRef);
+    deleteDoc(docRef).catch(async () => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: docRef.path,
+        operation: 'delete',
+      }));
+    });
   };
 
   const deleteJobs = async (ids: string[]) => {
@@ -53,7 +71,12 @@ export function JobsProvider({ children }: { children: React.ReactNode }) {
       const docRef = doc(firestore, 'contracts', id);
       batch.delete(docRef);
     });
-    await batch.commit();
+    batch.commit().catch(async () => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: 'contracts',
+        operation: 'delete',
+      }));
+    });
   };
 
   return (

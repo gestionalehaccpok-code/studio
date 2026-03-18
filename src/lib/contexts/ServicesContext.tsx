@@ -1,10 +1,11 @@
-
 "use client";
 
 import React, { createContext, useContext, useMemo } from 'react';
 import { Service, Category, InspectionSettings, PaymentSettings } from '@/lib/types';
 import { useFirestore, useCollection, useUser, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, doc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 interface ServicesContextType {
   services: Service[];
@@ -44,7 +45,6 @@ export function ServicesProvider({ children }: { children: React.ReactNode }) {
   const firestore = useFirestore();
   const { user: authUser } = useUser();
 
-  // Queries
   const servicesQuery = useMemoFirebase(() => (!firestore || !authUser) ? null : collection(firestore, 'services'), [firestore, authUser]);
   const categoriesQuery = useMemoFirebase(() => (!firestore || !authUser) ? null : collection(firestore, 'categories'), [firestore, authUser]);
   const settingsRef = useMemoFirebase(() => (!firestore || !authUser) ? null : doc(firestore, 'system', 'inspection_settings'), [firestore, authUser]);
@@ -61,49 +61,95 @@ export function ServicesProvider({ children }: { children: React.ReactNode }) {
   const addService = (service: Service) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'services', service.id);
-    setDoc(docRef, service);
+    setDoc(docRef, service).catch(async () => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: docRef.path,
+        operation: 'create',
+        requestResourceData: service,
+      }));
+    });
   };
 
   const updateService = (id: string, updatedService: Service) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'services', id);
-    setDoc(docRef, updatedService);
+    setDoc(docRef, updatedService).catch(async () => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: docRef.path,
+        operation: 'update',
+        requestResourceData: updatedService,
+      }));
+    });
   };
 
   const deleteService = (id: string) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'services', id);
-    deleteDoc(docRef);
+    deleteDoc(docRef).catch(async () => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: docRef.path,
+        operation: 'delete',
+      }));
+    });
   };
 
   const addCategory = (category: Category) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'categories', category.id);
-    setDoc(docRef, category);
+    setDoc(docRef, category).catch(async () => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: docRef.path,
+        operation: 'create',
+        requestResourceData: category,
+      }));
+    });
   };
 
   const updateCategory = (id: string, category: Category) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'categories', id);
-    setDoc(docRef, category);
+    setDoc(docRef, category).catch(async () => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: docRef.path,
+        operation: 'update',
+        requestResourceData: category,
+      }));
+    });
   };
 
   const deleteCategory = (id: string) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'categories', id);
-    deleteDoc(docRef);
+    deleteDoc(docRef).catch(async () => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: docRef.path,
+        operation: 'delete',
+      }));
+    });
   };
 
   const setInspectionSettings = (settings: InspectionSettings) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'system', 'inspection_settings');
-    setDoc(docRef, settings);
+    setDoc(docRef, settings).catch(async () => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: docRef.path,
+        operation: 'update',
+        requestResourceData: settings,
+      }));
+    });
   };
 
   const setPaymentSettings = (settings: PaymentSettings) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'system', 'payment_settings');
-    setDoc(docRef, settings);
+    setDoc(docRef, settings).catch(async () => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: docRef.path,
+        operation: 'update',
+        requestResourceData: settings,
+      }));
+    });
   };
 
   const isLoading = isLoadingServices || isLoadingCategories || isLoadingSettings || isLoadingPayment;

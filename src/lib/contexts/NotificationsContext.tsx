@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { createContext, useContext, useMemo, useCallback } from 'react';
@@ -6,6 +5,8 @@ import { Notification } from '@/lib/types';
 import { useFirestore, useCollection, useUser, useMemoFirebase } from '@/firebase';
 import { collection, doc, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 import { format } from 'date-fns';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 interface NotificationsContextType {
   notifications: Notification[];
@@ -25,7 +26,6 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
 
   const notificationsQuery = useMemoFirebase(() => {
     if (!firestore || !authUser) return null;
-    // Potremmo voler filtrare per userId qui, ma per ora prendiamo tutto
     return collection(firestore, 'notifications');
   }, [firestore, authUser]);
 
@@ -35,18 +35,31 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
     if (!firestore) return;
     const id = `NTF-${Date.now()}`;
     const docRef = doc(firestore, 'notifications', id);
-    setDoc(docRef, {
+    const data = {
       ...notif,
       id,
       createdAt: format(new Date(), 'dd/MM/yyyy HH:mm'),
       read: false
+    };
+    setDoc(docRef, data).catch(async () => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: docRef.path,
+        operation: 'create',
+        requestResourceData: data,
+      }));
     });
   }, [firestore]);
 
   const markAsRead = (id: string) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'notifications', id);
-    updateDoc(docRef, { read: true });
+    updateDoc(docRef, { read: true }).catch(async () => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: docRef.path,
+        operation: 'update',
+        requestResourceData: { read: true },
+      }));
+    });
   };
 
   const markAllAsRead = async () => {
@@ -56,7 +69,12 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
       const docRef = doc(firestore, 'notifications', n.id);
       batch.update(docRef, { read: true });
     });
-    await batch.commit();
+    batch.commit().catch(async () => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: 'notifications',
+        operation: 'update',
+      }));
+    });
   };
 
   const clearAll = async () => {
@@ -66,7 +84,12 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
       const docRef = doc(firestore, 'notifications', n.id);
       batch.delete(docRef);
     });
-    await batch.commit();
+    batch.commit().catch(async () => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: 'notifications',
+        operation: 'delete',
+      }));
+    });
   };
 
   const unreadCount = useMemo(() => (notifications || []).filter(n => !n.read).length, [notifications]);

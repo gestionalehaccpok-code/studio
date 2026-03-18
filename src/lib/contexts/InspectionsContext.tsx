@@ -1,10 +1,11 @@
-
 "use client";
 
 import React, { createContext, useContext } from 'react';
 import { InspectionReport } from '@/lib/types';
 import { useFirestore, useCollection, useUser, useMemoFirebase } from '@/firebase';
 import { collection, doc, setDoc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 interface InspectionsContextType {
   reports: InspectionReport[];
@@ -31,19 +32,36 @@ export function InspectionsProvider({ children }: { children: React.ReactNode })
   const addReport = (report: InspectionReport) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'reports', report.id);
-    setDoc(docRef, report);
+    setDoc(docRef, report).catch(async () => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: docRef.path,
+        operation: 'create',
+        requestResourceData: report,
+      }));
+    });
   };
 
   const updateReport = (id: string, updates: Partial<InspectionReport>) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'reports', id);
-    updateDoc(docRef, updates);
+    updateDoc(docRef, updates).catch(async () => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: docRef.path,
+        operation: 'update',
+        requestResourceData: updates,
+      }));
+    });
   };
 
   const deleteReport = (id: string) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'reports', id);
-    deleteDoc(docRef);
+    deleteDoc(docRef).catch(async () => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: docRef.path,
+        operation: 'delete',
+      }));
+    });
   };
 
   const deleteReports = async (ids: string[]) => {
@@ -53,7 +71,12 @@ export function InspectionsProvider({ children }: { children: React.ReactNode })
       const docRef = doc(firestore, 'reports', id);
       batch.delete(docRef);
     });
-    await batch.commit();
+    batch.commit().catch(async () => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: 'reports',
+        operation: 'delete',
+      }));
+    });
   };
 
   return (

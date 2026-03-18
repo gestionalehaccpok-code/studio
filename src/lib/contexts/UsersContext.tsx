@@ -1,10 +1,11 @@
-
 "use client";
 
 import React, { createContext, useContext, useMemo } from 'react';
 import { User } from '@/lib/types';
 import { useFirestore, useCollection, useUser, useMemoFirebase } from '@/firebase';
 import { collection, doc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 interface UsersContextType {
   users: User[];
@@ -30,19 +31,36 @@ export function UsersProvider({ children }: { children: React.ReactNode }) {
   const addUser = (user: User) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'users', user.id);
-    setDoc(docRef, user);
+    setDoc(docRef, user).catch(async () => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: docRef.path,
+        operation: 'create',
+        requestResourceData: user,
+      }));
+    });
   };
 
   const updateUser = (id: string, updates: Partial<User>) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'users', id);
-    updateDoc(docRef, updates);
+    updateDoc(docRef, updates).catch(async () => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: docRef.path,
+        operation: 'update',
+        requestResourceData: updates,
+      }));
+    });
   };
 
   const deleteUser = (id: string) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'users', id);
-    deleteDoc(docRef);
+    deleteDoc(docRef).catch(async () => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: docRef.path,
+        operation: 'delete',
+      }));
+    });
   };
 
   return (
