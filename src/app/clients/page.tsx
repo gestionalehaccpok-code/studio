@@ -127,7 +127,7 @@ export default function ClientsPage() {
   const { jobs, updateJob, deleteJobs } = useJobs();
   const { reports, deleteReports } = useInspections();
   const { users } = useUsers();
-  const { services, categories: catalogCategories } = useServices();
+  const { services: catalogServices, categories: catalogCategories } = useServices();
   const { addNotification } = useNotifications();
   const { user: authUser } = useUser();
   const { toast } = useToast();
@@ -362,30 +362,51 @@ export default function ClientsPage() {
           <Card className="border-none shadow-sm overflow-hidden">
             <CardContent className="p-0">
               <Table>
-                <TableHeader><TableRow className="bg-slate-50/50"><TableHead className="font-bold">Azienda</TableHead><TableHead className="font-bold">Località</TableHead><TableHead className="font-bold">Contatti</TableHead><TableHead className="text-right font-bold">Azioni</TableHead></TableRow></TableHeader>
+                <TableHeader><TableRow className="bg-slate-50/50"><TableHead className="font-bold">Azienda</TableHead><TableHead className="font-bold">Località</TableHead><TableHead className="font-bold">Consulente</TableHead><TableHead className="font-bold">Servizi</TableHead><TableHead className="text-right font-bold">Azioni</TableHead></TableRow></TableHeader>
                 <TableBody>
-                  {filteredClientsList.map((client) => (
-                    <TableRow key={client.id} className="hover:bg-slate-50/50 group">
-                      <TableCell><div className="flex flex-col"><span className="font-bold text-sm">{client.name}</span><span className="text-[10px] font-mono text-muted-foreground uppercase">{client.vatNumber}</span></div></TableCell>
-                      <TableCell><div className="flex flex-col"><span className="text-xs font-medium">{client.city}</span><span className="text-[9px] font-black text-muted-foreground uppercase">{client.province}</span></div></TableCell>
-                      <TableCell><div className="flex flex-col gap-1 text-[10px] text-muted-foreground"><span className="flex items-center gap-1.5"><Mail className="h-3 w-3" /> {client.email}</span><span className="flex items-center gap-1.5"><Phone className="h-3 w-3" /> {client.phone}</span></div></TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => openManageModal(client)}><Settings2 className="h-4 w-4" /></Button>
-                          <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400" onClick={() => handleToggleArchive(client)}>{client.isArchived ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}</Button>
-                          {client.isArchived && (
-                            <AlertDialog>
-                              <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger>
-                              <AlertDialogContent className="rounded-3xl">
-                                <AlertDialogHeader><AlertDialogTitle>Elimina Cliente</AlertDialogTitle><AlertDialogDescription>Sei sicuro di voler eliminare definitivamente {client.name}?</AlertDialogDescription></AlertDialogHeader>
-                                <AlertDialogFooter><AlertDialogCancel>Annulla</AlertDialogCancel><AlertDialogAction onClick={() => handleDeletePermanent(client)}>Elimina</AlertDialogAction></AlertDialogFooter>
-                              </AlertDialogContent>
-                            </AlertDialog>
-                          )}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                  {filteredClientsList.map((client) => {
+                    const assignedUsers = (client.assignedUserIds || []).map(id => users.find(u => u.id === id)).filter(Boolean);
+                    const clientJobs = jobs.filter(j => j.clientId === client.id && !j.id.startsWith('SCD-'));
+                    const serviceCategories = Array.from(new Set(clientJobs.flatMap(j => (j.items || []).map(item => catalogServices.find(s => s.id === item.serviceId)?.category)).filter(Boolean)));
+
+                    return (
+                      <TableRow key={client.id} className="hover:bg-slate-50/50 group">
+                        <TableCell><div className="flex flex-col"><span className="font-bold text-sm">{client.name}</span><span className="text-[10px] font-mono text-muted-foreground uppercase">{client.vatNumber}</span></div></TableCell>
+                        <TableCell><div className="flex flex-col"><span className="text-xs font-medium">{client.city}</span><span className="text-[9px] font-black text-muted-foreground uppercase">{client.province}</span></div></TableCell>
+                        <TableCell>
+                          <div className="flex flex-wrap gap-1">
+                            {assignedUsers.map(u => (
+                              <Badge key={u!.id} variant="outline" className="text-[9px] font-black uppercase border-primary/20 text-primary bg-primary/5">{u!.name}</Badge>
+                            ))}
+                            {assignedUsers.length === 0 && <span className="text-[10px] text-muted-foreground italic">Non assegnato</span>}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex flex-wrap gap-1">
+                            {serviceCategories.map((cat, idx) => (
+                              <Badge key={idx} variant="secondary" className="text-[8px] font-black uppercase bg-slate-100 text-slate-600 border-none">{cat}</Badge>
+                            ))}
+                            {serviceCategories.length === 0 && <span className="text-[10px] text-muted-foreground italic">-</span>}
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-1 transition-opacity">
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => openManageModal(client)}><Settings2 className="h-4 w-4" /></Button>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400" onClick={() => handleToggleArchive(client)}>{client.isArchived ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}</Button>
+                            {client.isArchived && (
+                              <AlertDialog>
+                                <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger>
+                                <AlertDialogContent className="rounded-3xl">
+                                  <AlertDialogHeader><AlertDialogTitle>Elimina Cliente</AlertDialogTitle><AlertDialogDescription>Sei sicuro di voler eliminare definitivamente {client.name}?</AlertDialogDescription></AlertDialogHeader>
+                                  <AlertDialogFooter><AlertDialogCancel>Annulla</AlertDialogCancel><AlertDialogAction onClick={() => handleDeletePermanent(client)}>Elimina</AlertDialogAction></AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
             </CardContent>
