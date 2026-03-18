@@ -23,7 +23,8 @@ import {
   ShieldCheck,
   Star,
   Wallet,
-  AlertTriangle
+  AlertTriangle,
+  Building2
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -144,8 +145,7 @@ export default function DashboardPage() {
       return isWithinInterval(clientDate, { start, end });
     }).length;
 
-    const newContractsCount = filteredJobs.filter(j => j.type?.toLowerCase().includes('nuovo')).length;
-    const renewalsCount = filteredJobs.filter(j => j.type?.toLowerCase().includes('rinnovo')).length;
+    const renewablesCount = filteredJobs.filter(j => j.type?.toLowerCase().includes('rinnovo')).length;
     const averageValue = filteredJobs.length > 0 ? totalRevenue / filteredJobs.length : 0;
 
     const baseStats = [
@@ -182,12 +182,12 @@ export default function DashboardPage() {
         description: "Acquisiti nel periodo"
       },
       { 
-        name: "Rinnovi Contrattuali", 
-        value: renewalsCount.toString(), 
-        icon: History, 
-        color: "text-cyan-600", 
-        bg: "bg-cyan-100",
-        description: "Contratti rinnovati"
+        name: "Anagrafica Clienti", 
+        value: totalClientsCount.toString(), 
+        icon: Building2, 
+        color: "text-slate-600", 
+        bg: "bg-slate-100",
+        description: "Totale database"
       },
       { 
         name: "Valore Medio", 
@@ -236,15 +236,21 @@ export default function DashboardPage() {
         }
       ];
 
+      // Per superadmin mostriamo i KPI aziendali prioritari
+      if (isSuperadmin) {
+        return [...baseStats];
+      }
+
+      // Per ufficio mostriamo sia task che incassi
       if (isOfficeUser) {
-        return [...adminStats, ...baseStats.slice(1, 3)]; // Aggiunge da incassare e insoluti anche all'ufficio
+        return [...adminStats, ...baseStats.slice(1, 4)];
       }
 
       return [...adminStats, ...baseStats.slice(0, 3)];
     }
 
     return baseStats;
-  }, [accessibleData, startDate, endDate, currentUserProfile, jobs, isOfficeUser]);
+  }, [accessibleData, startDate, endDate, currentUserProfile, jobs, isOfficeUser, isSuperadmin]);
 
   const analyticalData = useMemo(() => {
     if (!isMounted) return null;
