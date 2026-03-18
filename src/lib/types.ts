@@ -40,6 +40,7 @@ export interface ClientDocument {
   size: string;
   url: string;
   uploadedAt: string;
+  category: string;
 }
 
 export interface UtilityFile {

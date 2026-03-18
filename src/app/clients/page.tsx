@@ -64,7 +64,8 @@ import {
   Calculator, 
   History, 
   FileText, 
-  Trophy 
+  Trophy,
+  FolderOpen
 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -96,6 +97,14 @@ import * as XLSX from "xlsx";
 import { processExcelRow } from "@/ai/flows/ai-excel-import-helper";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Textarea } from "@/components/ui/textarea";
+
+const DOCUMENT_CATEGORIES = [
+  "Amministrativo",
+  "Sicurezza sul Lavoro",
+  "Igiene e HACCP",
+  "Formazione",
+  "Altro"
+];
 
 const PROVINCE_TO_REGION: Record<string, string> = {
   'CH': 'Abruzzo', 'AQ': 'Abruzzo', 'PE': 'Abruzzo', 'TE': 'Abruzzo',
@@ -132,6 +141,7 @@ export default function ClientsPage() {
   const { toast } = useToast();
   
   const attestationInputRef = useRef<HTMLInputElement>(null);
+  const clientDocInputRef = useRef<HTMLInputElement>(null);
   
   // States
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -142,6 +152,9 @@ export default function ClientsPage() {
   const [isExporting, setIsExporting] = useState(false);
   const [activeTab, setActiveTab] = useState<"active" | "archived">("active");
   const [chatMessage, setChatMessage] = useState("");
+
+  // Fascicolo states
+  const [newDocCategory, setNewDocCategory] = useState("Amministrativo");
 
   // Pagination States
   const [currentPage, setCurrentPage] = useState(1);
@@ -250,6 +263,16 @@ export default function ClientsPage() {
     setCurrentPage(1);
   }, [searchQuery, userFilter, regionFilter, cityFilter, provinceFilter, serviceFilter, activeTab, pageSize]);
 
+  const formatDisplayDate = (dateStr?: string) => {
+    if (!dateStr) return '—';
+    try {
+      if (dateStr.includes('-')) return format(parseISO(dateStr), 'dd/MM/yyyy');
+      return dateStr;
+    } catch (e) {
+      return dateStr;
+    }
+  };
+
   const handleSaveClient = () => {
     if (!formData.name || !formData.vatNumber || !formData.email) {
       toast({ title: "Attenzione", description: "Compila i campi obbligatori.", variant: "destructive" });
@@ -298,6 +321,11 @@ export default function ClientsPage() {
     toast({ title: "Download Avviato" });
   };
 
+  const handleFileView = (url: string) => {
+    if (!url) return;
+    window.open(url, '_blank');
+  };
+
   const openManageModal = (client: Client) => {
     setSelectedClient(client);
     setFormData({ ...client });
@@ -330,6 +358,30 @@ export default function ClientsPage() {
     toast({ title: "Attestato Caricato" });
   };
 
+  const handleUploadClientDoc = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    const newDoc: ClientDocument = {
+      id: `DOC-${Date.now()}`,
+      name: file.name,
+      size: (file.size / 1024).toFixed(1) + " KB",
+      url: url,
+      uploadedAt: format(new Date(), 'dd/MM/yyyy HH:mm'),
+      category: newDocCategory
+    };
+    const updatedDocs = [...(formData.documents || []), newDoc];
+    setFormData({ ...formData, documents: updatedDocs });
+    toast({ title: "Documento Caricato", description: `Aggiunto a ${newDocCategory}` });
+    if (clientDocInputRef.current) clientDocInputRef.current.value = "";
+  };
+
+  const handleRemoveClientDoc = (docId: string) => {
+    const updatedDocs = (formData.documents || []).filter(d => d.id !== docId);
+    setFormData({ ...formData, documents: updatedDocs });
+    toast({ title: "Documento Rimosso" });
+  };
+
   const handleResetFilters = () => {
     setSearchQuery("");
     setUserFilter("all");
@@ -337,6 +389,18 @@ export default function ClientsPage() {
     setCityFilter("");
     setProvinceFilter("all");
     setServiceFilter("all");
+  };
+
+  const handleSendMessage = () => {
+    if (!viewingContract || !chatMessage.trim() || !currentUserProfile) return;
+    const messages = [...(viewingContract.internalMessages || []), { 
+      id: Date.now().toString(), 
+      text: chatMessage, 
+      date: format(new Date(), 'dd/MM HH:mm'), 
+      authorId: currentUserProfile.id 
+    }];
+    updateJob(viewingContract.id, { internalMessages: messages });
+    setChatMessage("");
   };
 
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
@@ -583,14 +647,93 @@ export default function ClientsPage() {
               <div className="px-6 border-b bg-white relative z-10">
                 <TabsList className="bg-transparent border-none p-0 h-12 gap-8">
                   <TabsTrigger value="anagrafica" className="rounded-none h-full px-0 gap-2 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none"><UserIcon className="h-4 w-4" /> Anagrafica</TabsTrigger>
-                  <TabsTrigger value="organigramma" className="rounded-none h-full px-0 gap-2 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none"><Network className="h-4 w-4" /> Organigramma</TabsTrigger>
                   <TabsTrigger value="documenti" className="rounded-none h-full px-0 font-black text-xs uppercase gap-2 data-[state=active]:border-b-2 border-primary shadow-none"><FileStack className="h-4 w-4" /> Fascicolo</TabsTrigger>
+                  <TabsTrigger value="organigramma" className="rounded-none h-full px-0 gap-2 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none"><Network className="h-4 w-4" /> Organigramma</TabsTrigger>
                   <TabsTrigger value="lavorazioni" className="rounded-none h-full px-0 gap-2 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none"><Briefcase className="h-4 w-4" /> Lavorazioni</TabsTrigger>
                 </TabsList>
               </div>
               <div className="flex-1 overflow-hidden bg-slate-100/30">
                 <TabsContent value="anagrafica" className="h-full m-0 p-8 overflow-y-auto"><ClientForm formData={formData} setFormData={setFormData} isEdit /><div className="mt-8 flex justify-end gap-2"><Button onClick={handleSaveClient} className="font-black px-10 rounded-xl h-12 shadow-lg">Salva Modifiche</Button></div></TabsContent>
                 
+                <TabsContent value="documenti" className="h-full m-0 p-8 flex flex-col min-h-0">
+                  <div className="space-y-8 flex flex-col h-full">
+                    <Card className="border-none shadow-sm bg-white p-6 rounded-2xl">
+                      <div className="flex flex-col md:flex-row gap-4 items-end">
+                        <div className="flex-1 space-y-2">
+                          <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Categoria Documento</Label>
+                          <Select value={newDocCategory} onValueChange={setNewDocCategory}>
+                            <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {DOCUMENT_CATEGORIES.map(cat => <SelectItem key={cat} value={cat}>{cat}</SelectItem>)}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="flex-1 space-y-2">
+                          <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Seleziona File PDF</Label>
+                          <Button variant="outline" className="w-full h-11 border-dashed border-2 rounded-xl gap-2 text-primary font-bold" onClick={() => clientDocInputRef.current?.click()}>
+                            <Upload className="h-4 w-4" /> Sfoglia File...
+                          </Button>
+                          <input type="file" className="hidden" ref={clientDocInputRef} accept=".pdf" onChange={handleUploadClientDoc} />
+                        </div>
+                      </div>
+                    </Card>
+
+                    <ScrollArea className="flex-1 -mx-2 px-2">
+                      <div className="space-y-8 pb-8">
+                        {DOCUMENT_CATEGORIES.map(category => {
+                          const categoryDocs = (formData.documents || []).filter(d => d.category === category);
+                          if (categoryDocs.length === 0) return null;
+                          return (
+                            <div key={category} className="space-y-4">
+                              <div className="flex items-center gap-3">
+                                <div className="h-1.5 w-1.5 rounded-full bg-primary" />
+                                <h4 className="text-xs font-black uppercase text-slate-500 tracking-widest">{category}</h4>
+                                <Badge variant="secondary" className="text-[9px] font-black bg-slate-100 text-slate-400 border-none">{categoryDocs.length}</Badge>
+                              </div>
+                              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                {categoryDocs.map(doc => (
+                                  <Card key={doc.id} className="border-none shadow-sm bg-white p-4 group hover:ring-2 ring-primary/10 transition-all">
+                                    <div className="flex items-center justify-between">
+                                      <div className="flex items-center gap-3 min-w-0">
+                                        <div className="p-2 bg-red-50 text-red-600 rounded-lg">
+                                          <FileText className="h-5 w-5" />
+                                        </div>
+                                        <div className="flex flex-col min-w-0">
+                                          <span className="text-xs font-bold text-slate-700 truncate pr-2">{doc.name}</span>
+                                          <span className="text-[9px] text-muted-foreground font-black uppercase">{doc.size} • {doc.uploadedAt}</span>
+                                        </div>
+                                      </div>
+                                      <div className="flex gap-1">
+                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-primary hover:bg-primary/5" onClick={() => handleFileView(doc.url)} title="Visualizza">
+                                          <Eye className="h-4 w-4" />
+                                        </Button>
+                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-primary hover:bg-primary/5" onClick={() => handleFileDownload(doc.url, doc.name)} title="Scarica">
+                                          <FileDown className="h-4 w-4" />
+                                        </Button>
+                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-destructive hover:bg-red-50" onClick={() => handleRemoveClientDoc(doc.id)} title="Rimuovi">
+                                          <Trash2 className="h-4 w-4" />
+                                        </Button>
+                                      </div>
+                                    </div>
+                                  </Card>
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        })}
+                        {(formData.documents || []).length === 0 && (
+                          <div className="h-64 flex flex-col items-center justify-center text-muted-foreground italic border-2 border-dashed rounded-3xl bg-white/50">
+                            <FolderOpen className="h-12 w-12 opacity-10 mb-4" />
+                            <p className="text-sm font-bold opacity-40">Nessun documento caricato nel fascicolo.</p>
+                          </div>
+                        )}
+                      </div>
+                    </ScrollArea>
+                  </div>
+                </TabsContent>
+
                 <TabsContent value="organigramma" className="h-full m-0 p-8 overflow-y-auto">
                   <div className="space-y-8">
                     <div className="flex items-center justify-between">
@@ -616,10 +759,10 @@ export default function ClientsPage() {
                             </div>
                             <div className="space-y-3 border-t pt-4">
                               {member.trainingExpiryDate && (
-                                <div className="flex items-center justify-between"><span className="text-[10px] font-black uppercase text-slate-400">Scadenza Formazione:</span><Badge variant="outline" className="text-[10px] font-black border-slate-200">{format(parseISO(member.trainingExpiryDate), 'dd/MM/yyyy')}</Badge></div>
+                                <div className="flex items-center justify-between"><span className="text-[10px] font-black uppercase text-slate-400">Scadenza Formazione:</span><Badge variant="outline" className="text-[10px] font-black border-slate-200">{formatDisplayDate(member.trainingExpiryDate)}</Badge></div>
                               )}
                               {member.trainingDocUrl && (
-                                <Button variant="outline" className="w-full h-9 rounded-xl text-[10px] font-black uppercase gap-2 border-primary/10 text-primary bg-primary/5 hover:bg-primary/10" onClick={() => handleFileDownload(member.trainingDocUrl!, member.trainingDocName || 'attestato.pdf')}><FileText className="h-4 w-4" /> Visualizza Attestato PDF</Button>
+                                <Button variant="outline" className="w-full h-9 rounded-xl text-[10px] font-black uppercase gap-2 border-primary/10 text-primary bg-primary/5 hover:bg-primary/10" onClick={() => handleFileView(member.trainingDocUrl!)}><FileText className="h-4 w-4" /> Visualizza Attestato PDF</Button>
                               )}
                             </div>
                           </CardContent>
