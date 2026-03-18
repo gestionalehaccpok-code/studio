@@ -180,12 +180,15 @@ export default function ClientsPage() {
 
     let filtered = clients;
 
+    // Logica di visibilità gerarchica
     if (role === 'superadmin' || role === 'ufficio') {
-      // No extra user-based filtering
+      // Vedono tutto
     } else if (role === 'capo area') {
+      // Vedono i propri e quelli dei consulenti gestiti
       const myTeamIds = [myId, ...managedIds];
       filtered = clients.filter(c => (c.assignedUserIds || []).some(id => myTeamIds.includes(id)));
     } else {
+      // Consulenti: solo i propri associati
       filtered = clients.filter(c => (c.assignedUserIds || []).includes(myId));
     }
 
@@ -352,7 +355,7 @@ export default function ClientsPage() {
 
         <Tabs value={activeTab} onValueChange={(v: any) => setActiveTab(v)} className="space-y-6">
           <TabsList className="bg-white border p-1 h-12 shadow-sm rounded-xl">
-            <TabsTrigger value="active" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white"><UsersIcon className="h-4 w-4" /> Attivi ({clients.filter(c => !c.isArchived).length})</TabsTrigger>
+            <TabsTrigger value="active" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white"><UsersIcon className="h-4 w-4" /> Attivi ({accessibleClients.length})</TabsTrigger>
             <TabsTrigger value="archived" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white"><Archive className="h-4 w-4" /> Archivio ({clients.filter(c => c.isArchived).length})</TabsTrigger>
           </TabsList>
 
