@@ -875,6 +875,30 @@ export default function ContrattiPage() {
                         </div>
                       </div>
 
+                      {/* Sezione Corsisti (se presenti) */}
+                      {item.trainees && item.trainees.length > 0 && (
+                        <div className="px-6 py-4 bg-primary/[0.02] border-b border-dashed">
+                          <Label className="text-[9px] font-black uppercase text-primary tracking-widest flex items-center gap-2 mb-3">
+                            <Users className="h-3 w-3" /> Anagrafiche Partecipanti ({item.trainees.length})
+                          </Label>
+                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                            {item.trainees.map((t, tIdx) => (
+                              <div key={tIdx} className="p-3 rounded-xl bg-white border border-slate-100 shadow-sm space-y-1">
+                                <div className="flex items-center justify-between">
+                                  <p className="text-xs font-black uppercase truncate">{t.name}</p>
+                                  {t.isFree && <Badge variant="secondary" className="h-3.5 text-[7px] font-black bg-amber-100 text-amber-700 border-none px-1.5 uppercase">Omaggio</Badge>}
+                                </div>
+                                <div className="text-[10px] text-muted-foreground space-y-0.5">
+                                  <p className="flex items-center gap-1.5"><Calendar className="h-2.5 w-2.5" /> {t.birthDate} - {t.birthPlace}</p>
+                                  {t.email && <p className="flex items-center gap-1.5"><Mail className="h-2.5 w-2.5" /> {t.email}</p>}
+                                  {t.phone && <p className="flex items-center gap-1.5"><Phone className="h-2.5 w-2.5" /> {t.phone}</p>}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
                       <div className="p-6 bg-white space-y-4">
                         <div className="flex items-center justify-between">
                           <Label className="text-[9px] font-black uppercase text-muted-foreground tracking-widest flex items-center gap-2">
@@ -1561,7 +1585,7 @@ export default function ContrattiPage() {
                                   <p className="text-xs font-bold text-slate-700 flex items-center gap-2">
                                     <CreditCard className="h-3 w-3 text-slate-400" /> Metodo: <span className="uppercase text-primary">{contract.paymentMethod}</span>
                                   </p>
-                                  {contract.initialPayment !== undefined && contract.initialPayment > 0 ? (
+                                  {(contract.initialPayment !== undefined && contract.initialPayment > 0) ? (
                                     <p className="text-xs font-bold text-slate-700 flex items-center gap-2">
                                       <CheckCircle2 className="h-3 w-3 text-green-500" /> Acconto versato: <span className="text-green-600">€{contract.initialPayment.toLocaleString('it-IT')}</span>
                                     </p>
@@ -1694,7 +1718,7 @@ export default function ContrattiPage() {
                                   </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                  {contract.initialPayment !== undefined && contract.initialPayment > 0 ? (
+                                  {(contract.initialPayment !== undefined && contract.initialPayment > 0) ? (
                                     <TableRow>
                                       <TableCell className="text-xs font-bold">{contract.startDate}</TableCell>
                                       <TableCell className="text-xs uppercase font-black text-primary">Acconto</TableCell>
