@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -20,6 +19,7 @@ import {
   X, 
   Loader2, 
   FileDown, 
+  Download,
   FileText, 
   Info, 
   Paperclip, 
@@ -952,7 +952,7 @@ export default function ContrattiPage() {
                           <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Committente</h3>
                           <div className="space-y-0.5">
                             <p className="text-lg font-black text-slate-800">{allClients.find(c => c.id === allJobs.find(j => j.id === viewingContractId)?.clientId)?.name}</p>
-                            <p className="text-xs text-slate-500 font-medium">{allClients.find(c => c.id === allJobs.find(j => j.id === viewingContractId)?.clientId)?.address}, {allClients.find(c => c.id === allJobs.find(j => j.id === viewingContractId)?.clientId)?.city}</p>
+                            <p className="text-xs text-slate-500 font-medium">{allClients.find(c => c.id === allJobs.find(j => j.id === viewingContractId)?.clientId)?.address}, {allClients.find(c => c.id === viewingContractId)?.city}</p>
                           </div>
                         </div>
                         <div className="space-y-3 text-right">
