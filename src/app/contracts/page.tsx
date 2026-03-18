@@ -305,7 +305,6 @@ export default function ContrattiPage() {
     setInstallments(newInst);
   };
 
-  // Detail Modal Payment Handlers
   const handleRegisterDetailPayment = () => {
     if (!viewingContractId || !paymentFormData.amount) return;
     const viewingContract = allJobs.find(j => j.id === viewingContractId)!;
@@ -1372,14 +1371,14 @@ export default function ContrattiPage() {
                                   </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                  {contract.initialPayment && contract.initialPayment > 0 && (
+                                  {contract.initialPayment && contract.initialPayment > 0 ? (
                                     <TableRow>
                                       <TableCell className="text-xs font-bold">{contract.startDate}</TableCell>
                                       <TableCell className="text-xs uppercase font-black text-primary">Acconto</TableCell>
                                       <TableCell className="text-xs text-muted-foreground italic">Versato alla stipula ({contract.paymentMethod})</TableCell>
                                       <TableCell className="text-right font-black text-green-600">€{contract.initialPayment.toLocaleString('it-IT')}</TableCell>
                                     </TableRow>
-                                  )}
+                                  ) : null}
                                   {(contract.payments || []).map((p) => (
                                     <TableRow key={p.id}>
                                       <TableCell className="text-xs font-medium">{p.date}</TableCell>
