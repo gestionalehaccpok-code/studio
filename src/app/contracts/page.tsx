@@ -73,7 +73,7 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Label } from "@/components/ui/label";
-import { format, parseISO, addMonths, addDays, isWeekend, differenceInDays } from "date-fns";
+import { format, parseISO, addMonths, addDays, isWeekend, differenceInDays, startOfMonth, endOfMonth, isWithinInterval, startOfDay, endOfDay } from "date-fns";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Contract, Client, TraineeInfo, ContractLineItem, Service, Installment, PaymentEntry, PaymentStatus, OperationalChecklistItem } from "@/lib/types";
 import { useJobs } from "@/lib/contexts/JobsContext";
@@ -119,8 +119,15 @@ export default function ContrattiPage() {
   const { user: authUser } = useUser();
   const { toast } = useToast();
 
+  // Advanced Filters State
   const [protocolFilter, setProtocolFilter] = useState("");
   const [clientFilter, setClientFilter] = useState("");
+  const [creatorFilter, setCreatorFilter] = useState("all");
+  const [progressFilter, setProgressFilter] = useState("all");
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState("all");
+  const [dateFrom, setDateFrom] = useState(format(startOfMonth(new Date()), 'yyyy-MM-dd'));
+  const [dateTo, setDateTo] = useState(format(endOfMonth(new Date()), 'yyyy-MM-dd'));
+  
   const [activeListTab, setActiveListTab] = useState<"active" | "archived">("active");
   
   const [isNewJobOpen, setIsNewJobOpen] = useState(false);
@@ -213,6 +220,12 @@ export default function ContrattiPage() {
     allJobs.find(j => j.id === viewingContractId) || null, 
     [allJobs, viewingContractId]
   );
+
+  const calculateProgress = (items?: ContractLineItem[]) => {
+    if (!items || items.length === 0) return 0;
+    const completed = items.filter(i => i.status === 'completed').length;
+    return Math.round((completed / items.length) * 100);
+  };
 
   const subtotal = useMemo(() => {
     return newContractItems.reduce((acc, item) => acc + (item.price * item.qty), 0);
@@ -623,12 +636,8 @@ export default function ContrattiPage() {
 
   const handleGeneratePostInstallments = () => {
     if (!viewingContractId || !viewingContract) return;
-    const subt = viewingContract.items?.reduce((acc, item) => acc + (item.price * item.qty), 0) || 0;
-    const adj = (subt * ((viewingContract.adjustmentPercentage || 0) / 100));
-    const net = viewingContract.adjustmentType === 'discount' ? Math.max(0, subt - adj) : subt + adj;
-    const totalVal = net * 1.22;
     const alreadyPaid = (viewingContract.payments?.reduce((acc, p) => acc + p.amount, 0) || 0) + (viewingContract.initialPayment || 0);
-    const residuo = Math.max(0, totalVal - alreadyPaid);
+    const residuo = Math.max(0, viewingContract.value - alreadyPaid);
     const amountPerInstallment = residuo / postInstallmentPlan.count;
     const newInst: Installment[] = [];
     const baseDate = parseISO(postInstallmentPlan.startDate);
@@ -679,12 +688,6 @@ export default function ContrattiPage() {
       paymentStatus: (viewingContract.payments?.length || 0) > 0 ? 'parziale' : 'da_incassare' 
     });
     toast({ title: "Piano Rateale Eliminato" });
-  };
-
-  const calculateProgress = (items?: ContractLineItem[]) => {
-    if (!items || items.length === 0) return 0;
-    const completed = items.filter(i => i.status === 'completed').length;
-    return Math.round((completed / items.length) * 100);
   };
 
   const getPaymentStatusBadge = (status?: PaymentStatus, startDate?: string) => {
@@ -738,13 +741,30 @@ export default function ContrattiPage() {
       const matchesSearch = contract.id.toLowerCase().includes(protocolFilter.toLowerCase());
       const client = allClients.find(c => c.id === contract.clientId);
       const matchesClient = !clientFilter || (client?.name.toLowerCase().includes(clientFilter.toLowerCase()));
+      const matchesCreator = creatorFilter === "all" || contract.createdBy === creatorFilter;
       
+      const progress = calculateProgress(contract.items);
+      let matchesProgress = true;
+      if (progressFilter === 'completed') matchesProgress = progress === 100;
+      else if (progressFilter === 'in_progress') matchesProgress = progress > 0 && progress < 100;
+      else if (progressFilter === 'pending') matchesProgress = progress === 0;
+
+      const isOverdue = contract.startDate && contract.paymentStatus !== 'saldato' && differenceInDays(new Date(), parseISO(contract.startDate)) > 60;
+      const effectiveStatus = isOverdue ? 'insoluto' : (contract.paymentStatus || 'da_incassare');
+      const matchesPayment = paymentStatusFilter === "all" || effectiveStatus === paymentStatusFilter;
+
+      const jobDate = parseISO(contract.startDate);
+      const matchesDate = isWithinInterval(jobDate, { 
+        start: startOfDay(parseISO(dateFrom)), 
+        end: endOfDay(parseISO(dateTo)) 
+      });
+
       const isArchivedTab = activeListTab === 'archived';
       const matchesStatusTab = isArchivedTab ? contract.status === 'archived' : contract.status !== 'archived';
 
-      return matchesSearch && matchesClient && matchesStatusTab;
+      return matchesSearch && matchesClient && matchesCreator && matchesProgress && matchesPayment && matchesDate && matchesStatusTab;
     });
-  }, [allJobs, protocolFilter, clientFilter, activeListTab, allClients, currentUserProfile]);
+  }, [allJobs, protocolFilter, clientFilter, creatorFilter, progressFilter, paymentStatusFilter, dateFrom, dateTo, activeListTab, allClients, currentUserProfile]);
 
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
 
@@ -774,6 +794,16 @@ export default function ContrattiPage() {
     }
   };
 
+  const resetFilters = () => {
+    setProtocolFilter("");
+    setClientFilter("");
+    setCreatorFilter("all");
+    setProgressFilter("all");
+    setPaymentStatusFilter("all");
+    setDateFrom(format(startOfMonth(new Date()), 'yyyy-MM-dd'));
+    setDateTo(format(endOfMonth(new Date()), 'yyyy-MM-dd'));
+  };
+
   return (
     <DashboardLayout>
       <div className="space-y-8">
@@ -783,9 +813,79 @@ export default function ContrattiPage() {
         </div>
 
         <Card className="shadow-sm border-none bg-white p-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Protocollo</Label><div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Cerca Protocollo..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl" value={protocolFilter} onChange={e=>setProtocolFilter(e.target.value)} /></div></div>
-            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Ragione Sociale</Label><div className="relative"><Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Filtra per Cliente..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl" value={clientFilter} onChange={e=>setClientFilter(e.target.value)} /></div></div>
+          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-6 items-end">
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black">Protocollo</Label>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input placeholder="PRT-..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs" value={protocolFilter} onChange={e=>setProtocolFilter(e.target.value)} />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black">Ragione Sociale</Label>
+              <div className="relative">
+                <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input placeholder="Filtra Cliente..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs" value={clientFilter} onChange={e=>setClientFilter(e.target.value)} />
+              </div>
+            </div>
+            
+            {(isAdminOrOffice) && (
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black">Consulente</Label>
+                <Select value={creatorFilter} onValueChange={setCreatorFilter}>
+                  <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tutti i consulenti</SelectItem>
+                    {users.filter(u => u.role !== 'ufficio').map(u => (
+                      <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black">Andamento</Label>
+              <Select value={progressFilter} onValueChange={setProgressFilter}>
+                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tutti gli stati</SelectItem>
+                  <SelectItem value="pending">In Attesa (0%)</SelectItem>
+                  <SelectItem value="in_progress">In Corso (1-99%)</SelectItem>
+                  <SelectItem value="completed">Completati (100%)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black">Stato Pagamento</Label>
+              <Select value={paymentStatusFilter} onValueChange={setPaymentStatusFilter}>
+                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tutti</SelectItem>
+                  <SelectItem value="saldato">Saldato</SelectItem>
+                  <SelectItem value="parziale">Parziale</SelectItem>
+                  <SelectItem value="da_incassare">Da Incassare</SelectItem>
+                  <SelectItem value="pagamento_rateale">Rateale</SelectItem>
+                  <SelectItem value="insoluto">Insoluto (+60gg)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black">Periodo Dal</Label>
+              <Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black">Periodo Al</Label>
+              <Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Button variant="ghost" size="sm" onClick={resetFilters} className="text-[10px] font-black uppercase gap-2 h-10 px-4">
+                <X className="h-3 w-3" /> Reset
+              </Button>
+            </div>
           </div>
         </Card>
 
@@ -874,7 +974,7 @@ export default function ContrattiPage() {
                   })}
                   {filteredContracts.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={7} className="h-48 text-center text-muted-foreground italic">Nessun contratto presente in questa sezione.</TableCell>
+                      <TableCell colSpan={7} className="h-48 text-center text-muted-foreground italic">Nessun contratto trovato per i criteri selezionati.</TableCell>
                     </TableRow>
                   )}
                 </TableBody>
