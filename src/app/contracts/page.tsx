@@ -134,7 +134,6 @@ export default function ContrattiPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [activeItemForExtraction, setActiveItemForExtraction] = useState<number | null>(null);
 
-  // Import Trainees Modal
   const [isImportTraineesOpen, setIsImportTraineesOpen] = useState(false);
   const [importTargetItemIdx, setImportTargetItemIdx] = useState<number | null>(null);
 
@@ -149,12 +148,10 @@ export default function ContrattiPage() {
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [activeSubcategory, setActiveSubcategory] = useState<string | null>(null);
 
-  // OTP Email States
   const [randomEmailOtpCode, setRandomEmailOtpCode] = useState("");
   const [enteredEmailOtpCode, setEnteredEmailOtpCode] = useState("");
   const [isEmailOtpSent, setIsEmailOtpSent] = useState(false);
 
-  // OTP WhatsApp States
   const [randomOtpCode, setRandomOtpCode] = useState("");
   const [enteredOtpCode, setEnteredOtpCode] = useState("");
   const [isOtpSent, setIsOtpSent] = useState(false);
@@ -170,7 +167,6 @@ export default function ContrattiPage() {
     setDateTo(format(endOfMonth(new Date()), 'yyyy-MM-dd'));
   }, []);
 
-  // Sincronizzazione automatica QTA con Corsisti paganti
   useEffect(() => {
     let hasChanges = false;
     const syncedItems = newContractItems.map(item => {
@@ -415,6 +411,23 @@ export default function ContrattiPage() {
     toast({ title: editingContractId ? "Contratto Aggiornato" : "Contratto Acquisito" });
   };
 
+  const handleSendMessage = () => {
+    if (!viewingContractId || !chatMessage.trim() || !currentUserProfile) return;
+    const contract = allJobs.find(j => j.id === viewingContractId);
+    if (!contract) return;
+
+    const newMessage = {
+      id: Date.now().toString(),
+      text: chatMessage,
+      date: format(new Date(), 'dd/MM HH:mm'),
+      authorId: currentUserProfile.id
+    };
+
+    const messages = [...(contract.internalMessages || []), newMessage];
+    updateJob(contract.id, { internalMessages: messages });
+    setChatMessage("");
+  };
+
   const filteredContracts = useMemo(() => {
     if (!currentUserProfile || !isMounted) return [];
     const role = currentUserProfile.role; const myId = currentUserProfile.id; const managedIds = currentUserProfile.managedConsultantIds || [];
@@ -452,6 +465,8 @@ export default function ContrattiPage() {
     ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.strokeStyle = '#000'; ctx.lineTo(x, y); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x, y); setHasSignature(true);
   };
 
+  const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
+
   if (!isMounted) return null;
 
   return (
@@ -462,7 +477,6 @@ export default function ContrattiPage() {
           <Button onClick={() => { resetWizard(); setIsNewJobOpen(true); }} className="gap-2 rounded-xl shadow-lg h-11 px-6"><Plus className="h-4 w-4" /> Nuovo Contratto</Button>
         </div>
 
-        {/* Tabella Contratti e Filtri */}
         <Card className="shadow-sm border-none bg-white p-6">
           <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-6 items-end">
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Protocollo</Label><div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="PRT-..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs" value={protocolFilter} onChange={e=>setProtocolFilter(e.target.value)} /></div></div>
@@ -819,7 +833,7 @@ export default function ContrattiPage() {
 
                           {paymentMethod !== 'carta' && (
                             <div className="space-y-2 animate-in fade-in slide-in-from-top-1">
-                              <Label className="text-[10px] font-black uppercase text-slate-400">Estremi del Pagamento (CRO, N. Assegno, etc.)</Label>
+                              <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Estremi del Pagamento (CRO, N. Assegno, etc.)</Label>
                               <Input 
                                 placeholder="Inserisci riferimenti operativi..." 
                                 className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-xs" 
@@ -1166,10 +1180,71 @@ export default function ContrattiPage() {
                       </div>
                     </div>
                   </TabsContent>
+                  <TabsContent value="formazione" className="h-full m-0 p-8 overflow-y-auto">
+                    <div className="max-w-5xl mx-auto space-y-8">
+                      {allJobs.find(j => j.id === viewingContractId)?.items?.filter(it => (it.trainees?.length || 0) > 0).map((item, sIdx) => (
+                        <div key={sIdx} className="space-y-4">
+                          <h4 className="font-black text-primary uppercase text-sm border-b pb-2">{item.name}</h4>
+                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                            {item.trainees?.map((t, tIdx) => (
+                              <Card key={tIdx} className="p-4 bg-white shadow-sm border-none">
+                                <p className="font-black text-sm uppercase">{t.name}</p>
+                                <div className="text-[10px] text-muted-foreground mt-2 space-y-1">
+                                  <p className="flex items-center gap-1.5"><Calendar className="h-3 w-3" /> {t.birthDate} - {t.birthPlace}</p>
+                                  {t.email && <p className="flex items-center gap-1.5"><Mail className="h-3 w-3" /> {t.email}</p>}
+                                  {t.phone && <p className="flex items-center gap-1.5"><Phone className="h-3 w-3" /> {t.phone}</p>}
+                                  {t.isFree && <Badge variant="secondary" className="bg-amber-100 text-amber-700 border-none font-black text-[8px] uppercase px-1.5 h-4 mt-1">Omaggio</Badge>}
+                                </div>
+                              </Card>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </TabsContent>
+                  <TabsContent value="pagamenti" className="h-full m-0 p-8 overflow-y-auto">
+                    {allJobs.find(j => j.id === viewingContractId) && (
+                      <div className="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <Card className="p-6 border-none shadow-sm bg-white">
+                          <p className="text-[10px] font-black uppercase text-slate-500 mb-2 tracking-widest">Valore Totale</p>
+                          <p className="text-3xl font-black text-slate-800">€{allJobs.find(j => j.id === viewingContractId)?.value.toLocaleString('it-IT')}</p>
+                        </Card>
+                        <Card className="p-6 border-none shadow-sm bg-white">
+                          <p className="text-[10px] font-black uppercase text-green-600 mb-2 tracking-widest">Somma Incassata</p>
+                          <p className="text-3xl font-black text-green-600">
+                            €{((allJobs.find(j => j.id === viewingContractId)?.initialPayment || 0) + (allJobs.find(j => j.id === viewingContractId)?.payments?.reduce((a,b)=>a+b.amount,0) || 0) + (allJobs.find(j => j.id === viewingContractId)?.installments?.reduce((a,b)=>b.paid ? a+b.amount : a, 0) || 0)).toLocaleString('it-IT')}
+                          </p>
+                        </Card>
+                        <Card className="p-6 border-none shadow-sm bg-white">
+                          <p className="text-[10px] font-black uppercase text-red-600 mb-2 tracking-widest">Residuo da Incassare</p>
+                          <p className="text-3xl font-black text-red-600">
+                            €{Math.max(0, (allJobs.find(j => j.id === viewingContractId)?.value || 0) - ((allJobs.find(j => j.id === viewingContractId)?.initialPayment || 0) + (allJobs.find(j => j.id === viewingContractId)?.payments?.reduce((a,b)=>a+b.amount,0) || 0) + (allJobs.find(j => j.id === viewingContractId)?.installments?.reduce((a,b)=>b.paid ? a+b.amount : a, 0) || 0))).toLocaleString('it-IT')}
+                          </p>
+                        </Card>
+                      </div>
+                    )}
+                  </TabsContent>
+                  <TabsContent value="chat" className="h-full m-0 p-8 flex flex-col overflow-hidden">
+                    <div className="flex-1 overflow-y-auto mb-6 space-y-6">
+                      {(allJobs.find(j => j.id === viewingContractId)?.internalMessages || []).map((msg, i) => (
+                        <div key={i} className={cn("flex flex-col max-w-[85%]", msg.authorId === currentUserProfile?.id ? "ml-auto items-end" : "mr-auto items-start")}>
+                          <div className={cn("px-5 py-4 rounded-3xl shadow-sm text-sm font-medium", msg.authorId === currentUserProfile?.id ? "bg-primary text-white rounded-tr-none" : "bg-white text-slate-700 rounded-tl-none")}>{msg.text}</div>
+                          <div className="flex items-center gap-2 mt-1 px-2">
+                            <span className="text-[9px] text-slate-400 font-black uppercase">{users.find(u => u.id === msg.authorId)?.name}</span>
+                            <span className="text-[9px] text-slate-300 font-bold uppercase">• {msg.date}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="max-w-4xl mx-auto w-full flex gap-3 items-center bg-white p-2 rounded-3xl border-2 shadow-lg">
+                      <Input placeholder="Digita un messaggio interno..." className="border-none h-12 px-4 shadow-none" value={chatMessage} onChange={e => setChatMessage(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleSendMessage()} />
+                      <Button size="icon" className="rounded-2xl h-12 w-12" onClick={handleSendMessage} disabled={!chatMessage.trim()}><Send className="h-5 w-5" /></Button>
+                    </div>
+                  </TabsContent>
                 </div>
               </Tabs>
             )}
-            <DialogFooter className="p-8 border-t bg-slate-50/50"><Button variant="outline" className="font-black text-xs uppercase tracking-widest rounded-2xl h-12 px-10" onClick={() => setViewingContractId(null)}>Chiudi</Button></DialogFooter>
+            <DialogFooter className="p-8 border-t bg-slate-50/50"><Button variant="outline" className="font-black text-xs uppercase tracking-widest rounded-2xl h-12 px-10" onClick={() => setViewingContractId(null)}>Chiudi Dettaglio</Button></DialogFooter>
           </DialogContent>
         </Dialog>
       </div>
