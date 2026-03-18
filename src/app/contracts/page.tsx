@@ -119,6 +119,7 @@ export default function ContrattiPage() {
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [viewingContractId, setViewingContractId] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
+  const [chatMessage, setChatMessage] = useState("");
 
   // Wizard State
   const [newContractItems, setNewContractItems] = useState<ContractLineItem[]>([]);
