@@ -1011,7 +1011,13 @@ export default function ContrattiPage() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {allClients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).map(c => (
                       <div key={c.id} className={cn("p-6 rounded-3xl border-2 transition-all flex items-center justify-between bg-white cursor-pointer", selectedClientId === c.id ? "border-primary shadow-xl" : "border-transparent shadow-sm")} onClick={() => setSelectedClientId(c.id)}>
-                        <div className="flex items-center gap-4"><Building2 className="h-6 w-6 text-slate-400" /><div><p className="font-black">{c.name}</p><p className="text-[10px] font-bold text-muted-foreground">{c.vatNumber}</p></div></div>
+                        <div className="flex items-center gap-4">
+                          <Building2 className="h-6 w-6 text-slate-400" />
+                          <div>
+                            <p className="font-black text-sm">{c.name}</p>
+                            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-tight">{c.address}, {c.city}</p>
+                          </div>
+                        </div>
                         {selectedClientId === c.id && <Check className="h-5 w-5 text-primary" />}
                       </div>
                     ))}
