@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -191,7 +192,6 @@ export default function ContrattiPage() {
   const totalValue = useMemo(() => totalNet + totalVat, [totalNet, totalVat]);
   const remainingBalance = useMemo(() => Math.max(0, totalValue - initialPayment), [totalValue, initialPayment]);
 
-  // Current session trainees for import
   const currentSessionTrainees = useMemo(() => {
     const list: TraineeInfo[] = [];
     newContractItems.forEach(item => {
@@ -255,7 +255,7 @@ export default function ContrattiPage() {
     if (installmentCount <= 1) { setInstallments([]); return; }
     const amountPerInstallment = remainingBalance / installmentCount;
     const newInst: Installment[] = [];
-    const baseDate = new Date(); // Start from today
+    const baseDate = new Date(); 
     for (let i = 0; i < installmentCount; i++) {
       newInst.push({ date: format(addMonths(baseDate, i), 'yyyy-MM-dd'), amount: parseFloat(amountPerInstallment.toFixed(2)), paid: false });
     }
@@ -316,7 +316,7 @@ export default function ContrattiPage() {
     const targetTrainees = current[importTargetItemIdx].trainees || [];
     
     if (targetTrainees.some(t => t.name.toLowerCase() === trainee.name.toLowerCase())) {
-      toast({ title: "Gia presente", description: "Questo corsista è già registrato nel servizio selezionato.", variant: "destructive" });
+      toast({ title: "Già presente", description: "Questo corsista è già registrato nel servizio selezionato.", variant: "destructive" });
       return;
     }
 
@@ -573,7 +573,7 @@ export default function ContrattiPage() {
                 </div>
               )}
 
-              {/* STEP 3: PARTECIPANTI */}
+              {/* STEP 3: PARTECIPANTI (SOLO FORMAZIONE) */}
               {step === 3 && (
                 <div className="space-y-10 animate-in fade-in duration-500">
                   {newContractItems.filter(it => it.trainees !== undefined).length > 0 ? (
@@ -622,6 +622,16 @@ export default function ContrattiPage() {
                                     }} />
                                     <Input type="date" className="h-8 text-[10px] bg-slate-50 border-none" value={t.birthDate || ""} onChange={e => {
                                       const next = [...(item.trainees || [])]; next[tIdx].birthDate = e.target.value;
+                                      handleUpdateItem(actualIdx, { trainees: next });
+                                    }} />
+                                  </div>
+                                  <div className="grid grid-cols-1 gap-2">
+                                    <Input placeholder="Email" type="email" className="h-8 text-[10px] bg-slate-50 border-none" value={t.email || ""} onChange={e => {
+                                      const next = [...(item.trainees || [])]; next[tIdx].email = e.target.value;
+                                      handleUpdateItem(actualIdx, { trainees: next });
+                                    }} />
+                                    <Input placeholder="Telefono / Recapito" className="h-8 text-[10px] bg-slate-50 border-none" value={t.phone || ""} onChange={e => {
+                                      const next = [...(item.trainees || [])]; next[tIdx].phone = e.target.value;
                                       handleUpdateItem(actualIdx, { trainees: next });
                                     }} />
                                   </div>
@@ -685,10 +695,24 @@ export default function ContrattiPage() {
                                   <SelectItem value="bonifico">Bonifico</SelectItem>
                                   <SelectItem value="assegno">Assegno</SelectItem>
                                   <SelectItem value="contanti">Contanti</SelectItem>
+                                  <SelectItem value="carta">Carta di Credito</SelectItem>
                                 </SelectContent>
                               </Select>
                             </div>
                           </div>
+
+                          {paymentMethod !== 'carta' && (
+                            <div className="space-y-2 animate-in fade-in slide-in-from-top-1">
+                              <Label className="text-[10px] font-black uppercase text-slate-400">Estremi del Pagamento (CRO, N. Assegno, etc.)</Label>
+                              <Input 
+                                placeholder="Inserisci riferimenti operativi..." 
+                                className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-xs" 
+                                value={paymentJustification}
+                                onChange={e => setPaymentJustification(e.target.value)}
+                              />
+                            </div>
+                          )}
+
                           <div className="space-y-4 pt-4 border-t">
                             <div className="flex items-center justify-between">
                               <div className="space-y-1">
@@ -723,16 +747,6 @@ export default function ContrattiPage() {
                       <Card className="bg-slate-900 text-white p-10 rounded-[3rem] shadow-2xl border-none space-y-8 relative overflow-hidden">
                         <div className="absolute top-0 right-0 p-8 opacity-10"><Banknote className="h-32 w-32" /></div>
                         <div className="space-y-4 relative z-10">
-                          <div className="flex justify-between items-center text-slate-400 font-bold uppercase text-xs tracking-widest">
-                            <span>Imponibile Lordo</span>
-                            <span>€{subtotal.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
-                          </div>
-                          {adjustmentPercentage > 0 && (
-                            <div className={cn("flex justify-between items-center font-black uppercase text-xs tracking-widest", adjustmentType === 'discount' ? "text-green-400" : "text-red-400")}>
-                              <span>{adjustmentType === 'discount' ? 'Sconto' : 'Maggiorazione'} ({adjustmentPercentage}%)</span>
-                              <span>{adjustmentType === 'discount' ? '-' : '+'} €{adjustmentValue.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
-                            </div>
-                          )}
                           <div className="flex justify-between items-center text-slate-400 font-bold uppercase text-xs tracking-widest">
                             <span>Imponibile Netto</span>
                             <span>€{totalNet.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
@@ -1001,7 +1015,6 @@ export default function ContrattiPage() {
                       </div>
                     </div>
                   </TabsContent>
-                  {/* Resto dei Tab formazione, pagamenti e chat */}
                 </div>
               </Tabs>
             )}
