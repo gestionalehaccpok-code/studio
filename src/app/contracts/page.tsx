@@ -58,7 +58,8 @@ import {
   Clock,
   MapPin,
   Euro,
-  ListTodo
+  ListTodo,
+  RefreshCw
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -84,6 +85,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 /**
  * Calcola una data a X giorni lavorativi (Lun-Ven) da oggi
@@ -374,6 +376,48 @@ export default function ContrattiPage() {
     setIsNewJobOpen(false);
     resetWizard();
     toast({ title: "Contratto salvato" });
+  };
+
+  const handleSendMessage = () => {
+    if (!viewingContractId || !chatMessage.trim() || !currentUserProfile || !viewingContract) return;
+    
+    const newMessage = {
+      id: Date.now().toString(),
+      text: chatMessage,
+      date: format(new Date(), 'dd/MM HH:mm'),
+      authorId: currentUserProfile.id
+    };
+
+    const messages = [...(viewingContract.internalMessages || []), newMessage];
+    updateJob(viewingContract.id, { internalMessages: messages });
+
+    const client = allClients.find(c => c.id === viewingContract.clientId);
+    const isAdmin = ['superadmin', 'ufficio'].includes(currentUserProfile.role);
+
+    if (isAdmin) {
+      if (viewingContract.createdBy && viewingContract.createdBy !== currentUserProfile.id) {
+        addNotification({
+          userId: viewingContract.createdBy,
+          title: `Messaggio Ufficio - PRT ${viewingContract.id}`,
+          message: `Risposta per il cliente ${client?.name || 'N/D'}`,
+          type: 'system',
+          link: `/contracts`
+        });
+      }
+    } else {
+      users.filter(u => ['superadmin', 'ufficio'].includes(u.role)).forEach(admin => {
+        addNotification({
+          userId: admin.id,
+          title: `Messaggio da ${currentUserProfile.name}`,
+          message: `Cliente ${client?.name || 'N/D'} (PRT ${viewingContract.id})`,
+          type: 'system',
+          link: `/contracts`
+        });
+      });
+    }
+
+    setChatMessage("");
+    toast({ title: "Messaggio inviato" });
   };
 
   // Pianificazione Logic
