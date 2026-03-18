@@ -105,12 +105,9 @@ const HACCP_CATEGORIES = [
 ];
 
 const SAFETY_CATEGORIES = [
-  "DVR - Valutazione Rischi",
-  "Nomine Figure Sensibili",
-  "DPI - Consegna Dispositivi",
-  "Verbali Sopralluogo",
-  "Documentazione Formazione",
-  "Altro Sicurezza"
+  "Documenti",
+  "Formazione",
+  "Altro"
 ];
 
 const PROVINCE_TO_REGION: Record<string, string> = {
