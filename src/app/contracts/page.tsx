@@ -66,7 +66,9 @@ import {
   Edit2,
   UserPlus,
   AlertTriangle,
-  ListChecks
+  ListChecks,
+  PlayCircle,
+  PauseCircle
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -149,6 +151,10 @@ export default function ContrattiPage() {
   const [assignUsers, setAssignUsers] = useState<string[]>([]);
   const [assignChecklist, setAssignChecklist] = useState<OperationalChecklistItem[]>([]);
   const [newChecklistItemLabel, setNewChecklistItemLabel] = useState("");
+  
+  // Per gestire i singoli servizi in modale assegnazione
+  const [localContractItems, setLocalContractItems] = useState<ContractLineItem[]>([]);
+  const [newSubChecklistLabel, setNewSubChecklistLabel] = useState<Record<number, string>>({});
 
   const [isNewClientModalOpen, setIsNewClientModalOpen] = useState(false);
   const [newClientFormData, setNewClientFormData] = useState<Partial<Client>>({
@@ -236,10 +242,10 @@ export default function ContrattiPage() {
 
   const subtotal = useMemo(() => newContractItems.reduce((acc, item) => acc + (item.price * item.qty), 0), [newContractItems]);
   const adjustmentValue = useMemo(() => (subtotal * (adjustmentPercentage / 100)), [subtotal, adjustmentPercentage]);
-  const totalNet = useMemo(() => adjustmentType === 'discount' ? Math.max(0, subtotal - adjustmentValue) : subtotal + adjustmentValue, [subtotal, adjustmentType, adjustmentValue]);
-  const totalVat = useMemo(() => totalNet * 0.22, [totalNet]);
-  const totalValue = useMemo(() => totalNet + totalVat, [totalNet, totalVat]);
-  const remainingBalance = useMemo(() => Math.max(0, totalValue - initialPayment), [totalValue, initialPayment]);
+  const totalNet = adjustmentType === 'discount' ? Math.max(0, subtotal - adjustmentValue) : subtotal + adjustmentValue;
+  const totalVat = totalNet * 0.22;
+  const totalValue = totalNet + totalVat;
+  const remainingBalance = Math.max(0, totalValue - initialPayment);
 
   const currentSessionTrainees = useMemo(() => {
     const list: TraineeInfo[] = [];
@@ -300,7 +306,9 @@ export default function ContrattiPage() {
     setAssignNotes("");
     setAssignUsers(contract.globalAssignedToIds || []);
     setAssignChecklist(contract.globalChecklist || []);
+    setLocalContractItems(contract.items || []);
     setNewChecklistItemLabel("");
+    setNewSubChecklistLabel({});
     setIsAssignmentModalOpen(true);
   };
 
@@ -315,16 +323,60 @@ export default function ContrattiPage() {
     setNewChecklistItemLabel("");
   };
 
+  const handleUpdateItemStatus = (idx: number, newStatus: string) => {
+    const next = [...localContractItems];
+    next[idx] = { ...next[idx], status: newStatus as any };
+    setLocalContractItems(next);
+  };
+
+  const handleAddItemChecklist = (idx: number) => {
+    const label = newSubChecklistLabel[idx];
+    if (!label?.trim()) return;
+    const next = [...localContractItems];
+    const newItem: OperationalChecklistItem = {
+      id: `SUBCHK-${Date.now()}`,
+      label: label.trim(),
+      completed: false
+    };
+    next[idx] = { 
+      ...next[idx], 
+      operationalChecklist: [...(next[idx].operationalChecklist || []), newItem] 
+    };
+    setLocalContractItems(next);
+    setNewSubChecklistLabel({ ...newSubChecklistLabel, [idx]: "" });
+  };
+
+  const handleRemoveItemChecklist = (itemIdx: number, chkId: string) => {
+    const next = [...localContractItems];
+    next[itemIdx] = { 
+      ...next[itemIdx], 
+      operationalChecklist: (next[itemIdx].operationalChecklist || []).filter(c => c.id !== chkId) 
+    };
+    setLocalContractItems(next);
+  };
+
+  const handleToggleItemChecklist = (itemIdx: number, chkId: string) => {
+    const next = [...localContractItems];
+    const checklist = [...(next[itemIdx].operationalChecklist || [])];
+    const chkIdx = checklist.findIndex(c => c.id === chkId);
+    if (chkIdx !== -1) {
+      checklist[chkIdx] = { ...checklist[chkIdx], completed: !checklist[chkIdx].completed };
+      next[itemIdx].operationalChecklist = checklist;
+      setLocalContractItems(next);
+    }
+  };
+
   const handleSaveAssignment = () => {
     if (!assigningContractId) return;
     updateJob(assigningContractId, {
       globalAssignedToIds: assignUsers,
       endDate: assignDeadline,
       globalChecklist: assignChecklist,
+      items: localContractItems,
       globalStatus: 'pending'
     });
     setIsAssignmentModalOpen(false);
-    toast({ title: "Assegnazione Completata", description: "La lavorazione è stata delegata al personale dell'ufficio." });
+    toast({ title: "Assegnazione Completata", description: "La lavorazione e i relativi servizi sono stati pianificati." });
   };
 
   const handleSaveQuickClient = () => {
@@ -656,79 +708,142 @@ export default function ContrattiPage() {
           </Card>
         </Tabs>
 
-        {/* Modal Assegnazione Lavorazione */}
+        {/* Modal Assegnazione Lavorazione - UPDATED FOR SERVICE STATUS & CHECKLISTS */}
         <Dialog open={isAssignmentModalOpen} onOpenChange={setIsAssignmentModalOpen}>
-          <DialogContent className="sm:max-w-[700px] h-[85vh] flex flex-col p-0 overflow-hidden rounded-[2rem] border-none shadow-2xl">
+          <DialogContent className="sm:max-w-[900px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
               <div className="flex items-center gap-4">
                 <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><UserCog className="h-8 w-8" /></div>
                 <div>
-                  <DialogTitle className="text-2xl font-black">Pianificazione Commessa</DialogTitle>
-                  <DialogDescription className="font-bold text-[10px] uppercase text-primary">Protocollo {assigningContractId}</DialogDescription>
+                  <DialogTitle className="text-2xl font-black">Pianificazione Operativa Commessa</DialogTitle>
+                  <DialogDescription className="font-bold text-[10px] uppercase text-primary">Configurazione servizi e assegnatari - Protocollo {assigningContractId}</DialogDescription>
                 </div>
               </div>
             </DialogHeader>
             
-            <div className="flex-1 overflow-y-auto p-8 space-y-8 bg-slate-50/30">
-              <section className="space-y-4">
-                <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Personale Ufficio Assegnato</Label>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-4 bg-white rounded-2xl border shadow-sm">
-                  {users.filter(u => u.role === 'ufficio' || u.role === 'superadmin').map(u => (
-                    <div key={u.id} className="flex items-center space-x-3 p-3 rounded-xl border border-transparent hover:border-primary/20 hover:bg-primary/5 transition-all">
-                      <Checkbox 
-                        id={`assign-${u.id}`} 
-                        checked={assignUsers.includes(u.id)}
-                        onCheckedChange={(checked) => {
-                          if (checked) setAssignUsers([...assignUsers, u.id]);
-                          else setAssignUsers(assignUsers.filter(id => id !== u.id));
-                        }}
-                      />
-                      <Label htmlFor={`assign-${u.id}`} className="flex-1 cursor-pointer font-bold text-sm text-slate-700">{u.name}</Label>
-                    </div>
-                  ))}
-                </div>
-              </section>
-
-              <section className="space-y-4">
-                <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Termine Ultimo Lavorazione (default 15gg lavorativi)</Label>
-                <div className="relative">
-                  <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-primary" />
-                  <Input type="date" className="h-14 pl-12 rounded-2xl bg-white border-none shadow-lg text-lg font-bold" value={assignDeadline} onChange={e => setAssignDeadline(e.target.value)} />
-                </div>
-              </section>
-
-              <section className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Checklist Operative</Label>
-                  <Badge variant="secondary" className="font-black text-[10px]">{assignChecklist.length} Task</Badge>
-                </div>
-                <div className="bg-white rounded-2xl border shadow-sm p-6 space-y-6">
-                  <div className="flex gap-2">
-                    <Input 
-                      placeholder="Aggiungi una nuova attività alla checklist..." 
-                      className="h-11 rounded-xl bg-slate-50 border-none shadow-inner" 
-                      value={newChecklistItemLabel}
-                      onChange={e => setNewChecklistItemLabel(e.target.value)}
-                      onKeyDown={e => e.key === 'Enter' && handleAddChecklistItem()}
-                    />
-                    <Button onClick={handleAddChecklistItem} className="h-11 rounded-xl px-6 gap-2 font-bold shadow-md"><Plus className="h-4 w-4" /> Aggiungi</Button>
-                  </div>
-                  <div className="space-y-3">
-                    {assignChecklist.map((item, idx) => (
-                      <div key={item.id} className="flex items-center gap-4 p-3 bg-slate-50/50 rounded-xl group transition-all hover:bg-slate-100">
-                        <div className="h-8 w-8 rounded-lg bg-white border shadow-sm flex items-center justify-center font-black text-xs text-primary">{idx + 1}</div>
-                        <span className="flex-1 text-sm font-bold text-slate-700">{item.label}</span>
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => setAssignChecklist(assignChecklist.filter(i => i.id !== item.id))}>
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+            <div className="flex-1 overflow-y-auto p-8 space-y-10 bg-slate-50/30">
+              {/* Sezione 1: Impostazioni Globali */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <section className="space-y-4">
+                  <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Referenti Ufficio / Amministrazione</Label>
+                  <div className="grid grid-cols-1 gap-2 p-4 bg-white rounded-2xl border shadow-sm max-h-[200px] overflow-y-auto">
+                    {users.filter(u => u.role === 'ufficio' || u.role === 'superadmin').map(u => (
+                      <div key={u.id} className="flex items-center space-x-3 p-2 rounded-xl border border-transparent hover:border-primary/20 hover:bg-primary/5 transition-all">
+                        <Checkbox 
+                          id={`assign-${u.id}`} 
+                          checked={assignUsers.includes(u.id)}
+                          onCheckedChange={(checked) => {
+                            if (checked) setAssignUsers([...assignUsers, u.id]);
+                            else setAssignUsers(assignUsers.filter(id => id !== u.id));
+                          }}
+                        />
+                        <Label htmlFor={`assign-${u.id}`} className="flex-1 cursor-pointer font-bold text-sm text-slate-700">{u.name}</Label>
                       </div>
                     ))}
-                    {assignChecklist.length === 0 && (
-                      <div className="text-center py-10 text-muted-foreground italic border-2 border-dashed rounded-xl">
-                        Nessun task specifico aggiunto.
-                      </div>
-                    )}
                   </div>
+                </section>
+
+                <section className="space-y-4">
+                  <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Data Ultimazione Prevista</Label>
+                  <div className="relative">
+                    <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-primary" />
+                    <Input type="date" className="h-14 pl-12 rounded-2xl bg-white border-none shadow-lg text-lg font-bold" value={assignDeadline} onChange={e => setAssignDeadline(e.target.value)} />
+                  </div>
+                  <p className="text-[10px] text-muted-foreground italic pl-1">Default calcolato su 15 giorni lavorativi.</p>
+                </section>
+              </div>
+
+              <Separator className="bg-slate-200" />
+
+              {/* Sezione 2: Gestione Analitica Servizi */}
+              <section className="space-y-6">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-black uppercase text-primary tracking-widest flex items-center gap-2">
+                    <ClipboardList className="h-4 w-4" /> Avanzamento Servizi Contrattualizzati
+                  </h3>
+                  <Badge variant="outline" className="font-black text-[10px]">{localContractItems.length} Voci</Badge>
+                </div>
+
+                <div className="space-y-6">
+                  {localContractItems.map((item, idx) => (
+                    <Card key={idx} className="border-none shadow-lg rounded-[2rem] overflow-hidden bg-white">
+                      <div className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-6 border-b bg-slate-50/30">
+                        <div className="flex items-center gap-4">
+                          <div className={cn(
+                            "p-3 rounded-2xl shadow-sm",
+                            item.status === 'completed' ? "bg-green-100 text-green-600" : "bg-primary/10 text-primary"
+                          )}>
+                            {item.trainees ? <GraduationCap className="h-6 w-6" /> : <Layers className="h-6 w-6" />}
+                          </div>
+                          <div>
+                            <p className="font-black text-slate-800 uppercase tracking-tight">{item.name}</p>
+                            <Badge variant={item.status === 'completed' ? 'default' : 'secondary'} className={cn(
+                              "mt-1 uppercase text-[8px] font-black",
+                              item.status === 'completed' ? "bg-green-600" : 
+                              item.status === 'in_progress' ? "bg-blue-600 text-white" : 
+                              item.status === 'suspended' ? "bg-red-600 text-white" : "bg-slate-200"
+                            )}>
+                              {item.status || 'In attesa'}
+                            </Badge>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2">
+                          {item.status === 'completed' ? (
+                            <Button size="sm" variant="outline" className="h-9 gap-2 border-primary/20 text-primary font-black text-[10px] uppercase rounded-xl hover:bg-primary/5" onClick={() => handleUpdateItemStatus(idx, 'pending')}>
+                              <RefreshCw className="h-3.5 w-3.5" /> Riapri Lavorazione
+                            </Button>
+                          ) : (
+                            <>
+                              <Button size="sm" variant={item.status === 'in_progress' ? 'default' : 'outline'} className="h-9 gap-2 font-black text-[10px] uppercase rounded-xl" onClick={() => handleUpdateItemStatus(idx, 'in_progress')}>
+                                <PlayCircle className="h-3.5 w-3.5" /> Inizia
+                              </Button>
+                              <Button size="sm" variant={item.status === 'suspended' ? 'destructive' : 'outline'} className="h-9 gap-2 font-black text-[10px] uppercase rounded-xl" onClick={() => handleUpdateItemStatus(idx, 'suspended')}>
+                                <PauseCircle className="h-3.5 w-3.5" /> Sospendi
+                              </Button>
+                              <Button size="sm" className="h-9 gap-2 bg-green-600 hover:bg-green-700 font-black text-[10px] uppercase rounded-xl" onClick={() => handleUpdateItemStatus(idx, 'completed')}>
+                                <CheckCircle2 className="h-3.5 w-3.5" /> Completa
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="p-6 bg-white space-y-4">
+                        <div className="flex items-center justify-between">
+                          <Label className="text-[9px] font-black uppercase text-muted-foreground tracking-widest flex items-center gap-2">
+                            <ListChecks className="h-3 w-3" /> Checklist Specifica Servizio
+                          </Label>
+                        </div>
+                        
+                        <div className="space-y-3">
+                          <div className="flex gap-2">
+                            <Input 
+                              placeholder="Nuovo task per questo servizio..." 
+                              className="h-9 text-xs bg-slate-50 border-none shadow-inner rounded-xl"
+                              value={newSubChecklistLabel[idx] || ""}
+                              onChange={e => setNewSubChecklistLabel({...newSubChecklistLabel, [idx]: e.target.value})}
+                              onKeyDown={e => e.key === 'Enter' && handleAddItemChecklist(idx)}
+                            />
+                            <Button size="sm" onClick={() => handleAddItemChecklist(idx)} className="h-9 rounded-xl px-4 gap-2 font-bold"><Plus className="h-3.5 w-3.5" /> Add</Button>
+                          </div>
+
+                          <div className="grid gap-2 pt-2">
+                            {(item.operationalChecklist || []).map((chk) => (
+                              <div key={chk.id} className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl group transition-all hover:bg-slate-100 border border-transparent hover:border-slate-200">
+                                <Checkbox checked={chk.completed} onCheckedChange={() => handleToggleItemChecklist(idx, chk.id)} />
+                                <span className={cn("flex-1 text-xs font-bold transition-all", chk.completed ? "text-muted-foreground line-through" : "text-slate-700")}>{chk.label}</span>
+                                <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive opacity-0 group-hover:opacity-100" onClick={() => handleRemoveItemChecklist(idx, chk.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                              </div>
+                            ))}
+                            {(item.operationalChecklist || []).length === 0 && (
+                              <p className="text-[10px] italic text-muted-foreground text-center py-2">Nessun task specifico definito.</p>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </Card>
+                  ))}
                 </div>
               </section>
             </div>
@@ -736,7 +851,7 @@ export default function ContrattiPage() {
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
               <Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => setIsAssignmentModalOpen(false)}>Annulla</Button>
               <Button onClick={handleSaveAssignment} className="bg-primary text-white font-black px-12 rounded-2xl shadow-xl h-12 transition-all hover:scale-105">
-                Conferma Assegnazione <Check className="h-5 w-5 ml-2" />
+                Salva Pianificazione <Check className="h-5 w-5 ml-2" />
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -1380,7 +1495,7 @@ export default function ContrattiPage() {
                                   <p className="text-xs font-bold text-slate-700 flex items-center gap-2">
                                     <CreditCard className="h-3 w-3 text-slate-400" /> Metodo: <span className="uppercase text-primary">{contract.paymentMethod}</span>
                                   </p>
-                                  {contract.initialPayment && contract.initialPayment > 0 ? (
+                                  {contract.initialPayment !== undefined && contract.initialPayment > 0 ? (
                                     <p className="text-xs font-bold text-slate-700 flex items-center gap-2">
                                       <CheckCircle2 className="h-3 w-3 text-green-500" /> Acconto versato: <span className="text-green-600">€{contract.initialPayment.toLocaleString('it-IT')}</span>
                                     </p>
@@ -1513,7 +1628,7 @@ export default function ContrattiPage() {
                                   </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                  {contract.initialPayment && contract.initialPayment > 0 ? (
+                                  {contract.initialPayment !== undefined && contract.initialPayment > 0 ? (
                                     <TableRow>
                                       <TableCell className="text-xs font-bold">{contract.startDate}</TableCell>
                                       <TableCell className="text-xs uppercase font-black text-primary">Acconto</TableCell>
