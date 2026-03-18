@@ -669,7 +669,7 @@ export default function InspectionsPage() {
                   <div className="space-y-2">
                     {logo && <img src={logo.imageUrl} alt="Logo" width="140" className="mb-4 object-contain" />}
                     <h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2>
-                    <p className="text-[10px] leading-relaxed text-slate-500 font-bold max-w-[250px]">Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />P.IVA 01787260767 - Numero Verde 800980404</p>
+                    <p className="text-[10px] font-bold leading-relaxed text-slate-500 max-w-[250px]">Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />P.IVA 01787260767 - Numero Verde 800980404</p>
                   </div>
                   <div className="text-right space-y-1">
                     <h1 className="text-4xl font-black tracking-tighter uppercase text-slate-900">Verbale Ispezione</h1>

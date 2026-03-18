@@ -203,7 +203,8 @@ export default function ClientsPage() {
 
   const isAdminOrOffice = currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio';
 
-  const accessibleClients = useMemo(() => {
+  // Base list of clients the user can see (independent of tab selection)
+  const baseAccessibleClients = useMemo(() => {
     if (!currentUserProfile) return [];
     
     const role = currentUserProfile.role;
@@ -221,29 +222,20 @@ export default function ClientsPage() {
       filtered = clients.filter(c => (c.assignedUserIds || []).includes(myId));
     }
 
-    if (activeTab === 'active') {
-      return filtered.filter(c => !c.isArchived);
-    } else {
-      return filtered.filter(c => c.isArchived);
-    }
-  }, [clients, currentUserProfile, activeTab]);
+    return filtered;
+  }, [clients, currentUserProfile]);
 
-  const [formData, setFormData] = useState<Partial<Client>>({
-    name: "", vatNumber: "", email: "", assignedUserIds: [], orgChart: [], documents: [],
-  });
+  // Tab counts
+  const activeCount = useMemo(() => baseAccessibleClients.filter(c => !c.isArchived).length, [baseAccessibleClients]);
+  const archivedCount = useMemo(() => baseAccessibleClients.filter(c => c.isArchived).length, [baseAccessibleClients]);
 
-  const uniqueProvinces = useMemo(() => {
-    const provinces = accessibleClients.map(c => c.province?.toUpperCase()).filter(Boolean);
-    return Array.from(new Set(provinces)).sort();
-  }, [accessibleClients]);
-
-  const availableCategories = useMemo(() => {
-    const categories = catalogServices.map(s => s.category).filter(Boolean);
-    return Array.from(new Set(categories)).sort();
-  }, [catalogServices]);
-
+  // Paginated list based on active tab and filters
   const filteredClientsList = useMemo(() => {
-    return accessibleClients.filter(c => {
+    const listByTab = activeTab === 'active' 
+      ? baseAccessibleClients.filter(c => !c.isArchived)
+      : baseAccessibleClients.filter(c => c.isArchived);
+
+    return listByTab.filter(c => {
       const matchesSearch = c.name.toLowerCase().includes(searchQuery.toLowerCase()) || c.vatNumber.includes(searchQuery);
       
       const clientRegion = PROVINCE_TO_REGION[c.province?.toUpperCase()] || "";
@@ -264,7 +256,7 @@ export default function ClientsPage() {
       
       return matchesSearch && matchesRegion && matchesUser && matchesCity && matchesProvince && matchesService;
     }).sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
-  }, [accessibleClients, searchQuery, regionFilter, userFilter, cityFilter, provinceFilter, serviceFilter, jobs, catalogServices]);
+  }, [baseAccessibleClients, activeTab, searchQuery, regionFilter, userFilter, cityFilter, provinceFilter, serviceFilter, jobs, catalogServices]);
 
   const paginatedClients = useMemo(() => {
     const startIndex = (currentPage - 1) * pageSize;
@@ -276,6 +268,18 @@ export default function ClientsPage() {
   useEffect(() => {
     setCurrentPage(1);
   }, [searchQuery, userFilter, regionFilter, cityFilter, provinceFilter, serviceFilter, activeTab, pageSize]);
+
+  const [formData, setFormData] = useState<Partial<Client>>({
+    name: "", vatNumber: "", email: "", assignedUserIds: [], orgChart: [], documents: [],
+  });
+
+  const uniqueProvinces = useMemo(() => {
+    return Array.from(new Set(baseAccessibleClients.map(c => c.province?.toUpperCase()).filter(Boolean))).sort();
+  }, [baseAccessibleClients]);
+
+  const availableCategories = useMemo(() => {
+    return Array.from(new Set(catalogServices.map(s => s.category).filter(Boolean))).sort();
+  }, [catalogServices]);
 
   const formatDisplayDate = (dateStr?: string) => {
     if (!dateStr) return '—';
@@ -594,8 +598,8 @@ export default function ClientsPage() {
 
         <Tabs value={activeTab} onValueChange={(v: any) => setActiveTab(v)} className="space-y-6">
           <TabsList className="bg-white border p-1 h-12 shadow-sm rounded-xl">
-            <TabsTrigger value="active" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white"><UsersIcon className="h-4 w-4" /> Attivi ({accessibleClients.length})</TabsTrigger>
-            <TabsTrigger value="archived" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white"><Archive className="h-4 w-4" /> Archivio ({clients.filter(c => c.isArchived).length})</TabsTrigger>
+            <TabsTrigger value="active" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white"><UsersIcon className="h-4 w-4" /> Attivi ({activeCount})</TabsTrigger>
+            <TabsTrigger value="archived" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white"><Archive className="h-4 w-4" /> Archivio ({archivedCount})</TabsTrigger>
           </TabsList>
 
           <Card className="border-none shadow-sm overflow-hidden">
