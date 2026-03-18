@@ -174,6 +174,10 @@ export default function ContrattiPage() {
   const [activeInstallmentIdx, setActiveInstallmentIdx] = useState<number | null>(null);
   const [installmentPaymentDate, setInstallmentPaymentDate] = useState(format(new Date(), 'yyyy-MM-dd'));
 
+  // Import Trainees from session state
+  const [isImportTraineesModalOpen, setIsImportTraineesModalOpen] = useState(false);
+  const [importTargetIdx, setImportTargetIdx] = useState<number | null>(null);
+
   const [newPaymentData, setNewPaymentData] = useState({
     amount: 0,
     method: "bonifico",
@@ -671,6 +675,33 @@ export default function ContrattiPage() {
 
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
 
+  // Corsisti disponibili per importazione (sessione corrente)
+  const availableSessionTrainees = useMemo(() => {
+    const trainees: TraineeInfo[] = [];
+    newContractItems.forEach(item => {
+      (item.trainees || []).forEach(t => {
+        if (!trainees.find(existing => existing.name === t.name)) {
+          trainees.push(t);
+        }
+      });
+    });
+    return trainees;
+  }, [newContractItems]);
+
+  const handleImportSingleTrainee = (trainee: TraineeInfo) => {
+    if (importTargetIdx === null) return;
+    const next = [...newContractItems];
+    const currentTrainees = next[importTargetIdx].trainees || [];
+    
+    if (!currentTrainees.some(t => t.name === trainee.name)) {
+      next[importTargetIdx].trainees = [...currentTrainees, trainee];
+      setNewContractItems(next);
+      toast({ title: "Corsista Aggiunto", description: `${trainee.name} importato correttamente.` });
+    } else {
+      toast({ title: "Già presente", description: `${trainee.name} è già in lista per questo servizio.`, variant: "destructive" });
+    }
+  };
+
   return (
     <DashboardLayout>
       <div className="space-y-8">
@@ -864,11 +895,8 @@ export default function ContrattiPage() {
                             <div className="flex gap-2">
                               <Button variant="outline" size="sm" onClick={() => { setActiveItemForExtraction(idx); fileInputRef.current?.click(); }} disabled={isExtracting} className="rounded-xl font-bold"><Scan className="h-4 w-4 mr-2" /> AI Scan</Button>
                               <Button variant="outline" size="sm" onClick={() => {
-                                const allExistingTrainees = newContractItems.flatMap(it => it.trainees || []).filter((v, i, a) => a.findIndex(t => t.name === v.name) === i);
-                                const next = [...newContractItems];
-                                next[idx].trainees = [...(next[idx].trainees || []), ...allExistingTrainees.filter(et => !next[idx].trainees?.some(t => t.name === et.name))];
-                                setNewContractItems(next);
-                                toast({ title: "Corsisti Importati", description: "Aggiunti i nominativi già presenti in altre lavorazioni." });
+                                setImportTargetIdx(idx);
+                                setIsImportTraineesModalOpen(true);
                               }} className="rounded-xl font-bold border-primary/20 text-primary"><RefreshCw className="h-4 w-4 mr-2" /> Importa</Button>
                               <Button size="sm" onClick={() => { const next = [...newContractItems]; next[idx].trainees = [...(next[idx].trainees || []), { name: "", birthPlace: "", birthDate: "", jobRole: "", email: "", phone: "" }]; setNewContractItems(next); }} className="rounded-xl font-bold"><Plus className="h-4 w-4 mr-2" /> Aggiungi</Button>
                             </div>
@@ -976,6 +1004,59 @@ export default function ContrattiPage() {
               ) : (
                 <Button onClick={handleSaveJob} disabled={(signatureMethod === 'grafica' && !hasSignature) || (signatureMethod === 'email_otp' && enteredEmailOtpCode !== randomEmailOtpCode)} className="bg-primary text-white font-black px-12 rounded-2xl shadow-xl h-14">Finalizza e Salva <Send className="h-5 w-5 ml-2" /></Button>
               )}
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Importazione Corsisti Sessione */}
+        <Dialog open={isImportTraineesModalOpen} onOpenChange={setIsImportTraineesModalOpen}>
+          <DialogContent className="sm:max-w-[600px] h-[70vh] flex flex-col p-0 overflow-hidden">
+            <DialogHeader className="p-6 border-b bg-slate-50/50">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-primary text-white rounded-xl shadow-sm">
+                  <GraduationCap className="h-6 w-6" />
+                </div>
+                <div>
+                  <DialogTitle className="text-xl font-black">Importa Partecipanti</DialogTitle>
+                  <DialogDescription className="text-[10px] font-bold uppercase text-muted-foreground">Nominativi già presenti negli altri servizi di questa commessa</DialogDescription>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="flex-1 overflow-hidden">
+              <ScrollArea className="h-full p-6">
+                <div className="space-y-4">
+                  {availableSessionTrainees.length > 0 ? (
+                    availableSessionTrainees.map((trainee, idx) => (
+                      <div 
+                        key={idx} 
+                        className="p-4 bg-white border rounded-2xl flex items-center justify-between hover:ring-2 ring-primary/20 cursor-pointer transition-all shadow-sm"
+                        onClick={() => handleImportSingleTrainee(trainee)}
+                      >
+                        <div className="flex items-center gap-4">
+                          <div className="p-2 bg-slate-50 rounded-xl text-primary border shadow-sm">
+                            <UserIcon className="h-5 w-5" />
+                          </div>
+                          <div className="flex flex-col">
+                            <span className="font-bold text-sm text-slate-700 uppercase">{trainee.name}</span>
+                            <span className="text-[9px] font-black text-muted-foreground uppercase">{trainee.birthDate} - {trainee.birthPlace}</span>
+                          </div>
+                        </div>
+                        <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-primary">
+                          <Plus className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="flex flex-col items-center justify-center py-16 text-muted-foreground italic">
+                      <Info className="h-10 w-10 opacity-10 mb-2" />
+                      <p className="text-sm">Nessun corsista inserito negli altri servizi.</p>
+                    </div>
+                  )}
+                </div>
+              </ScrollArea>
+            </div>
+            <DialogFooter className="p-4 border-t bg-slate-50/50">
+              <Button variant="ghost" className="rounded-xl font-bold" onClick={() => setIsImportTraineesModalOpen(false)}>Chiudi</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
