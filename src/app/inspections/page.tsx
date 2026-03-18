@@ -445,7 +445,15 @@ export default function InspectionsPage() {
                     </div>
                     <div className="grid gap-4">
                       {inspectionData.tamponi.map((t, i) => (
-                        <Card key={t.id} className="p-6 rounded-3xl bg-white shadow-lg border-none">
+                        <Card key={t.id} className="p-6 rounded-3xl bg-white shadow-lg border-none relative group">
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="absolute top-2 right-2 h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
+                            onClick={() => setInspectionData({ ...inspectionData, tamponi: inspectionData.tamponi.filter(item => item.id !== t.id) })}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
                           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                             <div className="space-y-1.5">
                               <Label className="text-[9px] uppercase font-black ml-1">Analisi Richiesta</Label>
@@ -480,7 +488,15 @@ export default function InspectionsPage() {
                     </div>
                     <div className="grid gap-4">
                       {inspectionData.prelieviAcqua.map((w, i) => (
-                        <Card key={w.id} className="p-6 rounded-3xl bg-white shadow-lg border-none border-l-4 border-l-blue-500">
+                        <Card key={w.id} className="p-6 rounded-3xl bg-white shadow-lg border-none border-l-4 border-l-blue-500 relative group">
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="absolute top-2 right-2 h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
+                            onClick={() => setInspectionData({ ...inspectionData, prelieviAcqua: inspectionData.prelieviAcqua.filter(item => item.id !== w.id) })}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
                           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                             <div className="space-y-1.5">
                               <Label className="text-[9px] uppercase font-black ml-1">Parametri Analitici</Label>
@@ -522,13 +538,21 @@ export default function InspectionsPage() {
                     </div>
                     <div className="grid gap-4">
                       {inspectionData.prelieviAlimenti.map((a, i) => (
-                        <Card key={a.id} className="p-6 rounded-3xl bg-white shadow-lg border-none border-l-4 border-l-orange-500">
+                        <Card key={a.id} className="p-6 rounded-3xl bg-white shadow-lg border-none border-l-4 border-l-orange-500 relative group">
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="absolute top-2 right-2 h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
+                            onClick={() => setInspectionData({ ...inspectionData, prelieviAlimenti: inspectionData.prelieviAlimenti.filter(item => item.id !== a.id) })}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
                           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                             <div className="space-y-1.5">
                               <Label className="text-[9px] uppercase font-black ml-1">Tipologia Analisi</Label>
                               <Select value={a.analysisId} onValueChange={(v) => { const name = inspectionSettings.alimenti.find(x => x.id === v)?.name || ""; const nl = [...inspectionData.prelieviAlimenti]; nl[i] = { ...nl[i], analysisId: v, analysisName: name }; setInspectionData({ ...inspectionData, prelieviAlimenti: nl }); }}>
                                 <SelectTrigger className="rounded-xl bg-slate-50 border-none shadow-inner"><SelectValue placeholder="Seleziona..." /></SelectTrigger>
-                                <SelectContent>{inspectionSettings.alimenti.map(x => <SelectItem key={x.id} value={x.id}>{a.name}</SelectItem>)}</SelectContent>
+                                <SelectContent>{inspectionSettings.alimenti.map(x => <SelectItem key={x.id} value={x.id}>{x.name}</SelectItem>)}</SelectContent>
                               </Select>
                             </div>
                             <div className="space-y-1.5">
@@ -556,7 +580,7 @@ export default function InspectionsPage() {
 
               {step === 5 && (
                 <div className="max-w-2xl mx-auto space-y-10">
-                  <div className="text-center space-y-2"><div className="inline-flex p-4 bg-green-100 text-green-600 rounded-3xl mb-2"><CheckCircle2 className="h-12 w-12" /></div><h3 className="text-3xl font-black">Finalizzazione Verbale</h3><p className="text-slate-500 font-medium">Acquisisci la firma del committente per validare l'ispezione.</p></div>
+                  <div className="text-center space-y-2"><div className="inline-flex p-4 bg-green-100 text-green-600 rounded-3xl mb-2"><CheckCircle2 className="h-12 w-12" /></div><h3 className="text-3xl font-black">Finalizzazione Verbale</h3><p className="text-slate-50 font-medium">Acquisisci la firma del committente per validare l'ispezione.</p></div>
                   <Card className="bg-white p-10 rounded-[3rem] shadow-2xl space-y-8 border-none">
                     <div className="flex items-center justify-between"><Label className="text-lg font-black flex items-center gap-3"><PenTool className="h-6 w-6 text-primary" /> Firma Committente</Label>
                       <Tabs value={signatureMethod} onValueChange={setSignatureMethod} className="w-auto"><TabsList className="bg-slate-100 p-1 rounded-xl"><TabsTrigger value="grafica" className="text-[10px] font-black uppercase">Grafica</TabsTrigger><TabsTrigger value="otp" className="text-[10px] font-black uppercase">WhatsApp</TabsTrigger><TabsTrigger value="email_otp" className="text-[10px] font-black uppercase">Email</TabsTrigger></TabsList></Tabs>
