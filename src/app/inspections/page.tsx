@@ -6,7 +6,42 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Search, Eye, Calendar, Building2, ClipboardCheck, Check, PenTool, ChevronRight, ChevronLeft, FlaskConical, Droplets, Pizza, Trash2, MapPin, Beaker, Loader2, FileDown, MessageSquare, Wand2, Clock, Thermometer, ListChecks, Info, FileText, ExternalLink, Filter, X, User, AlertTriangle, Smartphone, Send, CheckCircle2, Mail } from "lucide-react";
+import { 
+  Plus, 
+  Search, 
+  Eye, 
+  Calendar, 
+  Building2, 
+  ClipboardCheck, 
+  Check, 
+  PenTool, 
+  ChevronRight, 
+  ChevronLeft, 
+  FlaskConical, 
+  Droplets, 
+  Pizza, 
+  Trash2, 
+  MapPin, 
+  Beaker, 
+  Loader2, 
+  FileDown, 
+  MessageSquare, 
+  Wand2, 
+  Clock, 
+  Thermometer, 
+  ListChecks, 
+  Info, 
+  FileText, 
+  ExternalLink, 
+  Filter, 
+  X, 
+  User, 
+  AlertTriangle, 
+  Smartphone, 
+  Send, 
+  CheckCircle2, 
+  Mail 
+} from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useJobs } from "@/lib/contexts/JobsContext";
@@ -104,6 +139,10 @@ export default function InspectionsPage() {
     setIsMounted(true);
   }, []);
 
+  const isAdminOrOffice = useMemo(() => {
+    return currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio';
+  }, [currentUserProfile]);
+
   const accessibleReports = useMemo(() => {
     if (!currentUserProfile) return [];
     const role = currentUserProfile.role;
@@ -125,6 +164,38 @@ export default function InspectionsPage() {
     const myTeamIds = [myId, ...managedConsultantIds];
     return allClients.filter(c => (c.assignedUserIds || []).some(uid => myTeamIds.includes(uid)));
   }, [allClients, currentUserProfile]);
+
+  const filteredReportsList = useMemo(() => {
+    return accessibleReports.filter(r => {
+      const client = allClients.find(c => c.id === r.clientId);
+      const matchesClient = !clientFilter || client?.name.toLowerCase().includes(clientFilter.toLowerCase());
+      const matchesInspector = inspectorFilter === "all" || r.inspectorId === inspectorFilter;
+      
+      let matchesDate = true;
+      if (dateFrom || dateTo) {
+        try {
+          const reportDate = parse(r.date, 'dd/MM/yyyy', new Date());
+          const start = dateFrom ? startOfDay(parseISO(dateFrom)) : startOfDay(new Date(0));
+          const end = dateTo ? endOfDay(parseISO(dateTo)) : endOfDay(new Date(8640000000000000));
+          matchesDate = isWithinInterval(reportDate, { start, end });
+        } catch (e) {
+          matchesDate = true;
+        }
+      }
+
+      const matchesSearch = !searchQuery || r.id.toLowerCase().includes(searchQuery.toLowerCase());
+
+      return matchesClient && matchesInspector && matchesDate && matchesSearch;
+    }).sort((a, b) => {
+      try {
+        const dateA = parse(a.date, 'dd/MM/yyyy', new Date());
+        const dateB = parse(b.date, 'dd/MM/yyyy', new Date());
+        return dateB.getTime() - dateA.getTime();
+      } catch (e) {
+        return 0;
+      }
+    });
+  }, [accessibleReports, clientFilter, inspectorFilter, dateFrom, dateTo, searchQuery, allClients]);
 
   const handleAiPopulate = async (notes: string) => {
     if (!notes) {
@@ -232,23 +303,79 @@ export default function InspectionsPage() {
       <div className="space-y-8">
         <div className="flex items-center justify-between">
           <div><h1 className="text-3xl font-black tracking-tighter">Verbali Ispezione</h1><p className="text-muted-foreground">Gestione ed emissione verbali tecnici.</p></div>
-          <Button onClick={() => setIsNewReportOpen(true)} className="gap-2 rounded-xl shadow-lg"><Plus className="h-4 w-4" /> Nuovo Verbale</Button>
+          <Button onClick={() => setIsNewReportOpen(true)} className="gap-2 rounded-xl shadow-lg h-11 px-6"><Plus className="h-4 w-4" /> Nuovo Verbale</Button>
         </div>
+
+        {/* Barra Filtri Avanzata */}
+        <Card className="shadow-sm border-none bg-white p-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6 items-end">
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black">ID Verbale</Label>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input placeholder="VRB-..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs" value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black">Ragione Sociale</Label>
+              <div className="relative">
+                <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input placeholder="Filtra Cliente..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs" value={clientFilter} onChange={e=>setClientFilter(e.target.value)} />
+              </div>
+            </div>
+            {isAdminOrOffice && (
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black">Consulente / Ispettore</Label>
+                <Select value={inspectorFilter} onValueChange={setInspectorFilter}>
+                  <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tutti gli ispettori</SelectItem>
+                    {users.map(u => (<SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black">Periodo Dal</Label>
+              <Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black">Periodo Al</Label>
+              <Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
+            </div>
+            <div className="flex items-center gap-2">
+              <Button variant="ghost" size="sm" onClick={() => { setSearchQuery(""); setClientFilter(""); setInspectorFilter("all"); setDateFrom(""); setDateTo(""); }} className="text-[10px] font-black uppercase gap-2 h-10 px-4">
+                <X className="h-3 w-3" /> Reset
+              </Button>
+            </div>
+          </div>
+        </Card>
 
         <Card className="shadow-sm border-none bg-white overflow-hidden">
           <CardContent className="p-0">
             <Table>
               <TableHeader><TableRow className="bg-slate-50/50"><TableHead className="font-bold">ID Verbale</TableHead><TableHead className="font-bold">Data</TableHead><TableHead className="font-bold">Cliente</TableHead><TableHead className="font-bold">Ispettore</TableHead><TableHead className="text-right font-bold">Azioni</TableHead></TableRow></TableHeader>
               <TableBody>
-                {accessibleReports.map(r => (
+                {filteredReportsList.map(r => (
                   <TableRow key={r.id} className="hover:bg-slate-50/50 group">
-                    <TableCell className="font-mono text-xs font-black text-primary">{r.id}</TableCell>
-                    <TableCell className="text-sm">{r.date}</TableCell>
-                    <TableCell className="font-bold text-sm">{allClients.find(c=>c.id===r.clientId)?.name || 'N/D'}</TableCell>
-                    <TableCell className="text-xs">{users.find(u=>u.id===r.inspectorId)?.name}</TableCell>
-                    <TableCell className="text-right"><Button variant="ghost" size="icon" className="h-8 w-8 text-primary opacity-0 group-hover:opacity-100" onClick={() => setViewingReport(r)}><Eye className="h-4 w-4" /></Button></TableCell>
+                    <TableCell className="font-mono text-xs font-black text-primary uppercase">{r.id}</TableCell>
+                    <TableCell className="text-sm font-medium">{r.date}</TableCell>
+                    <TableCell className="font-bold text-sm text-slate-700">{allClients.find(c=>c.id===r.clientId)?.name || 'N/D'}</TableCell>
+                    <TableCell className="text-xs font-bold text-slate-500">{users.find(u=>u.id===r.inspectorId)?.name}</TableCell>
+                    <TableCell className="text-right">
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-primary opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => setViewingReport(r)}>
+                        <Eye className="h-4 w-4" />
+                      </Button>
+                    </TableCell>
                   </TableRow>
                 ))}
+                {filteredReportsList.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={5} className="h-48 text-center text-muted-foreground italic">
+                      Nessun verbale trovato per i criteri selezionati.
+                    </TableCell>
+                  </TableRow>
+                )}
               </TableBody>
             </Table>
           </CardContent>
@@ -259,19 +386,19 @@ export default function InspectionsPage() {
           <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-4"><div className="p-4 bg-primary text-white rounded-2xl"><ClipboardCheck className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">Ispezione Tecnica</DialogTitle><DialogDescription className="font-bold text-[10px] uppercase text-primary">Step {step} di 5</DialogDescription></div></div>
-                <div className="flex gap-1.5">{[1,2,3,4,5].map(s => (<div key={s} className={cn("h-2 w-10 rounded-full transition-all", s <= step ? "bg-primary" : "bg-slate-200")} />))}</div>
+                <div className="flex items-center gap-4"><div className="p-4 bg-primary text-white rounded-2xl shadow-lg"><ClipboardCheck className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">Ispezione Tecnica</DialogTitle><DialogDescription className="font-bold text-[10px] uppercase text-primary">Step {step} di 5</DialogDescription></div></div>
+                <div className="flex gap-1.5">{[1,2,3,4,5].map(s => (<div key={s} className={cn("h-2 w-10 rounded-full transition-all duration-500", s <= step ? "bg-primary" : "bg-slate-200")} />))}</div>
               </div>
             </DialogHeader>
 
             <div className="flex-1 p-10 bg-slate-50/30 overflow-y-auto">
               {step === 1 && (
                 <div className="space-y-8">
-                  <div className="relative"><Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" /><Input placeholder="Cerca cliente..." className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" value={clientSearch} onChange={e => setClientSearch(e.target.value)} /></div>
+                  <div className="relative"><Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" /><Input placeholder="Cerca tra i tuoi clienti gestiti..." className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" value={clientSearch} onChange={e => setClientSearch(e.target.value)} /></div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {accessibleClients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).map(c => (
-                      <div key={c.id} className={cn("p-6 rounded-3xl border-2 transition-all flex items-center justify-between bg-white cursor-pointer", selectedClientId === c.id ? "border-primary shadow-xl" : "border-transparent shadow-sm")} onClick={() => setSelectedClientId(c.id)}>
-                        <div className="flex items-center gap-4"><div className={cn("p-3 rounded-2xl", selectedClientId === c.id ? "bg-primary text-white" : "bg-slate-100")}><Building2 className="h-6 w-6" /></div><p className="font-black text-slate-800">{c.name}</p></div>
+                      <div key={c.id} className={cn("p-6 rounded-3xl border-2 transition-all flex items-center justify-between bg-white cursor-pointer shadow-sm hover:shadow-md", selectedClientId === c.id ? "border-primary ring-2 ring-primary/10" : "border-transparent")} onClick={() => setSelectedClientId(c.id)}>
+                        <div className="flex items-center gap-4"><div className={cn("p-3 rounded-2xl", selectedClientId === c.id ? "bg-primary text-white" : "bg-slate-100")}><Building2 className="h-6 w-6" /></div><div><p className="font-black text-slate-800 uppercase tracking-tight">{c.name}</p><p className="text-[10px] font-bold text-muted-foreground uppercase">{c.city}, {c.province}</p></div></div>
                         {selectedClientId === c.id && <Check className="h-5 w-5 text-primary" />}
                       </div>
                     ))}
@@ -282,12 +409,12 @@ export default function InspectionsPage() {
               {step === 2 && (
                 <div className="space-y-6">
                   {inspectionData.checklist.map((item, idx) => (
-                    <Card key={idx} className="rounded-3xl border-none shadow-lg bg-white overflow-hidden">
+                    <Card key={idx} className="rounded-3xl border-none shadow-lg bg-white overflow-hidden group hover:ring-2 ring-primary/5 transition-all">
                       <CardContent className="p-6 flex items-center justify-between gap-6">
-                        <div className="flex-1"><p className="text-sm font-black">{item.label}</p><Input placeholder="Note..." className="h-8 text-[10px] mt-2 bg-slate-50 border-none" value={item.notes} onChange={(e) => { const nl = [...inspectionData.checklist]; nl[idx].notes = e.target.value; setInspectionData({...inspectionData, checklist: nl}); }} /></div>
+                        <div className="flex-1"><p className="text-sm font-black uppercase text-slate-700">{item.label}</p><Input placeholder="Aggiungi osservazioni specifiche..." className="h-8 text-[10px] mt-2 bg-slate-50 border-none shadow-inner" value={item.notes} onChange={(e) => { const nl = [...inspectionData.checklist]; nl[idx].notes = e.target.value; setInspectionData({...inspectionData, checklist: nl}); }} /></div>
                         <RadioGroup value={item.status} onValueChange={(v: any) => { const nl = [...inspectionData.checklist]; nl[idx].status = v; setInspectionData({...inspectionData, checklist: nl}); }} className="flex gap-2">
-                          <div className={cn("px-3 py-2 rounded-xl cursor-pointer border", item.status === 'conforme' ? "bg-green-600 text-white" : "bg-slate-50")} onClick={() => { const nl = [...inspectionData.checklist]; nl[idx].status = 'conforme'; setInspectionData({...inspectionData, checklist: nl}); }}><Label className="text-[9px] font-black uppercase cursor-pointer">OK</Label></div>
-                          <div className={cn("px-3 py-2 rounded-xl cursor-pointer border", item.status === 'non_conforme' ? "bg-red-600 text-white" : "bg-slate-50")} onClick={() => { const nl = [...inspectionData.checklist]; nl[idx].status = 'non_conforme'; setInspectionData({...inspectionData, checklist: nl}); }}><Label className="text-[9px] font-black uppercase cursor-pointer">NC</Label></div>
+                          <div className={cn("px-4 py-2 rounded-xl cursor-pointer border-2 transition-all", item.status === 'conforme' ? "bg-green-600 border-green-600 text-white shadow-lg shadow-green-100" : "bg-white border-slate-100 text-slate-400")} onClick={() => { const nl = [...inspectionData.checklist]; nl[idx].status = 'conforme'; setInspectionData({...inspectionData, checklist: nl}); }}><Label className="text-[9px] font-black uppercase cursor-pointer">Conforme</Label></div>
+                          <div className={cn("px-4 py-2 rounded-xl cursor-pointer border-2 transition-all", item.status === 'non_conforme' ? "bg-red-600 border-red-600 text-white shadow-lg shadow-red-100" : "bg-white border-slate-100 text-slate-400")} onClick={() => { const nl = [...inspectionData.checklist]; nl[idx].status = 'non_conforme'; setInspectionData({...inspectionData, checklist: nl}); }}><Label className="text-[9px] font-black uppercase cursor-pointer">Non Conforme</Label></div>
                         </RadioGroup>
                       </CardContent>
                     </Card>
@@ -298,37 +425,37 @@ export default function InspectionsPage() {
               {step === 3 && (
                 <div className="space-y-10">
                   <div className="space-y-6">
-                    <div className="flex items-center justify-between"><h4 className="text-[10px] font-black uppercase text-primary tracking-widest flex items-center gap-2"><FlaskConical className="h-4 w-4" /> Tamponi</h4><Button variant="outline" size="sm" onClick={() => setInspectionData({ ...inspectionData, tamponi: [...inspectionData.tamponi, { id: `T-${Date.now()}`, analysisId: "", analysisName: "", time: format(new Date(), 'HH:mm'), description: "", pointDescription: "" }] })}><Plus className="h-3 w-3" /> Aggiungi</Button></div>
-                    <div className="grid gap-4">{inspectionData.tamponi.map((t, i) => (<Card key={t.id} className="p-6 rounded-3xl bg-white shadow-lg"><div className="grid grid-cols-2 gap-4"><Select value={t.analysisId} onValueChange={(v) => { const name = inspectionSettings.tamponi.find(x => x.id === v)?.name || ""; const nl = [...inspectionData.tamponi]; nl[i] = { ...nl[i], analysisId: v, analysisName: name }; setInspectionData({ ...inspectionData, tamponi: nl }); }}><SelectTrigger className="rounded-xl"><SelectValue placeholder="Analisi..." /></SelectTrigger><SelectContent>{inspectionSettings.tamponi.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent></Select><Input placeholder="Punto prelievo..." value={t.pointDescription} onChange={(e) => { const nl = [...inspectionData.tamponi]; nl[i].pointDescription = e.target.value; setInspectionData({ ...inspectionData, tamponi: nl }); }} className="rounded-xl" /></div></Card>))}</div>
+                    <div className="flex items-center justify-between"><h4 className="text-[10px] font-black uppercase text-primary tracking-widest flex items-center gap-2"><FlaskConical className="h-4 w-4" /> Campionamento Tamponi Ambientali</h4><Button variant="outline" size="sm" className="rounded-xl font-bold h-9" onClick={() => setInspectionData({ ...inspectionData, tamponi: [...inspectionData.tamponi, { id: `T-${Date.now()}`, analysisId: "", analysisName: "", time: format(new Date(), 'HH:mm'), description: "", pointDescription: "" }] })}><Plus className="h-3 w-3 mr-1.5" /> Aggiungi Prelievo</Button></div>
+                    <div className="grid gap-4">{inspectionData.tamponi.map((t, i) => (<Card key={t.id} className="p-6 rounded-3xl bg-white shadow-lg border-none"><div className="grid grid-cols-2 gap-4"><div className="space-y-1.5"><Label className="text-[9px] uppercase font-black ml-1">Analisi Richiesta</Label><Select value={t.analysisId} onValueChange={(v) => { const name = inspectionSettings.tamponi.find(x => x.id === v)?.name || ""; const nl = [...inspectionData.tamponi]; nl[i] = { ...nl[i], analysisId: v, analysisName: name }; setInspectionData({ ...inspectionData, tamponi: nl }); }}><SelectTrigger className="rounded-xl bg-slate-50 border-none shadow-inner"><SelectValue placeholder="Seleziona analisi..." /></SelectTrigger><SelectContent>{inspectionSettings.tamponi.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent></Select></div><div className="space-y-1.5"><Label className="text-[9px] uppercase font-black ml-1">Punto di Prelievo</Label><Input placeholder="es. Bancone Bar, Affettatrice..." value={t.pointDescription} onChange={(e) => { const nl = [...inspectionData.tamponi]; nl[i].pointDescription = e.target.value; setInspectionData({ ...inspectionData, tamponi: nl }); }} className="rounded-xl bg-slate-50 border-none shadow-inner" /></div></div></Card>))}</div>
                   </div>
                 </div>
               )}
 
               {step === 4 && (
                 <div className="space-y-6">
-                  <div className="flex items-center justify-between"><h3 className="text-xl font-black">Note e AI Assistant</h3><Button variant="outline" onClick={() => handleAiPopulate(reportNotes)} disabled={isSuggesting}>{isSuggesting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />} Ottimizza con AI</Button></div>
-                  <Textarea placeholder="Scrivi gli appunti del sopralluogo..." className="min-h-[400px] text-lg p-8 bg-white rounded-3xl shadow-xl border-none" value={reportNotes} onChange={(e) => setReportNotes(e.target.value)} />
+                  <div className="flex items-center justify-between"><div className="space-y-1"><h3 className="text-xl font-black uppercase tracking-tight">Relazione e Note AI</h3><p className="text-xs text-muted-foreground font-medium">L'assistente trasformerà i tuoi appunti in un verbale formale.</p></div><Button variant="outline" className="rounded-xl font-bold gap-2 h-11 px-6 shadow-sm bg-white" onClick={() => handleAiPopulate(reportNotes)} disabled={isSuggesting}>{isSuggesting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />} Ottimizza con AI</Button></div>
+                  <Textarea placeholder="Inserisci qui i tuoi appunti rapidi, osservazioni critiche o prescrizioni..." className="min-h-[400px] text-lg p-8 bg-white rounded-[2rem] shadow-xl border-none focus-visible:ring-primary/20 leading-relaxed" value={reportNotes} onChange={(e) => setReportNotes(e.target.value)} />
                 </div>
               )}
 
               {step === 5 && (
                 <div className="max-w-2xl mx-auto space-y-10">
-                  <div className="text-center space-y-2"><div className="inline-flex p-4 bg-green-100 text-green-600 rounded-3xl mb-2"><CheckCircle2 className="h-12 w-12" /></div><h3 className="text-3xl font-black">Finalizzazione Verbale</h3><p className="text-slate-500 font-medium">Acquisisci la firma del committente.</p></div>
+                  <div className="text-center space-y-2"><div className="inline-flex p-4 bg-green-100 text-green-600 rounded-3xl mb-2"><CheckCircle2 className="h-12 w-12" /></div><h3 className="text-3xl font-black">Finalizzazione Verbale</h3><p className="text-slate-500 font-medium">Acquisisci la firma del committente per validare l'ispezione.</p></div>
                   <Card className="bg-white p-10 rounded-[3rem] shadow-2xl space-y-8 border-none">
                     <div className="flex items-center justify-between"><Label className="text-lg font-black flex items-center gap-3"><PenTool className="h-6 w-6 text-primary" /> Firma Committente</Label>
                       <Tabs value={signatureMethod} onValueChange={setSignatureMethod} className="w-auto"><TabsList className="bg-slate-100 p-1 rounded-xl"><TabsTrigger value="grafica" className="text-[10px] font-black uppercase">Grafica</TabsTrigger><TabsTrigger value="otp" className="text-[10px] font-black uppercase">WhatsApp</TabsTrigger><TabsTrigger value="email_otp" className="text-[10px] font-black uppercase">Email</TabsTrigger></TabsList></Tabs>
                     </div>
                     {signatureMethod === 'grafica' && (
                       <div className="space-y-6 flex flex-col items-center">
-                        <div className="relative bg-slate-50 border-2 border-dashed rounded-[2rem] w-full h-[250px] overflow-hidden"><canvas ref={canvasRef} width={500} height={250} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={()=>setIsDrawing(false)} className="w-full cursor-crosshair touch-none" /></div>
-                        <Button variant="ghost" size="sm" className="text-destructive font-black" onClick={()=>{const ctx=canvasRef.current?.getContext('2d');ctx?.clearRect(0,0,500,250);setHasSignature(false);}}>Cancella</Button>
+                        <div className="relative bg-slate-50 border-2 border-dashed border-slate-200 rounded-[2rem] w-full h-[250px] overflow-hidden"><canvas ref={canvasRef} width={500} height={250} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={()=>setIsDrawing(false)} className="w-full cursor-crosshair touch-none" /></div>
+                        <Button variant="ghost" size="sm" className="text-destructive font-black uppercase text-[10px]" onClick={()=>{const ctx=canvasRef.current?.getContext('2d');ctx?.clearRect(0,0,500,250);setHasSignature(false);}}>Pulisci Firma</Button>
                       </div>
                     )}
                     {signatureMethod === 'email_otp' && (
                       <div className="space-y-6">
-                        <div className="p-6 bg-slate-50 border rounded-3xl text-center"><Mail className="h-8 w-8 mx-auto text-primary mb-2" /><p className="text-xs font-bold">Generazione codice di validazione per invio email.</p></div>
-                        {!isEmailOtpSent ? (<Button className="w-full h-14 bg-primary text-white font-black rounded-2xl" onClick={handleSendOtpViaEmail} disabled={!selectedClientId}>Invia Codice via Email</Button>) : (
-                          <div className="space-y-4"><Input placeholder="Codice ricevuto..." className="h-16 text-center text-3xl font-black" value={enteredEmailOtpCode} onChange={e=>setEnteredEmailOtpCode(e.target.value)} maxLength={6} />{enteredEmailOtpCode === randomEmailOtpCode && <div className="text-green-600 font-bold text-center">Codice Validato</div>}</div>
+                        <div className="p-6 bg-blue-50/50 border-2 border-dashed border-blue-100 rounded-3xl text-center"><Mail className="h-8 w-8 mx-auto text-primary mb-3" /><p className="text-xs font-bold text-slate-600">Invio codice di validazione alla email aziendale del cliente.</p></div>
+                        {!isEmailOtpSent ? (<Button className="w-full h-14 bg-primary text-white font-black rounded-2xl shadow-lg shadow-primary/20" onClick={handleSendOtpViaEmail} disabled={!selectedClientId}>Genera e Invia Codice</Button>) : (
+                          <div className="space-y-4 animate-in zoom-in-95"><Label className="text-[10px] uppercase font-black text-center block text-muted-foreground">Inserisci il codice ricevuto dal cliente</Label><Input placeholder="••••••" className="h-16 text-center text-3xl font-black rounded-2xl tracking-[0.5em]" value={enteredEmailOtpCode} onChange={e=>setEnteredEmailOtpCode(e.target.value)} maxLength={6} />{enteredEmailOtpCode === randomEmailOtpCode && <div className="text-green-600 font-bold text-center flex items-center justify-center gap-2"><CheckCircle2 className="h-4 w-4" /> Firma Elettronica Validata</div>}</div>
                         )}
                       </div>
                     )}
@@ -338,11 +465,13 @@ export default function InspectionsPage() {
             </div>
 
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-between">
-              <Button variant="ghost" className="font-bold" onClick={() => step > 1 ? setStep(step - 1) : setIsNewReportOpen(false)}>{step === 1 ? "Annulla" : "Indietro"}</Button>
-              <Button onClick={() => step < 5 ? setStep(step + 1) : handleSaveReport()} disabled={(step === 5 && signatureMethod === 'email_otp' && enteredEmailOtpCode !== randomEmailOtpCode) || (step === 1 && !selectedClientId)} className="bg-primary text-white font-black px-12 rounded-2xl h-14">{step < 5 ? "Prosegui" : "Finalizza e Salva"}</Button>
+              <Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => step > 1 ? setStep(step - 1) : setIsNewReportOpen(false)}>{step === 1 ? "Annulla" : "Indietro"}</Button>
+              <Button onClick={() => step < 5 ? setStep(step + 1) : handleSaveReport()} disabled={(step === 5 && signatureMethod === 'email_otp' && enteredEmailOtpCode !== randomEmailOtpCode) || (step === 1 && !selectedClientId)} className="bg-primary text-white font-black px-12 rounded-2xl h-14 shadow-lg shadow-primary/20 transition-all hover:scale-105">{step < 5 ? "Prosegui" : "Finalizza Verbale"}</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        {/* Modal Visualizzazione Verbale Invariata... */}
       </div>
     </DashboardLayout>
   );
