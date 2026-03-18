@@ -103,6 +103,7 @@ export default function ContrattiPage() {
   const [adjustmentType, setAdjustmentType] = useState<'discount' | 'surcharge'>('discount');
   const [adjustmentAmount, setAdjustmentAmount] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState<'contanti' | 'assegno' | 'bonifico' | 'carta'>('bonifico');
+  const [paymentJustification, setPaymentJustification] = useState("");
   const [initialPayment, setInitialPayment] = useState(0);
   const [installmentCount, setInstallmentCount] = useState(1);
   const [installments, setInstallments] = useState<Installment[]>([]);
@@ -159,6 +160,7 @@ export default function ContrattiPage() {
     setAdjustmentType('discount');
     setAdjustmentAmount(0);
     setPaymentMethod('bonifico');
+    setPaymentJustification("");
     setInitialPayment(0);
     setInstallmentCount(1);
     setInstallments([]);
@@ -325,6 +327,7 @@ export default function ContrattiPage() {
       discount: adjustmentType === 'discount' ? adjustmentAmount : 0,
       initialPayment,
       paymentMethod,
+      paymentProofName: paymentJustification,
       installments: installments.length > 0 ? installments : undefined,
       items: newContractItems,
       clauses: [],
@@ -593,6 +596,25 @@ export default function ContrattiPage() {
                             </div>
                           ))}
                         </div>
+
+                        {['bonifico', 'contanti', 'assegno'].includes(paymentMethod) && (
+                          <div className="space-y-2 mt-4 animate-in fade-in slide-in-from-top-2">
+                            <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">Giustificativo / Riferimento</Label>
+                            <div className="relative">
+                              <FileText className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                              <Input 
+                                placeholder={
+                                  paymentMethod === 'bonifico' ? "Inserisci CRO/TRN..." :
+                                  paymentMethod === 'assegno' ? "N. Assegno e Banca..." :
+                                  "Note sul versamento..."
+                                }
+                                className="h-12 pl-10 bg-slate-50 border-none rounded-xl text-xs font-medium"
+                                value={paymentJustification}
+                                onChange={e => setPaymentJustification(e.target.value)}
+                              />
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </Card>
 
