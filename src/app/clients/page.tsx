@@ -124,15 +124,13 @@ const REGIONS = Object.values(PROVINCE_TO_REGION).filter((v, i, a) => a.indexOf(
 
 export default function ClientsPage() {
   const { clients, addClient, updateClient, deleteClient } = useClients();
-  const { jobs, updateJob, deleteJobs } = useJobs();
-  const { reports, deleteReports } = useInspections();
+  const { jobs, updateJob } = useJobs();
   const { users } = useUsers();
-  const { services: catalogServices, categories: catalogCategories } = useServices();
+  const { services: catalogServices } = useServices();
   const { addNotification } = useNotifications();
   const { user: authUser } = useUser();
   const { toast } = useToast();
   
-  const excelImportInputRef = useRef<HTMLInputElement>(null);
   const attestationInputRef = useRef<HTMLInputElement>(null);
   
   // States
@@ -144,6 +142,10 @@ export default function ClientsPage() {
   const [isExporting, setIsExporting] = useState(false);
   const [activeTab, setActiveTab] = useState<"active" | "archived">("active");
   const [chatMessage, setChatMessage] = useState("");
+
+  // Pagination States
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const viewingContract = useMemo(() => 
     jobs.find(j => j.id === viewingContractId) || null, 
@@ -212,6 +214,19 @@ export default function ClientsPage() {
       return matchesSearch && matchesRegion && matchesUser;
     }).sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
   }, [accessibleClients, searchQuery, regionFilter, userFilter]);
+
+  // Paginazione
+  const paginatedClients = useMemo(() => {
+    const startIndex = (currentPage - 1) * pageSize;
+    return filteredClientsList.slice(startIndex, startIndex + pageSize);
+  }, [filteredClientsList, currentPage, pageSize]);
+
+  const totalPages = Math.ceil(filteredClientsList.length / pageSize);
+
+  // Reset pagination when filters or tab change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, userFilter, regionFilter, activeTab, pageSize]);
 
   const handleSaveClient = () => {
     if (!formData.name || !formData.vatNumber || !formData.email) {
@@ -342,14 +357,14 @@ export default function ClientsPage() {
       <div className="space-y-8">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div><h1 className="text-3xl font-black tracking-tight mb-2">Anagrafica Clienti</h1><p className="text-muted-foreground">Database centralizzato della clientela.</p></div>
-          <Button className="gap-2" onClick={() => { setSelectedClient(null); setFormData({ name: "", vatNumber: "", email: "" }); setIsAddModalOpen(true); }}><Plus className="h-4 w-4" /> Nuovo Cliente</Button>
+          <Button className="gap-2 rounded-xl shadow-lg h-11 px-6" onClick={() => { setSelectedClient(null); setFormData({ name: "", vatNumber: "", email: "" }); setIsAddModalOpen(true); }}><Plus className="h-4 w-4" /> Nuovo Cliente</Button>
         </div>
 
         <Card className="shadow-sm border-none bg-white p-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Ricerca</Label><Input className="h-9 text-xs" placeholder="Nome o P.IVA..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} /></div>
-            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Utente Assegnato</Label><Select value={userFilter} onValueChange={setUserFilter}><SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Tutti</SelectItem>{users.map(u => (<SelectItem value={u.id} key={u.id}>{u.name}</SelectItem>))}</SelectContent></Select></div>
-            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Regione</Label><Select value={regionFilter} onValueChange={setRegionFilter}><SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Tutte</SelectItem>{REGIONS.map(reg => (<SelectItem value={reg} key={reg}>{reg}</SelectItem>))}</SelectContent></Select></div>
+            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Ricerca</Label><Input className="h-10 text-xs rounded-xl bg-slate-50 border-none shadow-inner" placeholder="Nome o P.IVA..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} /></div>
+            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Utente Assegnato</Label><Select value={userFilter} onValueChange={setUserFilter}><SelectTrigger className="h-10 text-xs rounded-xl bg-slate-50 border-none shadow-inner"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Tutti</SelectItem>{users.map(u => (<SelectItem value={u.id} key={u.id}>{u.name}</SelectItem>))}</SelectContent></Select></div>
+            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Regione</Label><Select value={regionFilter} onValueChange={setRegionFilter}><SelectTrigger className="h-10 text-xs rounded-xl bg-slate-50 border-none shadow-inner"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Tutte</SelectItem>{REGIONS.map(reg => (<SelectItem value={reg} key={reg}>{reg}</SelectItem>))}</SelectContent></Select></div>
           </div>
         </Card>
 
@@ -362,21 +377,25 @@ export default function ClientsPage() {
           <Card className="border-none shadow-sm overflow-hidden">
             <CardContent className="p-0">
               <Table>
-                <TableHeader><TableRow className="bg-slate-50/50"><TableHead className="font-bold">Azienda</TableHead><TableHead className="font-bold">Località</TableHead><TableHead className="font-bold">Consulente</TableHead><TableHead className="font-bold">Servizi</TableHead><TableHead className="text-right font-bold">Azioni</TableHead></TableRow></TableHeader>
+                <TableHeader><TableRow className="bg-slate-50/50 h-12"><TableHead className="font-bold uppercase text-[10px] pl-6">Azienda</TableHead><TableHead className="font-bold uppercase text-[10px]">Località</TableHead><TableHead className="font-bold uppercase text-[10px]">Consulente</TableHead><TableHead className="font-bold uppercase text-[10px]">Servizi</TableHead><TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead></TableRow></TableHeader>
                 <TableBody>
-                  {filteredClientsList.map((client) => {
-                    const assignedUsers = (client.assignedUserIds || []).map(id => users.find(u => u.id === id)).filter(Boolean);
+                  {paginatedClients.map((client) => {
+                    // Solo consulenti o capi area
+                    const assignedUsers = (client.assignedUserIds || [])
+                      .map(id => users.find(u => u.id === id))
+                      .filter(u => u && (u.role === 'consulente' || u.role === 'capo area'));
+                    
                     const clientJobs = jobs.filter(j => j.clientId === client.id && !j.id.startsWith('SCD-'));
                     const serviceCategories = Array.from(new Set(clientJobs.flatMap(j => (j.items || []).map(item => catalogServices.find(s => s.id === item.serviceId)?.category)).filter(Boolean)));
 
                     return (
-                      <TableRow key={client.id} className="hover:bg-slate-50/50 group">
-                        <TableCell><div className="flex flex-col"><span className="font-bold text-sm">{client.name}</span><span className="text-[10px] font-mono text-muted-foreground uppercase">{client.vatNumber}</span></div></TableCell>
-                        <TableCell><div className="flex flex-col"><span className="text-xs font-medium">{client.city}</span><span className="text-[9px] font-black text-muted-foreground uppercase">{client.province}</span></div></TableCell>
+                      <TableRow key={client.id} className="hover:bg-slate-50/50 transition-colors">
+                        <TableCell className="pl-6"><div className="flex flex-col"><span className="font-bold text-sm text-slate-800">{client.name}</span><span className="text-[10px] font-mono text-muted-foreground uppercase">{client.vatNumber}</span></div></TableCell>
+                        <TableCell><div className="flex flex-col"><span className="text-xs font-medium text-slate-600">{client.city}</span><span className="text-[9px] font-black text-muted-foreground uppercase">{client.province}</span></div></TableCell>
                         <TableCell>
                           <div className="flex flex-wrap gap-1">
                             {assignedUsers.map(u => (
-                              <Badge key={u!.id} variant="outline" className="text-[9px] font-black uppercase border-primary/20 text-primary bg-primary/5">{u!.name}</Badge>
+                              <Badge key={u!.id} variant="outline" className="text-[9px] font-black uppercase border-primary/20 text-primary bg-primary/5 px-2 h-5">{u!.name}</Badge>
                             ))}
                             {assignedUsers.length === 0 && <span className="text-[10px] text-muted-foreground italic">Non assegnato</span>}
                           </div>
@@ -384,21 +403,28 @@ export default function ClientsPage() {
                         <TableCell>
                           <div className="flex flex-wrap gap-1">
                             {serviceCategories.map((cat, idx) => (
-                              <Badge key={idx} variant="secondary" className="text-[8px] font-black uppercase bg-slate-100 text-slate-600 border-none">{cat}</Badge>
+                              <Badge key={idx} variant="secondary" className="text-[8px] font-black uppercase bg-slate-100 text-slate-600 border-none px-1.5 h-4">{cat}</Badge>
                             ))}
                             {serviceCategories.length === 0 && <span className="text-[10px] text-muted-foreground italic">-</span>}
                           </div>
                         </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex justify-end gap-1 transition-opacity">
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => openManageModal(client)}><Settings2 className="h-4 w-4" /></Button>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400" onClick={() => handleToggleArchive(client)}>{client.isArchived ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}</Button>
+                        <TableCell className="text-right pr-6">
+                          <div className="flex justify-end gap-1">
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-primary hover:bg-primary/10 rounded-lg" onClick={() => openManageModal(client)}><Settings2 className="h-4 w-4" /></Button>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:bg-slate-100 rounded-lg" onClick={() => handleToggleArchive(client)}>{client.isArchived ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}</Button>
                             {client.isArchived && (
                               <AlertDialog>
-                                <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger>
-                                <AlertDialogContent className="rounded-3xl">
-                                  <AlertDialogHeader><AlertDialogTitle>Elimina Cliente</AlertDialogTitle><AlertDialogDescription>Sei sicuro di voler eliminare definitivamente {client.name}?</AlertDialogDescription></AlertDialogHeader>
-                                  <AlertDialogFooter><AlertDialogCancel>Annulla</AlertDialogCancel><AlertDialogAction onClick={() => handleDeletePermanent(client)}>Elimina</AlertDialogAction></AlertDialogFooter>
+                                <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-red-50 rounded-lg"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger>
+                                <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                                  <AlertDialogHeader>
+                                    <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
+                                    <AlertDialogTitle className="text-2xl font-black">Elimina Cliente</AlertDialogTitle>
+                                    <AlertDialogDescription className="text-sm font-medium text-slate-600">Sei sicuro di voler eliminare definitivamente <strong>{client.name}</strong>? Questa azione è irreversibile.</AlertDialogDescription>
+                                  </AlertDialogHeader>
+                                  <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t">
+                                    <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
+                                    <AlertDialogAction onClick={() => handleDeletePermanent(client)} className="bg-red-600 hover:bg-red-700 font-black rounded-xl px-8">Elimina</AlertDialogAction>
+                                  </AlertDialogFooter>
                                 </AlertDialogContent>
                               </AlertDialog>
                             )}
@@ -409,67 +435,138 @@ export default function ClientsPage() {
                   })}
                 </TableBody>
               </Table>
+
+              {/* PAGINAZIONE */}
+              <div className="p-6 bg-slate-50/50 border-t flex flex-col md:flex-row items-center justify-between gap-4">
+                <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-black uppercase text-muted-foreground">Righe:</span>
+                    <Select value={pageSize.toString()} onValueChange={(v) => setPageSize(Number(v))}>
+                      <SelectTrigger className="h-8 w-16 text-[10px] font-black bg-white">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="10">10</SelectItem>
+                        <SelectItem value="20">20</SelectItem>
+                        <SelectItem value="50">50</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <span className="text-[10px] font-black uppercase text-muted-foreground">
+                    Mostrando {(currentPage - 1) * pageSize + 1} - {Math.min(currentPage * pageSize, filteredClientsList.length)} di {filteredClientsList.length}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1">
+                  <Button 
+                    variant="outline" 
+                    size="icon" 
+                    className="h-8 w-8 rounded-lg" 
+                    onClick={() => setCurrentPage(1)} 
+                    disabled={currentPage === 1}
+                  >
+                    <ChevronsLeft className="h-4 w-4" />
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    size="icon" 
+                    className="h-8 w-8 rounded-lg" 
+                    onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))} 
+                    disabled={currentPage === 1}
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                  
+                  <div className="px-4 flex items-center gap-1">
+                    <span className="text-[10px] font-black uppercase text-muted-foreground">Pagina</span>
+                    <span className="text-xs font-black text-primary">{currentPage}</span>
+                    <span className="text-[10px] font-black uppercase text-muted-foreground">di {totalPages || 1}</span>
+                  </div>
+
+                  <Button 
+                    variant="outline" 
+                    size="icon" 
+                    className="h-8 w-8 rounded-lg" 
+                    onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))} 
+                    disabled={currentPage >= totalPages}
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    size="icon" 
+                    className="h-8 w-8 rounded-lg" 
+                    onClick={() => setCurrentPage(totalPages)} 
+                    disabled={currentPage >= totalPages}
+                  >
+                    <ChevronsRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
             </CardContent>
           </Card>
         </Tabs>
 
         {/* Modal Aggiunta Cliente */}
         <Dialog open={isAddModalOpen} onOpenChange={setIsAddModalOpen}>
-          <DialogContent className="sm:max-w-[800px] h-[80vh] flex flex-col p-0">
-            <DialogHeader className="p-6 border-b"><DialogTitle className="text-2xl font-black">Nuova Anagrafica</DialogTitle></DialogHeader>
-            <div className="flex-1 overflow-y-auto p-6"><ClientForm formData={formData} setFormData={setFormData} /></div>
-            <DialogFooter className="p-6 border-t bg-slate-50/50"><Button onClick={handleSaveClient}>Registra Azienda</Button></DialogFooter>
+          <DialogContent className="sm:max-w-[800px] h-[80vh] flex flex-col p-0 overflow-hidden rounded-[2rem] border-none shadow-2xl">
+            <DialogHeader className="p-6 border-b bg-slate-50/50"><DialogTitle className="text-2xl font-black">Nuova Anagrafica Aziendale</DialogTitle></DialogHeader>
+            <div className="flex-1 overflow-y-auto p-8"><ClientForm formData={formData} setFormData={setFormData} /></div>
+            <DialogFooter className="p-6 border-t bg-slate-50/50 flex flex-row items-center justify-between">
+              <Button variant="ghost" onClick={() => setIsAddModalOpen(false)} className="font-bold">Annulla</Button>
+              <Button onClick={handleSaveClient} className="font-black px-10 rounded-xl h-12 shadow-lg shadow-primary/20">Registra Azienda</Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
 
         {/* Modal Gestione Cliente */}
         <Dialog open={isManageModalOpen} onOpenChange={setIsManageModalOpen}>
-          <DialogContent className="sm:max-w-[1000px] h-[85vh] flex flex-col p-0 overflow-hidden">
-            <DialogHeader className="p-6 border-b">
-              <DialogTitle className="flex items-center gap-2 text-2xl font-black"><Building2 className="h-6 w-6 text-primary" /> {selectedClient?.name}</DialogTitle>
+          <DialogContent className="sm:max-w-[1000px] h-[85vh] flex flex-col p-0 overflow-hidden rounded-[2rem] border-none shadow-2xl">
+            <DialogHeader className="p-6 border-b bg-slate-50/50">
+              <DialogTitle className="flex items-center gap-3 text-2xl font-black"><Building2 className="h-7 w-7 text-primary" /> {selectedClient?.name}</DialogTitle>
               <DialogDescription className="sr-only">Dettaglio gestione anagrafica e lavorazioni cliente</DialogDescription>
             </DialogHeader>
             <Tabs defaultValue="anagrafica" className="flex-1 flex flex-col min-h-0">
-              <div className="px-6 border-b bg-muted/20">
-                <TabsList className="bg-transparent border-none p-0 h-12 gap-6">
-                  <TabsTrigger value="anagrafica" className="rounded-none h-full px-0 gap-2 font-bold data-[state=active]:border-b-2 border-primary shadow-none"><UserIcon className="h-4 w-4" /> Anagrafica</TabsTrigger>
-                  <TabsTrigger value="organigramma" className="rounded-none h-full px-0 gap-2 font-bold data-[state=active]:border-b-2 border-primary shadow-none"><Network className="h-4 w-4" /> Organigramma</TabsTrigger>
-                  <TabsTrigger value="documenti" className="rounded-none h-full px-0 font-bold gap-2 data-[state=active]:border-b-2 border-primary shadow-none"><FileStack className="h-4 w-4" /> Fascicolo</TabsTrigger>
-                  <TabsTrigger value="lavorazioni" className="rounded-none h-full px-0 gap-2 font-bold data-[state=active]:border-b-2 border-primary shadow-none"><Briefcase className="h-4 w-4" /> Lavorazioni</TabsTrigger>
+              <div className="px-6 border-b bg-white relative z-10">
+                <TabsList className="bg-transparent border-none p-0 h-12 gap-8">
+                  <TabsTrigger value="anagrafica" className="rounded-none h-full px-0 gap-2 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none"><UserIcon className="h-4 w-4" /> Anagrafica</TabsTrigger>
+                  <TabsTrigger value="organigramma" className="rounded-none h-full px-0 gap-2 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none"><Network className="h-4 w-4" /> Organigramma</TabsTrigger>
+                  <TabsTrigger value="documenti" className="rounded-none h-full px-0 font-black text-xs uppercase gap-2 data-[state=active]:border-b-2 border-primary shadow-none"><FileStack className="h-4 w-4" /> Fascicolo</TabsTrigger>
+                  <TabsTrigger value="lavorazioni" className="rounded-none h-full px-0 gap-2 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none"><Briefcase className="h-4 w-4" /> Lavorazioni</TabsTrigger>
                 </TabsList>
               </div>
-              <div className="flex-1 overflow-hidden">
-                <TabsContent value="anagrafica" className="h-full m-0 p-6 overflow-y-auto"><ClientForm formData={formData} setFormData={setFormData} isEdit /><div className="mt-8 flex justify-end gap-2"><Button onClick={handleSaveClient}>Salva Modifiche</Button></div></TabsContent>
+              <div className="flex-1 overflow-hidden bg-slate-100/30">
+                <TabsContent value="anagrafica" className="h-full m-0 p-8 overflow-y-auto"><ClientForm formData={formData} setFormData={setFormData} isEdit /><div className="mt-8 flex justify-end gap-2"><Button onClick={handleSaveClient} className="font-black px-10 rounded-xl h-12 shadow-lg">Salva Modifiche</Button></div></TabsContent>
                 
-                <TabsContent value="organigramma" className="h-full m-0 p-6 overflow-y-auto">
-                  <div className="space-y-6">
+                <TabsContent value="organigramma" className="h-full m-0 p-8 overflow-y-auto">
+                  <div className="space-y-8">
                     <div className="flex items-center justify-between">
-                      <h3 className="text-lg font-black uppercase flex items-center gap-2"><UsersIcon className="h-5 w-5 text-primary" /> Personale Aziendale</h3>
+                      <h3 className="text-lg font-black uppercase flex items-center gap-3"><UsersIcon className="h-6 w-6 text-primary" /> Personale Aziendale</h3>
                       <div className="flex gap-2">
-                        <Button variant="outline" className="gap-2" onClick={() => setIsImportFromTrainingOpen(true)}><GraduationCap className="h-4 w-4" /> Seleziona da Formazione</Button>
-                        <Button className="gap-2" onClick={() => { setEditingOrgMember(null); setIsOrgMemberModalOpen(true); }}><Plus className="h-4 w-4" /> Aggiungi Membro</Button>
+                        <Button variant="outline" className="gap-2 rounded-xl font-bold h-10 px-5 bg-white shadow-sm border-primary/20 text-primary" onClick={() => setIsImportFromTrainingOpen(true)}><GraduationCap className="h-4 w-4" /> Seleziona da Formazione</Button>
+                        <Button className="gap-2 rounded-xl font-black h-10 px-5 shadow-md shadow-primary/10" onClick={() => { setEditingOrgMember(null); setIsOrgMemberModalOpen(true); }}><Plus className="h-4 w-4" /> Aggiungi Membro</Button>
                       </div>
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                       {(formData.orgChart || []).map((member) => (
-                        <Card key={member.id} className="relative group overflow-hidden border-none shadow-sm hover:ring-2 ring-primary/10 transition-all">
-                          <CardContent className="p-5">
+                        <Card key={member.id} className="relative group overflow-hidden border-none shadow-sm hover:ring-2 ring-primary/10 transition-all bg-white">
+                          <CardContent className="p-6">
                             <div className="flex items-start justify-between mb-4">
-                              <div className="flex items-center gap-3">
-                                <Avatar><AvatarFallback className="font-black text-xs">{member.name[0].toUpperCase()}</AvatarFallback></Avatar>
-                                <div><p className="font-black text-sm uppercase">{member.name}</p><p className="text-[10px] font-bold text-primary uppercase">{member.role}</p></div>
+                              <div className="flex items-center gap-4">
+                                <Avatar className="h-12 w-12 border-2 border-primary/10"><AvatarFallback className="font-black text-sm bg-primary/5 text-primary">{member.name[0].toUpperCase()}</AvatarFallback></Avatar>
+                                <div><p className="font-black text-sm uppercase text-slate-800 leading-tight">{member.name}</p><p className="text-[10px] font-black text-primary uppercase mt-1 tracking-widest">{member.role}</p></div>
                               </div>
-                              <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setEditingOrgMember(member); setIsOrgMemberModalOpen(true); }}><Edit2 className="h-3.5 w-3.5" /></Button>
-                                <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => setFormData({ ...formData, orgChart: (formData.orgChart || []).filter(m => m.id !== member.id) })}><Trash2 className="h-3.5 w-3.5" /></Button>
+                              <div className="flex gap-1">
+                                <Button variant="ghost" size="icon" className="h-8 w-8 hover:bg-primary/5 text-primary" onClick={() => { setEditingOrgMember(member); setIsOrgMemberModalOpen(true); }}><Edit2 className="h-4 w-4" /></Button>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 hover:bg-red-50 text-destructive" onClick={() => setFormData({ ...formData, orgChart: (formData.orgChart || []).filter(m => m.id !== member.id) })}><Trash2 className="h-4 w-4" /></Button>
                               </div>
                             </div>
-                            <div className="space-y-2 border-t pt-3">
+                            <div className="space-y-3 border-t pt-4">
                               {member.trainingExpiryDate && (
-                                <div className="flex items-center justify-between"><span className="text-[9px] font-black uppercase text-slate-400">Scadenza:</span><Badge variant="outline" className="text-[9px] font-black">{format(parseISO(member.trainingExpiryDate), 'dd/MM/yyyy')}</Badge></div>
+                                <div className="flex items-center justify-between"><span className="text-[10px] font-black uppercase text-slate-400">Scadenza Formazione:</span><Badge variant="outline" className="text-[10px] font-black border-slate-200">{format(parseISO(member.trainingExpiryDate), 'dd/MM/yyyy')}</Badge></div>
                               )}
                               {member.trainingDocUrl && (
-                                <Button variant="link" className="h-auto p-0 text-[10px] font-black uppercase gap-1.5" onClick={() => handleFileDownload(member.trainingDocUrl!, member.trainingDocName || 'attestato.pdf')}><FileText className="h-3 w-3" /> Vedi Attestato</Button>
+                                <Button variant="outline" className="w-full h-9 rounded-xl text-[10px] font-black uppercase gap-2 border-primary/10 text-primary bg-primary/5 hover:bg-primary/10" onClick={() => handleFileDownload(member.trainingDocUrl!, member.trainingDocName || 'attestato.pdf')}><FileText className="h-4 w-4" /> Visualizza Attestato PDF</Button>
                               )}
                             </div>
                           </CardContent>
@@ -479,22 +576,25 @@ export default function ClientsPage() {
                   </div>
                 </TabsContent>
 
-                <TabsContent value="lavorazioni" className="h-full m-0 p-6 overflow-y-auto">
+                <TabsContent value="lavorazioni" className="h-full m-0 p-8 overflow-y-auto">
                   <div className="space-y-10">
                     <section className="space-y-4">
-                      <h3 className="text-lg font-black uppercase flex items-center gap-2"><Briefcase className="h-5 w-5 text-primary" /> Contratti e Commesse</h3>
-                      <div className="border rounded-xl overflow-hidden bg-white shadow-sm">
+                      <h3 className="text-lg font-black uppercase flex items-center gap-3"><Briefcase className="h-6 w-6 text-primary" /> Contratti e Commesse</h3>
+                      <div className="border rounded-2xl overflow-hidden bg-white shadow-sm">
                         <Table>
-                          <TableHeader className="bg-muted/50"><TableRow><TableHead className="font-bold text-[10px] uppercase">Protocollo</TableHead><TableHead className="font-bold text-[10px] uppercase">Oggetto</TableHead><TableHead className="text-right font-bold text-[10px] uppercase">Importo</TableHead><TableHead className="text-right font-bold text-[10px] uppercase">Azioni</TableHead></TableRow></TableHeader>
+                          <TableHeader className="bg-slate-50/50"><TableRow><TableHead className="font-black text-[10px] uppercase pl-6">Protocollo</TableHead><TableHead className="font-black text-[10px] uppercase">Oggetto della Fornitura</TableHead><TableHead className="text-right font-black text-[10px] uppercase">Importo Netto</TableHead><TableHead className="text-right font-black text-[10px] uppercase pr-6">Azioni</TableHead></TableRow></TableHeader>
                           <TableBody>
                             {jobs.filter(j => j.clientId === selectedClient?.id && !j.id.startsWith('SCD-')).map(job => (
-                              <TableRow key={job.id}>
-                                <TableCell className="font-mono text-xs font-bold text-primary">{job.id}</TableCell>
-                                <TableCell className="font-medium text-sm">{job.title}</TableCell>
-                                <TableCell className="text-right font-bold text-sm">€{job.value.toLocaleString('it-IT')}</TableCell>
-                                <TableCell className="text-right"><Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(job.id)}><Eye className="h-4 w-4" /></Button></TableCell>
+                              <TableRow key={job.id} className="hover:bg-slate-50/50 transition-colors">
+                                <TableCell className="font-mono text-xs font-black text-primary pl-6">{job.id}</TableCell>
+                                <TableCell className="font-bold text-sm text-slate-700">{job.title}</TableCell>
+                                <TableCell className="text-right font-black text-sm text-slate-800">€{job.value.toLocaleString('it-IT')}</TableCell>
+                                <TableCell className="text-right pr-6"><Button variant="ghost" size="icon" className="h-9 w-9 text-primary hover:bg-primary/10 rounded-xl" onClick={() => setViewingContractId(job.id)}><Eye className="h-5 w-5" /></Button></TableCell>
                               </TableRow>
                             ))}
+                            {jobs.filter(j => j.clientId === selectedClient?.id && !j.id.startsWith('SCD-')).length === 0 && (
+                              <TableRow><TableCell colSpan={4} className="h-32 text-center text-muted-foreground italic">Nessun contratto registrato.</TableCell></TableRow>
+                            )}
                           </TableBody>
                         </Table>
                       </div>
@@ -506,45 +606,50 @@ export default function ClientsPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Sincronizzazione Modale Preview Contratto */}
+        {/* Modal Preview Contratto */}
         <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
           <DialogContent className="sm:max-w-[1000px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
-                  <div className="p-3 bg-primary/10 text-primary rounded-2xl"><Briefcase className="h-8 w-8" /></div>
-                  <div><DialogTitle className="text-2xl font-black">Protocollo {viewingContract?.id}</DialogTitle><DialogDescription className="font-bold text-[10px] uppercase">{selectedClient?.name}</DialogDescription></div>
+                  <div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><Briefcase className="h-8 w-8" /></div>
+                  <div><DialogTitle className="text-2xl font-black tracking-tight">Protocollo {viewingContract?.id}</DialogTitle><DialogDescription className="font-black text-[10px] uppercase text-slate-500 mt-1">{selectedClient?.name}</DialogDescription></div>
                 </div>
-                <Button variant="outline" size="sm" onClick={() => viewingContract && downloadPdf('contract-preview-container', `Contratto_${viewingContract.id}.pdf`)} disabled={isExporting}>{isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} PDF</Button>
+                <Button variant="outline" size="sm" className="gap-2 font-black text-[10px] uppercase rounded-xl h-10 px-5 shadow-sm bg-white" onClick={() => viewingContract && downloadPdf('contract-preview-container', `Contratto_${viewingContract.id}.pdf`)} disabled={isExporting}>{isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} PDF</Button>
               </div>
             </DialogHeader>
             {viewingContract && (
               <Tabs defaultValue="anteprima" className="flex-1 flex flex-col overflow-hidden">
-                <div className="px-8 bg-white border-b"><TabsList className="bg-transparent h-14 p-0 gap-8"><TabsTrigger value="anteprima" className="rounded-none h-full px-0 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none">Documento</TabsTrigger><TabsTrigger value="formazione" className="rounded-none h-full px-0 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none">Corsisti</TabsTrigger><TabsTrigger value="pagamenti" className="rounded-none h-full px-0 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none">Pagamenti</TabsTrigger><TabsTrigger value="chat" className="rounded-none h-full px-0 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none">Chat Interna</TabsTrigger></TabsList></div>
+                <div className="px-8 bg-white border-b shadow-sm"><TabsList className="bg-transparent h-14 p-0 gap-10"><TabsTrigger value="anteprima" className="rounded-none h-full px-0 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none">Documento</TabsTrigger><TabsTrigger value="formazione" className="rounded-none h-full px-0 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none">Corsisti</TabsTrigger><TabsTrigger value="pagamenti" className="rounded-none h-full px-0 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none">Pagamenti</TabsTrigger><TabsTrigger value="chat" className="rounded-none h-full px-0 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none">Chat Interna</TabsTrigger></TabsList></div>
                 <div className="flex-1 overflow-hidden bg-slate-100/50">
                   <TabsContent value="anteprima" className="h-full m-0 p-8 overflow-y-auto">
-                    <div id="contract-preview-container" className="max-w-4xl mx-auto py-10 bg-white p-12 min-h-[1100px] border shadow-xl relative rounded-lg">
+                    <div id="contract-preview-container" className="max-w-4xl mx-auto py-10 bg-white shadow-xl p-12 min-h-[1100px] border border-slate-200 relative rounded-lg">
                       <div className="absolute top-0 left-0 w-full h-2 bg-primary" />
-                      <div className="flex justify-between border-b-2 pb-10 mb-12">
-                        <div>{logo && <img src={logo.imageUrl} alt="Logo" width="140" className="mb-4" />}<h2 className="text-2xl font-black text-primary uppercase">Chemichal S.p.A.</h2></div>
-                        <div className="text-right"><h1 className="text-4xl font-black uppercase">Contratto</h1><p className="text-sm font-black text-primary">RIF: {viewingContract.id}</p></div>
+                      <div className="flex justify-between items-start border-b-2 border-slate-100 pb-10 mb-12">
+                        <div className="space-y-2">{logo && <img src={logo.imageUrl} alt="Logo" width="140" className="mb-4 object-contain" />}<h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2><p className="text-[10px] leading-relaxed text-slate-500 font-bold max-w-[250px]">Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />P.IVA 01787260767 - Numero Verde 800980404</p></div>
+                        <div className="text-right space-y-1"><h1 className="text-4xl font-black tracking-tighter uppercase text-slate-900">Contratto</h1><p className="text-sm font-black text-primary">RIF: {viewingContract.id}</p><p className="text-[10px] font-bold text-slate-400">Emesso il {formatDisplayDate(viewingContract.startDate)}</p></div>
                       </div>
-                      <div className="grid grid-cols-2 gap-12 mb-12"><div><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1">Committente</h3><p className="text-lg font-black">{selectedClient?.name}</p></div></div>
+                      <div className="grid grid-cols-2 gap-12 mb-12"><div><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Committente</h3><p className="text-lg font-black text-slate-800 uppercase">{selectedClient?.name}</p><p className="text-xs font-medium text-slate-500">{selectedClient?.address}</p><p className="text-xs font-medium text-slate-500">{selectedClient?.city} ({selectedClient?.province})</p></div></div>
                       <div className="border rounded-xl overflow-hidden mb-8">
-                        <Table><TableHeader className="bg-slate-50"><TableRow><TableHead className="text-[10px] font-black uppercase">Servizio</TableHead><TableHead className="text-[10px] font-black text-right uppercase">Totale</TableHead></TableRow></TableHeader>
-                          <TableBody>{viewingContract.items?.map((item, idx) => (<TableRow key={idx}><TableCell className="text-xs font-black py-5">{item.name}</TableCell><TableCell className="text-xs text-right font-black">€{(item.price * item.qty).toLocaleString('it-IT')}</TableCell></TableRow>))}</TableBody>
+                        <Table><TableHeader className="bg-slate-50"><TableRow><TableHead className="text-[10px] font-black uppercase py-4 pl-6">Servizio</TableHead><TableHead className="text-[10px] font-black text-right uppercase">Costo Unit.</TableHead><TableHead className="text-[10px] font-black text-center uppercase">Qtà</TableHead><TableHead className="text-[10px] font-black text-right uppercase pr-6">Totale</TableHead></TableRow></TableHeader>
+                          <TableBody>{viewingContract.items?.map((item, idx) => (<TableRow key={idx} className="border-b border-slate-100 last:border-0"><TableCell className="text-xs font-black py-5 pl-6 uppercase">{item.name}</TableCell><TableCell className="text-xs text-right font-medium text-slate-600">€{item.price.toLocaleString('it-IT')}</TableCell><TableCell className="text-xs text-center font-bold">{item.qty}</TableCell><TableCell className="text-xs text-right font-black pr-6">€{(item.price * item.qty).toLocaleString('it-IT')}</TableCell></TableRow>))}</TableBody>
                         </Table>
                       </div>
-                      <div className="mt-auto bg-slate-50 p-8 rounded-2xl border-2 border-dashed flex justify-between items-center"><span className="text-lg font-black uppercase text-slate-900">Importo Totale</span><span className="text-3xl font-black text-primary">€{viewingContract.value.toLocaleString('it-IT')}</span></div>
+                      <div className="mt-auto space-y-3 bg-slate-50 p-8 rounded-2xl border-2 border-dashed">
+                        <div className="flex justify-between items-center text-xs font-bold text-slate-500"><span className="uppercase tracking-widest">Imponibile Netto</span><span>€{(viewingContract.value / 1.22).toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
+                        <div className="flex justify-between items-center text-xs font-bold text-slate-500"><span className="uppercase tracking-widest">IVA 22%</span><span>€{(viewingContract.value - (viewingContract.value / 1.22)).toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
+                        <Separator className="my-4 bg-slate-200" />
+                        <div className="flex justify-between items-center"><span className="text-lg font-black uppercase tracking-tighter text-slate-900">Importo Totale</span><span className="text-3xl font-black text-primary tracking-tighter">€{viewingContract.value.toLocaleString('it-IT')}</span></div>
+                      </div>
                     </div>
                   </TabsContent>
                   <TabsContent value="formazione" className="h-full m-0 p-8 overflow-y-auto">
                     <div className="max-w-5xl mx-auto space-y-8">
                       {viewingContract.items?.filter(it => (it.trainees?.length || 0) > 0).map((item, sIdx) => (
                         <div key={sIdx} className="space-y-4">
-                          <h4 className="font-black text-primary uppercase text-sm border-b pb-2">{item.name}</h4>
+                          <h4 className="font-black text-primary uppercase text-sm border-b pb-2 tracking-widest">{item.name}</h4>
                           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                            {item.trainees?.map((t, tIdx) => (<Card key={tIdx} className="p-4 bg-white"><p className="font-black text-sm uppercase">{t.name}</p><p className="text-[10px] text-muted-foreground mt-1">{t.birthDate} - {t.birthPlace}</p></Card>))}
+                            {item.trainees?.map((t, tIdx) => (<Card key={tIdx} className="p-5 bg-white border-none shadow-sm"><p className="font-black text-sm uppercase text-slate-800">{t.name}</p><p className="text-[10px] text-muted-foreground font-bold mt-2 uppercase flex items-center gap-1.5"><Calendar className="h-3 w-3" /> {formatDisplayDate(t.birthDate)} - {t.birthPlace}</p></Card>))}
                           </div>
                         </div>
                       ))}
@@ -552,49 +657,52 @@ export default function ClientsPage() {
                   </TabsContent>
                   <TabsContent value="pagamenti" className="h-full m-0 p-8 overflow-y-auto">
                     <div className="max-w-5xl mx-auto grid grid-cols-3 gap-6">
-                      <Card className="p-6"><p className="text-[10px] font-black uppercase text-slate-500 mb-2">Totale</p><p className="text-3xl font-black">€{viewingContract.value.toLocaleString('it-IT')}</p></Card>
-                      <Card className="p-6"><p className="text-[10px] font-black uppercase text-green-600 mb-2">Incassato</p><p className="text-3xl font-black text-green-600">€{(viewingContract.payments?.reduce((a,b)=>a+b.amount,0) || 0).toLocaleString('it-IT')}</p></Card>
+                      <Card className="p-8 border-none shadow-sm bg-white"><p className="text-[10px] font-black uppercase text-slate-500 mb-2 tracking-widest">Totale Contratto</p><p className="text-3xl font-black text-slate-800">€{viewingContract.value.toLocaleString('it-IT')}</p></Card>
+                      <Card className="p-8 border-none shadow-sm bg-white"><p className="text-[10px] font-black uppercase text-green-600 mb-2 tracking-widest">Incassato</p><p className="text-3xl font-black text-green-600">€{(viewingContract.payments?.reduce((a,b)=>a+b.amount,0) || 0).toLocaleString('it-IT')}</p></Card>
                     </div>
                   </TabsContent>
                   <TabsContent value="chat" className="h-full m-0 p-8 flex flex-col overflow-hidden">
-                    <div className="flex-1 overflow-y-auto mb-6 space-y-6">
+                    <div className="flex-1 overflow-y-auto mb-6 space-y-6 max-w-4xl mx-auto w-full">
                       {(viewingContract.internalMessages || []).map((msg, i) => (
                         <div key={i} className={cn("flex flex-col max-w-[85%]", msg.authorId === currentUserProfile?.id ? "ml-auto items-end" : "mr-auto items-start")}>
-                          <div className={cn("px-5 py-4 rounded-3xl shadow-sm text-sm font-medium", msg.authorId === currentUserProfile?.id ? "bg-primary text-white rounded-tr-none" : "bg-white text-slate-700 rounded-tl-none")}>{msg.text}</div>
-                          <p className="text-[9px] text-slate-400 font-bold uppercase mt-1 px-2">{msg.date}</p>
+                          <div className={cn("px-5 py-4 rounded-3xl shadow-sm text-sm font-medium", msg.authorId === currentUserProfile?.id ? "bg-primary text-white rounded-tr-none" : "bg-white text-slate-700 rounded-tl-none border")}>{msg.text}</div>
+                          <p className="text-[9px] text-slate-400 font-black uppercase mt-2 px-2">{msg.date} • {users.find(u=>u.id===msg.authorId)?.name}</p>
                         </div>
                       ))}
                     </div>
                     <div className="max-w-4xl mx-auto w-full flex gap-3 items-center bg-white p-2 rounded-3xl border-2 shadow-lg">
-                      <Input placeholder="Digita un messaggio..." className="border-none h-12 px-4 shadow-none" value={chatMessage} onChange={e => setChatMessage(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleSendMessage()} />
-                      <Button size="icon" className="rounded-2xl h-12 w-12" onClick={handleSendMessage} disabled={!chatMessage.trim()}><Send className="h-5 w-5" /></Button>
+                      <Input placeholder="Scrivi un messaggio operativo..." className="border-none h-12 px-4 shadow-none focus-visible:ring-0 font-medium" value={chatMessage} onChange={e => setChatMessage(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleSendMessage()} />
+                      <Button size="icon" className="rounded-2xl h-12 w-12 shadow-lg shadow-primary/20" onClick={handleSendMessage} disabled={!chatMessage.trim()}><Send className="h-5 w-5" /></Button>
                     </div>
                   </TabsContent>
                 </div>
               </Tabs>
             )}
-            <DialogFooter className="p-8 border-t bg-slate-50/50"><Button variant="outline" className="font-black text-xs uppercase rounded-2xl h-12 px-12" onClick={() => setViewingContractId(null)}>Chiudi</Button></DialogFooter>
+            <DialogFooter className="p-8 border-t bg-slate-50/50"><Button variant="outline" className="font-black text-xs uppercase tracking-widest rounded-2xl h-12 px-12" onClick={() => setViewingContractId(null)}>Chiudi Dettaglio</Button></DialogFooter>
           </DialogContent>
         </Dialog>
 
         {/* Modal Importa da Formazione */}
         <Dialog open={isImportFromTrainingOpen} onOpenChange={setIsImportFromTrainingOpen}>
-          <DialogContent className="sm:max-w-[600px] h-[70vh] flex flex-col p-0 overflow-hidden">
-            <DialogHeader className="p-6 border-b bg-slate-50/50"><DialogTitle className="flex items-center gap-2 font-black"><GraduationCap className="h-6 w-6 text-primary" /> Seleziona da Formazione</DialogTitle></DialogHeader>
+          <DialogContent className="sm:max-w-[600px] h-[70vh] flex flex-col p-0 overflow-hidden rounded-[2rem] border-none shadow-2xl">
+            <DialogHeader className="p-6 border-b bg-slate-50/50"><DialogTitle className="flex items-center gap-3 font-black text-xl"><GraduationCap className="h-7 w-7 text-primary" /> Selezione Anagrafiche da Formazione</DialogTitle></DialogHeader>
             <div className="flex-1 overflow-hidden">
               <ScrollArea className="h-full p-6">
                 <div className="space-y-6">
                   {jobs.filter(j => j.clientId === selectedClient?.id && j.status === 'scheduled').map(job => (
-                    <div key={job.id} className="space-y-3">
-                      <div className="flex items-center justify-between border-b pb-1"><Badge variant="outline" className="text-[9px]">{job.id}</Badge><span className="text-[10px] font-black uppercase text-primary">Scadenza: {job.endDate}</span></div>
+                    <div key={job.id} className="space-y-3 bg-white p-4 rounded-2xl border shadow-sm">
+                      <div className="flex items-center justify-between border-b border-dashed pb-2"><Badge variant="outline" className="text-[9px] font-black border-primary/20 text-primary">{job.id}</Badge><span className="text-[10px] font-black uppercase text-slate-400">Termine: {formatDisplayDate(job.endDate)}</span></div>
                       {job.items?.flatMap(it => it.trainees || []).map((trainee, idx) => (
-                        <div key={idx} className="p-4 bg-white border rounded-xl flex items-center justify-between hover:ring-2 ring-primary/20 cursor-pointer" onClick={() => handleImportFromTraining(trainee, job.endDate)}>
-                          <div><p className="font-black text-sm uppercase">{trainee.name}</p><p className="text-[10px] text-muted-foreground uppercase font-bold">{trainee.jobRole || 'Dipendente'}</p></div>
-                          <Button size="sm" variant="ghost" className="text-primary font-black uppercase text-[10px]"><Plus className="h-4 w-4 mr-1" /> Importa</Button>
+                        <div key={idx} className="p-4 bg-slate-50/50 border rounded-xl flex items-center justify-between hover:bg-primary/5 hover:border-primary/20 transition-all cursor-pointer group" onClick={() => handleImportFromTraining(trainee, job.endDate)}>
+                          <div><p className="font-black text-sm uppercase text-slate-800">{trainee.name}</p><p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest">{trainee.jobRole || 'Dipendente'}</p></div>
+                          <Button size="sm" variant="ghost" className="text-primary font-black uppercase text-[10px] opacity-0 group-hover:opacity-100 transition-opacity"><Plus className="h-4 w-4 mr-1" /> Importa</Button>
                         </div>
                       ))}
                     </div>
                   ))}
+                  {jobs.filter(j => j.clientId === selectedClient?.id && j.status === 'scheduled').length === 0 && (
+                    <div className="text-center py-20 text-muted-foreground italic"><p>Nessun corsista trovato in formazione.</p></div>
+                  )}
                 </div>
               </ScrollArea>
             </div>
@@ -603,22 +711,22 @@ export default function ClientsPage() {
 
         {/* Modal Gestione Membro Organigramma */}
         <Dialog open={isOrgMemberModalOpen} onOpenChange={setIsOrgMemberModalOpen}>
-          <DialogContent className="sm:max-w-[500px]">
-            <DialogHeader><DialogTitle className="font-black">{editingOrgMember ? 'Modifica Membro' : 'Nuovo Membro'}</DialogTitle></DialogHeader>
-            <div className="grid gap-6 py-4">
-              <div className="space-y-2"><Label>Nominativo</Label><Input value={editingOrgMember?.name || ""} onChange={e => setEditingOrgMember(prev => ({ ...prev!, name: e.target.value }))} /></div>
-              <div className="space-y-2"><Label>Ruolo</Label><Input value={editingOrgMember?.role || ""} onChange={e => setEditingOrgMember(prev => ({ ...prev!, role: e.target.value }))} /></div>
+          <DialogContent className="sm:max-w-[500px] rounded-3xl border-none shadow-2xl">
+            <DialogHeader className="p-6 border-b bg-slate-50/50"><DialogTitle className="font-black text-xl">{editingOrgMember ? 'Modifica Collaboratore' : 'Nuovo Membro Organigramma'}</DialogTitle></DialogHeader>
+            <div className="grid gap-6 py-8 px-6">
+              <div className="space-y-2"><Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Nominativo Completo</Label><Input className="h-12 rounded-xl bg-slate-50 border-none shadow-inner" value={editingOrgMember?.name || ""} onChange={e => setEditingOrgMember(prev => ({ ...prev!, name: e.target.value }))} /></div>
+              <div className="space-y-2"><Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Ruolo / Incarico</Label><Input className="h-12 rounded-xl bg-slate-50 border-none shadow-inner" value={editingOrgMember?.role || ""} onChange={e => setEditingOrgMember(prev => ({ ...prev!, role: e.target.value }))} /></div>
               <div className="space-y-2">
-                <Label>Attestato (PDF)</Label>
-                <div className="flex items-center gap-2">
-                  <Button variant="outline" className="w-full gap-2 font-bold" onClick={() => attestationInputRef.current?.click()}><Upload className="h-4 w-4" /> Carica PDF</Button>
+                <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Documento Formazione (PDF)</Label>
+                <div className="flex items-center gap-3">
+                  <Button variant="outline" className="flex-1 h-12 gap-2 font-black text-[10px] uppercase border-dashed border-2 rounded-xl" onClick={() => attestationInputRef.current?.click()}><Upload className="h-4 w-4" /> Carica Attestato</Button>
                   <input type="file" className="hidden" ref={attestationInputRef} accept=".pdf" onChange={handleUploadAttestation} />
                 </div>
-                {editingOrgMember?.trainingDocName && <p className="text-[10px] font-black text-green-600 uppercase flex items-center gap-1"><Check className="h-3 w-3" /> {editingOrgMember.trainingDocName}</p>}
+                {editingOrgMember?.trainingDocName && <p className="text-[10px] font-black text-green-600 uppercase flex items-center gap-1.5 mt-2 bg-green-50 p-2 rounded-lg border border-green-100"><Check className="h-3 w-3" /> {editingOrgMember.trainingDocName}</p>}
               </div>
             </div>
-            <DialogFooter>
-              <Button onClick={() => {
+            <DialogFooter className="p-6 border-t bg-slate-50/50">
+              <Button className="w-full font-black h-12 rounded-xl shadow-lg" onClick={() => {
                 if (editingOrgMember) {
                   const updatedOrg = (formData.orgChart || []).map(m => m.id === editingOrgMember.id ? editingOrgMember : m);
                   setFormData({ ...formData, orgChart: updatedOrg });
@@ -627,7 +735,7 @@ export default function ClientsPage() {
                   setFormData({ ...formData, orgChart: [...(formData.orgChart || []), newMember] });
                 }
                 setIsOrgMemberModalOpen(false);
-              }}>Salva</Button>
+              }}>Salva Collaboratore</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
