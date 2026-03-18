@@ -50,7 +50,8 @@ import {
   CreditCard,
   Percent,
   TrendingUp,
-  Calendar
+  Calendar,
+  Zap
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -101,7 +102,7 @@ export default function ContrattiPage() {
 
   // Economic State
   const [adjustmentType, setAdjustmentType] = useState<'discount' | 'surcharge'>('discount');
-  const [adjustmentAmount, setAdjustmentAmount] = useState(0);
+  const [adjustmentPercentage, setAdjustmentPercentage] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState<'contanti' | 'assegno' | 'bonifico' | 'carta'>('bonifico');
   const [paymentJustification, setPaymentJustification] = useState("");
   const [initialPayment, setInitialPayment] = useState(0);
@@ -130,16 +131,18 @@ export default function ContrattiPage() {
     return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
   }, [authUser, users]);
 
-  const viewingContract = useMemo(() => allJobs.find(j => j.id === viewingContractId), [allJobs, viewingContractId]);
-
   const subtotal = useMemo(() => {
     return newContractItems.reduce((acc, item) => acc + (item.price * item.qty), 0);
   }, [newContractItems]);
 
+  const adjustmentValue = useMemo(() => {
+    return (subtotal * (adjustmentPercentage / 100));
+  }, [subtotal, adjustmentPercentage]);
+
   const totalValue = useMemo(() => {
-    if (adjustmentType === 'discount') return Math.max(0, subtotal - adjustmentAmount);
-    return subtotal + adjustmentAmount;
-  }, [subtotal, adjustmentType, adjustmentAmount]);
+    if (adjustmentType === 'discount') return Math.max(0, subtotal - adjustmentValue);
+    return subtotal + adjustmentValue;
+  }, [subtotal, adjustmentType, adjustmentValue]);
 
   const remainingBalance = useMemo(() => {
     return Math.max(0, totalValue - initialPayment);
@@ -158,7 +161,7 @@ export default function ContrattiPage() {
     setActiveCategory(null);
     setActiveSubcategory(null);
     setAdjustmentType('discount');
-    setAdjustmentAmount(0);
+    setAdjustmentPercentage(0);
     setPaymentMethod('bonifico');
     setPaymentJustification("");
     setInitialPayment(0);
@@ -323,8 +326,9 @@ export default function ContrattiPage() {
       value: totalValue,
       originalValue: subtotal,
       adjustmentType,
-      adjustmentAmount,
-      discount: adjustmentType === 'discount' ? adjustmentAmount : 0,
+      adjustmentPercentage,
+      adjustmentAmount: adjustmentValue,
+      discount: adjustmentType === 'discount' ? adjustmentValue : 0,
       initialPayment,
       paymentMethod,
       paymentProofName: paymentJustification,
@@ -342,6 +346,17 @@ export default function ContrattiPage() {
     toast({ title: "Contratto salvato", description: `Pratica ${newJob.id} archiviata.` });
   };
 
+  const handleImportTrainee = (trainee: TraineeInfo) => {
+    if (importTargetIdx === null) return;
+    const current = [...newContractItems];
+    current[importTargetIdx].trainees = [
+      ...(current[importTargetIdx].trainees || []),
+      { ...trainee, id: Math.random().toString(36).substr(2, 9) }
+    ];
+    setNewContractItems(current);
+    toast({ title: "Corsista importato", description: trainee.name });
+  };
+
   const availableTraineesToImport = useMemo(() => {
     if (importTargetIdx === null) return [];
     const allAddedTrainees: TraineeInfo[] = [];
@@ -357,17 +372,6 @@ export default function ContrattiPage() {
     const targetItemTrainees = newContractItems[importTargetIdx].trainees || [];
     return allAddedTrainees.filter(t => !targetItemTrainees.some(existing => existing.name === t.name));
   }, [newContractItems, importTargetIdx]);
-
-  const handleImportTrainee = (trainee: TraineeInfo) => {
-    if (importTargetIdx === null) return;
-    const current = [...newContractItems];
-    current[importTargetIdx].trainees = [
-      ...(current[importTargetIdx].trainees || []),
-      { ...trainee, id: Math.random().toString(36).substr(2, 9) }
-    ];
-    setNewContractItems(current);
-    toast({ title: "Corsista importato", description: trainee.name });
-  };
 
   const filteredJobs = useMemo(() => {
     if (!currentUserProfile) return [];
@@ -554,11 +558,11 @@ export default function ContrattiPage() {
 
               {/* STEP 4: FINANCIAL SUMMARY */}
               {step === 4 && (
-                <div className="max-w-4xl mx-auto space-y-10 animate-in fade-in zoom-in-95">
+                <div className="max-w-5xl mx-auto space-y-10 animate-in fade-in zoom-in-95">
                   <div className="text-center space-y-2">
                     <div className="inline-flex p-4 bg-primary/10 text-primary rounded-3xl mb-2"><Banknote className="h-12 w-12" /></div>
                     <h3 className="text-3xl font-black tracking-tighter">Riepilogo Economico</h3>
-                    <p className="text-slate-500 font-medium">Definisci acconti, sconti e scadenze dei pagamenti.</p>
+                    <p className="text-slate-500 font-medium">Definisci acconti, sconti percentuali e scadenze dei pagamenti.</p>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
@@ -576,13 +580,16 @@ export default function ContrattiPage() {
                           </div>
                         </RadioGroup>
                         <div className="space-y-2">
-                          <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">Importo Regolazione (€)</Label>
-                          <Input type="number" value={adjustmentAmount} onChange={e => setAdjustmentAmount(parseFloat(e.target.value) || 0)} className="h-12 text-lg font-black bg-slate-50 border-none rounded-xl" />
+                          <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">Percentuale Regolazione (%)</Label>
+                          <div className="relative">
+                            <Zap className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-primary" />
+                            <Input type="number" min={0} max={100} value={adjustmentPercentage} onChange={e => setAdjustmentPercentage(parseFloat(e.target.value) || 0)} className="h-12 pl-10 text-lg font-black bg-slate-50 border-none rounded-xl" />
+                          </div>
                         </div>
                       </div>
 
                       <div className="space-y-4">
-                        <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">Metodo di Pagamento Predefinito</Label>
+                        <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">Modalità di Pagamento e Acconto</Label>
                         <div className="grid grid-cols-2 gap-2">
                           {[
                             { id: 'bonifico', label: 'Bonifico', icon: Banknote },
@@ -597,48 +604,52 @@ export default function ContrattiPage() {
                           ))}
                         </div>
 
-                        {['bonifico', 'contanti', 'assegno'].includes(paymentMethod) && (
-                          <div className="space-y-2 mt-4 animate-in fade-in slide-in-from-top-2">
-                            <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">Giustificativo / Riferimento</Label>
-                            <div className="relative">
-                              <FileText className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4 bg-slate-50 p-4 rounded-2xl">
+                          <div className="space-y-2">
+                            <Label className="text-[9px] font-black uppercase text-primary">Somma Versata (€)</Label>
+                            <Input 
+                              type="number" 
+                              value={initialPayment} 
+                              onChange={e => setInitialPayment(parseFloat(e.target.value) || 0)} 
+                              className="h-10 font-black border-none bg-white shadow-sm rounded-xl" 
+                            />
+                          </div>
+                          {['bonifico', 'contanti', 'assegno'].includes(paymentMethod) && (
+                            <div className="space-y-2">
+                              <Label className="text-[9px] font-black uppercase text-primary">Giustificativo</Label>
                               <Input 
-                                placeholder={
-                                  paymentMethod === 'bonifico' ? "Inserisci CRO/TRN..." :
-                                  paymentMethod === 'assegno' ? "N. Assegno e Banca..." :
-                                  "Note sul versamento..."
-                                }
-                                className="h-12 pl-10 bg-slate-50 border-none rounded-xl text-xs font-medium"
+                                placeholder={paymentMethod === 'bonifico' ? "CRO/TRN..." : "Note..."}
                                 value={paymentJustification}
                                 onChange={e => setPaymentJustification(e.target.value)}
+                                className="h-10 border-none bg-white shadow-sm rounded-xl text-[10px]"
                               />
                             </div>
-                          </div>
-                        )}
+                          )}
+                        </div>
                       </div>
                     </Card>
 
                     <Card className="rounded-[2.5rem] border-none shadow-xl bg-slate-900 text-white p-8 space-y-8 flex flex-col">
                       <div className="space-y-6">
                         <div className="flex justify-between items-center text-slate-400 uppercase text-[10px] font-black tracking-widest border-b border-white/10 pb-4">
-                          <span>Totale Imponibile</span>
+                          <span>Totale Imponibile (Lordo)</span>
                           <span className="text-white">€{subtotal.toLocaleString('it-IT')}</span>
                         </div>
                         <div className="flex justify-between items-center">
-                          <span className="text-slate-400 uppercase text-[10px] font-black tracking-widest">{adjustmentType === 'discount' ? 'Sconto applicato' : 'Maggiorazione applicata'}</span>
-                          <span className={cn("font-black", adjustmentType === 'discount' ? "text-red-400" : "text-green-400")}>{adjustmentType === 'discount' ? '-' : '+'} €{adjustmentAmount.toLocaleString('it-IT')}</span>
+                          <span className="text-slate-400 uppercase text-[10px] font-black tracking-widest">
+                            {adjustmentType === 'discount' ? `Sconto (${adjustmentPercentage}%)` : `Maggiorazione (${adjustmentPercentage}%)`}
+                          </span>
+                          <span className={cn("font-black", adjustmentType === 'discount' ? "text-red-400" : "text-green-400")}>
+                            {adjustmentType === 'discount' ? '-' : '+'} €{adjustmentValue.toLocaleString('it-IT')}
+                          </span>
                         </div>
                         <div className="flex justify-between items-center bg-white/5 p-6 rounded-[2rem] border border-white/10 mt-4">
-                          <span className="uppercase text-[10px] font-black tracking-widest text-primary">Valore Finale</span>
+                          <span className="uppercase text-[10px] font-black tracking-widest text-primary">Valore Finale Contratto</span>
                           <span className="text-4xl font-black">€{totalValue.toLocaleString('it-IT')}</span>
                         </div>
                       </div>
 
                       <div className="mt-auto space-y-6 pt-8 border-t border-white/10">
-                        <div className="space-y-2">
-                          <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Acconto Versato al Contratti (€)</Label>
-                          <Input type="number" value={initialPayment} onChange={e => setInitialPayment(parseFloat(e.target.value) || 0)} className="h-12 text-lg font-black bg-white/10 border-none text-white rounded-xl focus-visible:ring-primary" />
-                        </div>
                         <div className="flex justify-between items-center">
                           <div className="flex flex-col">
                             <span className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Residuo da Saldare</span>
@@ -646,7 +657,7 @@ export default function ContrattiPage() {
                           </div>
                           {remainingBalance > 0 && (
                             <div className="flex flex-col items-end gap-2">
-                              <span className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Rateizzazione</span>
+                              <span className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Rateizzazione Residuo</span>
                               <div className="flex items-center gap-2">
                                 <Input type="number" min={1} max={12} value={installmentCount} onChange={e => setInstallmentCount(parseInt(e.target.value) || 1)} className="w-16 h-10 bg-white/10 border-none text-center font-black" />
                                 <Button variant="outline" size="sm" onClick={handleGenerateInstallments} className="h-10 rounded-xl bg-white text-slate-900 border-none hover:bg-slate-200 font-black text-[10px] uppercase">Genera</Button>
@@ -660,12 +671,12 @@ export default function ContrattiPage() {
 
                   {installments.length > 0 && (
                     <Card className="rounded-[2rem] border-none shadow-lg bg-white p-6 animate-in slide-in-from-bottom-4">
-                      <div className="flex items-center gap-3 mb-6"><Calendar className="h-5 w-5 text-primary" /><h4 className="text-xs font-black uppercase tracking-widest">Piano Rateale per l'insoluto</h4></div>
+                      <div className="flex items-center gap-3 mb-6"><Calendar className="h-5 w-5 text-primary" /><h4 className="text-xs font-black uppercase tracking-widest">Piano Rateale Programmato</h4></div>
                       <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
                         {installments.map((inst, i) => (
                           <div key={i} className="p-4 bg-slate-50 rounded-2xl border text-center space-y-1">
                             <p className="text-[8px] font-black text-slate-400 uppercase">Rata {i+1}</p>
-                            <p className="text-xs font-black text-slate-800">€{inst.amount}</p>
+                            <p className="text-xs font-black text-slate-800">€{inst.amount.toLocaleString('it-IT')}</p>
                             <p className="text-[9px] font-bold text-primary">{format(parseISO(inst.date), 'dd/MM/yy')}</p>
                           </div>
                         ))}
@@ -758,6 +769,67 @@ export default function ContrattiPage() {
               </div>
             </ScrollArea>
             <DialogFooter className="mt-6"><Button variant="outline" className="w-full rounded-xl font-bold" onClick={() => setIsImportTraineeModalOpen(false)}>Chiudi</Button></DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Preview Contratto (Detail Modal) */}
+        <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
+          <DialogContent className="sm:max-w-[1000px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <div className="p-3 bg-primary/10 text-primary rounded-2xl"><Briefcase className="h-8 w-8" /></div>
+                  <div><DialogTitle className="text-2xl font-black">Protocollo {allJobs.find(j => j.id === viewingContractId)?.id}</DialogTitle><DialogDescription className="font-bold text-[10px] uppercase">{allClients.find(c => c.id === allJobs.find(j => j.id === viewingContractId)?.clientId)?.name}</DialogDescription></div>
+                </div>
+                <Button variant="outline" size="sm" onClick={() => downloadPdf('contract-preview-container', `Contratto_${viewingContractId}.pdf`)} disabled={isExporting}>{isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} PDF</Button>
+              </div>
+            </DialogHeader>
+            {(() => {
+              const viewingContract = allJobs.find(j => j.id === viewingContractId);
+              if (!viewingContract) return null;
+              return (
+                <Tabs defaultValue="anteprima" className="flex-1 flex flex-col overflow-hidden">
+                  <div className="px-8 bg-white border-b"><TabsList className="bg-transparent h-14 p-0 gap-8"><TabsTrigger value="anteprima" className="rounded-none h-full px-0 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none">Documento</TabsTrigger><TabsTrigger value="formazione" className="rounded-none h-full px-0 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none">Corsisti</TabsTrigger><TabsTrigger value="pagamenti" className="rounded-none h-full px-0 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none">Pagamenti</TabsTrigger></TabsList></div>
+                  <div className="flex-1 overflow-hidden bg-slate-100/50">
+                    <TabsContent value="anteprima" className="h-full m-0 p-8 overflow-y-auto">
+                      <div id="contract-preview-container" className="max-w-4xl mx-auto py-10 bg-white p-12 min-h-[1100px] border shadow-xl relative rounded-lg">
+                        <div className="absolute top-0 left-0 w-full h-2 bg-primary" />
+                        <div className="flex justify-between border-b-2 pb-10 mb-12">
+                          <div>{logo && <img src={logo.imageUrl} alt="Logo" width="140" className="mb-4" />}<h2 className="text-2xl font-black text-primary uppercase">Chemichal S.p.A.</h2></div>
+                          <div className="text-right"><h1 className="text-4xl font-black uppercase">Contratto</h1><p className="text-sm font-black text-primary">RIF: {viewingContract.id}</p></div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-12 mb-12"><div><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1">Committente</h3><p className="text-lg font-black">{allClients.find(c => c.id === viewingContract.clientId)?.name}</p></div></div>
+                        <div className="border rounded-xl overflow-hidden mb-8">
+                          <Table><TableHeader className="bg-slate-50"><TableRow><TableHead className="text-[10px] font-black uppercase">Servizio</TableHead><TableHead className="text-[10px] font-black text-right uppercase">Totale</TableHead></TableRow></TableHeader>
+                            <TableBody>{viewingContract.items?.map((item, idx) => (<TableRow key={idx}><TableCell className="text-xs font-black py-5">{item.name}</TableCell><TableCell className="text-xs text-right font-black">€{(item.price * item.qty).toLocaleString('it-IT')}</TableCell></TableRow>))}</TableBody>
+                          </Table>
+                        </div>
+                        <div className="mt-auto bg-slate-50 p-8 rounded-2xl border-2 border-dashed flex justify-between items-center"><span className="text-lg font-black uppercase text-slate-900">Importo Totale</span><span className="text-3xl font-black text-primary">€{viewingContract.value.toLocaleString('it-IT')}</span></div>
+                      </div>
+                    </TabsContent>
+                    <TabsContent value="formazione" className="h-full m-0 p-8 overflow-y-auto">
+                      <div className="max-w-5xl mx-auto space-y-8">
+                        {viewingContract.items?.filter(it => (it.trainees?.length || 0) > 0).map((item, sIdx) => (
+                          <div key={sIdx} className="space-y-4">
+                            <h4 className="font-black text-primary uppercase text-sm border-b pb-2">{item.name}</h4>
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                              {item.trainees?.map((t, tIdx) => (<Card key={tIdx} className="p-4 bg-white"><p className="font-black text-sm uppercase">{t.name}</p><p className="text-[10px] text-muted-foreground mt-1">{t.birthDate} - {t.birthPlace}</p></Card>))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </TabsContent>
+                    <TabsContent value="pagamenti" className="h-full m-0 p-8 overflow-y-auto">
+                      <div className="max-w-5xl mx-auto grid grid-cols-3 gap-6">
+                        <Card className="p-6"><p className="text-[10px] font-black uppercase text-slate-500 mb-2">Totale</p><p className="text-3xl font-black">€{viewingContract.value.toLocaleString('it-IT')}</p></Card>
+                        <Card className="p-6"><p className="text-[10px] font-black uppercase text-green-600 mb-2">Incassato</p><p className="text-3xl font-black text-green-600">€{(viewingContract.initialPayment || 0).toLocaleString('it-IT')}</p></Card>
+                      </div>
+                    </TabsContent>
+                  </div>
+                </Tabs>
+              );
+            })()}
+            <DialogFooter className="p-8 border-t bg-slate-50/50"><Button variant="outline" className="font-black text-xs uppercase rounded-2xl h-12 px-12" onClick={() => setViewingContractId(null)}>Chiudi</Button></DialogFooter>
           </DialogContent>
         </Dialog>
 

@@ -166,6 +166,7 @@ export interface Contract {
   originalValue?: number;
   adjustmentType?: 'discount' | 'surcharge';
   adjustmentAmount?: number;
+  adjustmentPercentage?: number;
   discount?: number;
   initialPayment?: number;
   paymentProofName?: string;
