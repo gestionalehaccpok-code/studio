@@ -65,6 +65,7 @@ import { downloadPdf } from "@/lib/pdf-export";
 import { populateInspectionReport } from "@/ai/flows/ai-inspection-report-populator";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import Image from "next/image";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 
@@ -527,7 +528,7 @@ export default function InspectionsPage() {
                               <Label className="text-[9px] uppercase font-black ml-1">Tipologia Analisi</Label>
                               <Select value={a.analysisId} onValueChange={(v) => { const name = inspectionSettings.alimenti.find(x => x.id === v)?.name || ""; const nl = [...inspectionData.prelieviAlimenti]; nl[i] = { ...nl[i], analysisId: v, analysisName: name }; setInspectionData({ ...inspectionData, prelieviAlimenti: nl }); }}>
                                 <SelectTrigger className="rounded-xl bg-slate-50 border-none shadow-inner"><SelectValue placeholder="Seleziona..." /></SelectTrigger>
-                                <SelectContent>{inspectionSettings.alimenti.map(x => <SelectItem key={x.id} value={x.id}>{x.name}</SelectItem>)}</SelectContent>
+                                <SelectContent>{inspectionSettings.alimenti.map(x => <SelectItem key={x.id} value={x.id}>{a.name}</SelectItem>)}</SelectContent>
                               </Select>
                             </div>
                             <div className="space-y-1.5">
