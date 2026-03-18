@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -647,14 +646,40 @@ export default function ClientsPage() {
               <div className="px-6 border-b bg-white relative z-10">
                 <TabsList className="bg-transparent border-none p-0 h-12 gap-8">
                   <TabsTrigger value="anagrafica" className="rounded-none h-full px-0 gap-2 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none"><UserIcon className="h-4 w-4" /> Anagrafica</TabsTrigger>
+                  <TabsTrigger value="lavorazioni" className="rounded-none h-full px-0 gap-2 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none"><Briefcase className="h-4 w-4" /> Lavorazioni</TabsTrigger>
                   <TabsTrigger value="documenti" className="rounded-none h-full px-0 font-black text-xs uppercase gap-2 data-[state=active]:border-b-2 border-primary shadow-none"><FileStack className="h-4 w-4" /> Fascicolo</TabsTrigger>
                   <TabsTrigger value="organigramma" className="rounded-none h-full px-0 gap-2 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none"><Network className="h-4 w-4" /> Organigramma</TabsTrigger>
-                  <TabsTrigger value="lavorazioni" className="rounded-none h-full px-0 gap-2 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none"><Briefcase className="h-4 w-4" /> Lavorazioni</TabsTrigger>
                 </TabsList>
               </div>
               <div className="flex-1 overflow-hidden bg-slate-100/30">
                 <TabsContent value="anagrafica" className="h-full m-0 p-8 overflow-y-auto"><ClientForm formData={formData} setFormData={setFormData} isEdit /><div className="mt-8 flex justify-end gap-2"><Button onClick={handleSaveClient} className="font-black px-10 rounded-xl h-12 shadow-lg">Salva Modifiche</Button></div></TabsContent>
                 
+                <TabsContent value="lavorazioni" className="h-full m-0 p-8 overflow-y-auto">
+                  <div className="space-y-10">
+                    <section className="space-y-4">
+                      <h3 className="text-lg font-black uppercase flex items-center gap-3"><Briefcase className="h-6 w-6 text-primary" /> Contratti e Commesse</h3>
+                      <div className="border rounded-2xl overflow-hidden bg-white shadow-sm">
+                        <Table>
+                          <TableHeader className="bg-slate-50/50"><TableRow><TableHead className="font-black text-[10px] uppercase pl-6">Protocollo</TableHead><TableHead className="font-black text-[10px] uppercase">Oggetto della Fornitura</TableHead><TableHead className="text-right font-black text-[10px] uppercase">Importo Netto</TableHead><TableHead className="text-right font-black text-[10px] uppercase pr-6">Azioni</TableHead></TableRow></TableHeader>
+                          <TableBody>
+                            {jobs.filter(j => j.clientId === selectedClient?.id && !j.id.startsWith('SCD-')).map(job => (
+                              <TableRow key={job.id} className="hover:bg-slate-50/50 transition-colors">
+                                <TableCell className="font-mono text-xs font-black text-primary pl-6">{job.id}</TableCell>
+                                <TableCell className="font-bold text-sm text-slate-700">{job.title}</TableCell>
+                                <TableCell className="text-right font-black text-sm text-slate-800">€{job.value.toLocaleString('it-IT')}</TableCell>
+                                <TableCell className="text-right pr-6"><Button variant="ghost" size="icon" className="h-9 w-9 text-primary hover:bg-primary/10 rounded-xl" onClick={() => setViewingContractId(job.id)}><Eye className="h-5 w-5" /></Button></TableCell>
+                              </TableRow>
+                            ))}
+                            {jobs.filter(j => j.clientId === selectedClient?.id && !j.id.startsWith('SCD-')).length === 0 && (
+                              <TableRow><TableCell colSpan={4} className="h-32 text-center text-muted-foreground italic">Nessun contratto registrato.</TableCell></TableRow>
+                            )}
+                          </TableBody>
+                        </Table>
+                      </div>
+                    </section>
+                  </div>
+                </TabsContent>
+
                 <TabsContent value="documenti" className="h-full m-0 p-8 flex flex-col min-h-0">
                   <div className="space-y-8 flex flex-col h-full">
                     <Card className="border-none shadow-sm bg-white p-6 rounded-2xl">
@@ -769,32 +794,6 @@ export default function ClientsPage() {
                         </Card>
                       ))}
                     </div>
-                  </div>
-                </TabsContent>
-
-                <TabsContent value="lavorazioni" className="h-full m-0 p-8 overflow-y-auto">
-                  <div className="space-y-10">
-                    <section className="space-y-4">
-                      <h3 className="text-lg font-black uppercase flex items-center gap-3"><Briefcase className="h-6 w-6 text-primary" /> Contratti e Commesse</h3>
-                      <div className="border rounded-2xl overflow-hidden bg-white shadow-sm">
-                        <Table>
-                          <TableHeader className="bg-slate-50/50"><TableRow><TableHead className="font-black text-[10px] uppercase pl-6">Protocollo</TableHead><TableHead className="font-black text-[10px] uppercase">Oggetto della Fornitura</TableHead><TableHead className="text-right font-black text-[10px] uppercase">Importo Netto</TableHead><TableHead className="text-right font-black text-[10px] uppercase pr-6">Azioni</TableHead></TableRow></TableHeader>
-                          <TableBody>
-                            {jobs.filter(j => j.clientId === selectedClient?.id && !j.id.startsWith('SCD-')).map(job => (
-                              <TableRow key={job.id} className="hover:bg-slate-50/50 transition-colors">
-                                <TableCell className="font-mono text-xs font-black text-primary pl-6">{job.id}</TableCell>
-                                <TableCell className="font-bold text-sm text-slate-700">{job.title}</TableCell>
-                                <TableCell className="text-right font-black text-sm text-slate-800">€{job.value.toLocaleString('it-IT')}</TableCell>
-                                <TableCell className="text-right pr-6"><Button variant="ghost" size="icon" className="h-9 w-9 text-primary hover:bg-primary/10 rounded-xl" onClick={() => setViewingContractId(job.id)}><Eye className="h-5 w-5" /></Button></TableCell>
-                              </TableRow>
-                            ))}
-                            {jobs.filter(j => j.clientId === selectedClient?.id && !j.id.startsWith('SCD-')).length === 0 && (
-                              <TableRow><TableCell colSpan={4} className="h-32 text-center text-muted-foreground italic">Nessun contratto registrato.</TableCell></TableRow>
-                            )}
-                          </TableBody>
-                        </Table>
-                      </div>
-                    </section>
                   </div>
                 </TabsContent>
               </div>
