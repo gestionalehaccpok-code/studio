@@ -717,12 +717,31 @@ export default function ContrattiPage() {
                         </TableCell>
                         <TableCell className="text-right font-black text-primary">€{contract.value.toLocaleString('it-IT')}</TableCell>
                         <TableCell className="text-right pr-6">
-                          <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <div className="flex justify-end gap-1">
                             <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => { setViewingContractId(contract.id); }}><Eye className="h-4 w-4" /></Button>
-                            {isAdminOrOffice && <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" onClick={() => openAssignmentModal(contract)}><UserCog className="h-4 w-4" /></Button>}
-                            {isSuperadmin && <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" onClick={() => handleEditContract(contract)}><Edit2 className="h-4 w-4" /></Button>}
-                            {canArchive && <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400" onClick={() => updateJob(contract.id, { status: contract.status === 'archived' ? 'active' : 'archived' })}>{contract.status === 'archived' ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}</Button>}
-                            {isSuperadmin && (<AlertDialog><AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger><AlertDialogContent className="rounded-3xl border-none shadow-2xl"><AlertDialogHeader><div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div><AlertDialogTitle className="text-2xl font-black">Elimina Lavorazione</AlertDialogTitle><AlertDialogDescription className="text-sm font-medium text-slate-600">Sei sicuro di voler eliminare definitivamente il protocollo <strong className="text-slate-900">{contract.id}</strong>?</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2"><AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel><AlertDialogAction onClick={() => deleteJob(contract.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>)}
+                            {isAdminOrOffice && (
+                              <>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" onClick={() => openAssignmentModal(contract)}><UserCog className="h-4 w-4" /></Button>
+                                {isSuperadmin && <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" onClick={() => handleEditContract(contract)}><Edit2 className="h-4 w-4" /></Button>}
+                                {canArchive && <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400" onClick={() => updateJob(contract.id, { status: contract.status === 'archived' ? 'active' : 'archived' })}>{contract.status === 'archived' ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}</Button>}
+                                {isSuperadmin && (
+                                  <AlertDialog>
+                                    <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger>
+                                    <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                                      <AlertDialogHeader>
+                                        <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
+                                        <AlertDialogTitle className="text-2xl font-black">Elimina Lavorazione</AlertDialogTitle>
+                                        <AlertDialogDescription className="text-sm font-medium text-slate-600">Sei sicuro di voler eliminare definitivamente il protocollo <strong className="text-slate-900">{contract.id}</strong>?</AlertDialogDescription>
+                                      </AlertDialogHeader>
+                                      <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
+                                        <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
+                                        <AlertDialogAction onClick={() => deleteJob(contract.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina</AlertDialogAction>
+                                      </AlertDialogFooter>
+                                    </AlertDialogContent>
+                                  </AlertDialog>
+                                )}
+                              </>
+                            )}
                           </div>
                         </TableCell>
                       </TableRow>
@@ -781,7 +800,7 @@ export default function ContrattiPage() {
 
               <Separator className="bg-slate-200" />
 
-              {/* Sezione Nuova: Checklist Generale Commessa */}
+              {/* Sezione Checklist Generale */}
               <section className="space-y-6">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-black uppercase text-primary tracking-widest flex items-center gap-2">
@@ -793,7 +812,7 @@ export default function ContrattiPage() {
                 <div className="bg-white p-6 rounded-2xl border shadow-sm space-y-4">
                   <div className="flex gap-2">
                     <Input 
-                      placeholder="Aggiungi un'attività generale (es. Richiesta DURC, fatturazione acconto...)" 
+                      placeholder="Aggiungi un'attività generale..." 
                       className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-sm"
                       value={newChecklistItemLabel}
                       onChange={e => setNewChecklistItemLabel(e.target.value)}
@@ -812,16 +831,13 @@ export default function ContrattiPage() {
                         <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive opacity-0 group-hover:opacity-100" onClick={() => handleRemoveChecklistItem(item.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
                       </div>
                     ))}
-                    {assignChecklist.length === 0 && (
-                      <div className="text-center py-6 text-muted-foreground italic text-xs">Nessun task generale impostato.</div>
-                    )}
                   </div>
                 </div>
               </section>
 
               <Separator className="bg-slate-200" />
 
-              {/* Sezione 2: Gestione Analitica Servizi */}
+              {/* Sezione Gestione Analitica Servizi */}
               <section className="space-y-6">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-black uppercase text-primary tracking-widest flex items-center gap-2">
@@ -875,7 +891,7 @@ export default function ContrattiPage() {
                         </div>
                       </div>
 
-                      {/* Sezione Corsisti (se presenti) */}
+                      {/* Sezione Corsisti */}
                       {item.trainees && item.trainees.length > 0 && (
                         <div className="px-6 py-4 bg-primary/[0.02] border-b border-dashed">
                           <Label className="text-[9px] font-black uppercase text-primary tracking-widest flex items-center gap-2 mb-3">
@@ -900,12 +916,9 @@ export default function ContrattiPage() {
                       )}
 
                       <div className="p-6 bg-white space-y-4">
-                        <div className="flex items-center justify-between">
-                          <Label className="text-[9px] font-black uppercase text-muted-foreground tracking-widest flex items-center gap-2">
-                            <ListChecks className="h-3 w-3" /> Checklist Specifica Servizio
-                          </Label>
-                        </div>
-                        
+                        <Label className="text-[9px] font-black uppercase text-muted-foreground tracking-widest flex items-center gap-2">
+                          <ListChecks className="h-3 w-3" /> Checklist Specifica Servizio
+                        </Label>
                         <div className="space-y-3">
                           <div className="flex gap-2">
                             <Input 
@@ -917,7 +930,6 @@ export default function ContrattiPage() {
                             />
                             <Button size="sm" onClick={() => handleAddItemChecklist(idx)} className="h-9 rounded-xl px-4 gap-2 font-bold"><Plus className="h-3.5 w-3.5" /> Add</Button>
                           </div>
-
                           <div className="grid gap-2 pt-2">
                             {(item.operationalChecklist || []).map((chk) => (
                               <div key={chk.id} className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl group transition-all hover:bg-slate-100 border border-transparent hover:border-slate-200">
@@ -926,9 +938,6 @@ export default function ContrattiPage() {
                                 <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive opacity-0 group-hover:opacity-100" onClick={() => handleRemoveItemChecklist(idx, chk.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
                               </div>
                             ))}
-                            {(item.operationalChecklist || []).length === 0 && (
-                              <p className="text-[10px] italic text-muted-foreground text-center py-2">Nessun task specifico definito.</p>
-                            )}
                           </div>
                         </div>
                       </div>
@@ -1046,147 +1055,138 @@ export default function ContrattiPage() {
               {/* STEP 3: CONFIGURAZIONE SERVIZI E CORSISTI */}
               {step === 3 && (
                 <div className="space-y-10 animate-in fade-in duration-500">
-                  {newContractItems.length > 0 ? (
-                    newContractItems.map((item, idx) => {
-                      const isTraining = item.trainees !== undefined;
-                      return (
-                        <div key={item.serviceId} className="space-y-6">
-                          <div className="flex flex-col md:flex-row md:items-center justify-between border-b-2 border-primary/10 pb-4 gap-4">
-                            <div className="flex items-center gap-3">
-                              <div className={cn("p-2 rounded-xl", isTraining ? "bg-primary text-white" : "bg-slate-100 text-slate-500")}>
-                                {isTraining ? <GraduationCap className="h-5 w-5" /> : <Layers className="h-5 w-5" />}
-                              </div>
-                              <div>
-                                <h3 className="font-black text-xl uppercase tracking-tighter">{item.name}</h3>
-                                <p className="text-[10px] font-bold text-muted-foreground uppercase">
-                                  {isTraining ? "Calcolo quantità basato su partecipanti paganti" : "Configurazione parametri economici"}
-                                </p>
-                              </div>
+                  {newContractItems.map((item, idx) => {
+                    const isTraining = item.trainees !== undefined;
+                    return (
+                      <div key={item.serviceId} className="space-y-6">
+                        <div className="flex flex-col md:flex-row md:items-center justify-between border-b-2 border-primary/10 pb-4 gap-4">
+                          <div className="flex items-center gap-3">
+                            <div className={cn("p-2 rounded-xl", isTraining ? "bg-primary text-white" : "bg-slate-100 text-slate-500")}>
+                              {isTraining ? <GraduationCap className="h-5 w-5" /> : <Layers className="h-5 w-5" />}
                             </div>
-                            
-                            <div className="flex items-center gap-4 bg-white p-3 rounded-2xl border shadow-sm self-start md:self-auto">
-                              <div className="space-y-1">
-                                <Label className="text-[9px] font-black uppercase text-slate-400 ml-1">Prezzo Unitario</Label>
-                                <div className="relative">
-                                  <Euro className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
-                                  <input 
-                                    type="number" 
-                                    className="h-8 w-28 pl-6 text-xs font-black bg-slate-50 border-none shadow-inner rounded-lg focus:ring-1 ring-primary outline-none" 
-                                    value={item.price} 
-                                    onChange={e => handleUpdateItem(idx, { price: Number(e.target.value) })}
-                                  />
-                                </div>
-                              </div>
-                              <div className="space-y-1">
-                                <Label className="text-[9px] font-black uppercase text-slate-400 ml-1">Quantità</Label>
-                                <input 
-                                  type="number" 
-                                  className={cn(
-                                    "h-8 w-16 text-center text-xs font-black bg-slate-50 border-none shadow-inner rounded-lg focus:ring-1 ring-primary outline-none",
-                                    isTraining && "opacity-50 cursor-not-allowed bg-slate-100"
-                                  )}
-                                  value={item.qty} 
-                                  onChange={e => !isTraining && handleUpdateItem(idx, { qty: Number(e.target.value) })}
-                                  min={0}
-                                  readOnly={isTraining}
-                                />
-                              </div>
-                              <div className="pl-4 border-l ml-2 flex flex-col justify-center">
-                                <span className="text-[8px] font-black text-slate-400 uppercase">Totale Riga</span>
-                                <p className="text-sm font-black text-primary">€{(item.price * item.qty).toLocaleString('it-IT')}</p>
-                              </div>
+                            <div>
+                              <h3 className="font-black text-xl uppercase tracking-tighter">{item.name}</h3>
+                              <p className="text-[10px] font-bold text-muted-foreground uppercase">
+                                {isTraining ? "Calcolo quantità basato su partecipanti paganti" : "Configurazione parametri economici"}
+                              </p>
                             </div>
                           </div>
                           
-                          {isTraining && (
-                            <div className="space-y-6 bg-slate-50/50 p-6 rounded-[2rem] border-2 border-dashed border-slate-200">
-                              <div className="flex items-center justify-between">
-                                <h4 className="text-xs font-black uppercase text-slate-500 flex items-center gap-2">
-                                  <Users className="h-4 w-4" /> Registro Partecipanti ({item.trainees?.length || 0})
-                                </h4>
-                                <div className="flex gap-2">
-                                  <Button variant="outline" size="sm" className="rounded-xl font-black text-[10px] uppercase gap-2 h-8 border-primary/20 text-primary bg-white" onClick={() => { setImportTargetItemIdx(idx); setIsImportTraineesOpen(true); }}>
-                                    <Download className="h-3 w-3" /> Importa
-                                  </Button>
-                                  <Button variant="outline" size="sm" className="rounded-xl font-black text-[10px] uppercase gap-2 h-8 border-primary/20 text-primary bg-white" onClick={() => { setActiveItemForExtraction(idx); fileInputRef.current?.click(); }}>
-                                    <Scan className="h-3 w-3" /> Scansiona AI
-                                  </Button>
-                                  <Button size="sm" className="rounded-xl font-black text-[10px] uppercase h-8" onClick={() => handleUpdateItem(idx, { trainees: [...(item.trainees || []), { id: `T-${Date.now()}`, name: "", isFree: false }] })}>
-                                    <Plus className="h-3 w-3 mr-1" /> Aggiungi
-                                  </Button>
-                                </div>
-                              </div>
-                              
-                              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                                {item.trainees?.map((t, tIdx) => (
-                                  <Card key={tIdx} className={cn(
-                                    "p-5 border-none shadow-lg relative group overflow-hidden transition-all",
-                                    t.isFree ? "bg-slate-50 opacity-80" : "bg-white"
-                                  )}>
-                                    <div className={cn("absolute top-0 left-0 w-1 h-full", t.isFree ? "bg-amber-400" : "bg-primary/20")} />
-                                    <div className="space-y-4">
-                                      <div className="flex items-center justify-between">
-                                        <Label className="text-[9px] font-black uppercase text-slate-400">Corsista #{tIdx+1}</Label>
-                                        <div className="flex items-center gap-2">
-                                          <div className="flex items-center space-x-2 h-8 bg-white px-3 rounded-lg border border-slate-200">
-                                            <Checkbox 
-                                              id={`free-${idx}-${tIdx}`} 
-                                              checked={t.isFree || false} 
-                                              onCheckedChange={(checked) => {
-                                                const next = [...(item.trainees || [])];
-                                                next[tIdx].isFree = !!checked;
-                                                handleUpdateItem(idx, { trainees: next });
-                                              }}
-                                            />
-                                            <Label htmlFor={`free-${idx}-${tIdx}`} className="text-[9px] font-black uppercase text-slate-500 cursor-pointer">Omaggio</Label>
-                                          </div>
-                                          <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => {
-                                            const next = [...(item.trainees || [])]; next.splice(tIdx, 1);
-                                            handleUpdateItem(idx, { trainees: next });
-                                          }}><Trash2 className="h-3.5 w-3.5" /></Button>
-                                        </div>
-                                      </div>
-                                      <Input placeholder="Nominativo Completo" className="h-9 text-xs font-bold bg-slate-50 border-none shadow-inner" value={t.name} onChange={e => {
-                                        const next = [...(item.trainees || [])]; next[tIdx].name = e.target.value;
-                                        handleUpdateItem(idx, { trainees: next });
-                                      }} />
-                                      <div className="grid grid-cols-2 gap-2">
-                                        <Input placeholder="Luogo di Nascita" className="h-8 text-[10px] bg-slate-50 border-none" value={t.birthPlace || ""} onChange={e => {
-                                          const next = [...(item.trainees || [])]; next[tIdx].birthPlace = e.target.value;
-                                          handleUpdateItem(idx, { trainees: next });
-                                        }} />
-                                        <Input type="date" className="h-8 text-[10px] bg-slate-50 border-none" value={t.birthDate || ""} onChange={e => {
-                                          const next = [...(item.trainees || [])]; next[tIdx].birthDate = e.target.value;
-                                          handleUpdateItem(idx, { trainees: next });
-                                        }} />
-                                      </div>
-                                      <div className="grid grid-cols-1 gap-2">
-                                        <Input placeholder="Email" type="email" className="h-8 text-[10px] bg-slate-50 border-none" value={t.email || ""} onChange={e => {
-                                          const next = [...(item.trainees || [])]; next[tIdx].email = e.target.value;
-                                          handleUpdateItem(idx, { trainees: next });
-                                        }} />
-                                        <Input placeholder="Telefono / Recapito" className="h-8 text-[10px] bg-slate-50 border-none" value={t.phone || ""} onChange={e => {
-                                          const next = [...(item.trainees || [])]; next[tIdx].phone = e.target.value;
-                                          handleUpdateItem(idx, { trainees: next });
-                                        }} />
-                                      </div>
-                                    </div>
-                                  </Card>
-                                ))}
-                                {item.trainees?.length === 0 && <div className="col-span-full py-10 text-center border-2 border-dashed rounded-3xl text-muted-foreground font-medium bg-white/50">Nessun partecipante aggiunto. Carica una foto o inserisci manualmente.</div>}
+                          <div className="flex items-center gap-4 bg-white p-3 rounded-2xl border shadow-sm self-start md:self-auto">
+                            <div className="space-y-1">
+                              <Label className="text-[9px] font-black uppercase text-slate-400 ml-1">Prezzo Unitario</Label>
+                              <div className="relative">
+                                <Euro className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
+                                <input 
+                                  type="number" 
+                                  className="h-8 w-28 pl-6 text-xs font-black bg-slate-50 border-none shadow-inner rounded-lg focus:ring-1 ring-primary outline-none" 
+                                  value={item.price} 
+                                  onChange={e => handleUpdateItem(idx, { price: Number(e.target.value) })}
+                                />
                               </div>
                             </div>
-                          )}
+                            <div className="space-y-1">
+                              <Label className="text-[9px] font-black uppercase text-slate-400 ml-1">Quantità</Label>
+                              <input 
+                                type="number" 
+                                className={cn(
+                                  "h-8 w-16 text-center text-xs font-black bg-slate-50 border-none shadow-inner rounded-lg focus:ring-1 ring-primary outline-none",
+                                  isTraining && "opacity-50 cursor-not-allowed bg-slate-100"
+                                )}
+                                value={item.qty} 
+                                onChange={e => !isTraining && handleUpdateItem(idx, { qty: Number(e.target.value) })}
+                                min={0}
+                                readOnly={isTraining}
+                              />
+                            </div>
+                            <div className="pl-4 border-l ml-2 flex flex-col justify-center">
+                              <span className="text-[8px] font-black text-slate-400 uppercase">Totale Riga</span>
+                              <p className="text-sm font-black text-primary">€{(item.price * item.qty).toLocaleString('it-IT')}</p>
+                            </div>
+                          </div>
                         </div>
-                      );
-                    })
-                  ) : (
-                    <div className="h-full flex flex-col items-center justify-center text-center p-20 text-muted-foreground bg-white rounded-[3rem] shadow-sm border border-slate-100">
-                      <LayoutGrid className="h-16 w-16 opacity-10 mb-4" />
-                      <p className="text-xl font-black text-slate-800 uppercase tracking-tight">Nessun servizio selezionato</p>
-                      <p className="max-w-md mx-auto mt-2">Torna allo Step 2 per aggiungere prestazioni al contratto.</p>
-                    </div>
-                  )}
+                        
+                        {isTraining && (
+                          <div className="space-y-6 bg-slate-50/50 p-6 rounded-[2rem] border-2 border-dashed border-slate-200">
+                            <div className="flex items-center justify-between">
+                              <h4 className="text-xs font-black uppercase text-slate-500 flex items-center gap-2">
+                                <Users className="h-4 w-4" /> Registro Partecipanti ({item.trainees?.length || 0})
+                              </h4>
+                              <div className="flex gap-2">
+                                <Button variant="outline" size="sm" className="rounded-xl font-black text-[10px] uppercase gap-2 h-8 border-primary/20 text-primary bg-white" onClick={() => { setImportTargetItemIdx(idx); setIsImportTraineesOpen(true); }}>
+                                  <Download className="h-3 w-3" /> Importa
+                                </Button>
+                                <Button variant="outline" size="sm" className="rounded-xl font-black text-[10px] uppercase gap-2 h-8 border-primary/20 text-primary bg-white" onClick={() => { setActiveItemForExtraction(idx); fileInputRef.current?.click(); }}>
+                                  <Scan className="h-3 w-3" /> Scansiona AI
+                                </Button>
+                                <Button size="sm" className="rounded-xl font-black text-[10px] uppercase h-8" onClick={() => handleUpdateItem(idx, { trainees: [...(item.trainees || []), { id: `T-${Date.now()}`, name: "", isFree: false }] })}>
+                                  <Plus className="h-3 w-3 mr-1" /> Aggiungi
+                                </Button>
+                              </div>
+                            </div>
+                            
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                              {item.trainees?.map((t, tIdx) => (
+                                <Card key={tIdx} className={cn(
+                                  "p-5 border-none shadow-lg relative group overflow-hidden transition-all",
+                                  t.isFree ? "bg-slate-50 opacity-80" : "bg-white"
+                                )}>
+                                  <div className={cn("absolute top-0 left-0 w-1 h-full", t.isFree ? "bg-amber-400" : "bg-primary/20")} />
+                                  <div className="space-y-4">
+                                    <div className="flex items-center justify-between">
+                                      <Label className="text-[9px] font-black uppercase text-slate-400">Corsista #{tIdx+1}</Label>
+                                      <div className="flex items-center gap-2">
+                                        <div className="flex items-center space-x-2 h-8 bg-white px-3 rounded-lg border border-slate-200">
+                                          <Checkbox 
+                                            id={`free-${idx}-${tIdx}`} 
+                                            checked={t.isFree || false} 
+                                            onCheckedChange={(checked) => {
+                                              const next = [...(item.trainees || [])];
+                                              next[tIdx].isFree = !!checked;
+                                              handleUpdateItem(idx, { trainees: next });
+                                            }}
+                                          />
+                                          <Label htmlFor={`free-${idx}-${tIdx}`} className="text-[9px] font-black uppercase text-slate-500 cursor-pointer">Omaggio</Label>
+                                        </div>
+                                        <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => {
+                                          const next = [...(item.trainees || [])]; next.splice(tIdx, 1);
+                                          handleUpdateItem(idx, { trainees: next });
+                                        }}><Trash2 className="h-3.5 w-3.5" /></Button>
+                                      </div>
+                                    </div>
+                                    <Input placeholder="Nominativo Completo" className="h-9 text-xs font-bold bg-slate-50 border-none shadow-inner" value={t.name} onChange={e => {
+                                      const next = [...(item.trainees || [])]; next[tIdx].name = e.target.value;
+                                      handleUpdateItem(idx, { trainees: next });
+                                    }} />
+                                    <div className="grid grid-cols-2 gap-2">
+                                      <Input placeholder="Luogo di Nascita" className="h-8 text-[10px] bg-slate-50 border-none" value={t.birthPlace || ""} onChange={e => {
+                                        const next = [...(item.trainees || [])]; next[tIdx].birthPlace = e.target.value;
+                                        handleUpdateItem(idx, { trainees: next });
+                                      }} />
+                                      <Input type="date" className="h-8 text-[10px] bg-slate-50 border-none" value={t.birthDate || ""} onChange={e => {
+                                        const next = [...(item.trainees || [])]; next[tIdx].birthDate = e.target.value;
+                                        handleUpdateItem(idx, { trainees: next });
+                                      }} />
+                                    </div>
+                                    <div className="grid grid-cols-1 gap-2">
+                                      <Input placeholder="Email" type="email" className="h-8 text-[10px] bg-slate-50 border-none" value={t.email || ""} onChange={e => {
+                                        const next = [...(item.trainees || [])]; next[tIdx].email = e.target.value;
+                                        handleUpdateItem(idx, { trainees: next });
+                                      }} />
+                                      <Input placeholder="Telefono" className="h-8 text-[10px] bg-slate-50 border-none" value={t.phone || ""} onChange={e => {
+                                        const next = [...(item.trainees || [])]; next[tIdx].phone = e.target.value;
+                                        handleUpdateItem(idx, { trainees: next });
+                                      }} />
+                                    </div>
+                                  </div>
+                                </Card>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                   <input type="file" ref={fileInputRef} className="hidden" accept="image/*" onChange={handleExtractTrainees} />
                 </div>
               )}
@@ -1672,7 +1672,6 @@ export default function ContrattiPage() {
 
                       return (
                         <div className="max-w-5xl mx-auto space-y-10">
-                          {/* Financial Summary */}
                           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                             <Card className="p-6 border-none shadow-sm bg-white">
                               <p className="text-[10px] font-black uppercase text-slate-500 mb-2 tracking-widest">Valore Totale</p>
@@ -1688,7 +1687,6 @@ export default function ContrattiPage() {
                             </Card>
                           </div>
 
-                          {/* Action Bar */}
                           {isAdminOrOffice && (
                             <div className="flex gap-3">
                               <Button className="rounded-xl font-bold gap-2" onClick={() => setIsAddPaymentOpen(true)}>
@@ -1702,7 +1700,6 @@ export default function ContrattiPage() {
                             </div>
                           )}
 
-                          {/* Payment History */}
                           <div className="space-y-4">
                             <h3 className="text-sm font-black uppercase text-slate-500 flex items-center gap-2">
                               <History className="h-4 w-4" /> Storico Incassi Registrati
@@ -1739,7 +1736,6 @@ export default function ContrattiPage() {
                             </div>
                           </div>
 
-                          {/* Installment Plan */}
                           {contract.installments && contract.installments.length > 0 && (
                             <div className="space-y-4">
                               <h3 className="text-sm font-black uppercase text-slate-500 flex items-center gap-2">
