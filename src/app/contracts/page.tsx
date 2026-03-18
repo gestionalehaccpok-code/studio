@@ -51,7 +51,8 @@ import {
   Percent,
   TrendingUp,
   Calendar,
-  Zap
+  Zap,
+  Phone
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -250,7 +251,7 @@ export default function ContrattiPage() {
         const current = [...newContractItems];
         current[activeItemForExtraction].trainees = [
           ...(current[activeItemForExtraction].trainees || []),
-          ...trainees.map(t => ({ ...t, id: Math.random().toString(36).substr(2, 9) }))
+          ...trainees.map(t => ({ ...t, id: Math.random().toString(36).substr(2, 9), jobRole: "" }))
         ];
         setNewContractItems(current);
         toast({ title: "Scansione Completata", description: `Estratti ${trainees.length} partecipanti.` });
@@ -536,13 +537,42 @@ export default function ContrattiPage() {
                                 <div className="flex gap-3">
                                   <Button variant="outline" size="sm" className="h-9 text-[10px] font-black uppercase rounded-xl border-primary/20 text-primary hover:bg-primary/5 gap-2" onClick={() => { setImportTargetIdx(idx); setIsImportTraineeModalOpen(true); }}><Copy className="h-3.5 w-3.5" /> Importa da altri corsi</Button>
                                   <Button variant="outline" size="sm" className="h-9 text-[10px] font-black uppercase rounded-xl border-primary/20 text-primary hover:bg-primary/5 gap-2" onClick={() => { setActiveItemForExtraction(idx); fileInputRef.current?.click(); }} disabled={isExtracting}><Scan className="h-3.5 w-3.5" /> AI Scan</Button>
-                                  <Button variant="default" size="sm" className="h-9 text-[10px] font-black uppercase rounded-xl gap-2 shadow-md" onClick={() => { const next = [...newContractItems]; next[idx].trainees = [...(next[idx].trainees || []), { name: "", birthPlace: "", birthDate: "", email: "", phone: "" }]; setNewContractItems(next); }}><Plus className="h-3.5 w-3.5" /> Aggiungi</Button>
+                                  <Button variant="default" size="sm" className="h-9 text-[10px] font-black uppercase rounded-xl gap-2 shadow-md" onClick={() => { const next = [...newContractItems]; next[idx].trainees = [...(next[idx].trainees || []), { name: "", birthPlace: "", birthDate: "", jobRole: "", email: "", phone: "" }]; setNewContractItems(next); }}><Plus className="h-3.5 w-3.5" /> Aggiungi</Button>
                                 </div>
                               </div>
-                              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                                 {item.trainees.map((t, tIdx) => (
-                                  <div key={tIdx} className="p-4 bg-slate-50/50 rounded-2xl border-2 border-transparent hover:border-primary/10 transition-all relative group/t">
-                                    <div className="grid grid-cols-1 gap-3"><Input placeholder="Nome e Cognome..." value={t.name} onChange={e => { const next = [...newContractItems]; const trs = [...(next[idx].trainees || [])]; trs[tIdx].name = e.target.value; next[idx].trainees = trs; setNewContractItems(next); }} className="h-10 text-xs font-black uppercase border-none bg-white shadow-sm rounded-xl focus-visible:ring-1 ring-primary/20" /><div className="grid grid-cols-2 gap-2"><Input placeholder="Luogo nascita..." value={t.birthPlace} onChange={e => { const next = [...newContractItems]; const trs = [...(next[idx].trainees || [])]; trs[tIdx].birthPlace = e.target.value; next[idx].trainees = trs; setNewContractItems(next); }} className="h-8 text-[9px] font-bold border-none bg-white/50" /><Input type="date" value={t.birthDate} onChange={e => { const next = [...newContractItems]; const trs = [...(next[idx].trainees || [])]; trs[tIdx].birthDate = e.target.value; next[idx].trainees = trs; setNewContractItems(next); }} className="h-8 text-[9px] font-bold border-none bg-white/50" /></div></div>
+                                  <div key={tIdx} className="p-5 bg-slate-50/50 rounded-3xl border-2 border-transparent hover:border-primary/10 transition-all relative group/t">
+                                    <div className="space-y-4">
+                                      <div className="space-y-1.5">
+                                        <Label className="text-[9px] uppercase font-black text-slate-400 ml-1">Nominativo</Label>
+                                        <Input placeholder="Nome e Cognome..." value={t.name} onChange={e => { const next = [...newContractItems]; const trs = [...(next[idx].trainees || [])]; trs[tIdx].name = e.target.value; next[idx].trainees = trs; setNewContractItems(next); }} className="h-10 text-xs font-black uppercase border-none bg-white shadow-sm rounded-xl" />
+                                      </div>
+                                      <div className="grid grid-cols-2 gap-3">
+                                        <div className="space-y-1.5">
+                                          <Label className="text-[9px] uppercase font-black text-slate-400 ml-1">Luogo di Nascita</Label>
+                                          <Input placeholder="Città..." value={t.birthPlace} onChange={e => { const next = [...newContractItems]; const trs = [...(next[idx].trainees || [])]; trs[tIdx].birthPlace = e.target.value; next[idx].trainees = trs; setNewContractItems(next); }} className="h-9 text-[10px] font-bold border-none bg-white shadow-sm rounded-xl" />
+                                        </div>
+                                        <div className="space-y-1.5">
+                                          <Label className="text-[9px] uppercase font-black text-slate-400 ml-1">Data di Nascita</Label>
+                                          <Input type="date" value={t.birthDate} onChange={e => { const next = [...newContractItems]; const trs = [...(next[idx].trainees || [])]; trs[tIdx].birthDate = e.target.value; next[idx].trainees = trs; setNewContractItems(next); }} className="h-9 text-[10px] font-bold border-none bg-white shadow-sm rounded-xl" />
+                                        </div>
+                                      </div>
+                                      <div className="space-y-1.5">
+                                        <Label className="text-[9px] uppercase font-black text-slate-400 ml-1">Mansione</Label>
+                                        <Input placeholder="Qualifica professionale..." value={t.jobRole} onChange={e => { const next = [...newContractItems]; const trs = [...(next[idx].trainees || [])]; trs[tIdx].jobRole = e.target.value; next[idx].trainees = trs; setNewContractItems(next); }} className="h-9 text-[10px] font-bold border-none bg-white shadow-sm rounded-xl" />
+                                      </div>
+                                      <div className="grid grid-cols-2 gap-3">
+                                        <div className="space-y-1.5">
+                                          <Label className="text-[9px] uppercase font-black text-slate-400 ml-1">Email</Label>
+                                          <Input type="email" placeholder="email@esempio.it" value={t.email} onChange={e => { const next = [...newContractItems]; const trs = [...(next[idx].trainees || [])]; trs[tIdx].email = e.target.value; next[idx].trainees = trs; setNewContractItems(next); }} className="h-9 text-[10px] font-bold border-none bg-white shadow-sm rounded-xl" />
+                                        </div>
+                                        <div className="space-y-1.5">
+                                          <Label className="text-[9px] uppercase font-black text-slate-400 ml-1">Telefono</Label>
+                                          <Input placeholder="Recapito..." value={t.phone} onChange={e => { const next = [...newContractItems]; const trs = [...(next[idx].trainees || [])]; trs[tIdx].phone = e.target.value; next[idx].trainees = trs; setNewContractItems(next); }} className="h-9 text-[10px] font-bold border-none bg-white shadow-sm rounded-xl" />
+                                        </div>
+                                      </div>
+                                    </div>
                                     <Button variant="ghost" size="icon" className="absolute -top-2 -right-2 h-7 w-7 bg-red-100 text-red-600 rounded-full opacity-0 group-hover/t:opacity-100 transition-opacity shadow-sm" onClick={() => { const next = [...newContractItems]; next[idx].trainees = next[idx].trainees?.filter((_, i) => i !== tIdx); setNewContractItems(next); }}><X className="h-3.5 w-3.5" /></Button>
                                   </div>
                                 ))}
@@ -813,7 +843,19 @@ export default function ContrattiPage() {
                           <div key={sIdx} className="space-y-4">
                             <h4 className="font-black text-primary uppercase text-sm border-b pb-2">{item.name}</h4>
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                              {item.trainees?.map((t, tIdx) => (<Card key={tIdx} className="p-4 bg-white"><p className="font-black text-sm uppercase">{t.name}</p><p className="text-[10px] text-muted-foreground mt-1">{t.birthDate} - {t.birthPlace}</p></Card>))}
+                              {item.trainees?.map((t, tIdx) => (
+                                <Card key={tIdx} className="p-4 bg-white space-y-2">
+                                  <div className="flex items-center justify-between">
+                                    <p className="font-black text-sm uppercase">{t.name}</p>
+                                    <Badge variant="outline" className="text-[8px] font-black uppercase bg-primary/5 text-primary border-primary/10">{t.jobRole || 'N/D'}</Badge>
+                                  </div>
+                                  <div className="space-y-1 border-t pt-2">
+                                    <p className="text-[10px] text-muted-foreground flex items-center gap-1.5"><Calendar className="h-3 w-3" /> {t.birthDate} - {t.birthPlace}</p>
+                                    {t.email && <p className="text-[10px] text-muted-foreground flex items-center gap-1.5"><Mail className="h-3 w-3" /> {t.email}</p>}
+                                    {t.phone && <p className="text-[10px] text-muted-foreground flex items-center gap-1.5"><Phone className="h-3 w-3" /> {t.phone}</p>}
+                                  </div>
+                                </Card>
+                              ))}
                             </div>
                           </div>
                         ))}
