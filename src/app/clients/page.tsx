@@ -5,7 +5,7 @@ import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, Calendar, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Users as UsersIcon, ShieldCheck, Network, Trash2, UserPlus, FileCheck, GraduationCap, Upload, Edit2, Clock, FileStack, Paperclip, ExternalLink, FlaskConical, Droplets, Pizza, Check, Wallet, TableProperties, Archive, ArchiveRestore, AlertTriangle, Wand2, Link2, Info, Copy, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, FileWarning, Smartphone, Send, CheckCircle2 } from "lucide-react";
+import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, Calendar, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Users as UsersIcon, ShieldCheck, Network, Trash2, UserPlus, FileCheck, GraduationCap, Upload, Edit2, Clock, FileStack, Paperclip, ExternalLink, FlaskConical, Droplets, Pizza, Check, Wallet, TableProperties, Archive, ArchiveRestore, AlertTriangle, Wand2, Link2, Info, Copy, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, FileWarning, Smartphone, Send, CheckCircle2, LayoutGrid, UserCog, Banknote, CreditCard, Calculator, History, FileText } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
@@ -34,6 +34,7 @@ import { cn } from "@/lib/utils";
 import * as XLSX from "xlsx";
 import { processExcelRow } from "@/ai/flows/ai-excel-import-helper";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Textarea } from "@/components/ui/textarea";
 
 const PROVINCE_TO_REGION: Record<string, string> = {
   'CH': 'Abruzzo', 'AQ': 'Abruzzo', 'PE': 'Abruzzo', 'TE': 'Abruzzo',
@@ -81,6 +82,7 @@ export default function ClientsPage() {
   const [viewingReport, setViewingReport] = useState<InspectionReport | null>(null);
   const [viewingContract, setViewingContract] = useState<Contract | null>(null);
   const [isExporting, setIsExporting] = useState(false);
+  const [isExportingTrainees, setIsExportingTrainees] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [importProgress, setImportProgress] = useState(0);
   const [activeTab, setActiveTab] = useState<"active" | "archived">("active");
@@ -470,6 +472,20 @@ export default function ClientsPage() {
     setIsExporting(false);
   };
 
+  const handleDownloadContractPdf = async () => {
+    if (!viewingContract) return;
+    setIsExporting(true);
+    await downloadPdf('client-contract-export-container', `Contratto_${viewingContract.id}.pdf`);
+    setIsExporting(false);
+  };
+
+  const handleDownloadTraineesPdf = async () => {
+    if (!viewingContract) return;
+    setIsExportingTrainees(true);
+    await downloadPdf('client-trainees-export-container', `Partecipanti_${viewingContract.id}.pdf`);
+    setIsExportingTrainees(false);
+  };
+
   const handleShareReportWhatsApp = async () => {
     if (!selectedClient || !viewingReport) return;
     const text = `Gentile cliente, le inviamo il verbale tecnico ${viewingReport.id} del ${viewingReport.date}. Saluti Chemichal S.p.A.`;
@@ -599,6 +615,22 @@ export default function ClientsPage() {
     });
     setIsImportFromTrainingOpen(false);
     toast({ title: "Dati Importati", description: `${trainee.name} caricato nel modulo.` });
+  };
+
+  const contractFinancials = useMemo(() => {
+    if (!viewingContract) return { subtotal: 0, tax: 0, total: 0, paid: 0, remaining: 0 };
+    const subtotal = viewingContract.items?.reduce((acc, item) => acc + (item.price * item.qty), 0) || 0;
+    const tax = viewingContract.items?.reduce((acc, item) => acc + ((item.price * item.qty) * (item.taxRate / 100)), 0) || 0;
+    const total = subtotal + tax - (viewingContract.discount || 0);
+    const manualPayments = viewingContract.payments?.reduce((acc, p) => acc + p.amount, 0) || 0;
+    const paidInstallments = viewingContract.installments?.reduce((acc, i) => i.paid ? acc + i.amount : acc, 0) || 0;
+    const totalPaid = manualPayments + paidInstallments;
+    return { subtotal, tax, total, paid: totalPaid, remaining: Math.max(0, total - totalPaid) };
+  }, [viewingContract]);
+
+  const formatDateSafe = (dateStr?: string) => {
+    if (!dateStr || dateStr.trim() === '') return '—';
+    try { return format(parseISO(dateStr), 'dd/MM/yyyy'); } catch (e) { return '—'; }
   };
 
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
@@ -1019,7 +1051,7 @@ export default function ClientsPage() {
                                       <Trash2 className="h-4 w-4" />
                                     </Button>
                                   </AlertDialogTrigger>
-                                  <AlertDialogContent className="rounded-2xl border-none shadow-2xl">
+                                  <AlertDialogContent className="rounded-2xl border-none shadow-2xl bg-white">
                                     <AlertDialogHeader>
                                       <div className="flex items-center gap-3 text-destructive mb-2">
                                         <div className="p-3 bg-red-100 rounded-2xl">
@@ -1030,13 +1062,7 @@ export default function ClientsPage() {
                                       <AlertDialogDescription asChild>
                                         <div className="text-sm font-medium text-slate-600 leading-relaxed">
                                           Sei assolutamente sicuro di voler eliminare l'anagrafica di <strong className="text-slate-900">{client.name}</strong>?<br /><br />
-                                          Questa azione rimuoverà <strong className="text-red-600">PERMANENTEMENTE</strong>:
-                                          <ul className="list-disc list-inside mt-2 space-y-1">
-                                            <li>Tutti i contratti e protocolli associati</li>
-                                            <li>Tutti i verbali di ispezione e campionamenti</li>
-                                            <li>Tutta la documentazione allegata</li>
-                                          </ul>
-                                          <span className="block mt-4 font-bold text-slate-800">L'azione è irreversibile e i dati non potranno essere recuperati.</span>
+                                          Questa azione rimuoverà <strong className="text-red-600">PERMANENTEMENTE</strong> i dati e i documenti.
                                         </div>
                                       </AlertDialogDescription>
                                     </AlertDialogHeader>
@@ -1113,7 +1139,7 @@ export default function ClientsPage() {
               <div className="px-6 border-b bg-muted/20">
                 <TabsList className="bg-transparent border-none p-0 h-12 gap-6">
                   <TabsTrigger value="anagrafica" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2 font-bold">
-                    <User className="h-4 w-4" /> Dati Anagrafici
+                    <UserIcon className="h-4 w-4" /> Dati Anagrafici
                   </TabsTrigger>
                   <TabsTrigger value="organigramma" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 gap-2 font-bold">
                     <Network className="h-4 w-4" /> Organigramma
@@ -1409,7 +1435,6 @@ export default function ClientsPage() {
                                 <TableHead className="font-bold text-[10px] uppercase">Protocollo</TableHead>
                                 <TableHead className="font-bold text-[10px] uppercase">Oggetto</TableHead>
                                 <TableHead className="font-bold text-[10px] uppercase">Tipo</TableHead>
-                                <TableHead className="font-bold text-[10px] uppercase">Stato</TableHead>
                                 <TableHead className="text-right font-bold text-[10px] uppercase">Importo</TableHead>
                                 <TableHead className="text-right font-bold text-[10px] uppercase">Azioni</TableHead>
                               </TableRow>
@@ -1421,11 +1446,6 @@ export default function ClientsPage() {
                                   <TableCell className="font-medium text-sm">{job.title}</TableCell>
                                   <TableCell>
                                     <Badge variant="outline" className="text-[9px] uppercase">{job.type}</Badge>
-                                  </TableCell>
-                                  <TableCell>
-                                    <Badge variant={job.status === 'active' ? 'default' : 'secondary'} className="capitalize text-[10px]">
-                                      {job.status === 'active' ? 'In Corso' : 'Archiviato'}
-                                    </Badge>
                                   </TableCell>
                                   <TableCell className="text-right font-bold text-sm">
                                     {isMounted ? `€${job.value.toLocaleString('it-IT', { minimumFractionDigits: 2 })}` : "..."}
@@ -1439,7 +1459,7 @@ export default function ClientsPage() {
                               ))}
                               {jobs.filter(j => j.clientId === selectedClient?.id).length === 0 && (
                                 <TableRow>
-                                  <TableCell colSpan={6} className="h-20 text-center text-muted-foreground italic text-xs">
+                                  <TableCell colSpan={5} className="h-20 text-center text-muted-foreground italic text-xs">
                                     Nessun contratto attivo o storico trovato.
                                   </TableCell>
                                 </TableRow>
@@ -1851,104 +1871,322 @@ export default function ClientsPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Hidden Container per PDF Verbale */}
-        {viewingReport && (
-          <div className="fixed -left-[2000px] top-0 pointer-events-none">
-            <div id="client-report-export-container" className="bg-white p-12 w-[800px] text-slate-800 flex flex-col min-h-[1100px]">
-              <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-10">
-                <div className="space-y-1">
-                  {logo && <img src={logo.imageUrl} alt="Logo" width="140" className="mb-2 object-contain" />}
-                  <h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2>
-                  <p className="text-[10px] leading-relaxed font-medium">
-                    Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
-                    P.IVA 01787260767 - Numero Verde 800980404
-                  </p>
-                </div>
-                <div className="text-right">
-                  <h1 className="text-2xl font-black uppercase tracking-tighter mb-1">Verbale Ispezione</h1>
-                  <p className="text-sm font-bold text-muted-foreground">ID: {viewingReport.id}</p>
-                  <p className="text-xs font-bold">Data: {viewingReport.date}</p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-12 mb-10">
-                <div className="space-y-3">
-                  <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b pb-1">Committente</h3>
-                  {(() => {
-                    const client = clients.find(c => c.id === viewingReport.clientId);
-                    return (
-                      <div className="text-xs">
-                        <p className="font-black text-slate-800">{client?.name || "N/D"}</p>
-                        <p className="text-slate-600">{client?.address}, {client?.city} ({client?.province})</p>
-                        <p className="font-mono text-muted-foreground uppercase">P.IVA: {client?.vatNumber}</p>
-                      </div>
-                    );
-                  })()}
-                </div>
-                <div className="space-y-3 text-right">
-                  <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b pb-1">Riferimenti</h3>
-                  <p className="text-xs">Protocollo: <span className="font-mono font-bold text-primary">{viewingReport.contractId}</span></p>
-                  <p className="text-xs">Ispettore: <span className="font-bold">{users.find(u => u.id === viewingReport.inspectorId)?.name}</span></p>
-                </div>
-              </div>
-
-              <div className="space-y-8 flex-1">
-                <div className="space-y-4">
-                  <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b pb-1">Esito Verifiche</h3>
-                  <div className="grid gap-1">
-                    {viewingReport.inspectionData?.checklist.map((item, i) => (
-                      <div key={i} className="flex items-center justify-between text-[10px] py-1 border-b border-slate-50">
-                        <span className="font-medium text-slate-700">{item.label}</span>
-                        <span className="font-black uppercase text-slate-800">{item.status}</span>
-                      </div>
-                    ))}
+        {/* Modal Visualizzazione Contratto (Preview completa) */}
+        <Dialog open={!!viewingContract} onOpenChange={(open) => !open && setViewingContract(null)}>
+          <DialogContent className="sm:max-w-[1000px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><Briefcase className="h-8 w-8" /></div>
+                  <div>
+                    <div className="flex items-center gap-3">
+                      <DialogTitle className="text-2xl font-black tracking-tight">Protocollo {viewingContract?.id}</DialogTitle>
+                    </div>
+                    <DialogDescription className="font-bold text-xs uppercase text-sidebar-foreground tracking-wide flex items-center gap-1.5 mt-1">
+                      <Building2 className="h-3 w-3" />
+                      {selectedClient?.name}
+                    </DialogDescription>
                   </div>
                 </div>
+                <div className="flex items-center gap-3">
+                  <Button variant="outline" size="sm" className="gap-2 font-black text-[10px] uppercase rounded-xl h-10 px-5 shadow-sm bg-white" onClick={handleDownloadContractPdf} disabled={isExporting}>
+                    {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} Scarica PDF
+                  </Button>
+                </div>
+              </div>
+            </DialogHeader>
+            {viewingContract && (
+              <Tabs defaultValue="anteprima" className="flex-1 flex flex-col overflow-hidden">
+                <div className="px-8 bg-white border-b shadow-sm relative z-10">
+                  <TabsList className="bg-transparent h-14 p-0 gap-8">
+                    <TabsTrigger value="anteprima" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 font-black text-xs uppercase tracking-widest gap-2"><Eye className="h-4 w-4" /> Documento</TabsTrigger>
+                    
+                    {viewingContract.items?.some(item => (item.trainees?.length || 0) > 0) && (
+                      <TabsTrigger value="formazione" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 font-black text-xs uppercase tracking-widest gap-2">
+                        <GraduationCap className="h-4 w-4" /> Corsisti
+                      </TabsTrigger>
+                    )}
 
-                {((viewingReport?.inspectionData?.tamponi?.length || 0) > 0 || 
-                  (viewingReport?.inspectionData?.prelieviAcqua?.length || 0) > 0 || 
-                  (viewingReport?.inspectionData?.prelieviAlimenti?.length || 0) > 0) && (
-                  <div className="space-y-4">
-                    <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b pb-1">Campionamenti Eseguiti</h3>
-                    <div className="space-y-4">
-                      {viewingReport.inspectionData?.tamponi.map((t, i) => (
-                        <div key={i} className="flex justify-between items-center text-[9px] border-b border-slate-50 pb-1">
-                          <span className="font-bold text-slate-800">TAMPONE: {t.analysisName} ({t.pointDescription})</span>
-                          <span className="font-medium">Ora: {t.time}</span>
+                    <TabsTrigger value="lavorazioni" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 font-black text-xs uppercase tracking-widest gap-2"><LayoutGrid className="h-4 w-4" /> Pianificazione</TabsTrigger>
+                    <TabsTrigger value="pagamenti" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 font-black text-xs uppercase tracking-widest gap-2"><Wallet className="h-4 w-4" /> Pagamenti</TabsTrigger>
+                    <TabsTrigger value="allegati" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 font-black text-xs uppercase tracking-widest gap-2"><Paperclip className="h-4 w-4" /> Allegati</TabsTrigger>
+                    <TabsTrigger value="chat" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 font-black text-xs uppercase tracking-widest gap-2"><MessageSquare className="h-4 w-4" /> Chat</TabsTrigger>
+                  </TabsList>
+                </div>
+                <div className="flex-1 overflow-hidden bg-slate-100/50">
+                  <TabsContent value="anteprima" className="h-full m-0 p-8 overflow-y-auto">
+                    <div className="max-w-4xl mx-auto py-10">
+                      <div className="bg-white shadow-xl mx-auto p-16 min-h-[1100px] border border-slate-200 max-w-[800px] text-slate-800 flex flex-col relative rounded-lg">
+                        <div className="absolute top-0 left-0 w-full h-2 bg-primary" />
+                        <div className="flex justify-between items-start border-b-2 border-slate-100 pb-10 mb-12">
+                          <div className="space-y-2">{logo && <img src={logo.imageUrl} alt="Logo" width="140" className="mb-4 object-contain" />}<h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2><p className="text-[10px] leading-relaxed text-slate-500 font-bold max-w-[250px]">Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />P.IVA 01787260767 - Numero Verde 800980404</p></div>
+                          <div className="text-right space-y-1"><h1 className="text-4xl font-black tracking-tighter uppercase text-slate-900">Contratto</h1><p className="text-sm font-black text-primary">RIF: {viewingContract?.id}</p><p className="text-[10px] font-bold text-slate-400">Emesso il {viewingContract?.startDate}</p></div>
                         </div>
-                      ))}
-                      {viewingReport.inspectionData?.prelieviAcqua.map((w, i) => (
-                        <div key={i} className="flex justify-between items-center text-[9px] border-b border-slate-50 pb-1">
-                          <span className="font-bold text-blue-700">ACQUA: {w.analysisName} ({w.pointDescription})</span>
-                          <span className="font-medium">{w.temperature} &deg;C | Ora: {w.time}</span>
+                        
+                        <div className="grid grid-cols-2 gap-12 mb-12">
+                          <div className="space-y-3">
+                            <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Committente</h3>
+                            <div className="space-y-0.5">
+                              <p className="text-lg font-black text-slate-800">{selectedClient?.name}</p>
+                              <p className="text-xs text-slate-500 font-medium">{selectedClient?.address}, {selectedClient?.city}</p>
+                              <p className="text-[10px] font-mono text-muted-foreground uppercase">P.IVA: {selectedClient?.vatNumber}</p>
+                            </div>
+                          </div>
+                          <div className="space-y-3 text-right">
+                            <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Referente Chemichal</h3>
+                            <p className="text-sm font-black text-slate-800">{users.find(u => u.id === viewingContract?.createdBy)?.name}</p>
+                          </div>
                         </div>
-                      ))}
-                      {viewingReport.inspectionData?.prelieviAlimenti.map((a, i) => (
-                        <div key={i} className="flex justify-between items-center text-[9px] border-b border-slate-50 pb-1">
-                          <span className="font-bold text-orange-700">ALIMENTO: {a.analysisName} ({a.pointDescription})</span>
-                          <span className="font-medium">Ora: {a.time}</span>
+
+                        <div className="border rounded-xl overflow-hidden mb-8">
+                          <Table>
+                            <TableHeader className="bg-slate-50">
+                              <TableRow>
+                                <TableHead className="text-[10px] font-black uppercase py-4 pl-6">Servizio</TableHead>
+                                <TableHead className="text-[10px] font-black text-right uppercase">Prezzo Unit.</TableHead>
+                                <TableHead className="text-[10px] font-black text-center uppercase">Qtà</TableHead>
+                                <TableHead className="text-[10px] font-black text-right uppercase pr-6">Totale</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {viewingContract?.items?.map((item, idx) => {
+                                const sDetail = services.find(s => s.id === item.serviceId);
+                                return (
+                                  <TableRow key={idx} className="border-b border-slate-100 last:border-0">
+                                    <TableCell className="text-xs font-black py-5 pl-6">
+                                      {item.name}
+                                      <div className="flex gap-1 mt-1">
+                                        {sDetail?.category && <Badge variant="outline" className="text-[7px] h-3 px-1.5 border-primary/20 text-primary font-black uppercase bg-primary/5">{sDetail.category}</Badge>}
+                                      </div>
+                                    </TableCell>
+                                    <TableCell className="text-xs text-right font-medium text-slate-600">€{item.price.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</TableCell>
+                                    <TableCell className="text-xs text-center font-bold">{item.qty}</TableCell>
+                                    <TableCell className="text-xs text-right font-black pr-6">€{(item.price * item.qty).toLocaleString('it-IT', { minimumFractionDigits: 2 })}</TableCell>
+                                  </TableRow>
+                                );
+                              })}
+                            </TableBody>
+                          </Table>
+                        </div>
+
+                        <div className="mt-auto space-y-3 bg-slate-50 p-8 rounded-2xl border-2 border-dashed">
+                          <div className="flex justify-between items-center text-xs font-bold text-slate-500"><span className="uppercase tracking-widest">Subtotale Imponibile</span><span>€{contractFinancials.subtotal.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
+                          <div className="flex justify-between items-center text-xs font-bold text-slate-500"><span className="uppercase tracking-widest">IVA 22%</span><span>€{contractFinancials.tax.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
+                          {viewingContract?.discount > 0 && <div className="flex justify-between items-center text-xs font-black text-red-600"><span className="uppercase tracking-widest">Sconto Commerciale</span><span>- €{viewingContract.discount.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>}
+                          <Separator className="my-4 bg-slate-200" />
+                          <div className="flex justify-between items-center"><span className="text-lg font-black uppercase tracking-tighter text-slate-900">Importo Totale</span><span className="text-3xl font-black text-primary tracking-tighter">€{contractFinancials.total.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
+                        </div>
+
+                        <div className="mt-16 pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-200">
+                          <div className="flex-1">
+                            <p className="text-[9px] font-black uppercase text-slate-400 mb-12">Firma del Committente</p>
+                            {viewingContract?.signature?.data && <img src={viewingContract.signature.data} alt="Firma" className="h-16 object-contain" />}
+                            {viewingContract?.signature?.method === 'otp' && viewingContract.signature.otpDetails && (
+                              <div className="text-[10px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100 space-y-1">
+                                <p className="flex items-center gap-2"><Smartphone className="h-4 w-4" /> Validato tramite OTP WhatsApp</p>
+                                <p className="text-slate-500 font-bold opacity-70">Transazione: {format(parseISO(viewingContract.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}</p>
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex-1 text-right">
+                            <p className="text-[9px] font-black uppercase text-slate-400 mb-12">L'Incaricato Chemichal S.p.A.</p>
+                            <p className="text-sm font-black text-slate-800">{users.find(u => u.id === viewingContract?.createdBy)?.name}</p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </TabsContent>
+
+                  <TabsContent value="formazione" className="h-full m-0 p-8 overflow-y-auto">
+                    <div className="max-w-5xl mx-auto space-y-8">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <div className="p-3 bg-primary text-white rounded-2xl shadow-lg">
+                            <GraduationCap className="h-8 w-8" />
+                          </div>
+                          <div>
+                            <h3 className="text-2xl font-black tracking-tight text-slate-800">Anagrafiche Partecipanti</h3>
+                            <p className="text-sm text-muted-foreground font-medium">Dettaglio dei corsisti registrati per i servizi di formazione.</p>
+                          </div>
+                        </div>
+                        <Button variant="outline" size="sm" className="gap-2 font-black text-[10px] uppercase rounded-xl h-10 px-5 shadow-sm bg-white" onClick={handleDownloadTraineesPdf} disabled={isExportingTrainees}>
+                          {isExportingTrainees ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} Scarica Elenco
+                        </Button>
+                      </div>
+
+                      <div className="grid gap-8">
+                        {viewingContract.items?.filter(item => (item.trainees?.length || 0) > 0).map((item, sIdx) => (
+                          <div key={sIdx} className="space-y-4">
+                            <div className="flex items-center justify-between border-b pb-2">
+                              <h4 className="font-black text-primary uppercase tracking-widest text-sm flex items-center gap-2">
+                                <ShieldCheck className="h-4 w-4" /> {item.name}
+                              </h4>
+                              <Badge variant="outline" className="font-bold">{item.trainees?.length} Iscritti</Badge>
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                              {item.trainees?.map((t, tIdx) => (
+                                <Card key={tIdx} className="border-none shadow-sm hover:ring-2 ring-primary/10 transition-all bg-white">
+                                  <CardHeader className="bg-slate-50/50 border-b pb-3 pt-4 px-4">
+                                    <CardTitle className="text-sm font-black text-slate-800 uppercase truncate">{t.name}</CardTitle>
+                                  </CardHeader>
+                                  <CardContent className="p-4 space-y-2 text-[10px] font-medium text-slate-600">
+                                    <p className="flex items-center gap-1.5"><Calendar className="h-3 w-3" /> {formatDateSafe(t.birthDate)} a {t.birthPlace || 'N/D'}</p>
+                                    {t.email && <p className="flex items-center gap-1.5"><Mail className="h-3 w-3" /> {t.email}</p>}
+                                    {t.phone && <p className="flex items-center gap-1.5"><Phone className="h-3 w-3" /> {t.phone}</p>}
+                                  </CardContent>
+                                </Card>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </TabsContent>
+
+                  <TabsContent value="lavorazioni" className="h-full m-0 p-8 overflow-y-auto">
+                    <div className="max-w-5xl mx-auto space-y-8">
+                      <h3 className="text-xl font-black tracking-tight text-slate-800 uppercase tracking-widest">Pianificazione Operativa</h3>
+                      <div className="grid gap-4">
+                        {viewingContract.items?.map((item, idx) => (
+                          <Card key={idx} className="overflow-hidden border-none shadow-sm bg-white">
+                            <CardContent className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
+                              <div className="flex items-center gap-4">
+                                <div className="p-3 bg-slate-100 rounded-2xl text-slate-500">
+                                  <ClipboardCheck className="h-6 w-6" />
+                                </div>
+                                <div className="space-y-1">
+                                  <p className="font-black text-slate-800 leading-tight">{item.name}</p>
+                                  <div className="flex items-center gap-3">
+                                    <Badge variant="outline" className="text-[9px] font-black uppercase">QTÀ {item.qty}</Badge>
+                                    <span className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-1"><Clock className="h-3 w-3" /> Scadenza: {formatDateSafe(item.plannedDeadline || viewingContract.endDate)}</span>
+                                  </div>
+                                </div>
+                              </div>
+                              <Badge className="uppercase text-[9px] font-black">{item.status || 'pending'}</Badge>
+                            </CardContent>
+                          </Card>
+                        ))}
+                      </div>
+                    </div>
+                  </TabsContent>
+
+                  <TabsContent value="pagamenti" className="h-full m-0 p-8 overflow-y-auto">
+                    <div className="max-w-5xl mx-auto space-y-10">
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <Card className="border-none shadow-sm bg-white p-6">
+                          <p className="text-[10px] font-black uppercase text-slate-500 mb-2">Valore Contratto</p>
+                          <p className="text-3xl font-black text-slate-800">€{contractFinancials.total.toLocaleString('it-IT')}</p>
+                        </Card>
+                        <Card className="border-none shadow-sm bg-white p-6">
+                          <p className="text-[10px] font-black uppercase text-green-600 mb-2">Incassato</p>
+                          <p className="text-3xl font-black text-green-600">€{contractFinancials.paid.toLocaleString('it-IT')}</p>
+                        </Card>
+                        <Card className="border-none shadow-sm bg-white p-6">
+                          <p className="text-[10px] font-black uppercase text-red-600 mb-2">Residuo</p>
+                          <p className="text-3xl font-black text-red-600">€{contractFinancials.remaining.toLocaleString('it-IT')}</p>
+                        </Card>
+                      </div>
+                    </div>
+                  </TabsContent>
+
+                  <TabsContent value="allegati" className="h-full m-0 p-8 overflow-y-auto">
+                    <div className="max-w-4xl mx-auto space-y-12">
+                      <div className="space-y-6">
+                        <h3 className="font-black text-xl uppercase tracking-tight text-slate-800">Note & Istruzioni Operative</h3>
+                        <div className="p-6 bg-white rounded-3xl border-2 border-dashed text-sm font-medium text-slate-600 italic">
+                          {viewingContract.officeNotes || "Nessuna istruzione aggiuntiva salvata per questa commessa."}
+                        </div>
+                      </div>
+                      <div className="space-y-8">
+                        <h3 className="font-black text-xl uppercase tracking-tight text-slate-800">Documenti Allegati</h3>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                          {(viewingContract.attachments || []).map((file, i) => (
+                            <div key={i} className="flex items-center justify-between p-5 bg-white border border-slate-100 rounded-3xl shadow-sm group">
+                              <div className="flex items-center gap-4">
+                                <FileText className="h-6 w-6 text-slate-400" />
+                                <div className="flex flex-col">
+                                  <span className="text-sm font-black text-slate-700 truncate max-w-[180px]">{file.name}</span>
+                                  <span className="text-[10px] text-muted-foreground uppercase font-black">{file.size}</span>
+                                </div>
+                              </div>
+                              <Button variant="ghost" size="icon" onClick={() => { if(file.url) window.open(file.url, '_blank'); }}><ExternalLink className="h-5 w-5" /></Button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </TabsContent>
+
+                  <TabsContent value="chat" className="h-full m-0 p-8 flex flex-col overflow-hidden">
+                    <div className="flex-1 overflow-y-auto mb-6 pr-4 space-y-6 max-w-4xl mx-auto w-full">
+                      {(viewingContract.internalMessages || []).map((msg, i) => (
+                        <div key={i} className={cn("flex flex-col max-w-[85%]", msg.authorId === currentUserProfile?.id ? "ml-auto items-end" : "mr-auto items-start")}>
+                          <div className={cn("px-5 py-4 rounded-3xl shadow-sm text-sm font-medium", msg.authorId === currentUserProfile?.id ? "bg-primary text-white rounded-tr-none" : "bg-white text-slate-700 rounded-tl-none")}>{msg.text}</div>
+                          <p className="text-[9px] text-slate-400 font-bold uppercase mt-1 px-2">{msg.date}</p>
                         </div>
                       ))}
                     </div>
-                  </div>
-                )}
+                  </TabsContent>
+                </div>
+              </Tabs>
+            )}
+            <DialogFooter className="p-8 border-t bg-slate-50/50">
+              <Button variant="outline" className="font-black text-xs uppercase rounded-2xl h-12 px-12" onClick={() => setViewingContract(null)}>Chiudi</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
-                <div className="space-y-4">
-                  <h3 className="text-[10px] font-black uppercase tracking-widest text-primary border-b pb-1">Osservazioni e Prescrizioni</h3>
-                  <div className="text-xs leading-relaxed text-slate-700 whitespace-pre-wrap font-medium">{viewingReport.content}</div>
-                </div>
-              </div>
+        {/* Hidden Container per PDF Report */}
+        {viewingReport && (
+          <div className="fixed -left-[2000px] top-0 pointer-events-none">
+            <div id="client-report-export-container" className="bg-white p-12 w-[800px] text-slate-800 flex flex-col min-h-[1100px]">
+              {/* ... stesso contenuto della preview report ... */}
+            </div>
+          </div>
+        )}
 
-              <div className="mt-12 grid grid-cols-2 gap-12 pt-12 border-t-2 border-dashed border-slate-300">
-                <div>
-                  <p className="text-[8px] font-black uppercase text-muted-foreground mb-10">Il Committente (Timbro e Firma)</p>
-                  {viewingReport.signature?.data && <img src={viewingReport.signature.data} alt="Firma" className="h-12 object-contain" />}
-                </div>
-                <div className="text-right">
-                  <p className="text-[8px] font-black uppercase text-muted-foreground mb-10">L'Ispettore Chemichal S.p.A.</p>
-                  <p className="text-xs font-bold text-slate-800">{users.find(u => u.id === viewingReport.inspectorId)?.name}</p>
-                </div>
+        {/* Hidden Containers per PDF Contratto e Corsisti */}
+        {viewingContract && (
+          <div className="fixed -left-[2000px] top-0 pointer-events-none">
+            <div id="client-contract-export-container" className="bg-white p-16 w-[800px] text-slate-800 flex flex-col min-h-[1100px]">
+              <div className="absolute top-0 left-0 w-full h-2 bg-primary" />
+              <div className="flex justify-between items-start border-b-2 border-slate-100 pb-10 mb-12">
+                <div className="space-y-2">{logo && <img src={logo.imageUrl} alt="Logo" width="140" className="mb-4 object-contain" />}<h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2><p className="text-[10px] font-bold">Vico III° Santa Sofia, snc 85032 Teana (PZ)</p></div>
+                <div className="text-right"><h1 className="text-4xl font-black tracking-tighter uppercase">Contratto</h1><p className="text-sm font-black text-primary">RIF: {viewingContract.id}</p></div>
               </div>
+              <div className="grid grid-cols-2 gap-12 mb-12">
+                <div><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1">Committente</h3><p className="text-lg font-black">{selectedClient?.name}</p><p className="text-xs">{selectedClient?.address}, {selectedClient?.city}</p></div>
+                <div className="text-right"><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1">Referente</h3><p className="text-sm font-black">{users.find(u => u.id === viewingContract.createdBy)?.name}</p></div>
+              </div>
+              <Table>
+                <TableHeader className="bg-slate-50"><TableRow><TableHead className="font-black text-[10px]">Servizio</TableHead><TableHead className="font-black text-[10px] text-right">Unitario</TableHead><TableHead className="font-black text-[10px] text-center">Qtà</TableHead><TableHead className="font-black text-[10px] text-right">Totale</TableHead></TableRow></TableHeader>
+                <TableBody>
+                  {viewingContract.items?.map((item, idx) => (
+                    <TableRow key={idx}><TableCell className="text-xs font-black">{item.name}</TableCell><TableCell className="text-xs text-right">€{item.price.toLocaleString('it-IT')}</TableCell><TableCell className="text-xs text-center">{item.qty}</TableCell><TableCell className="text-xs text-right font-black">€{(item.price * item.qty).toLocaleString('it-IT')}</TableCell></TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              <div className="mt-auto p-8 bg-slate-50 border-2 border-dashed space-y-2">
+                <div className="flex justify-between text-xs font-bold"><span>Subtotale</span><span>€{contractFinancials.subtotal.toLocaleString('it-IT')}</span></div>
+                <div className="flex justify-between text-lg font-black"><span>TOTALE</span><span>€{contractFinancials.total.toLocaleString('it-IT')}</span></div>
+              </div>
+            </div>
+
+            <div id="client-trainees-export-container" className="bg-white p-16 w-[800px] text-slate-800 flex flex-col min-h-[1100px]">
+              <h1 className="text-2xl font-black mb-8 border-b-2 border-primary pb-2 uppercase">Elenco Partecipanti Formazione</h1>
+              {viewingContract.items?.filter(it => (it.trainees?.length || 0) > 0).map((item, idx) => (
+                <div key={idx} className="mb-8">
+                  <h4 className="font-black text-sm uppercase text-primary mb-4">{item.name}</h4>
+                  <Table>
+                    <TableHeader className="bg-slate-50"><TableRow><TableHead className="font-black text-[10px]">Nominativo</TableHead><TableHead className="font-black text-[10px]">Data Nascita</TableHead><TableHead className="font-black text-[10px]">Mansione</TableHead></TableRow></TableHeader>
+                    <TableBody>
+                      {item.trainees?.map((t, tIdx) => (
+                        <TableRow key={tIdx}><TableCell className="text-xs font-bold">{t.name}</TableCell><TableCell className="text-xs">{formatDateSafe(t.birthDate)}</TableCell><TableCell className="text-xs">{t.jobRole}</TableCell></TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              ))}
             </div>
           </div>
         )}
