@@ -323,6 +323,14 @@ export default function ContrattiPage() {
     setNewChecklistItemLabel("");
   };
 
+  const handleRemoveChecklistItem = (id: string) => {
+    setAssignChecklist(assignChecklist.filter(item => item.id !== id));
+  };
+
+  const handleToggleChecklistItem = (id: string) => {
+    setAssignChecklist(assignChecklist.map(item => item.id === id ? { ...item, completed: !item.completed } : item));
+  };
+
   const handleUpdateItemStatus = (idx: number, newStatus: string) => {
     const next = [...localContractItems];
     next[idx] = { ...next[idx], status: newStatus as any };
@@ -368,6 +376,24 @@ export default function ContrattiPage() {
 
   const handleSaveAssignment = () => {
     if (!assigningContractId) return;
+    
+    const contract = allJobs.find(j => j.id === assigningContractId);
+    const client = allClients.find(c => c.id === contract?.clientId);
+    
+    // Check for suspended services to send notifications
+    localContractItems.forEach((newItem, idx) => {
+      const oldItem = contract?.items?.[idx];
+      if (newItem.status === 'suspended' && oldItem?.status !== 'suspended' && contract?.createdBy) {
+        addNotification({
+          userId: contract.createdBy,
+          title: "Servizio Sospeso",
+          message: `Il servizio "${newItem.name}" per ${client?.name || 'un cliente'} è stato sospeso dall'ufficio.`,
+          type: 'suspension',
+          link: `/contracts`
+        });
+      }
+    });
+
     updateJob(assigningContractId, {
       globalAssignedToIds: assignUsers,
       endDate: assignDeadline,
@@ -708,7 +734,7 @@ export default function ContrattiPage() {
           </Card>
         </Tabs>
 
-        {/* Modal Assegnazione Lavorazione - UPDATED FOR SERVICE STATUS & CHECKLISTS */}
+        {/* Modal Assegnazione Lavorazione */}
         <Dialog open={isAssignmentModalOpen} onOpenChange={setIsAssignmentModalOpen}>
           <DialogContent className="sm:max-w-[900px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
@@ -752,6 +778,46 @@ export default function ContrattiPage() {
                   <p className="text-[10px] text-muted-foreground italic pl-1">Default calcolato su 15 giorni lavorativi.</p>
                 </section>
               </div>
+
+              <Separator className="bg-slate-200" />
+
+              {/* Sezione Nuova: Checklist Generale Commessa */}
+              <section className="space-y-6">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-black uppercase text-primary tracking-widest flex items-center gap-2">
+                    <ListTodo className="h-4 w-4" /> Checklist Generale della Commessa
+                  </h3>
+                  <Badge variant="outline" className="font-black text-[10px]">{assignChecklist.length} Task</Badge>
+                </div>
+                
+                <div className="bg-white p-6 rounded-2xl border shadow-sm space-y-4">
+                  <div className="flex gap-2">
+                    <Input 
+                      placeholder="Aggiungi un'attività generale (es. Richiesta DURC, fatturazione acconto...)" 
+                      className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-sm"
+                      value={newChecklistItemLabel}
+                      onChange={e => setNewChecklistItemLabel(e.target.value)}
+                      onKeyDown={e => e.key === 'Enter' && handleAddChecklistItem()}
+                    />
+                    <Button onClick={handleAddChecklistItem} className="rounded-xl px-6 font-bold h-11">
+                      <Plus className="h-4 w-4 mr-2" /> Aggiungi
+                    </Button>
+                  </div>
+
+                  <div className="grid gap-2">
+                    {assignChecklist.map((item) => (
+                      <div key={item.id} className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl group transition-all hover:bg-slate-100 border border-transparent hover:border-slate-200">
+                        <Checkbox checked={item.completed} onCheckedChange={() => handleToggleChecklistItem(item.id)} />
+                        <span className={cn("flex-1 text-xs font-bold transition-all", item.completed ? "text-muted-foreground line-through" : "text-slate-700")}>{item.label}</span>
+                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive opacity-0 group-hover:opacity-100" onClick={() => handleRemoveChecklistItem(item.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                      </div>
+                    ))}
+                    {assignChecklist.length === 0 && (
+                      <div className="text-center py-6 text-muted-foreground italic text-xs">Nessun task generale impostato.</div>
+                    )}
+                  </div>
+                </div>
+              </section>
 
               <Separator className="bg-slate-200" />
 
