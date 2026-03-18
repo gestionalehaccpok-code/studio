@@ -5,7 +5,7 @@ import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Plus, Mail, Phone, Building2, User, Settings2, Briefcase, Eye, ClipboardCheck, Calendar, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Users as UsersIcon, ShieldCheck, Network, Trash2, UserPlus, FileCheck, GraduationCap, Upload, Edit2, Clock, FileStack, Paperclip, ExternalLink, FlaskConical, Droplets, Pizza, Check, Wallet, TableProperties, Archive, ArchiveRestore, AlertTriangle, Wand2, Link2, Info, Copy, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, FileWarning, Smartphone, Send, CheckCircle2, LayoutGrid, UserCog, Banknote, CreditCard, Calculator, History, FileText, Trophy } from "lucide-react";
+import { Search, Plus, Mail, Phone, Building2, User as UserIcon, Settings2, Briefcase, Eye, ClipboardCheck, Calendar, FileDown, Loader2, MessageSquare, Filter, MapPin, X, Users as UsersIcon, ShieldCheck, Network, Trash2, UserPlus, FileCheck, GraduationCap, Upload, Edit2, Clock, FileStack, Paperclip, ExternalLink, FlaskConical, Droplets, Pizza, Check, Wallet, TableProperties, Archive, ArchiveRestore, AlertTriangle, Wand2, Link2, Info, Copy, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, FileWarning, Smartphone, Send, CheckCircle2, LayoutGrid, UserCog, Banknote, CreditCard, Calculator, History, FileText, Trophy } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
@@ -74,8 +74,7 @@ export default function ClientsPage() {
   
   const fileInputRef = useRef<HTMLInputElement>(null);
   const excelImportInputRef = useRef<HTMLInputElement>(null);
-  const editFileInputRef = useRef<HTMLInputElement>(null);
-  const clientDocsInputRef = useRef<HTMLInputElement>(null);
+  const attestationInputRef = useRef<HTMLInputElement>(null);
   
   // States
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -85,7 +84,6 @@ export default function ClientsPage() {
   const [viewingReport, setViewingReport] = useState<InspectionReport | null>(null);
   const [viewingContractId, setViewingContractId] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
-  const [isExportingTrainees, setIsExportingTrainees] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [importProgress, setImportProgress] = useState(0);
   const [activeTab, setActiveTab] = useState<"active" | "archived">("active");
@@ -100,19 +98,15 @@ export default function ClientsPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
-  // Editing Org Member State
-  const [editingOrgMember, setEditingOrgMember] = useState<OrgMember | null>(null);
-  const [isEditOrgMemberOpen, setIsEditOrgMemberOpen] = useState(false);
+  // Organigramma States
   const [isImportFromTrainingOpen, setIsImportFromTrainingOpen] = useState(false);
+  const [editingOrgMember, setEditingOrgMember] = useState<OrgMember | null>(null);
+  const [isOrgMemberModalOpen, setIsOrgMemberModalOpen] = useState(false);
 
   // Filters State
   const [searchQuery, setSearchQuery] = useState("");
-  const [groupFilter, setGroupFilter] = useState("");
-  const [cityFilter, setCityFilter] = useState("");
-  const [provinceFilter, setProvinceFilter] = useState("");
-  const [regionFilter, setRegionFilter] = useState("all");
   const [userFilter, setUserFilter] = useState("all");
-  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [regionFilter, setRegionFilter] = useState("all");
 
   useEffect(() => {
     setIsMounted(true);
@@ -168,39 +162,15 @@ export default function ClientsPage() {
     pec: "", sdi: "", email: "", phone: "", assignedUserIds: [], orgChart: [], documents: [],
   });
 
-  const [newOrgMember, setNewOrgMember] = useState<Partial<OrgMember>>({
-    role: "", name: "", phone: "", email: "", trainingDocName: "", trainingDocUrl: "", trainingExpiryDate: ""
-  });
-
-  const getClientCategories = (clientId: string) => {
-    const clientJobs = jobs.filter(j => j.clientId === clientId);
-    const categoriesSet = new Set<string>();
-    clientJobs.forEach(job => {
-      job.items?.forEach(item => {
-        const service = services.find(s => s.id === item.serviceId);
-        if (service?.category) categoriesSet.add(service.category);
-      });
-    });
-    return Array.from(categoriesSet);
-  };
-
   const allFilteredClients = useMemo(() => {
     return accessibleClients.filter(c => {
       const matchesSearch = c.name.toLowerCase().includes(searchQuery.toLowerCase()) || c.vatNumber.includes(searchQuery);
-      const matchesGroup = !groupFilter || (c.groupName || "").toLowerCase().includes(groupFilter.toLowerCase());
-      const matchesCity = !cityFilter || c.city.toLowerCase().includes(cityFilter.toLowerCase());
-      const matchesProvince = !provinceFilter || c.province.toLowerCase().includes(provinceFilter.toLowerCase());
       const clientRegion = PROVINCE_TO_REGION[c.province.toUpperCase()] || "";
       const matchesRegion = regionFilter === "all" || clientRegion === regionFilter;
       const matchesUser = userFilter === "all" || (c.assignedUserIds || []).includes(userFilter);
-      const clientCats = getClientCategories(c.id);
-      const matchesCategory = categoryFilter === "all" || clientCats.includes(categoryFilter);
-      return matchesSearch && matchesGroup && matchesCity && matchesProvince && matchesRegion && matchesUser && matchesCategory;
+      return matchesSearch && matchesRegion && matchesUser;
     }).sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
-  }, [accessibleClients, searchQuery, groupFilter, cityFilter, provinceFilter, regionFilter, userFilter, categoryFilter, jobs, services]);
-
-  const totalResults = allFilteredClients.length;
-  const totalPages = Math.ceil(totalResults / pageSize);
+  }, [accessibleClients, searchQuery, regionFilter, userFilter]);
 
   const paginatedClients = useMemo(() => {
     const startIndex = (currentPage - 1) * pageSize;
@@ -212,36 +182,23 @@ export default function ClientsPage() {
       toast({ title: "Attenzione", description: "Compila i campi obbligatori.", variant: "destructive" });
       return;
     }
-    let finalAssignedIds = formData.assignedUserIds || [];
-    if (currentUserProfile?.role === 'consulente' && !selectedClient) {
-      const superAdminIds = users.filter(u => u.role === 'superadmin').map(u => u.id);
-      finalAssignedIds = Array.from(new Set([...superAdminIds, currentUserProfile.id]));
-    }
     const clientData: Client = {
+      ...formData,
       id: selectedClient?.id || `CLI-${Date.now()}`,
       name: formData.name!,
-      legalRepresentative: formData.legalRepresentative || "",
-      osaResponsible: formData.osaResponsible || "",
       vatNumber: formData.vatNumber!,
+      email: formData.email!,
+      legalRepresentative: formData.legalRepresentative || "",
       address: formData.address || "",
       city: formData.city || "",
       province: formData.province || "",
-      groupName: formData.groupName || "",
-      isLegalSameAsOperating: formData.isLegalSameAsOperating || false,
-      legalAddress: formData.isLegalSameAsOperating ? formData.address : formData.legalAddress,
-      legalCity: formData.isLegalSameAsOperating ? formData.city : formData.legalCity,
-      legalProvince: formData.isLegalSameAsOperating ? formData.province : formData.legalProvince,
-      pec: formData.pec || "",
-      sdi: formData.sdi || "",
-      email: formData.email!,
-      phone: formData.phone || "",
-      contractIds: selectedClient?.contractIds || [],
-      assignedUserIds: finalAssignedIds,
-      createdAt: selectedClient?.createdAt || format(new Date(), 'yyyy-MM-dd'),
+      isLegalSameAsOperating: formData.isLegalSameAsOperating ?? true,
       orgChart: formData.orgChart || [],
       documents: formData.documents || [],
-      isArchived: selectedClient?.isArchived || false
-    };
+      isArchived: selectedClient?.isArchived || false,
+      contractIds: selectedClient?.contractIds || []
+    } as Client;
+
     if (selectedClient) {
       updateClient(selectedClient.id, clientData);
       toast({ title: "Anagrafica Aggiornata" });
@@ -254,17 +211,6 @@ export default function ClientsPage() {
     resetFormData();
   };
 
-  const handleDuplicateClient = (client: Client) => {
-    const newId = `CLI-DUP-${Date.now()}`;
-    const duplicatedClient: Client = {
-      ...client, id: newId, name: `${client.name} - COPIA`, contractIds: [],
-      createdAt: format(new Date(), 'yyyy-MM-dd'), isArchived: false, documents: [],
-      orgChart: client.orgChart ? client.orgChart.map(m => ({ ...m, id: `MEM-${Date.now()}-${Math.random().toString(36).substr(2, 5)}` })) : []
-    };
-    addClient(duplicatedClient);
-    toast({ title: "Anagrafica Duplicata" });
-  };
-
   const handleToggleArchive = (client: Client) => {
     const nextStatus = !client.isArchived;
     updateClient(client.id, { isArchived: nextStatus });
@@ -272,47 +218,8 @@ export default function ClientsPage() {
   };
 
   const handleDeletePermanent = async (client: Client) => {
-    const clientJobs = jobs.filter(j => j.clientId === client.id);
-    const jobIds = clientJobs.map(j => j.id);
     deleteClient(client.id);
-    if (jobIds.length > 0) await deleteJobs(jobIds);
-    const clientReports = reports.filter(r => r.clientId === client.id || jobIds.includes(r.contractId));
-    if (clientReports.length > 0) await deleteReports(clientReports.map(r => r.id));
     toast({ title: "Cliente Eliminato", variant: "destructive" });
-  };
-
-  const handleImportExcelAI = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setIsImporting(true);
-    const reader = new FileReader();
-    reader.onload = async (evt) => {
-      try {
-        const bstr = evt.target?.result;
-        const wb = XLSX.read(bstr, { type: "binary" });
-        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
-        if (rows.length === 0) { setIsImporting(false); return; }
-        for (let i = 0; i < rows.length; i++) {
-          try {
-            const result = await processExcelRow({ rawData: JSON.parse(JSON.stringify(rows[i])) });
-            if (result.name && result.email) {
-              const newClientObj: Client = {
-                id: `CLI-AI-IMP-${Date.now()}-${i}`, name: result.name, legalRepresentative: result.legalRepresentative || "", osaResponsible: "",
-                vatNumber: result.vatNumber || "", address: result.address || "", city: result.city || "", province: (result.province || "").toUpperCase().substring(0, 2),
-                groupName: "", isLegalSameAsOperating: true, pec: result.pec || "", sdi: result.sdi || "", email: result.email, phone: result.phone || "",
-                contractIds: [], assignedUserIds: currentUserProfile ? [currentUserProfile.id] : [], createdAt: format(new Date(), 'yyyy-MM-dd'),
-                orgChart: [], documents: [], isArchived: false
-              };
-              addClient(newClientObj);
-            }
-          } catch (err) {}
-          setImportProgress(Math.round(((i + 1) / rows.length) * 100));
-        }
-        toast({ title: "Importazione completata" });
-      } catch (err) { toast({ title: "Errore importazione", variant: "destructive" }); }
-      finally { setIsImporting(false); if (excelImportInputRef.current) excelImportInputRef.current.value = ""; }
-    };
-    reader.readAsBinaryString(file);
   };
 
   const handleSendMessage = () => {
@@ -381,11 +288,34 @@ export default function ClientsPage() {
     setIsManageModalOpen(true);
   };
 
-  const resetFilters = () => { setSearchQuery(""); setGroupFilter(""); setCityFilter(""); setProvinceFilter(""); setRegionFilter("all"); setUserFilter("all"); setCategoryFilter("all"); };
+  const handleImportFromTraining = (trainee: TraineeInfo, courseDate: string) => {
+    const newMember: OrgMember = {
+      id: `MEM-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+      name: trainee.name,
+      role: trainee.jobRole || "Dipendente",
+      email: trainee.email,
+      phone: trainee.phone,
+      trainingExpiryDate: courseDate
+    };
+    
+    const updatedOrg = [...(formData.orgChart || []), newMember];
+    setFormData({ ...formData, orgChart: updatedOrg });
+    setIsImportFromTrainingOpen(false);
+    toast({ title: "Membro Aggiunto", description: `${trainee.name} importato con scadenza ${courseDate}` });
+  };
 
-  const handleDownloadReportPdf = async () => { if (!viewingReport) return; setIsExporting(true); await downloadPdf('client-report-export-container', `Verbale_${viewingReport.id}.pdf`); setIsExporting(false); };
-  const handleDownloadContractPdf = async () => { if (!viewingContractId) return; setIsExporting(true); await downloadPdf('client-contract-export-container', `Contratto_${viewingContractId}.pdf`); setIsExporting(false); };
-  const handleDownloadTraineesPdf = async () => { if (!viewingContractId) return; setIsExportingTrainees(true); await downloadPdf('client-trainees-export-container', `Partecipanti_${viewingContractId}.pdf`); setIsExportingTrainees(false); };
+  const handleUploadAttestation = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !editingOrgMember) return;
+    
+    const url = URL.createObjectURL(file);
+    const updatedMember = { ...editingOrgMember, trainingDocName: file.name, trainingDocUrl: url };
+    
+    const updatedOrg = (formData.orgChart || []).map(m => m.id === editingOrgMember.id ? updatedMember : m);
+    setFormData({ ...formData, orgChart: updatedOrg });
+    setEditingOrgMember(updatedMember);
+    toast({ title: "Attestato Caricato" });
+  };
 
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
 
@@ -395,22 +325,15 @@ export default function ClientsPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div><h1 className="text-3xl font-black tracking-tight mb-2">Anagrafica Clienti</h1><p className="text-muted-foreground">Database centralizzato della clientela.</p></div>
           <div className="flex gap-2">
-            {isSuperadmin && (
-              <Button variant="outline" className="gap-2" onClick={() => excelImportInputRef.current?.click()} disabled={isImporting}>
-                {isImporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />} Importa Excel AI
-              </Button>
-            )}
-            <input type="file" className="hidden" ref={excelImportInputRef} accept=".xlsx, .xls, .csv" onChange={handleImportExcelAI} />
             <Button className="gap-2" onClick={() => setIsAddModalOpen(true)}><Plus className="h-4 w-4" /> Nuovo Cliente</Button>
           </div>
         </div>
 
         <Card className="shadow-sm border-none bg-white p-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Ricerca</Label><Input className="h-9 text-xs" placeholder="Nome o P.IVA..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} /></div>
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Utente Assegnato</Label><Select value={userFilter} onValueChange={setUserFilter}><SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Tutti</SelectItem>{teamUsers.map(u => (<SelectItem value={u.id} key={u.id}>{u.name}</SelectItem>))}</SelectContent></Select></div>
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Regione</Label><Select value={regionFilter} onValueChange={setRegionFilter}><SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Tutte</SelectItem>{REGIONS.map(reg => (<SelectItem value={reg} key={reg}>{reg}</SelectItem>))}</SelectContent></Select></div>
-            <div className="flex items-end"><Button variant="ghost" size="sm" onClick={resetFilters} className="text-[10px] font-black uppercase gap-2"><X className="h-3 w-3" /> Resetta</Button></div>
           </div>
         </Card>
 
@@ -444,17 +367,75 @@ export default function ClientsPage() {
         {/* Modal Gestione Cliente */}
         <Dialog open={isManageModalOpen} onOpenChange={setIsManageModalOpen}>
           <DialogContent className="sm:max-w-[1000px] h-[85vh] flex flex-col p-0 overflow-hidden">
-            <DialogHeader className="p-6 border-b"><DialogTitle className="flex items-center gap-2 text-2xl font-black"><Building2 className="h-6 w-6 text-primary" /> {selectedClient?.name}</DialogTitle></DialogHeader>
+            <DialogHeader className="p-6 border-b">
+              <DialogTitle className="flex items-center gap-2 text-2xl font-black"><Building2 className="h-6 w-6 text-primary" /> {selectedClient?.name}</DialogTitle>
+              <DialogDescription className="sr-only">Dettaglio gestione anagrafica e lavorazioni cliente</DialogDescription>
+            </DialogHeader>
             <Tabs defaultValue="anagrafica" className="flex-1 flex flex-col min-h-0">
               <div className="px-6 border-b bg-muted/20">
                 <TabsList className="bg-transparent border-none p-0 h-12 gap-6">
                   <TabsTrigger value="anagrafica" className="rounded-none h-full px-0 gap-2 font-bold data-[state=active]:border-b-2 border-primary shadow-none"><UserIcon className="h-4 w-4" /> Anagrafica</TabsTrigger>
+                  <TabsTrigger value="organigramma" className="rounded-none h-full px-0 gap-2 font-bold data-[state=active]:border-b-2 border-primary shadow-none"><Network className="h-4 w-4" /> Organigramma</TabsTrigger>
                   <TabsTrigger value="documenti" className="rounded-none h-full px-0 font-bold gap-2 data-[state=active]:border-b-2 border-primary shadow-none"><FileStack className="h-4 w-4" /> Fascicolo</TabsTrigger>
                   <TabsTrigger value="lavorazioni" className="rounded-none h-full px-0 gap-2 font-bold data-[state=active]:border-b-2 border-primary shadow-none"><Briefcase className="h-4 w-4" /> Lavorazioni</TabsTrigger>
                 </TabsList>
               </div>
               <div className="flex-1 overflow-hidden">
                 <TabsContent value="anagrafica" className="h-full m-0 p-6 overflow-y-auto"><ClientForm formData={formData} setFormData={setFormData} /><div className="mt-8 flex justify-end gap-2"><Button onClick={handleSaveClient}>Salva Modifiche</Button></div></TabsContent>
+                
+                <TabsContent value="organigramma" className="h-full m-0 p-6 overflow-y-auto">
+                  <div className="space-y-6">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-lg font-black uppercase flex items-center gap-2"><UsersIcon className="h-5 w-5 text-primary" /> Personale Aziendale</h3>
+                      <div className="flex gap-2">
+                        <Button variant="outline" className="gap-2" onClick={() => setIsImportFromTrainingOpen(true)}>
+                          <GraduationCap className="h-4 w-4" /> Seleziona da Formazione
+                        </Button>
+                        <Button className="gap-2" onClick={() => { setEditingOrgMember(null); setIsOrgMemberModalOpen(true); }}>
+                          <Plus className="h-4 w-4" /> Aggiungi Membro
+                        </Button>
+                      </div>
+                    </div>
+                    
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {(formData.orgChart || []).map((member) => (
+                        <Card key={member.id} className="relative group overflow-hidden border-none shadow-sm hover:ring-2 ring-primary/10 transition-all">
+                          <CardContent className="p-5">
+                            <div className="flex items-start justify-between mb-4">
+                              <div className="flex items-center gap-3">
+                                <Avatar><AvatarFallback className="font-black text-xs">{member.name[0].toUpperCase()}</AvatarFallback></Avatar>
+                                <div>
+                                  <p className="font-black text-sm uppercase">{member.name}</p>
+                                  <p className="text-[10px] font-bold text-primary uppercase">{member.role}</p>
+                                </div>
+                              </div>
+                              <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setEditingOrgMember(member); setIsOrgMemberModalOpen(true); }}><Edit2 className="h-3.5 w-3.5" /></Button>
+                                <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => setFormData({ ...formData, orgChart: (formData.orgChart || []).filter(m => m.id !== member.id) })}><Trash2 className="h-3.5 w-3.5" /></Button>
+                              </div>
+                            </div>
+                            <div className="space-y-2 border-t pt-3">
+                              {member.trainingExpiryDate && (
+                                <div className="flex items-center justify-between">
+                                  <span className="text-[9px] font-black uppercase text-slate-400">Scadenza Formazione:</span>
+                                  <Badge variant="outline" className={cn("text-[9px] font-black", isAfter(new Date(), parseISO(member.trainingExpiryDate)) ? "text-red-600 bg-red-50" : "text-green-600 bg-green-50")}>
+                                    {format(parseISO(member.trainingExpiryDate), 'dd/MM/yyyy')}
+                                  </Badge>
+                                </div>
+                              )}
+                              {member.trainingDocUrl && (
+                                <Button variant="link" className="h-auto p-0 text-[10px] font-black uppercase gap-1.5" onClick={() => handleFileDownload(member.trainingDocUrl!, member.trainingDocName || 'attestato.pdf')}>
+                                  <FileText className="h-3 w-3" /> Vedi Attestato
+                                </Button>
+                              )}
+                            </div>
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </div>
+                  </div>
+                </TabsContent>
+
                 <TabsContent value="lavorazioni" className="h-full m-0 p-0 overflow-hidden">
                   <ScrollArea className="h-full p-6">
                     <div className="space-y-10">
@@ -462,7 +443,15 @@ export default function ClientsPage() {
                         <div className="flex items-center justify-between"><h3 className="text-lg font-black uppercase tracking-tight flex items-center gap-2"><Briefcase className="h-5 w-5 text-primary" /> Contratti e Commesse</h3></div>
                         <div className="border rounded-xl overflow-hidden bg-white shadow-sm">
                           <Table>
-                            <TableHeader className="bg-muted/50"><TableRow><TableHead className="font-bold text-[10px] uppercase">Protocollo</TableHead><TableHead className="font-bold text-[10px] uppercase">Oggetto</TableHead><TableHead className="font-bold text-[10px] uppercase">Tipo</TableHead><TableHead className="text-right font-bold text-[10px] uppercase">Importo</TableHead><TableHead className="text-right font-bold text-[10px] uppercase">Azioni</TableHead></TableRow></TableHeader>
+                            <TableHeader className="bg-muted/50">
+                              <TableRow>
+                                <TableHead className="font-bold text-[10px] uppercase">Protocollo</TableHead>
+                                <TableHead className="font-bold text-[10px] uppercase">Oggetto</TableHead>
+                                <TableHead className="font-bold text-[10px] uppercase">Tipo</TableHead>
+                                <TableHead className="text-right font-bold text-[10px] uppercase">Importo</TableHead>
+                                <TableHead className="text-right font-bold text-[10px] uppercase">Azioni</TableHead>
+                              </TableRow>
+                            </TableHeader>
                             <TableBody>
                               {jobs.filter(j => j.clientId === selectedClient?.id && !j.id.startsWith('SCD-')).map(job => (
                                 <TableRow key={job.id}>
@@ -472,19 +461,6 @@ export default function ClientsPage() {
                                   <TableCell className="text-right font-bold text-sm">€{job.value.toLocaleString('it-IT')}</TableCell>
                                   <TableCell className="text-right"><Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(job.id)}><Eye className="h-4 w-4" /></Button></TableCell>
                                 </TableRow>
-                              ))}
-                            </TableBody>
-                          </Table>
-                        </div>
-                      </section>
-                      <section className="space-y-4">
-                        <div className="flex items-center justify-between"><h3 className="text-lg font-black uppercase tracking-tight flex items-center gap-2"><ClipboardCheck className="h-5 w-5 text-orange-600" /> Verbali Ispezione</h3></div>
-                        <div className="border rounded-xl overflow-hidden bg-white shadow-sm">
-                          <Table>
-                            <TableHeader className="bg-muted/50"><TableRow><TableHead className="font-bold text-[10px] uppercase">Verbale</TableHead><TableHead className="font-bold text-[10px] uppercase">Data</TableHead><TableHead className="text-right font-bold text-[10px] uppercase">Azioni</TableHead></TableRow></TableHeader>
-                            <TableBody>
-                              {reports.filter(r => r.clientId === selectedClient?.id).map(report => (
-                                <TableRow key={report.id}><TableCell className="font-mono text-xs font-black text-orange-600">{report.id}</TableCell><TableCell className="text-xs font-medium">{report.date}</TableCell><TableCell className="text-right"><Button variant="ghost" size="icon" className="h-8 w-8 text-orange-600" onClick={() => setViewingReport(report)}><Eye className="h-4 w-4" /></Button></TableCell></TableRow>
                               ))}
                             </TableBody>
                           </Table>
@@ -507,7 +483,7 @@ export default function ClientsPage() {
                   <div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><Briefcase className="h-8 w-8" /></div>
                   <div><DialogTitle className="text-2xl font-black">Protocollo {viewingContract?.id}</DialogTitle><DialogDescription className="font-bold text-[10px] uppercase">{selectedClient?.name}</DialogDescription></div>
                 </div>
-                <div className="flex items-center gap-3"><Button variant="outline" size="sm" onClick={handleDownloadContractPdf} disabled={isExporting}>{isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} PDF</Button></div>
+                <div className="flex items-center gap-3"><Button variant="outline" size="sm" onClick={() => viewingContract && downloadPdf('contract-preview-container', `Contratto_${viewingContract.id}.pdf`)} disabled={isExporting}>{isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} PDF</Button></div>
               </div>
             </DialogHeader>
             {viewingContract && (
@@ -515,7 +491,7 @@ export default function ClientsPage() {
                 <div className="px-8 bg-white border-b"><TabsList className="bg-transparent h-14 p-0 gap-8"><TabsTrigger value="anteprima" className="rounded-none h-full px-0 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none">Documento</TabsTrigger><TabsTrigger value="formazione" className="rounded-none h-full px-0 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none">Corsisti</TabsTrigger><TabsTrigger value="pagamenti" className="rounded-none h-full px-0 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none">Pagamenti</TabsTrigger><TabsTrigger value="chat" className="rounded-none h-full px-0 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none">Chat Interna</TabsTrigger></TabsList></div>
                 <div className="flex-1 overflow-hidden bg-slate-100/50">
                   <TabsContent value="anteprima" className="h-full m-0 p-8 overflow-y-auto">
-                    <div className="max-w-4xl mx-auto py-10">
+                    <div id="contract-preview-container" className="max-w-4xl mx-auto py-10">
                       <div className="bg-white shadow-xl p-16 min-h-[1100px] border relative rounded-lg text-slate-800 flex flex-col">
                         <div className="absolute top-0 left-0 w-full h-2 bg-primary" />
                         <div className="flex justify-between items-start border-b-2 pb-10 mb-12">
@@ -573,25 +549,68 @@ export default function ClientsPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Hidden Export Containers per PDF */}
-        <div className="fixed -left-[2000px] top-0 pointer-events-none">
-          <div id="client-contract-export-container" className="bg-white p-16 w-[800px] text-slate-800 flex flex-col min-h-[1100px]">
-            {viewingContract && (
-              <>
-                <div className="absolute top-0 left-0 w-full h-2 bg-primary" />
-                <div className="flex justify-between items-start border-b-2 pb-10 mb-12">
-                  <div className="space-y-2">{logo && <img src={logo.imageUrl} alt="Logo" width="140" />}<h2 className="text-2xl font-black text-primary">Chemichal S.p.A.</h2></div>
-                  <div className="text-right space-y-1"><h1 className="text-4xl font-black uppercase">Contratto</h1><p className="text-sm font-black text-primary">RIF: {viewingContract.id}</p></div>
+        {/* Modal Importa da Formazione */}
+        <Dialog open={isImportFromTrainingOpen} onOpenChange={setIsImportFromTrainingOpen}>
+          <DialogContent className="sm:max-w-[600px] h-[70vh] flex flex-col p-0 overflow-hidden">
+            <DialogHeader className="p-6 border-b bg-slate-50/50">
+              <DialogTitle className="flex items-center gap-2 font-black"><GraduationCap className="h-6 w-6 text-primary" /> Importa da Formazione Scadenzata</DialogTitle>
+              <DialogDescription>Seleziona i corsisti registrati nelle sessioni di formazione programmate.</DialogDescription>
+            </DialogHeader>
+            <div className="flex-1 overflow-hidden">
+              <ScrollArea className="h-full p-6">
+                <div className="space-y-6">
+                  {jobs.filter(j => j.clientId === selectedClient?.id && j.status === 'scheduled').map(job => (
+                    <div key={job.id} className="space-y-3">
+                      <div className="flex items-center justify-between border-b pb-1">
+                        <Badge variant="outline" className="font-mono text-[9px]">{job.id}</Badge>
+                        <span className="text-[10px] font-black uppercase text-primary">Scadenza: {job.endDate}</span>
+                      </div>
+                      <div className="grid gap-2">
+                        {job.items?.flatMap(it => it.trainees || []).filter(t => !formData.orgChart?.some(m => m.name === t.name)).map((trainee, idx) => (
+                          <div key={idx} className="p-4 bg-white border rounded-xl flex items-center justify-between hover:ring-2 ring-primary/20 cursor-pointer transition-all" onClick={() => handleImportFromTraining(trainee, job.endDate)}>
+                            <div><p className="font-black text-sm uppercase">{trainee.name}</p><p className="text-[10px] text-muted-foreground uppercase font-bold">{trainee.jobRole || 'Dipendente'}</p></div>
+                            <Button size="sm" variant="ghost" className="text-primary font-black uppercase text-[10px]"><Plus className="h-4 w-4 mr-1" /> Importa</Button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
                 </div>
-                <div className="grid grid-cols-2 gap-12 mb-12"><div><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1">Committente</h3><p className="text-lg font-black">{selectedClient?.name}</p></div></div>
-                <Table><TableHeader className="bg-slate-50"><TableRow><TableHead className="text-[10px] font-black uppercase">Servizio</TableHead><TableHead className="text-[10px] font-black text-right uppercase">Totale</TableHead></TableRow></TableHeader>
-                  <TableBody>{viewingContract.items?.map((item, i) => (<TableRow key={i}><TableCell className="text-xs font-black">{item.name}</TableCell><TableCell className="text-xs text-right font-black">€{(item.price * item.qty).toLocaleString('it-IT')}</TableCell></TableRow>))}</TableBody>
-                </Table>
-                <div className="mt-auto p-8 bg-slate-50 border-2 border-dashed flex justify-between items-center"><span className="text-lg font-black uppercase">Totale</span><span className="text-3xl font-black text-primary">€{viewingContract.value.toLocaleString('it-IT')}</span></div>
-              </>
-            )}
-          </div>
-        </div>
+              </ScrollArea>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Gestione Membro Organigramma */}
+        <Dialog open={isOrgMemberModalOpen} onOpenChange={setIsOrgMemberModalOpen}>
+          <DialogContent className="sm:max-w-[500px]">
+            <DialogHeader><DialogTitle className="font-black">{editingOrgMember ? 'Modifica Membro' : 'Nuovo Membro Organigramma'}</DialogTitle></DialogHeader>
+            <div className="grid gap-6 py-4">
+              <div className="space-y-2"><Label>Nominativo</Label><Input value={editingOrgMember?.name || ""} onChange={e => setEditingOrgMember(prev => ({ ...prev!, name: e.target.value }))} /></div>
+              <div className="space-y-2"><Label>Ruolo / Mansione</Label><Input value={editingOrgMember?.role || ""} onChange={e => setEditingOrgMember(prev => ({ ...prev!, role: e.target.value }))} /></div>
+              <div className="space-y-2">
+                <Label>Attestato Formazione (PDF)</Label>
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" className="w-full gap-2 font-bold" onClick={() => attestationInputRef.current?.click()}><Upload className="h-4 w-4" /> Carica PDF</Button>
+                  <input type="file" className="hidden" ref={attestationInputRef} accept=".pdf" onChange={handleUploadAttestation} />
+                </div>
+                {editingOrgMember?.trainingDocName && <p className="text-[10px] font-black text-green-600 uppercase flex items-center gap-1"><Check className="h-3 w-3" /> {editingOrgMember.trainingDocName}</p>}
+              </div>
+            </div>
+            <DialogFooter>
+              <Button onClick={() => {
+                if (editingOrgMember) {
+                  const updatedOrg = (formData.orgChart || []).map(m => m.id === editingOrgMember.id ? editingOrgMember : m);
+                  setFormData({ ...formData, orgChart: updatedOrg });
+                } else {
+                  const newMember = { ...editingOrgMember!, id: `MEM-${Date.now()}` };
+                  setFormData({ ...formData, orgChart: [...(formData.orgChart || []), newMember] });
+                }
+                setIsOrgMemberModalOpen(false);
+              }}>Salva</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </DashboardLayout>
   );
