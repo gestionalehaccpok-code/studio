@@ -166,6 +166,16 @@ export default function InspectionsPage() {
     return allClients.filter(c => (c.assignedUserIds || []).some(uid => myTeamIds.includes(uid)));
   }, [allClients, currentUserProfile]);
 
+  const formatDisplayDate = (dateStr?: string) => {
+    if (!dateStr) return '—';
+    try {
+      if (dateStr.includes('-')) return format(parseISO(dateStr), 'dd/MM/yyyy');
+      return dateStr;
+    } catch (e) {
+      return dateStr;
+    }
+  };
+
   const filteredReportsList = useMemo(() => {
     return accessibleReports.filter(r => {
       const client = allClients.find(c => c.id === r.clientId);
@@ -328,7 +338,7 @@ export default function InspectionsPage() {
               <div className="space-y-1.5">
                 <Label className="text-[10px] uppercase font-black">Consulente / Ispettore</Label>
                 <Select value={inspectorFilter} onValueChange={setInspectorFilter}>
-                  <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutti" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">Tutti gli ispettori</SelectItem>
                     {users.map(u => (<SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>))}
@@ -360,7 +370,7 @@ export default function InspectionsPage() {
                 {filteredReportsList.map(r => (
                   <TableRow key={r.id} className="hover:bg-slate-50/50 group">
                     <TableCell className="font-mono text-xs font-black text-primary uppercase">{r.id}</TableCell>
-                    <TableCell className="text-sm font-medium">{r.date}</TableCell>
+                    <TableCell className="text-sm font-medium">{formatDisplayDate(r.date)}</TableCell>
                     <TableCell className="font-bold text-sm text-slate-700">{allClients.find(c=>c.id===r.clientId)?.name || 'N/D'}</TableCell>
                     <TableCell className="text-xs font-bold text-slate-500">{users.find(u=>u.id===r.inspectorId)?.name}</TableCell>
                     <TableCell className="text-right">
@@ -664,7 +674,7 @@ export default function InspectionsPage() {
                   <div className="text-right space-y-1">
                     <h1 className="text-4xl font-black tracking-tighter uppercase text-slate-900">Verbale Ispezione</h1>
                     <p className="text-sm font-black text-primary">ID: {viewingReport?.id}</p>
-                    <p className="text-[10px] font-bold text-slate-400">Data Sopralluogo: {viewingReport?.date}</p>
+                    <p className="text-[10px] font-bold text-slate-400">Data Sopralluogo: {formatDisplayDate(viewingReport?.date)}</p>
                   </div>
                 </div>
 

@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableBody, TableCell, TableHeader, TableRow, TableHead } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useJobs } from "@/lib/contexts/JobsContext";
-import { useClients } from "@/lib/contexts/ClientsContext";
+import { useClients } from "@/lib/clients";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useNotifications } from "@/lib/contexts/NotificationsContext";
@@ -83,29 +83,6 @@ import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { writeBatch, doc } from "firebase/firestore";
 import React from "react";
 
-const PROVINCE_TO_REGION: Record<string, string> = {
-  'CH': 'Abruzzo', 'AQ': 'Abruzzo', 'PE': 'Abruzzo', 'TE': 'Abruzzo',
-  'MT': 'Basilicata', 'PZ': 'Basilicata',
-  'CZ': 'Calabria', 'CS': 'Calabria', 'KR': 'Calabria', 'RC': 'Calabria', 'VV': 'Calabria',
-  'AV': 'Campania', 'BN': 'Campania', 'CE': 'Campania', 'NA': 'Campania', 'SA': 'Campania',
-  'BO': 'Emilia-Romagna', 'FE': 'Emilia-Romagna', 'FC': 'Emilia-Romagna', 'MO': 'Emilia-Romagna', 'PR': 'Emilia-Romagna', 'PC': 'Emilia-Romagna', 'RA': 'Emilia-Romagna', 'RE': 'Emilia-Romagna', 'RN': 'Emilia-Romagna',
-  'GO': 'Friuli-Venezia Giulia', 'PN': 'Friuli-Venezia Giulia', 'TS': 'Friuli-Venezia Giulia', 'UD': 'Friuli-Venezia Giulia',
-  'FR': 'Lazio', 'LT': 'Lazio', 'RI': 'Lazio', 'RM': 'Lazio', 'VT': 'Lazio',
-  'GE': 'Liguria', 'IM': 'Liguria', 'SP': 'Liguria', 'SV': 'Liguria',
-  'BG': 'Lombardia', 'BS': 'Lombardia', 'CO': 'Lombardia', 'CR': 'Lombardia', 'LC': 'Lombardia', 'LO': 'Lombardia', 'MN': 'Lombardia', 'MI': 'Lombardia', 'MB': 'Lombardia', 'PV': 'Lombardia', 'SO': 'Lombardia', 'VA': 'Lombardia',
-  'AN': 'Marche', 'AP': 'Marche', 'FM': 'Marche', 'MC': 'Marche', 'PU': 'Marche',
-  'CB': 'Molise', 'IS': 'Molise',
-  'AL': 'Piemonte', 'AT': 'Piemonte', 'BI': 'Piemonte', 'CN': 'Piemonte', 'NO': 'Piemonte', 'TO': 'Piemonte', 'VB': 'Piemonte', 'VC': 'Piemonte',
-  'BA': 'Puglia', 'BT': 'Puglia', 'BR': 'Puglia', 'FG': 'Puglia', 'LE': 'Puglia', 'TA': 'Puglia',
-  'CA': 'Sardegna', 'NU': 'Sardegna', 'OR': 'Sardegna', 'SS': 'Sardegna', 'SU': 'Sardegna',
-  'AG': 'Sicilia', 'CL': 'Sicilia', 'CT': 'Sicilia', 'EN': 'Sicilia', 'ME': 'Sicilia', 'PA': 'Sicilia', 'RG': 'Sicilia', 'SR': 'Sicilia', 'TP': 'Sicilia',
-  'AR': 'Toscana', 'FI': 'Toscana', 'GR': 'Toscana', 'LI': 'Toscana', 'LU': 'Toscana', 'MS': 'Toscana', 'PI': 'Toscana', 'PT': 'Toscana', 'PO': 'Toscana', 'SI': 'Toscana',
-  'BZ': 'Trentino-Alto Adige', 'TN': 'Trentino-Alto Adige',
-  'PG': 'Umbria', 'TR': 'Umbria',
-  'AO': 'Valle d\'Aosta',
-  'BL': 'Veneto', 'PD': 'Veneto', 'RO': 'Veneto', 'TV': 'Veneto', 'VE': 'Veneto', 'VR': 'Veneto', 'VI': 'Veneto',
-};
-
 export default function ScadenzarioPage() {
   const { jobs, addJob, updateJob, deleteJob, isLoading: isLoadingJobs } = useJobs();
   const { clients } = useClients();
@@ -114,7 +91,6 @@ export default function ScadenzarioPage() {
   const { user: authUser } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
-  const router = useRouter();
   
   const [isMounted, setIsMounted] = useState(false);
 
@@ -142,7 +118,16 @@ export default function ScadenzarioPage() {
 
   const isAdminOrOffice = useMemo(() => currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio', [currentUserProfile]);
 
-  // Logica di visibilità clienti per lo scadenzario
+  const formatDisplayDate = (dateStr?: string) => {
+    if (!dateStr || dateStr.trim() === '') return '—';
+    try {
+      if (dateStr.includes('-')) return format(parseISO(dateStr), 'dd/MM/yyyy');
+      return dateStr;
+    } catch (e) {
+      return dateStr;
+    }
+  };
+
   const accessibleClients = useMemo(() => {
     if (!currentUserProfile) return [];
     const role = currentUserProfile.role;
@@ -217,7 +202,93 @@ export default function ScadenzarioPage() {
           )}
         </div>
 
-        {/* Tabella e filtri invariati... */}
+        {/* Barra Filtri Avanzata */}
+        <Card className="shadow-sm border-none bg-white p-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6 items-end">
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black">Ragione Sociale</Label>
+              <div className="relative">
+                <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input placeholder="Filtra Cliente..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs" value={searchClient} onChange={e=>setSearchClient(e.target.value)} />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black">Andamento</Label>
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutti" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tutte le scadenze</SelectItem>
+                  <SelectItem value="pending">In Attesa</SelectItem>
+                  <SelectItem value="in_progress">In Corso</SelectItem>
+                  <SelectItem value="completed">Eseguito</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black">Dal</Label>
+              <Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black">Al</Label>
+              <Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
+            </div>
+            <div className="flex items-center gap-2">
+              <Button variant="ghost" size="sm" onClick={() => { setSearchClient(""); setStatusFilter("all"); setDateFrom(format(new Date(), 'yyyy-MM-dd')); setDateTo(format(addMonths(new Date(), 3), 'yyyy-MM-dd')); }} className="text-[10px] font-black uppercase gap-2 h-10 px-4">
+                <X className="h-3 w-3" /> Reset
+              </Button>
+            </div>
+          </div>
+        </Card>
+
+        <Card className="shadow-sm border-none bg-white overflow-hidden">
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-slate-50/50">
+                  <TableHead className="font-bold uppercase text-[10px] pl-6">Scadenza</TableHead>
+                  <TableHead className="font-bold uppercase text-[10px]">Stato</TableHead>
+                  <TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead>
+                  <TableHead className="font-bold uppercase text-[10px]">Prestazione</TableHead>
+                  <TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredItems.map((item) => (
+                  <TableRow key={item.uniqueId} className="hover:bg-slate-50/50 group">
+                    <TableCell className="pl-6">
+                      <div className="flex flex-col">
+                        <span className="font-black text-sm text-primary">{formatDisplayDate(item.deadline)}</span>
+                        <span className="text-[9px] uppercase font-bold text-slate-400">Protocollo {item.jobId}</span>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      {item.status === 'completed' ? <Badge className="bg-green-600 uppercase text-[9px] font-black">Eseguito</Badge> : 
+                       item.status === 'in_progress' ? <Badge variant="outline" className="text-blue-600 border-blue-200 bg-blue-50 uppercase text-[9px] font-black">In Corso</Badge> : 
+                       <Badge variant="outline" className="text-slate-500 uppercase text-[9px] font-black">In Attesa</Badge>}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-col">
+                        <span className="font-bold text-sm text-slate-700">{item.clientName}</span>
+                        <span className="text-[9px] font-black text-muted-foreground uppercase">{item.clientCity} ({item.clientProvince})</span>
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-xs font-bold text-slate-600">{item.serviceName}</TableCell>
+                    <TableCell className="text-right pr-6">
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => router.push(`/contracts?id=${item.jobId}`)} title="Vai al contratto">
+                        <ChevronRight className="h-4 w-4" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {filteredItems.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={5} className="h-48 text-center text-muted-foreground italic">Nessuna scadenza trovata per i criteri selezionati.</TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
         
         {/* Modal Nuova Scadenza - Client selection updated */}
         <Dialog open={isNewDeadlineOpen} onOpenChange={setIsNewDeadlineOpen}>
@@ -241,7 +312,6 @@ export default function ScadenzarioPage() {
                   ))}
                 </div>
               </div>
-              {/* Resto del wizard... */}
             </div>
             <DialogFooter className="p-8 border-t bg-slate-50/50"><Button variant="ghost" onClick={()=>setIsNewDeadlineOpen(false)}>Annulla</Button></DialogFooter>
           </DialogContent>

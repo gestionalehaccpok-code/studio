@@ -171,6 +171,16 @@ export default function OfficeTasksPage() {
     }
   }, [viewingContract]);
 
+  const formatDisplayDate = (dateStr?: string) => {
+    if (!dateStr || dateStr.trim() === '') return '—';
+    try {
+      if (dateStr.includes('-')) return format(parseISO(dateStr), 'dd/MM/yyyy');
+      return dateStr;
+    } catch (e) {
+      return dateStr;
+    }
+  };
+
   const contractFinancials = useMemo(() => {
     if (!viewingContract) return { subtotal: 0, tax: 0, total: 0, paid: 0, remaining: 0 };
     const subtotal = viewingContract.items?.reduce((acc, item) => acc + (item.price * item.qty), 0) || 0;
@@ -547,11 +557,6 @@ export default function OfficeTasksPage() {
     }
   };
 
-  const formatDateSafe = (dateStr?: string) => {
-    if (!dateStr || dateStr.trim() === '') return '—';
-    try { return format(parseISO(dateStr), 'dd/MM/yyyy'); } catch (e) { return '—'; }
-  };
-
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
 
   if (!isMounted) return null;
@@ -587,7 +592,7 @@ export default function OfficeTasksPage() {
                 </div>
               </TableCell>
               <TableCell className="text-sm font-medium text-slate-600">{task.clientName}</TableCell>
-              <TableCell className="text-xs font-bold text-slate-600">{format(parseISO(task.deadline), 'dd/MM/yyyy')}</TableCell>
+              <TableCell className="text-xs font-bold text-slate-600">{formatDisplayDate(task.deadline)}</TableCell>
               <TableCell className="text-right pr-6">
                 <div className="flex justify-end gap-2">
                   {task.status === 'completed' ? (
@@ -857,7 +862,7 @@ export default function OfficeTasksPage() {
                     placeholder="Specifica il motivo per cui l'attività non può proseguire..." 
                     className="min-h-[150px] bg-transparent border-none shadow-none text-sm p-4 focus-visible:ring-0"
                     value={suspensionReason}
-                    onChange={(e) => setSuspendingTask(e.target.value)}
+                    onChange={(e) => setSuspensionReason(e.target.value)}
                   />
                 </div>
               </div>
@@ -925,7 +930,7 @@ export default function OfficeTasksPage() {
                         <div className="absolute top-0 left-0 w-full h-2 bg-primary" />
                         <div className="flex justify-between items-start border-b-2 border-slate-100 pb-10 mb-12">
                           <div className="space-y-2">{logo && <img src={logo.imageUrl} alt="Logo" width="140" className="mb-4 object-contain" />}<h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2><p className="text-[10px] leading-relaxed text-slate-500 font-bold max-w-[250px]">Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />P.IVA 01787260767 - Numero Verde 800980404</p></div>
-                          <div className="text-right space-y-1"><h1 className="text-4xl font-black tracking-tighter uppercase text-slate-900">Contratto</h1><p className="text-sm font-black text-primary">RIF: {viewingContract?.id}</p><p className="text-[10px] font-bold text-slate-400">Emesso il {viewingContract?.startDate}</p></div>
+                          <div className="text-right space-y-1"><h1 className="text-4xl font-black tracking-tighter uppercase text-slate-900">Contratto</h1><p className="text-sm font-black text-primary">RIF: {viewingContract?.id}</p><p className="text-[10px] font-bold text-slate-400">Emesso il {formatDisplayDate(viewingContract?.startDate)}</p></div>
                         </div>
                         
                         <div className="grid grid-cols-2 gap-12 mb-12">
@@ -1072,7 +1077,7 @@ export default function OfficeTasksPage() {
                                           <Calendar className="h-3 w-3" /> Nascita
                                         </p>
                                         <p className="text-xs font-bold text-slate-700">
-                                          {formatDateSafe(t.birthDate)} a {t.birthPlace || 'N/D'}
+                                          {formatDisplayDate(t.birthDate)} a {t.birthPlace || 'N/D'}
                                         </p>
                                       </div>
                                       <Separator className="bg-slate-100" />
@@ -1157,7 +1162,7 @@ export default function OfficeTasksPage() {
                                       <div className="flex items-center gap-3">
                                         <Badge variant="outline" className="text-[9px] font-black uppercase bg-slate-50 text-slate-500">QTÀ {item.qty}</Badge>
                                         <div className="flex items-center gap-1.5 text-[10px] font-bold text-muted-foreground uppercase">
-                                          <Clock className="h-3 w-3" /> Scadenza: {formatDateSafe(item.plannedDeadline || viewingContract.endDate)}
+                                          <Clock className="h-3 w-3" /> Scadenza: {formatDisplayDate(item.plannedDeadline || viewingContract.endDate)}
                                         </div>
                                       </div>
                                     </div>
@@ -1213,7 +1218,7 @@ export default function OfficeTasksPage() {
                                         <div key={tIdx} className="bg-white p-3 rounded-xl border border-slate-100 shadow-sm space-y-1">
                                           <p className="text-xs font-bold text-slate-700 uppercase truncate">{t.name}</p>
                                           <div className="flex flex-col gap-0.5 text-[9px] text-muted-foreground font-medium">
-                                            <span className="flex items-center gap-1.5"><Calendar className="h-2.5 w-2.5" /> {formatDateSafe(t.birthDate)} - {t.birthPlace || 'N/D'}</span>
+                                            <span className="flex items-center gap-1.5"><Calendar className="h-2.5 w-2.5" /> {formatDisplayDate(t.birthDate)} - {t.birthPlace || 'N/D'}</span>
                                             {t.email && <span className="flex items-center gap-1.5 truncate"><Mail className="h-2.5 w-2.5" /> {t.email}</span>}
                                             {t.phone && <span className="flex items-center gap-1.5 truncate"><Phone className="h-2.5 w-2.5" /> {t.phone}</span>}
                                           </div>
@@ -1242,7 +1247,7 @@ export default function OfficeTasksPage() {
                               <Badge className="bg-blue-50 text-blue-700 font-black text-[8px] uppercase">{viewingContract.paymentStatus?.replace('_', ' ')}</Badge>
                               {viewingContract.invoiceInfo && (
                                 <Badge variant="outline" className="border-primary/30 text-primary font-black text-[8px] uppercase bg-primary/5">
-                                  FATTURATO: {viewingContract.invoiceInfo.number} del {formatDateSafe(viewingContract.invoiceInfo.date)}
+                                  FATTURATO: {viewingContract.invoiceInfo.number} del {formatDisplayDate(viewingContract.invoiceInfo.date)}
                                 </Badge>
                               )}
                             </div>
@@ -1295,7 +1300,7 @@ export default function OfficeTasksPage() {
                             <TableBody>
                               {(viewingContract.payments || []).map((p) => (
                                 <TableRow key={p.id}>
-                                  <TableCell className="text-xs font-medium">{formatDateSafe(p.date)}</TableCell>
+                                  <TableCell className="text-xs font-medium">{formatDisplayDate(p.date)}</TableCell>
                                   <TableCell className="text-xs uppercase font-bold text-slate-500">{p.method}</TableCell>
                                   <TableCell className="text-xs text-slate-600">{p.note || '—'}</TableCell>
                                   <TableCell className="text-right font-black text-green-600 text-sm">€{p.amount.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</TableCell>
@@ -1327,7 +1332,7 @@ export default function OfficeTasksPage() {
                                   <div className="flex justify-between items-start mb-4">
                                     <div className="space-y-1">
                                       <p className="text-[10px] font-black uppercase text-muted-foreground">Rata #{idx + 1}</p>
-                                      <p className="text-sm font-bold text-slate-700">{formatDateSafe(inst.date)}</p>
+                                      <p className="text-sm font-bold text-slate-700">{formatDisplayDate(inst.date)}</p>
                                     </div>
                                     <Badge variant={inst.paid ? 'default' : 'outline'} className={cn(
                                       "uppercase text-[8px] font-black",
@@ -1464,7 +1469,7 @@ export default function OfficeTasksPage() {
             <div className="absolute top-0 left-0 w-full h-2 bg-primary" />
             <div className="flex justify-between items-start border-b-2 border-slate-100 pb-10 mb-12">
               <div className="space-y-2">{logo && <img src={logo.imageUrl} alt="Logo" width="140" className="mb-4 object-contain" />}<h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2><p className="text-[10px] leading-relaxed text-slate-500 font-bold max-w-[250px]">Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />P.IVA 01787260767 - Numero Verde 800980404</p></div>
-              <div className="text-right space-y-1"><h1 className="text-4xl font-black tracking-tighter uppercase text-slate-900">Contratto</h1><p className="text-sm font-black text-primary">RIF: {viewingContract?.id}</p><p className="text-[10px] font-bold text-slate-400">Emesso il {viewingContract?.startDate}</p></div>
+              <div className="text-right space-y-1"><h1 className="text-4xl font-black tracking-tighter uppercase text-slate-900">Contratto</h1><p className="text-sm font-black text-primary">RIF: {viewingContract?.id}</p><p className="text-[10px] font-bold text-slate-400">Emesso il {formatDisplayDate(viewingContract?.startDate)}</p></div>
             </div>
             <div className="grid grid-cols-2 gap-12 mb-12">
               <div className="space-y-3">

@@ -226,6 +226,16 @@ export default function ContrattiPage() {
   const isAdminOrOffice = useMemo(() => currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio', [currentUserProfile]);
   const isSuperadmin = currentUserProfile?.role === 'superadmin';
 
+  const formatDisplayDate = (dateStr?: string) => {
+    if (!dateStr) return '—';
+    try {
+      if (dateStr.includes('-')) return format(parseISO(dateStr), 'dd/MM/yyyy');
+      return dateStr;
+    } catch (e) {
+      return dateStr;
+    }
+  };
+
   const accessibleClients = useMemo(() => {
     if (!currentUserProfile) return [];
     const role = currentUserProfile.role;
@@ -495,7 +505,7 @@ export default function ContrattiPage() {
     updateJob(viewingContractId, { installments: updatedInstallments });
     setIsConfirmInstallmentOpen(false);
     setSelectedInstallmentIdx(null);
-    toast({ title: "Rata Saldata", description: `Incasso confermato per il ${confirmInstallmentDate}` });
+    toast({ title: "Rata Saldata", description: `Incasso confermato per il ${formatDisplayDate(confirmInstallmentDate)}` });
   };
 
   const handleSendOtpViaEmail = () => {
@@ -704,7 +714,7 @@ export default function ContrattiPage() {
                     const isOverdue = contract.startDate && contract.paymentStatus !== 'saldato' && differenceInDays(new Date(), parseISO(contract.startDate)) > 60;
                     return (
                       <TableRow key={contract.id} className="hover:bg-slate-50/50 transition-colors group">
-                        <TableCell className="text-xs font-medium text-slate-500 pl-6">{contract.startDate}</TableCell>
+                        <TableCell className="text-xs font-medium text-slate-500 pl-6">{formatDisplayDate(contract.startDate)}</TableCell>
                         <TableCell className="font-mono text-xs font-black text-primary uppercase">{contract.id}</TableCell>
                         <TableCell className="font-bold text-sm text-slate-700">{allClients.find(c => c.id === contract.clientId)?.name || 'N/D'}</TableCell>
                         <TableCell><div className="flex items-center gap-3 w-full max-w-[120px]"><Progress value={progress} className="h-1.5" /><span className="text-[10px] font-black text-slate-500">{progress}%</span></div></TableCell>
@@ -905,7 +915,7 @@ export default function ContrattiPage() {
                                   {t.isFree && <Badge variant="secondary" className="h-3.5 text-[7px] font-black bg-amber-100 text-amber-700 border-none px-1.5 uppercase">Omaggio</Badge>}
                                 </div>
                                 <div className="text-[10px] text-muted-foreground space-y-0.5">
-                                  <p className="flex items-center gap-1.5"><Calendar className="h-2.5 w-2.5" /> {t.birthDate} - {t.birthPlace}</p>
+                                  <p className="flex items-center gap-1.5"><Calendar className="h-2.5 w-2.5" /> {formatDisplayDate(t.birthDate)} - {t.birthPlace}</p>
                                   {t.email && <p className="flex items-center gap-1.5"><Mail className="h-2.5 w-2.5" /> {t.email}</p>}
                                   {t.phone && <p className="flex items-center gap-1.5"><Phone className="h-2.5 w-2.5" /> {t.phone}</p>}
                                 </div>
@@ -1268,7 +1278,7 @@ export default function ContrattiPage() {
                               <div className="bg-slate-50 p-4 rounded-2xl space-y-2 max-h-[200px] overflow-y-auto shadow-inner border">
                                 {installments.map((inst, i) => (
                                   <div key={i} className="flex items-center justify-between text-xs p-2 bg-white rounded-xl border shadow-sm">
-                                    <span className="font-bold text-slate-500">Rata #{i+1} - {format(parseISO(inst.date), 'dd/MM/yyyy')}</span>
+                                    <span className="font-bold text-slate-500">Rata #{i+1} - {formatDisplayDate(inst.date)}</span>
                                     <span className="font-black text-primary">€{inst.amount.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
                                   </div>
                                 ))}
@@ -1442,7 +1452,7 @@ export default function ContrattiPage() {
                   <div key={idx} className="p-4 rounded-xl border bg-white shadow-sm flex items-center justify-between group hover:ring-2 ring-primary/10 transition-all cursor-pointer" onClick={() => handleImportParticipant(t)}>
                     <div>
                       <p className="font-black text-sm uppercase">{t.name}</p>
-                      <p className="text-[10px] text-muted-foreground font-bold">{t.birthDate} - {t.birthPlace}</p>
+                      <p className="text-[10px] text-muted-foreground font-bold">{formatDisplayDate(t.birthDate)} - {t.birthPlace}</p>
                     </div>
                     <Button size="sm" variant="ghost" className="text-primary font-black text-[10px] uppercase opacity-0 group-hover:opacity-100">
                       Importa <Plus className="h-3.5 w-3.5 ml-1" />
@@ -1535,7 +1545,7 @@ export default function ContrattiPage() {
                             <div className="text-right space-y-1">
                               <h1 className="text-4xl font-black tracking-tighter uppercase text-slate-900">Contratto</h1>
                               <p className="text-sm font-black text-primary">RIF: {contract.id}</p>
-                              <p className="text-[10px] font-bold text-slate-400">Emesso il {contract.startDate}</p>
+                              <p className="text-[10px] font-bold text-slate-400">Emesso il {formatDisplayDate(contract.startDate)}</p>
                             </div>
                           </div>
                           
@@ -1648,7 +1658,7 @@ export default function ContrattiPage() {
                               <Card key={tIdx} className="p-4 bg-white shadow-sm border-none">
                                 <p className="font-black text-sm uppercase">{t.name}</p>
                                 <div className="text-[10px] text-muted-foreground mt-2 space-y-1">
-                                  <p className="flex items-center gap-1.5"><Calendar className="h-3 w-3" /> {t.birthDate} - {t.birthPlace}</p>
+                                  <p className="flex items-center gap-1.5"><Calendar className="h-3 w-3" /> {formatDisplayDate(t.birthDate)} - {t.birthPlace}</p>
                                   {t.email && <p className="flex items-center gap-1.5"><Mail className="h-3 w-3" /> {t.email}</p>}
                                   {t.phone && <p className="flex items-center gap-1.5"><Phone className="h-3 w-3" /> {t.phone}</p>}
                                   {t.isFree && <Badge variant="secondary" className="bg-amber-100 text-amber-700 border-none font-black text-[8px] uppercase px-1.5 h-4 mt-1">Omaggio</Badge>}
@@ -1717,7 +1727,7 @@ export default function ContrattiPage() {
                                 <TableBody>
                                   {(contract.initialPayment !== undefined && contract.initialPayment > 0) ? (
                                     <TableRow>
-                                      <TableCell className="text-xs font-bold">{contract.startDate}</TableCell>
+                                      <TableCell className="text-xs font-bold">{formatDisplayDate(contract.startDate)}</TableCell>
                                       <TableCell className="text-xs uppercase font-black text-primary">Acconto</TableCell>
                                       <TableCell className="text-xs text-muted-foreground italic">Versato alla stipula ({contract.paymentMethod})</TableCell>
                                       <TableCell className="text-right font-black text-green-600">€{contract.initialPayment.toLocaleString('it-IT')}</TableCell>
@@ -1725,7 +1735,7 @@ export default function ContrattiPage() {
                                   ) : null}
                                   {(contract.payments || []).map((p) => (
                                     <TableRow key={p.id}>
-                                      <TableCell className="text-xs font-medium">{p.date}</TableCell>
+                                      <TableCell className="text-xs font-medium">{formatDisplayDate(p.date)}</TableCell>
                                       <TableCell className="text-xs uppercase font-bold text-slate-500">{p.method}</TableCell>
                                       <TableCell className="text-xs text-slate-600">{p.note || '—'}</TableCell>
                                       <TableCell className="text-right font-black text-green-600">€{p.amount.toLocaleString('it-IT')}</TableCell>
@@ -1751,7 +1761,7 @@ export default function ContrattiPage() {
                                       <div className="flex justify-between items-start mb-4">
                                         <div className="space-y-1">
                                           <p className="text-[10px] font-black uppercase text-muted-foreground">Rata #{i+1}</p>
-                                          <p className="text-sm font-bold text-slate-700">{inst.date}</p>
+                                          <p className="text-sm font-bold text-slate-700">{formatDisplayDate(inst.date)}</p>
                                         </div>
                                         <Badge variant={inst.paid ? 'default' : 'outline'} className={cn(
                                           "uppercase text-[8px] font-black",
@@ -1777,7 +1787,7 @@ export default function ContrattiPage() {
                                           </div>
                                         )}
                                         {inst.paid && inst.paidDate && (
-                                          <span className="text-[9px] font-bold text-green-600 uppercase italic">Saldato il {inst.paidDate}</span>
+                                          <span className="text-[9px] font-bold text-green-600 uppercase italic">Saldato il {formatDisplayDate(inst.paidDate)}</span>
                                         )}
                                       </div>
                                     </CardContent>
