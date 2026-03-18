@@ -101,7 +101,7 @@ export default function OfficeTasksPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [expandedTasks, setExpandedTasks] = useState<string[]>([]);
-  const [activeTab, setActiveTab] = useState<"single" | "global">("single");
+  const [activeTab, setActiveTab] = useState<"global">("global");
 
   // Task Management States
   const [completingTask, setCompletingTask] = useState<any | null>(null);
@@ -139,7 +139,6 @@ export default function OfficeTasksPage() {
   // Assignment Modal State
   const [isAssignmentModalOpen, setIsAssignmentModalOpen] = useState(false);
   const [isGlobalPlanningOpen, setIsGlobalPlanningOpen] = useState(false);
-  const [isStrategicSectionOpen, setIsStrategicSectionOpen] = useState(true);
   const [assignmentTargetIdx, setAssignmentTargetIdx] = useState<number | null>(null);
   const [assignDeadline, setAssignDeadline] = useState("");
   const [assignNotes, setAssignNotes] = useState("");
@@ -229,7 +228,7 @@ export default function OfficeTasksPage() {
         });
       }
 
-      // Check individual items
+      // Check individual items (collecting them anyway for filter logic, but primarily focusing on global)
       if (job.items) {
         const client = clients.find(c => c.id === job.clientId);
         job.items.forEach((item, index) => {
@@ -258,16 +257,6 @@ export default function OfficeTasksPage() {
   const filteredGlobalTasks = useMemo(() => {
     return myTasks.filter(t => t.isGlobal).filter(t => {
       const matchesSearch = t.clientName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                           t.contractId.toLowerCase().includes(searchQuery.toLowerCase());
-      const matchesStatus = statusFilter === "all" || t.status === statusFilter;
-      return matchesSearch && matchesStatus;
-    });
-  }, [myTasks, searchQuery, statusFilter]);
-
-  const filteredSingleTasks = useMemo(() => {
-    return myTasks.filter(t => !t.isGlobal).filter(t => {
-      const matchesSearch = t.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                           t.clientName.toLowerCase().includes(searchQuery.toLowerCase()) ||
                            t.contractId.toLowerCase().includes(searchQuery.toLowerCase());
       const matchesStatus = statusFilter === "all" || t.status === statusFilter;
       return matchesSearch && matchesStatus;
@@ -694,7 +683,7 @@ export default function OfficeTasksPage() {
           </div>
           <div className="flex gap-2">
             <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20 px-4 py-2 rounded-xl font-bold shadow-sm">
-              {myTasks.filter(t => t.status !== 'completed').length} Task Totali
+              {filteredGlobalTasks.length} Commesse Globali
             </Badge>
           </div>
         </div>
@@ -709,7 +698,7 @@ export default function OfficeTasksPage() {
                 <div className="relative flex-1">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input 
-                    placeholder="Cerca cliente o servizio..." 
+                    placeholder="Cerca cliente o protocollo..." 
                     className="pl-9 h-10 border-none bg-slate-100/50 shadow-inner rounded-xl text-sm"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
@@ -734,18 +723,11 @@ export default function OfficeTasksPage() {
             <Tabs value={activeTab} onValueChange={(v: any) => setActiveTab(v)} className="w-full">
               <div className="px-6 py-2 bg-slate-50/50 border-b">
                 <TabsList className="bg-white border p-1 h-10 shadow-sm rounded-lg">
-                  <TabsTrigger value="single" className="rounded-md gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white h-8">
-                    <ClipboardList className="h-3.5 w-3.5" /> Servizi Singoli ({filteredSingleTasks.length})
-                  </TabsTrigger>
                   <TabsTrigger value="global" className="rounded-md gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white h-8">
                     <LayoutGrid className="h-3.5 w-3.5" /> Gestione Globale Commesse ({filteredGlobalTasks.length})
                   </TabsTrigger>
                 </TabsList>
               </div>
-
-              <TabsContent value="single" className="m-0 border-none">
-                <TaskTable tasks={filteredSingleTasks} />
-              </TabsContent>
 
               <TabsContent value="global" className="m-0 border-none">
                 <TaskTable tasks={filteredGlobalTasks} />
