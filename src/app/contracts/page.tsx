@@ -142,11 +142,16 @@ export default function ContrattiPage() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isDrawing, setIsDrawing] = useState(false);
   
-  // OTP States
+  // OTP States (WhatsApp)
   const [randomOtpCode, setRandomOtpCode] = useState("");
   const [enteredOtpCode, setEnteredOtpCode] = useState("");
   const [isOtpSent, setIsOtpSent] = useState(false);
   const [otpTimestamp, setOtpTimestamp] = useState<string | null>(null);
+
+  // OTP States (Email)
+  const [randomEmailOtpCode, setRandomEmailOtpCode] = useState("");
+  const [enteredEmailOtpCode, setEnteredEmailOtpCode] = useState("");
+  const [isEmailOtpSent, setIsEmailOtpSent] = useState(false);
 
   // Viewing state
   const [viewingContractId, setViewingContractId] = useState<string | null>(null);
@@ -286,9 +291,7 @@ export default function ContrattiPage() {
   const filteredAcquisitiJobs = useMemo(() => {
     if (!currentUserProfile) return [];
     return allJobs.filter(job => {
-      // Escludi le scadenze inserite dallo scadenzario centrale (ID che iniziano con SCD-)
       if (job.id.startsWith('SCD-')) return false;
-
       if (job.status !== 'active' && job.status !== 'scheduled') return false;
       
       const role = currentUserProfile.role;
@@ -315,9 +318,7 @@ export default function ContrattiPage() {
   const filteredArchivedJobs = useMemo(() => {
     if (!currentUserProfile) return [];
     return allJobs.filter(job => {
-      // Escludi le scadenze inserite dallo scadenzario centrale (ID che iniziano con SCD-)
       if (job.id.startsWith('SCD-')) return false;
-
       if (job.status !== 'terminated' && job.status !== 'expired') return false;
       
       const role = currentUserProfile.role;
@@ -356,6 +357,33 @@ export default function ContrattiPage() {
     const url = `https://wa.me/${phone.replace(/\s+/g, '')}?text=${encodeURIComponent(message)}`;
     window.open(url, '_blank');
     toast({ title: "Codice Inviato", description: `Inviato al numero ${phone}` });
+  };
+
+  const handleSendOtpViaEmail = () => {
+    const client = allClients.find(c => c.id === selectedClientId);
+    const email = client?.email || "";
+
+    if (!email) {
+      toast({ 
+        title: "Attenzione", 
+        description: "Il cliente non ha un indirizzo email registrato in anagrafica.", 
+        variant: "destructive" 
+      });
+      return;
+    }
+
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    setRandomEmailOtpCode(code);
+    setIsEmailOtpSent(true);
+    setOtpTimestamp(new Date().toISOString());
+    
+    const subject = "Codice di Validazione Firma Contratto - Chemichal S.p.A.";
+    const body = `Gentile cliente,\n\nil tuo codice di validazione per la firma digitale del contratto è: ${code}.\n\nInserisci questo codice nel portale per completare la procedura.\n\nCordiali saluti,\nChemichal S.p.A.`;
+    
+    const mailtoUrl = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    window.location.href = mailtoUrl;
+    
+    toast({ title: "Email Generata", description: "L'app mail è stata aperta per l'invio del codice." });
   };
 
   const handleSaveModalClient = () => {
@@ -446,6 +474,29 @@ export default function ContrattiPage() {
       updateJob(editingContractId, updatedJob);
       toast({ title: "Contratto Aggiornato", description: `Protocollo ${editingContractId} modificato correttamente.` });
     } else {
+      let finalSignature: any = undefined;
+      if (signatureMethod === 'grafica') {
+        finalSignature = hasSignature ? { method: 'grafica', data: canvasRef.current?.toDataURL() } : undefined;
+      } else if (signatureMethod === 'otp') {
+        finalSignature = { 
+          method: 'otp', 
+          otpDetails: { 
+            code: randomOtpCode, 
+            phone: client?.phone || "", 
+            timestamp: otpTimestamp || new Date().toISOString() 
+          } 
+        };
+      } else if (signatureMethod === 'email_otp') {
+        finalSignature = { 
+          method: 'email_otp', 
+          otpDetails: { 
+            code: randomEmailOtpCode, 
+            email: client?.email || "", 
+            timestamp: otpTimestamp || new Date().toISOString() 
+          } 
+        };
+      }
+
       const newJob: Contract = {
         id: `PRT-${format(new Date(), 'yyyy')}-${(allJobs.length + 1).toString().padStart(3, '0')}`,
         clientId: selectedClientId,
@@ -470,16 +521,7 @@ export default function ContrattiPage() {
         officeNotes: officeNotes,
         attachments: attachments,
         ...(paymentProofFile?.name ? { paymentProofName: paymentProofFile.name } : {}),
-        signature: signatureMethod === 'grafica' 
-          ? (hasSignature ? { method: 'grafica', data: canvasRef.current?.toDataURL() } : undefined)
-          : { 
-              method: 'otp', 
-              otpDetails: { 
-                code: randomOtpCode, 
-                phone: client?.phone || "", 
-                timestamp: otpTimestamp || new Date().toISOString() 
-              } 
-            }
+        signature: finalSignature
       };
       addJob(newJob);
       toast({ title: "Contratto Inviato", description: `Protocollo ${newJob.id} attivato.` });
@@ -543,6 +585,7 @@ export default function ContrattiPage() {
     setRandomOtpCode(""); setEnteredOtpCode(""); setIsOtpSent(false); setTraineePool([]);
     setPaymentProofNote(""); setPaymentProofFile(null);
     setActiveCategory("all"); setActiveSubcategory("all");
+    setRandomEmailOtpCode(""); setEnteredEmailOtpCode(""); setIsEmailOtpSent(false);
   };
 
   const toggleService = (id: string) => {
@@ -1007,8 +1050,8 @@ export default function ContrattiPage() {
                     {filteredAcquisitiJobs.map((contract) => {
                       const client = allClients.find(c => c.id === contract.clientId);
                       const creator = users.find(u => u.id === contract.createdBy);
-                      const progressValue = calculateJobProgress(contract.items);
-                      const isFullyCompleted = progressValue === 100;
+                      const progress = calculateJobProgress(contract.items);
+                      const isFullyCompleted = progress === 100;
 
                       return (
                         <TableRow key={contract.id} className="hover:bg-slate-50/50 transition-colors group">
@@ -1022,8 +1065,8 @@ export default function ContrattiPage() {
                           </TableCell>
                           <TableCell>
                             <div className="flex items-center gap-3">
-                              <Progress value={progressValue} className="h-1.5 w-24" />
-                              <span className="text-[10px] font-bold text-muted-foreground">{progressValue}%</span>
+                              <Progress value={progress} className="h-1.5 w-24" />
+                              <span className="text-[10px] font-bold text-muted-foreground">{progress}%</span>
                             </div>
                           </TableCell>
                           <TableCell className="text-right font-black text-primary">€{contract.value.toLocaleString('it-IT')}</TableCell>
@@ -1544,11 +1587,15 @@ export default function ContrattiPage() {
                       <div className="flex items-center justify-between">
                         <Label className="text-lg font-black tracking-tight flex items-center gap-3"><PenTool className="h-6 w-6 text-primary" /> Firma del Committente</Label>
                         <Tabs value={signatureMethod} onValueChange={setSignatureMethod} className="w-auto">
-                          <TabsList className="bg-slate-100 p-1 rounded-xl h-10"><TabsTrigger value="grafica" className="text-[10px] font-black uppercase tracking-widest px-4 rounded-lg">Grafica</TabsTrigger><TabsTrigger value="otp" className="text-[10px] font-black uppercase tracking-widest px-4 rounded-lg">WhatsApp OTP</TabsTrigger></TabsList>
+                          <TabsList className="bg-slate-100 p-1 rounded-xl h-10">
+                            <TabsTrigger value="grafica" className="text-[10px] font-black uppercase tracking-widest px-4 rounded-lg">Grafica</TabsTrigger>
+                            <TabsTrigger value="otp" className="text-[10px] font-black uppercase tracking-widest px-4 rounded-lg">WhatsApp</TabsTrigger>
+                            <TabsTrigger value="email_otp" className="text-[10px] font-black uppercase tracking-widest px-4 rounded-lg">Email</TabsTrigger>
+                          </TabsList>
                         </Tabs>
                       </div>
 
-                      {signatureMethod === 'grafica' ? (
+                      {signatureMethod === 'grafica' && (
                         <div className="space-y-6 flex flex-col items-center">
                           <div className="relative bg-slate-50 border-2 border-dashed border-slate-200 rounded-[2rem] shadow-inner w-full overflow-hidden">
                             <canvas ref={canvasRef} width={500} height={250} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={()=>setIsDrawing(false)} onMouseLeave={()=>setIsDrawing(false)} onTouchStart={startDrawing} onTouchMove={draw} onTouchEnd={()=>setIsDrawing(false)} className="w-full cursor-crosshair touch-none" />
@@ -1556,7 +1603,9 @@ export default function ContrattiPage() {
                           </div>
                           <button onClick={clearSignature} className="text-destructive font-black uppercase text-[10px] flex items-center gap-2"><Trash2 className="h-3 w-3" /> Cancella Firma</button>
                         </div>
-                      ) : (
+                      )}
+
+                      {signatureMethod === 'otp' && (
                         <div className="space-y-8 animate-in fade-in">
                           <div className="p-6 bg-blue-50 border border-blue-100 rounded-3xl text-center space-y-4">
                             <div className="bg-white p-3 rounded-2xl shadow-sm w-fit mx-auto text-blue-600"><Smartphone className="h-8 w-8" /></div>
@@ -1568,6 +1617,23 @@ export default function ContrattiPage() {
                             <div className="space-y-4 animate-in zoom-in-95 duration-300">
                               <div className="space-y-2 text-center"><Label className="text-[10px] uppercase font-black text-muted-foreground">Codice ricevuto dal Cliente</Label><Input placeholder="123456" className="h-16 text-center text-3xl font-black tracking-[0.5em] border-none bg-slate-50 shadow-inner rounded-2xl" value={enteredOtpCode} onChange={e=>setEnteredOtpCode(e.target.value)} maxLength={6} /></div>
                               {enteredOtpCode === randomOtpCode ? <div className="flex items-center justify-center gap-2 text-green-600 font-bold animate-in fade-in"><CheckCircle2 className="h-5 w-5" /> Codice Validato</div> : enteredOtpCode.length === 6 && <div className="text-center text-destructive text-[10px] font-black uppercase tracking-widest">Codice non corretto</div>}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {signatureMethod === 'email_otp' && (
+                        <div className="space-y-8 animate-in fade-in">
+                          <div className="p-6 bg-slate-50 border border-slate-200 rounded-3xl text-center space-y-4">
+                            <div className="bg-white p-3 rounded-2xl shadow-sm w-fit mx-auto text-primary"><Mail className="h-8 w-8" /></div>
+                            <p className="text-xs font-bold text-slate-600 leading-relaxed">Il sistema genererà un codice e aprirà la tua app mail per inviarlo all'indirizzo del cliente.</p>
+                          </div>
+                          {!isEmailOtpSent ? (
+                            <Button className="w-full h-14 bg-primary hover:bg-primary/90 text-white font-black rounded-2xl shadow-lg text-lg" onClick={handleSendOtpViaEmail}><Send className="h-5 w-5 mr-3" /> Genera e Invia via Email</Button>
+                          ) : (
+                            <div className="space-y-4 animate-in zoom-in-95 duration-300">
+                              <div className="space-y-2 text-center"><Label className="text-[10px] uppercase font-black text-muted-foreground">Codice ricevuto via Email</Label><Input placeholder="123456" className="h-16 text-center text-3xl font-black tracking-[0.5em] border-none bg-slate-50 shadow-inner rounded-2xl" value={enteredEmailOtpCode} onChange={e=>setEnteredEmailOtpCode(e.target.value)} maxLength={6} /></div>
+                              {enteredEmailOtpCode === randomEmailOtpCode ? <div className="flex items-center justify-center gap-2 text-green-600 font-bold animate-in fade-in"><CheckCircle2 className="h-5 w-5" /> Codice Validato</div> : enteredEmailOtpCode.length === 6 && <div className="text-center text-destructive text-[10px] font-black uppercase tracking-widest">Codice non corretto</div>}
                             </div>
                           )}
                         </div>
@@ -1586,7 +1652,7 @@ export default function ContrattiPage() {
                 {step < 6 ? (
                   <Button className="font-black px-10 rounded-2xl h-12 shadow-lg shadow-primary/20 gap-2" onClick={() => { if(step === 1 && !selectedClientId) return; setStep(step + 1); }}>Prosegui <ChevronRight className="h-4 w-4" /></Button>
                 ) : (
-                  <Button onClick={handleCreateJob} disabled={!editingContractId && ((signatureMethod === 'grafica' && !hasSignature) || (signatureMethod === 'otp' && enteredOtpCode !== randomOtpCode))} className="bg-primary hover:bg-primary/90 text-white font-black px-12 rounded-2xl shadow-xl shadow-primary/20 h-14 text-lg">
+                  <Button onClick={handleCreateJob} disabled={!editingContractId && ((signatureMethod === 'grafica' && !hasSignature) || (signatureMethod === 'otp' && enteredOtpCode !== randomOtpCode) || (signatureMethod === 'email_otp' && enteredEmailOtpCode !== randomEmailOtpCode))} className="bg-primary hover:bg-primary/90 text-white font-black px-12 rounded-2xl shadow-xl shadow-primary/20 h-14 text-lg">
                     {editingContractId ? "Salva Modifiche" : "Invia Contratto"} <Send className="h-5 w-5 ml-2" />
                   </Button>
                 )}
@@ -1798,7 +1864,7 @@ export default function ContrattiPage() {
                         <div className="mt-auto space-y-3 bg-slate-50 p-8 rounded-2xl border-2 border-dashed">
                           <div className="flex justify-between items-center text-xs font-bold text-slate-500"><span className="uppercase tracking-widest">Subtotale Imponibile</span><span>€{contractFinancials.subtotal.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
                           <div className="flex justify-between items-center text-xs font-bold text-slate-500"><span className="uppercase tracking-widest">IVA 22%</span><span>€{contractFinancials.tax.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
-                          {viewingContract.discount > 0 && <div className="flex justify-between items-center text-xs font-black text-red-600"><span className="uppercase tracking-widest">Sconto Commerciale</span><span>- €{viewingContract.discount.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>}
+                          {viewingContract?.discount > 0 && <div className="flex justify-between items-center text-xs font-black text-red-600"><span className="uppercase tracking-widest">Sconto Commerciale</span><span>- €{viewingContract.discount.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>}
                           <Separator className="my-4 bg-slate-200" />
                           <div className="flex justify-between items-center"><span className="text-lg font-black uppercase tracking-tighter text-slate-900">Importo Totale</span><span className="text-3xl font-black text-primary tracking-tighter">€{contractFinancials.total.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
                         </div>
@@ -1810,6 +1876,12 @@ export default function ContrattiPage() {
                             {viewingContract?.signature?.method === 'otp' && viewingContract.signature.otpDetails && (
                               <div className="text-[10px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100 space-y-1">
                                 <p className="flex items-center gap-2"><Smartphone className="h-4 w-4" /> Validato tramite OTP WhatsApp</p>
+                                <p className="text-slate-500 font-bold opacity-70">Transazione: {format(parseISO(viewingContract.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}</p>
+                              </div>
+                            )}
+                            {viewingContract?.signature?.method === 'email_otp' && viewingContract.signature.otpDetails && (
+                              <div className="text-[10px] font-black text-blue-600 italic p-4 bg-blue-50 rounded-2xl border border-blue-100 space-y-1">
+                                <p className="flex items-center gap-2"><Mail className="h-4 w-4" /> Validato tramite OTP Email</p>
                                 <p className="text-slate-500 font-bold opacity-70">Transazione: {format(parseISO(viewingContract.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}</p>
                               </div>
                             )}
@@ -2308,6 +2380,12 @@ export default function ContrattiPage() {
                   {viewingContract.signature?.method === 'otp' && viewingContract.signature.otpDetails && (
                     <div className="text-[10px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100 space-y-1">
                       <p className="flex items-center gap-2"><Smartphone className="h-4 w-4" /> Validato tramite OTP WhatsApp</p>
+                      <p className="text-slate-500 font-bold opacity-70">Transazione: {format(parseISO(viewingContract.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}</p>
+                    </div>
+                  )}
+                  {viewingContract.signature?.method === 'email_otp' && viewingContract.signature.otpDetails && (
+                    <div className="text-[10px] font-black text-blue-600 italic p-4 bg-blue-50 rounded-2xl border border-blue-100 space-y-1">
+                      <p className="flex items-center gap-2"><Mail className="h-4 w-4" /> Validato tramite OTP Email</p>
                       <p className="text-slate-500 font-bold opacity-70">Transazione: {format(parseISO(viewingContract.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}</p>
                     </div>
                   )}

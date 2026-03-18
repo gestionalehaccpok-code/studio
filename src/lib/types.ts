@@ -178,11 +178,12 @@ export interface Contract {
   inspectionData?: InspectionData;
   createdBy?: string;
   signature?: {
-    method: 'grafica' | 'otp';
+    method: 'grafica' | 'otp' | 'email_otp';
     data?: string;
     otpDetails?: {
       code: string;
-      phone: string;
+      phone?: string;
+      email?: string;
       timestamp: string;
     };
   };
@@ -223,11 +224,12 @@ export interface InspectionReport {
   status: 'draft' | 'finalized';
   inspectionData?: InspectionData;
   signature?: {
-    method: 'grafica' | 'otp';
+    method: 'grafica' | 'otp' | 'email_otp';
     data?: string;
     otpDetails?: {
       code: string;
-      phone: string;
+      phone?: string;
+      email?: string;
       timestamp: string;
     };
   };
