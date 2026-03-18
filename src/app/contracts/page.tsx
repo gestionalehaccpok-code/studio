@@ -170,6 +170,25 @@ export default function ContrattiPage() {
     setDateTo(format(endOfMonth(new Date()), 'yyyy-MM-dd'));
   }, []);
 
+  // Sincronizzazione automatica QTA con Corsisti paganti
+  useEffect(() => {
+    let hasChanges = false;
+    const syncedItems = newContractItems.map(item => {
+      if (item.trainees !== undefined) {
+        const payingCount = item.trainees.filter(t => !t.isFree).length;
+        if (item.qty !== payingCount) {
+          hasChanges = true;
+          return { ...item, qty: payingCount };
+        }
+      }
+      return item;
+    });
+
+    if (hasChanges) {
+      setNewContractItems(syncedItems);
+    }
+  }, [newContractItems]);
+
   const currentUserProfile = useMemo(() => {
     if (!authUser) return null;
     return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
@@ -326,7 +345,7 @@ export default function ContrattiPage() {
       try {
         const { trainees } = await extractTraineeData({ imageDataUri: base64 });
         const current = [...newContractItems];
-        current[activeItemForExtraction].trainees = [...(current[activeItemForExtraction].trainees || []), ...trainees.map(t => ({ ...t, id: Math.random().toString(36).substr(2, 9) }))];
+        current[activeItemForExtraction].trainees = [...(current[activeItemForExtraction].trainees || []), ...trainees.map(t => ({ ...t, id: Math.random().toString(36).substr(2, 9), isFree: false }))];
         setNewContractItems(current);
         toast({ title: "Dati Estratti", description: `Rilevati ${trainees.length} partecipanti.` });
       } catch (err) { toast({ title: "Errore Scansione", variant: "destructive" }); }
@@ -345,7 +364,7 @@ export default function ContrattiPage() {
       return;
     }
 
-    current[importTargetItemIdx].trainees = [...targetTrainees, { ...trainee, id: Math.random().toString(36).substr(2, 9) }];
+    current[importTargetItemIdx].trainees = [...targetTrainees, { ...trainee, id: Math.random().toString(36).substr(2, 9), isFree: false }];
     setNewContractItems(current);
     toast({ title: "Corsista Importato", description: trainee.name });
   };
@@ -618,7 +637,9 @@ export default function ContrattiPage() {
                               </div>
                               <div>
                                 <h3 className="font-black text-xl uppercase tracking-tighter">{item.name}</h3>
-                                <p className="text-[10px] font-bold text-muted-foreground uppercase">Configurazione parametri economici</p>
+                                <p className="text-[10px] font-bold text-muted-foreground uppercase">
+                                  {isTraining ? "Calcolo quantità basato su partecipanti paganti" : "Configurazione parametri economici"}
+                                </p>
                               </div>
                             </div>
                             
@@ -639,10 +660,14 @@ export default function ContrattiPage() {
                                 <Label className="text-[9px] font-black uppercase text-slate-400 ml-1">Quantità</Label>
                                 <input 
                                   type="number" 
-                                  className="h-8 w-16 text-center text-xs font-black bg-slate-50 border-none shadow-inner rounded-lg focus:ring-1 ring-primary outline-none" 
+                                  className={cn(
+                                    "h-8 w-16 text-center text-xs font-black bg-slate-50 border-none shadow-inner rounded-lg focus:ring-1 ring-primary outline-none",
+                                    isTraining && "opacity-50 cursor-not-allowed bg-slate-100"
+                                  )}
                                   value={item.qty} 
-                                  onChange={e => handleUpdateItem(idx, { qty: Number(e.target.value) })}
-                                  min={1}
+                                  onChange={e => !isTraining && handleUpdateItem(idx, { qty: Number(e.target.value) })}
+                                  min={0}
+                                  readOnly={isTraining}
                                 />
                               </div>
                               <div className="pl-4 border-l ml-2 flex flex-col justify-center">
@@ -665,7 +690,7 @@ export default function ContrattiPage() {
                                   <Button variant="outline" size="sm" className="rounded-xl font-black text-[10px] uppercase gap-2 h-8 border-primary/20 text-primary bg-white" onClick={() => { setActiveItemForExtraction(idx); fileInputRef.current?.click(); }}>
                                     <Scan className="h-3 w-3" /> Scansiona AI
                                   </Button>
-                                  <Button size="sm" className="rounded-xl font-black text-[10px] uppercase h-8" onClick={() => handleUpdateItem(idx, { trainees: [...(item.trainees || []), { id: `T-${Date.now()}`, name: "" }] })}>
+                                  <Button size="sm" className="rounded-xl font-black text-[10px] uppercase h-8" onClick={() => handleUpdateItem(idx, { trainees: [...(item.trainees || []), { id: `T-${Date.now()}`, name: "", isFree: false }] })}>
                                     <Plus className="h-3 w-3 mr-1" /> Aggiungi
                                   </Button>
                                 </div>
@@ -673,15 +698,32 @@ export default function ContrattiPage() {
                               
                               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                                 {item.trainees?.map((t, tIdx) => (
-                                  <Card key={tIdx} className="p-5 border-none shadow-lg bg-white relative group overflow-hidden">
-                                    <div className="absolute top-0 left-0 w-1 h-full bg-primary/20" />
+                                  <Card key={tIdx} className={cn(
+                                    "p-5 border-none shadow-lg relative group overflow-hidden transition-all",
+                                    t.isFree ? "bg-slate-50 opacity-80" : "bg-white"
+                                  )}>
+                                    <div className={cn("absolute top-0 left-0 w-1 h-full", t.isFree ? "bg-amber-400" : "bg-primary/20")} />
                                     <div className="space-y-4">
                                       <div className="flex items-center justify-between">
                                         <Label className="text-[9px] font-black uppercase text-slate-400">Corsista #{tIdx+1}</Label>
-                                        <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => {
-                                          const next = [...(item.trainees || [])]; next.splice(tIdx, 1);
-                                          handleUpdateItem(idx, { trainees: next });
-                                        }}><Trash2 className="h-3.5 w-3.5" /></Button>
+                                        <div className="flex items-center gap-2">
+                                          <div className="flex items-center space-x-2 h-8 bg-white px-3 rounded-lg border border-slate-200">
+                                            <Checkbox 
+                                              id={`free-${idx}-${tIdx}`} 
+                                              checked={t.isFree || false} 
+                                              onCheckedChange={(checked) => {
+                                                const next = [...(item.trainees || [])];
+                                                next[tIdx].isFree = !!checked;
+                                                handleUpdateItem(idx, { trainees: next });
+                                              }}
+                                            />
+                                            <Label htmlFor={`free-${idx}-${tIdx}`} className="text-[9px] font-black uppercase text-slate-500 cursor-pointer">Omaggio</Label>
+                                          </div>
+                                          <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => {
+                                            const next = [...(item.trainees || [])]; next.splice(tIdx, 1);
+                                            handleUpdateItem(idx, { trainees: next });
+                                          }}><Trash2 className="h-3.5 w-3.5" /></Button>
+                                        </div>
                                       </div>
                                       <Input placeholder="Nominativo Completo" className="h-9 text-xs font-bold bg-slate-50 border-none shadow-inner" value={t.name} onChange={e => {
                                         const next = [...(item.trainees || [])]; next[tIdx].name = e.target.value;

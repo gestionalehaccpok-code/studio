@@ -125,6 +125,7 @@ export interface TraineeInfo {
   phone?: string;
   isNotRenewed?: boolean;
   nonRenewalReason?: string;
+  isFree?: boolean;
 }
 
 export interface OperationalChecklistItem {
