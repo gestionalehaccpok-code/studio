@@ -569,7 +569,7 @@ export default function ContrattiPage() {
     if (!viewingContractId || assignmentTargetIdx === null || !viewingContract) return;
     const newItems = [...(viewingContract.items || [])];
     newItems[assignmentTargetIdx] = { 
-      ...newItems[assignmentTargetIdx], 
+      ...newItems[adjustmentTargetIdx || 0], 
       assignedToIds: assignUsers, 
       plannedDeadline: assignDeadline, 
       assignmentNotes: assignNotes, 
@@ -707,7 +707,26 @@ export default function ContrattiPage() {
   };
 
   const filteredContracts = useMemo(() => {
+    if (!currentUserProfile) return [];
+
+    const role = currentUserProfile.role;
+    const myId = currentUserProfile.id;
+    const managedIds = currentUserProfile.managedConsultantIds || [];
+
     return allJobs.filter(j => !j.id.startsWith('SCD-')).filter(contract => {
+      // Visibility logic
+      let isVisible = false;
+      if (role === 'superadmin' || role === 'ufficio') {
+        isVisible = true;
+      } else if (role === 'capo area') {
+        const teamIds = [myId, ...managedIds];
+        isVisible = teamIds.includes(contract.createdBy || "");
+      } else {
+        isVisible = contract.createdBy === myId;
+      }
+
+      if (!isVisible) return false;
+
       const matchesSearch = contract.id.toLowerCase().includes(protocolFilter.toLowerCase());
       const client = allClients.find(c => c.id === contract.clientId);
       const matchesClient = !clientFilter || (client?.name.toLowerCase().includes(clientFilter.toLowerCase()));
@@ -717,7 +736,7 @@ export default function ContrattiPage() {
 
       return matchesSearch && matchesClient && matchesStatusTab;
     });
-  }, [allJobs, protocolFilter, clientFilter, activeListTab, allClients]);
+  }, [allJobs, protocolFilter, clientFilter, activeListTab, allClients, currentUserProfile]);
 
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
 
@@ -1029,6 +1048,7 @@ export default function ContrattiPage() {
                           <span className="text-4xl font-black">€{totalValue.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
                         </div>
                       </div>
+                      
                       <div className="mt-auto space-y-6 pt-8 border-t border-white/10">
                         <div className="flex justify-between items-center">
                           <div className="flex flex-col"><span className="text-[10px] font-black uppercase text-slate-400">Residuo da versare</span><span className="text-2xl font-black text-primary">€{remainingBalance.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
@@ -1039,6 +1059,22 @@ export default function ContrattiPage() {
                             </div>
                           )}
                         </div>
+
+                        {installments.length > 0 && (
+                          <div className="space-y-3 animate-in fade-in slide-in-from-bottom-2">
+                            <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest flex items-center gap-2">
+                              <Calculator className="h-3 w-3" /> Prospetto Piano Rateale
+                            </p>
+                            <div className="grid gap-2 max-h-[150px] overflow-y-auto pr-2 custom-scrollbar">
+                              {installments.map((inst, i) => (
+                                <div key={i} className="flex justify-between items-center bg-white/5 p-3 rounded-xl border border-white/5">
+                                  <span className="text-[9px] font-black uppercase text-slate-400">Rata #{i+1} - {format(parseISO(inst.date), 'dd/MM/yyyy')}</span>
+                                  <span className="text-xs font-black text-primary">€{inst.amount.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </Card>
                   </div>
