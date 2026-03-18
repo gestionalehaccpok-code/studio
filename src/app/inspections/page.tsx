@@ -364,9 +364,33 @@ export default function InspectionsPage() {
                     <TableCell className="font-bold text-sm text-slate-700">{allClients.find(c=>c.id===r.clientId)?.name || 'N/D'}</TableCell>
                     <TableCell className="text-xs font-bold text-slate-500">{users.find(u=>u.id===r.inspectorId)?.name}</TableCell>
                     <TableCell className="text-right">
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-primary opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => setViewingReport(r)}>
-                        <Eye className="h-4 w-4" />
-                      </Button>
+                      <div className="flex justify-end gap-1">
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingReport(r)}>
+                          <Eye className="h-4 w-4" />
+                        </Button>
+                        {isAdminOrOffice && (
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive">
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                              <AlertDialogHeader>
+                                <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
+                                <AlertDialogTitle className="text-2xl font-black">Elimina Verbale</AlertDialogTitle>
+                                <AlertDialogDescription className="text-sm font-medium text-slate-600">
+                                  Sei sicuro di voler eliminare definitivamente il verbale <strong className="text-slate-900">{r.id}</strong>? Questa operazione non può essere annullata.
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
+                                <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
+                                <AlertDialogAction onClick={() => deleteReport(r.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina Verbale</AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        )}
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
