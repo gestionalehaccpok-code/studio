@@ -82,6 +82,7 @@ import { Separator } from "@/components/ui/separator";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export default function ContrattiPage() {
   const { jobs: allJobs, addJob, updateJob } = useJobs();
@@ -786,7 +787,7 @@ export default function ContrattiPage() {
                       ))}
                     </div>
                     <div className="max-w-4xl mx-auto w-full flex gap-3 items-center bg-white p-2 rounded-3xl border-2 shadow-lg">
-                      <Input placeholder="Digita un messaggio..." className="border-none shadow-none text-sm font-medium h-12 px-4" value={step === 5 ? "" : ""} onChange={()=>{}} />
+                      <Input placeholder="Digita un messaggio..." className="border-none shadow-none text-sm font-medium h-12 px-4" value={""} onChange={()=>{}} />
                       <Button size="icon" className="rounded-2xl h-12 w-12" onClick={()=>{}}><Send className="h-5 w-5" /></Button>
                     </div>
                   </TabsContent>
