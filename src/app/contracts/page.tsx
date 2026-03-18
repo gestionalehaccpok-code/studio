@@ -165,16 +165,6 @@ export default function ContrattiPage() {
   const [assignChecklist, setAssignChecklist] = useState<OperationalChecklistItem[]>([]);
   const [newChecklistItemLabel, setNewChecklistItemLabel] = useState("");
 
-  // Payment Detail States
-  const [isAddPaymentOpen, setIsAddPaymentOpen] = useState(false);
-  const [isCreateInstallmentsOpen, setIsCreateInstallmentsOpen] = useState(false);
-  const [newPaymentData, setNewPaymentData] = useState<Partial<PaymentEntry>>({
-    amount: 0, method: "bonifico", date: format(new Date(), 'yyyy-MM-dd'), note: ""
-  });
-  const [postInstallmentPlan, setPostInstallmentPlan] = useState({
-    count: 3, startDate: format(addMonths(new Date(), 1), 'yyyy-MM-dd')
-  });
-
   const currentUserProfile = useMemo(() => {
     if (!authUser) return null;
     return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
@@ -277,6 +267,13 @@ export default function ContrattiPage() {
   };
 
   const handleAddService = (service: Service) => {
+    const isAlreadyAdded = newContractItems.some(it => it.serviceId === service.id);
+    if (isAlreadyAdded) {
+      setNewContractItems(newContractItems.filter(it => it.serviceId !== service.id));
+      toast({ title: "Servizio rimosso" });
+      return;
+    }
+
     const newItem: ContractLineItem = {
       serviceId: service.id,
       name: service.name,
@@ -709,21 +706,103 @@ export default function ContrattiPage() {
               )}
 
               {step === 2 && (
-                <div className="space-y-8">
-                  <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
-                    <div className="space-y-3">
-                      <Label className="text-[10px] font-black uppercase text-slate-400">Area Tematica</Label>
+                <div className="space-y-8 h-full flex flex-col">
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-8 flex-1 min-h-0">
+                    {/* Left: Categories */}
+                    <div className="space-y-3 overflow-y-auto pr-2">
+                      <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">Aree Tematiche</Label>
+                      <button 
+                        onClick={() => { setActiveCategory(null); setActiveSubcategory(null); }} 
+                        className={cn(
+                          "w-full p-4 rounded-2xl text-left font-black text-xs uppercase transition-all flex items-center justify-between", 
+                          !activeCategory ? "bg-primary text-white shadow-lg" : "bg-white text-slate-600 hover:bg-slate-50 border"
+                        )}
+                      >
+                        Tutte le prestazioni
+                        {!activeCategory && <ChevronRight className="h-4 w-4" />}
+                      </button>
                       {catalogCategories.map(cat => (
-                        <button key={cat.id} onClick={() => { setActiveCategory(cat.name); setActiveSubcategory(null); }} className={cn("w-full p-4 rounded-2xl text-left font-black text-xs uppercase transition-all", activeCategory === cat.name ? "bg-primary text-white" : "bg-white text-slate-600 hover:bg-slate-50")}>{cat.name}</button>
+                        <button 
+                          key={cat.id} 
+                          onClick={() => { setActiveCategory(cat.name); setActiveSubcategory(null); }} 
+                          className={cn(
+                            "w-full p-4 rounded-2xl text-left font-black text-xs uppercase transition-all flex items-center justify-between", 
+                            activeCategory === cat.name ? "bg-primary text-white shadow-lg" : "bg-white text-slate-600 hover:bg-slate-50 border"
+                          )}
+                        >
+                          {cat.name}
+                          {activeCategory === cat.name && <ChevronRight className="h-4 w-4" />}
+                        </button>
                       ))}
                     </div>
-                    <div className="md:col-span-3 grid grid-cols-1 lg:grid-cols-2 gap-4">
-                      {catalogServices.filter(s => !activeCategory || s.category === activeCategory).map(s => (
-                        <div key={s.id} onClick={() => handleAddService(s)} className={cn("p-5 bg-white rounded-3xl border-2 transition-all cursor-pointer flex items-center justify-between", newContractItems.some(it=>it.serviceId===s.id) ? "border-primary bg-primary/5" : "border-transparent")}>
-                          <div className="flex items-center gap-4"><div className="p-3 bg-slate-50 rounded-2xl text-slate-400">{s.type === 'formazione' ? <GraduationCap className="h-6 w-6" /> : <ShieldCheck className="h-6 w-6" />}</div><div><p className="font-black">{s.name}</p><p className="text-xs font-black text-primary">€{s.price}</p></div></div>
-                          {newContractItems.some(it=>it.serviceId===s.id) ? <CheckCircle2 className="h-6 w-6 text-primary" /> : <PlusCircle className="h-6 w-6 text-slate-200" />}
+
+                    {/* Right: Subcategories + Services */}
+                    <div className="md:col-span-3 flex flex-col space-y-6 min-h-0">
+                      {/* Subcategories Pills */}
+                      {activeCategory && catalogCategories.find(c => c.name === activeCategory)?.subcategories.length ? (
+                        <div className="flex flex-wrap gap-2 pb-2">
+                          <Button 
+                            variant={!activeSubcategory ? "default" : "outline"} 
+                            size="sm" 
+                            onClick={() => setActiveSubcategory(null)}
+                            className="rounded-full text-[10px] font-black uppercase px-4"
+                          >
+                            Tutte le Sottocategorie
+                          </Button>
+                          {catalogCategories.find(c => c.name === activeCategory)?.subcategories.map((sub, idx) => (
+                            <Button 
+                              key={idx}
+                              variant={activeSubcategory === sub ? "default" : "outline"} 
+                              size="sm" 
+                              onClick={() => setActiveSubcategory(sub)}
+                              className="rounded-full text-[10px] font-black uppercase px-4"
+                            >
+                              {sub}
+                            </Button>
+                          ))}
                         </div>
-                      ))}
+                      ) : null}
+
+                      {/* Services Grid */}
+                      <ScrollArea className="flex-1">
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pb-4">
+                          {catalogServices.filter(s => {
+                            const matchesCat = !activeCategory || s.category === activeCategory;
+                            const matchesSub = !activeSubcategory || s.subcategory === activeSubcategory;
+                            return matchesCat && matchesSub;
+                          }).map(s => (
+                            <div 
+                              key={s.id} 
+                              onClick={() => handleAddService(s)} 
+                              className={cn(
+                                "p-5 bg-white rounded-[2rem] border-2 transition-all cursor-pointer flex items-center justify-between group hover:shadow-xl hover:scale-[1.02]", 
+                                newContractItems.some(it=>it.serviceId===s.id) ? "border-primary bg-primary/5" : "border-transparent shadow-sm"
+                              )}
+                            >
+                              <div className="flex items-center gap-4">
+                                <div className={cn(
+                                  "p-3 rounded-2xl shadow-sm transition-colors",
+                                  newContractItems.some(it=>it.serviceId===s.id) ? "bg-primary text-white" : "bg-slate-50 text-slate-400 group-hover:bg-primary/10 group-hover:text-primary"
+                                )}>
+                                  {s.type === 'formazione' ? <GraduationCap className="h-6 w-6" /> : <ShieldCheck className="h-6 w-6" />}
+                                </div>
+                                <div className="space-y-0.5">
+                                  <p className="font-black text-sm text-slate-800 leading-tight">{s.name}</p>
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-xs font-black text-primary">€{s.price.toLocaleString('it-IT')}</span>
+                                    {s.subcategory && <span className="text-[8px] font-black uppercase text-slate-400">• {s.subcategory}</span>}
+                                  </div>
+                                </div>
+                              </div>
+                              {newContractItems.some(it=>it.serviceId===s.id) ? (
+                                <div className="bg-primary text-white p-1.5 rounded-full shadow-lg"><Check className="h-4 w-4" /></div>
+                              ) : (
+                                <PlusCircle className="h-6 w-6 text-slate-200 group-hover:text-primary/40 transition-colors" />
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </ScrollArea>
                     </div>
                   </div>
                 </div>
