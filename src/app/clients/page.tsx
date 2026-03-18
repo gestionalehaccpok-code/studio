@@ -99,11 +99,9 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Textarea } from "@/components/ui/textarea";
 
 const HACCP_CATEGORIES = [
-  "Manuale HACCP",
-  "Schede di Registrazione",
-  "Analisi di Laboratorio",
-  "Verbali Ispezione",
-  "Altro HACCP"
+  "Documenti",
+  "Formazione",
+  "Tamponi/Prelievi"
 ];
 
 const SAFETY_CATEGORIES = [
