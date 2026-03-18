@@ -537,6 +537,20 @@ export default function ContrattiPage() {
     return Math.round((completed / items.length) * 100);
   };
 
+  const getPaymentStatusBadge = (status?: PaymentStatus) => {
+    switch (status) {
+      case 'saldato':
+        return <Badge className="bg-green-600 uppercase text-[9px] font-black">Saldato</Badge>;
+      case 'parziale':
+        return <Badge variant="secondary" className="bg-amber-500 text-white uppercase text-[9px] font-black border-none">Parziale</Badge>;
+      case 'pagamento_rateale':
+        return <Badge variant="outline" className="text-primary border-primary uppercase text-[9px] font-black">Rateale</Badge>;
+      case 'non_saldato':
+      default:
+        return <Badge variant="destructive" className="uppercase text-[9px] font-black">Insoluto</Badge>;
+    }
+  };
+
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
 
   return (
@@ -563,6 +577,7 @@ export default function ContrattiPage() {
                   <TableHead className="font-bold uppercase text-[10px]">Protocollo</TableHead>
                   <TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead>
                   <TableHead className="font-bold uppercase text-[10px]">Andamento</TableHead>
+                  <TableHead className="font-bold uppercase text-[10px]">Stato Pagamento</TableHead>
                   <TableHead className="text-right font-bold uppercase text-[10px]">Valore</TableHead>
                   <TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead>
                 </TableRow>
@@ -580,6 +595,9 @@ export default function ContrattiPage() {
                           <Progress value={progress} className="h-1.5" />
                           <span className="text-[10px] font-black text-slate-500">{progress}%</span>
                         </div>
+                      </TableCell>
+                      <TableCell>
+                        {getPaymentStatusBadge(contract.paymentStatus)}
                       </TableCell>
                       <TableCell className="text-right font-black text-primary">€{contract.value.toLocaleString('it-IT')}</TableCell>
                       <TableCell className="text-right pr-6"><Button variant="ghost" size="icon" className="h-8 w-8 text-primary opacity-0 group-hover:opacity-100" onClick={() => setViewingContractId(contract.id)}><Eye className="h-4 w-4" /></Button></TableCell>
