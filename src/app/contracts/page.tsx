@@ -61,7 +61,8 @@ import {
   ListTodo,
   RefreshCw,
   Archive,
-  ArchiveRestore
+  ArchiveRestore,
+  Edit2
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -123,6 +124,7 @@ export default function ContrattiPage() {
   const [step, setStep] = useState(1);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [viewingContractId, setViewingContractId] = useState<string | null>(null);
+  const [editingContractId, setEditingContractId] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [chatMessage, setChatMessage] = useState("");
 
@@ -226,6 +228,7 @@ export default function ContrattiPage() {
   const resetWizard = () => {
     setStep(1);
     setSelectedClientId(null);
+    setEditingContractId(null);
     setNewContractItems([]);
     setRandomEmailOtpCode("");
     setEnteredEmailOtpCode("");
@@ -242,6 +245,34 @@ export default function ContrattiPage() {
     setInitialPayment(0);
     setInstallmentCount(1);
     setInstallments([]);
+  };
+
+  const handleEditContract = (contract: Contract) => {
+    setEditingContractId(contract.id);
+    setSelectedClientId(contract.clientId);
+    setNewContractItems(contract.items || []);
+    setAdjustmentType(contract.adjustmentType || 'discount');
+    setAdjustmentPercentage(contract.adjustmentPercentage || 0);
+    setPaymentMethod((contract.paymentMethod as any) || 'bonifico');
+    setPaymentJustification(contract.paymentProofName || "");
+    setInitialPayment(contract.initialPayment || 0);
+    setInstallments(contract.installments || []);
+    setInstallmentCount(contract.installments?.length || 1);
+    
+    // Se c'è una firma, la consideriamo già acquisita per l'editing
+    if (contract.signature) {
+      setHasSignature(true);
+      if (contract.signature.method === 'email_otp') {
+        setSignatureMethod('email_otp');
+        setEnteredEmailOtpCode(contract.signature.otpDetails?.code || "");
+        setRandomEmailOtpCode(contract.signature.otpDetails?.code || "");
+      } else {
+        setSignatureMethod('grafica');
+      }
+    }
+
+    setStep(1);
+    setIsNewJobOpen(true);
   };
 
   const handleGenerateInstallments = () => {
@@ -367,14 +398,9 @@ export default function ContrattiPage() {
       };
     }
 
-    const newJob: Contract = {
-      id: `PRT-${Date.now()}`,
+    const jobData: Partial<Contract> = {
       clientId: selectedClientId,
       title: `Contratto ${allClients.find(c => c.id === selectedClientId)?.name}`,
-      status: 'active',
-      type: 'Nuova Commessa',
-      startDate: format(new Date(), 'yyyy-MM-dd'),
-      endDate: format(addMonths(new Date(), 12), 'yyyy-MM-dd'),
       value: totalValue,
       originalValue: subtotal,
       adjustmentType,
@@ -386,16 +412,30 @@ export default function ContrattiPage() {
       paymentProofName: paymentJustification,
       installments: installments.length > 0 ? installments : undefined,
       items: newContractItems,
-      clauses: [],
-      createdBy: currentUserProfile.id,
       signature: finalSignature,
       paymentStatus: initialPayment >= totalValue ? 'saldato' : installments.length > 0 ? 'pagamento_rateale' : initialPayment > 0 ? 'parziale' : 'non_saldato'
     };
 
-    addJob(newJob);
+    if (editingContractId) {
+      updateJob(editingContractId, jobData);
+      toast({ title: "Contratto aggiornato" });
+    } else {
+      const newJob: Contract = {
+        ...jobData,
+        id: `PRT-${Date.now()}`,
+        status: 'active',
+        type: 'Nuova Commessa',
+        startDate: format(new Date(), 'yyyy-MM-dd'),
+        endDate: format(addMonths(new Date(), 12), 'yyyy-MM-dd'),
+        clauses: [],
+        createdBy: currentUserProfile.id,
+      } as Contract;
+      addJob(newJob);
+      toast({ title: "Contratto salvato" });
+    }
+
     setIsNewJobOpen(false);
     resetWizard();
-    toast({ title: "Contratto salvato" });
   };
 
   const handleSendMessage = () => {
@@ -651,6 +691,10 @@ export default function ContrattiPage() {
                           <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                             <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(contract.id)}><Eye className="h-4 w-4" /></Button>
                             
+                            {isSuperadmin && (
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" onClick={() => handleEditContract(contract)}><Edit2 className="h-4 w-4" /></Button>
+                            )}
+
                             {canArchive && (
                               <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400" onClick={() => handleToggleArchive(contract.id, contract.status)}>
                                 {contract.status === 'archived' ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
@@ -694,12 +738,12 @@ export default function ContrattiPage() {
           </Card>
         </Tabs>
 
-        {/* Wizard Nuovo Contratto */}
+        {/* Wizard Nuovo Contratto / Modifica */}
         <Dialog open={isNewJobOpen} onOpenChange={(open) => { setIsNewJobOpen(open); if(!open) resetWizard(); }}>
           <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-4"><div className="p-4 bg-primary text-white rounded-2xl shadow-lg"><PlusCircle className="h-8 w-8" /></div><div><DialogTitle className="text-3xl font-black">Nuova Commessa</DialogTitle><DialogDescription className="font-bold text-[10px] uppercase text-primary">Step {step} di 5</DialogDescription></div></div>
+                <div className="flex items-center gap-4"><div className="p-4 bg-primary text-white rounded-2xl shadow-lg"><PlusCircle className="h-8 w-8" /></div><div><DialogTitle className="text-3xl font-black">{editingContractId ? "Modifica Commessa" : "Nuova Commessa"}</DialogTitle><DialogDescription className="font-bold text-[10px] uppercase text-primary">Step {step} di 5</DialogDescription></div></div>
                 <div className="flex gap-1.5">{[1,2,3,4,5].map(s => (<div key={s} className={cn("h-2 w-10 rounded-full transition-all duration-500", s <= step ? "bg-primary" : "bg-slate-200")} />))}</div>
               </div>
             </DialogHeader>
@@ -722,62 +766,20 @@ export default function ContrattiPage() {
               {step === 2 && (
                 <div className="space-y-8 h-full flex flex-col">
                   <div className="grid grid-cols-1 md:grid-cols-4 gap-8 flex-1 min-h-0">
-                    {/* Left: Categories */}
                     <div className="space-y-3 overflow-y-auto pr-2">
                       <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">Aree Tematiche</Label>
-                      <button 
-                        onClick={() => { setActiveCategory(null); setActiveSubcategory(null); }} 
-                        className={cn(
-                          "w-full p-4 rounded-2xl text-left font-black text-xs uppercase transition-all flex items-center justify-between", 
-                          !activeCategory ? "bg-primary text-white shadow-lg" : "bg-white text-slate-600 hover:bg-slate-50 border"
-                        )}
-                      >
-                        Tutte le prestazioni
-                        {!activeCategory && <ChevronRight className="h-4 w-4" />}
-                      </button>
+                      <button onClick={() => { setActiveCategory(null); setActiveSubcategory(null); }} className={cn("w-full p-4 rounded-2xl text-left font-black text-xs uppercase transition-all flex items-center justify-between", !activeCategory ? "bg-primary text-white shadow-lg" : "bg-white text-slate-600 hover:bg-slate-50 border")}>Tutte le prestazioni{!activeCategory && <ChevronRight className="h-4 w-4" />}</button>
                       {catalogCategories.map(cat => (
-                        <button 
-                          key={cat.id} 
-                          onClick={() => { setActiveCategory(cat.name); setActiveSubcategory(null); }} 
-                          className={cn(
-                            "w-full p-4 rounded-2xl text-left font-black text-xs uppercase transition-all flex items-center justify-between", 
-                            activeCategory === cat.name ? "bg-primary text-white shadow-lg" : "bg-white text-slate-600 hover:bg-slate-50 border"
-                          )}
-                        >
-                          {cat.name}
-                          {activeCategory === cat.name && <ChevronRight className="h-4 w-4" />}
-                        </button>
+                        <button key={cat.id} onClick={() => { setActiveCategory(cat.name); setActiveSubcategory(null); }} className={cn("w-full p-4 rounded-2xl text-left font-black text-xs uppercase transition-all flex items-center justify-between", activeCategory === cat.name ? "bg-primary text-white shadow-lg" : "bg-white text-slate-600 hover:bg-slate-50 border")}>{cat.name}{activeCategory === cat.name && <ChevronRight className="h-4 w-4" />}</button>
                       ))}
                     </div>
-
-                    {/* Right: Subcategories + Services */}
                     <div className="md:col-span-3 flex flex-col space-y-6 min-h-0">
-                      {/* Subcategories Pills */}
                       {activeCategory && catalogCategories.find(c => c.name === activeCategory)?.subcategories.length ? (
                         <div className="flex flex-wrap gap-2 pb-2">
-                          <Button 
-                            variant={!activeSubcategory ? "default" : "outline"} 
-                            size="sm" 
-                            onClick={() => setActiveSubcategory(null)}
-                            className="rounded-full text-[10px] font-black uppercase px-4"
-                          >
-                            Tutte le Sottocategorie
-                          </Button>
-                          {catalogCategories.find(c => c.name === activeCategory)?.subcategories.map((sub, idx) => (
-                            <Button 
-                              key={idx}
-                              variant={activeSubcategory === sub ? "default" : "outline"} 
-                              size="sm" 
-                              onClick={() => setActiveSubcategory(sub)}
-                              className="rounded-full text-[10px] font-black uppercase px-4"
-                            >
-                              {sub}
-                            </Button>
-                          ))}
+                          <Button variant={!activeSubcategory ? "default" : "outline"} size="sm" onClick={() => setActiveSubcategory(null)} className="rounded-full text-[10px] font-black uppercase px-4">Tutte le Sottocategorie</Button>
+                          {catalogCategories.find(c => c.name === activeCategory)?.subcategories.map((sub, idx) => (<Button key={idx} variant={activeSubcategory === sub ? "default" : "outline"} size="sm" onClick={() => setActiveSubcategory(sub)} className="rounded-full text-[10px] font-black uppercase px-4">{sub}</Button>))}
                         </div>
                       ) : null}
-
-                      {/* Services Grid */}
                       <ScrollArea className="flex-1">
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pb-4">
                           {catalogServices.filter(s => {
@@ -785,34 +787,12 @@ export default function ContrattiPage() {
                             const matchesSub = !activeSubcategory || s.subcategory === activeSubcategory;
                             return matchesCat && matchesSub;
                           }).map(s => (
-                            <div 
-                              key={s.id} 
-                              onClick={() => handleAddService(s)} 
-                              className={cn(
-                                "p-5 bg-white rounded-[2rem] border-2 transition-all cursor-pointer flex items-center justify-between group hover:shadow-xl hover:scale-[1.02]", 
-                                newContractItems.some(it=>it.serviceId===s.id) ? "border-primary bg-primary/5" : "border-transparent shadow-sm"
-                              )}
-                            >
+                            <div key={s.id} onClick={() => handleAddService(s)} className={cn("p-5 bg-white rounded-[2rem] border-2 transition-all cursor-pointer flex items-center justify-between group hover:shadow-xl hover:scale-[1.02]", newContractItems.some(it=>it.serviceId===s.id) ? "border-primary bg-primary/5" : "border-transparent shadow-sm")}>
                               <div className="flex items-center gap-4">
-                                <div className={cn(
-                                  "p-3 rounded-2xl shadow-sm transition-colors",
-                                  newContractItems.some(it=>it.serviceId===s.id) ? "bg-primary text-white" : "bg-slate-50 text-slate-400 group-hover:bg-primary/10 group-hover:text-primary"
-                                )}>
-                                  {s.type === 'formazione' ? <GraduationCap className="h-6 w-6" /> : <ShieldCheck className="h-6 w-6" />}
-                                </div>
-                                <div className="space-y-0.5">
-                                  <p className="font-black text-sm text-slate-800 leading-tight">{s.name}</p>
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-xs font-black text-primary">€{s.price.toLocaleString('it-IT')}</span>
-                                    {s.subcategory && <span className="text-[8px] font-black uppercase text-slate-400">• {s.subcategory}</span>}
-                                  </div>
-                                </div>
+                                <div className={cn("p-3 rounded-2xl shadow-sm transition-colors", newContractItems.some(it=>it.serviceId===s.id) ? "bg-primary text-white" : "bg-slate-50 text-slate-400 group-hover:bg-primary/10 group-hover:text-primary")}>{s.type === 'formazione' ? <GraduationCap className="h-6 w-6" /> : <ShieldCheck className="h-6 w-6" />}</div>
+                                <div className="space-y-0.5"><p className="font-black text-sm text-slate-800 leading-tight">{s.name}</p><div className="flex items-center gap-2"><span className="text-xs font-black text-primary">€{s.price.toLocaleString('it-IT')}</span>{s.subcategory && <span className="text-[8px] font-black uppercase text-slate-400">• {s.subcategory}</span>}</div></div>
                               </div>
-                              {newContractItems.some(it=>it.serviceId===s.id) ? (
-                                <div className="bg-primary text-white p-1.5 rounded-full shadow-lg"><Check className="h-4 w-4" /></div>
-                              ) : (
-                                <PlusCircle className="h-6 w-6 text-slate-200 group-hover:text-primary/40 transition-colors" />
-                              )}
+                              {newContractItems.some(it=>it.serviceId===s.id) ? (<div className="bg-primary text-white p-1.5 rounded-full shadow-lg"><Check className="h-4 w-4" /></div>) : (<PlusCircle className="h-6 w-6 text-slate-200 group-hover:text-primary/40 transition-colors" />)}
                             </div>
                           ))}
                         </div>
