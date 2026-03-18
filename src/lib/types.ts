@@ -41,6 +41,7 @@ export interface ClientDocument {
   url: string;
   uploadedAt: string;
   category: string;
+  section?: 'haccp' | 'sicurezza' | 'generale';
 }
 
 export interface UtilityFile {
