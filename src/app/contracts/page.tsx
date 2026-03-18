@@ -252,7 +252,7 @@ export default function ContrattiPage() {
   };
 
   const handleGenerateInstallments = () => {
-    if (installmentCount <= 1) { setInstallments([]); return; }
+    if (remainingBalance <= 0) { setInstallments([]); return; }
     const amountPerInstallment = remainingBalance / installmentCount;
     const newInst: Installment[] = [];
     const baseDate = new Date(); 
@@ -573,81 +573,125 @@ export default function ContrattiPage() {
                 </div>
               )}
 
-              {/* STEP 3: PARTECIPANTI (SOLO FORMAZIONE) */}
+              {/* STEP 3: CONFIGURAZIONE SERVIZI E CORSISTI */}
               {step === 3 && (
                 <div className="space-y-10 animate-in fade-in duration-500">
-                  {newContractItems.filter(it => it.trainees !== undefined).length > 0 ? (
-                    newContractItems.filter(it => it.trainees !== undefined).map((item, idx) => {
-                      const actualIdx = newContractItems.findIndex(orig => orig.serviceId === item.serviceId);
+                  {newContractItems.length > 0 ? (
+                    newContractItems.map((item, idx) => {
+                      const isTraining = item.trainees !== undefined;
                       return (
                         <div key={item.serviceId} className="space-y-6">
-                          <div className="flex items-center justify-between border-b-2 border-primary/10 pb-3">
+                          <div className="flex flex-col md:flex-row md:items-center justify-between border-b-2 border-primary/10 pb-4 gap-4">
                             <div className="flex items-center gap-3">
-                              <div className="p-2 bg-primary/10 text-primary rounded-xl"><GraduationCap className="h-5 w-5" /></div>
-                              <h3 className="font-black text-xl uppercase tracking-tighter">{item.name}</h3>
+                              <div className="p-2 bg-primary/10 text-primary rounded-xl">
+                                {isTraining ? <GraduationCap className="h-5 w-5" /> : <Layers className="h-5 w-5" />}
+                              </div>
+                              <div>
+                                <h3 className="font-black text-xl uppercase tracking-tighter">{item.name}</h3>
+                                <p className="text-[10px] font-bold text-muted-foreground uppercase">Configurazione parametri economici</p>
+                              </div>
                             </div>
-                            <div className="flex gap-2">
-                              <Button variant="outline" size="sm" className="rounded-xl font-black text-[10px] uppercase gap-2 h-9 border-primary/20 text-primary" onClick={() => { setImportTargetItemIdx(actualIdx); setIsImportTraineesOpen(true); }}>
-                                <Download className="h-3 w-3" /> Importa
-                              </Button>
-                              <Button variant="outline" size="sm" className="rounded-xl font-black text-[10px] uppercase gap-2 h-9 border-primary/20 text-primary" onClick={() => { setActiveItemForExtraction(actualIdx); fileInputRef.current?.click(); }}>
-                                <Scan className="h-3 w-3" /> Scansiona AI
-                              </Button>
-                              <Button size="sm" className="rounded-xl font-black text-[10px] uppercase h-9" onClick={() => handleUpdateItem(actualIdx, { trainees: [...(item.trainees || []), { id: `T-${Date.now()}`, name: "" }] })}>
-                                <Plus className="h-3 w-3 mr-1" /> Aggiungi
-                              </Button>
+                            
+                            <div className="flex items-center gap-4 bg-white p-3 rounded-2xl border shadow-sm self-start md:self-auto">
+                              <div className="space-y-1">
+                                <Label className="text-[9px] font-black uppercase text-slate-400 ml-1">Prezzo Unitario</Label>
+                                <div className="relative">
+                                  <Euro className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
+                                  <Input 
+                                    type="number" 
+                                    className="h-8 w-28 pl-6 text-xs font-black bg-slate-50 border-none shadow-inner" 
+                                    value={item.price} 
+                                    onChange={e => handleUpdateItem(idx, { price: Number(e.target.value) })}
+                                  />
+                                </div>
+                              </div>
+                              <div className="space-y-1">
+                                <Label className="text-[9px] font-black uppercase text-slate-400 ml-1">Quantità</Label>
+                                <Input 
+                                  type="number" 
+                                  className="h-8 w-16 text-center text-xs font-black bg-slate-50 border-none shadow-inner" 
+                                  value={item.qty} 
+                                  onChange={e => handleUpdateItem(idx, { qty: Number(e.target.value) })}
+                                  min={1}
+                                />
+                              </div>
+                              <div className="pl-4 border-l ml-2 flex flex-col justify-center">
+                                <span className="text-[8px] font-black text-slate-400 uppercase">Totale Riga</span>
+                                <p className="text-sm font-black text-primary">€{(item.price * item.qty).toLocaleString('it-IT')}</p>
+                              </div>
                             </div>
                           </div>
                           
-                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                            {item.trainees?.map((t, tIdx) => (
-                              <Card key={tIdx} className="p-5 border-none shadow-lg bg-white relative group overflow-hidden">
-                                <div className="absolute top-0 left-0 w-1 h-full bg-primary/20" />
-                                <div className="space-y-4">
-                                  <div className="flex items-center justify-between">
-                                    <Label className="text-[9px] font-black uppercase text-slate-400">Corsista #{tIdx+1}</Label>
-                                    <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => {
-                                      const next = [...(item.trainees || [])]; next.splice(tIdx, 1);
-                                      handleUpdateItem(actualIdx, { trainees: next });
-                                    }}><Trash2 className="h-3.5 w-3.5" /></Button>
-                                  </div>
-                                  <Input placeholder="Nominativo Completo" className="h-9 text-xs font-bold bg-slate-50 border-none shadow-inner" value={t.name} onChange={e => {
-                                    const next = [...(item.trainees || [])]; next[tIdx].name = e.target.value;
-                                    handleUpdateItem(actualIdx, { trainees: next });
-                                  }} />
-                                  <div className="grid grid-cols-2 gap-2">
-                                    <Input placeholder="Luogo di Nascita" className="h-8 text-[10px] bg-slate-50 border-none" value={t.birthPlace || ""} onChange={e => {
-                                      const next = [...(item.trainees || [])]; next[tIdx].birthPlace = e.target.value;
-                                      handleUpdateItem(actualIdx, { trainees: next });
-                                    }} />
-                                    <Input type="date" className="h-8 text-[10px] bg-slate-50 border-none" value={t.birthDate || ""} onChange={e => {
-                                      const next = [...(item.trainees || [])]; next[tIdx].birthDate = e.target.value;
-                                      handleUpdateItem(actualIdx, { trainees: next });
-                                    }} />
-                                  </div>
-                                  <div className="grid grid-cols-1 gap-2">
-                                    <Input placeholder="Email" type="email" className="h-8 text-[10px] bg-slate-50 border-none" value={t.email || ""} onChange={e => {
-                                      const next = [...(item.trainees || [])]; next[tIdx].email = e.target.value;
-                                      handleUpdateItem(actualIdx, { trainees: next });
-                                    }} />
-                                    <Input placeholder="Telefono / Recapito" className="h-8 text-[10px] bg-slate-50 border-none" value={t.phone || ""} onChange={e => {
-                                      const next = [...(item.trainees || [])]; next[tIdx].phone = e.target.value;
-                                      handleUpdateItem(actualIdx, { trainees: next });
-                                    }} />
-                                  </div>
+                          {isTraining && (
+                            <div className="space-y-6 bg-slate-50/50 p-6 rounded-[2rem] border-2 border-dashed border-slate-200">
+                              <div className="flex items-center justify-between">
+                                <h4 className="text-xs font-black uppercase text-slate-500 flex items-center gap-2">
+                                  <Users className="h-4 w-4" /> Registro Partecipanti ({item.trainees?.length || 0})
+                                </h4>
+                                <div className="flex gap-2">
+                                  <Button variant="outline" size="sm" className="rounded-xl font-black text-[10px] uppercase gap-2 h-8 border-primary/20 text-primary bg-white" onClick={() => { setImportTargetItemIdx(idx); setIsImportTraineesOpen(true); }}>
+                                    <Download className="h-3 w-3" /> Importa
+                                  </Button>
+                                  <Button variant="outline" size="sm" className="rounded-xl font-black text-[10px] uppercase gap-2 h-8 border-primary/20 text-primary bg-white" onClick={() => { setActiveItemForExtraction(idx); fileInputRef.current?.click(); }}>
+                                    <Scan className="h-3 w-3" /> Scansiona AI
+                                  </Button>
+                                  <Button size="sm" className="rounded-xl font-black text-[10px] uppercase h-8" onClick={() => handleUpdateItem(idx, { trainees: [...(item.trainees || []), { id: `T-${Date.now()}`, name: "" }] })}>
+                                    <Plus className="h-3 w-3 mr-1" /> Aggiungi
+                                  </Button>
                                 </div>
-                              </Card>
-                            ))}
-                            {item.trainees?.length === 0 && <div className="col-span-full py-10 text-center border-2 border-dashed rounded-3xl text-muted-foreground font-medium">Nessun partecipante aggiunto. Carica una foto o inserisci manualmente.</div>}
-                          </div>
+                              </div>
+                              
+                              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                {item.trainees?.map((t, tIdx) => (
+                                  <Card key={tIdx} className="p-5 border-none shadow-lg bg-white relative group overflow-hidden">
+                                    <div className="absolute top-0 left-0 w-1 h-full bg-primary/20" />
+                                    <div className="space-y-4">
+                                      <div className="flex items-center justify-between">
+                                        <Label className="text-[9px] font-black uppercase text-slate-400">Corsista #{tIdx+1}</Label>
+                                        <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => {
+                                          const next = [...(item.trainees || [])]; next.splice(tIdx, 1);
+                                          handleUpdateItem(idx, { trainees: next });
+                                        }}><Trash2 className="h-3.5 w-3.5" /></Button>
+                                      </div>
+                                      <Input placeholder="Nominativo Completo" className="h-9 text-xs font-bold bg-slate-50 border-none shadow-inner" value={t.name} onChange={e => {
+                                        const next = [...(item.trainees || [])]; next[tIdx].name = e.target.value;
+                                        handleUpdateItem(idx, { trainees: next });
+                                      }} />
+                                      <div className="grid grid-cols-2 gap-2">
+                                        <Input placeholder="Luogo di Nascita" className="h-8 text-[10px] bg-slate-50 border-none" value={t.birthPlace || ""} onChange={e => {
+                                          const next = [...(item.trainees || [])]; next[tIdx].birthPlace = e.target.value;
+                                          handleUpdateItem(idx, { trainees: next });
+                                        }} />
+                                        <Input type="date" className="h-8 text-[10px] bg-slate-50 border-none" value={t.birthDate || ""} onChange={e => {
+                                          const next = [...(item.trainees || [])]; next[tIdx].birthDate = e.target.value;
+                                          handleUpdateItem(idx, { trainees: next });
+                                        }} />
+                                      </div>
+                                      <div className="grid grid-cols-1 gap-2">
+                                        <Input placeholder="Email" type="email" className="h-8 text-[10px] bg-slate-50 border-none" value={t.email || ""} onChange={e => {
+                                          const next = [...(item.trainees || [])]; next[tIdx].email = e.target.value;
+                                          handleUpdateItem(idx, { trainees: next });
+                                        }} />
+                                        <Input placeholder="Telefono / Recapito" className="h-8 text-[10px] bg-slate-50 border-none" value={t.phone || ""} onChange={e => {
+                                          const next = [...(item.trainees || [])]; next[tIdx].phone = e.target.value;
+                                          handleUpdateItem(idx, { trainees: next });
+                                        }} />
+                                      </div>
+                                    </div>
+                                  </Card>
+                                ))}
+                                {item.trainees?.length === 0 && <div className="col-span-full py-10 text-center border-2 border-dashed rounded-3xl text-muted-foreground font-medium bg-white/50">Nessun partecipante aggiunto. Carica una foto o inserisci manualmente.</div>}
+                              </div>
+                            </div>
+                          )}
                         </div>
                       );
                     })
                   ) : (
                     <div className="h-full flex flex-col items-center justify-center text-center p-20 text-muted-foreground bg-white rounded-[3rem] shadow-sm border border-slate-100">
-                      <CheckCircle2 className="h-16 w-16 text-green-500 mb-4" />
-                      <p className="text-xl font-black text-slate-800 uppercase tracking-tight">Nessun servizio formazione</p>
-                      <p className="max-w-md mx-auto mt-2">I servizi selezionati non richiedono la registrazione dei corsisti in questa fase. Puoi proseguire al riepilogo economico.</p>
+                      <LayoutGrid className="h-16 w-16 opacity-10 mb-4" />
+                      <p className="text-xl font-black text-slate-800 uppercase tracking-tight">Nessun servizio selezionato</p>
+                      <p className="max-w-md mx-auto mt-2">Torna allo Step 2 per aggiungere prestazioni al contratto.</p>
                     </div>
                   )}
                   <input type="file" ref={fileInputRef} className="hidden" accept="image/*" onChange={handleExtractTrainees} />
