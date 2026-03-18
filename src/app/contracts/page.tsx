@@ -388,7 +388,7 @@ export default function ContrattiPage() {
   const handleSaveJob = () => {
     if (!selectedClientId || newContractItems.length === 0 || !currentUserProfile) return;
 
-    let finalSignature: any = undefined;
+    let finalSignature: any = null;
     if (signatureMethod === 'grafica' && hasSignature) {
       finalSignature = { method: 'grafica', data: canvasRef.current?.toDataURL() };
     } else if (signatureMethod === 'email_otp' && enteredEmailOtpCode === randomEmailOtpCode) {
@@ -402,7 +402,7 @@ export default function ContrattiPage() {
       };
     }
 
-    const jobData: Partial<Contract> = {
+    const jobData: any = {
       clientId: selectedClientId,
       title: `Contratto ${allClients.find(c => c.id === selectedClientId)?.name}`,
       value: totalValue,
@@ -414,11 +414,14 @@ export default function ContrattiPage() {
       initialPayment,
       paymentMethod,
       paymentProofName: paymentJustification,
-      installments: installments.length > 0 ? installments : undefined,
+      installments: installments.length > 0 ? installments : [],
       items: newContractItems,
-      signature: finalSignature,
       paymentStatus: initialPayment >= totalValue ? 'saldato' : installments.length > 0 ? 'pagamento_rateale' : initialPayment > 0 ? 'parziale' : 'non_saldato'
     };
+
+    if (finalSignature) {
+      jobData.signature = finalSignature;
+    }
 
     if (editingContractId) {
       updateJob(editingContractId, jobData);
@@ -620,7 +623,10 @@ export default function ContrattiPage() {
 
   const handleDeleteInstallmentPlan = () => {
     if (!viewingContractId || !viewingContract) return;
-    updateJob(viewingContractId, { installments: undefined, paymentStatus: (viewingContract.payments?.length || 0) > 0 ? 'parziale' : 'non_saldato' });
+    updateJob(viewingContractId, { 
+      installments: [], 
+      paymentStatus: (viewingContract.payments?.length || 0) > 0 ? 'parziale' : 'non_saldato' 
+    });
     toast({ title: "Piano Rateale Eliminato" });
   };
 
@@ -1094,25 +1100,11 @@ export default function ContrattiPage() {
                         </div>
 
                         <div className="space-y-3 bg-slate-50 p-8 rounded-3xl border-2 border-dashed h-fit self-end">
-                          <div className="flex justify-between items-center text-xs font-bold text-slate-500">
-                            <span className="uppercase tracking-widest">Imponibile Lordo</span>
-                            <span>€{contractFinancials.subtotal.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
-                          </div>
-                          <div className="flex justify-between items-center text-xs font-bold text-slate-500">
-                            <span className="uppercase tracking-widest">IVA 22%</span>
-                            <span>€{contractFinancials.tax.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
-                          </div>
-                          {viewingContract.discount > 0 && (
-                            <div className="flex justify-between items-center text-xs font-black text-red-600">
-                              <span className="uppercase tracking-widest">Sconto {viewingContract.adjustmentPercentage}%</span>
-                              <span>- €{viewingContract.discount.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
-                            </div>
-                          )}
+                          <div className="flex justify-between items-center text-xs font-bold text-slate-500"><span className="uppercase tracking-widest">Imponibile Lordo</span><span>€{contractFinancials.subtotal.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
+                          <div className="flex justify-between items-center text-xs font-bold text-slate-500"><span className="uppercase tracking-widest">IVA 22%</span><span>€{contractFinancials.tax.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
+                          {viewingContract.discount > 0 && <div className="flex justify-between items-center text-xs font-black text-red-600"><span className="uppercase tracking-widest">Sconto {viewingContract.adjustmentPercentage}%</span><span>- €{viewingContract.discount.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>}
                           <Separator className="my-4 bg-slate-200" />
-                          <div className="flex justify-between items-center">
-                            <span className="text-lg font-black uppercase tracking-tighter text-slate-900">Totale Contratto</span>
-                            <span className="text-3xl font-black text-primary tracking-tighter">€{contractFinancials.total.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
-                          </div>
+                          <div className="flex justify-between items-center"><span className="text-lg font-black uppercase tracking-tighter text-slate-900">Totale Contratto</span><span className="text-3xl font-black text-primary tracking-tighter">€{contractFinancials.total.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
                         </div>
                       </div>
 
