@@ -213,17 +213,6 @@ export default function ContrattiPage() {
     [allJobs, viewingContractId]
   );
 
-  const contractFinancials = useMemo(() => {
-    if (!viewingContract) return { subtotal: 0, tax: 0, total: 0, paid: 0, remaining: 0 };
-    const subtotal = viewingContract.items?.reduce((acc, item) => acc + (item.price * item.qty), 0) || 0;
-    const tax = viewingContract.items?.reduce((acc, item) => acc + ((item.price * item.qty) * (item.taxRate / 100)), 0) || 0;
-    const total = viewingContract.value || (subtotal + tax);
-    const manualPayments = viewingContract.payments?.reduce((acc, p) => acc + p.amount, 0) || 0;
-    const paidInstallments = viewingContract.installments?.reduce((acc, i) => i.paid ? acc + i.amount : acc, 0) || 0;
-    const totalPaid = (viewingContract.initialPayment || 0) + manualPayments + paidInstallments;
-    return { subtotal, tax, total, paid: totalPaid, remaining: Math.max(0, total - totalPaid) };
-  }, [viewingContract]);
-
   const subtotal = useMemo(() => {
     return newContractItems.reduce((acc, item) => acc + (item.price * item.qty), 0);
   }, [newContractItems]);
@@ -232,14 +221,35 @@ export default function ContrattiPage() {
     return (subtotal * (adjustmentPercentage / 100));
   }, [subtotal, adjustmentPercentage]);
 
-  const totalValue = useMemo(() => {
+  const totalNet = useMemo(() => {
     if (adjustmentType === 'discount') return Math.max(0, subtotal - adjustmentValue);
     return subtotal + adjustmentValue;
   }, [subtotal, adjustmentType, adjustmentValue]);
 
+  const totalVat = useMemo(() => {
+    return totalNet * 0.22;
+  }, [totalNet]);
+
+  const totalValue = useMemo(() => {
+    return totalNet + totalVat;
+  }, [totalNet, totalVat]);
+
   const remainingBalance = useMemo(() => {
     return Math.max(0, totalValue - initialPayment);
   }, [totalValue, initialPayment]);
+
+  const contractFinancials = useMemo(() => {
+    if (!viewingContract) return { subtotal: 0, tax: 0, total: 0, paid: 0, remaining: 0 };
+    const subt = viewingContract.items?.reduce((acc, item) => acc + (item.price * item.qty), 0) || 0;
+    const adj = (subt * ((viewingContract.adjustmentPercentage || 0) / 100));
+    const net = viewingContract.adjustmentType === 'discount' ? Math.max(0, subt - adj) : subt + adj;
+    const tax = net * 0.22;
+    const total = net + tax;
+    const manualPayments = viewingContract.payments?.reduce((acc, p) => acc + p.amount, 0) || 0;
+    const paidInstallments = viewingContract.installments?.reduce((acc, i) => i.paid ? acc + i.amount : acc, 0) || 0;
+    const totalPaid = (viewingContract.initialPayment || 0) + manualPayments + paidInstallments;
+    return { subtotal: subt, tax, total, paid: totalPaid, remaining: Math.max(0, total - totalPaid) };
+  }, [viewingContract]);
 
   const resetWizard = () => {
     setStep(1);
@@ -275,7 +285,6 @@ export default function ContrattiPage() {
     setInstallments(contract.installments || []);
     setInstallmentCount(contract.installments?.length || 1);
     
-    // Se c'è una firma, la consideriamo già acquisita per l'editing
     if (contract.signature) {
       setHasSignature(true);
       if (contract.signature.method === 'email_otp') {
@@ -326,16 +335,16 @@ export default function ContrattiPage() {
     }
     const amountPerInstallment = remainingBalance / installmentCount;
     const newInst: Installment[] = [];
-    const baseDate = new Date();
+    const baseDate = new Date(); // Parte dalla data di stipula (oggi)
     for (let i = 0; i < installmentCount; i++) {
       newInst.push({
-        date: format(addMonths(baseDate, i + 1), 'yyyy-MM-dd'),
+        date: format(addMonths(baseDate, i), 'yyyy-MM-dd'),
         amount: parseFloat(amountPerInstallment.toFixed(2)),
         paid: false
       });
     }
     setInstallments(newInst);
-    toast({ title: "Piano Rateale Generato" });
+    toast({ title: "Piano Rateale Generato", description: "La prima rata scadrà oggi stesso." });
   };
 
   const handleSendOtpViaEmail = () => {
@@ -574,7 +583,6 @@ export default function ContrattiPage() {
   const handleSaveGlobalPlanning = () => {
     if(!viewingContractId || !viewingContract) return;
     
-    // Aggiorna tutti i singoli item con la scadenza globale
     const updatedItems = (viewingContract.items || []).map(item => ({
       ...item,
       plannedDeadline: assignDeadline
@@ -614,8 +622,12 @@ export default function ContrattiPage() {
 
   const handleGeneratePostInstallments = () => {
     if (!viewingContractId || !viewingContract) return;
+    const subt = viewingContract.items?.reduce((acc, item) => acc + (item.price * item.qty), 0) || 0;
+    const adj = (subt * ((viewingContract.adjustmentPercentage || 0) / 100));
+    const net = viewingContract.adjustmentType === 'discount' ? Math.max(0, subt - adj) : subt + adj;
+    const totalVal = net * 1.22;
     const alreadyPaid = (viewingContract.payments?.reduce((acc, p) => acc + p.amount, 0) || 0) + (viewingContract.initialPayment || 0);
-    const residuo = Math.max(0, viewingContract.value - alreadyPaid);
+    const residuo = Math.max(0, totalVal - alreadyPaid);
     const amountPerInstallment = residuo / postInstallmentPlan.count;
     const newInst: Installment[] = [];
     const baseDate = parseISO(postInstallmentPlan.startDate);
@@ -632,13 +644,11 @@ export default function ContrattiPage() {
     const currentStatus = viewingContract.installments?.[idx]?.paid;
     
     if (currentStatus) {
-      // Se era già pagata, la riportiamo in attesa direttamente
       const newInst = [...(viewingContract.installments || [])];
       newInst[idx] = { ...newInst[idx], paid: false, paidDate: undefined };
       updateJob(viewingContract.id, { installments: newInst });
       toast({ title: "Rata Ripristinata" });
     } else {
-      // Se non è pagata, apriamo la modale di conferma data
       setActiveInstallmentIdx(idx);
       setInstallmentPaymentDate(format(new Date(), 'yyyy-MM-dd'));
       setIsConfirmInstallmentPaidOpen(true);
@@ -711,7 +721,6 @@ export default function ContrattiPage() {
 
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
 
-  // Corsisti disponibili per importazione (sessione corrente)
   const availableSessionTrainees = useMemo(() => {
     const trainees: TraineeInfo[] = [];
     newContractItems.forEach(item => {
@@ -896,8 +905,8 @@ export default function ContrattiPage() {
                     <div className="md:col-span-3 flex flex-col space-y-6 min-h-0">
                       {activeCategory && catalogCategories.find(c => c.name === activeCategory)?.subcategories.length ? (
                         <div className="flex flex-wrap gap-2 pb-2">
-                          <Button variant={!activeSubcategory ? "default" : "outline"} size="sm" onClick={() => setActiveSubcategory(null)} className="rounded-full text-[10px] font-black uppercase px-4">Tutte le Sottocategorie</Button>
-                          {catalogCategories.find(c => c.name === activeCategory)?.subcategories.map((sub, idx) => (<Button key={idx} variant={activeSubcategory === sub ? "default" : "outline"} size="sm" onClick={() => setActiveSubcategory(sub)} className="rounded-full text-[10px] font-black uppercase px-4">{sub}</Button>))}
+                          <Button variant="outline" size="sm" onClick={() => setActiveSubcategory(null)} className={cn("rounded-full text-[10px] font-black uppercase px-4", !activeSubcategory ? "bg-primary text-white" : "")}>Tutte le Sottocategorie</Button>
+                          {catalogCategories.find(c => c.name === activeCategory)?.subcategories.map((sub, idx) => (<Button key={idx} variant="outline" size="sm" onClick={() => setActiveSubcategory(sub)} className={cn("rounded-full text-[10px] font-black uppercase px-4", activeSubcategory === sub ? "bg-primary text-white" : "")}>{sub}</Button>))}
                         </div>
                       ) : null}
                       <ScrollArea className="flex-1">
@@ -1001,12 +1010,28 @@ export default function ContrattiPage() {
                     </Card>
                     <Card className="rounded-[2.5rem] bg-slate-900 text-white p-8 space-y-8 flex flex-col">
                       <div className="space-y-6">
-                        <div className="flex justify-between items-center text-slate-400 uppercase text-[10px] font-black border-b border-white/10 pb-4"><span>Totale Lordo</span><span className="text-white">€{subtotal.toLocaleString('it-IT')}</span></div>
-                        <div className="flex justify-between items-center bg-white/5 p-6 rounded-[2rem] border border-white/10 mt-4"><span className="uppercase text-[10px] font-black text-primary">Saldo Finale</span><span className="text-4xl font-black">€{totalValue.toLocaleString('it-IT')}</span></div>
+                        <div className="flex justify-between items-center text-slate-400 uppercase text-[10px] font-black border-b border-white/10 pb-4">
+                          <span>Totale Imponibile Lordo</span>
+                          <span className="text-white">€{subtotal.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                        </div>
+                        <div className="flex justify-between items-center text-slate-400 uppercase text-[10px] font-black border-b border-white/10 pb-4">
+                          <span>{adjustmentType === 'discount' ? 'Sconto' : 'Maggiorazione'} {adjustmentPercentage}%</span>
+                          <span className={cn(adjustmentType === 'discount' ? "text-red-400" : "text-green-400")}>
+                            {adjustmentType === 'discount' ? '-' : '+'} €{adjustmentValue.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                          </span>
+                        </div>
+                        <div className="flex justify-between items-center text-slate-400 uppercase text-[10px] font-black border-b border-white/10 pb-4">
+                          <span>IVA (22% su €{totalNet.toLocaleString('it-IT')})</span>
+                          <span className="text-white">€{totalVat.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                        </div>
+                        <div className="flex justify-between items-center bg-white/5 p-6 rounded-[2rem] border border-white/10 mt-4">
+                          <span className="uppercase text-[10px] font-black text-primary">Totale Contratto</span>
+                          <span className="text-4xl font-black">€{totalValue.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                        </div>
                       </div>
                       <div className="mt-auto space-y-6 pt-8 border-t border-white/10">
                         <div className="flex justify-between items-center">
-                          <div className="flex flex-col"><span className="text-[10px] font-black uppercase text-slate-400">Insoluto</span><span className="text-2xl font-black text-primary">€{remainingBalance.toLocaleString('it-IT')}</span></div>
+                          <div className="flex flex-col"><span className="text-[10px] font-black uppercase text-slate-400">Residuo da versare</span><span className="text-2xl font-black text-primary">€{remainingBalance.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
                           {remainingBalance > 0 && (
                             <div className="flex items-center gap-2">
                               <Input type="number" min={1} value={installmentCount} onChange={e => setInstallmentCount(parseInt(e.target.value) || 1)} className="w-16 h-10 bg-white/10 border-none text-center font-black" />
