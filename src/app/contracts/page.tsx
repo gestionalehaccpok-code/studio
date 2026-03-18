@@ -165,6 +165,20 @@ export default function ContrattiPage() {
   const [assignChecklist, setAssignChecklist] = useState<OperationalChecklistItem[]>([]);
   const [newChecklistItemLabel, setNewChecklistItemLabel] = useState("");
 
+  // Pagamenti & Rate States
+  const [isAddPaymentOpen, setIsAddPaymentOpen] = useState(false);
+  const [isCreateInstallmentsOpen, setIsCreateInstallmentsOpen] = useState(false);
+  const [newPaymentData, setNewPaymentData] = useState({
+    amount: 0,
+    method: "bonifico",
+    date: format(new Date(), 'yyyy-MM-dd'),
+    note: ""
+  });
+  const [postInstallmentPlan, setPostInstallmentPlan] = useState({
+    count: 3,
+    startDate: format(addMonths(new Date(), 1), 'yyyy-MM-dd')
+  });
+
   const currentUserProfile = useMemo(() => {
     if (!authUser) return null;
     return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
