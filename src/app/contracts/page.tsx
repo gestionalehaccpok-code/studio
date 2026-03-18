@@ -35,7 +35,8 @@ import {
   Scan,
   Copy,
   PlusCircle,
-  ChevronLeft
+  ChevronLeft,
+  ShieldCheck
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -79,7 +80,6 @@ export default function ContrattiPage() {
 
   // Wizard State
   const [newContractItems, setNewContractItems] = useState<ContractLineItem[]>([]);
-  const [activeCategory, setActiveCategory] = useState<string>("all");
   const [clientSearch, setClientSearch] = useState("");
   const [isExtracting, setIsExtracting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -134,7 +134,7 @@ export default function ContrattiPage() {
         addNotification({
           userId: viewingContract.createdBy,
           title: `Messaggio Ufficio - PRT ${viewingContract.id}`,
-          message: 100 + `Risposta per il cliente ${client?.name || 'N/D'}`,
+          message: `Risposta per il cliente ${client?.name || 'N/D'}`,
           type: 'system',
           link: `/contracts`
         });
@@ -158,7 +158,7 @@ export default function ContrattiPage() {
   const handleSendOtpViaEmail = () => {
     const client = allClients.find(c => c.id === selectedClientId);
     if (!client || !client.email) {
-      toast({ title: "Errore", description: "Il cliente non ha un indirizzo email registrato in anagrafica.", variant: "destructive" });
+      toast({ title: "Errore", description: "Il cliente non ha un indirizzo email registrato.", variant: "destructive" });
       return;
     }
     
