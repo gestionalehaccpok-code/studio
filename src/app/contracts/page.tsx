@@ -149,10 +149,17 @@ export default function ContrattiPage() {
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [activeSubcategory, setActiveSubcategory] = useState<string | null>(null);
 
+  // OTP Email States
   const [randomEmailOtpCode, setRandomEmailOtpCode] = useState("");
   const [enteredEmailOtpCode, setEnteredEmailOtpCode] = useState("");
   const [isEmailOtpSent, setIsEmailOtpSent] = useState(false);
-  const [signatureMethod, setSignatureMethod] = useState<"grafica" | "email_otp">("grafica");
+
+  // OTP WhatsApp States
+  const [randomOtpCode, setRandomOtpCode] = useState("");
+  const [enteredOtpCode, setEnteredOtpCode] = useState("");
+  const [isOtpSent, setIsOtpSent] = useState(false);
+
+  const [signatureMethod, setSignatureMethod] = useState<"grafica" | "otp" | "email_otp">("grafica");
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [hasSignature, setHasSignature] = useState(false);
   const [isDrawing, setIsDrawing] = useState(false);
@@ -207,6 +214,7 @@ export default function ContrattiPage() {
   const resetWizard = () => {
     setStep(1); setSelectedClientId(null); setEditingContractId(null); setNewContractItems([]);
     setRandomEmailOtpCode(""); setEnteredEmailOtpCode(""); setIsEmailOtpSent(false);
+    setRandomOtpCode(""); setEnteredOtpCode(""); setIsOtpSent(false);
     setSignatureMethod("grafica"); setHasSignature(false); setClientSearch("");
     setActiveCategory(null); setActiveSubcategory(null); setAdjustmentType('discount');
     setAdjustmentPercentage(0); setPaymentMethod('bonifico'); setPaymentJustification("");
@@ -224,6 +232,9 @@ export default function ContrattiPage() {
       if (contract.signature.method === 'email_otp') {
         setSignatureMethod('email_otp'); setEnteredEmailOtpCode(contract.signature.otpDetails?.code || "");
         setRandomEmailOtpCode(contract.signature.otpDetails?.code || "");
+      } else if (contract.signature.method === 'otp') {
+        setSignatureMethod('otp'); setEnteredOtpCode(contract.signature.otpDetails?.code || "");
+        setRandomOtpCode(contract.signature.otpDetails?.code || "");
       } else { setSignatureMethod('grafica'); }
     }
     setStep(1); setIsNewJobOpen(true);
@@ -268,8 +279,22 @@ export default function ContrattiPage() {
     const code = Math.floor(100000 + Math.random() * 900000).toString();
     setRandomEmailOtpCode(code); setIsEmailOtpSent(true);
     const subject = "Codice Validazione Firma - Chemichal S.p.A.";
-    const body = `Gentile cliente,\nil tuo codice di validazione per la firma digitale è: ${code}.\n\nCordiali saluti,\nChemichal S.p.A.`;
+    const body = `Gentile cliente,\nil tuo codice di validazione per la firma digitale del contratto è: ${code}.\n\nCordiali saluti,\nChemichal S.p.A.`;
     window.location.href = `mailto:${client.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  };
+
+  const handleSendOtpViaWhatsApp = () => {
+    const client = allClients.find(c => c.id === selectedClientId);
+    if (!client || !client.phone) {
+      toast({ title: "Errore", description: "Il cliente non ha un numero telefonico registrato.", variant: "destructive" });
+      return;
+    }
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    setRandomOtpCode(code);
+    setIsOtpSent(true);
+    const message = `Gentile cliente,\nil tuo codice di validazione per la firma del contratto Chemichal S.p.A. è: ${code}.\n\nCordiali saluti.`;
+    const url = `https://wa.me/${client.phone.replace(/\s+/g, '')}?text=${encodeURIComponent(message)}`;
+    window.open(url, '_blank');
   };
 
   const handleAddService = (service: Service) => {
@@ -329,7 +354,12 @@ export default function ContrattiPage() {
     if (!selectedClientId || newContractItems.length === 0 || !currentUserProfile) return;
     let finalSignature: any = null;
     if (signatureMethod === 'grafica' && hasSignature) finalSignature = { method: 'grafica', data: canvasRef.current?.toDataURL() };
-    else if (signatureMethod === 'email_otp' && enteredEmailOtpCode === randomEmailOtpCode) finalSignature = { method: 'email_otp', otpDetails: { code: randomEmailOtpCode, email: allClients.find(c => c.id === selectedClientId)?.email || "N/D", timestamp: new Date().toISOString() } };
+    else if (signatureMethod === 'email_otp' && enteredEmailOtpCode === randomEmailOtpCode) {
+      finalSignature = { method: 'email_otp', otpDetails: { code: randomEmailOtpCode, email: allClients.find(c => c.id === selectedClientId)?.email || "N/D", timestamp: new Date().toISOString() } };
+    }
+    else if (signatureMethod === 'otp' && enteredOtpCode === randomOtpCode) {
+      finalSignature = { method: 'otp', otpDetails: { code: randomOtpCode, phone: allClients.find(c => c.id === selectedClientId)?.phone || "N/D", timestamp: new Date().toISOString() } };
+    }
     
     const jobData: any = {
       clientId: selectedClientId, 
@@ -436,7 +466,7 @@ export default function ContrattiPage() {
           <Card className="shadow-sm border-none bg-white overflow-hidden">
             <CardContent className="p-0">
               <Table>
-                <TableHeader><TableRow className="bg-slate-50/50 h-12"><TableHead className="font-bold uppercase text-[10px] pl-6">Data Inizio</TableHead><TableHead className="font-bold uppercase text-[10px]">Protocollo</TableHead><TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead><TableHead className="font-bold uppercase text-[10px]">Andamento</TableHead><TableHead className="font-bold uppercase text-[10px]">Stato Pagamento</TableHead><TableHead className="text-right font-bold uppercase text-[10px]">Valore</TableHead><TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead></TableRow></TableHeader>
+                <TableHeader><TableRow className="bg-slate-50/50 h-12"><TableHead className="font-bold uppercase text-[10px] pl-6">Data Inizio</TableHead><TableHead className="font-bold uppercase text-[10px]">Protocollo</TableHead><TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead><TableHead className="font-bold uppercase text-[10px]">Andamento</TableHead><TableHead className="font-bold uppercase text-[10px]">Stato Pagamento</TableHead><TableHead className="text-right font-black uppercase text-[10px]">Valore</TableHead><TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead></TableRow></TableHeader>
                 <TableBody>
                   {filteredContracts.map((contract) => {
                     const calculateProgress = (items?: any[]) => {
@@ -480,7 +510,7 @@ export default function ContrattiPage() {
         {/* Wizard Nuovo Contratto */}
         <Dialog open={isNewJobOpen} onOpenChange={(open) => { setIsNewJobOpen(open); if(!open) resetWizard(); }}>
           <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
-            <DialogHeader className="p-8 border-b bg-slate-50/50"><div className="flex items-center justify-between"><div className="flex items-center gap-4"><div className="p-4 bg-primary text-white rounded-2xl shadow-lg"><PlusCircle className="h-8 w-8" /></div><div><DialogTitle className="text-3xl font-black">{editingContractId ? "Modifica Commessa" : "Nuova Commessa"}</DialogTitle><DialogDescription className="font-bold text-[10px] uppercase text-primary">Step {step} di 5</DialogDescription></div></div><div className="flex gap-1.5">{[1,2,3,4,5].map(s => (<div key={s} className={cn("h-2 w-10 rounded-full transition-all duration-500", s <= step ? "bg-primary" : "bg-slate-200")} />))}</div></div></DialogHeader>
+            <DialogHeader className="p-8 border-b bg-slate-50/50"><div className="flex items-center justify-between"><div className="flex items-center gap-4"><div className="p-4 bg-primary text-white rounded-2xl shadow-lg"><PlusCircle className="h-8 w-8" /></div><div><DialogTitle className="text-3xl font-black">{editingContractId ? "Modifica Contratto" : "Nuovo Contratto"}</DialogTitle><DialogDescription className="font-bold text-[10px] uppercase text-primary">Step {step} di 5</DialogDescription></div></div><div className="flex gap-1.5">{[1,2,3,4,5].map(s => (<div key={s} className={cn("h-2 w-10 rounded-full transition-all duration-500", s <= step ? "bg-primary" : "bg-slate-200")} />))}</div></div></DialogHeader>
             <div className="flex-1 p-10 overflow-y-auto bg-slate-50/30">
               
               {/* STEP 1: CLIENTE */}
@@ -830,7 +860,7 @@ export default function ContrattiPage() {
                     <div className="inline-flex p-4 bg-green-100 text-green-600 rounded-3xl mb-2">
                       <CheckCircle2 className="h-12 w-12" />
                     </div>
-                    <h3 className="text-3xl font-black">Finalizzazione Commessa</h3>
+                    <h3 className="text-3xl font-black">Finalizzazione Contratto</h3>
                     <p className="text-slate-500 font-medium">Scegli la modalità di validazione del contratto.</p>
                   </div>
 
@@ -840,7 +870,8 @@ export default function ContrattiPage() {
                       <Tabs value={signatureMethod} onValueChange={(v: any) => setSignatureMethod(v)} className="w-auto">
                         <TabsList className="bg-slate-100 p-1 rounded-xl">
                           <TabsTrigger value="grafica" className="text-[10px] font-black uppercase">Grafica</TabsTrigger>
-                          <TabsTrigger value="email_otp" className="text-[10px] font-black uppercase">OTP Email</TabsTrigger>
+                          <TabsTrigger value="otp" className="text-[10px] font-black uppercase">WhatsApp</TabsTrigger>
+                          <TabsTrigger value="email_otp" className="text-[10px] font-black uppercase">Email</TabsTrigger>
                         </TabsList>
                       </Tabs>
                     </div>
@@ -854,18 +885,49 @@ export default function ContrattiPage() {
                       </div>
                     )}
 
+                    {signatureMethod === 'otp' && (
+                      <div className="space-y-6">
+                        <div className="p-6 bg-green-50/50 border-2 border-dashed border-green-100 rounded-3xl text-center space-y-3">
+                          <div className="h-10 w-10 bg-green-100 rounded-full flex items-center justify-center mx-auto">
+                            <Smartphone className="h-6 w-6 text-green-600" />
+                          </div>
+                          <div className="space-y-1">
+                            <p className="text-sm font-black text-slate-700">Validazione tramite WhatsApp</p>
+                            <p className="text-[10px] font-bold text-slate-500 uppercase">Destinatario: {allClients.find(c => c.id === selectedClientId)?.phone || "N/D"}</p>
+                          </div>
+                        </div>
+                        {!isOtpSent ? (
+                          <Button className="w-full h-14 bg-green-600 hover:bg-green-700 text-white font-black rounded-2xl shadow-lg shadow-green-100" onClick={handleSendOtpViaWhatsApp} disabled={!selectedClientId}>
+                            Genera e Invia Codice WhatsApp
+                          </Button>
+                        ) : (
+                          <div className="space-y-4 animate-in zoom-in-95">
+                            <Label className="text-[10px] uppercase font-black text-center block text-muted-foreground">Codice inviato! Inseriscilo qui sotto</Label>
+                            <Input placeholder="••••••" className="h-16 text-center text-3xl font-black rounded-2xl tracking-[0.5em] border-green-200 shadow-xl" value={enteredOtpCode} onChange={e=>setEnteredOtpCode(e.target.value)} maxLength={6} />
+                            {enteredOtpCode === randomOtpCode && (
+                              <div className="text-green-600 font-bold text-center flex items-center justify-center gap-2 animate-in fade-in slide-in-from-bottom-2">
+                                <CheckCircle2 className="h-4 w-4" /> Firma Validata via WhatsApp
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                     {signatureMethod === 'email_otp' && (
                       <div className="space-y-6">
                         <div className="p-6 bg-blue-50/50 border-2 border-dashed border-blue-100 rounded-3xl text-center space-y-3">
-                          <Mail className="h-8 w-8 mx-auto text-primary" />
+                          <div className="h-10 w-10 bg-blue-100 rounded-full flex items-center justify-center mx-auto">
+                            <Mail className="h-6 w-6 text-blue-600" />
+                          </div>
                           <div className="space-y-1">
-                            <p className="text-sm font-black text-slate-700">Invio codice di validazione</p>
+                            <p className="text-sm font-black text-slate-700">Validazione tramite Email</p>
                             <p className="text-[10px] font-bold text-slate-500 uppercase">Email: {allClients.find(c => c.id === selectedClientId)?.email || "N/D"}</p>
                           </div>
                         </div>
                         {!isEmailOtpSent ? (
                           <Button className="w-full h-14 bg-primary text-white font-black rounded-2xl shadow-lg shadow-primary/20" onClick={handleSendOtpViaEmail} disabled={!selectedClientId}>
-                            Genera e Invia Codice
+                            Genera e Invia Codice Email
                           </Button>
                         ) : (
                           <div className="space-y-4 animate-in zoom-in-95">
@@ -894,7 +956,7 @@ export default function ContrattiPage() {
                   Prosegui <ChevronRight className="h-4 w-4" />
                 </Button>
               ) : (
-                <Button onClick={handleSaveJob} disabled={(signatureMethod === 'grafica' && !hasSignature) || (signatureMethod === 'email_otp' && enteredEmailOtpCode !== randomEmailOtpCode)} className="bg-primary text-white font-black px-12 rounded-2xl shadow-xl h-14 transition-all hover:scale-105 active:scale-95">
+                <Button onClick={handleSaveJob} disabled={(signatureMethod === 'grafica' && !hasSignature) || (signatureMethod === 'email_otp' && enteredEmailOtpCode !== randomEmailOtpCode) || (signatureMethod === 'otp' && enteredOtpCode !== randomOtpCode)} className="bg-primary text-white font-black px-12 rounded-2xl shadow-xl h-14 transition-all hover:scale-105 active:scale-95">
                   Finalizza e Salva <Send className="h-5 w-5 ml-2" />
                 </Button>
               )}
@@ -1050,6 +1112,9 @@ export default function ContrattiPage() {
                           {allJobs.find(j => j.id === viewingContractId)?.signature?.data && <img src={allJobs.find(j => j.id === viewingContractId)?.signature?.data} alt="Firma" className="h-16 object-contain" />}
                           {allJobs.find(j => j.id === viewingContractId)?.signature?.method === 'email_otp' && (
                             <div className="text-[10px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100">Validato tramite OTP Email</div>
+                          )}
+                          {allJobs.find(j => j.id === viewingContractId)?.signature?.method === 'otp' && (
+                            <div className="text-[10px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100">Validato tramite OTP WhatsApp</div>
                           )}
                         </div>
                         <div className="flex-1 text-right">
