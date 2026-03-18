@@ -158,7 +158,7 @@ export interface Contract {
   clientId: string;
   groupId?: string;
   title: string;
-  status: 'draft' | 'active' | 'expired' | 'terminated' | 'scheduled';
+  status: 'draft' | 'active' | 'expired' | 'terminated' | 'scheduled' | 'archived';
   type: string;
   startDate: string;
   endDate: string;

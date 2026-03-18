@@ -59,10 +59,13 @@ import {
   MapPin,
   Euro,
   ListTodo,
-  RefreshCw
+  RefreshCw,
+  Archive,
+  ArchiveRestore
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -104,7 +107,7 @@ function calculateWorkingDaysDeadline(daysToAdd: number) {
 }
 
 export default function ContrattiPage() {
-  const { jobs: allJobs, addJob, updateJob } = useJobs();
+  const { jobs: allJobs, addJob, updateJob, deleteJob } = useJobs();
   const { clients: allClients } = useClients();
   const { users } = useUsers();
   const { services: catalogServices, categories: catalogCategories } = useServices();
@@ -114,6 +117,7 @@ export default function ContrattiPage() {
 
   const [protocolFilter, setProtocolFilter] = useState("");
   const [clientFilter, setClientFilter] = useState("");
+  const [activeListTab, setActiveListTab] = useState<"active" | "archived">("active");
   
   const [isNewJobOpen, setIsNewJobOpen] = useState(false);
   const [step, setStep] = useState(1);
@@ -179,6 +183,8 @@ export default function ContrattiPage() {
   const isAdminOrOffice = useMemo(() => {
     return currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio';
   }, [currentUserProfile]);
+
+  const isSuperadmin = currentUserProfile?.role === 'superadmin';
 
   const viewingContract = useMemo(() => 
     allJobs.find(j => j.id === viewingContractId) || null, 
@@ -551,6 +557,25 @@ export default function ContrattiPage() {
     }
   };
 
+  const handleToggleArchive = (contractId: string, currentStatus: string) => {
+    const nextStatus = currentStatus === 'archived' ? 'active' : 'archived';
+    updateJob(contractId, { status: nextStatus });
+    toast({ title: nextStatus === 'archived' ? "Contratto Archiviato" : "Contratto Ripristinato" });
+  };
+
+  const filteredContracts = useMemo(() => {
+    return allJobs.filter(j => !j.id.startsWith('SCD-')).filter(contract => {
+      const matchesSearch = contract.id.toLowerCase().includes(protocolFilter.toLowerCase());
+      const client = allClients.find(c => c.id === contract.clientId);
+      const matchesClient = !clientFilter || (client?.name.toLowerCase().includes(clientFilter.toLowerCase()));
+      
+      const isArchivedTab = activeListTab === 'archived';
+      const matchesStatusTab = isArchivedTab ? contract.status === 'archived' : contract.status !== 'archived';
+
+      return matchesSearch && matchesClient && matchesStatusTab;
+    });
+  }, [allJobs, protocolFilter, clientFilter, activeListTab, allClients]);
+
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
 
   return (
@@ -568,46 +593,95 @@ export default function ContrattiPage() {
           </div>
         </Card>
 
-        <Card className="shadow-sm border-none bg-white overflow-hidden">
-          <CardContent className="p-0">
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-slate-50/50 h-12">
-                  <TableHead className="font-bold uppercase text-[10px] pl-6">Data Inizio</TableHead>
-                  <TableHead className="font-bold uppercase text-[10px]">Protocollo</TableHead>
-                  <TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead>
-                  <TableHead className="font-bold uppercase text-[10px]">Andamento</TableHead>
-                  <TableHead className="font-bold uppercase text-[10px]">Stato Pagamento</TableHead>
-                  <TableHead className="text-right font-bold uppercase text-[10px]">Valore</TableHead>
-                  <TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {allJobs.filter(j => !j.id.startsWith('SCD-')).map((contract) => {
-                  const progress = calculateProgress(contract.items);
-                  return (
-                    <TableRow key={contract.id} className="hover:bg-slate-50/50 transition-colors group">
-                      <TableCell className="text-xs font-medium text-slate-500 pl-6">{contract.startDate}</TableCell>
-                      <TableCell className="font-mono text-xs font-black text-primary uppercase">{contract.id}</TableCell>
-                      <TableCell className="font-bold text-sm text-slate-700">{allClients.find(c => c.id === contract.clientId)?.name || 'N/D'}</TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-3 w-full max-w-[120px]">
-                          <Progress value={progress} className="h-1.5" />
-                          <span className="text-[10px] font-black text-slate-500">{progress}%</span>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        {getPaymentStatusBadge(contract.paymentStatus)}
-                      </TableCell>
-                      <TableCell className="text-right font-black text-primary">€{contract.value.toLocaleString('it-IT')}</TableCell>
-                      <TableCell className="text-right pr-6"><Button variant="ghost" size="icon" className="h-8 w-8 text-primary opacity-0 group-hover:opacity-100" onClick={() => setViewingContractId(contract.id)}><Eye className="h-4 w-4" /></Button></TableCell>
+        <Tabs value={activeListTab} onValueChange={(v: any) => setActiveListTab(v)} className="space-y-6">
+          <TabsList className="bg-white border p-1 h-12 shadow-sm rounded-xl">
+            <TabsTrigger value="active" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
+              <Briefcase className="h-4 w-4" /> In Corso ({allJobs.filter(j => !j.id.startsWith('SCD-') && j.status !== 'archived').length})
+            </TabsTrigger>
+            <TabsTrigger value="archived" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
+              <Archive className="h-4 w-4" /> Archivio ({allJobs.filter(j => !j.id.startsWith('SCD-') && j.status === 'archived').length})
+            </TabsTrigger>
+          </TabsList>
+
+          <Card className="shadow-sm border-none bg-white overflow-hidden">
+            <CardContent className="p-0">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-slate-50/50 h-12">
+                    <TableHead className="font-bold uppercase text-[10px] pl-6">Data Inizio</TableHead>
+                    <TableHead className="font-bold uppercase text-[10px]">Protocollo</TableHead>
+                    <TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead>
+                    <TableHead className="font-bold uppercase text-[10px]">Andamento</TableHead>
+                    <TableHead className="font-bold uppercase text-[10px]">Stato Pagamento</TableHead>
+                    <TableHead className="text-right font-bold uppercase text-[10px]">Valore</TableHead>
+                    <TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredContracts.map((contract) => {
+                    const progress = calculateProgress(contract.items);
+                    const canArchive = progress === 100 && isAdminOrOffice;
+                    return (
+                      <TableRow key={contract.id} className="hover:bg-slate-50/50 transition-colors group">
+                        <TableCell className="text-xs font-medium text-slate-500 pl-6">{contract.startDate}</TableCell>
+                        <TableCell className="font-mono text-xs font-black text-primary uppercase">{contract.id}</TableCell>
+                        <TableCell className="font-bold text-sm text-slate-700">{allClients.find(c => c.id === contract.clientId)?.name || 'N/D'}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-3 w-full max-w-[120px]">
+                            <Progress value={progress} className="h-1.5" />
+                            <span className="text-[10px] font-black text-slate-500">{progress}%</span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          {getPaymentStatusBadge(contract.paymentStatus)}
+                        </TableCell>
+                        <TableCell className="text-right font-black text-primary">€{contract.value.toLocaleString('it-IT')}</TableCell>
+                        <TableCell className="text-right pr-6">
+                          <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(contract.id)}><Eye className="h-4 w-4" /></Button>
+                            
+                            {canArchive && (
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400" onClick={() => handleToggleArchive(contract.id, contract.status)}>
+                                {contract.status === 'archived' ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
+                              </Button>
+                            )}
+
+                            {isSuperadmin && (
+                              <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                  <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive"><Trash2 className="h-4 w-4" /></Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                                  <AlertDialogHeader>
+                                    <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
+                                    <AlertDialogTitle className="text-2xl font-black">Elimina Lavorazione</AlertDialogTitle>
+                                    <AlertDialogDescription className="text-sm font-medium text-slate-600 leading-relaxed">
+                                      Sei sicuro di voler eliminare definitivamente il protocollo <strong className="text-slate-900">{contract.id}</strong>? <br />
+                                      Tutti i dati, i pagamenti e le assegnazioni collegate verranno rimossi dal sistema.
+                                    </AlertDialogDescription>
+                                  </AlertDialogHeader>
+                                  <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
+                                    <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
+                                    <AlertDialogAction onClick={() => deleteJob(contract.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina</AlertDialogAction>
+                                  </AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                  {filteredContracts.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={7} className="h-48 text-center text-muted-foreground italic">Nessun contratto presente in questa sezione.</TableCell>
                     </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </Tabs>
 
         {/* Wizard Nuovo Contratto */}
         <Dialog open={isNewJobOpen} onOpenChange={(open) => { setIsNewJobOpen(open); if(!open) resetWizard(); }}>
