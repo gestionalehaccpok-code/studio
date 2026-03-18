@@ -83,7 +83,7 @@ import { useUser } from "@/firebase";
 import { downloadPdf } from "@/lib/pdf-export";
 import { cn } from "@/lib/utils";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
-import { extractTraineeData } from "@/ai/flows/extract-trainee-data";
+import { extractTraineeData } from "@/ai/flows/ai-trainee-data-extractor";
 import { Separator } from "@/components/ui/separator";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -592,7 +592,7 @@ export default function ContrattiPage() {
       // Se era già pagata, la riportiamo in attesa direttamente
       const newInst = [...(viewingContract.installments || [])];
       newInst[idx] = { ...newInst[idx], paid: false, paidDate: undefined };
-      updateJob(viewingContractId, { installments: newInst });
+      updateJob(viewingContract.id, { installments: newInst });
       toast({ title: "Rata Ripristinata" });
     } else {
       // Se non è pagata, apriamo la modale di conferma data
