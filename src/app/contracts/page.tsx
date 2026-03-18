@@ -57,7 +57,8 @@ import {
   FileCheck,
   Clock,
   MapPin,
-  Euro
+  Euro,
+  ListTodo
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -65,7 +66,7 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Label } from "@/components/ui/label";
-import { format, parseISO, addMonths } from "date-fns";
+import { format, parseISO, addMonths, addDays, isWeekend } from "date-fns";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Contract, Client, TraineeInfo, ContractLineItem, Service, Installment, PaymentEntry, PaymentStatus, OperationalChecklistItem } from "@/lib/types";
 import { useJobs } from "@/lib/contexts/JobsContext";
@@ -83,6 +84,21 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+/**
+ * Calcola una data a X giorni lavorativi (Lun-Ven) da oggi
+ */
+function calculateWorkingDaysDeadline(daysToAdd: number) {
+  let date = new Date();
+  let addedDays = 0;
+  while (addedDays < daysToAdd) {
+    date = addDays(date, 1);
+    if (!isWeekend(date)) {
+      addedDays++;
+    }
+  }
+  return format(date, 'yyyy-MM-dd');
+}
 
 export default function ContrattiPage() {
   const { jobs: allJobs, addJob, updateJob } = useJobs();
@@ -374,6 +390,21 @@ export default function ContrattiPage() {
     setIsAssignmentModalOpen(true);
   };
 
+  const handleAddChecklistItem = () => {
+    if (!newChecklistItemLabel.trim()) return;
+    const newItem: OperationalChecklistItem = {
+      id: `CHK-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+      label: newChecklistItemLabel.trim(),
+      completed: false
+    };
+    setAssignChecklist(prev => [...prev, newItem]);
+    setNewChecklistItemLabel("");
+  };
+
+  const handleRemoveChecklistItem = (id: string) => {
+    setAssignChecklist(prev => prev.filter(item => item.id !== id));
+  };
+
   const handleSaveAssignment = () => {
     if (!viewingContractId || assignmentTargetIdx === null || !viewingContract) return;
     const newItems = [...(viewingContract.items || [])];
@@ -391,9 +422,21 @@ export default function ContrattiPage() {
 
   const handleSaveGlobalPlanning = () => {
     if(!viewingContractId || !viewingContract) return;
-    updateJob(viewingContractId, { globalAssignedToIds: assignUsers, globalChecklist: assignChecklist });
+    
+    // Aggiorna tutti i singoli item con la scadenza globale
+    const updatedItems = (viewingContract.items || []).map(item => ({
+      ...item,
+      plannedDeadline: assignDeadline
+    }));
+
+    updateJob(viewingContractId, { 
+      globalAssignedToIds: assignUsers, 
+      globalChecklist: assignChecklist,
+      items: updatedItems
+    });
+    
     setIsGlobalPlanningOpen(false);
-    toast({ title: "Pianificazione Globale Salvata" });
+    toast({ title: "Pianificazione Globale Salvata", description: "La scadenza è stata estesa a tutti i servizi." });
   };
 
   // Pagamenti Logic
@@ -420,7 +463,8 @@ export default function ContrattiPage() {
 
   const handleGeneratePostInstallments = () => {
     if (!viewingContractId || !viewingContract) return;
-    const residuo = contractFinancials.remaining;
+    const alreadyPaid = (viewingContract.payments?.reduce((acc, p) => acc + p.amount, 0) || 0) + (viewingContract.initialPayment || 0);
+    const residuo = Math.max(0, viewingContract.value - alreadyPaid);
     const amountPerInstallment = residuo / postInstallmentPlan.count;
     const newInst: Installment[] = [];
     const baseDate = parseISO(postInstallmentPlan.startDate);
@@ -537,7 +581,20 @@ export default function ContrattiPage() {
                       </div>
                       {item.trainees && (
                         <div className="mt-10 pt-8 border-t-2 border-dashed border-slate-100">
-                          <div className="flex items-center justify-between mb-6"><Label className="text-sm font-black uppercase text-slate-800">Partecipanti ({item.trainees.length})</Label><div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => { setActiveItemForExtraction(idx); fileInputRef.current?.click(); }} disabled={isExtracting} className="rounded-xl font-bold"><Scan className="h-4 w-4 mr-2" /> AI Scan</Button><Button size="sm" onClick={() => { const next = [...newContractItems]; next[idx].trainees = [...(next[idx].trainees || []), { name: "", birthPlace: "", birthDate: "", jobRole: "", email: "", phone: "" }]; setNewContractItems(next); }} className="rounded-xl font-bold"><Plus className="h-4 w-4 mr-2" /> Aggiungi</Button></div></div>
+                          <div className="flex items-center justify-between mb-6">
+                            <Label className="text-sm font-black uppercase text-slate-800">Partecipanti ({item.trainees.length})</Label>
+                            <div className="flex gap-2">
+                              <Button variant="outline" size="sm" onClick={() => { setActiveItemForExtraction(idx); fileInputRef.current?.click(); }} disabled={isExtracting} className="rounded-xl font-bold"><Scan className="h-4 w-4 mr-2" /> AI Scan</Button>
+                              <Button variant="outline" size="sm" onClick={() => {
+                                const allExistingTrainees = newContractItems.flatMap(it => it.trainees || []).filter((v, i, a) => a.findIndex(t => t.name === v.name) === i);
+                                const next = [...newContractItems];
+                                next[idx].trainees = [...(next[idx].trainees || []), ...allExistingTrainees.filter(et => !next[idx].trainees?.some(t => t.name === et.name))];
+                                setNewContractItems(next);
+                                toast({ title: "Corsisti Importati", description: "Aggiunti i nominativi già presenti in altre lavorazioni." });
+                              }} className="rounded-xl font-bold border-primary/20 text-primary"><RefreshCw className="h-4 w-4 mr-2" /> Importa</Button>
+                              <Button size="sm" onClick={() => { const next = [...newContractItems]; next[idx].trainees = [...(next[idx].trainees || []), { name: "", birthPlace: "", birthDate: "", jobRole: "", email: "", phone: "" }]; setNewContractItems(next); }} className="rounded-xl font-bold"><Plus className="h-4 w-4 mr-2" /> Aggiungi</Button>
+                            </div>
+                          </div>
                           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                             {item.trainees.map((t, tIdx) => (
                               <div key={tIdx} className="p-5 bg-slate-50/50 rounded-3xl border relative group">
@@ -713,7 +770,13 @@ export default function ContrattiPage() {
                       <div className="flex items-center justify-between">
                         <div><h3 className="text-xl font-black tracking-tight text-slate-800 uppercase">Pianificazione Operativa</h3><p className="text-xs text-muted-foreground">Assegna i servizi al personale dell'ufficio.</p></div>
                         {isAdminOrOffice && (
-                          <Button variant="outline" className="bg-primary/5 text-primary border-primary/20 px-4 h-10 rounded-xl font-bold gap-2" onClick={() => setIsGlobalPlanningOpen(true)}><LayoutGrid className="h-4 w-4" /> Pianificazione Globale</Button>
+                          <Button variant="outline" className="bg-primary/5 text-primary border-primary/20 px-4 h-10 rounded-xl font-bold gap-2" onClick={() => {
+                            setAssignDeadline(calculateWorkingDaysDeadline(15));
+                            setAssignNotes("");
+                            setAssignUsers(viewingContract.globalAssignedToIds || []);
+                            setAssignChecklist(viewingContract.globalChecklist || []);
+                            setIsGlobalPlanningOpen(true);
+                          }}><LayoutGrid className="h-4 w-4" /> Pianificazione Globale</Button>
                         )}
                       </div>
                       <div className="grid gap-4">
@@ -721,7 +784,13 @@ export default function ContrattiPage() {
                           <Card key={idx} className="overflow-hidden border-none shadow-sm p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
                             <div className="flex items-center gap-4">
                               <div className="p-3 rounded-2xl bg-slate-100 text-slate-500">{item.trainees?.length ? <GraduationCap className="h-6 w-6" /> : <ClipboardList className="h-6 w-6" />}</div>
-                              <div className="space-y-1"><p className="font-black text-slate-800">{item.name}</p><Badge variant="outline" className="text-[9px] font-black uppercase">{item.status || 'pending'}</Badge></div>
+                              <div className="space-y-1">
+                                <p className="font-black text-slate-800">{item.name}</p>
+                                <div className="flex items-center gap-3">
+                                  <Badge variant="outline" className="text-[9px] font-black uppercase">{item.status || 'pending'}</Badge>
+                                  {item.plannedDeadline && <span className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-1"><Clock className="h-3 w-3" /> Scadenza: {format(parseISO(item.plannedDeadline), 'dd/MM/yyyy')}</span>}
+                                </div>
+                              </div>
                             </div>
                             <div className="flex items-center gap-4">
                               <div className="flex -space-x-2">
@@ -787,8 +856,8 @@ export default function ContrattiPage() {
                       ))}
                     </div>
                     <div className="max-w-4xl mx-auto w-full flex gap-3 items-center bg-white p-2 rounded-3xl border-2 shadow-lg">
-                      <Input placeholder="Digita un messaggio..." className="border-none shadow-none text-sm font-medium h-12 px-4" value={""} onChange={()=>{}} />
-                      <Button size="icon" className="rounded-2xl h-12 w-12" onClick={()=>{}}><Send className="h-5 w-5" /></Button>
+                      <Input placeholder="Digita un messaggio..." className="border-none shadow-none text-sm font-medium h-12 px-4" value={chatMessage} onChange={e => setChatMessage(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleSendMessage()} />
+                      <Button size="icon" className="rounded-2xl h-12 w-12" onClick={handleSendMessage} disabled={!chatMessage.trim()}><Send className="h-5 w-5" /></Button>
                     </div>
                   </TabsContent>
                 </div>
@@ -800,38 +869,86 @@ export default function ContrattiPage() {
 
         {/* Modal Assegnazione Task */}
         <Dialog open={isAssignmentModalOpen} onOpenChange={setIsAssignmentModalOpen}>
-          <DialogContent className="sm:max-w-[550px] rounded-3xl">
-            <DialogHeader><DialogTitle className="flex items-center gap-2 text-2xl font-black"><UserCog className="h-6 w-6 text-primary" /> Pianificazione Servizio</DialogTitle></DialogHeader>
-            <div className="space-y-6 py-6">
-              <div className="space-y-2"><Label className="text-[10px] uppercase font-black">Membri Ufficio Incaricati</Label>
+          <DialogContent className="sm:max-w-[600px] rounded-3xl h-[85vh] flex flex-col p-0">
+            <DialogHeader className="p-6 border-b"><DialogTitle className="flex items-center gap-2 text-2xl font-black"><UserCog className="h-6 w-6 text-primary" /> Pianificazione Servizio</DialogTitle></DialogHeader>
+            <div className="flex-1 overflow-y-auto p-6 space-y-8">
+              <div className="space-y-4">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Incaricati Ufficio</Label>
                 <div className="grid grid-cols-1 gap-2 p-4 bg-slate-50 rounded-2xl border max-h-[150px] overflow-y-auto">
                   {users.filter(u => u.role === 'ufficio' || u.role === 'superadmin').map(u => (
-                    <div key={u.id} className="flex items-center space-x-3 p-2 bg-white rounded-xl border"><Checkbox id={`assign-${u.id}`} checked={assignUsers.includes(u.id)} onCheckedChange={(checked) => setAssignUsers(checked ? [...assignUsers, u.id] : assignUsers.filter(id => id !== u.id))} /><Label htmlFor={`assign-${u.id}`} className="flex-1 cursor-pointer text-xs font-bold">{u.name}</Label></div>
+                    <div key={u.id} className="flex items-center space-x-3 p-2 bg-white rounded-xl border shadow-sm"><Checkbox id={`assign-${u.id}`} checked={assignUsers.includes(u.id)} onCheckedChange={(checked) => setAssignUsers(checked ? [...assignUsers, u.id] : assignUsers.filter(id => id !== u.id))} /><Label htmlFor={`assign-${u.id}`} className="flex-1 cursor-pointer text-xs font-bold">{u.name}</Label></div>
                   ))}
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-4"><div className="space-y-2"><Label className="text-[10px] uppercase font-black">Data Scadenza Task</Label><Input type="date" className="h-11 rounded-xl" value={assignDeadline} onChange={e=>setAssignDeadline(e.target.value)} /></div></div>
-              <div className="space-y-2"><Label className="text-[10px] uppercase font-black">Note Operative</Label><Textarea value={assignNotes} onChange={e=>setAssignNotes(e.target.value)} placeholder="Istruzioni per l'ufficio..." className="min-h-[100px] rounded-xl" /></div>
+              <div className="grid grid-cols-2 gap-4"><div className="space-y-2"><Label className="text-[10px] uppercase font-black text-muted-foreground">Data Scadenza Task</Label><Input type="date" className="h-11 rounded-xl" value={assignDeadline} onChange={e=>setAssignDeadline(e.target.value)} /></div></div>
+              
+              <div className="space-y-4">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-2"><ListTodo className="h-4 w-4" /> Checklist Operativa</Label>
+                <div className="space-y-3">
+                  <div className="flex gap-2">
+                    <Input placeholder="Aggiungi procedura..." value={newChecklistItemLabel} onChange={e => setNewChecklistItemLabel(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleAddChecklistItem()} className="h-10 rounded-xl" />
+                    <Button size="icon" onClick={handleAddChecklistItem} disabled={!newChecklistItemLabel.trim()} className="rounded-xl shrink-0"><Plus className="h-4 w-4" /></Button>
+                  </div>
+                  <div className="space-y-2">
+                    {assignChecklist.map((item) => (
+                      <div key={item.id} className="flex items-center justify-between p-3 bg-white border rounded-xl shadow-sm group">
+                        <span className="text-xs font-medium text-slate-700">{item.label}</span>
+                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive opacity-0 group-hover:opacity-100" onClick={() => handleRemoveChecklistItem(item.id)}><X className="h-3.5 w-3.5" /></Button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2"><Label className="text-[10px] uppercase font-black text-muted-foreground">Note Operative</Label><Textarea value={assignNotes} onChange={e=>setAssignNotes(e.target.value)} placeholder="Istruzioni specifiche per l'ufficio..." className="min-h-[100px] rounded-xl bg-slate-50 border-none shadow-inner" /></div>
             </div>
-            <DialogFooter className="pt-4"><Button onClick={handleSaveAssignment} className="font-black px-10 rounded-xl h-12 w-full shadow-lg">Salva Pianificazione</Button></DialogFooter>
+            <DialogFooter className="p-6 border-t bg-slate-50/50"><Button onClick={handleSaveAssignment} className="font-black px-10 rounded-xl h-12 w-full shadow-lg">Salva Pianificazione Servizio</Button></DialogFooter>
           </DialogContent>
         </Dialog>
 
         {/* Modal Pianificazione Globale */}
         <Dialog open={isGlobalPlanningOpen} onOpenChange={setIsGlobalPlanningOpen}>
-          <DialogContent className="sm:max-w-[550px] rounded-3xl">
-            <DialogHeader><DialogTitle className="flex items-center gap-2 text-2xl font-black"><LayoutGrid className="h-6 w-6 text-primary" /> Responsabilità Globale</DialogTitle></DialogHeader>
-            <div className="space-y-6 py-6">
-              <div className="space-y-2"><Label className="text-[10px] uppercase font-black">Responsabili Commessa (Ufficio/Admin)</Label>
-                <div className="grid grid-cols-1 gap-2 p-4 bg-slate-50 rounded-2xl border max-h-[200px] overflow-y-auto">
+          <DialogContent className="sm:max-w-[600px] rounded-3xl h-[85vh] flex flex-col p-0">
+            <DialogHeader className="p-6 border-b bg-slate-50/50"><DialogTitle className="flex items-center gap-2 text-2xl font-black"><LayoutGrid className="h-6 w-6 text-primary" /> Responsabilità Globale Commessa</DialogTitle></DialogHeader>
+            <div className="flex-1 overflow-y-auto p-6 space-y-8">
+              <Alert className="bg-primary/5 border-primary/10 rounded-2xl">
+                <Info className="h-4 w-4 text-primary" />
+                <AlertDescription className="text-xs font-bold text-primary/80">Salvando la pianificazione globale, la data di scadenza verrà applicata a tutti i singoli servizi del contratto.</AlertDescription>
+              </Alert>
+
+              <div className="space-y-4">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Responsabili Commessa (Ufficio/Admin)</Label>
+                <div className="grid grid-cols-1 gap-2 p-4 bg-slate-50 rounded-2xl border max-h-[150px] overflow-y-auto">
                   {users.filter(u => u.role === 'ufficio' || u.role === 'superadmin').map(u => (
-                    <div key={u.id} className="flex items-center space-x-3 p-2 bg-white rounded-xl border"><Checkbox id={`global-${u.id}`} checked={assignUsers.includes(u.id)} onCheckedChange={(checked) => setAssignUsers(checked ? [...assignUsers, u.id] : assignUsers.filter(id => id !== u.id))} /><Label htmlFor={`global-${u.id}`} className="flex-1 cursor-pointer text-xs font-bold">{u.name}</Label></div>
+                    <div key={u.id} className="flex items-center space-x-3 p-2 bg-white rounded-xl border shadow-sm"><Checkbox id={`global-${u.id}`} checked={assignUsers.includes(u.id)} onCheckedChange={(checked) => setAssignUsers(checked ? [...assignUsers, u.id] : assignUsers.filter(id => id !== u.id))} /><Label htmlFor={`global-${u.id}`} className="flex-1 cursor-pointer text-xs font-bold">{u.name}</Label></div>
                   ))}
                 </div>
               </div>
-              <p className="text-[10px] text-muted-foreground italic">Nota: Gli incaricati globali riceveranno tutte le notifiche relative a variazioni di stato o messaggi di questa commessa.</p>
+
+              <div className="space-y-2">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground">Scadenza Globale (Default 15gg lavorativi)</Label>
+                <Input type="date" className="h-11 rounded-xl bg-slate-50 font-black text-primary border-none shadow-inner" value={assignDeadline} onChange={e=>setAssignDeadline(e.target.value)} />
+              </div>
+
+              <div className="space-y-4">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-2"><ListTodo className="h-4 w-4" /> Checklist Operativa Globale</Label>
+                <div className="space-y-3">
+                  <div className="flex gap-2">
+                    <Input placeholder="Aggiungi procedura globale..." value={newChecklistItemLabel} onChange={e => setNewChecklistItemLabel(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleAddChecklistItem()} className="h-10 rounded-xl" />
+                    <Button size="icon" onClick={handleAddChecklistItem} disabled={!newChecklistItemLabel.trim()} className="rounded-xl shrink-0"><Plus className="h-4 w-4" /></Button>
+                  </div>
+                  <div className="space-y-2">
+                    {assignChecklist.map((item) => (
+                      <div key={item.id} className="flex items-center justify-between p-3 bg-white border rounded-xl shadow-sm group">
+                        <span className="text-xs font-medium text-slate-700">{item.label}</span>
+                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive opacity-0 group-hover:opacity-100" onClick={() => handleRemoveChecklistItem(item.id)}><X className="h-3.5 w-3.5" /></Button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
             </div>
-            <DialogFooter className="pt-4"><Button onClick={handleSaveGlobalPlanning} className="font-black px-10 rounded-xl h-12 w-full shadow-lg">Salva Responsabili</Button></DialogFooter>
+            <DialogFooter className="p-6 border-t bg-slate-50/50"><Button onClick={handleSaveGlobalPlanning} className="font-black px-10 rounded-xl h-12 w-full shadow-lg">Salva Responsabili e Sincronizza Scadenze</Button></DialogFooter>
           </DialogContent>
         </Dialog>
 
