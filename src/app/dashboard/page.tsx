@@ -21,14 +21,16 @@ import {
   TrendingUp,
   TrendingDown,
   ShieldCheck,
-  Star
+  Star,
+  Wallet,
+  AlertTriangle
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useUser } from "@/firebase";
 import { useMemo, useState, useEffect } from "react";
-import { format, isWithinInterval, parseISO, startOfMonth, endOfMonth } from "date-fns";
+import { format, isWithinInterval, parseISO, startOfMonth, endOfMonth, differenceInDays } from "date-fns";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -97,15 +99,44 @@ export default function DashboardPage() {
   const stats = useMemo(() => {
     const start = parseISO(startDate);
     const end = parseISO(endDate);
+    const now = new Date();
 
-    // Filter by date interval AND only ACTIVE/TERMINATED contracts for performance stats
+    // Filter by date interval AND only ACTIVE/TERMINATED/SCHEDULED contracts for performance stats
     const filteredJobs = accessibleData.jobs.filter(job => {
       const jobDate = parseISO(job.startDate);
-      return (job.status === 'active' || job.status === 'terminated') && isWithinInterval(jobDate, { start, end });
+      return (job.status === 'active' || job.status === 'terminated' || job.status === 'scheduled') && isWithinInterval(jobDate, { start, end });
     });
 
     const totalRevenue = filteredJobs.reduce((acc, job) => acc + (job.value || 0), 0);
     const totalClientsCount = accessibleData.clients.length;
+
+    // Calculate Collection Stats
+    let daIncassareTotal = 0;
+    let insolutiTotal = 0;
+
+    accessibleData.jobs.forEach(job => {
+      const subt = job.items?.reduce((acc, item) => acc + (item.price * item.qty), 0) || 0;
+      const adj = (subt * ((job.adjustmentPercentage || 0) / 100));
+      const net = job.adjustmentType === 'discount' ? Math.max(0, subt - adj) : subt + adj;
+      const total = net * 1.22; // Using 22% VAT simplified for dashboard logic
+      
+      const manualPayments = job.payments?.reduce((acc, p) => acc + p.amount, 0) || 0;
+      const paidInstallments = job.installments?.reduce((acc, i) => i.paid ? acc + i.amount : acc, 0) || 0;
+      const totalPaid = (job.initialPayment || 0) + manualPayments + paidInstallments;
+      
+      const residual = Math.max(0, total - totalPaid);
+      
+      if (residual > 0.01) {
+        const jobStartDate = parseISO(job.startDate);
+        const daysDiff = differenceInDays(now, jobStartDate);
+        
+        if (daysDiff > 60) {
+          insolutiTotal += residual;
+        } else {
+          daIncassareTotal += residual;
+        }
+      }
+    });
 
     const newClients = accessibleData.clients.filter(client => {
       if (!client.createdAt) return false;
@@ -127,12 +158,20 @@ export default function DashboardPage() {
         description: "Valore nel periodo"
       },
       { 
-        name: "Clienti Gestiti", 
-        value: totalClientsCount.toString(), 
-        icon: Users, 
+        name: "Da Incassare", 
+        value: `€${daIncassareTotal.toLocaleString('it-IT', { minimumFractionDigits: 2 })}`, 
+        icon: Wallet, 
         color: "text-blue-600", 
         bg: "bg-blue-100",
-        description: "In carico a te/team"
+        description: "Residui entro i 60gg"
+      },
+      { 
+        name: "Insoluti", 
+        value: `€${insolutiTotal.toLocaleString('it-IT', { minimumFractionDigits: 2 })}`, 
+        icon: AlertTriangle, 
+        color: "text-red-600", 
+        bg: "bg-red-100",
+        description: "Oltre 60gg dalla stipula"
       },
       { 
         name: "Nuovi Clienti", 
@@ -141,14 +180,6 @@ export default function DashboardPage() {
         color: "text-purple-600", 
         bg: "bg-purple-100",
         description: "Acquisiti nel periodo"
-      },
-      { 
-        name: "Nuovi Contratti", 
-        value: newContractsCount.toString(), 
-        icon: FileText, 
-        color: "text-orange-600", 
-        bg: "bg-orange-100",
-        description: "Primi inserimenti"
       },
       { 
         name: "Rinnovi Contrattuali", 
@@ -206,7 +237,7 @@ export default function DashboardPage() {
       ];
 
       if (isOfficeUser) {
-        return adminStats;
+        return [...adminStats, ...baseStats.slice(1, 3)]; // Aggiunge da incassare e insoluti anche all'ufficio
       }
 
       return [...adminStats, ...baseStats.slice(0, 3)];
@@ -223,7 +254,7 @@ export default function DashboardPage() {
 
     const filteredJobs = accessibleData.jobs.filter(job => {
       const jobDate = parseISO(job.startDate);
-      return (job.status === 'active' || job.status === 'terminated') && isWithinInterval(jobDate, { start, end });
+      return (job.status === 'active' || job.status === 'terminated' || job.status === 'scheduled') && isWithinInterval(jobDate, { start, end });
     });
 
     const clientRevenue: Record<string, number> = {};
@@ -272,7 +303,7 @@ export default function DashboardPage() {
 
   const recentAcquisitions = useMemo(() => {
     return [...accessibleData.jobs]
-      .filter(j => j.status === 'active' || j.status === 'terminated')
+      .filter(j => j.status === 'active' || j.status === 'terminated' || j.status === 'scheduled')
       .sort((a, b) => b.startDate.localeCompare(a.startDate))
       .slice(0, 5);
   }, [accessibleData.jobs]);

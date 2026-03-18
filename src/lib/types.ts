@@ -77,7 +77,7 @@ export interface Client {
   isArchived?: boolean;
 }
 
-export type PaymentStatus = 'saldato' | 'parziale' | 'non_saldato' | 'pagamento_rateale';
+export type PaymentStatus = 'saldato' | 'parziale' | 'non_saldato' | 'pagamento_rateale' | 'da_incassare' | 'insoluto';
 
 export interface ChecklistItem {
   label: string;

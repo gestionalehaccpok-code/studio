@@ -63,7 +63,8 @@ import {
   Archive,
   ArchiveRestore,
   Edit2,
-  UserPlus
+  UserPlus,
+  AlertTriangle
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -72,7 +73,7 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Label } from "@/components/ui/label";
-import { format, parseISO, addMonths, addDays, isWeekend } from "date-fns";
+import { format, parseISO, addMonths, addDays, isWeekend, differenceInDays } from "date-fns";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Contract, Client, TraineeInfo, ContractLineItem, Service, Installment, PaymentEntry, PaymentStatus, OperationalChecklistItem } from "@/lib/types";
 import { useJobs } from "@/lib/contexts/JobsContext";
@@ -465,7 +466,7 @@ export default function ContrattiPage() {
       paymentProofName: paymentJustification,
       installments: installments.length > 0 ? installments : [],
       items: newContractItems,
-      paymentStatus: initialPayment >= totalValue ? 'saldato' : installments.length > 0 ? 'pagamento_rateale' : initialPayment > 0 ? 'parziale' : 'non_saldato'
+      paymentStatus: initialPayment >= totalValue ? 'saldato' : installments.length > 0 ? 'pagamento_rateale' : initialPayment > 0 ? 'parziale' : 'da_incassare'
     };
 
     if (finalSignature) {
@@ -569,7 +570,7 @@ export default function ContrattiPage() {
     if (!viewingContractId || assignmentTargetIdx === null || !viewingContract) return;
     const newItems = [...(viewingContract.items || [])];
     newItems[assignmentTargetIdx] = { 
-      ...newItems[adjustmentTargetIdx || 0], 
+      ...newItems[assignmentTargetIdx], 
       assignedToIds: assignUsers, 
       plannedDeadline: assignDeadline, 
       assignmentNotes: assignNotes, 
@@ -675,7 +676,7 @@ export default function ContrattiPage() {
     if (!viewingContractId || !viewingContract) return;
     updateJob(viewingContractId, { 
       installments: [], 
-      paymentStatus: (viewingContract.payments?.length || 0) > 0 ? 'parziale' : 'non_saldato' 
+      paymentStatus: (viewingContract.payments?.length || 0) > 0 ? 'parziale' : 'da_incassare' 
     });
     toast({ title: "Piano Rateale Eliminato" });
   };
@@ -686,7 +687,13 @@ export default function ContrattiPage() {
     return Math.round((completed / items.length) * 100);
   };
 
-  const getPaymentStatusBadge = (status?: PaymentStatus) => {
+  const getPaymentStatusBadge = (status?: PaymentStatus, startDate?: string) => {
+    const isOverdue = startDate && status !== 'saldato' && differenceInDays(new Date(), parseISO(startDate)) > 60;
+    
+    if (isOverdue) {
+      return <Badge variant="destructive" className="bg-red-600 uppercase text-[9px] font-black flex items-center gap-1"><AlertTriangle className="h-2.5 w-2.5" /> Insoluto (60gg+)</Badge>;
+    }
+
     switch (status) {
       case 'saldato':
         return <Badge className="bg-green-600 uppercase text-[9px] font-black">Saldato</Badge>;
@@ -694,9 +701,10 @@ export default function ContrattiPage() {
         return <Badge variant="secondary" className="bg-amber-500 text-white uppercase text-[9px] font-black border-none">Parziale</Badge>;
       case 'pagamento_rateale':
         return <Badge variant="outline" className="text-primary border-primary uppercase text-[9px] font-black">Rateale</Badge>;
+      case 'da_incassare':
       case 'non_saldato':
       default:
-        return <Badge variant="destructive" className="uppercase text-[9px] font-black">Insoluto</Badge>;
+        return <Badge variant="outline" className="text-blue-600 border-blue-200 uppercase text-[9px] font-black bg-blue-50">Da Incassare</Badge>;
     }
   };
 
@@ -821,7 +829,7 @@ export default function ContrattiPage() {
                           </div>
                         </TableCell>
                         <TableCell>
-                          {getPaymentStatusBadge(contract.paymentStatus)}
+                          {getPaymentStatusBadge(contract.paymentStatus, contract.startDate)}
                         </TableCell>
                         <TableCell className="text-right font-black text-primary">€{contract.value.toLocaleString('it-IT')}</TableCell>
                         <TableCell className="text-right pr-6">
