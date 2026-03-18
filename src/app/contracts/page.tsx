@@ -62,7 +62,8 @@ import {
   RefreshCw,
   Archive,
   ArchiveRestore,
-  Edit2
+  Edit2,
+  UserPlus
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -91,6 +92,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Progress } from "@/components/ui/progress";
+import ClientForm from "@/components/clients/ClientForm";
 
 /**
  * Calcola una data a X giorni lavorativi (Lun-Ven) da oggi
@@ -109,7 +111,7 @@ function calculateWorkingDaysDeadline(daysToAdd: number) {
 
 export default function ContrattiPage() {
   const { jobs: allJobs, addJob, updateJob, deleteJob } = useJobs();
-  const { clients: allClients } = useClients();
+  const { clients: allClients, addClient } = useClients();
   const { users } = useUsers();
   const { services: catalogServices, categories: catalogCategories } = useServices();
   const { addNotification } = useNotifications();
@@ -127,6 +129,12 @@ export default function ContrattiPage() {
   const [editingContractId, setEditingContractId] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [chatMessage, setChatMessage] = useState("");
+
+  // Quick Client State
+  const [isNewClientModalOpen, setIsNewClientModalOpen] = useState(false);
+  const [newClientFormData, setNewClientFormData] = useState<Partial<Client>>({
+    name: "", vatNumber: "", email: "", isLegalSameAsOperating: true, assignedUserIds: []
+  });
 
   // Wizard State
   const [newContractItems, setNewContractItems] = useState<ContractLineItem[]>([]);
@@ -281,6 +289,34 @@ export default function ContrattiPage() {
 
     setStep(1);
     setIsNewJobOpen(true);
+  };
+
+  const handleSaveQuickClient = () => {
+    if (!newClientFormData.name || !newClientFormData.vatNumber || !newClientFormData.email || !currentUserProfile) {
+      toast({ title: "Attenzione", description: "Compila i campi obbligatori del cliente.", variant: "destructive" });
+      return;
+    }
+
+    const superadminIds = users.filter(u => u.role === 'superadmin').map(u => u.id);
+    const assignedIds = Array.from(new Set([...superadminIds, currentUserProfile.id]));
+
+    const clientId = `CLI-${Date.now()}`;
+    const clientData: Client = {
+      ...newClientFormData,
+      id: clientId,
+      assignedUserIds: assignedIds,
+      createdAt: new Date().toISOString(),
+      contractIds: [],
+      orgChart: [],
+      documents: [],
+      isArchived: false,
+    } as Client;
+
+    addClient(clientData);
+    setSelectedClientId(clientId);
+    setIsNewClientModalOpen(false);
+    setNewClientFormData({ name: "", vatNumber: "", email: "", isLegalSameAsOperating: true, assignedUserIds: [] });
+    toast({ title: "Cliente Registrato", description: "Il nuovo cliente è stato creato e selezionato automaticamente." });
   };
 
   const handleGenerateInstallments = () => {
@@ -824,7 +860,18 @@ export default function ContrattiPage() {
             <div className="flex-1 p-10 overflow-y-auto bg-slate-50/30">
               {step === 1 && (
                 <div className="space-y-8">
-                  <Input placeholder="Cerca cliente..." className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" value={clientSearch} onChange={e => setClientSearch(e.target.value)} />
+                  <div className="flex items-center gap-4">
+                    <div className="relative flex-1">
+                      <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                      <Input placeholder="Cerca cliente..." className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" value={clientSearch} onChange={e => setClientSearch(e.target.value)} />
+                    </div>
+                    <Button 
+                      onClick={() => setIsNewClientModalOpen(true)} 
+                      className="h-14 px-8 rounded-2xl shadow-xl gap-2 font-black"
+                    >
+                      <UserPlus className="h-5 w-5" /> Nuovo Cliente
+                    </Button>
+                  </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {allClients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).map(c => (
                       <div key={c.id} className={cn("p-6 rounded-3xl border-2 transition-all flex items-center justify-between bg-white cursor-pointer", selectedClientId === c.id ? "border-primary shadow-xl" : "border-transparent shadow-sm")} onClick={() => setSelectedClientId(c.id)}>
@@ -1004,6 +1051,30 @@ export default function ContrattiPage() {
               ) : (
                 <Button onClick={handleSaveJob} disabled={(signatureMethod === 'grafica' && !hasSignature) || (signatureMethod === 'email_otp' && enteredEmailOtpCode !== randomEmailOtpCode)} className="bg-primary text-white font-black px-12 rounded-2xl shadow-xl h-14">Finalizza e Salva <Send className="h-5 w-5 ml-2" /></Button>
               )}
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Creazione Rapida Cliente */}
+        <Dialog open={isNewClientModalOpen} onOpenChange={setIsNewClientModalOpen}>
+          <DialogContent className="sm:max-w-[800px] h-[80vh] flex flex-col p-0">
+            <DialogHeader className="p-6 border-b bg-slate-50/50">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-primary text-white rounded-xl">
+                  <UserPlus className="h-6 w-6" />
+                </div>
+                <div>
+                  <DialogTitle className="text-xl font-black">Nuova Anagrafica Rapida</DialogTitle>
+                  <DialogDescription className="text-[10px] font-bold uppercase text-muted-foreground">Inserisci il cliente e associalo al tuo team</DialogDescription>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="flex-1 overflow-y-auto p-6">
+              <ClientForm formData={newClientFormData} setFormData={setNewClientFormData} />
+            </div>
+            <DialogFooter className="p-6 border-t bg-slate-50/50">
+              <Button variant="ghost" onClick={() => setIsNewClientModalOpen(false)}>Annulla</Button>
+              <Button onClick={handleSaveQuickClient} className="font-black px-8">Registra e Seleziona</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
