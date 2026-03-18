@@ -147,6 +147,14 @@ export default function ClientsPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
+  // Filters State
+  const [searchQuery, setSearchQuery] = useState("");
+  const [userFilter, setUserFilter] = useState("all");
+  const [regionFilter, setRegionFilter] = useState("all");
+  const [cityFilter, setCityFilter] = useState("");
+  const [provinceFilter, setProvinceFilter] = useState("all");
+  const [serviceFilter, setServiceFilter] = useState("all");
+
   const viewingContract = useMemo(() => 
     jobs.find(j => j.id === viewingContractId) || null, 
     [jobs, viewingContractId]
@@ -156,11 +164,6 @@ export default function ClientsPage() {
   const [isImportFromTrainingOpen, setIsImportFromTrainingOpen] = useState(false);
   const [editingOrgMember, setEditingOrgMember] = useState<OrgMember | null>(null);
   const [isOrgMemberModalOpen, setIsOrgMemberModalOpen] = useState(false);
-
-  // Filters State
-  const [searchQuery, setSearchQuery] = useState("");
-  const [userFilter, setUserFilter] = useState("all");
-  const [regionFilter, setRegionFilter] = useState("all");
 
   useEffect(() => {
     setIsMounted(true);
@@ -182,15 +185,12 @@ export default function ClientsPage() {
 
     let filtered = clients;
 
-    // Logica di visibilità gerarchica
     if (role === 'superadmin' || role === 'ufficio') {
       // Vedono tutto
     } else if (role === 'capo area') {
-      // Vedono i propri e quelli dei consulenti gestiti
       const myTeamIds = [myId, ...managedIds];
       filtered = clients.filter(c => (c.assignedUserIds || []).some(id => myTeamIds.includes(id)));
     } else {
-      // Consulenti: solo i propri associati
       filtered = clients.filter(c => (c.assignedUserIds || []).includes(myId));
     }
 
@@ -205,17 +205,40 @@ export default function ClientsPage() {
     name: "", vatNumber: "", email: "", assignedUserIds: [], orgChart: [], documents: [],
   });
 
+  const uniqueProvinces = useMemo(() => {
+    const provinces = accessibleClients.map(c => c.province?.toUpperCase()).filter(Boolean);
+    return Array.from(new Set(provinces)).sort();
+  }, [accessibleClients]);
+
+  const availableCategories = useMemo(() => {
+    const categories = catalogServices.map(s => s.category).filter(Boolean);
+    return Array.from(new Set(categories)).sort();
+  }, [catalogServices]);
+
   const filteredClientsList = useMemo(() => {
     return accessibleClients.filter(c => {
       const matchesSearch = c.name.toLowerCase().includes(searchQuery.toLowerCase()) || c.vatNumber.includes(searchQuery);
-      const clientRegion = PROVINCE_TO_REGION[c.province.toUpperCase()] || "";
+      
+      const clientRegion = PROVINCE_TO_REGION[c.province?.toUpperCase()] || "";
       const matchesRegion = regionFilter === "all" || clientRegion === regionFilter;
+      
       const matchesUser = userFilter === "all" || (c.assignedUserIds || []).includes(userFilter);
-      return matchesSearch && matchesRegion && matchesUser;
+      
+      const matchesCity = !cityFilter || c.city?.toLowerCase().includes(cityFilter.toLowerCase());
+      
+      const matchesProvince = provinceFilter === "all" || c.province?.toUpperCase() === provinceFilter;
+      
+      let matchesService = true;
+      if (serviceFilter !== "all") {
+        const clientJobs = jobs.filter(j => j.clientId === c.id && !j.id.startsWith('SCD-'));
+        const clientCategories = clientJobs.flatMap(j => (j.items || []).map(item => catalogServices.find(s => s.id === item.serviceId)?.category)).filter(Boolean);
+        matchesService = clientCategories.includes(serviceFilter);
+      }
+      
+      return matchesSearch && matchesRegion && matchesUser && matchesCity && matchesProvince && matchesService;
     }).sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
-  }, [accessibleClients, searchQuery, regionFilter, userFilter]);
+  }, [accessibleClients, searchQuery, regionFilter, userFilter, cityFilter, provinceFilter, serviceFilter, jobs, catalogServices]);
 
-  // Paginazione
   const paginatedClients = useMemo(() => {
     const startIndex = (currentPage - 1) * pageSize;
     return filteredClientsList.slice(startIndex, startIndex + pageSize);
@@ -223,10 +246,9 @@ export default function ClientsPage() {
 
   const totalPages = Math.ceil(filteredClientsList.length / pageSize);
 
-  // Reset pagination when filters or tab change
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, userFilter, regionFilter, activeTab, pageSize]);
+  }, [searchQuery, userFilter, regionFilter, cityFilter, provinceFilter, serviceFilter, activeTab, pageSize]);
 
   const handleSaveClient = () => {
     if (!formData.name || !formData.vatNumber || !formData.email) {
@@ -261,48 +283,6 @@ export default function ClientsPage() {
   const handleDeletePermanent = (client: Client) => {
     deleteClient(client.id);
     toast({ title: "Cliente Eliminato", variant: "destructive" });
-  };
-
-  const handleSendMessage = () => {
-    if (!viewingContractId || !chatMessage.trim() || !currentUserProfile || !viewingContract) return;
-    
-    const newMessage = {
-      id: Date.now().toString(),
-      text: chatMessage,
-      date: format(new Date(), 'dd/MM HH:mm'),
-      authorId: currentUserProfile.id
-    };
-
-    const messages = [...(viewingContract.internalMessages || []), newMessage];
-    updateJob(viewingContract.id, { internalMessages: messages });
-
-    const client = clients.find(c => c.id === viewingContract.clientId);
-    const isAdmin = ['superadmin', 'ufficio'].includes(currentUserProfile.role);
-
-    if (isAdmin) {
-      if (viewingContract.createdBy && viewingContract.createdBy !== currentUserProfile.id) {
-        addNotification({
-          userId: viewingContract.createdBy,
-          title: `Messaggio Ufficio - PRT ${viewingContract.id}`,
-          message: `Risposta per il cliente ${client?.name || 'N/D'}`,
-          type: 'system',
-          link: `/contracts`
-        });
-      }
-    } else {
-      users.filter(u => ['superadmin', 'ufficio'].includes(u.role)).forEach(admin => {
-        addNotification({
-          userId: admin.id,
-          title: `Messaggio da ${currentUserProfile.name}`,
-          message: `Cliente ${client?.name || 'N/D'} (PRT ${viewingContract.id})`,
-          type: 'system',
-          link: `/contracts`
-        });
-      });
-    }
-
-    setChatMessage("");
-    toast({ title: "Messaggio inviato" });
   };
 
   const handleFileDownload = (url: string, filename: string) => {
@@ -350,6 +330,15 @@ export default function ClientsPage() {
     toast({ title: "Attestato Caricato" });
   };
 
+  const handleResetFilters = () => {
+    setSearchQuery("");
+    setUserFilter("all");
+    setRegionFilter("all");
+    setCityFilter("");
+    setProvinceFilter("all");
+    setServiceFilter("all");
+  };
+
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
 
   return (
@@ -360,11 +349,76 @@ export default function ClientsPage() {
           <Button className="gap-2 rounded-xl shadow-lg h-11 px-6" onClick={() => { setSelectedClient(null); setFormData({ name: "", vatNumber: "", email: "" }); setIsAddModalOpen(true); }}><Plus className="h-4 w-4" /> Nuovo Cliente</Button>
         </div>
 
-        <Card className="shadow-sm border-none bg-white p-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Ricerca</Label><Input className="h-10 text-xs rounded-xl bg-slate-50 border-none shadow-inner" placeholder="Nome o P.IVA..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} /></div>
-            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Utente Assegnato</Label><Select value={userFilter} onValueChange={setUserFilter}><SelectTrigger className="h-10 text-xs rounded-xl bg-slate-50 border-none shadow-inner"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Tutti</SelectItem>{users.map(u => (<SelectItem value={u.id} key={u.id}>{u.name}</SelectItem>))}</SelectContent></Select></div>
-            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Regione</Label><Select value={regionFilter} onValueChange={setRegionFilter}><SelectTrigger className="h-10 text-xs rounded-xl bg-slate-50 border-none shadow-inner"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Tutte</SelectItem>{REGIONS.map(reg => (<SelectItem value={reg} key={reg}>{reg}</SelectItem>))}</SelectContent></Select></div>
+        <Card className="shadow-sm border-none bg-white p-6 space-y-6">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-black uppercase tracking-widest text-primary flex items-center gap-2">
+              <Filter className="h-4 w-4" /> Filtri Ricerca Avanzata
+            </h3>
+            <Button variant="ghost" size="sm" onClick={handleResetFilters} className="text-[10px] font-black uppercase gap-2 h-8">
+              <X className="h-3 w-3" /> Reset
+            </Button>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Ragione Sociale / P.IVA</Label>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input className="h-10 text-xs rounded-xl bg-slate-50 border-none shadow-inner pl-9" placeholder="Cerca..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+              </div>
+            </div>
+            
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Località (Città)</Label>
+              <div className="relative">
+                <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input className="h-10 text-xs rounded-xl bg-slate-50 border-none shadow-inner pl-9" placeholder="es. Milano, Potenza..." value={cityFilter} onChange={(e) => setCityFilter(e.target.value)} />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Provincia</Label>
+              <Select value={provinceFilter} onValueChange={setProvinceFilter}>
+                <SelectTrigger className="h-10 text-xs rounded-xl bg-slate-50 border-none shadow-inner"><SelectValue placeholder="Tutte" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tutte le province</SelectItem>
+                  {uniqueProvinces.map(prov => (<SelectItem value={prov} key={prov}>{prov}</SelectItem>))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Regione</Label>
+              <Select value={regionFilter} onValueChange={setRegionFilter}>
+                <SelectTrigger className="h-10 text-xs rounded-xl bg-slate-50 border-none shadow-inner"><SelectValue placeholder="Tutte" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tutte le regioni</SelectItem>
+                  {REGIONS.map(reg => (<SelectItem value={reg} key={reg}>{reg}</SelectItem>))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Utente Assegnato</Label>
+              <Select value={userFilter} onValueChange={setUserFilter}>
+                <SelectTrigger className="h-10 text-xs rounded-xl bg-slate-50 border-none shadow-inner"><SelectValue placeholder="Tutti" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tutti gli utenti</SelectItem>
+                  {users.map(u => (<SelectItem value={u.id} key={u.id}>{u.name}</SelectItem>))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Categoria Servizi</Label>
+              <Select value={serviceFilter} onValueChange={setServiceFilter}>
+                <SelectTrigger className="h-10 text-xs rounded-xl bg-slate-50 border-none shadow-inner"><SelectValue placeholder="Tutte" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tutte le categorie</SelectItem>
+                  {availableCategories.map(cat => (<SelectItem value={cat} key={cat}>{cat}</SelectItem>))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
         </Card>
 
@@ -380,7 +434,6 @@ export default function ClientsPage() {
                 <TableHeader><TableRow className="bg-slate-50/50 h-12"><TableHead className="font-bold uppercase text-[10px] pl-6">Azienda</TableHead><TableHead className="font-bold uppercase text-[10px]">Località</TableHead><TableHead className="font-bold uppercase text-[10px]">Consulente</TableHead><TableHead className="font-bold uppercase text-[10px]">Servizi</TableHead><TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead></TableRow></TableHeader>
                 <TableBody>
                   {paginatedClients.map((client) => {
-                    // Solo consulenti o capi area
                     const assignedUsers = (client.assignedUserIds || [])
                       .map(id => users.find(u => u.id === id))
                       .filter(u => u && (u.role === 'consulente' || u.role === 'capo area'));
