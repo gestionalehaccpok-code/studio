@@ -65,7 +65,8 @@ import {
   ArchiveRestore,
   Edit2,
   UserPlus,
-  AlertTriangle
+  AlertTriangle,
+  ListChecks
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -139,6 +140,15 @@ export default function ContrattiPage() {
     startDate: format(addMonths(new Date(), 1), 'yyyy-MM-dd')
   });
   const [confirmInstallmentDate, setConfirmInstallmentDate] = useState(format(new Date(), 'yyyy-MM-dd'));
+
+  // Assignment Modal States
+  const [isAssignmentModalOpen, setIsAssignmentModalOpen] = useState(false);
+  const [assigningContractId, setAssigningContractId] = useState<string | null>(null);
+  const [assignDeadline, setAssignDeadline] = useState("");
+  const [assignNotes, setAssignNotes] = useState("");
+  const [assignUsers, setAssignUsers] = useState<string[]>([]);
+  const [assignChecklist, setAssignChecklist] = useState<OperationalChecklistItem[]>([]);
+  const [newChecklistItemLabel, setNewChecklistItemLabel] = useState("");
 
   const [isNewClientModalOpen, setIsNewClientModalOpen] = useState(false);
   const [newClientFormData, setNewClientFormData] = useState<Partial<Client>>({
@@ -243,6 +253,18 @@ export default function ContrattiPage() {
     return list;
   }, [newContractItems]);
 
+  const calculate15BusinessDays = () => {
+    let date = new Date();
+    let addedDays = 0;
+    while (addedDays < 15) {
+      date.setDate(date.getDate() + 1);
+      if (date.getDay() !== 0 && date.getDay() !== 6) {
+        addedDays++;
+      }
+    }
+    return format(date, 'yyyy-MM-dd');
+  };
+
   const resetWizard = () => {
     setStep(1); setSelectedClientId(null); setEditingContractId(null); setNewContractItems([]);
     setRandomEmailOtpCode(""); setEnteredEmailOtpCode(""); setIsEmailOtpSent(false);
@@ -270,6 +292,39 @@ export default function ContrattiPage() {
       } else { setSignatureMethod('grafica'); }
     }
     setStep(1); setIsNewJobOpen(true);
+  };
+
+  const openAssignmentModal = (contract: Contract) => {
+    setAssigningContractId(contract.id);
+    setAssignDeadline(contract.endDate || calculate15BusinessDays());
+    setAssignNotes("");
+    setAssignUsers(contract.globalAssignedToIds || []);
+    setAssignChecklist(contract.globalChecklist || []);
+    setNewChecklistItemLabel("");
+    setIsAssignmentModalOpen(true);
+  };
+
+  const handleAddChecklistItem = () => {
+    if (!newChecklistItemLabel.trim()) return;
+    const newItem: OperationalChecklistItem = {
+      id: `CHK-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      label: newChecklistItemLabel.trim(),
+      completed: false
+    };
+    setAssignChecklist([...assignChecklist, newItem]);
+    setNewChecklistItemLabel("");
+  };
+
+  const handleSaveAssignment = () => {
+    if (!assigningContractId) return;
+    updateJob(assigningContractId, {
+      globalAssignedToIds: assignUsers,
+      endDate: assignDeadline,
+      globalChecklist: assignChecklist,
+      globalStatus: 'pending'
+    });
+    setIsAssignmentModalOpen(false);
+    toast({ title: "Assegnazione Completata", description: "La lavorazione è stata delegata al personale dell'ufficio." });
   };
 
   const handleSaveQuickClient = () => {
@@ -418,7 +473,7 @@ export default function ContrattiPage() {
       try {
         const { trainees } = await extractTraineeData({ imageDataUri: base64 });
         const current = [...newContractItems];
-        current[activeItemForExtraction].trainees = [...(current[activeItemForExtraction].trainees || []), ...trainees.map(t => ({ ...t, id: Math.random().toString(36).substr(2, 9), isFree: false }))];
+        current[activeItemForExtraction].trainees = [...(current[activeItemForExtraction].trainees || []), ...trainees.map(t => ({ ...t, id: Math.random().toString(36).substring(2, 11), isFree: false }))];
         setNewContractItems(current);
         toast({ title: "Dati Estratti", description: `Rilevati ${trainees.length} partecipanti.` });
       } catch (err) { toast({ title: "Errore Scansione", variant: "destructive" }); }
@@ -437,7 +492,7 @@ export default function ContrattiPage() {
       return;
     }
 
-    current[importTargetItemIdx].trainees = [...targetTrainees, { ...trainee, id: Math.random().toString(36).substr(2, 9), isFree: false }];
+    current[importTargetItemIdx].trainees = [...targetTrainees, { ...trainee, id: Math.random().toString(36).substring(2, 11), isFree: false }];
     setNewContractItems(current);
     toast({ title: "Corsista Importato", description: trainee.name });
   };
@@ -586,6 +641,7 @@ export default function ContrattiPage() {
                         <TableCell className="text-right pr-6">
                           <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                             <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => { setViewingContractId(contract.id); }}><Eye className="h-4 w-4" /></Button>
+                            {isAdminOrOffice && <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" onClick={() => openAssignmentModal(contract)}><UserCog className="h-4 w-4" /></Button>}
                             {isSuperadmin && <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" onClick={() => handleEditContract(contract)}><Edit2 className="h-4 w-4" /></Button>}
                             {canArchive && <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400" onClick={() => updateJob(contract.id, { status: contract.status === 'archived' ? 'active' : 'archived' })}>{contract.status === 'archived' ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}</Button>}
                             {isSuperadmin && (<AlertDialog><AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger><AlertDialogContent className="rounded-3xl border-none shadow-2xl"><AlertDialogHeader><div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div><AlertDialogTitle className="text-2xl font-black">Elimina Lavorazione</AlertDialogTitle><AlertDialogDescription className="text-sm font-medium text-slate-600">Sei sicuro di voler eliminare definitivamente il protocollo <strong className="text-slate-900">{contract.id}</strong>?</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2"><AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel><AlertDialogAction onClick={() => deleteJob(contract.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>)}
@@ -599,6 +655,92 @@ export default function ContrattiPage() {
             </CardContent>
           </Card>
         </Tabs>
+
+        {/* Modal Assegnazione Lavorazione */}
+        <Dialog open={isAssignmentModalOpen} onOpenChange={setIsAssignmentModalOpen}>
+          <DialogContent className="sm:max-w-[700px] h-[85vh] flex flex-col p-0 overflow-hidden rounded-[2rem] border-none shadow-2xl">
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><UserCog className="h-8 w-8" /></div>
+                <div>
+                  <DialogTitle className="text-2xl font-black">Pianificazione Commessa</DialogTitle>
+                  <DialogDescription className="font-bold text-[10px] uppercase text-primary">Protocollo {assigningContractId}</DialogDescription>
+                </div>
+              </div>
+            </DialogHeader>
+            
+            <div className="flex-1 overflow-y-auto p-8 space-y-8 bg-slate-50/30">
+              <section className="space-y-4">
+                <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Personale Ufficio Assegnato</Label>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-4 bg-white rounded-2xl border shadow-sm">
+                  {users.filter(u => u.role === 'ufficio' || u.role === 'superadmin').map(u => (
+                    <div key={u.id} className="flex items-center space-x-3 p-3 rounded-xl border border-transparent hover:border-primary/20 hover:bg-primary/5 transition-all">
+                      <Checkbox 
+                        id={`assign-${u.id}`} 
+                        checked={assignUsers.includes(u.id)}
+                        onCheckedChange={(checked) => {
+                          if (checked) setAssignUsers([...assignUsers, u.id]);
+                          else setAssignUsers(assignUsers.filter(id => id !== u.id));
+                        }}
+                      />
+                      <Label htmlFor={`assign-${u.id}`} className="flex-1 cursor-pointer font-bold text-sm text-slate-700">{u.name}</Label>
+                    </div>
+                  ))}
+                </div>
+              </section>
+
+              <section className="space-y-4">
+                <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Termine Ultimo Lavorazione (default 15gg lavorativi)</Label>
+                <div className="relative">
+                  <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-primary" />
+                  <Input type="date" className="h-14 pl-12 rounded-2xl bg-white border-none shadow-lg text-lg font-bold" value={assignDeadline} onChange={e => setAssignDeadline(e.target.value)} />
+                </div>
+              </section>
+
+              <section className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Checklist Operative</Label>
+                  <Badge variant="secondary" className="font-black text-[10px]">{assignChecklist.length} Task</Badge>
+                </div>
+                <div className="bg-white rounded-2xl border shadow-sm p-6 space-y-6">
+                  <div className="flex gap-2">
+                    <Input 
+                      placeholder="Aggiungi una nuova attività alla checklist..." 
+                      className="h-11 rounded-xl bg-slate-50 border-none shadow-inner" 
+                      value={newChecklistItemLabel}
+                      onChange={e => setNewChecklistItemLabel(e.target.value)}
+                      onKeyDown={e => e.key === 'Enter' && handleAddChecklistItem()}
+                    />
+                    <Button onClick={handleAddChecklistItem} className="h-11 rounded-xl px-6 gap-2 font-bold shadow-md"><Plus className="h-4 w-4" /> Aggiungi</Button>
+                  </div>
+                  <div className="space-y-3">
+                    {assignChecklist.map((item, idx) => (
+                      <div key={item.id} className="flex items-center gap-4 p-3 bg-slate-50/50 rounded-xl group transition-all hover:bg-slate-100">
+                        <div className="h-8 w-8 rounded-lg bg-white border shadow-sm flex items-center justify-center font-black text-xs text-primary">{idx + 1}</div>
+                        <span className="flex-1 text-sm font-bold text-slate-700">{item.label}</span>
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => setAssignChecklist(assignChecklist.filter(i => i.id !== item.id))}>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ))}
+                    {assignChecklist.length === 0 && (
+                      <div className="text-center py-10 text-muted-foreground italic border-2 border-dashed rounded-xl">
+                        Nessun task specifico aggiunto.
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </section>
+            </div>
+
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
+              <Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => setIsAssignmentModalOpen(false)}>Annulla</Button>
+              <Button onClick={handleSaveAssignment} className="bg-primary text-white font-black px-12 rounded-2xl shadow-xl h-12 transition-all hover:scale-105">
+                Conferma Assegnazione <Check className="h-5 w-5 ml-2" />
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         {/* Wizard Nuovo Contratto */}
         <Dialog open={isNewJobOpen} onOpenChange={(open) => { setIsNewJobOpen(open); if(!open) resetWizard(); }}>
@@ -706,7 +848,7 @@ export default function ContrattiPage() {
                         <div key={item.serviceId} className="space-y-6">
                           <div className="flex flex-col md:flex-row md:items-center justify-between border-b-2 border-primary/10 pb-4 gap-4">
                             <div className="flex items-center gap-3">
-                              <div className="p-2 bg-primary/10 text-primary rounded-xl">
+                              <div className={cn("p-2 rounded-xl", isTraining ? "bg-primary text-white" : "bg-slate-100 text-slate-500")}>
                                 {isTraining ? <GraduationCap className="h-5 w-5" /> : <Layers className="h-5 w-5" />}
                               </div>
                               <div>
