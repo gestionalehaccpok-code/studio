@@ -86,6 +86,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Progress } from "@/components/ui/progress";
 
 /**
  * Calcola una data a X giorni lavorativi (Lun-Ven) da oggi
@@ -355,8 +356,8 @@ export default function ContrattiPage() {
       title: `Contratto ${allClients.find(c => c.id === selectedClientId)?.name}`,
       status: 'active',
       type: 'Nuova Commessa',
-      startDate: format(new Date(), 'dd/MM/yyyy'),
-      endDate: format(addMonths(new Date(), 12), 'dd/MM/yyyy'),
+      startDate: format(new Date(), 'yyyy-MM-dd'),
+      endDate: format(addMonths(new Date(), 12), 'yyyy-MM-dd'),
       value: totalValue,
       originalValue: subtotal,
       adjustmentType,
@@ -530,6 +531,12 @@ export default function ContrattiPage() {
     toast({ title: newInst[idx].paid ? "Rata Pagata" : "Rata Ripristinata" });
   };
 
+  const calculateProgress = (items?: ContractLineItem[]) => {
+    if (!items || items.length === 0) return 0;
+    const completed = items.filter(i => i.status === 'completed').length;
+    return Math.round((completed / items.length) * 100);
+  };
+
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
 
   return (
@@ -550,17 +557,35 @@ export default function ContrattiPage() {
         <Card className="shadow-sm border-none bg-white overflow-hidden">
           <CardContent className="p-0">
             <Table>
-              <TableHeader><TableRow className="bg-slate-50/50 h-12"><TableHead className="font-bold uppercase text-[10px] pl-6">Protocollo</TableHead><TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead><TableHead className="font-bold uppercase text-[10px]">Data Inizio</TableHead><TableHead className="text-right font-bold uppercase text-[10px]">Valore</TableHead><TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead></TableRow></TableHeader>
+              <TableHeader>
+                <TableRow className="bg-slate-50/50 h-12">
+                  <TableHead className="font-bold uppercase text-[10px] pl-6">Data Inizio</TableHead>
+                  <TableHead className="font-bold uppercase text-[10px]">Protocollo</TableHead>
+                  <TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead>
+                  <TableHead className="font-bold uppercase text-[10px]">Andamento</TableHead>
+                  <TableHead className="text-right font-bold uppercase text-[10px]">Valore</TableHead>
+                  <TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead>
+                </TableRow>
+              </TableHeader>
               <TableBody>
-                {allJobs.filter(j => !j.id.startsWith('SCD-')).map((contract) => (
-                  <TableRow key={contract.id} className="hover:bg-slate-50/50 transition-colors group">
-                    <TableCell className="font-mono text-xs font-black text-primary uppercase pl-6">{contract.id}</TableCell>
-                    <TableCell className="font-bold text-sm text-slate-700">{allClients.find(c => c.id === contract.clientId)?.name || 'N/D'}</TableCell>
-                    <TableCell className="text-xs font-medium text-slate-500">{contract.startDate}</TableCell>
-                    <TableCell className="text-right font-black text-primary">€{contract.value.toLocaleString('it-IT')}</TableCell>
-                    <TableCell className="text-right pr-6"><Button variant="ghost" size="icon" className="h-8 w-8 text-primary opacity-0 group-hover:opacity-100" onClick={() => setViewingContractId(contract.id)}><Eye className="h-4 w-4" /></Button></TableCell>
-                  </TableRow>
-                ))}
+                {allJobs.filter(j => !j.id.startsWith('SCD-')).map((contract) => {
+                  const progress = calculateProgress(contract.items);
+                  return (
+                    <TableRow key={contract.id} className="hover:bg-slate-50/50 transition-colors group">
+                      <TableCell className="text-xs font-medium text-slate-500 pl-6">{contract.startDate}</TableCell>
+                      <TableCell className="font-mono text-xs font-black text-primary uppercase">{contract.id}</TableCell>
+                      <TableCell className="font-bold text-sm text-slate-700">{allClients.find(c => c.id === contract.clientId)?.name || 'N/D'}</TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-3 w-full max-w-[120px]">
+                          <Progress value={progress} className="h-1.5" />
+                          <span className="text-[10px] font-black text-slate-500">{progress}%</span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right font-black text-primary">€{contract.value.toLocaleString('it-IT')}</TableCell>
+                      <TableCell className="text-right pr-6"><Button variant="ghost" size="icon" className="h-8 w-8 text-primary opacity-0 group-hover:opacity-100" onClick={() => setViewingContractId(contract.id)}><Eye className="h-4 w-4" /></Button></TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           </CardContent>
