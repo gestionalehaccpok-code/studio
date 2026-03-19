@@ -152,7 +152,7 @@ export default function ContrattiPage() {
   });
 
   // Checklist Item adding state
-  const [newChecklistLabels, setNewChecklistLabels] = useState<Record<number, string>>({});
+  const [newChecklistLabels, setNewChecklistLabels] = useState<Record<string, string>>({});
 
   // Signature States
   const [signatureMethod, setSignatureMethod] = useState<'grafica' | 'otp' | 'email_otp'>('grafica');
@@ -382,7 +382,8 @@ export default function ContrattiPage() {
       paymentStatus: status === 'draft' ? 'non_saldato' : (newContractData.initialPayment! >= adjustedTotal ? 'saldato' : (wizardInstallments.length > 0 ? 'pagamento_rateale' : 'da_incassare')),
       installments: wizardInstallments,
       signature: finalSignature,
-      globalStatus: 'pending'
+      globalStatus: 'pending',
+      globalChecklist: []
     } as Contract;
 
     addJob(JSON.parse(JSON.stringify(finalContract)));
@@ -440,8 +441,10 @@ export default function ContrattiPage() {
   const selectedPaymentContract = useMemo(() => allJobs.find(j => j.id === viewingPaymentsId), [allJobs, viewingPaymentsId]);
   const selectedWorkContract = useMemo(() => allJobs.find(j => j.id === assigningWorkId), [allJobs, assigningWorkId]);
 
-  const handleUpdateGlobalStatusFromChecklist = (contractId: string, items: ContractLineItem[]) => {
-    const allChecklistItems = items.flatMap(i => i.operationalChecklist || []);
+  const handleUpdateGlobalStatusFromChecklist = (contractId: string, items: ContractLineItem[], globalChecklist: OperationalChecklistItem[]) => {
+    const allServiceItems = items.flatMap(i => i.operationalChecklist || []);
+    const allChecklistItems = [...allServiceItems, ...globalChecklist];
+    
     if (allChecklistItems.length === 0) return;
 
     const completedCount = allChecklistItems.filter(c => c.completed).length;
@@ -456,45 +459,77 @@ export default function ContrattiPage() {
     updateJob(contractId, { globalStatus: newStatus });
   };
 
-  const handleAddChecklistItem = (itemIdx: number) => {
-    const label = newChecklistLabels[itemIdx];
+  const handleAddChecklistItem = (itemIdx: number | 'global') => {
+    const key = itemIdx === 'global' ? 'global' : itemIdx.toString();
+    const label = newChecklistLabels[key];
     if (!label || !selectedWorkContract) return;
 
-    const nextItems = [...(selectedWorkContract.items || [])];
     const newItem: OperationalChecklistItem = {
       id: `CHK-${Date.now()}`,
       label: label,
       completed: false
     };
 
-    nextItems[itemIdx].operationalChecklist = [...(nextItems[itemIdx].operationalChecklist || []), newItem];
-    updateJob(selectedWorkContract.id, { items: nextItems });
-    setNewChecklistLabels({ ...newChecklistLabels, [itemIdx]: "" });
-    handleUpdateGlobalStatusFromChecklist(selectedWorkContract.id, nextItems);
-  };
-
-  const handleRemoveChecklistItem = (itemIdx: number, chkId: string) => {
-    if (!selectedWorkContract) return;
-    const nextItems = [...(selectedWorkContract.items || [])];
-    nextItems[itemIdx].operationalChecklist = (nextItems[itemIdx].operationalChecklist || []).filter(c => c.id !== chkId);
-    updateJob(selectedWorkContract.id, { items: nextItems });
-    handleUpdateGlobalStatusFromChecklist(selectedWorkContract.id, nextItems);
-  };
-
-  const handleToggleChecklistItem = (itemIdx: number, chkId: string) => {
-    if (!selectedWorkContract) return;
-    const nextItems = [...(selectedWorkContract.items || [])];
-    const chkIdx = nextItems[itemIdx].operationalChecklist?.findIndex(c => c.id === chkId);
-    if (chkIdx !== undefined && chkIdx !== -1) {
-      const current = nextItems[itemIdx].operationalChecklist![chkIdx];
-      nextItems[itemIdx].operationalChecklist![chkIdx] = { 
-        ...current, 
-        completed: !current.completed,
-        completedAt: !current.completed ? format(new Date(), 'dd/MM/yyyy HH:mm') : undefined,
-        completedBy: !current.completed ? currentUserProfile?.name : undefined
-      };
+    if (itemIdx === 'global') {
+      const nextGlobal = [...(selectedWorkContract.globalChecklist || []), newItem];
+      updateJob(selectedWorkContract.id, { globalChecklist: nextGlobal });
+      handleUpdateGlobalStatusFromChecklist(selectedWorkContract.id, selectedWorkContract.items || [], nextGlobal);
+    } else {
+      const nextItems = [...(selectedWorkContract.items || [])];
+      nextItems[itemIdx].operationalChecklist = [...(nextItems[itemIdx].operationalChecklist || []), newItem];
       updateJob(selectedWorkContract.id, { items: nextItems });
-      handleUpdateGlobalStatusFromChecklist(selectedWorkContract.id, nextItems);
+      handleUpdateGlobalStatusFromChecklist(selectedWorkContract.id, nextItems, selectedWorkContract.globalChecklist || []);
+    }
+    
+    setNewChecklistLabels({ ...newChecklistLabels, [key]: "" });
+  };
+
+  const handleRemoveChecklistItem = (itemIdx: number | 'global', chkId: string) => {
+    if (!selectedWorkContract) return;
+    
+    if (itemIdx === 'global') {
+      const nextGlobal = (selectedWorkContract.globalChecklist || []).filter(c => c.id !== chkId);
+      updateJob(selectedWorkContract.id, { globalChecklist: nextGlobal });
+      handleUpdateGlobalStatusFromChecklist(selectedWorkContract.id, selectedWorkContract.items || [], nextGlobal);
+    } else {
+      const nextItems = [...(selectedWorkContract.items || [])];
+      nextItems[itemIdx].operationalChecklist = (nextItems[itemIdx].operationalChecklist || []).filter(c => c.id !== chkId);
+      updateJob(selectedWorkContract.id, { items: nextItems });
+      handleUpdateGlobalStatusFromChecklist(selectedWorkContract.id, nextItems, selectedWorkContract.globalChecklist || []);
+    }
+  };
+
+  const handleToggleChecklistItem = (itemIdx: number | 'global', chkId: string) => {
+    if (!selectedWorkContract) return;
+    
+    if (itemIdx === 'global') {
+      const nextGlobal = [...(selectedWorkContract.globalChecklist || [])];
+      const chkIdx = nextGlobal.findIndex(c => c.id === chkId);
+      if (chkIdx !== -1) {
+        const current = nextGlobal[chkIdx];
+        nextGlobal[chkIdx] = { 
+          ...current, 
+          completed: !current.completed,
+          completedAt: !current.completed ? format(new Date(), 'dd/MM/yyyy HH:mm') : undefined,
+          completedBy: !current.completed ? currentUserProfile?.name : undefined
+        };
+        updateJob(selectedWorkContract.id, { globalChecklist: nextGlobal });
+        handleUpdateGlobalStatusFromChecklist(selectedWorkContract.id, selectedWorkContract.items || [], nextGlobal);
+      }
+    } else {
+      const nextItems = [...(selectedWorkContract.items || [])];
+      const chkIdx = nextItems[itemIdx].operationalChecklist?.findIndex(c => c.id === chkId);
+      if (chkIdx !== undefined && chkIdx !== -1) {
+        const current = nextItems[itemIdx].operationalChecklist![chkIdx];
+        nextItems[itemIdx].operationalChecklist![chkIdx] = { 
+          ...current, 
+          completed: !current.completed,
+          completedAt: !current.completed ? format(new Date(), 'dd/MM/yyyy HH:mm') : undefined,
+          completedBy: !current.completed ? currentUserProfile?.name : undefined
+        };
+        updateJob(selectedWorkContract.id, { items: nextItems });
+        handleUpdateGlobalStatusFromChecklist(selectedWorkContract.id, nextItems, selectedWorkContract.globalChecklist || []);
+      }
     }
   };
 
@@ -1003,7 +1038,9 @@ export default function ContrattiPage() {
                 <div className="p-3 bg-blue-600 text-white rounded-2xl shadow-lg"><ClipboardList className="h-8 w-8" /></div>
                 <div>
                   <DialogTitle className="text-2xl font-black">Gestione Operativa Commessa</DialogTitle>
-                  <p className="text-[10px] font-black uppercase text-blue-700">Pianificazione e controllo checklist</p>
+                  <p className="text-[10px] font-black uppercase text-blue-700">
+                    {allClients.find(c => c.id === selectedWorkContract?.clientId)?.name} • {selectedWorkContract?.id}
+                  </p>
                 </div>
               </div>
             </DialogHeader>
@@ -1012,20 +1049,12 @@ export default function ContrattiPage() {
                 <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
                   <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest flex items-center gap-2"><Calendar className="h-3 w-3" /> Pianificazione</Label>
                   <div className="space-y-4">
-                    <div className="space-y-1.5">
-                      <p className="text-[9px] font-black text-slate-400 uppercase">Titolo Commessa</p>
-                      <Input 
-                        value={selectedWorkContract?.title || ""} 
-                        onChange={(e) => updateJob(selectedWorkContract!.id, { title: e.target.value })}
-                        className="h-10 font-bold border-none bg-slate-50"
-                      />
-                    </div>
                     <div className="flex items-center justify-between gap-4">
                       <div className="flex-1 space-y-1.5">
-                        <p className="text-[9px] font-black text-slate-400 uppercase">Scadenza Prevista</p>
+                        <p className="text-[9px] font-black text-slate-400 uppercase">Scadenza Consegna Prevista</p>
                         <Input 
                           type="date"
-                          value={selectedWorkContract?.technicalDeadline || ""} 
+                          value={selectedWorkContract?.technicalDeadline || calculateBusinessDeadline(selectedWorkContract?.startDate)} 
                           onChange={(e) => updateJob(selectedWorkContract!.id, { technicalDeadline: e.target.value })}
                           className="h-10 font-bold border-none bg-slate-50"
                         />
@@ -1065,6 +1094,37 @@ export default function ContrattiPage() {
                 </Card>
               </div>
 
+              {/* Checklist Generale */}
+              <div className="space-y-4">
+                <h4 className="text-[10px] font-black uppercase text-primary tracking-widest px-2 flex items-center gap-2"><ShieldCheck className="h-4 w-4" /> Checklist Generale</h4>
+                <Card className="p-6 rounded-3xl border-none shadow-sm space-y-6 bg-white">
+                  <div className="space-y-4">
+                    {(selectedWorkContract?.globalChecklist || []).map((chk) => (
+                      <div key={chk.id} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl group">
+                        <div className="flex items-center gap-3">
+                          <Checkbox checked={chk.completed} onCheckedChange={() => handleToggleChecklistItem('global', chk.id)} />
+                          <span className={cn("text-xs font-bold", chk.completed && "line-through text-muted-foreground")}>{chk.label}</span>
+                        </div>
+                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive opacity-0 group-hover:opacity-100" onClick={() => handleRemoveChecklistItem('global', chk.id)}>
+                          <Trash className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    ))}
+                    <div className="flex gap-2">
+                      <Input 
+                        placeholder="Aggiungi compito generale..." 
+                        className="h-10 rounded-xl border-dashed"
+                        value={newChecklistLabels['global'] || ""}
+                        onChange={(e) => setNewChecklistLabels({ ...newChecklistLabels, global: e.target.value })}
+                        onKeyDown={(e) => e.key === 'Enter' && handleAddChecklistItem('global')}
+                      />
+                      <Button variant="outline" className="h-10 px-4 rounded-xl font-bold" onClick={() => handleAddChecklistItem('global')}>Aggiungi</Button>
+                    </div>
+                  </div>
+                </Card>
+              </div>
+
+              {/* Checklist per Servizio */}
               <div className="space-y-6">
                 <h4 className="text-[10px] font-black uppercase text-slate-500 tracking-widest px-2 flex items-center gap-2"><ListTodo className="h-4 w-4" /> Checklist per Servizio</h4>
                 {selectedWorkContract?.items?.map((item, idx) => (
@@ -1072,9 +1132,30 @@ export default function ContrattiPage() {
                     <div className="flex items-center justify-between border-b pb-4">
                       <div className="flex items-center gap-3">
                         <div className="p-2 bg-slate-100 rounded-xl text-slate-500"><Package className="h-5 w-5" /></div>
-                        <p className="font-black text-sm uppercase tracking-tight">{item.name}</p>
+                        <div>
+                          <p className="font-black text-sm uppercase tracking-tight">{item.name}</p>
+                          <p className="text-[9px] font-bold text-muted-foreground uppercase">Quantità: {item.qty} • Prezzo: €{item.price.toLocaleString('it-IT')}</p>
+                        </div>
                       </div>
                     </div>
+                    
+                    {item.trainees && item.trainees.length > 0 && (
+                      <div className="space-y-3">
+                        <Label className="text-[9px] font-black uppercase text-primary">Elenco Partecipanti ({item.trainees.length})</Label>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                          {item.trainees.map((t, tIdx) => (
+                            <div key={tIdx} className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-[10px]">
+                              <p className="font-black text-slate-700 uppercase">{t.name}</p>
+                              <p className="text-slate-500 font-bold uppercase">{t.jobRole} • {t.birthPlace} ({t.birthDate})</p>
+                              <div className="mt-1 pt-1 border-t border-slate-200 flex gap-2">
+                                <span className="flex items-center gap-1"><Mail className="h-2.5 w-2.5" /> {t.email}</span>
+                                <span className="flex items-center gap-1"><Phone className="h-2.5 w-2.5" /> {t.phone}</span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                     
                     <div className="space-y-4">
                       {(item.operationalChecklist || []).map((chk) => (
@@ -1093,8 +1174,8 @@ export default function ContrattiPage() {
                         <Input 
                           placeholder="Aggiungi compito alla checklist..." 
                           className="h-10 rounded-xl border-dashed"
-                          value={newChecklistLabels[idx] || ""}
-                          onChange={(e) => setNewChecklistLabels({ ...newChecklistLabels, [idx]: e.target.value })}
+                          value={newChecklistLabels[idx.toString()] || ""}
+                          onChange={(e) => setNewChecklistLabels({ ...newChecklistLabels, [idx.toString()]: e.target.value })}
                           onKeyDown={(e) => e.key === 'Enter' && handleAddChecklistItem(idx)}
                         />
                         <Button variant="outline" className="h-10 px-4 rounded-xl font-bold" onClick={() => handleAddChecklistItem(idx)}>Aggiungi</Button>

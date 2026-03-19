@@ -33,7 +33,11 @@ import {
   Send,
   Users,
   Trophy,
-  AlertTriangle
+  AlertTriangle,
+  ShieldCheck,
+  Package,
+  Mail,
+  Phone
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -51,6 +55,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { ContractLineItem, OperationalChecklistItem } from "@/lib/types";
 
 export default function OfficeTasksPage() {
   const { jobs, updateJob } = useJobs();
@@ -101,11 +106,11 @@ export default function OfficeTasksPage() {
         const client = clients.find(c => c.id === job.clientId);
         return {
           id: job.id,
-          name: job.title || job.id,
+          name: client?.name || job.id,
           clientName: client?.name || "N/D",
-          deadline: job.technicalDeadline || job.endDate,
+          deadline: job.technicalDeadline || job.startDate,
           status: job.globalStatus || 'pending',
-          operationalChecklist: job.globalChecklist || [],
+          globalChecklist: job.globalChecklist || [],
           items: job.items || [],
           createdBy: job.createdBy
         };
@@ -121,21 +126,57 @@ export default function OfficeTasksPage() {
     });
   }, [globalTasks, searchQuery, statusFilter]);
 
-  const handleToggleChecklistItem = (contractId: string, checklistId: string) => {
+  const handleUpdateGlobalStatusFromChecklist = (contractId: string, items: ContractLineItem[], globalChecklist: OperationalChecklistItem[]) => {
+    const allServiceItems = items.flatMap(i => i.operationalChecklist || []);
+    const allChecklistItems = [...allServiceItems, ...globalChecklist];
+    
+    if (allChecklistItems.length === 0) return;
+
+    const completedCount = allChecklistItems.filter(c => c.completed).length;
+    let newStatus: 'pending' | 'in_progress' | 'completed' = 'pending';
+
+    if (completedCount === allChecklistItems.length) {
+      newStatus = 'completed';
+    } else if (completedCount > 0) {
+      newStatus = 'in_progress';
+    }
+
+    updateJob(contractId, { globalStatus: newStatus });
+  };
+
+  const handleToggleChecklistItem = (contractId: string, itemIdx: number | 'global', checklistId: string) => {
     const job = jobs.find(j => j.id === contractId);
     if (!job || !currentUserProfile) return;
 
-    const checklist = [...(job.globalChecklist || [])];
-    const idx = checklist.findIndex(i => i.id === checklistId);
-    if (idx !== -1) {
-      const isDone = !checklist[idx].completed;
-      checklist[idx] = { 
-        ...checklist[idx], 
-        completed: isDone,
-        completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : undefined,
-        completedBy: isDone ? currentUserProfile.name : undefined
-      };
-      updateJob(contractId, { globalChecklist: checklist });
+    if (itemIdx === 'global') {
+      const checklist = [...(job.globalChecklist || [])];
+      const idx = checklist.findIndex(i => i.id === checklistId);
+      if (idx !== -1) {
+        const isDone = !checklist[idx].completed;
+        checklist[idx] = { 
+          ...checklist[idx], 
+          completed: isDone,
+          completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : undefined,
+          completedBy: isDone ? currentUserProfile.name : undefined
+        };
+        updateJob(contractId, { globalChecklist: checklist });
+        handleUpdateGlobalStatusFromChecklist(contractId, job.items || [], checklist);
+      }
+    } else {
+      const items = [...(job.items || [])];
+      const subList = [...(items[itemIdx].operationalChecklist || [])];
+      const cIdx = subList.findIndex(c => c.id === checklistId);
+      if (cIdx !== -1) {
+        subList[cIdx] = { 
+          ...subList[cIdx], 
+          completed: !subList[cIdx].completed,
+          completedAt: !subList[cIdx].completed ? format(new Date(), 'dd/MM/yyyy HH:mm') : undefined,
+          completedBy: !subList[cIdx].completed ? currentUserProfile.name : undefined
+        };
+        items[itemIdx].operationalChecklist = subList;
+        updateJob(contractId, { items });
+        handleUpdateGlobalStatusFromChecklist(contractId, items, job.globalChecklist || []);
+      }
     }
   };
 
@@ -165,7 +206,6 @@ export default function OfficeTasksPage() {
 
     updateJob(targetContractId, { items: nextItems });
 
-    // Send Notification to contract creator
     if (job.createdBy) {
       addNotification({
         userId: job.createdBy,
@@ -179,7 +219,7 @@ export default function OfficeTasksPage() {
     setTargetContractId(null);
     setTargetItemIdx(null);
     setSuspensionReason("");
-    toast({ title: "Sospensione Notificata", description: "Il consulente è stato informato della motivazione." });
+    toast({ title: "Sospensione Notificata" });
   };
 
   const getStatusBadge = (status: string) => {
@@ -234,7 +274,7 @@ export default function OfficeTasksPage() {
               <TableHeader>
                 <TableRow className="bg-slate-50/50">
                   <TableHead className="font-black uppercase text-[10px] pl-6">Stato</TableHead>
-                  <TableHead className="font-black uppercase text-[10px]">Protocollo / Titolo</TableHead>
+                  <TableHead className="font-black uppercase text-[10px]">Protocollo / Attività</TableHead>
                   <TableHead className="font-black uppercase text-[10px]">Cliente</TableHead>
                   <TableHead className="font-black uppercase text-[10px]">Scadenza Consegna</TableHead>
                   <TableHead className="text-right font-black uppercase text-[10px] pr-6">Azioni</TableHead>
@@ -243,15 +283,15 @@ export default function OfficeTasksPage() {
               <TableBody>
                 {filteredTasks.map((task) => (
                   <React.Fragment key={task.id}>
-                    <TableRow className={cn("hover:bg-slate-50/50", expandedTasks.includes(task.id) && "bg-primary/5")}>
+                    <TableRow className={cn("hover:bg-slate-50/50 transition-colors", expandedTasks.includes(task.id) && "bg-primary/5")}>
                       <TableCell className="pl-6">{getStatusBadge(task.status)}</TableCell>
                       <TableCell>
                         <div className="flex flex-col">
-                          <span className="font-bold text-sm text-slate-800 flex items-center gap-2"><Trophy className="h-3.5 w-3.5 text-primary" /> {task.id}</span>
-                          <span className="text-[10px] font-medium text-muted-foreground uppercase">{task.name}</span>
+                          <span className="font-black text-sm text-slate-800 flex items-center gap-2"><Trophy className="h-3.5 w-3.5 text-primary" /> {task.id}</span>
+                          <span className="text-[10px] font-black text-muted-foreground uppercase">{task.name}</span>
                           <button onClick={() => setExpandedTasks(prev => prev.includes(task.id) ? prev.filter(id => id !== task.id) : [...prev, task.id])} className="text-[10px] font-black text-primary uppercase flex items-center gap-1 mt-1 hover:underline">
                             {expandedTasks.includes(task.id) ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-                            Dettagli Servizi & Checklist
+                            Checklist & Servizi
                           </button>
                         </div>
                       </TableCell>
@@ -269,26 +309,30 @@ export default function OfficeTasksPage() {
                         <TableCell colSpan={5} className="p-0">
                           <div className="p-8 border-b border-primary/10 grid grid-cols-1 md:grid-cols-2 gap-10">
                             <div className="space-y-4">
-                              <h4 className="text-[10px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><ListTodo className="h-3.5 w-3.5" /> Checklist Globale</h4>
+                              <h4 className="text-[10px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><ShieldCheck className="h-3.5 w-3.5" /> Checklist Generale</h4>
                               <div className="bg-white p-5 rounded-2xl border shadow-sm space-y-3">
-                                {task.operationalChecklist.map((item: any) => (
+                                {task.globalChecklist.map((item: any) => (
                                   <div key={item.id} className="flex items-center gap-4">
-                                    <Checkbox id={item.id} checked={item.completed} onCheckedChange={() => handleToggleChecklistItem(task.id, item.id)} />
+                                    <Checkbox id={item.id} checked={item.completed} onCheckedChange={() => handleToggleChecklistItem(task.id, 'global', item.id)} />
                                     <div className="flex-1">
                                       <Label htmlFor={item.id} className={cn("text-xs font-bold cursor-pointer", item.completed && "line-through text-muted-foreground")}>{item.label}</Label>
-                                      {item.completedAt && <p className="text-[9px] text-green-600 font-medium mt-0.5">Completato il {item.completedAt} da {item.completedBy}</p>}
+                                      {item.completedAt && <p className="text-[9px] text-green-600 font-medium mt-0.5">Completato il {item.completedAt}</p>}
                                     </div>
                                   </div>
                                 ))}
+                                {task.globalChecklist.length === 0 && <p className="text-[10px] italic text-muted-foreground text-center py-4">Nessun compito generale definito.</p>}
                               </div>
                             </div>
                             <div className="space-y-4">
-                              <h4 className="text-[10px] font-black uppercase text-slate-500 flex items-center gap-2 tracking-widest"><Briefcase className="h-3.5 w-3.5" /> Stato Servizi e Sotto-Checklist</h4>
+                              <h4 className="text-[10px] font-black uppercase text-slate-500 flex items-center gap-2 tracking-widest"><Package className="h-3.5 w-3.5" /> Checklist per Servizio</h4>
                               <div className="space-y-4">
                                 {task.items.map((item: any, idx: number) => (
                                   <Card key={idx} className="border-none shadow-sm overflow-hidden bg-white">
                                     <div className="p-3 bg-slate-50/50 flex items-center justify-between border-b">
-                                      <span className="text-[10px] font-black uppercase text-slate-700 truncate max-w-[150px]">{item.name}</span>
+                                      <div className="flex flex-col min-w-0">
+                                        <span className="text-[10px] font-black uppercase text-slate-700 truncate max-w-[150px]">{item.name}</span>
+                                        <span className="text-[8px] font-bold text-muted-foreground uppercase">Qty: {item.qty} • €{item.price.toLocaleString('it-IT')}</span>
+                                      </div>
                                       <Select value={item.status} onValueChange={(v) => {
                                         if (v === 'suspended') {
                                           setTargetContractId(task.id);
@@ -317,21 +361,29 @@ export default function OfficeTasksPage() {
                                         </SelectContent>
                                       </Select>
                                     </div>
-                                    <div className="p-3 space-y-2">
-                                      {(item.operationalChecklist || []).map((chk: any) => (
-                                        <div key={chk.id} className="flex items-center gap-2">
-                                          <Checkbox checked={chk.completed} onCheckedChange={() => {
-                                            const nextItems = [...task.items];
-                                            const subList = [...(nextItems[idx].operationalChecklist || [])];
-                                            const cIdx = subList.findIndex((c: any) => c.id === chk.id);
-                                            subList[cIdx] = { ...subList[cIdx], completed: !subList[cIdx].completed };
-                                            nextItems[idx].operationalChecklist = subList;
-                                            updateJob(task.id, { items: nextItems });
-                                          }} />
-                                          <span className={cn("text-[10px] font-bold text-slate-500", chk.completed && "line-through text-muted-foreground")}>{chk.label}</span>
+                                    <div className="p-3 space-y-3">
+                                      {item.trainees && item.trainees.length > 0 && (
+                                        <div className="pb-2 border-b border-dashed">
+                                          <p className="text-[8px] font-black text-primary uppercase mb-1">Corsisti ({item.trainees.length})</p>
+                                          <div className="grid gap-1">
+                                            {item.trainees.map((t: any, tIdx: number) => (
+                                              <div key={tIdx} className="flex flex-col text-[8px] text-slate-500 font-medium">
+                                                <span className="font-bold text-slate-700 uppercase">{t.name}</span>
+                                                <span className="flex items-center gap-1"><Mail className="h-2 w-2" /> {t.email} • <Phone className="h-2 w-2" /> {t.phone}</span>
+                                              </div>
+                                            ))}
+                                          </div>
                                         </div>
-                                      ))}
-                                      {(!item.operationalChecklist || item.operationalChecklist.length === 0) && <p className="text-[9px] italic text-muted-foreground text-center">Nessuna voce dedicata.</p>}
+                                      )}
+                                      <div className="space-y-2">
+                                        {(item.operationalChecklist || []).map((chk: any) => (
+                                          <div key={chk.id} className="flex items-center gap-2">
+                                            <Checkbox checked={chk.completed} onCheckedChange={() => handleToggleChecklistItem(task.id, idx, chk.id)} />
+                                            <span className={cn("text-[10px] font-bold text-slate-500", chk.completed && "line-through text-muted-foreground")}>{chk.label}</span>
+                                          </div>
+                                        ))}
+                                        {(!item.operationalChecklist || item.operationalChecklist.length === 0) && <p className="text-[9px] italic text-muted-foreground text-center">Nessuna voce dedicata.</p>}
+                                      </div>
                                     </div>
                                   </Card>
                                 ))}
@@ -348,7 +400,7 @@ export default function OfficeTasksPage() {
           </CardContent>
         </Card>
 
-        {/* Modal Motivazione Sospensione (Office Tasks) */}
+        {/* Modal Motivazione Sospensione */}
         <Dialog open={isSuspensionModalOpen} onOpenChange={setIsSuspensionModalOpen}>
           <DialogContent className="sm:max-w-[450px] rounded-3xl border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-6 bg-amber-50 border-b border-amber-100">
@@ -358,9 +410,6 @@ export default function OfficeTasksPage() {
               </div>
             </DialogHeader>
             <div className="p-6 space-y-4">
-              <p className="text-xs font-bold text-slate-600 leading-relaxed uppercase tracking-tight">
-                Stai sospendendo un servizio del protocollo: <span className="text-amber-600">{targetContractId}</span>
-              </p>
               <div className="space-y-2">
                 <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Descrivi la causa dell'interruzione *</Label>
                 <Textarea 
@@ -370,12 +419,6 @@ export default function OfficeTasksPage() {
                   onChange={e=>setSuspensionReason(e.target.value)}
                 />
               </div>
-              <Alert className="bg-blue-50 border-blue-100">
-                <Info className="h-4 w-4 text-blue-600" />
-                <AlertDescription className="text-[10px] text-blue-800 font-bold leading-tight">
-                  Una notifica verrà inviata immediatamente al consulente responsabile del contratto.
-                </AlertDescription>
-              </Alert>
             </div>
             <DialogFooter className="p-6 bg-slate-50 border-t flex flex-row items-center justify-between">
               <Button variant="ghost" onClick={()=>{setIsSuspensionModalOpen(false); setTargetContractId(null);}} className="font-bold">Annulla</Button>
