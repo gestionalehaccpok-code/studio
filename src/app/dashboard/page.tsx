@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -70,7 +71,10 @@ export default function DashboardPage() {
     if (!currentUserProfile || !isMounted) return { jobs: [], clients: [] };
     const role = currentUserProfile.role; const myId = currentUserProfile.id; const managedIds = currentUserProfile.managedConsultantIds || [];
     let filteredJobs = jobs; let filteredClients = clients;
-    if (role === 'superadmin' || role === 'ufficio') {}
+    if (role === 'superadmin' || role === 'ufficio') {
+      filteredJobs = jobs;
+      filteredClients = clients;
+    }
     else if (role === 'capo area') {
       const myTeamIds = [myId, ...managedIds];
       filteredClients = clients.filter(c => (c.assignedUserIds || []).some(id => myTeamIds.includes(id)));
@@ -86,20 +90,20 @@ export default function DashboardPage() {
     if (!isMounted || !startDate || !endDate) return [];
     const start = parseISO(startDate); const end = parseISO(endDate); const now = new Date();
     
-    const filteredJobs = accessibleData.jobs.filter(job => {
+    const jobsInPeriod = accessibleData.jobs.filter(job => {
       const jobDate = parseISO(job.startDate);
-      return (job.status === 'active' || job.status === 'terminated' || job.status === 'scheduled') && isWithinInterval(jobDate, { start, end });
+      return (job.status !== 'draft' && job.status !== 'archived') && isWithinInterval(jobDate, { start, end });
     });
 
-    const totalRevenue = filteredJobs.reduce((acc, job) => acc + (job.value || 0), 0);
+    const totalRevenue = jobsInPeriod.reduce((acc, job) => acc + (job.value || 0), 0);
     const totalClientsCount = accessibleData.clients.length;
     
     let daIncassareTotal = 0; 
     let insolutiTotal = 0;
 
-    // Calcolo residui su tutti i lavori attivi/chiusi del database accessibile
+    // Calcolo residui su tutti i contratti attivi dell'utente (non limitati al periodo selezionato per avere il dato globale di cassa)
     accessibleData.jobs.forEach(job => {
-      if (job.status === 'archived') return;
+      if (job.status === 'archived' || job.status === 'draft') return;
       
       const total = job.value || 0;
       const initial = job.initialPayment || 0;
@@ -119,7 +123,7 @@ export default function DashboardPage() {
     });
 
     const newClients = accessibleData.clients.filter(client => client.createdAt && isWithinInterval(parseISO(client.createdAt), { start, end })).length;
-    const averageValue = filteredJobs.length > 0 ? totalRevenue / filteredJobs.length : 0;
+    const averageValue = jobsInPeriod.length > 0 ? totalRevenue / jobsInPeriod.length : 0;
 
     return [
       { name: "Fatturato", value: `€${totalRevenue.toLocaleString('it-IT')}`, icon: Euro, color: "text-green-600", bg: "bg-green-100", description: "Valore acquisito nel periodo" },
@@ -136,7 +140,7 @@ export default function DashboardPage() {
     const start = parseISO(startDate); const end = parseISO(endDate);
     const filteredJobs = accessibleData.jobs.filter(job => {
       const jobDate = parseISO(job.startDate);
-      return (job.status === 'active' || job.status === 'terminated' || job.status === 'scheduled') && isWithinInterval(jobDate, { start, end });
+      return (job.status !== 'draft' && job.status !== 'archived') && isWithinInterval(jobDate, { start, end });
     });
     const clientRevenue: Record<string, number> = {}; const serviceRevenue: Record<string, number> = {}; let totalServiceRevenue = 0;
     filteredJobs.forEach(job => {

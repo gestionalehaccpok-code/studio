@@ -271,8 +271,18 @@ export default function ContrattiPage() {
       const matchesProtocol = !protocolFilter || j.id.toLowerCase().includes(protocolFilter.toLowerCase());
       const matchesClient = !clientFilter || client?.name.toLowerCase().includes(clientFilter.toLowerCase());
       const matchesCreator = creatorFilter === "all" || j.createdBy === creatorFilter;
-      const matchesPayment = paymentStatusFilter === "all" || j.paymentStatus === paymentStatusFilter;
       
+      // Logica dinamica per insoluti nei filtri
+      let matchesPayment = paymentStatusFilter === "all" || j.paymentStatus === paymentStatusFilter;
+      if (paymentStatusFilter === 'insoluto') {
+        const totalCollected = (j.initialPayment || 0) + 
+                               (j.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
+                               (j.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+        const residual = Math.max(0, (j.value || 0) - totalCollected);
+        const daysPassed = differenceInDays(new Date(), parseISO(j.startDate));
+        matchesPayment = residual > 0.01 && daysPassed > 60;
+      }
+
       let matchesDate = true;
       if (dateFrom || dateTo) {
         const jDate = parseISO(j.startDate);
@@ -706,7 +716,16 @@ export default function ContrattiPage() {
                   {filteredJobs.map((job) => {
                     const client = allClients.find(c => c.id === job.clientId);
                     const creator = users.find(u => u.id === job.createdBy);
-                    const isArchivable = job.paymentStatus === 'saldato' && job.globalStatus === 'completed';
+                    
+                    // Calcolo dinamico dello stato pagamento (insoluto se > 60gg)
+                    const totalCollected = (job.initialPayment || 0) + 
+                                           (job.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
+                                           (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+                    const residual = Math.max(0, (job.value || 0) - totalCollected);
+                    const daysPassed = differenceInDays(new Date(), parseISO(job.startDate));
+                    const isOverdue = residual > 0.01 && daysPassed > 60;
+                    
+                    const isArchivable = residual <= 0.01 && job.globalStatus === 'completed';
 
                     return (
                       <TableRow key={job.id} className="hover:bg-slate-50/50 transition-colors group">
@@ -727,12 +746,12 @@ export default function ContrattiPage() {
                         <TableCell>
                           <Badge variant="outline" className={cn(
                             "text-[8px] font-black uppercase border-none px-2 h-5",
-                            job.paymentStatus === 'saldato' ? "bg-green-100 text-green-700" :
+                            residual <= 0.01 ? "bg-green-100 text-green-700" :
+                            isOverdue ? "bg-red-100 text-red-700" :
                             job.paymentStatus === 'pagamento_rateale' ? "bg-blue-100 text-blue-700" :
-                            job.paymentStatus === 'insoluto' ? "bg-red-100 text-red-700" :
                             "bg-slate-100 text-slate-600"
                           )}>
-                            {job.paymentStatus?.replace('_', ' ')}
+                            {isOverdue ? 'insoluto' : (residual <= 0.01 ? 'saldato' : job.paymentStatus?.replace('_', ' '))}
                           </Badge>
                         </TableCell>
                         <TableCell>
