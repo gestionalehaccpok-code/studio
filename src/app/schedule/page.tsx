@@ -12,7 +12,7 @@ import { useUsers } from "@/lib/contexts/UsersContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useUser } from "@/firebase";
 import { useMemo, useState, useEffect } from "react";
-import { format, isWithinInterval, parseISO, addMonths, startOfDay, endOfDay } from "date-fns";
+import { format, isWithinInterval, parseISO, addMonths, startOfDay, endOfDay, isValid } from "date-fns";
 import { 
   Building2, 
   Search, 
@@ -524,13 +524,13 @@ export default function ScadenzarioPage() {
         
         {/* Modale Gestione Scadenza */}
         <Dialog open={isManageModalOpen} onOpenChange={setIsManageModalOpen}>
-          <DialogContent className="sm:max-w-[600px] rounded-3xl border-none shadow-2xl p-0 overflow-hidden">
+          <DialogContent className="sm:max-w-[650px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
               <div className="flex items-center gap-4">
                 <div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><FileEdit className="h-8 w-8" /></div>
                 <div>
                   <DialogTitle className="text-2xl font-black">Gestione Scadenza</DialogTitle>
-                  <p className="text-[10px] font-black uppercase text-primary tracking-widest mt-1">{selectedManageItem?.id} • {selectedManageItem?.clientName}</p>
+                  <p className="text-[10px] font-black uppercase text-primary tracking-widest mt-1">{selectedManageItem?.jobId} • {selectedManageItem?.clientName}</p>
                 </div>
               </div>
             </DialogHeader>
@@ -547,18 +547,43 @@ export default function ScadenzarioPage() {
               </div>
 
               {selectedManageItem?.traineeName && (
-                <div className="space-y-3 p-4 bg-slate-50 rounded-2xl border">
-                  <Label className="text-[10px] font-black uppercase text-primary flex items-center gap-2">
-                    <Users className="h-3.5 w-3.5" /> Dati Corsista Associato
+                <div className="space-y-4 p-6 bg-slate-50 rounded-3xl border border-slate-100 shadow-inner">
+                  <Label className="text-[10px] font-black uppercase text-primary flex items-center gap-2 tracking-widest">
+                    <Users className="h-4 w-4" /> Anagrafica Corsista
                   </Label>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="space-y-1">
                       <p className="text-[9px] font-black text-slate-400 uppercase">Nominativo</p>
-                      <p className="text-xs font-bold uppercase">{selectedManageItem.traineeName}</p>
+                      <p className="text-sm font-black uppercase text-slate-700">{selectedManageItem.traineeName}</p>
                     </div>
-                    <div>
+                    <div className="space-y-1">
                       <p className="text-[9px] font-black text-slate-400 uppercase">Mansione</p>
-                      <p className="text-xs font-bold uppercase">{selectedManageItem.traineeDetails?.jobRole || 'N/D'}</p>
+                      <p className="text-sm font-bold uppercase text-slate-600">{selectedManageItem.traineeDetails?.jobRole || 'N/D'}</p>
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-[9px] font-black text-slate-400 uppercase">Luogo e Data di Nascita</p>
+                      <p className="text-xs font-medium text-slate-600 uppercase">
+                        {selectedManageItem.traineeDetails?.birthPlace || 'N/D'} 
+                        {selectedManageItem.traineeDetails?.birthDate ? ` • ${format(parseISO(selectedManageItem.traineeDetails.birthDate), 'dd/MM/yyyy')}` : ''}
+                      </p>
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-[9px] font-black text-slate-400 uppercase">Contatti Diretti</p>
+                      <div className="flex flex-col gap-1">
+                        {selectedManageItem.traineeDetails?.email && (
+                          <span className="text-[10px] flex items-center gap-1.5 font-bold text-slate-500">
+                            <Mail className="h-3 w-3 text-primary" /> {selectedManageItem.traineeDetails.email}
+                          </span>
+                        )}
+                        {selectedManageItem.traineeDetails?.phone && (
+                          <span className="text-[10px] flex items-center gap-1.5 font-bold text-slate-500">
+                            <Phone className="h-3 w-3 text-primary" /> {selectedManageItem.traineeDetails.phone}
+                          </span>
+                        )}
+                        {!selectedManageItem.traineeDetails?.email && !selectedManageItem.traineeDetails?.phone && (
+                          <span className="text-xs italic text-muted-foreground">Nessun contatto</span>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
