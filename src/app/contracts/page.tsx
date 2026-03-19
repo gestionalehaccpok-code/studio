@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -98,6 +97,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { suggestContractClauses } from "@/ai/flows/ai-contract-clause-suggester";
 import { extractTraineeData } from "@/ai/flows/ai-trainee-data-extractor";
 import { uploadFileToStorage, deleteFileFromStorage } from "@/lib/storage-utils";
+import ClientForm from "@/components/clients/ClientForm";
 
 export default function ContrattiPage() {
   const { jobs: allJobs, addJob, updateJob, deleteJob } = useJobs();
@@ -152,7 +152,7 @@ export default function ContrattiPage() {
   // New Contract Wizard State
   const [wizardStep, setWizardStep] = useState(1);
   const [isCreatingNewClient, setIsCreatingNewClient] = useState(false);
-  const [newClientData, setNewClientData] = useState({ name: "", vatNumber: "", email: "", city: "", address: "" });
+  const [newClientData, setNewClientData] = useState<Partial<Client>>({ name: "", vatNumber: "", email: "", city: "", address: "", assignedUserIds: [] });
   const [newContractData, setNewContractData] = useState<Partial<Contract>>({
     clientId: "",
     title: "",
@@ -263,22 +263,16 @@ export default function ContrattiPage() {
         const assignedIds = Array.from(new Set([...adminAndOfficeIds, currentUserProfile!.id]));
         const cId = `CLI-${Date.now()}`;
         const newClient: Client = {
+          ...newClientData,
           id: cId,
-          name: newClientData.name,
-          vatNumber: newClientData.vatNumber,
-          email: newClientData.email,
-          city: newClientData.city,
-          address: newClientData.address,
-          legalRepresentative: "",
-          province: "",
-          isLegalSameAsOperating: true,
-          pec: "",
-          sdi: "",
-          phone: "",
-          contractIds: [],
           assignedUserIds: assignedIds,
-          createdAt: new Date().toISOString()
-        };
+          createdAt: new Date().toISOString(),
+          contractIds: [],
+          isArchived: false,
+          orgChart: [],
+          documents: [],
+          isLegalSameAsOperating: newClientData.isLegalSameAsOperating ?? true
+        } as Client;
         addClient(newClient);
         setNewContractData({ ...newContractData, clientId: cId });
         setIsCreatingNewClient(false);
@@ -513,7 +507,7 @@ export default function ContrattiPage() {
     setWizardStep(1);
     setClientSearch("");
     setIsCreatingNewClient(false);
-    setNewClientData({ name: "", vatNumber: "", email: "", city: "", address: "" });
+    setNewClientData({ name: "", vatNumber: "", email: "", city: "", address: "", assignedUserIds: [] });
     setNewContractData({
       clientId: "", title: "", type: "consulenza", startDate: format(new Date(), 'yyyy-MM-dd'),
       endDate: format(addMonths(new Date(), 12), 'yyyy-MM-dd'), items: [], clauses: [], value: 0,
@@ -849,17 +843,26 @@ export default function ContrattiPage() {
                       </div>
                     </>
                   ) : (
-                    <Card className="max-w-3xl mx-auto p-10 rounded-[3rem] shadow-2xl border-none space-y-8">
-                      <div className="flex items-center gap-4 border-b pb-6"><Button variant="ghost" size="icon" onClick={() => setIsCreatingNewClient(false)}><ChevronLeft className="h-6 w-6" /></Button><div><h3 className="text-2xl font-black">Nuova Anagrafica Rapida</h3><p className="text-xs text-muted-foreground font-medium">Inserisci i dati essenziali per il contratto.</p></div></div>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div className="space-y-2"><Label className="text-[10px] uppercase font-black ml-1">Ragione Sociale *</Label><Input value={newClientData.name} onChange={e=>setNewClientData({...newClientData, name: e.target.value})} className="h-12 rounded-xl" /></div>
-                        <div className="space-y-2"><Label className="text-[10px] uppercase font-black ml-1">P.IVA / C.F. *</Label><Input value={newClientData.vatNumber} onChange={e=>setNewClientData({...newClientData, vatNumber: e.target.value})} className="h-12 rounded-xl" /></div>
-                        <div className="space-y-2"><Label className="text-[10px] uppercase font-black ml-1">Email Principale *</Label><Input value={newClientData.email} onChange={e=>setNewClientData({...newClientData, email: e.target.value})} className="h-12 rounded-xl" /></div>
-                        <div className="space-y-2"><Label className="text-[10px] uppercase font-black ml-1">Città</Label><Input value={newClientData.city} onChange={e=>setNewClientData({...newClientData, city: e.target.value})} className="h-12 rounded-xl" /></div>
-                        <div className="col-span-2 space-y-2"><Label className="text-[10px] uppercase font-black ml-1">Indirizzo Operativo</Label><Input value={newClientData.address} onChange={e=>setNewClientData({...newClientData, address: e.target.value})} className="h-12 rounded-xl" /></div>
+                    <div className="max-w-4xl mx-auto space-y-8">
+                      <div className="flex items-center gap-4 bg-white p-6 rounded-3xl shadow-sm border">
+                        <Button variant="ghost" size="icon" onClick={() => setIsCreatingNewClient(false)} className="rounded-xl">
+                          <ChevronLeft className="h-6 w-6" />
+                        </Button>
+                        <div>
+                          <h3 className="text-2xl font-black uppercase tracking-tight">Nuova Anagrafica Rapida</h3>
+                          <p className="text-xs text-muted-foreground font-medium uppercase">Registrazione completa del nuovo committente con AI</p>
+                        </div>
                       </div>
-                      <Alert className="bg-blue-50 border-none"><Info className="h-4 w-4 text-primary" /><AlertDescription className="text-[10px] font-bold text-blue-800">Il cliente verrà associato automaticamente a te, al Superadmin e all'Ufficio.</AlertDescription></Alert>
-                    </Card>
+                      <div className="bg-white p-10 rounded-[2.5rem] shadow-xl border-none">
+                        <ClientForm formData={newClientData} setFormData={setNewClientData} />
+                      </div>
+                      <Alert className="bg-blue-50 border-none rounded-2xl">
+                        <Info className="h-4 w-4 text-primary" />
+                        <AlertDescription className="text-[10px] font-bold text-blue-800 uppercase">
+                          Il cliente verrà associato automaticamente a te, al Superadmin e all'Ufficio per la gestione delle pratiche.
+                        </AlertDescription>
+                      </Alert>
+                    </div>
                   )}
                 </div>
               )}
@@ -1034,7 +1037,6 @@ export default function ContrattiPage() {
                 </div>
               )}
 
-              {/* Step 6: Clausole */}
               {wizardStep === 6 && (
                 <div className="flex-1 overflow-y-auto p-10 animate-in fade-in">
                   <div className="max-w-4xl mx-auto space-y-8">
