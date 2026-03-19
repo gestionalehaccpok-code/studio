@@ -79,7 +79,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import { format, parseISO, addMonths, addDays, differenceInDays, startOfMonth, endOfMonth, isWithinInterval, startOfDay, endOfDay, isValid, addBusinessDays } from "date-fns";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -1106,8 +1106,8 @@ export default function ContrattiPage() {
                   </div>
                 </TabsContent>
 
-                <TabsContent value="preview" className="flex-1 overflow-hidden m-0 p-0 bg-slate-200/50">
-                  <ScrollArea className="h-full w-full p-10">
+                <TabsContent value="preview" className="flex-1 overflow-hidden m-0 p-0 bg-slate-200/50 data-[state=active]:flex data-[state=active]:flex-col">
+                  <ScrollArea className="flex-1 w-full p-10">
                     <div id="contract-graphical-view" className="max-w-[210mm] mx-auto bg-white shadow-2xl p-[20mm] min-h-[297mm] text-slate-800 flex flex-col font-serif relative">
                       {/* Header Documento */}
                       <div className="flex justify-between items-start border-b-2 border-primary pb-8 mb-10">
@@ -1295,6 +1295,7 @@ export default function ContrattiPage() {
                         </div>
                       )}
                     </div>
+                    <ScrollBar orientation="vertical" />
                   </ScrollArea>
                 </TabsContent>
               </Tabs>
