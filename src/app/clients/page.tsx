@@ -77,7 +77,7 @@ import { useUser } from "@/firebase";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Client, InspectionReport, Contract, OrgMember, ClientDocument, TraineeInfo } from "@/lib/types";
+import { Client, InspectionReport, Contract, OrgMember, ClientDocument } from "@/lib/types";
 import ClientForm from "@/components/clients/ClientForm";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -91,25 +91,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import Image from "next/image";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
-import { downloadPdf } from "@/lib/pdf-export";
-import { format, parseISO, isAfter } from "date-fns";
+import { format, parseISO } from "date-fns";
 import { cn } from "@/lib/utils";
-import * as XLSX from "xlsx";
-import { processExcelRow } from "@/ai/flows/ai-excel-import-helper";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Textarea } from "@/components/ui/textarea";
 
-const HACCP_CATEGORIES = [
-  "Documenti",
-  "Formazione",
-  "Tamponi/Prelievi"
-];
-
-const SAFETY_CATEGORIES = [
-  "Documenti",
-  "Formazione",
-  "Altro"
-];
+const HACCP_CATEGORIES = ["Documenti", "Formazione", "Tamponi/Prelievi"];
+const SAFETY_CATEGORIES = ["Documenti", "Formazione", "Altro"];
 
 const PROVINCE_TO_REGION: Record<string, string> = {
   'CH': 'Abruzzo', 'AQ': 'Abruzzo', 'PE': 'Abruzzo', 'TE': 'Abruzzo',
@@ -135,19 +121,15 @@ const PROVINCE_TO_REGION: Record<string, string> = {
 };
 
 const REGIONS = Object.values(PROVINCE_TO_REGION).filter((v, i, a) => a.indexOf(v) === i).sort();
-const IBAN_CHEMICHAL = "IT26T0542441990000000155732";
 
 export default function ClientsPage() {
   const { clients, addClient, updateClient, deleteClient } = useClients();
-  const { jobs, updateJob } = useJobs();
+  const { jobs } = useJobs();
   const { users } = useUsers();
-  const { reports } = useInspections();
   const { services: catalogServices } = useServices();
-  const { addNotification } = useNotifications();
   const { user: authUser } = useUser();
   const { toast } = useToast();
   
-  const attestationInputRef = useRef<HTMLInputElement>(null);
   const haccpDocInputRef = useRef<HTMLInputElement>(null);
   const safetyDocInputRef = useRef<HTMLInputElement>(null);
   
@@ -156,12 +138,7 @@ export default function ClientsPage() {
   const [isManageModalOpen, setIsManageModalOpen] = useState(false);
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
   const [isMounted, setIsMounted] = useState(false);
-  const [viewingContractId, setViewingContractId] = useState<string | null>(null);
-  const [viewingReportId, setViewingReportId] = useState<string | null>(null);
-  const [isExporting, setIsExporting] = useState(false);
-  const [isExportingReport, setIsExportingReport] = useState(false);
   const [activeTab, setActiveTab] = useState<"active" | "archived">("active");
-  const [chatMessage, setChatMessage] = useState("");
 
   // Categories states
   const [newHaccpCategory, setNewHaccpCategory] = useState(HACCP_CATEGORIES[0]);
@@ -178,21 +155,6 @@ export default function ClientsPage() {
   const [cityFilter, setCityFilter] = useState("");
   const [provinceFilter, setProvinceFilter] = useState("all");
   const [serviceFilter, setServiceFilter] = useState("all");
-
-  const viewingContract = useMemo(() => 
-    jobs.find(j => j.id === viewingContractId) || null, 
-    [jobs, viewingContractId]
-  );
-
-  const viewingReport = useMemo(() => 
-    reports.find(r => r.id === viewingReportId) || null, 
-    [reports, viewingReportId]
-  );
-
-  // Organigramma States
-  const [isImportFromTrainingOpen, setIsImportFromTrainingOpen] = useState(false);
-  const [editingOrgMember, setEditingOrgMember] = useState<OrgMember | null>(null);
-  const [isOrgMemberModalOpen, setIsOrgMemberModalOpen] = useState(false);
 
   useEffect(() => {
     setIsMounted(true);
@@ -212,22 +174,15 @@ export default function ClientsPage() {
     const myId = currentUserProfile.id;
     const managedIds = currentUserProfile.managedConsultantIds || [];
 
-    let filtered = clients;
-
     if (role === 'superadmin' || role === 'ufficio') {
-      // Vedono tutto
+      return clients;
     } else if (role === 'capo area') {
       const myTeamIds = [myId, ...managedIds];
-      filtered = clients.filter(c => (c.assignedUserIds || []).some(id => myTeamIds.includes(id)));
+      return clients.filter(c => (c.assignedUserIds || []).some(id => myTeamIds.includes(id)));
     } else {
-      filtered = clients.filter(c => (c.assignedUserIds || []).includes(myId));
+      return clients.filter(c => (c.assignedUserIds || []).includes(myId));
     }
-
-    return filtered;
   }, [clients, currentUserProfile]);
-
-  const activeCount = useMemo(() => baseAccessibleClients.filter(c => !c.isArchived).length, [baseAccessibleClients]);
-  const archivedCount = baseAccessibleClients.length - activeCount;
 
   const filteredClientsList = useMemo(() => {
     const listByTab = activeTab === 'active' 
@@ -235,16 +190,16 @@ export default function ClientsPage() {
       : baseAccessibleClients.filter(c => c.isArchived);
 
     return listByTab.filter(c => {
-      const matchesSearch = c.name.toLowerCase().includes(searchQuery.toLowerCase()) || c.vatNumber.includes(searchQuery);
+      const matchesSearch = c.name.toLowerCase().includes(searchQuery.toLowerCase()) || (c.vatNumber || "").includes(searchQuery);
       const clientRegion = PROVINCE_TO_REGION[c.province?.toUpperCase()] || "";
       const matchesRegion = regionFilter === "all" || clientRegion === regionFilter;
       const matchesUser = userFilter === "all" || (c.assignedUserIds || []).includes(userFilter);
-      const matchesCity = !cityFilter || c.city?.toLowerCase().includes(cityFilter.toLowerCase());
+      const matchesCity = !cityFilter || (c.city || "").toLowerCase().includes(cityFilter.toLowerCase());
       const matchesProvince = provinceFilter === "all" || c.province?.toUpperCase() === provinceFilter;
       
       let matchesService = true;
       if (serviceFilter !== "all") {
-        const clientJobs = jobs.filter(j => j.clientId === c.id && !j.id.startsWith('SCD-'));
+        const clientJobs = jobs.filter(j => j.clientId === c.id);
         const clientCategories = clientJobs.flatMap(j => (j.items || []).map(item => catalogServices.find(s => s.id === item.serviceId)?.category)).filter(Boolean);
         matchesService = clientCategories.includes(serviceFilter);
       }
@@ -287,6 +242,7 @@ export default function ClientsPage() {
       orgChart: formData.orgChart || [],
       documents: formData.documents || [],
       isArchived: selectedClient?.isArchived || false,
+      createdAt: selectedClient?.createdAt || new Date().toISOString()
     } as Client;
 
     const cleanData = JSON.parse(JSON.stringify(clientData));
@@ -301,6 +257,16 @@ export default function ClientsPage() {
       setIsAddModalOpen(false);
     }
     setSelectedClient(null);
+  };
+
+  const handleDeleteClient = (id: string) => {
+    deleteClient(id);
+    toast({ title: "Cliente Eliminato", variant: "destructive" });
+  };
+
+  const handleArchiveClient = (client: Client) => {
+    updateClient(client.id, { isArchived: !client.isArchived });
+    toast({ title: client.isArchived ? "Cliente Ripristinato" : "Cliente Archiviato" });
   };
 
   const handleUploadClientDoc = (e: React.ChangeEvent<HTMLInputElement>, section: 'haccp' | 'sicurezza') => {
@@ -327,7 +293,7 @@ export default function ClientsPage() {
         updateClient(selectedClient.id, { documents: updatedDocs });
       }
       
-      toast({ title: "Documento Salvato nel DB", description: `Aggiunto a ${category}` });
+      toast({ title: "Documento Caricato", description: `Aggiunto a ${category}` });
     };
     reader.readAsDataURL(file);
     
@@ -342,7 +308,6 @@ export default function ClientsPage() {
     if (selectedClient) {
       updateClient(selectedClient.id, { documents: updatedDocs });
     }
-    
     toast({ title: "Documento Rimosso" });
   };
 
@@ -369,18 +334,6 @@ export default function ClientsPage() {
     }
   };
 
-  const handleFileDownload = (url: string, filename: string) => {
-    if (!url) return;
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', filename);
-    link.setAttribute('target', '_blank');
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    toast({ title: "Download Avviato" });
-  };
-
   const DocumentSection = ({ section }: { section: 'haccp' | 'sicurezza' }) => {
     const isHaccp = section === 'haccp';
     const categories = isHaccp ? HACCP_CATEGORIES : SAFETY_CATEGORIES;
@@ -390,13 +343,13 @@ export default function ClientsPage() {
 
     return (
       <div className="h-full flex flex-col min-h-0">
-        <div className="space-y-8 flex flex-col h-full">
-          <Card className="border-none shadow-sm bg-white p-6 rounded-2xl">
-            <div className="flex flex-col md:flex-row gap-4 items-end">
-              <div className="flex-1 space-y-2">
+        <div className="space-y-6 flex flex-col h-full">
+          <Card className="border-none shadow-sm bg-slate-50/50 p-6 rounded-2xl">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+              <div className="space-y-2">
                 <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Tipologia Documento</Label>
                 <Select value={currentCategory} onValueChange={setCategory}>
-                  <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner">
+                  <SelectTrigger className="h-11 rounded-xl bg-white border-none shadow-sm">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -404,9 +357,9 @@ export default function ClientsPage() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="flex-1 space-y-2">
-                <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Seleziona File PDF</Label>
-                <Button variant="outline" className="w-full h-11 border-dashed border-2 rounded-xl gap-2 text-primary font-bold" onClick={() => inputRef.current?.click()}>
+              <div className="space-y-2">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Seleziona PDF</Label>
+                <Button variant="outline" className="w-full h-11 border-dashed border-2 rounded-xl gap-2 text-primary font-bold bg-white" onClick={() => inputRef.current?.click()}>
                   <Upload className="h-4 w-4" /> Sfoglia File...
                 </Button>
                 <input type="file" className="hidden" ref={inputRef} accept=".pdf" onChange={(e) => handleUploadClientDoc(e, section)} />
@@ -443,9 +396,6 @@ export default function ClientsPage() {
                               <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-primary hover:bg-primary/5" onClick={() => handleFileView(doc.url)} title="Visualizza">
                                 <Eye className="h-4 w-4" />
                               </Button>
-                              <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-primary hover:bg-primary/5" onClick={() => handleFileDownload(doc.url, doc.name)} title="Scarica">
-                                <FileDown className="h-4 w-4" />
-                              </Button>
                               <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-destructive hover:bg-red-50" onClick={() => handleRemoveClientDoc(doc.id)} title="Rimuovi">
                                 <Trash2 className="h-4 w-4" />
                               </Button>
@@ -464,12 +414,301 @@ export default function ClientsPage() {
     );
   };
 
+  if (!isMounted) return null;
+
   return (
     <DashboardLayout>
       <div className="space-y-8">
-        {/* ... Resto della pagina Anagrafica Clienti ... */}
-        {/* Assicurarsi che le funzioni di salvataggio e gestione documenti siano coerenti */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-black tracking-tighter mb-2">Anagrafica Clienti</h1>
+            <p className="text-muted-foreground font-medium">Gestione centrale del database clienti e documentazione tecnica.</p>
+          </div>
+          <Button onClick={() => { setFormData({ name: "", vatNumber: "", email: "", assignedUserIds: [], orgChart: [], documents: [] }); setIsAddModalOpen(true); }} className="gap-2 rounded-xl shadow-lg h-11 px-6">
+            <Plus className="h-4 w-4" /> Nuovo Cliente
+          </Button>
+        </div>
+
+        {/* Filtri Avanzati */}
+        <Card className="shadow-sm border-none bg-white p-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-6 items-end">
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Cerca Cliente</Label>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input placeholder="Ragione sociale o P.IVA..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs" value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} />
+              </div>
+            </div>
+            
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Regione</Label>
+              <Select value={regionFilter} onValueChange={setRegionFilter}>
+                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tutte le regioni</SelectItem>
+                  {REGIONS.map(r => <SelectItem key={r} value={r}>{r}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Provincia</Label>
+              <Select value={provinceFilter} onValueChange={setProvinceFilter}>
+                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tutte le province</SelectItem>
+                  {uniqueProvinces.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {isAdminOrOffice && (
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Consulente</Label>
+                <Select value={userFilter} onValueChange={setUserFilter}>
+                  <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutti" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tutti i consulenti</SelectItem>
+                    {users.filter(u => u.role !== 'ufficio').map(u => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Categoria Servizio</Label>
+              <Select value={serviceFilter} onValueChange={setServiceFilter}>
+                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tutte le categorie</SelectItem>
+                  {availableCategories.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Button variant="ghost" size="sm" onClick={() => { setSearchQuery(""); setUserFilter("all"); setRegionFilter("all"); setCityFilter(""); setProvinceFilter("all"); setServiceFilter("all"); }} className="text-[10px] font-black uppercase gap-2 h-10 px-4">
+                <X className="h-3 w-3" /> Reset
+              </Button>
+            </div>
+          </div>
+        </Card>
+
+        <Tabs value={activeTab} onValueChange={(v: any) => setActiveTab(v)} className="space-y-6">
+          <TabsList className="bg-white border p-1 h-12 shadow-sm rounded-xl">
+            <TabsTrigger value="active" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
+              <Building2 className="h-4 w-4" /> Clienti Attivi
+            </TabsTrigger>
+            <TabsTrigger value="archived" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
+              <Archive className="h-4 w-4" /> Archivio Storico
+            </TabsTrigger>
+          </TabsList>
+
+          <Card className="shadow-sm border-none bg-white overflow-hidden">
+            <CardContent className="p-0">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-slate-50/50 h-12">
+                    <TableHead className="font-bold uppercase text-[10px] pl-6">Ragione Sociale</TableHead>
+                    <TableHead className="font-bold uppercase text-[10px]">P.IVA / C.F.</TableHead>
+                    <TableHead className="font-bold uppercase text-[10px]">Sede</TableHead>
+                    <TableHead className="font-bold uppercase text-[10px]">Contatti</TableHead>
+                    <TableHead className="font-bold uppercase text-[10px]">Gestito Da</TableHead>
+                    <TableHead className="font-bold uppercase text-[10px]">Documenti</TableHead>
+                    <TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {paginatedClients.map((client) => {
+                    const haccpCount = (client.documents || []).filter(d => d.section === 'haccp').length;
+                    const safetyCount = (client.documents || []).filter(d => d.section === 'sicurezza').length;
+                    
+                    return (
+                      <TableRow key={client.id} className="hover:bg-slate-50/50 transition-colors group">
+                        <TableCell className="pl-6">
+                          <div className="flex flex-col">
+                            <span className="font-black text-sm text-slate-800 uppercase tracking-tight">{client.name}</span>
+                            <span className="text-[10px] text-muted-foreground font-bold uppercase">{client.groupName || "Cliente Standard"}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="font-mono text-xs font-bold text-slate-500">{client.vatNumber}</TableCell>
+                        <TableCell>
+                          <div className="flex flex-col">
+                            <span className="text-xs font-bold text-slate-700">{client.city}</span>
+                            <span className="text-[10px] text-muted-foreground uppercase font-black">{PROVINCE_TO_REGION[client.province?.toUpperCase()] || client.province}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex flex-col gap-0.5">
+                            <span className="text-[10px] flex items-center gap-1.5 font-medium text-slate-600"><Mail className="h-3 w-3 text-primary" /> {client.email}</span>
+                            <span className="text-[10px] flex items-center gap-1.5 font-medium text-slate-600"><Phone className="h-3 w-3 text-primary" /> {client.phone}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex -space-x-2">
+                            {(client.assignedUserIds || []).slice(0, 3).map(uid => {
+                              const u = users.find(x => x.id === uid);
+                              return (
+                                <Avatar key={uid} className="h-7 w-7 border-2 border-white ring-1 ring-slate-100" title={u?.name}>
+                                  <AvatarImage src={`https://picsum.photos/seed/${u?.name}/50/50`} />
+                                  <AvatarFallback className="text-[8px] font-black">{u?.name?.[0]}</AvatarFallback>
+                                </Avatar>
+                              );
+                            })}
+                            {(client.assignedUserIds || []).length > 3 && (
+                              <div className="h-7 w-7 rounded-full bg-slate-100 border-2 border-white flex items-center justify-center text-[8px] font-black text-slate-500">
+                                +{(client.assignedUserIds || []).length - 3}
+                              </div>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex gap-2">
+                            <Badge variant="outline" className={cn("text-[8px] font-black uppercase h-5 px-1.5", haccpCount > 0 ? "bg-blue-50 text-primary border-blue-200" : "bg-slate-50 text-slate-400 border-slate-200")}>
+                              HACCP: {haccpCount}
+                            </Badge>
+                            <Badge variant="outline" className={cn("text-[8px] font-black uppercase h-5 px-1.5", safetyCount > 0 ? "bg-orange-50 text-orange-600 border-orange-200" : "bg-slate-50 text-slate-400 border-slate-200")}>
+                              SICUREZZA: {safetyCount}
+                            </Badge>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right pr-6">
+                          <div className="flex justify-end gap-1">
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => { setSelectedClient(client); setFormData({ ...client }); setIsManageModalOpen(true); }}>
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                            {isAdminOrOffice && (
+                              <Button variant="ghost" size="icon" className={cn("h-8 w-8", client.isArchived ? "text-green-600" : "text-slate-500")} onClick={() => handleArchiveClient(client)} title={client.isArchived ? "Ripristina" : "Archivia"}>
+                                {client.isArchived ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
+                              </Button>
+                            )}
+                            {isAdminOrOffice && (
+                              <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                  <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive"><Trash2 className="h-4 w-4" /></Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                                  <AlertDialogHeader>
+                                    <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
+                                    <AlertDialogTitle className="text-2xl font-black">Elimina Cliente</AlertDialogTitle>
+                                    <AlertDialogDescription className="text-sm font-medium text-slate-600">Sei sicuro di voler eliminare definitivamente <strong>{client.name}</strong>? L'operazione rimuoverà anche i collegamenti ai contratti.</AlertDialogDescription>
+                                  </AlertDialogHeader>
+                                  <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
+                                    <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
+                                    <AlertDialogAction onClick={() => handleDeleteClient(client.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina Definitivamente</AlertDialogAction>
+                                  </AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+              
+              {/* Paginazione */}
+              <div className="p-6 border-t bg-slate-50/30 flex items-center justify-between">
+                <div className="text-xs font-bold text-slate-500">
+                  Mostrati {paginatedClients.length} di {filteredClientsList.length} clienti
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(1)} disabled={currentPage === 1}><ChevronsLeft className="h-4 w-4" /></Button>
+                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))} disabled={currentPage === 1}><ChevronLeft className="h-4 w-4" /></Button>
+                  <div className="flex items-center gap-1 mx-2">
+                    <span className="text-xs font-black text-primary">{currentPage}</span>
+                    <span className="text-xs font-bold text-slate-400">/</span>
+                    <span className="text-xs font-bold text-slate-400">{totalPages || 1}</span>
+                  </div>
+                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))} disabled={currentPage === totalPages || totalPages === 0}><ChevronRight className="h-4 w-4" /></Button>
+                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages || totalPages === 0}><ChevronsRight className="h-4 w-4" /></Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </Tabs>
+
+        {/* Modal Aggiungi Cliente */}
+        <Dialog open={isAddModalOpen} onOpenChange={setIsAddModalOpen}>
+          <DialogContent className="sm:max-w-[900px] h-[85vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><UserPlus className="h-8 w-8" /></div>
+                <div>
+                  <DialogTitle className="text-2xl font-black tracking-tight">Nuova Anagrafica Cliente</DialogTitle>
+                  <DialogDescription className="font-bold text-[10px] uppercase text-primary tracking-widest mt-1">Registrazione nuovo committente</DialogDescription>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="flex-1 overflow-y-auto p-10 bg-slate-50/30">
+              <ClientForm formData={formData} setFormData={setFormData} />
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
+              <Button variant="ghost" className="font-bold rounded-xl px-8" onClick={() => setIsAddModalOpen(false)}>Annulla</Button>
+              <Button onClick={handleSaveClient} className="font-black px-12 rounded-xl h-12 shadow-lg shadow-primary/20 bg-primary text-white hover:bg-primary/90">Salva Cliente</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Gestisci Cliente (Modifica + Documenti) */}
+        <Dialog open={isManageModalOpen} onOpenChange={setIsManageModalOpen}>
+          <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><Building2 className="h-8 w-8" /></div>
+                  <div>
+                    <DialogTitle className="text-2xl font-black tracking-tight uppercase">{selectedClient?.name}</DialogTitle>
+                    <DialogDescription className="font-bold text-[10px] uppercase text-primary tracking-widest mt-1">Gestione Anagrafica e Documentazione</DialogDescription>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <Button onClick={handleSaveClient} className="gap-2 rounded-xl h-10 font-black shadow-md"><Save className="h-4 w-4" /> Salva Modifiche</Button>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="flex-1 overflow-hidden flex flex-col">
+              <Tabs defaultValue="info" className="flex-1 flex flex-col">
+                <div className="px-8 border-b bg-white">
+                  <TabsList className="bg-transparent border-none p-0 h-14">
+                    <TabsTrigger value="info" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold">Informazioni Anagrafiche</TabsTrigger>
+                    <TabsTrigger value="haccp" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold flex gap-2">HACCP <Badge variant="secondary" className="text-[9px] font-black">{(formData.documents || []).filter(d => d.section === 'haccp').length}</Badge></TabsTrigger>
+                    <TabsTrigger value="sicurezza" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold flex gap-2">SICUREZZA <Badge variant="secondary" className="text-[9px] font-black">{(formData.documents || []).filter(d => d.section === 'sicurezza').length}</Badge></TabsTrigger>
+                  </TabsList>
+                </div>
+                <div className="flex-1 overflow-y-auto p-8 bg-slate-50/30">
+                  <TabsContent value="info" className="m-0 max-w-4xl mx-auto"><ClientForm formData={formData} setFormData={setFormData} isEdit /></TabsContent>
+                  <TabsContent value="haccp" className="m-0 h-full"><DocumentSection section="haccp" /></TabsContent>
+                  <TabsContent value="sicurezza" className="m-0 h-full"><DocumentSection section="sicurezza" /></TabsContent>
+                </div>
+              </Tabs>
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50"><Button variant="ghost" onClick={() => setIsManageModalOpen(false)} className="font-bold">Chiudi</Button></DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </DashboardLayout>
   );
+}
+
+function Save(props: any) {
+  return (
+    <svg
+      {...props}
+      xmlns="http://www.w3.org/2000/svg"
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+      <polyline points="17 21 17 13 7 13 7 21" />
+      <polyline points="7 3 7 8 15 8" />
+    </svg>
+  )
 }
