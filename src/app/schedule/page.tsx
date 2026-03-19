@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableBody, TableCell, TableHeader, TableRow, TableHead } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useJobs } from "@/lib/contexts/JobsContext";
-import { useClients } from "@/lib/clients";
+import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useNotifications } from "@/lib/contexts/NotificationsContext";
@@ -88,6 +88,7 @@ export default function ScadenzarioPage() {
   const { clients } = useClients();
   const { users } = useUsers();
   const { services: catalogServices, categories: catalogCategories } = useServices();
+  const { addNotification } = useNotifications();
   const { user: authUser } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
@@ -290,7 +291,7 @@ export default function ScadenzarioPage() {
           </CardContent>
         </Card>
         
-        {/* Modal Nuova Scadenza - Client selection updated */}
+        {/* Modal Nuova Scadenza */}
         <Dialog open={isNewDeadlineOpen} onOpenChange={setIsNewDeadlineOpen}>
           <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50 relative">
