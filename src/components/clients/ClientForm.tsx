@@ -1,4 +1,3 @@
-
 "use client";
 
 import { Input } from "@/components/ui/input";
@@ -18,9 +17,10 @@ interface ClientFormProps {
   formData: Partial<Client>;
   setFormData: (data: any) => void;
   isEdit?: boolean;
+  hideAssignment?: boolean;
 }
 
-export default function ClientForm({ formData, setFormData, isEdit = false }: ClientFormProps) {
+export default function ClientForm({ formData, setFormData, isEdit = false, hideAssignment = false }: ClientFormProps) {
   const { users } = useUsers();
   const { user: authUser } = useUser();
   const { toast } = useToast();
@@ -337,8 +337,8 @@ export default function ClientForm({ formData, setFormData, isEdit = false }: Cl
         </div>
       </div>
 
-      {/* Sezione 5: Assegnazione Team - Nascosta per i Consulenti */}
-      {!isConsultant && (
+      {/* Sezione 5: Assegnazione Team - Nascosta per i Consulenti o se richiesto */}
+      {!isConsultant && !hideAssignment && (
         <div className="space-y-4">
           <h3 className="text-sm font-bold uppercase tracking-widest text-muted-foreground border-b pb-2 flex items-center gap-2">
             <Users className="h-4 w-4" /> Assegnazione Team

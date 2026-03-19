@@ -67,7 +67,8 @@ import {
   Gift,
   FilePlus,
   Percent,
-  Import
+  Import,
+  Save
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -469,7 +470,7 @@ export default function ContrattiPage() {
     }
   };
 
-  const handleSaveNewContract = () => {
+  const handleSaveContractGeneral = (status: 'active' | 'draft') => {
     if (!currentUserProfile) return;
     
     let installments: Installment[] = [];
@@ -490,18 +491,24 @@ export default function ContrattiPage() {
     const finalContract: Contract = {
       ...newContractData,
       id: `PRT-${format(new Date(), 'yyyy')}-${(allJobs.length + 1).toString().padStart(4, '0')}`,
-      status: 'active',
+      status: status,
       value: adjustedTotal,
       createdBy: currentUserProfile.id,
-      paymentStatus: newContractData.initialPayment && newContractData.initialPayment >= adjustedTotal ? 'saldato' : (installments.length > 0 ? 'pagamento_rateale' : 'da_incassare'),
+      paymentStatus: status === 'draft' ? 'non_saldato' : (newContractData.initialPayment && newContractData.initialPayment >= adjustedTotal ? 'saldato' : (installments.length > 0 ? 'pagamento_rateale' : 'da_incassare')),
       installments
     } as Contract;
 
     addJob(JSON.parse(JSON.stringify(finalContract)));
     setIsNewJobOpen(false);
     resetWizard();
-    toast({ title: "Contratto Acquisito", description: `Protocollo ${finalContract.id} generato.` });
+    toast({ 
+      title: status === 'active' ? "Contratto Acquisito" : "Bozza Salvata", 
+      description: status === 'active' ? `Protocollo ${finalContract.id} generato.` : "Potrai completare la pratica in un secondo momento."
+    });
   };
+
+  const handleSaveNewContract = () => handleSaveContractGeneral('active');
+  const handleSaveDraft = () => handleSaveContractGeneral('draft');
 
   const resetWizard = () => {
     setWizardStep(1);
@@ -746,7 +753,10 @@ export default function ContrattiPage() {
                     return (
                       <TableRow key={contract.id} className="hover:bg-slate-50/50 transition-colors group">
                         <TableCell className="text-xs font-medium text-slate-500 pl-6">{contract.startDate}</TableCell>
-                        <TableCell className="font-mono text-xs font-black text-primary uppercase">{contract.id}</TableCell>
+                        <TableCell className="font-mono text-xs font-black text-primary uppercase">
+                          {contract.id}
+                          {contract.status === 'draft' && <Badge variant="outline" className="ml-2 bg-slate-50 text-[8px] font-black text-slate-400">BOZZA</Badge>}
+                        </TableCell>
                         <TableCell className="font-bold text-sm text-slate-700">{allClients.find(c => c.id === contract.clientId)?.name || 'N/D'}</TableCell>
                         <TableCell>
                           <div className="flex items-center gap-3 w-full max-w-[120px]">
@@ -755,7 +765,9 @@ export default function ContrattiPage() {
                           </div>
                         </TableCell>
                         <TableCell>
-                          {isOverdue ? (
+                          {contract.status === 'draft' ? (
+                            <Badge variant="outline" className="bg-slate-50 text-[9px] font-black uppercase">Sospeso (Bozza)</Badge>
+                          ) : isOverdue ? (
                             <Badge variant="destructive" className="bg-red-600 uppercase text-[9px] font-black flex items-center gap-1"><AlertTriangle className="h-2.5 w-2.5" /> Insoluto</Badge>
                           ) : contract.paymentStatus === 'saldato' ? (
                             <Badge className="bg-green-600 uppercase text-[9px] font-black">Saldato</Badge>
@@ -769,10 +781,10 @@ export default function ContrattiPage() {
                         <TableCell className="text-right pr-6">
                           <div className="flex justify-end gap-1">
                             <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => { setViewingTab("overview"); setViewingContractId(contract.id); }}><Eye className="h-4 w-4" /></Button>
-                            {!['consulente', 'capo area'].includes(currentUserProfile?.role || '') && (
+                            {contract.status !== 'draft' && !['consulente', 'capo area'].includes(currentUserProfile?.role || '') && (
                               <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => { setViewingPaymentsId(contract.id); }}><Euro className="h-4 w-4" /></Button>
                             )}
-                            {isAdminOrOffice && (
+                            {isAdminOrOffice && contract.status !== 'draft' && (
                               <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" onClick={() => openAssignmentModal(contract)}><UserCog className="h-4 w-4" /></Button>
                             )}
                             {canDeleteOrArchive && activeListTab === 'active' && progress === 100 && (
@@ -854,7 +866,7 @@ export default function ContrattiPage() {
                         </div>
                       </div>
                       <div className="bg-white p-10 rounded-[2.5rem] shadow-xl border-none">
-                        <ClientForm formData={newClientData} setFormData={setNewClientData} />
+                        <ClientForm formData={newClientData} setFormData={setNewClientData} hideAssignment />
                       </div>
                       <Alert className="bg-blue-50 border-none rounded-2xl">
                         <Info className="h-4 w-4 text-primary" />
@@ -1093,7 +1105,14 @@ export default function ContrattiPage() {
             </div>
 
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
-              <Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => wizardStep > 1 ? handleBackStep() : setIsNewJobOpen(false)}>{wizardStep === 1 ? "Annulla" : "Indietro"}</Button>
+              <div className="flex gap-2">
+                <Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => wizardStep > 1 ? handleBackStep() : setIsNewJobOpen(false)}>{wizardStep === 1 ? "Annulla" : "Indietro"}</Button>
+                {wizardStep >= 2 && (
+                  <Button variant="outline" className="font-bold rounded-2xl h-12 px-8 gap-2 border-primary text-primary" onClick={handleSaveDraft}>
+                    <Save className="h-4 w-4" /> Salva Bozza
+                  </Button>
+                )}
+              </div>
               <Button onClick={wizardStep < 7 ? handleNextStep : handleSaveNewContract} className="bg-primary text-white font-black px-12 rounded-2xl h-14 shadow-lg shadow-primary/20 transition-all hover:scale-105 gap-2">
                 {wizardStep < 7 ? "Prosegui" : "Acquisisci Contratto"} {wizardStep < 7 ? <ChevronRight className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" />}
               </Button>
