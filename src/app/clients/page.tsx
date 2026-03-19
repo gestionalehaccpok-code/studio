@@ -229,7 +229,7 @@ export default function ClientsPage() {
 
   // Tab counts
   const activeCount = useMemo(() => baseAccessibleClients.filter(c => !c.isArchived).length, [baseAccessibleClients]);
-  const archivedCount = useMemo(() => baseAccessibleClients.filter(c => c.isArchived).length, [baseAccessibleClients]);
+  const archivedCount = baseAccessibleClients.length - activeCount;
 
   // Paginated list based on active tab and filters
   const filteredClientsList = useMemo(() => {
@@ -306,12 +306,14 @@ export default function ClientsPage() {
       isArchived: selectedClient?.isArchived || false,
     } as Client;
 
+    const cleanData = JSON.parse(JSON.stringify(clientData));
+
     if (selectedClient) {
-      updateClient(selectedClient.id, clientData);
+      updateClient(selectedClient.id, cleanData);
       toast({ title: "Anagrafica Aggiornata" });
       setIsManageModalOpen(false);
     } else {
-      addClient(clientData);
+      addClient(cleanData);
       toast({ title: "Cliente Registrato" });
       setIsAddModalOpen(false);
     }
@@ -881,7 +883,7 @@ export default function ClientsPage() {
                   <div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><Briefcase className="h-8 w-8" /></div>
                   <div><DialogTitle className="text-2xl font-black tracking-tight">Protocollo {viewingContract?.id}</DialogTitle><DialogDescription className="font-black text-[10px] uppercase text-slate-500 mt-1">{selectedClient?.name}</DialogDescription></div>
                 </div>
-                <Button variant="outline" size="sm" className="gap-2 font-black text-[10px] uppercase rounded-xl h-10 px-5 shadow-sm bg-white" onClick={() => viewingContract && downloadPdf('contract-preview-container-client', `Contratto_${viewingContract.id}.pdf`)} disabled={isExporting}>{isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} PDF</Button>
+                <Button variant="outline" size="sm" className="gap-2 font-black text-[10px] uppercase rounded-xl h-10 px-5 shadow-sm bg-white" onClick={() => downloadPdf('contract-export-hidden-client', `Contratto_${viewingContractId}.pdf`)} disabled={isExporting}>{isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} PDF</Button>
               </div>
             </DialogHeader>
             {viewingContract && (
@@ -889,7 +891,7 @@ export default function ClientsPage() {
                 <div className="px-8 bg-white border-b shadow-sm"><TabsList className="bg-transparent h-14 p-0 gap-10"><TabsTrigger value="anteprima" className="rounded-none h-full px-0 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none">Documento</TabsTrigger><TabsTrigger value="formazione" className="rounded-none h-full px-0 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none">Corsisti</TabsTrigger><TabsTrigger value="pagamenti" className="rounded-none h-full px-0 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none">Pagamenti</TabsTrigger><TabsTrigger value="note" className="rounded-none h-full px-0 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none">Note & Allegati</TabsTrigger><TabsTrigger value="chat" className="rounded-none h-full px-0 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none">Chat Interna</TabsTrigger></TabsList></div>
                 <div className="flex-1 overflow-hidden bg-slate-100/50">
                   <TabsContent value="anteprima" className="h-full m-0 p-8 overflow-y-auto">
-                    <div id="contract-preview-container-client" className="max-w-4xl mx-auto py-10 bg-white shadow-xl p-12 min-h-[1100px] border border-slate-200 relative rounded-lg text-slate-800 flex flex-col">
+                    <div className="max-w-4xl mx-auto py-10 bg-white shadow-xl p-12 min-h-[1100px] border border-slate-200 relative rounded-lg text-slate-800 flex flex-col">
                       <div className="absolute top-0 left-0 w-full h-2 bg-primary" />
                       <div className="flex justify-between items-start border-b-2 border-slate-100 pb-10 mb-12">
                         <div className="space-y-2">{logo && <img src={logo.imageUrl} alt="Logo" width="140" className="mb-4 object-contain" />}<h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2><p className="text-[10px] leading-relaxed text-slate-500 font-bold max-w-[250px]">Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />P.IVA 01787260767 - Numero Verde 800980404</p></div>
@@ -1030,6 +1032,40 @@ export default function ClientsPage() {
                 </div>
               </Tabs>
             )}
+
+            {/* HIDDEN EXPORT CONTAINER FOR CLIENT CONTEXT */}
+            <div className="fixed -left-[9999px] top-0 pointer-events-none opacity-0">
+              {viewingContract && (
+                <div id="contract-export-hidden-client" className="bg-white p-16 w-[800px] text-slate-800 flex flex-col min-h-[1100px]">
+                  <div className="absolute top-0 left-0 w-full h-2 bg-primary" />
+                  <div className="flex justify-between items-start border-b-2 border-slate-100 pb-10 mb-12">
+                    <div className="space-y-2">{logo && <img src={logo.imageUrl} alt="Logo" width="140" />}<h2 className="text-2xl font-black text-primary uppercase">Chemichal S.p.A.</h2><p className="text-[10px] font-bold">Vico III° Santa Sofia, snc 85032 Teana (PZ)</p></div>
+                    <div className="text-right"><h1 className="text-4xl font-black uppercase">Contratto</h1><p className="text-sm font-black text-primary">RIF: {viewingContract.id}</p></div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-12 mb-12">
+                    <div><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1">Committente</h3><p className="text-lg font-black">{selectedClient?.name}</p></div>
+                    <div className="text-right"><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1">Referente</h3><p className="text-sm font-black">{users.find(u => u.id === viewingContract.createdBy)?.name}</p></div>
+                  </div>
+                  <Table className="border mb-12">
+                    <TableHeader className="bg-slate-50"><TableRow><TableHead className="text-[10px] font-black py-4 pl-6">Servizio</TableHead><TableHead className="text-[10px] font-black text-right pr-6">Totale</TableHead></TableRow></TableHeader>
+                    <TableBody>{viewingContract.items?.map((item, i) => (<TableRow key={i}><TableCell className="text-xs font-black py-5 pl-6">{item.name}</TableCell><TableCell className="text-xs text-right pr-6">€{(item.price * item.qty).toLocaleString('it-IT')}</TableCell></TableRow>))}</TableBody>
+                  </Table>
+                  {viewingContract.paymentMethod === 'bonifico' && (
+                    <div className="mb-12 p-6 bg-blue-50 border-2 border-dashed rounded-2xl">
+                      <p className="text-[10px] font-black uppercase text-blue-600 mb-2">Coordinate per il pagamento (Bonifico)</p>
+                      <p className="text-sm font-mono font-black">IBAN: {IBAN_CHEMICHAL}</p>
+                    </div>
+                  )}
+                  <div className="mt-auto space-y-3 bg-slate-50 p-8 rounded-2xl border-2 border-dashed">
+                    <div className="flex justify-between items-center text-2xl font-black"><span>TOTALE CONTRATTO</span><span>€{viewingContract.value.toLocaleString('it-IT')}</span></div>
+                  </div>
+                  <div className="mt-16 pt-12 flex justify-between gap-12 border-t-2 border-dashed">
+                    <div className="flex-1"><p className="text-[9px] font-black uppercase text-slate-400 mb-12">Firma del Committente</p>{viewingContract.signature?.data && <img src={viewingContract.signature.data} className="h-16" />}</div>
+                  </div>
+                </div>
+              )}
+            </div>
+
             <DialogFooter className="p-8 border-t bg-slate-50/50"><Button variant="outline" className="font-black text-xs uppercase tracking-widest rounded-2xl h-12 px-12" onClick={() => setViewingContractId(null)}>Chiudi Dettaglio</Button></DialogFooter>
           </DialogContent>
         </Dialog>

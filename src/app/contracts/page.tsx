@@ -74,9 +74,9 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
-import { useToast } from "@/hooks/use-toast";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Label } from "@/components/ui/label";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { useToast } from "@/hooks/use-toast";
 import { format, parseISO, addMonths, addDays, isWeekend, differenceInDays, startOfMonth, endOfMonth, isWithinInterval, startOfDay, endOfDay } from "date-fns";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Contract, Client, TraineeInfo, ContractLineItem, Service, Installment, PaymentEntry, PaymentStatus, OperationalChecklistItem } from "@/lib/types";
@@ -126,6 +126,7 @@ export default function ContrattiPage() {
   const [viewingContractId, setViewingContractId] = useState<string | null>(null);
   const [editingContractId, setEditingContractId] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
+  const [isExportingTrainees, setIsExportingTrainees] = useState(false);
   const [chatMessage, setChatMessage] = useState("");
 
   // Pagamenti Detail States
@@ -601,7 +602,7 @@ export default function ContrattiPage() {
       const filesArray = Array.from(e.target.files).map(file => ({
         name: file.name,
         size: (file.size / 1024).toFixed(1) + " KB",
-        url: URL.createObjectURL(file) // Nota: in una app reale andrebbero caricati su Storage
+        url: URL.createObjectURL(file) 
       }));
       setContractAttachments([...contractAttachments, ...filesArray]);
       toast({ title: "Allegati Aggiunti", description: `Caricati ${filesArray.length} file.` });
@@ -1411,10 +1412,9 @@ export default function ContrattiPage() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Button variant="outline" size="sm" className="gap-2 font-black text-[10px] uppercase rounded-xl h-10 px-5 shadow-sm bg-white" onClick={() => {
-                    const job = allJobs.find(j => j.id === viewingContractId);
-                    if (job) downloadPdf('contract-preview-container', `Contratto_${job.id}.pdf`);
-                  }} disabled={isExporting}>{isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} PDF</Button>
+                  <Button variant="outline" size="sm" className="gap-2 font-black text-[10px] uppercase rounded-xl h-10 px-5 shadow-sm bg-white" onClick={() => downloadPdf('contract-export-hidden-unified', `Contratto_${viewingContractId}.pdf`)} disabled={isExporting}>
+                    {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} PDF
+                  </Button>
                 </div>
               </div>
             </DialogHeader>
@@ -1440,7 +1440,7 @@ export default function ContrattiPage() {
                       const totalVatValue = totalNetValue * 0.22;
                       
                       return (
-                        <div id="contract-preview-container" className="max-w-4xl mx-auto py-10 bg-white shadow-xl p-16 min-h-[1100px] border border-slate-200 relative rounded-lg text-slate-800 flex flex-col">
+                        <div className="max-w-4xl mx-auto py-10 bg-white shadow-xl p-16 min-h-[1100px] border border-slate-200 relative rounded-lg text-slate-800 flex flex-col">
                           <div className="absolute top-0 left-0 w-full h-2 bg-primary" />
                           <div className="flex justify-between items-start border-b-2 border-slate-100 pb-10 mb-12">
                             <div className="space-y-2">{logo && <img src={logo.imageUrl} alt="Logo" width="140" className="mb-4 object-contain" />}<h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2><p className="text-[10px] leading-relaxed text-slate-500 font-bold max-w-[250px]">Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />P.IVA 01787260767 - Numero Verde 800980404</p></div>
@@ -1558,6 +1558,11 @@ export default function ContrattiPage() {
                   </TabsContent>
                   <TabsContent value="formazione" className="h-full m-0 p-8 overflow-y-auto">
                     <div className="max-w-5xl mx-auto space-y-8">
+                      <div className="flex justify-end mb-4">
+                        <Button variant="outline" size="sm" className="gap-2 font-black text-[10px] uppercase rounded-xl h-10 px-5 shadow-sm bg-white" onClick={() => downloadPdf('trainees-export-hidden-unified', `Partecipanti_${viewingContractId}.pdf`)} disabled={isExportingTrainees}>
+                          {isExportingTrainees ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} Scarica Elenco
+                        </Button>
+                      </div>
                       {allJobs.find(j => j.id === viewingContractId)?.items?.filter(it => (it.trainees?.length || 0) > 0).map((item, sIdx) => (
                         <div key={sIdx} className="space-y-4">
                           <h4 className="font-black text-primary uppercase text-sm border-b pb-2">{item.name}</h4>
@@ -1776,6 +1781,59 @@ export default function ContrattiPage() {
                 </div>
               </Tabs>
             )}
+
+            {/* HIDDEN EXPORT CONTAINERS INSIDE DIALOG FOR DATA STABILITY */}
+            <div className="fixed -left-[9999px] top-0 pointer-events-none opacity-0">
+              {allJobs.find(j => j.id === viewingContractId) && (
+                <div id="contract-export-hidden-unified" className="bg-white p-16 w-[800px] text-slate-800 flex flex-col min-h-[1100px]">
+                  {(() => {
+                    const contract = allJobs.find(j => j.id === viewingContractId)!;
+                    const client = allClients.find(c => c.id === contract.clientId);
+                    const subt = contract.items?.reduce((acc, item) => acc + (item.price * item.qty), 0) || 0;
+                    const adj = (subt * ((contract.adjustmentPercentage || 0) / 100));
+                    const totalNet = contract.adjustmentType === 'discount' ? Math.max(0, subt - adj) : subt + adj;
+                    const totalVat = totalNet * 0.22;
+                    return (
+                      <>
+                        <div className="flex justify-between items-start border-b-2 border-slate-100 pb-10 mb-12">
+                          <div className="space-y-2">{logo && <img src={logo.imageUrl} alt="Logo" width="140" />}<h2 className="text-2xl font-black text-primary uppercase">Chemichal S.p.A.</h2><p className="text-[10px] font-bold">Vico III° Santa Sofia, snc 85032 Teana (PZ)</p></div>
+                          <div className="text-right"><h1 className="text-4xl font-black uppercase">Contratto</h1><p className="text-sm font-black text-primary">RIF: {contract.id}</p></div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-12 mb-12">
+                          <div><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1">Committente</h3><p className="text-lg font-black">{client?.name}</p><p className="text-xs">{client?.address}, {client?.city}</p></div>
+                          <div className="text-right"><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1">Referente</h3><p className="text-sm font-black">{users.find(u => u.id === contract.createdBy)?.name}</p></div>
+                        </div>
+                        <Table className="border mb-12">
+                          <TableHeader className="bg-slate-50"><TableRow><TableHead className="text-[10px] font-black py-4 pl-6">Servizio</TableHead><TableHead className="text-[10px] font-black text-right pr-6">Totale</TableHead></TableRow></TableHeader>
+                          <TableBody>{contract.items?.map((item, i) => (<TableRow key={i}><TableCell className="text-xs font-black py-5 pl-6">{item.name}</TableCell><TableCell className="text-xs text-right pr-6">€{(item.price * item.qty).toLocaleString('it-IT')}</TableCell></TableRow>))}</TableBody>
+                        </Table>
+                        <div className="mt-auto space-y-3 bg-slate-50 p-8 rounded-2xl border-2 border-dashed">
+                          <div className="flex justify-between text-xs font-bold uppercase"><span>Imponibile</span><span>€{totalNet.toLocaleString('it-IT')}</span></div>
+                          <div className="flex justify-between text-xs font-bold uppercase"><span>IVA 22%</span><span>€{totalVat.toLocaleString('it-IT')}</span></div>
+                          <Separator className="my-4" />
+                          <div className="flex justify-between items-center text-2xl font-black"><span>TOTALE</span><span>€{contract.value.toLocaleString('it-IT')}</span></div>
+                        </div>
+                      </>
+                    );
+                  })()}
+                </div>
+              )}
+              {allJobs.find(j => j.id === viewingContractId) && (
+                <div id="trainees-export-hidden-unified" className="bg-white p-16 w-[800px] text-slate-800 flex flex-col min-h-[1100px]">
+                  <h1 className="text-2xl font-black uppercase border-b-2 pb-4 mb-8">Elenco Partecipanti Formazione</h1>
+                  {allJobs.find(j => j.id === viewingContractId)?.items?.filter(it => (it.trainees?.length || 0) > 0).map((item, i) => (
+                    <div key={i} className="mb-10">
+                      <h3 className="font-black text-primary uppercase text-sm mb-4">{item.name}</h3>
+                      <Table className="border">
+                        <TableHeader className="bg-slate-50"><TableRow><TableHead className="font-black text-[10px]">Nominativo</TableHead><TableHead className="font-black text-[10px]">Nascita</TableHead><TableHead className="font-black text-[10px]">Mansione</TableHead></TableRow></TableHeader>
+                        <TableBody>{item.trainees?.map((t, ti) => (<TableRow key={i}><TableCell className="text-xs font-bold">{t.name}</TableCell><TableCell className="text-xs">{t.birthDate} - {t.birthPlace}</TableCell><TableCell className="text-xs">{t.jobRole}</TableCell></TableRow>))}</TableBody>
+                      </Table>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <DialogFooter className="p-8 border-t bg-slate-50/50"><Button variant="outline" className="font-black text-xs uppercase tracking-widest rounded-2xl h-12 px-10" onClick={() => setViewingContractId(null)}>Chiudi Dettaglio</Button></DialogFooter>
           </DialogContent>
         </Dialog>
