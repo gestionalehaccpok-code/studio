@@ -67,7 +67,8 @@ import {
   ArrowDownToLine,
   Gift,
   FilePlus,
-  Percent
+  Percent,
+  Import
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -175,6 +176,11 @@ export default function ContrattiPage() {
   const [serviceSearch, setServiceSearch] = useState("");
   const [selectedWizardCategory, setSelectedWizardCategory] = useState<string>("all");
   const [selectedWizardSubcategory, setSelectedWizardSubcategory] = useState<string>("all");
+
+  // Trainee Import Modal State
+  const [isImportTraineeModalOpen, setIsImportTraineeModalOpen] = useState(false);
+  const [targetTraineeItemIdx, setTargetTraineeItemIdx] = useState<number | null>(null);
+  const [selectedTraineesToImport, setSelectedTraineesToImport] = useState<TraineeInfo[]>([]);
 
   const traineeFileInputRef = useRef<HTMLInputElement>(null);
   const attachmentInputRef = useRef<HTMLInputElement>(null);
@@ -399,6 +405,60 @@ export default function ContrattiPage() {
     const updatedTrainees = (item.trainees || []).filter(t => t.id !== traineeId);
     nextItems[itemIdx] = { ...item, trainees: updatedTrainees, qty: Math.max(1, updatedTrainees.length) };
     setNewContractData({ ...newContractData, items: nextItems, value: calculateContractValue(nextItems) });
+  };
+
+  const handleOpenImportTrainees = (itemIdx: number) => {
+    setTargetTraineeItemIdx(itemIdx);
+    setSelectedTraineesToImport([]);
+    setIsImportTraineeModalOpen(true);
+  };
+
+  const availableTraineesToImport = useMemo(() => {
+    if (targetTraineeItemIdx === null) return [];
+    const targetItem = newContractData.items![targetTraineeItemIdx];
+    const targetTraineeNames = (targetItem.trainees || []).map(t => t.name.toLowerCase().trim());
+    
+    const allOtherTrainees: TraineeInfo[] = [];
+    newContractData.items?.forEach((item, idx) => {
+      if (idx === targetTraineeItemIdx) return;
+      (item.trainees || []).forEach(t => {
+        // Evita duplicati nello stesso elenco di importazione e nell'elenco di destinazione
+        const isDuplicateInSelection = allOtherTrainees.some(existing => existing.name.toLowerCase().trim() === t.name.toLowerCase().trim());
+        const isAlreadyInTarget = targetTraineeNames.includes(t.name.toLowerCase().trim());
+        
+        if (!isDuplicateInSelection && !isAlreadyInTarget) {
+          allOtherTrainees.push(t);
+        }
+      });
+    });
+    return allOtherTrainees;
+  }, [newContractData.items, targetTraineeItemIdx]);
+
+  const handleConfirmImportTrainees = () => {
+    if (targetTraineeItemIdx === null || selectedTraineesToImport.length === 0) return;
+    
+    const nextItems = [...(newContractData.items || [])];
+    const item = nextItems[targetTraineeItemIdx];
+    
+    // Genera nuovi ID per i corsisti importati
+    const importedWithNewIds = selectedTraineesToImport.map(t => ({
+      ...t,
+      id: `TRN-${Date.now()}-${Math.floor(Math.random() * 1000)}`
+    }));
+
+    const updatedTrainees = [...(item.trainees || []), ...importedWithNewIds];
+    nextItems[targetTraineeItemIdx] = { ...item, trainees: updatedTrainees, qty: updatedTrainees.length };
+    
+    setNewContractData({ 
+      ...newContractData, 
+      items: nextItems,
+      value: calculateContractValue(nextItems) 
+    });
+    
+    setIsImportTraineeModalOpen(false);
+    setTargetTraineeItemIdx(null);
+    setSelectedTraineesToImport([]);
+    toast({ title: "Corsisti Importati", description: `Aggiunti ${importedWithNewIds.length} partecipanti.` });
   };
 
   const handleAiSuggestClauses = async () => {
@@ -804,7 +864,7 @@ export default function ContrattiPage() {
                 </div>
               )}
 
-              {/* Step 2 & 3: Servizi (Rimasti invariati rispetto all'ultima versione stabile) */}
+              {/* Step 2 & 3: Servizi */}
               {wizardStep === 2 && (
                 <div className="flex-1 flex overflow-hidden animate-in fade-in">
                   <div className="w-64 border-r bg-white flex flex-col">
@@ -858,18 +918,23 @@ export default function ContrattiPage() {
                             <div className="md:col-span-2 text-right"><p className="text-[9px] font-black uppercase text-slate-400">Totale</p><p className="font-black text-primary">€{(item.price * (item.trainees?.filter(t=>!t.isFree).length || item.qty)).toLocaleString('it-IT')}</p></div>
                           </div>
                           {isFormazione && (
-                            <div className="mt-6 pt-6 border-t"><Tabs defaultValue="list"><TabsList className="bg-slate-50"><TabsTrigger value="list" className="text-[10px] font-black uppercase">Corsisti ({item.trainees?.length || 0})</TabsTrigger><TabsTrigger value="add" className="text-[10px] font-black uppercase">Aggiungi</TabsTrigger></TabsList>
-                              <TabsContent value="list"><div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4">
+                            <div className="mt-6 pt-6 border-t"><Tabs defaultValue="list"><div className="flex items-center justify-between mb-4"><TabsList className="bg-slate-50"><TabsTrigger value="list" className="text-[10px] font-black uppercase">Corsisti ({item.trainees?.length || 0})</TabsTrigger><TabsTrigger value="add" className="text-[10px] font-black uppercase">Aggiungi</TabsTrigger></TabsList><Button variant="outline" size="sm" className="h-8 gap-2 font-black text-[9px] uppercase border-primary/20 text-primary rounded-lg" onClick={() => handleOpenImportTrainees(idx)}><Import className="h-3.5 w-3.5" /> Importa da altro servizio</Button></div>
+                              <TabsContent value="list"><div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                 {item.trainees?.map((t, tIdx) => (
                                   <div key={t.id} className="p-4 bg-slate-50 rounded-2xl flex items-center justify-between border border-transparent hover:border-primary/20 transition-all">
                                     <div className="flex items-center gap-3"><div className="h-8 w-8 rounded-full bg-primary/10 text-primary flex items-center justify-center font-black text-[10px]">{tIdx + 1}</div><div><div className="flex items-center gap-2"><span className="text-xs font-black uppercase">{t.name}</span>{t.isFree && <Badge className="text-[8px] bg-green-600">OMAGGIO</Badge>}</div><span className="text-[9px] font-bold text-muted-foreground uppercase">{t.jobRole}</span></div></div>
-                                    <Button variant="ghost" size="icon" onClick={()=>handleRemoveTrainee(idx, t.id!)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                                    <div className="flex items-center gap-1">
+                                      <Button variant="ghost" size="icon" className={cn("h-8 w-8", t.isFree ? "text-green-600" : "text-slate-400")} onClick={()=>handleToggleTraineeFree(idx, t.id!)} title="Segna come Omaggio"><Gift className="h-4 w-4" /></Button>
+                                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={()=>handleRemoveTrainee(idx, t.id!)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                                    </div>
                                   </div>
                                 ))}
+                                {(!item.trainees || item.trainees.length === 0) && <div className="col-span-full py-10 text-center border-2 border-dashed rounded-3xl text-slate-400 font-medium italic text-sm">Nessun corsista inserito.</div>}
                               </div></TabsContent>
-                              <TabsContent value="add" className="space-y-4 mt-4">
-                                <div className="grid grid-cols-2 gap-4"><Input placeholder="Nome..." value={traineeForm.name} onChange={e=>setTraineeForm({...traineeForm, name: e.target.value})} /><Input placeholder="Mansione..." value={traineeForm.jobRole} onChange={e=>setTraineeForm({...traineeForm, jobRole: e.target.value})} /></div>
-                                <Button className="w-full h-10" onClick={()=>handleAddTrainee(idx)}>Aggiungi e Incrementa</Button>
+                              <TabsContent value="add" className="space-y-4">
+                                <div className="grid grid-cols-2 gap-4"><div className="space-y-1.5"><Label className="text-[10px] font-black uppercase ml-1">Nominativo</Label><Input placeholder="Mario Rossi..." value={traineeForm.name} onChange={e=>setTraineeForm({...traineeForm, name: e.target.value})} className="h-11 rounded-xl" /></div><div className="space-y-1.5"><Label className="text-[10px] font-black uppercase ml-1">Mansione</Label><Input placeholder="Operaio..." value={traineeForm.jobRole} onChange={e=>setTraineeForm({...traineeForm, jobRole: e.target.value})} className="h-11 rounded-xl" /></div></div>
+                                <div className="grid grid-cols-3 gap-4"><div className="space-y-1.5"><Label className="text-[10px] font-black uppercase ml-1">Luogo Nascita</Label><Input placeholder="Roma..." value={traineeForm.birthPlace} onChange={e=>setTraineeForm({...traineeForm, birthPlace: e.target.value})} className="h-11 rounded-xl" /></div><div className="space-y-1.5"><Label className="text-[10px] font-black uppercase ml-1">Data Nascita</Label><Input type="date" value={traineeForm.birthDate} onChange={e=>setTraineeForm({...traineeForm, birthDate: e.target.value})} className="h-11 rounded-xl" /></div><div className="space-y-1.5"><Label className="text-[10px] font-black uppercase ml-1">Telefono</Label><Input placeholder="333..." value={traineeForm.phone} onChange={e=>setTraineeForm({...traineeForm, phone: e.target.value})} className="h-11 rounded-xl" /></div></div>
+                                <Button className="w-full h-12 rounded-xl font-black shadow-lg shadow-primary/10" onClick={()=>handleAddTrainee(idx)}>Aggiungi Corsista</Button>
                               </TabsContent>
                             </Tabs></div>
                           )}
@@ -1034,8 +1099,60 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Registra Incasso (Rimanenti componenti di UI invariati per brevità ma integrati) */}
-        {/* ... */}
+        {/* Modal Importa Corsisti */}
+        <Dialog open={isImportTraineeModalOpen} onOpenChange={setIsImportTraineeModalOpen}>
+          <DialogContent className="sm:max-w-[600px] rounded-3xl border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-6 bg-slate-50 border-b">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-primary/10 text-primary rounded-xl"><Import className="h-6 w-6" /></div>
+                <div>
+                  <DialogTitle className="text-xl font-black">Importa Corsisti</DialogTitle>
+                  <DialogDescription className="font-bold text-[10px] uppercase text-primary">Seleziona i partecipanti dagli altri corsi</DialogDescription>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="p-6">
+              {availableTraineesToImport.length > 0 ? (
+                <div className="space-y-4">
+                  <p className="text-xs font-bold text-slate-500 uppercase px-1">Corsisti disponibili ({availableTraineesToImport.length})</p>
+                  <ScrollArea className="h-[350px] pr-4">
+                    <div className="grid gap-2">
+                      {availableTraineesToImport.map((trainee, tIdx) => (
+                        <div key={tIdx} className={cn(
+                          "flex items-center space-x-3 p-4 rounded-2xl border transition-all cursor-pointer",
+                          selectedTraineesToImport.some(s => s.name === trainee.name) ? "bg-primary/5 border-primary shadow-sm" : "bg-white hover:bg-slate-50"
+                        )} onClick={() => {
+                          if (selectedTraineesToImport.some(s => s.name === trainee.name)) {
+                            setSelectedTraineesToImport(selectedTraineesToImport.filter(s => s.name !== trainee.name));
+                          } else {
+                            setSelectedTraineesToImport([...selectedTraineesToImport, trainee]);
+                          }
+                        }}>
+                          <Checkbox checked={selectedTraineesToImport.some(s => s.name === trainee.name)} />
+                          <div className="flex-1">
+                            <p className="text-sm font-black uppercase text-slate-800">{trainee.name}</p>
+                            <p className="text-[10px] font-bold text-muted-foreground uppercase">{trainee.jobRole} • {trainee.birthPlace}</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </ScrollArea>
+                </div>
+              ) : (
+                <div className="py-12 text-center flex flex-col items-center gap-4">
+                  <div className="p-4 bg-slate-50 rounded-full"><Users className="h-10 w-10 text-slate-300" /></div>
+                  <p className="text-sm font-bold text-slate-400 italic">Nessun corsista nuovo da importare dagli altri corsi.</p>
+                </div>
+              )}
+            </div>
+            <DialogFooter className="p-6 bg-slate-50 border-t flex flex-row items-center justify-between">
+              <Button variant="ghost" onClick={() => setIsImportTraineeModalOpen(false)} className="font-bold">Annulla</Button>
+              <Button onClick={handleConfirmImportTrainees} disabled={selectedTraineesToImport.length === 0} className="font-black px-10 rounded-xl shadow-lg">Importa {selectedTraineesToImport.length} Selezionati</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Registra Incasso */}
         <Dialog open={!!viewingPaymentsId} onOpenChange={(open) => !open && setViewingPaymentsId(null)}>
           <DialogContent className="sm:max-w-[900px] h-[85vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
@@ -1053,7 +1170,7 @@ export default function ContrattiPage() {
                   <Card className={cn("p-6 border-none shadow-sm rounded-2xl", residualAmount > 0 ? "bg-red-50 text-red-900" : "bg-green-50 text-green-900")}><Label className="text-[10px] font-black uppercase tracking-widest opacity-60">Residuo a Saldo</Label><p className="text-2xl font-black mt-1">€{residualAmount.toLocaleString('it-IT')}</p></Card>
                 </div>
                 <Tabs defaultValue="payments" className="w-full">
-                  <TabsList className="bg-white border p-1 rounded-xl mb-6"><TabsTrigger value="payments" className="font-bold gap-2"><CreditCard className="h-4 w-4" /> Registro Incassi</TabsTrigger><TabsTrigger value="installments" className="font-bold gap-2"><History className="h-4 w-4" /> Piano Scadenze</TabsTrigger></TabsList>
+                  <TabsList className="bg-white border p-1 rounded-xl mb-6"><TabsTrigger value="payments" className="font-bold gap-2"><CreditCard className="h-4 w-4" /> Registre Incassi</TabsTrigger><TabsTrigger value="installments" className="font-bold gap-2"><History className="h-4 w-4" /> Piano Scadenze</TabsTrigger></TabsList>
                   <TabsContent value="payments" className="m-0 space-y-4">
                     <Card className="bg-white border-none shadow-sm overflow-hidden rounded-2xl"><Table><TableHeader><TableRow className="bg-slate-50"><TableHead className="font-bold text-[10px] uppercase">Data</TableHead><TableHead className="font-bold text-[10px] uppercase">Metodo</TableHead><TableHead className="font-bold text-[10px] uppercase text-right">Importo</TableHead><TableHead className="text-right"></TableHead></TableRow></TableHeader><TableBody>{viewingPayments?.payments?.map((p) => (<TableRow key={p.id}><TableCell className="text-xs font-bold">{p.date}</TableCell><TableCell className="text-xs font-medium uppercase text-slate-500">{p.method}</TableCell><TableCell className="text-right text-xs font-black text-green-600">€{p.amount.toLocaleString('it-IT')}</TableCell><TableCell className="text-right">{isAdminOrOffice && (<Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleRemovePayment(p.id)}><Trash2 className="h-4 w-4" /></Button>)}</TableCell></TableRow>))}{!viewingPayments?.payments?.length && (<TableRow><TableCell colSpan={4} className="h-24 text-center text-slate-400 italic">Nessun incasso registrato.</TableCell></TableRow>)}</TableBody></Table></Card>
                   </TabsContent>
@@ -1067,7 +1184,7 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Unified View Modal (Note & Allegati Integrati) */}
+        {/* Unified View Modal */}
         <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
           <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
