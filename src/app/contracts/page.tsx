@@ -171,7 +171,7 @@ export default function ContrattiPage() {
 
   // Accounting Handlers
   const handleAddPayment = () => {
-    if (!viewingPaymentsId || newPayment.amount <= 0) return;
+    if (!isAdminOrOffice || !viewingPaymentsId || newPayment.amount <= 0) return;
     const payment: PaymentEntry = {
       id: `PAY-${Date.now()}`,
       amount: newPayment.amount,
@@ -186,14 +186,14 @@ export default function ContrattiPage() {
   };
 
   const handleRemovePayment = (payId: string) => {
-    if (!viewingPaymentsId || !viewingPayments) return;
+    if (!isAdminOrOffice || !viewingPaymentsId || !viewingPayments) return;
     const updated = (viewingPayments.payments || []).filter(p => p.id !== payId);
     updateJob(viewingPaymentsId, { payments: updated });
     toast({ title: "Registrazione Eliminata" });
   };
 
   const handleGeneratePlan = () => {
-    if (!viewingPaymentsId || !viewingPayments || planConfig.count <= 0) return;
+    if (!isAdminOrOffice || !viewingPaymentsId || !viewingPayments || planConfig.count <= 0) return;
     const amountPerInst = parseFloat((residualAmount / planConfig.count).toFixed(2));
     const insts: Installment[] = [];
     let currentStartDate = parseISO(planConfig.startDate);
@@ -213,13 +213,13 @@ export default function ContrattiPage() {
   };
 
   const handleRemovePlan = () => {
-    if (!viewingPaymentsId) return;
+    if (!isAdminOrOffice || !viewingPaymentsId) return;
     updateJob(viewingPaymentsId, { installments: [], paymentStatus: 'da_incassare' });
     toast({ title: "Piano Rateale Rimosso" });
   };
 
   const handleConfirmInstallmentPaid = () => {
-    if (!viewingPaymentsId || !viewingPayments || confirmPaymentDate.instIdx === -1) return;
+    if (!isAdminOrOffice || !viewingPaymentsId || !viewingPayments || confirmPaymentDate.instIdx === -1) return;
     const insts = [...(viewingPayments.installments || [])];
     insts[confirmPaymentDate.instIdx] = {
       ...insts[confirmPaymentDate.instIdx],
@@ -641,10 +641,12 @@ export default function ContrattiPage() {
                   </div>
                 </div>
                 <div className="flex gap-2">
-                  <Button onClick={() => setIsRegisterPaymentOpen(true)} className="gap-2 rounded-xl bg-green-600 hover:bg-green-700">
-                    <Banknote className="h-4 w-4" /> Registra Incasso
-                  </Button>
-                  {!viewingPayments?.installments?.length && residualAmount > 0 && (
+                  {isAdminOrOffice && (
+                    <Button onClick={() => setIsRegisterPaymentOpen(true)} className="gap-2 rounded-xl bg-green-600 hover:bg-green-700">
+                      <Banknote className="h-4 w-4" /> Registra Incasso
+                    </Button>
+                  )}
+                  {isAdminOrOffice && !viewingPayments?.installments?.length && residualAmount > 0 && (
                     <Button variant="outline" onClick={() => setIsInstallmentPlanOpen(true)} className="gap-2 rounded-xl border-green-200 text-green-700">
                       <Calculator className="h-4 w-4" /> Genera Piano Rate
                     </Button>
@@ -691,7 +693,9 @@ export default function ContrattiPage() {
                               <TableCell className="text-xs font-medium uppercase text-slate-500">{p.method}</TableCell>
                               <TableCell className="text-right text-xs font-black text-green-600">€{p.amount.toLocaleString('it-IT')}</TableCell>
                               <TableCell className="text-right">
-                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleRemovePayment(p.id)}><Trash2 className="h-4 w-4" /></Button>
+                                {isAdminOrOffice && (
+                                  <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleRemovePayment(p.id)}><Trash2 className="h-4 w-4" /></Button>
+                                )}
                               </TableCell>
                             </TableRow>
                           ))}
@@ -708,9 +712,11 @@ export default function ContrattiPage() {
                       <Card className="bg-white border-none shadow-sm overflow-hidden rounded-2xl">
                         <div className="p-4 bg-slate-50 flex items-center justify-between border-b">
                           <h4 className="text-xs font-black uppercase text-slate-600">Dettaglio Rate Mensili</h4>
-                          <Button variant="ghost" size="sm" className="text-destructive font-bold h-8 gap-2" onClick={handleRemovePlan}>
-                            <Trash2 className="h-3.5 w-3.5" /> Elimina Piano
-                          </Button>
+                          {isAdminOrOffice && (
+                            <Button variant="ghost" size="sm" className="text-destructive font-bold h-8 gap-2" onClick={handleRemovePlan}>
+                              <Trash2 className="h-3.5 w-3.5" /> Elimina Piano
+                            </Button>
+                          )}
                         </div>
                         <Table>
                           <TableHeader><TableRow><TableHead className="font-bold text-[10px] uppercase pl-6">Data Scadenza</TableHead><TableHead className="font-bold text-[10px] uppercase">Importo</TableHead><TableHead className="font-bold text-[10px] uppercase">Data Incasso</TableHead><TableHead className="font-bold text-[10px] uppercase">Stato</TableHead><TableHead className="text-right pr-6"></TableHead></TableRow></TableHeader>
@@ -722,7 +728,7 @@ export default function ContrattiPage() {
                                 <TableCell className="text-xs text-slate-500 font-medium">{inst.paidDate || "—"}</TableCell>
                                 <TableCell>{inst.paid ? <Badge className="bg-green-600 uppercase text-[8px] font-black">Saldato</Badge> : <Badge variant="outline" className="text-blue-600 border-blue-200 uppercase text-[8px] font-black bg-blue-50">In Attesa</Badge>}</TableCell>
                                 <TableCell className="text-right pr-6">
-                                  {!inst.paid && (
+                                  {isAdminOrOffice && !inst.paid && (
                                     <Button variant="outline" size="sm" className="h-8 gap-2 border-green-200 text-green-700 font-bold" onClick={() => setConfirmPaymentDate({ open: true, instIdx: i, date: format(new Date(), 'yyyy-MM-dd') })}>
                                       <Check className="h-3.5 w-3.5" /> Salda
                                     </Button>
