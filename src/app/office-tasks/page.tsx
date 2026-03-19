@@ -228,7 +228,7 @@ export default function OfficeTasksPage() {
         });
       }
 
-      // Check individual items (collecting them anyway for filter logic, but primarily focusing on global)
+      // Check individual items
       if (job.items) {
         const client = clients.find(c => c.id === job.clientId);
         job.items.forEach((item, index) => {
@@ -1200,6 +1200,7 @@ export default function OfficeTasksPage() {
                                         <div key={tIdx} className="bg-white p-3 rounded-xl border border-slate-100 shadow-sm space-y-1">
                                           <p className="text-xs font-bold text-slate-700 uppercase truncate">{t.name}</p>
                                           <div className="flex flex-col gap-0.5 text-[9px] text-muted-foreground font-medium">
+                                            {t.jobRole && <span className="font-bold text-primary uppercase">{t.jobRole}</span>}
                                             <span className="flex items-center gap-1.5"><Calendar className="h-2.5 w-2.5" /> {formatDisplayDate(t.birthDate)} - {t.birthPlace || 'N/D'}</span>
                                             {t.email && <span className="flex items-center gap-1.5 truncate"><Mail className="h-2.5 w-2.5" /> {t.email}</span>}
                                             {t.phone && <span className="flex items-center gap-1.5 truncate"><Phone className="h-2.5 w-2.5" /> {t.phone}</span>}

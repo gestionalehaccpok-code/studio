@@ -229,7 +229,7 @@ export default function ContrattiPage() {
   const isSuperadmin = currentUserProfile?.role === 'superadmin';
 
   const formatDisplayDate = (dateStr?: string) => {
-    if (!dateStr) return '—';
+    if (!dateStr || dateStr.trim() === '') return '—';
     try {
       if (dateStr.includes('-')) return format(parseISO(dateStr), 'dd/MM/yyyy');
       return dateStr;
@@ -917,6 +917,7 @@ export default function ContrattiPage() {
                                   {t.isFree && <Badge variant="secondary" className="h-3.5 text-[7px] font-black bg-amber-100 text-amber-700 border-none px-1.5 uppercase">Omaggio</Badge>}
                                 </div>
                                 <div className="text-[10px] text-muted-foreground space-y-0.5">
+                                  {t.jobRole && <p className="font-bold text-primary uppercase">{t.jobRole}</p>}
                                   <p className="flex items-center gap-1.5"><Calendar className="h-2.5 w-2.5" /> {formatDisplayDate(t.birthDate)} - {t.birthPlace}</p>
                                   {t.email && <p className="flex items-center gap-1.5"><Mail className="h-2.5 w-2.5" /> {t.email}</p>}
                                   {t.phone && <p className="flex items-center gap-1.5"><Phone className="h-2.5 w-2.5" /> {t.phone}</p>}
@@ -1166,10 +1167,16 @@ export default function ContrattiPage() {
                                         }}><Trash2 className="h-3.5 w-3.5" /></Button>
                                       </div>
                                     </div>
-                                    <Input placeholder="Nominativo Completo" className="h-9 text-xs font-bold bg-slate-50 border-none shadow-inner" value={t.name} onChange={e => {
-                                      const next = [...(item.trainees || [])]; next[tIdx].name = e.target.value;
-                                      handleUpdateItem(idx, { trainees: next });
-                                    }} />
+                                    <div className="space-y-2">
+                                      <Input placeholder="Nominativo Completo" className="h-9 text-xs font-bold bg-slate-50 border-none shadow-inner" value={t.name} onChange={e => {
+                                        const next = [...(item.trainees || [])]; next[tIdx].name = e.target.value;
+                                        handleUpdateItem(idx, { trainees: next });
+                                      }} />
+                                      <Input placeholder="Mansione / Ruolo Aziendale" className="h-9 text-xs font-medium bg-slate-50 border-none shadow-inner" value={t.jobRole || ""} onChange={e => {
+                                        const next = [...(item.trainees || [])]; next[tIdx].jobRole = e.target.value;
+                                        handleUpdateItem(idx, { trainees: next });
+                                      }} />
+                                    </div>
                                     <div className="grid grid-cols-2 gap-2">
                                       <Input placeholder="Luogo di Nascita" className="h-8 text-[10px] bg-slate-50 border-none" value={t.birthPlace || ""} onChange={e => {
                                         const next = [...(item.trainees || [])]; next[tIdx].birthPlace = e.target.value;
@@ -1681,6 +1688,7 @@ export default function ContrattiPage() {
                               <Card key={tIdx} className="p-4 bg-white shadow-sm border-none">
                                 <p className="font-black text-sm uppercase">{t.name}</p>
                                 <div className="text-[10px] text-muted-foreground mt-2 space-y-1">
+                                  {t.jobRole && <p className="font-black text-primary uppercase">{t.jobRole}</p>}
                                   <p className="flex items-center gap-1.5"><Calendar className="h-3 w-3" /> {formatDisplayDate(t.birthDate)} - {t.birthPlace}</p>
                                   {t.email && <p className="flex items-center gap-1.5"><Mail className="h-3 w-3" /> {t.email}</p>}
                                   {t.phone && <p className="flex items-center gap-1.5"><Phone className="h-3 w-3" /> {t.phone}</p>}

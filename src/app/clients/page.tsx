@@ -284,7 +284,7 @@ export default function ClientsPage() {
   }, [catalogServices]);
 
   const formatDisplayDate = (dateStr?: string) => {
-    if (!dateStr) return '—';
+    if (!dateStr || dateStr.trim() === '') return '—';
     try {
       if (dateStr.includes('-')) return format(parseISO(dateStr), 'dd/MM/yyyy');
       return dateStr;
@@ -951,7 +951,17 @@ export default function ClientsPage() {
                         <div key={sIdx} className="space-y-4">
                           <h4 className="font-black text-primary uppercase text-sm border-b pb-2 tracking-widest">{item.name}</h4>
                           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                            {item.trainees?.map((t, tIdx) => (<Card key={tIdx} className="p-5 bg-white border-none shadow-sm"><p className="font-black text-sm uppercase text-slate-800">{t.name}</p><p className="text-[10px] text-muted-foreground font-bold mt-2 uppercase flex items-center gap-1.5"><Calendar className="h-3 w-3" /> {formatDisplayDate(t.birthDate)} - {t.birthPlace}</p></Card>))}
+                            {item.trainees?.map((t, tIdx) => (
+                              <Card key={tIdx} className="p-5 bg-white border-none shadow-sm">
+                                <p className="font-black text-sm uppercase text-slate-800">{t.name}</p>
+                                <div className="text-[10px] text-muted-foreground font-bold mt-2 space-y-1">
+                                  {t.jobRole && <p className="text-primary uppercase flex items-center gap-1.5"><ShieldCheck className="h-3 w-3" /> {t.jobRole}</p>}
+                                  <p className="flex items-center gap-1.5 uppercase"><Calendar className="h-3 w-3" /> {formatDisplayDate(t.birthDate)} - {t.birthPlace}</p>
+                                  {t.email && <p className="flex items-center gap-1.5"><Mail className="h-3 w-3" /> {t.email}</p>}
+                                  {t.phone && <p className="flex items-center gap-1.5"><Phone className="h-3 w-3" /> {t.phone}</p>}
+                                </div>
+                              </Card>
+                            ))}
                           </div>
                         </div>
                       ))}
