@@ -198,7 +198,21 @@ export default function OfficeTasksPage() {
 
   const handleFileView = (url: string) => {
     if (!url) return;
-    window.open(url, '_blank');
+    if (url.startsWith('data:')) {
+      const base64 = url.split(',')[1];
+      const type = url.split(',')[0].split(':')[1].split(';')[0];
+      const byteCharacters = atob(base64);
+      const byteNumbers = new Array(byteCharacters.length);
+      for (let i = 0; i < byteCharacters.length; i++) {
+        byteNumbers[i] = byteCharacters.charCodeAt(i);
+      }
+      const byteArray = new Uint8Array(byteNumbers);
+      const blob = new Blob([byteArray], {type: type});
+      const blobUrl = URL.createObjectURL(blob);
+      window.open(blobUrl, '_blank');
+    } else {
+      window.open(url, '_blank');
+    }
   };
 
   const contractFinancials = useMemo(() => {
@@ -1013,7 +1027,50 @@ export default function OfficeTasksPage() {
                           </Table>
                         </div>
 
-                        {viewingContract?.paymentMethod === 'bonifico' && (
+                        <div className="grid grid-cols-2 gap-8 mb-8">
+                          <div className="space-y-4">
+                            <div className="p-6 bg-slate-50 rounded-2xl border border-slate-100 space-y-3">
+                              <h4 className="text-[10px] font-black uppercase text-primary tracking-widest">Metodiche di Pagamento</h4>
+                              <div className="space-y-2">
+                                <p className="text-xs font-bold text-slate-700 flex items-center gap-2">
+                                  <CreditCard className="h-3 w-3 text-slate-400" /> Metodo: <span className="uppercase text-primary">{contract.paymentMethod}</span>
+                                </p>
+                                {(contract.initialPayment !== undefined && contract.initialPayment > 0) ? (
+                                  <p className="text-xs font-bold text-slate-700 flex items-center gap-2">
+                                    <CheckCircle2 className="h-3 w-3 text-green-500" /> Acconto versato: <span className="text-green-600">€{contract.initialPayment.toLocaleString('it-IT')}</span>
+                                  </p>
+                                ) : (
+                                  <p className="text-xs font-medium text-slate-400 italic">Nessun acconto versato alla stipula</p>
+                                )}
+                                {contract.installments && contract.installments.length > 0 ? (
+                                  <p className="text-xs font-bold text-slate-700 flex items-center gap-2">
+                                    <Calendar className="h-3 w-3 text-blue-500" /> Piano Rateale: <span>{contract.installments.length} rate mensili</span>
+                                  </p>
+                                ) : (
+                                  <p className="text-xs font-medium text-slate-400 italic">Pagamento in soluzione unica</p>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="space-y-2 bg-slate-50 p-8 rounded-2xl border-2 border-dashed">
+                            <div className="flex justify-between items-center text-xs font-bold text-slate-500">
+                              <span className="uppercase tracking-widest">Imponibile Netto</span>
+                              <span>€{totalNetValue.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                            </div>
+                            <div className="flex justify-between items-center text-xs font-bold text-slate-500">
+                              <span className="uppercase tracking-widest">IVA (22%)</span>
+                              <span>€{totalVatValue.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                            </div>
+                            <Separator className="my-4 bg-slate-200" />
+                            <div className="flex justify-between items-center">
+                              <span className="text-lg font-black uppercase tracking-tighter text-slate-900">Totale Contratto</span>
+                              <span className="text-3xl font-black text-primary tracking-tighter">€{contract.value.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {contract.paymentMethod === 'bonifico' && (
                           <div className="mb-12 p-6 bg-blue-50/50 border-2 border-dashed border-blue-100 rounded-2xl">
                             <p className="text-[10px] font-black uppercase text-blue-600 mb-2 flex items-center gap-2">
                               <Banknote className="h-3 w-3" /> Coordinate per il pagamento (Bonifico Bancario)
@@ -1023,28 +1080,18 @@ export default function OfficeTasksPage() {
                           </div>
                         )}
 
-                        <div className="mt-auto space-y-3 bg-slate-50 p-8 rounded-2xl border-2 border-dashed">
-                          <div className="flex justify-between items-center text-xs font-bold text-slate-500"><span className="uppercase tracking-widest">Subtotale Imponibile</span><span>€{contractFinancials.subtotal.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
-                          <div className="flex justify-between items-center text-xs font-bold text-slate-500"><span className="uppercase tracking-widest">IVA 22%</span><span>€{contractFinancials.tax.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
-                          {viewingContract?.discount > 0 && <div className="flex justify-between items-center text-xs font-black text-red-600"><span className="uppercase tracking-widest">Sconto Commerciale</span><span>- €{viewingContract.discount.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>}
-                          <Separator className="my-4 bg-slate-200" />
-                          <div className="flex justify-between items-center"><span className="text-lg font-black uppercase tracking-tighter text-slate-900">Importo Totale</span><span className="text-3xl font-black text-primary tracking-tighter">€{contractFinancials.total.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
-                        </div>
-
                         <div className="mt-16 pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-200">
                           <div className="flex-1">
                             <p className="text-[9px] font-black uppercase text-slate-400 mb-12">Firma del Committente</p>
-                            {viewingContract?.signature?.data && <img src={viewingContract.signature.data} alt="Firma" className="h-16 object-contain" />}
-                            {viewingContract?.signature?.method === 'otp' && viewingContract.signature.otpDetails && (
-                              <div className="text-[10px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100 space-y-1">
-                                <p className="flex items-center gap-2"><Smartphone className="h-4 w-4" /> Validato tramite OTP WhatsApp</p>
-                                <p className="text-slate-500 font-bold opacity-70">Transazione: {format(parseISO(viewingContract.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}</p>
-                              </div>
+                            {contract.signature?.data && <img src={contract.signature.data} alt="Firma" className="h-16 object-contain" />}
+                            {contract.signature?.method === 'email_otp' && (
+                              <div className="text-[10px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100">Validato tramite OTP Email</div>
+                            )}
+                            {contract.signature?.method === 'otp' && (
+                              <div className="text-[10px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100">Validato tramite OTP WhatsApp</div>
                             )}
                           </div>
                           <div className="flex-1 text-right">
-                            <p className="text-[9px] font-black uppercase text-slate-400 mb-12">L'Incaricato Chemichal S.p.A.</p>
-                            <p className="text-sm font-black text-slate-800">{users.find(u => u.id === viewingContract?.createdBy)?.name}</p>
                           </div>
                         </div>
                       </div>

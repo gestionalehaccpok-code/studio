@@ -338,7 +338,21 @@ export default function ClientsPage() {
 
   const handleFileView = (url: string) => {
     if (!url) return;
-    window.open(url, '_blank');
+    if (url.startsWith('data:')) {
+      const base64 = url.split(',')[1];
+      const type = url.split(',')[0].split(':')[1].split(';')[0];
+      const byteCharacters = atob(base64);
+      const byteNumbers = new Array(byteCharacters.length);
+      for (let i = 0; i < byteCharacters.length; i++) {
+        byteNumbers[i] = byteCharacters.charCodeAt(i);
+      }
+      const byteArray = new Uint8Array(byteNumbers);
+      const blob = new Blob([byteArray], {type: type});
+      const blobUrl = URL.createObjectURL(blob);
+      window.open(blobUrl, '_blank');
+    } else {
+      window.open(url, '_blank');
+    }
   };
 
   const openManageModal = (client: Client) => {
@@ -462,7 +476,7 @@ export default function ClientsPage() {
                 <Button variant="outline" className="w-full h-11 border-dashed border-2 rounded-xl gap-2 text-primary font-bold" onClick={() => inputRef.current?.click()}>
                   <Upload className="h-4 w-4" /> Sfoglia File...
                 </Button>
-                <input type="file" className="hidden" ref={inputRef} accept=".pdf" onChange={(e) => handleUploadClientDoc(e, section)} />
+                <input type="file" className="hidden" border-dashed border-2 rounded-xl gap-2 text-primary font-bold" ref={inputRef} accept=".pdf" onChange={(e) => handleUploadClientDoc(e, section)} />
               </div>
             </div>
           </Card>

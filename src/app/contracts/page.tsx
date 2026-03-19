@@ -185,6 +185,7 @@ export default function ContrattiPage() {
   // Nuovi stati per Note e Allegati
   const [officeNotes, setOfficeNotes] = useState("");
   const [contractAttachments, setContractAttachments] = useState<Array<{ name: string, size: string, url?: string }>>([]);
+  const [isUploadingAttachments, setIsUploadingAttachments] = useState(false);
 
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [activeSubcategory, setActiveSubcategory] = useState<string | null>(null);
@@ -259,7 +260,21 @@ export default function ContrattiPage() {
 
   const handleFileView = (url: string) => {
     if (!url) return;
-    window.open(url, '_blank');
+    if (url.startsWith('data:')) {
+      const base64 = url.split(',')[1];
+      const type = url.split(',')[0].split(':')[1].split(';')[0];
+      const byteCharacters = atob(base64);
+      const byteNumbers = new Array(byteCharacters.length);
+      for (let i = 0; i < byteCharacters.length; i++) {
+        byteNumbers[i] = byteCharacters.charCodeAt(i);
+      }
+      const byteArray = new Uint8Array(byteNumbers);
+      const blob = new Blob([byteArray], {type: type});
+      const blobUrl = URL.createObjectURL(blob);
+      window.open(blobUrl, '_blank');
+    } else {
+      window.open(url, '_blank');
+    }
   };
 
   const accessibleClients = useMemo(() => {
@@ -426,7 +441,7 @@ export default function ContrattiPage() {
     setActiveCategory(null); setActiveSubcategory(null); setAdjustmentType('discount');
     setAdjustmentPercentage(0); setPaymentMethod('bonifico'); setPaymentJustification("");
     setInitialPayment(0); setInstallmentCount(1); setInstallments([]);
-    setOfficeNotes(""); setContractAttachments([]);
+    setOfficeNotes(""); setContractAttachments([]); setIsUploadingAttachments(false);
   };
 
   const handleEditContract = (contract: Contract) => {
@@ -622,8 +637,11 @@ export default function ContrattiPage() {
   };
 
   const handleUploadAttachment = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files) {
+    if (e.target.files && e.target.files.length > 0) {
+      setIsUploadingAttachments(true);
       const files = Array.from(e.target.files);
+      let loadedCount = 0;
+
       files.forEach(file => {
         const reader = new FileReader();
         reader.onloadend = () => {
@@ -633,10 +651,15 @@ export default function ContrattiPage() {
             size: (file.size / 1024).toFixed(1) + " KB",
             url: base64
           }]);
+          
+          loadedCount++;
+          if (loadedCount === files.length) {
+            setIsUploadingAttachments(false);
+            toast({ title: "Allegati Caricati", description: `${files.length} file sono stati processati correttamente.` });
+          }
         };
         reader.readAsDataURL(file);
       });
-      toast({ title: "Allegati Caricati", description: "I file sono stati salvati nel database aziendale." });
     }
   };
 
@@ -645,7 +668,8 @@ export default function ContrattiPage() {
   };
 
   const handleSaveJob = () => {
-    if (!selectedClientId || newContractItems.length === 0 || !currentUserProfile) return;
+    if (!selectedClientId || newContractItems.length === 0 || !currentUserProfile || isUploadingAttachments) return;
+    
     let finalSignature: any = null;
     if (signatureMethod === 'grafica' && hasSignature) finalSignature = { method: 'grafica', data: canvasRef.current?.toDataURL() };
     else if (signatureMethod === 'email_otp' && enteredEmailOtpCode === randomEmailOtpCode) {
@@ -677,17 +701,20 @@ export default function ContrattiPage() {
     
     const cleanData = JSON.parse(JSON.stringify(jobData));
 
-    if (editingContractId) updateJob(editingContractId, cleanData);
-    else addJob({ 
-      ...cleanData, 
-      id: `PRT-${Date.now()}`, 
-      status: 'active', 
-      type: 'Nuova Commessa', 
-      startDate: format(new Date(), 'yyyy-MM-dd'), 
-      endDate: format(addMonths(new Date(), 12), 'yyyy-MM-dd'), 
-      clauses: [], 
-      createdBy: currentUserProfile.id 
-    } as Contract);
+    if (editingContractId) {
+      updateJob(editingContractId, cleanData);
+    } else {
+      addJob({ 
+        ...cleanData, 
+        id: `PRT-${Date.now()}`, 
+        status: 'active', 
+        type: 'Nuova Commessa', 
+        startDate: format(new Date(), 'yyyy-MM-dd'), 
+        endDate: format(addMonths(new Date(), 12), 'yyyy-MM-dd'), 
+        clauses: [], 
+        createdBy: currentUserProfile.id 
+      } as Contract);
+    }
     
     setIsNewJobOpen(false); 
     resetWizard();
@@ -1230,9 +1257,12 @@ export default function ContrattiPage() {
                     <div className="space-y-4">
                       <div className="flex items-center justify-between">
                         <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest ml-1">Documentazione Allegata (PDF / Immagini)</Label>
-                        <Button variant="outline" size="sm" className="rounded-xl h-9 gap-2 font-bold bg-white" onClick={() => attachmentInputRef.current?.click()}>
-                          <Upload className="h-4 w-4" /> Sfoglia File
-                        </Button>
+                        <div className="flex items-center gap-3">
+                          {isUploadingAttachments && <Loader2 className="h-4 w-4 animate-spin text-primary" />}
+                          <Button variant="outline" size="sm" className="rounded-xl h-9 gap-2 font-bold bg-white" onClick={() => attachmentInputRef.current?.click()} disabled={isUploadingAttachments}>
+                            <Upload className="h-4 w-4" /> {isUploadingAttachments ? "Elaborazione..." : "Sfoglia File"}
+                          </Button>
+                        </div>
                         <input type="file" multiple className="hidden" ref={attachmentInputRef} accept=".pdf,image/*" onChange={handleUploadAttachment} />
                       </div>
 
@@ -1247,13 +1277,13 @@ export default function ContrattiPage() {
                               </div>
                             </div>
                             <div className="flex gap-1">
-                              <Button variant="ghost" size="icon" className="h-8 w-8 text-primary opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleFileView(file.url!)}>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => handleFileView(file.url!)}>
                                 <Eye className="h-4 w-4" />
                               </Button>
-                              <Button variant="ghost" size="icon" className="h-8 w-8 text-primary opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleFileDownload(file.url!, file.name)}>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => handleFileDownload(file.url!, file.name)}>
                                 <FileDown className="h-4 w-4" />
                               </Button>
-                              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleRemoveAttachment(idx)}>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleRemoveAttachment(idx)}>
                                 <Trash2 className="h-4 w-4" />
                               </Button>
                             </div>
@@ -1366,16 +1396,16 @@ export default function ContrattiPage() {
             </div>
             
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
-              <Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => step > 1 ? setStep(step - 1) : setIsNewJobOpen(false)}>
+              <Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => step > 1 ? setStep(step - 1) : setIsNewJobOpen(false)} disabled={isUploadingAttachments}>
                 {step === 1 ? "Annulla" : "Indietro"}
               </Button>
               {step < 6 ? (
-                <Button className="font-black px-10 rounded-2xl h-12 shadow-lg gap-2" onClick={() => { if(step === 1 && !selectedClientId) return; setStep(step + 1); }}>
+                <Button className="font-black px-10 rounded-2xl h-12 shadow-lg gap-2" onClick={() => { if(step === 1 && !selectedClientId) return; setStep(step + 1); }} disabled={step === 5 && isUploadingAttachments}>
                   Prosegui <ChevronRight className="h-4 w-4" />
                 </Button>
               ) : (
-                <Button onClick={handleSaveJob} disabled={(signatureMethod === 'grafica' && !hasSignature) || (signatureMethod === 'email_otp' && enteredEmailOtpCode !== randomEmailOtpCode) || (signatureMethod === 'otp' && enteredOtpCode !== randomOtpCode)} className="bg-primary text-white font-black px-12 rounded-2xl shadow-xl h-14 transition-all hover:scale-105 active:scale-95">
-                  Finalizza e Salva <Send className="h-5 w-5 ml-2" />
+                <Button onClick={handleSaveJob} disabled={isUploadingAttachments || (signatureMethod === 'grafica' && !hasSignature) || (signatureMethod === 'email_otp' && enteredEmailOtpCode !== randomEmailOtpCode) || (signatureMethod === 'otp' && enteredOtpCode !== randomOtpCode)} className="bg-primary text-white font-black px-12 rounded-2xl shadow-xl h-14 transition-all hover:scale-105 active:scale-95">
+                  {isUploadingAttachments ? "Elaborazione File..." : "Finalizza e Salva"} <Send className="h-5 w-5 ml-2" />
                 </Button>
               )}
             </DialogFooter>
