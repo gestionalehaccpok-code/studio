@@ -118,34 +118,14 @@ export default function ContrattiPage() {
   const [protocolFilter, setProtocolFilter] = useState("");
   const [clientFilter, setClientFilter] = useState("");
   const [creatorFilter, setCreatorFilter] = useState("all");
-  const [progressFilter, setProgressFilter] = useState("all");
   const [paymentStatusFilter, setPaymentStatusFilter] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   
-  const [activeListTab, setActiveListTab] = useState<"active" | "archived">("active");
+  const [activeListTab, setActiveListTab] = useState<"active" | "drafts" | "archived">("active");
   const [isNewJobOpen, setIsNewJobOpen] = useState(false);
   const [viewingContractId, setViewingContractId] = useState<string | null>(null);
   const [viewingPaymentsId, setViewingPaymentsId] = useState<string | null>(null);
-  const [viewingTab, setViewingTab] = useState("overview");
-
-  // Accounting States
-  const [isRegisterPaymentOpen, setIsRegisterPaymentOpen] = useState(false);
-  const [newPayment, setNewPayment] = useState({ amount: 0, method: "bonifico", date: format(new Date(), 'yyyy-MM-dd') });
-  const [isInstallmentPlanOpen, setIsInstallmentPlanOpen] = useState(false);
-  const [planConfig, setPlanConfig] = useState({ startDate: format(new Date(), 'yyyy-MM-dd'), count: 2 });
-  const [confirmPaymentDate, setConfirmPaymentDate] = useState({ open: false, instIdx: -1, date: format(new Date(), 'yyyy-MM-dd') });
-
-  // Assignment Modal States
-  const [isAssignmentModalOpen, setIsAssignmentModalOpen] = useState(false);
-  const [assigningContractId, setAssigningContractId] = useState<string | null>(null);
-  const [assignDeadline, setAssignDeadline] = useState("");
-  const [assignUsers, setAssignUsers] = useState<string[]>([]);
-  const [assignChecklist, setAssignChecklist] = useState<OperationalChecklistItem[]>([]);
-  const [newChecklistItemLabel, setNewChecklistItemLabel] = useState("");
-  
-  const [localContractItems, setLocalContractItems] = useState<ContractLineItem[]>([]);
-  const [newSubChecklistLabel, setNewSubChecklistLabel] = useState<Record<number, string>>({});
 
   // Wizard State
   const [wizardStep, setWizardStep] = useState(1);
@@ -182,7 +162,6 @@ export default function ContrattiPage() {
   const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
   const [isUploadingProof, setIsUploadingProof] = useState(false);
   const [clientSearch, setClientSearch] = useState("");
-  const [serviceSearch, setServiceSearch] = useState("");
   const [selectedWizardCategory, setSelectedWizardCategory] = useState<string>("all");
   const [selectedWizardSubcategory, setSelectedWizardSubcategory] = useState<string>("all");
 
@@ -241,7 +220,6 @@ export default function ContrattiPage() {
   const filteredJobs = useMemo(() => {
     if (!isMounted) return [];
     
-    // Filtro base per ruolo
     let baseJobs = allJobs;
     if (!isAdminOrOffice && currentUserProfile) {
       if (currentUserProfile.role === 'capo area') {
@@ -252,8 +230,14 @@ export default function ContrattiPage() {
       }
     }
 
-    // Filtro Tab (Attivi vs Archiviati)
-    baseJobs = baseJobs.filter(j => activeListTab === 'active' ? j.status !== 'archived' : j.status === 'archived');
+    // Filtro Tab
+    if (activeListTab === 'active') {
+      baseJobs = baseJobs.filter(j => j.status !== 'archived' && j.status !== 'draft');
+    } else if (activeListTab === 'drafts') {
+      baseJobs = baseJobs.filter(j => j.status === 'draft');
+    } else {
+      baseJobs = baseJobs.filter(j => j.status === 'archived');
+    }
 
     return baseJobs.filter(j => {
       const client = allClients.find(c => c.id === j.clientId);
@@ -385,11 +369,36 @@ export default function ContrattiPage() {
     toast({ title: status === 'active' ? "Contratto Acquisito" : "Bozza Salvata" });
   };
 
-  const handleSendOtp = () => {
+  const handleSendOtp = (method: 'otp' | 'email_otp') => {
+    const client = allClients.find(c => c.id === newContractData.clientId);
+    if (!client) {
+      toast({ title: "Errore", description: "Cliente non trovato.", variant: "destructive" });
+      return;
+    }
+
     const code = Math.floor(100000 + Math.random() * 900000).toString();
     setRandomOtp(code);
     setOtpSent(true);
-    toast({ title: "Codice Inviato", description: `Simulazione: il codice è ${code}` });
+
+    if (method === 'otp') {
+      if (!client.phone) {
+        toast({ title: "Errore", description: "Il cliente non ha un numero di telefono registrato.", variant: "destructive" });
+        return;
+      }
+      const message = `Il tuo codice di firma digitale Vinsystem è: ${code}`;
+      const url = `https://wa.me/${client.phone.replace(/\s+/g, '')}?text=${encodeURIComponent(message)}`;
+      window.open(url, '_blank');
+      toast({ title: "Codice WhatsApp Generato" });
+    } else {
+      if (!client.email) {
+        toast({ title: "Errore", description: "Il cliente non ha un indirizzo email registrato.", variant: "destructive" });
+        return;
+      }
+      const subject = "Codice Firma Digitale - Vinsystem";
+      const body = `Il tuo codice per la sottoscrizione del contratto è: ${code}`;
+      window.location.href = `mailto:${client.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      toast({ title: "Email Generata" });
+    }
   };
 
   const startDrawing = (e: any) => { setIsDrawing(true); draw(e); };
@@ -415,7 +424,6 @@ export default function ContrattiPage() {
           <Button onClick={() => setIsNewJobOpen(true)} className="gap-2 rounded-xl shadow-lg h-11 px-6"><Plus className="h-4 w-4" /> Nuovo Contratto</Button>
         </div>
 
-        {/* Barre Filtri */}
         <Card className="shadow-sm border-none bg-white p-6">
           <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-6 items-end">
             <div className="space-y-1.5">
@@ -474,11 +482,13 @@ export default function ContrattiPage() {
           </div>
         </Card>
 
-        {/* Tab Lista e Tabella */}
         <Tabs value={activeListTab} onValueChange={(v: any) => setActiveListTab(v)} className="space-y-6">
           <TabsList className="bg-white border p-1 h-12 shadow-sm rounded-xl">
             <TabsTrigger value="active" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
               <ClipboardList className="h-4 w-4" /> Contratti Attivi
+            </TabsTrigger>
+            <TabsTrigger value="drafts" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
+              <Save className="h-4 w-4" /> Bozze
             </TabsTrigger>
             <TabsTrigger value="archived" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
               <Archive className="h-4 w-4" /> Archivio Storico
@@ -552,11 +562,6 @@ export default function ContrattiPage() {
                             <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(job.id)}>
                               <Eye className="h-4 w-4" />
                             </Button>
-                            {isAdminOrOffice && (
-                              <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500" onClick={() => setViewingPaymentsId(job.id)}>
-                                <Calculator className="h-4 w-4" />
-                              </Button>
-                            )}
                             <AlertDialog>
                               <AlertDialogTrigger asChild>
                                 <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive"><Trash2 className="h-4 w-4" /></Button>
@@ -580,7 +585,7 @@ export default function ContrattiPage() {
                   })}
                   {filteredJobs.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={8} className="h-48 text-center text-muted-foreground italic">Nessun contratto trovato per i criteri selezionati.</TableCell>
+                      <TableCell colSpan={8} className="h-48 text-center text-muted-foreground italic">Nessun contratto trovato.</TableCell>
                     </TableRow>
                   )}
                 </TableBody>
@@ -596,9 +601,9 @@ export default function ContrattiPage() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
                   <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><PlusCircle className="h-8 w-8" /></div>
-                  <div><DialogTitle className="text-2xl font-black">Nuova Pratica Contrattuale</DialogTitle><p className="text-[10px] font-black uppercase text-primary mt-1">Step {wizardStep} di 7</p></div>
+                  <div><DialogTitle className="text-2xl font-black">Nuova Pratica Contrattuale</DialogTitle><p className="text-[10px] font-black uppercase text-primary mt-1">Step {wizardStep} di 6</p></div>
                 </div>
-                <div className="flex gap-1.5">{[1,2,3,4,5,6,7].map(s => (<div key={s} className={cn("h-2 w-10 rounded-full transition-all duration-500", s <= wizardStep ? "bg-primary" : "bg-slate-200")} />))}</div>
+                <div className="flex gap-1.5">{[1,2,3,4,5,6].map(s => (<div key={s} className={cn("h-2 w-10 rounded-full transition-all duration-500", s <= wizardStep ? "bg-primary" : "bg-slate-200")} />))}</div>
               </div>
             </DialogHeader>
 
@@ -627,14 +632,14 @@ export default function ContrattiPage() {
 
               {wizardStep === 2 && (
                 <div className="flex-1 flex overflow-hidden">
-                  <div className="w-64 border-r bg-white flex flex-col">
+                  <div className="w-64 shrink-0 border-r bg-white flex flex-col">
                     <ScrollArea className="flex-1"><div className="p-2 space-y-1">
                       <button className={cn("w-full text-left px-4 py-3 rounded-xl text-xs font-bold uppercase", selectedWizardCategory === 'all' ? "bg-primary text-white" : "hover:bg-slate-50")} onClick={() => setSelectedWizardCategory('all')}>Tutte le Categorie</button>
                       {categories.map(cat => (<button key={cat.id} className={cn("w-full text-left px-4 py-3 rounded-xl text-xs font-bold uppercase", selectedWizardCategory === cat.name ? "bg-primary text-white" : "hover:bg-slate-50")} onClick={() => { setSelectedWizardCategory(cat.name); setSelectedWizardSubcategory('all'); }}>{cat.name}</button>))}
                     </div></ScrollArea>
                   </div>
                   <div className="flex-1 flex flex-col bg-slate-50/50">
-                    <div className="p-4 bg-white border-b flex gap-2 overflow-x-auto no-scrollbar">
+                    <div className="p-4 bg-white border-b flex flex-wrap gap-2">
                       <Button variant={selectedWizardSubcategory === 'all' ? 'default' : 'outline'} size="sm" onClick={() => setSelectedWizardSubcategory('all')} className="h-8 text-[9px] font-black uppercase rounded-full">Tutte le Sottocategorie</Button>
                       {categories.find(c=>c.name===selectedWizardCategory)?.subcategories.map(sub => (<Button key={sub} variant={selectedWizardSubcategory === sub ? 'default' : 'outline'} size="sm" onClick={() => setSelectedWizardSubcategory(sub)} className="h-8 text-[9px] font-black uppercase rounded-full">{sub}</Button>))}
                     </div>
@@ -702,7 +707,17 @@ export default function ContrattiPage() {
                                   </div>
                                 ))}
                               </div></TabsContent>
-                              <TabsContent value="add" className="space-y-4"><div className="grid grid-cols-2 gap-4"><div className="space-y-1"><Label className="text-[10px] font-black uppercase">Nominativo</Label><Input value={traineeForm.name} onChange={e=>setTraineeForm({...traineeForm, name:e.target.value})} className="h-11 rounded-xl" /></div><div className="space-y-1"><Label className="text-[10px] font-black uppercase">Email</Label><Input type="email" value={traineeForm.email} onChange={e=>setTraineeForm({...traineeForm, email:e.target.value})} className="h-11 rounded-xl" /></div></div><Button className="w-full h-12 rounded-xl font-black" onClick={()=>handleAddTrainee(idx)}>Aggiungi Corsista</Button></TabsContent>
+                              <TabsContent value="add" className="space-y-4">
+                                <div className="grid grid-cols-2 gap-4">
+                                  <div className="space-y-1"><Label className="text-[10px] font-black uppercase">Nominativo</Label><Input value={traineeForm.name} onChange={e=>setTraineeForm({...traineeForm, name:e.target.value})} className="h-11 rounded-xl" /></div>
+                                  <div className="space-y-1"><Label className="text-[10px] font-black uppercase">Luogo Nascita</Label><Input value={traineeForm.birthPlace} onChange={e=>setTraineeForm({...traineeForm, birthPlace:e.target.value})} className="h-11 rounded-xl" /></div>
+                                  <div className="space-y-1"><Label className="text-[10px] font-black uppercase">Data Nascita</Label><Input type="date" value={traineeForm.birthDate} onChange={e=>setTraineeForm({...traineeForm, birthDate:e.target.value})} className="h-11 rounded-xl" /></div>
+                                  <div className="space-y-1"><Label className="text-[10px] font-black uppercase">Mansione</Label><Input value={traineeForm.jobRole} onChange={e=>setTraineeForm({...traineeForm, jobRole:e.target.value})} className="h-11 rounded-xl" /></div>
+                                  <div className="space-y-1"><Label className="text-[10px] font-black uppercase">Email</Label><Input type="email" value={traineeForm.email} onChange={e=>setTraineeForm({...traineeForm, email:e.target.value})} className="h-11 rounded-xl" /></div>
+                                  <div className="space-y-1"><Label className="text-[10px] font-black uppercase">Telefono</Label><Input value={traineeForm.phone} onChange={e=>setTraineeForm({...traineeForm, phone:e.target.value})} className="h-11 rounded-xl" /></div>
+                                </div>
+                                <Button className="w-full h-12 rounded-xl font-black" onClick={()=>handleAddTrainee(idx)}>Aggiungi Corsista</Button>
+                              </TabsContent>
                             </Tabs>
                           )}
                         </Card>
@@ -729,7 +744,11 @@ export default function ContrattiPage() {
                       {['none','discount','surcharge'].map(t=>(<div key={t} className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center", newContractData.adjustmentType===t ? "border-primary bg-primary/5":"border-slate-100")} onClick={()=>setNewContractData({...newContractData, adjustmentType:t as any})}>{t==='none'?'Nessuna':t==='discount'?'Sconto':'Magg.'}</div>))}
                     </RadioGroup>
                     {newContractData.adjustmentType!=='none' && (<div className="space-y-2"><Label className="text-[10px] font-black uppercase">Percentuale (%)</Label><Input type="number" value={newContractData.adjustmentPercentage} onChange={e=>setNewContractData({...newContractData, adjustmentPercentage:parseFloat(e.target.value)||0})} className="h-12 font-black" /></div>)}
-                    <div className="pt-4 border-t border-dashed"><p className="text-[10px] font-black uppercase text-muted-foreground">Totale Imponibile</p><p className="text-3xl font-black text-primary">€{adjustedTotal.toLocaleString('it-IT')}</p></div>
+                    <div className="pt-4 border-t border-dashed">
+                      <div className="flex justify-between text-[10px] font-black uppercase text-muted-foreground"><span>Imponibile</span><span>€{adjustedTotal.toLocaleString('it-IT')}</span></div>
+                      <div className="flex justify-between text-[10px] font-black uppercase text-muted-foreground"><span>IVA (22%)</span><span>€{vatAmount.toLocaleString('it-IT')}</span></div>
+                      <div className="flex justify-between text-xl font-black text-primary mt-2"><span>TOTALE</span><span>€{grandTotal.toLocaleString('it-IT')}</span></div>
+                    </div>
                   </Card>
                   <Card className="p-8 rounded-[2.5rem] bg-white space-y-6">
                     <h3 className="text-lg font-black uppercase flex items-center gap-2"><Wallet className="h-5 w-5 text-green-600" /> Pagamento Acconto</h3>
@@ -761,27 +780,9 @@ export default function ContrattiPage() {
                     {signatureMethod === 'grafica' ? (
                       <div className="space-y-4 flex flex-col items-center"><div className="bg-slate-50 border-2 border-dashed rounded-3xl w-full h-[250px] overflow-hidden"><canvas ref={canvasRef} width={500} height={250} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={()=>setIsDrawing(false)} className="w-full cursor-crosshair touch-none" /></div><Button variant="ghost" onClick={()=>{const ctx=canvasRef.current?.getContext('2d');ctx?.clearRect(0,0,500,250);setHasSignature(false);}} className="text-[10px] font-black uppercase text-destructive">Pulisci Firma</Button></div>
                     ) : (
-                      <div className="space-y-6">{!otpSent ? (<Button className="w-full h-14 bg-primary text-white font-black rounded-2xl" onClick={handleSendOtp}>Invia Codice di Validazione</Button>) : (<div className="space-y-4"><Label className="text-[10px] uppercase font-black">Inserisci Codice OTP</Label><Input placeholder="••••••" className="h-16 text-center text-3xl font-black rounded-2xl tracking-[0.5em]" value={enteredOtp} onChange={e=>setEnteredOtp(e.target.value)} maxLength={6} /></div>)}</div>
+                      <div className="space-y-6">{!otpSent ? (<Button className="w-full h-14 bg-primary text-white font-black rounded-2xl" onClick={() => handleSendOtp(signatureMethod)}>Invia Codice di Validazione</Button>) : (<div className="space-y-4"><Label className="text-[10px] uppercase font-black">Inserisci Codice OTP</Label><Input placeholder="••••••" className="h-16 text-center text-3xl font-black rounded-2xl tracking-[0.5em]" value={enteredOtp} onChange={e=>setEnteredOtp(e.target.value)} maxLength={6} /></div>)}</div>
                     )}
                   </Card>
-                </div></div>
-              )}
-
-              {wizardStep === 7 && (
-                <div className="flex-1 overflow-y-auto p-10 animate-in fade-in"><div className="max-w-3xl mx-auto space-y-10">
-                  <div className="text-center space-y-2"><div className="inline-flex p-4 bg-green-100 text-green-600 rounded-3xl mb-2"><ShieldCheck className="h-12 w-12" /></div><h3 className="text-3xl font-black">Revisione Finale</h3></div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <Card className="p-6 rounded-3xl bg-white space-y-4 shadow-lg">
-                      <h4 className="text-[10px] font-black uppercase text-primary tracking-widest border-b pb-2">Dettaglio Economico</h4>
-                      <div className="space-y-3">
-                        <div className="flex justify-between text-xs font-bold"><span>Totale Imponibile:</span><span className="text-slate-700">€{adjustedTotal.toLocaleString('it-IT')}</span></div>
-                        <div className="flex justify-between text-xs font-bold"><span>IVA (22%):</span><span className="text-slate-500">€{vatAmount.toLocaleString('it-IT')}</span></div>
-                        <Separator />
-                        <div className="flex justify-between text-lg font-black text-primary pt-2"><span>TOTALE CONTRATTO</span><span>€{grandTotal.toLocaleString('it-IT')}</span></div>
-                      </div>
-                    </Card>
-                    <Card className="p-6 rounded-3xl bg-white space-y-4 shadow-lg"><h4 className="text-[10px] font-black uppercase text-primary tracking-widest border-b pb-2">Dati Pratica</h4><div className="space-y-2 text-xs font-bold"><div className="flex justify-between"><span>Cliente:</span><span className="text-slate-500">{allClients.find(c=>c.id===newContractData.clientId)?.name || newClientData.name}</span></div><div className="flex justify-between"><span>Acconto Stipula:</span><span className="text-green-600">€{newContractData.initialPayment?.toLocaleString('it-IT')}</span></div><div className="flex justify-between"><span>Modalità Firma:</span><span className="uppercase text-primary">{signatureMethod.replace('_',' ')}</span></div></div></Card>
-                  </div>
                 </div></div>
               )}
             </div>
@@ -789,7 +790,7 @@ export default function ContrattiPage() {
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
               <div className="flex gap-2"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => wizardStep > 1 ? handleBackStep() : setIsNewJobOpen(false)}>{wizardStep === 1 ? "Annulla" : "Indietro"}</Button>
               {wizardStep >= 2 && <Button variant="outline" className="font-bold rounded-2xl h-12 px-8 border-primary text-primary" onClick={()=>handleSaveContract('draft')}>Salva Bozza</Button>}</div>
-              <Button onClick={wizardStep < 7 ? handleNextStep : ()=>handleSaveContract('active')} disabled={wizardStep===6 && (signatureMethod==='grafica'?!hasSignature:enteredOtp!==randomOtp)} className="bg-primary text-white font-black px-12 rounded-2xl h-14 shadow-lg shadow-primary/20 transition-all hover:scale-105 gap-2">{wizardStep < 7 ? "Prosegui" : "Acquisisci Contratto"} {wizardStep < 7 ? <ChevronRight className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" />}</Button>
+              <Button onClick={wizardStep < 6 ? handleNextStep : ()=>handleSaveContract('active')} disabled={wizardStep===6 && (signatureMethod==='grafica'?!hasSignature:enteredOtp!==randomOtp)} className="bg-primary text-white font-black px-12 rounded-2xl h-14 shadow-lg shadow-primary/20 transition-all hover:scale-105 gap-2">{wizardStep < 6 ? "Prosegui" : "Acquisisci Contratto"} {wizardStep < 6 ? <ChevronRight className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" />}</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
