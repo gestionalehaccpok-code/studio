@@ -372,6 +372,11 @@ export default function ClientsPage() {
     };
     const updatedOrg = [...(formData.orgChart || []), newMember];
     setFormData({ ...formData, orgChart: updatedOrg });
+    
+    if (selectedClient) {
+      updateClient(selectedClient.id, { orgChart: updatedOrg });
+    }
+    
     setIsImportFromTrainingOpen(false);
     toast({ title: "Membro Aggiunto", description: `${trainee.name} importato con scadenza ${courseDate}` });
   };
@@ -387,6 +392,11 @@ export default function ClientsPage() {
       const updatedOrg = (formData.orgChart || []).map(m => m.id === editingOrgMember.id ? updatedMember : m);
       setFormData({ ...formData, orgChart: updatedOrg });
       setEditingOrgMember(updatedMember);
+      
+      if (selectedClient) {
+        updateClient(selectedClient.id, { orgChart: updatedOrg });
+      }
+      
       toast({ title: "Attestato Salvato nel DB" });
     };
     reader.readAsDataURL(file);
@@ -411,6 +421,11 @@ export default function ClientsPage() {
       };
       const updatedDocs = [...(formData.documents || []), newDoc];
       setFormData({ ...formData, documents: updatedDocs });
+      
+      if (selectedClient) {
+        updateClient(selectedClient.id, { documents: updatedDocs });
+      }
+      
       toast({ title: "Documento Salvato nel DB", description: `Aggiunto a ${category}` });
     };
     reader.readAsDataURL(file);
@@ -422,6 +437,11 @@ export default function ClientsPage() {
   const handleRemoveClientDoc = (docId: string) => {
     const updatedDocs = (formData.documents || []).filter(d => d.id !== docId);
     setFormData({ ...formData, documents: updatedDocs });
+    
+    if (selectedClient) {
+      updateClient(selectedClient.id, { documents: updatedDocs });
+    }
+    
     toast({ title: "Documento Rimosso" });
   };
 
@@ -476,7 +496,7 @@ export default function ClientsPage() {
                 <Button variant="outline" className="w-full h-11 border-dashed border-2 rounded-xl gap-2 text-primary font-bold" onClick={() => inputRef.current?.click()}>
                   <Upload className="h-4 w-4" /> Sfoglia File...
                 </Button>
-                <input type="file" className="hidden" border-dashed border-2 rounded-xl gap-2 text-primary font-bold" ref={inputRef} accept=".pdf" onChange={(e) => handleUploadClientDoc(e, section)} />
+                <input type="file" className="hidden" ref={inputRef} accept=".pdf" onChange={(e) => handleUploadClientDoc(e, section)} />
               </div>
             </div>
           </Card>
@@ -870,7 +890,11 @@ export default function ClientsPage() {
                               </div>
                               <div className="flex gap-1">
                                 <Button variant="ghost" size="icon" className="h-8 w-8 hover:bg-primary/5 text-primary" onClick={() => { setEditingOrgMember(member); setIsOrgMemberModalOpen(true); }}><Edit2 className="h-4 w-4" /></Button>
-                                <Button variant="ghost" size="icon" className="h-8 w-8 hover:bg-red-50 text-destructive" onClick={() => setFormData({ ...formData, orgChart: (formData.orgChart || []).filter(m => m.id !== member.id) })}><Trash2 className="h-4 w-4" /></Button>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 hover:bg-red-50 text-destructive" onClick={() => {
+                                  const updatedOrg = (formData.orgChart || []).filter(m => m.id !== member.id);
+                                  setFormData({ ...formData, orgChart: updatedOrg });
+                                  if (selectedClient) updateClient(selectedClient.id, { orgChart: updatedOrg });
+                                }}><Trash2 className="h-4 w-4" /></Button>
                               </div>
                             </div>
                             <div className="space-y-3 border-t pt-4">
@@ -1221,9 +1245,12 @@ export default function ClientsPage() {
                 if (editingOrgMember) {
                   const updatedOrg = (formData.orgChart || []).map(m => m.id === editingOrgMember.id ? editingOrgMember : m);
                   setFormData({ ...formData, orgChart: updatedOrg });
+                  if (selectedClient) updateClient(selectedClient.id, { orgChart: updatedOrg });
                 } else {
                   const newMember = { ...editingOrgMember!, id: `MEM-${Date.now()}` };
-                  setFormData({ ...formData, orgChart: [...(formData.orgChart || []), newMember] });
+                  const updatedOrg = [...(formData.orgChart || []), newMember];
+                  setFormData({ ...formData, orgChart: updatedOrg });
+                  if (selectedClient) updateClient(selectedClient.id, { orgChart: updatedOrg });
                 }
                 setIsOrgMemberModalOpen(false);
               }}>Salva Collaboratore</Button>

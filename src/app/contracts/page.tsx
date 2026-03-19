@@ -313,7 +313,6 @@ export default function ContrattiPage() {
   const openAssignmentModal = (contract: Contract) => {
     setAssigningContractId(contract.id);
     
-    // Scadenza predefinita: 15 giorni dalla stipula (startDate)
     let calculatedDeadline = "";
     if (contract.startDate) {
       try {
@@ -408,7 +407,6 @@ export default function ContrattiPage() {
     const contract = allJobs.find(j => j.id === assigningContractId);
     const client = allClients.find(c => c.id === contract?.clientId);
     
-    // Notifiche per servizi sospesi
     localContractItems.forEach((newItem, idx) => {
       const oldItem = contract?.items?.[idx];
       if (newItem.status === 'suspended' && oldItem?.status !== 'suspended' && contract?.createdBy) {
@@ -430,7 +428,7 @@ export default function ContrattiPage() {
       globalStatus: 'pending'
     })));
     setIsAssignmentModalOpen(false);
-    toast({ title: "Assegnazione Completata", description: "La lavorazione e i relativi servizi sono stati pianificati." });
+    toast({ title: "Assegnazione Completata" });
   };
 
   const resetWizard = () => {
@@ -483,7 +481,7 @@ export default function ContrattiPage() {
     setSelectedClientId(clientId); 
     setIsNewClientModalOpen(false);
     setNewClientFormData({ name: "", vatNumber: "", email: "", isLegalSameAsOperating: true, assignedUserIds: [] });
-    toast({ title: "Cliente Creato", description: "Il nuovo cliente è stato selezionato nel wizard." });
+    toast({ title: "Cliente Creato" });
   };
 
   const handleGenerateInstallments = () => {
@@ -511,7 +509,7 @@ export default function ContrattiPage() {
     updateJob(viewingContractId, JSON.parse(JSON.stringify({ payments: updatedPayments })));
     setIsAddPaymentOpen(false);
     setPaymentFormData({ amount: 0, date: format(new Date(), 'yyyy-MM-dd'), method: 'bonifico', note: '' });
-    toast({ title: "Incasso Registrato", description: `Ricevuto importo di €${newPayment.amount}` });
+    toast({ title: "Incasso Registrato" });
   };
 
   const handleGeneratePostInstallments = () => {
@@ -537,7 +535,7 @@ export default function ContrattiPage() {
     }
     updateJob(viewingContractId, JSON.parse(JSON.stringify({ installments: newInst, paymentStatus: 'pagamento_rateale' })));
     setIsCreateInstallmentsOpen(false);
-    toast({ title: "Piano Rateale Generato", description: `Create ${installmentPlanConfig.count} rate.` });
+    toast({ title: "Piano Rateale Generato" });
   };
 
   const handleConfirmInstallmentPaid = () => {
@@ -554,7 +552,7 @@ export default function ContrattiPage() {
     updateJob(viewingContractId, JSON.parse(JSON.stringify({ installments: updatedInstallments })));
     setIsConfirmInstallmentOpen(false);
     setSelectedInstallmentIdx(null);
-    toast({ title: "Rata Saldata", description: `Incasso confermato per il ${formatDisplayDate(confirmInstallmentDate)}` });
+    toast({ title: "Rata Saldata" });
   };
 
   const handleSendOtpViaEmail = () => {
@@ -655,7 +653,7 @@ export default function ContrattiPage() {
           loadedCount++;
           if (loadedCount === files.length) {
             setIsUploadingAttachments(false);
-            toast({ title: "Allegati Caricati", description: `${files.length} file sono stati processati correttamente.` });
+            toast({ title: "Allegati Caricati" });
           }
         };
         reader.readAsDataURL(file);
@@ -775,8 +773,8 @@ export default function ContrattiPage() {
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Protocollo</Label><div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="PRT-..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs" value={protocolFilter} onChange={e=>setProtocolFilter(e.target.value)} /></div></div>
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Ragione Sociale</Label><div className="relative"><Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Filtra Cliente..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs" value={clientFilter} onChange={e=>setClientFilter(e.target.value)} /></div></div>
             {isAdminOrOffice && (<div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Consulente</Label><Select value={creatorFilter} onValueChange={setCreatorFilter}><SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Tutti i consulenti</SelectItem>{users.filter(u => u.role !== 'ufficio').map(u => (<SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>))}</SelectContent></Select></div>)}
-            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Andamento</Label><Select value={progressFilter} onValueChange={setProgressFilter}><SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Tutti gli stati</SelectItem><SelectItem value="pending">In Attesa (0%)</SelectItem><SelectItem value="in_progress">In Corso (1-99%)</SelectItem><SelectItem value="completed">Completati (100%)</SelectItem></SelectContent></Select></div>
-            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Stato Pagamento</Label><Select value={paymentStatusFilter} onValueChange={setPaymentStatusFilter}><SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Tutti</SelectItem><SelectItem value="saldato">Saldato</SelectItem><SelectItem value="parziale">Parziale</SelectItem><SelectItem value="da_incassare">Da Incassare</SelectItem><SelectItem value="pagamento_rateale">Rateale</SelectItem><SelectItem value="insoluto">Insoluto (+60gg)</SelectItem></SelectContent></Select></div>
+            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Andamento</Label><Select value={progressFilter} onValueChange={setProgressFilter}><SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Tutti gli stati</SelectItem><SelectItem value="pending">In Attesa (0%)</SelectItem><SelectItem value="in_progress">In Corso (1-99%)</SelectItem><SelectItem value="completed">Completati (100%)</SelectItem></Select></div>
+            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Stato Pagamento</Label><Select value={paymentStatusFilter} onValueChange={setPaymentStatusFilter}><SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Tutti</SelectItem><SelectItem value="saldato">Saldato</SelectItem><SelectItem value="parziale">Parziale</SelectItem><SelectItem value="da_incassare">Da Incassare</SelectItem><SelectItem value="pagamento_rateale">Rateale</SelectItem><SelectItem value="insoluto">Insoluto (+60gg)</SelectItem></Select></div>
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Periodo Dal</Label><Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" /></div>
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Periodo Al</Label><Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" /></div>
             <div className="flex items-center gap-2"><Button variant="ghost" size="sm" onClick={() => { setProtocolFilter(""); setClientFilter(""); setCreatorFilter("all"); setProgressFilter("all"); setPaymentStatusFilter("all"); setDateFrom(format(startOfMonth(new Date()), 'yyyy-MM-dd')); setDateTo(format(endOfMonth(new Date()), 'yyyy-MM-dd')); }} className="text-[10px] font-black uppercase gap-2 h-10 px-4"><X className="h-3 w-3" /> Reset</Button></div>
@@ -1247,7 +1245,7 @@ export default function ContrattiPage() {
                     <div className="space-y-3">
                       <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest ml-1">Istruzioni Operative per l'Ufficio</Label>
                       <Textarea 
-                        placeholder="Inserisci qui eventuali note logistiche, scadenze specifiche o istruzioni per il personale che gestirà la commessa..." 
+                        placeholder="Inserisci qui eventuali note logistiche, scadenze specifiche o istruzioni..." 
                         className="min-h-[200px] rounded-[2rem] border-none shadow-xl bg-white p-8 text-lg focus-visible:ring-primary/20 leading-relaxed"
                         value={officeNotes}
                         onChange={(e) => setOfficeNotes(e.target.value)}
@@ -1292,7 +1290,7 @@ export default function ContrattiPage() {
                         {contractAttachments.length === 0 && (
                           <div className="col-span-2 border-2 border-dashed rounded-[2rem] p-12 flex flex-col items-center justify-center text-muted-foreground bg-slate-50/50">
                             <Paperclip className="h-10 w-10 opacity-10 mb-2" />
-                            <p className="text-sm font-bold opacity-40 italic">Nessun file allegato a questa commessa.</p>
+                            <p className="text-sm font-bold opacity-40 italic">Nessun file allegato.</p>
                           </div>
                         )}
                       </div>
@@ -1309,12 +1307,12 @@ export default function ContrattiPage() {
                       <CheckCircle2 className="h-12 w-12" />
                     </div>
                     <h3 className="text-3xl font-black">Finalizzazione Contratto</h3>
-                    <p className="text-slate-500 font-medium">Scegli la modalità di validazione del contratto.</p>
+                    <p className="text-slate-50 font-medium">Acquisisci la validazione del committente.</p>
                   </div>
 
                   <Card className="bg-white p-10 rounded-[3rem] shadow-2xl space-y-8 border-none">
                     <div className="flex items-center justify-between">
-                      <Label className="text-lg font-black flex items-center gap-3"><FileText className="h-6 w-6 text-primary" /> Firma del Committente</Label>
+                      <Label className="text-lg font-black flex items-center gap-3"><FileText className="h-6 w-6 text-primary" /> Firma Committente</Label>
                       <Tabs value={signatureMethod} onValueChange={(v: any) => setSignatureMethod(v)} className="w-auto">
                         <TabsList className="bg-slate-100 p-1 rounded-xl">
                           <TabsTrigger value="grafica" className="text-[10px] font-black uppercase">Grafica</TabsTrigger>
@@ -1340,20 +1338,20 @@ export default function ContrattiPage() {
                             <Smartphone className="h-6 w-6 text-green-600" />
                           </div>
                           <div className="space-y-1">
-                            <p className="text-sm font-black text-slate-700">Validazione tramite WhatsApp</p>
+                            <p className="text-sm font-black text-slate-700">Validazione WhatsApp</p>
                             <p className="text-[10px] font-bold text-slate-500 uppercase">Destinatario: {allClients.find(c => c.id === selectedClientId)?.phone || "N/D"}</p>
                           </div>
                         </div>
                         {!isOtpSent ? (
-                          <Button className="w-full h-14 bg-green-600 hover:bg-green-700 text-white font-black rounded-2xl shadow-lg shadow-green-100" onClick={handleSendOtpViaWhatsApp} disabled={!selectedClientId}>
-                            Genera e Invia Codice WhatsApp
+                          <Button className="w-full h-14 bg-green-600 hover:bg-green-700 text-white font-black rounded-2xl shadow-lg" onClick={handleSendOtpViaWhatsApp} disabled={!selectedClientId}>
+                            Invia Codice WhatsApp
                           </Button>
                         ) : (
                           <div className="space-y-4 animate-in zoom-in-95">
-                            <Label className="text-[10px] uppercase font-black text-center block text-muted-foreground">Codice inviato! Inseriscilo qui sotto</Label>
-                            <Input placeholder="••••••" className="h-16 text-center text-3xl font-black rounded-2xl tracking-[0.5em] border-green-200 shadow-xl" value={enteredOtpCode} onChange={e=>setEnteredOtpCode(e.target.value)} maxLength={6} />
+                            <Label className="text-[10px] uppercase font-black text-center block text-muted-foreground">Inserisci codice</Label>
+                            <Input placeholder="••••••" className="h-16 text-center text-3xl font-black rounded-2xl tracking-[0.5em] border-green-200" value={enteredOtpCode} onChange={e=>setEnteredOtpCode(e.target.value)} maxLength={6} />
                             {enteredOtpCode === randomOtpCode && (
-                              <div className="text-green-600 font-bold text-center flex items-center justify-center gap-2 animate-in fade-in slide-in-from-bottom-2">
+                              <div className="text-green-600 font-bold text-center flex items-center justify-center gap-2">
                                 <CheckCircle2 className="h-4 w-4" /> Firma Validata via WhatsApp
                               </div>
                             )}
@@ -1369,20 +1367,20 @@ export default function ContrattiPage() {
                             <Mail className="h-6 w-6 text-blue-600" />
                           </div>
                           <div className="space-y-1">
-                            <p className="text-sm font-black text-slate-700">Validazione tramite Email</p>
+                            <p className="text-sm font-black text-slate-700">Validazione Email</p>
                             <p className="text-[10px] font-bold text-slate-500 uppercase">Email: {allClients.find(c => c.id === selectedClientId)?.email || "N/D"}</p>
                           </div>
                         </div>
                         {!isEmailOtpSent ? (
-                          <Button className="w-full h-14 bg-primary text-white font-black rounded-2xl shadow-lg shadow-primary/20" onClick={handleSendOtpViaEmail} disabled={!selectedClientId}>
-                            Genera e Invia Codice Email
+                          <Button className="w-full h-14 bg-primary text-white font-black rounded-2xl shadow-lg" onClick={handleSendOtpViaEmail} disabled={!selectedClientId}>
+                            Invia Codice Email
                           </Button>
                         ) : (
                           <div className="space-y-4 animate-in zoom-in-95">
-                            <Label className="text-[10px] uppercase font-black text-center block text-muted-foreground">Inserisci il codice ricevuto dal cliente</Label>
-                            <Input placeholder="••••••" className="h-16 text-center text-3xl font-black rounded-2xl tracking-[0.5em] border-primary/20 shadow-xl" value={enteredEmailOtpCode} onChange={e=>setEnteredEmailOtpCode(e.target.value)} maxLength={6} />
+                            <Label className="text-[10px] uppercase font-black text-center block text-muted-foreground">Inserisci codice</Label>
+                            <Input placeholder="••••••" className="h-16 text-center text-3xl font-black rounded-2xl tracking-[0.5em] border-primary/20" value={enteredEmailOtpCode} onChange={e=>setEnteredEmailOtpCode(e.target.value)} maxLength={6} />
                             {enteredEmailOtpCode === randomEmailOtpCode && (
-                              <div className="text-green-600 font-bold text-center flex items-center justify-center gap-2 animate-in fade-in slide-in-from-bottom-2">
+                              <div className="text-green-600 font-bold text-center flex items-center justify-center gap-2">
                                 <CheckCircle2 className="h-4 w-4" /> Firma Elettronica Validata
                               </div>
                             )}
@@ -1488,7 +1486,7 @@ export default function ContrattiPage() {
                         <div className="p-4 bg-white space-y-3">
                           <div className="flex gap-2">
                             <Input 
-                              placeholder="Aggiungi procedura specifica per questo servizio..." 
+                              placeholder="Aggiungi procedura specifica..." 
                               className="h-9 text-[10px] rounded-lg" 
                               value={newSubChecklistLabel[idx] || ""} 
                               onChange={e => setNewSubChecklistLabel({...newSubChecklistLabel, [idx]: e.target.value})}
@@ -1520,68 +1518,12 @@ export default function ContrattiPage() {
             </div>
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
               <Button variant="ghost" onClick={()=>setIsAssignmentModalOpen(false)} className="font-bold">Annulla</Button>
-              <Button onClick={handleSaveAssignment} className="font-black px-10 rounded-2xl h-12 shadow-lg shadow-primary/20">Salva Pianificazione</Button>
+              <Button onClick={handleSaveAssignment} className="font-black px-10 rounded-2xl h-12 shadow-lg">Salva Pianificazione</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
 
-        {/* Modal Importazione Partecipanti */}
-        <Dialog open={isImportTraineesOpen} onOpenChange={setIsImportTraineesOpen}>
-          <DialogContent className="sm:max-w-[500px] h-[60vh] flex flex-col p-0">
-            <DialogHeader className="p-6 border-b bg-slate-50/50">
-              <DialogTitle className="font-black uppercase text-primary text-lg flex items-center gap-2">
-                <Download className="h-5 w-5" /> Importa Corsisti
-              </DialogTitle>
-              <DialogDescription className="text-[10px] font-bold uppercase">Seleziona dai partecipanti inseriti negli altri servizi</DialogDescription>
-            </DialogHeader>
-            <div className="flex-1 overflow-y-auto p-6">
-              <div className="space-y-3">
-                {currentSessionTrainees.length > 0 ? currentSessionTrainees.map((t, idx) => (
-                  <div key={t.id || idx} className="p-4 rounded-xl border bg-white shadow-sm flex items-center justify-between group hover:ring-2 ring-primary/10 transition-all cursor-pointer" onClick={() => handleImportParticipant(t)}>
-                    <div>
-                      <p className="font-black text-sm uppercase">{t.name}</p>
-                      <p className="text-[10px] text-muted-foreground font-bold">{formatDisplayDate(t.birthDate)} - {t.birthPlace}</p>
-                    </div>
-                    <Button size="sm" variant="ghost" className="text-primary font-black text-[10px] uppercase opacity-0 group-hover:opacity-100">
-                      Importa <Plus className="h-3.5 w-3.5 ml-1" />
-                    </Button>
-                  </div>
-                )) : (
-                  <div className="text-center py-10 italic text-muted-foreground text-sm">Nessun altro partecipante registrato nella sessione.</div>
-                )}
-              </div>
-            </div>
-            <DialogFooter className="p-4 border-t bg-slate-50/50">
-              <Button variant="outline" className="w-full font-bold" onClick={() => setIsImportTraineesOpen(false)}>Chiudi</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-
-        {/* Modal Nuova Anagrafica Rapida */}
-        <Dialog open={isNewClientModalOpen} onOpenChange={setIsNewClientModalOpen}>
-          <DialogContent className="sm:max-w-[800px] h-[80vh] flex flex-col p-0 overflow-hidden">
-            <DialogHeader className="p-6 border-b bg-slate-50/50">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-primary text-white rounded-xl shadow-lg"><UserPlus className="h-6 w-6" /></div>
-                <div>
-                  <DialogTitle className="text-xl font-black">Nuova Anagrafica Rapida</DialogTitle>
-                  <DialogDescription className="text-[10px] font-bold uppercase text-muted-foreground tracking-widest">Inserimento cliente e associazione team</DialogDescription>
-                </div>
-              </div>
-            </DialogHeader>
-            <div className="flex-1 overflow-y-auto p-8">
-              <ClientForm formData={newClientFormData} setFormData={setNewClientFormData} />
-            </div>
-            <DialogFooter className="p-6 border-t bg-slate-50/50 flex flex-row items-center justify-between">
-              <Button variant="ghost" onClick={() => setIsNewClientModalOpen(false)} className="font-bold">Annulla</Button>
-              <Button onClick={handleSaveQuickClient} className="font-black px-10 rounded-xl h-12 shadow-lg shadow-primary/20 gap-2">
-                Registra e Seleziona <Check className="h-4 w-4" />
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-
-        {/* Modal Visualizzazione Contratto */}
+        {/* Modal Visualizzazione Contratto Unificato */}
         <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
           <DialogContent className="sm:max-w-[1000px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
@@ -1590,7 +1532,7 @@ export default function ContrattiPage() {
                   <div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><Briefcase className="h-8 w-8" /></div>
                   <div>
                     <DialogTitle className="text-2xl font-black tracking-tight">Protocollo {allJobs.find(j => j.id === viewingContractId)?.id}</DialogTitle>
-                    <DialogDescription className="font-bold text-[10px] uppercase text-sidebar-foreground tracking-wide">Dettaglio Commessa Contrattuale</DialogDescription>
+                    <DialogDescription className="font-bold text-[10px] uppercase text-primary tracking-wide">Dettaglio Commessa</DialogDescription>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -1604,11 +1546,11 @@ export default function ContrattiPage() {
               <Tabs defaultValue="anteprima" className="flex-1 flex flex-col overflow-hidden">
                 <div className="px-8 bg-white border-b shadow-sm">
                   <TabsList className="bg-transparent h-14 p-0 gap-8">
-                    <TabsTrigger value="anteprima" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 font-black text-xs uppercase tracking-widest gap-2"><Eye className="h-4 w-4" /> Documento</TabsTrigger>
-                    <TabsTrigger value="formazione" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 font-black text-xs uppercase tracking-widest gap-2"><GraduationCap className="h-4 w-4" /> Corsisti</TabsTrigger>
-                    <TabsTrigger value="pagamenti" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 font-black text-xs uppercase tracking-widest gap-2"><Wallet className="h-4 w-4" /> Pagamenti</TabsTrigger>
-                    <TabsTrigger value="note" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 font-black text-xs uppercase tracking-widest gap-2"><Paperclip className="h-4 w-4" /> Note & Allegati</TabsTrigger>
-                    <TabsTrigger value="chat" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none h-full px-0 font-black text-xs uppercase tracking-widest gap-2"><MessageSquare className="h-4 w-4" /> Chat Interna</TabsTrigger>
+                    <TabsTrigger value="anteprima" className="rounded-none h-full px-0 font-black text-xs uppercase tracking-widest gap-2 data-[state=active]:border-b-2 border-primary shadow-none"><Eye className="h-4 w-4" /> Documento</TabsTrigger>
+                    <TabsTrigger value="formazione" className="rounded-none h-full px-0 font-black text-xs uppercase tracking-widest gap-2 data-[state=active]:border-b-2 border-primary shadow-none"><GraduationCap className="h-4 w-4" /> Corsisti</TabsTrigger>
+                    <TabsTrigger value="pagamenti" className="rounded-none h-full px-0 font-black text-xs uppercase tracking-widest gap-2 data-[state=active]:border-b-2 border-primary shadow-none"><Wallet className="h-4 w-4" /> Pagamenti</TabsTrigger>
+                    <TabsTrigger value="note" className="rounded-none h-full px-0 font-black text-xs uppercase tracking-widest gap-2 data-[state=active]:border-b-2 border-primary shadow-none"><Paperclip className="h-4 w-4" /> Note & Allegati</TabsTrigger>
+                    <TabsTrigger value="chat" className="rounded-none h-full px-0 font-black text-xs uppercase tracking-widest gap-2 data-[state=active]:border-b-2 border-primary shadow-none"><MessageSquare className="h-4 w-4" /> Chat</TabsTrigger>
                   </TabsList>
                 </div>
                 <div className="flex-1 overflow-hidden bg-slate-100/50">
@@ -1616,11 +1558,6 @@ export default function ContrattiPage() {
                     {(() => {
                       const contract = allJobs.find(j => j.id === viewingContractId)!;
                       const client = allClients.find(c => c.id === contract.clientId);
-                      const subtotalValue = contract.items?.reduce((acc, item) => acc + (item.price * item.qty), 0) || 0;
-                      const adjValue = (subtotalValue * ((contract.adjustmentPercentage || 0) / 100));
-                      const totalNetValue = contract.adjustmentType === 'discount' ? Math.max(0, subtotalValue - adjValue) : subtotalValue + adjValue;
-                      const totalVatValue = totalNetValue * 0.22;
-                      
                       return (
                         <div className="max-w-4xl mx-auto py-10 bg-white shadow-xl p-16 min-h-[1100px] border border-slate-200 relative rounded-lg text-slate-800 flex flex-col">
                           <div className="absolute top-0 left-0 w-full h-2 bg-primary" />
@@ -1632,11 +1569,9 @@ export default function ContrattiPage() {
                           <div className="grid grid-cols-2 gap-12 mb-12">
                             <div className="space-y-3">
                               <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Committente</h3>
-                              <div className="space-y-0.5">
-                                <p className="text-lg font-black text-slate-800">{client?.name}</p>
-                                <p className="text-xs text-slate-500 font-medium">{client?.address}</p>
-                                <p className="text-xs text-slate-500 font-medium">{client?.city} ({client?.province})</p>
-                              </div>
+                              <p className="text-lg font-black text-slate-800">{client?.name}</p>
+                              <p className="text-xs text-slate-500 font-medium">{client?.address}</p>
+                              <p className="text-xs text-slate-500 font-medium">{client?.city} ({client?.province})</p>
                             </div>
                             <div className="space-y-3 text-right">
                               <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Referente Chemichal</h3>
@@ -1645,69 +1580,9 @@ export default function ContrattiPage() {
                           </div>
 
                           <div className="border rounded-xl overflow-hidden mb-8">
-                            <Table>
-                              <TableHeader className="bg-slate-50">
-                                <TableRow>
-                                  <TableHead className="text-[10px] font-black uppercase py-4 pl-6">Servizio</TableHead>
-                                  <TableHead className="text-[10px] font-black text-right uppercase">Costo Unit.</TableHead>
-                                  <TableHead className="text-[10px] font-black text-center uppercase">Qtà</TableHead>
-                                  <TableHead className="text-[10px] font-black text-right uppercase pr-6">Totale</TableHead>
-                                </TableRow>
-                              </TableHeader>
-                              <TableBody>
-                                {contract.items?.map((item, idx) => (
-                                  <TableRow key={idx} className="border-b border-slate-100 last:border-0">
-                                    <TableCell className="text-xs font-black py-5 pl-6">{item.name}</TableCell>
-                                    <TableCell className="text-xs text-right font-medium text-slate-600">€{item.price.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</TableCell>
-                                    <TableCell className="text-xs text-center font-bold">{item.qty}</TableCell>
-                                    <TableCell className="text-xs text-right font-black pr-6">€{(item.price * item.qty).toLocaleString('it-IT', { minimumFractionDigits: 2 })}</TableCell>
-                                  </TableRow>
-                                ))}
-                              </TableBody>
+                            <Table><TableHeader className="bg-slate-50"><TableRow><TableHead className="text-[10px] font-black uppercase py-4 pl-6">Servizio</TableHead><TableHead className="text-[10px] font-black text-right uppercase">Costo Unit.</TableHead><TableHead className="text-[10px] font-black text-center uppercase">Qtà</TableHead><TableHead className="text-[10px] font-black text-right uppercase pr-6">Totale</TableHead></TableRow></TableHeader>
+                              <TableBody>{contract.items?.map((item, idx) => (<TableRow key={idx} className="border-b border-slate-100 last:border-0"><TableCell className="text-xs font-black py-5 pl-6">{item.name}</TableCell><TableCell className="text-xs text-right font-medium text-slate-600">€{item.price.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</TableCell><TableCell className="text-xs text-center font-bold">{item.qty}</TableCell><TableCell className="text-xs text-right font-black pr-6">€{(item.price * item.qty).toLocaleString('it-IT', { minimumFractionDigits: 2 })}</TableCell></TableRow>))}</TableBody>
                             </Table>
-                          </div>
-
-                          <div className="grid grid-cols-2 gap-8 mb-8">
-                            <div className="space-y-4">
-                              <div className="p-6 bg-slate-50 rounded-2xl border border-slate-100 space-y-3">
-                                <h4 className="text-[10px] font-black uppercase text-primary tracking-widest">Metodiche di Pagamento</h4>
-                                <div className="space-y-2">
-                                  <p className="text-xs font-bold text-slate-700 flex items-center gap-2">
-                                    <CreditCard className="h-3 w-3 text-slate-400" /> Metodo: <span className="uppercase text-primary">{contract.paymentMethod}</span>
-                                  </p>
-                                  {(contract.initialPayment !== undefined && contract.initialPayment > 0) ? (
-                                    <p className="text-xs font-bold text-slate-700 flex items-center gap-2">
-                                      <CheckCircle2 className="h-3 w-3 text-green-500" /> Acconto versato: <span className="text-green-600">€{contract.initialPayment.toLocaleString('it-IT')}</span>
-                                    </p>
-                                  ) : (
-                                    <p className="text-xs font-medium text-slate-400 italic">Nessun acconto versato alla stipula</p>
-                                  )}
-                                  {contract.installments && contract.installments.length > 0 ? (
-                                    <p className="text-xs font-bold text-slate-700 flex items-center gap-2">
-                                      <Calendar className="h-3 w-3 text-blue-500" /> Piano Rateale: <span>{contract.installments.length} rate mensili</span>
-                                    </p>
-                                  ) : (
-                                    <p className="text-xs font-medium text-slate-400 italic">Pagamento in soluzione unica</p>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-
-                            <div className="space-y-2 bg-slate-50 p-8 rounded-2xl border-2 border-dashed">
-                              <div className="flex justify-between items-center text-xs font-bold text-slate-500">
-                                <span className="uppercase tracking-widest">Imponibile Netto</span>
-                                <span>€{totalNetValue.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
-                              </div>
-                              <div className="flex justify-between items-center text-xs font-bold text-slate-500">
-                                <span className="uppercase tracking-widest">IVA (22%)</span>
-                                <span>€{totalVatValue.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
-                              </div>
-                              <Separator className="my-4 bg-slate-200" />
-                              <div className="flex justify-between items-center">
-                                <span className="text-lg font-black uppercase tracking-tighter text-slate-900">Totale Contratto</span>
-                                <span className="text-3xl font-black text-primary tracking-tighter">€{contract.value.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
-                              </div>
-                            </div>
                           </div>
 
                           {contract.paymentMethod === 'bonifico' && (
@@ -1720,18 +1595,19 @@ export default function ContrattiPage() {
                             </div>
                           )}
 
+                          <div className="mt-auto space-y-3 bg-slate-50 p-8 rounded-2xl border-2 border-dashed">
+                            <Separator className="my-4 bg-slate-200" />
+                            <div className="flex justify-between items-center"><span className="text-lg font-black uppercase tracking-tighter text-slate-900">Importo Totale</span><span className="text-3xl font-black text-primary tracking-tighter">€{contract.value.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
+                          </div>
+
                           <div className="mt-16 pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-200">
                             <div className="flex-1">
                               <p className="text-[9px] font-black uppercase text-slate-400 mb-12">Firma del Committente</p>
                               {contract.signature?.data && <img src={contract.signature.data} alt="Firma" className="h-16 object-contain" />}
-                              {contract.signature?.method === 'email_otp' && (
-                                <div className="text-[10px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100">Validato tramite OTP Email</div>
-                              )}
-                              {contract.signature?.method === 'otp' && (
-                                <div className="text-[10px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100">Validato tramite OTP WhatsApp</div>
-                              )}
                             </div>
                             <div className="flex-1 text-right">
+                              <p className="text-[9px] font-black uppercase text-slate-400 mb-12">L'Incaricato Chemichal S.p.A.</p>
+                              <p className="text-sm font-black text-slate-800">{users.find(u => u.id === contract.createdBy)?.name}</p>
                             </div>
                           </div>
                         </div>
@@ -1740,24 +1616,18 @@ export default function ContrattiPage() {
                   </TabsContent>
                   <TabsContent value="formazione" className="h-full m-0 p-8 overflow-y-auto">
                     <div className="max-w-5xl mx-auto space-y-8">
-                      <div className="flex justify-end mb-4">
-                        <Button variant="outline" size="sm" className="gap-2 font-black text-[10px] uppercase rounded-xl h-10 px-5 shadow-sm bg-white" onClick={() => downloadPdf('trainees-export-hidden-unified', `Partecipanti_${viewingContractId}.pdf`)} disabled={isExportingTrainees}>
-                          {isExportingTrainees ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} Scarica Elenco
-                        </Button>
-                      </div>
                       {allJobs.find(j => j.id === viewingContractId)?.items?.filter(it => (it.trainees?.length || 0) > 0).map((item, sIdx) => (
                         <div key={sIdx} className="space-y-4">
-                          <h4 className="font-black text-primary uppercase text-sm border-b pb-2">{item.name}</h4>
+                          <h4 className="font-black text-primary uppercase text-sm border-b pb-2 tracking-widest">{item.name}</h4>
                           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                             {item.trainees?.map((t, tIdx) => (
-                              <Card key={t.id || tIdx} className="p-4 bg-white shadow-sm border-none">
+                              <Card key={tIdx} className="p-4 bg-white shadow-sm border-none">
                                 <p className="font-black text-sm uppercase">{t.name}</p>
                                 <div className="text-[10px] text-muted-foreground mt-2 space-y-1">
                                   {t.jobRole && <p className="font-black text-primary uppercase">{t.jobRole}</p>}
                                   <p className="flex items-center gap-1.5"><Calendar className="h-3 w-3" /> {formatDisplayDate(t.birthDate)} - {t.birthPlace}</p>
                                   {t.email && <p className="flex items-center gap-1.5"><Mail className="h-3 w-3" /> {t.email}</p>}
                                   {t.phone && <p className="flex items-center gap-1.5"><Phone className="h-3 w-3" /> {t.phone}</p>}
-                                  {t.isFree && <Badge variant="secondary" className="bg-amber-100 text-amber-700 border-none font-black text-[8px] uppercase px-1.5 h-4 mt-1">Omaggio</Badge>}
                                 </div>
                               </Card>
                             ))}
@@ -1767,134 +1637,11 @@ export default function ContrattiPage() {
                     </div>
                   </TabsContent>
                   <TabsContent value="pagamenti" className="h-full m-0 p-8 overflow-y-auto">
-                    {(() => {
-                      const contract = allJobs.find(j => j.id === viewingContractId);
-                      if (!contract) return null;
-                      
-                      const totalPaid = (contract.initialPayment || 0) + 
-                                       (contract.payments?.reduce((acc, p) => acc + p.amount, 0) || 0) + 
-                                       (contract.installments?.reduce((acc, i) => i.paid ? acc + i.amount : acc, 0) || 0);
-                      const balance = Math.max(0, contract.value - totalPaid);
-
-                      return (
-                        <div className="max-w-5xl mx-auto space-y-10">
-                          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                            <Card className="p-6 border-none shadow-sm bg-white">
-                              <p className="text-[10px] font-black uppercase text-slate-500 mb-2 tracking-widest">Valore Totale</p>
-                              <p className="text-3xl font-black text-slate-800">€{contract.value.toLocaleString('it-IT')}</p>
-                            </Card>
-                            <Card className="p-6 border-none shadow-sm bg-white">
-                              <p className="text-[10px] font-black uppercase text-green-600 mb-2 tracking-widest">Somma Incassata</p>
-                              <p className="text-3xl font-black text-green-600">€{totalPaid.toLocaleString('it-IT')}</p>
-                            </Card>
-                            <Card className="p-6 border-none shadow-sm bg-white">
-                              <p className="text-[10px] font-black uppercase text-red-600 mb-2 tracking-widest">Residuo a Saldo</p>
-                              <p className="text-3xl font-black text-red-600">€{balance.toLocaleString('it-IT')}</p>
-                            </Card>
-                          </div>
-
-                          {isAdminOrOffice && (
-                            <div className="flex gap-3">
-                              <Button className="rounded-xl font-bold gap-2" onClick={() => setIsAddPaymentOpen(true)}>
-                                <Plus className="h-4 w-4" /> Registra Incasso
-                              </Button>
-                              {(!contract.installments || contract.installments.length === 0) && balance > 0 && (
-                                <Button variant="outline" className="rounded-xl font-bold gap-2 border-primary/20 text-primary" onClick={() => setIsCreateInstallmentsOpen(true)}>
-                                  <Calculator className="h-4 w-4" /> Genera Piano Rateale
-                                </Button>
-                              )}
-                            </div>
-                          )}
-
-                          <div className="space-y-4">
-                            <h3 className="text-sm font-black uppercase text-slate-500 flex items-center gap-2">
-                              <History className="h-4 w-4" /> Storico Incassi Registrati
-                            </h3>
-                            <div className="border rounded-2xl overflow-hidden bg-white shadow-sm">
-                              <Table>
-                                <TableHeader className="bg-slate-50/50">
-                                  <TableRow>
-                                    <TableHead className="font-bold text-[10px] uppercase">Data</TableHead>
-                                    <TableHead className="font-bold text-[10px] uppercase">Metodo</TableHead>
-                                    <TableHead className="font-bold text-[10px] uppercase">Note</TableHead>
-                                    <TableHead className="text-right font-bold text-[10px] uppercase">Importo</TableHead>
-                                  </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                  {(contract.initialPayment !== undefined && contract.initialPayment > 0) ? (
-                                    <TableRow>
-                                      <TableCell className="text-xs font-bold">{formatDisplayDate(contract.startDate)}</TableCell>
-                                      <TableCell className="text-xs uppercase font-black text-primary">Acconto</TableCell>
-                                      <TableCell className="text-xs text-muted-foreground italic">Versato alla stipula ({contract.paymentMethod})</TableCell>
-                                      <TableCell className="text-right font-black text-green-600">€{contract.initialPayment.toLocaleString('it-IT')}</TableCell>
-                                    </TableRow>
-                                  ) : null}
-                                  {(contract.payments || []).map((p) => (
-                                    <TableRow key={p.id}>
-                                      <TableCell className="text-xs font-medium">{formatDisplayDate(p.date)}</TableCell>
-                                      <TableCell className="text-xs uppercase font-bold text-slate-500">{p.method}</TableCell>
-                                      <TableCell className="text-xs text-slate-600">{p.note || '—'}</TableCell>
-                                      <TableCell className="text-right font-black text-green-600">€{p.amount.toLocaleString('it-IT')}</TableCell>
-                                    </TableRow>
-                                  ))}
-                                </TableBody>
-                              </Table>
-                            </div>
-                          </div>
-
-                          {contract.installments && contract.installments.length > 0 && (
-                            <div className="space-y-4">
-                              <h3 className="text-sm font-black uppercase text-slate-500 flex items-center gap-2">
-                                <Calendar className="h-4 w-4" /> Piano Scadenze Rateali
-                              </h3>
-                              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                                {contract.installments.map((inst, i) => (
-                                  <Card key={i} className={cn(
-                                    "border shadow-sm transition-all",
-                                    inst.paid ? "bg-green-50/50 border-green-100" : "bg-white border-slate-100"
-                                  )}>
-                                    <CardContent className="p-4">
-                                      <div className="flex justify-between items-start mb-4">
-                                        <div className="space-y-1">
-                                          <p className="text-[10px] font-black uppercase text-muted-foreground">Rata #{i+1}</p>
-                                          <p className="text-sm font-bold text-slate-700">{formatDisplayDate(inst.date)}</p>
-                                        </div>
-                                        <Badge variant={inst.paid ? 'default' : 'outline'} className={cn(
-                                          "uppercase text-[8px] font-black",
-                                          inst.paid ? "bg-green-600" : "text-slate-400"
-                                        )}>
-                                          {inst.paid ? 'Incassata' : 'In attesa'}
-                                        </Badge>
-                                      </div>
-                                      <div className="flex justify-between items-center">
-                                        <p className="text-lg font-black text-primary">€{inst.amount.toLocaleString('it-IT')}</p>
-                                        {isAdminOrOffice && !inst.paid && (
-                                          <div className="flex items-center space-x-2">
-                                            <Checkbox 
-                                              id={`paid-${i}`} 
-                                              onCheckedChange={(checked) => {
-                                                if (checked) {
-                                                  setSelectedInstallmentIdx(i);
-                                                  setIsConfirmInstallmentOpen(true);
-                                                }
-                                              }}
-                                            />
-                                            <Label htmlFor={`paid-${i}`} className="text-[9px] font-black uppercase cursor-pointer">Segna Pagata</Label>
-                                          </div>
-                                        )}
-                                        {inst.paid && inst.paidDate && (
-                                          <span className="text-[9px] font-bold text-green-600 uppercase italic">Saldato il {formatDisplayDate(inst.paidDate)}</span>
-                                        )}
-                                      </div>
-                                    </CardContent>
-                                  </Card>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })()}
+                    <div className="max-w-5xl mx-auto space-y-8">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <Card className="p-6 bg-white border-none shadow-sm"><p className="text-[10px] font-black uppercase text-slate-500 mb-2">Totale Contratto</p><p className="text-3xl font-black">€{allJobs.find(j=>j.id===viewingContractId)?.value.toLocaleString('it-IT')}</p></Card>
+                      </div>
+                    </div>
                   </TabsContent>
                   <TabsContent value="note" className="h-full m-0 p-8 overflow-y-auto">
                     <div className="max-w-4xl mx-auto space-y-10">
@@ -1904,18 +1651,17 @@ export default function ContrattiPage() {
                         </h3>
                         <Card className="p-8 border-none shadow-sm bg-white rounded-[2rem]">
                           <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-wrap">
-                            {allJobs.find(j => j.id === viewingContractId)?.officeNotes || "Nessuna nota aggiuntiva inserita dal consulente."}
+                            {allJobs.find(j => j.id === viewingContractId)?.officeNotes || "Nessuna nota aggiuntiva inserita."}
                           </p>
                         </Card>
                       </div>
-
                       <div className="space-y-4">
                         <h3 className="text-sm font-black uppercase text-primary tracking-widest flex items-center gap-2">
                           <Paperclip className="h-4 w-4" /> Fascicolo Digitale Allegati
                         </h3>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           {allJobs.find(j => j.id === viewingContractId)?.attachments?.map((file, i) => (
-                            <div key={i} className="flex items-center justify-between p-5 bg-white border border-slate-100 rounded-3xl shadow-sm group hover:ring-2 ring-primary/10 transition-all">
+                            <div key={i} className="flex items-center justify-between p-5 bg-white border border-slate-100 rounded-3xl shadow-sm group">
                               <div className="flex items-center gap-4">
                                 <div className="p-3 bg-slate-50 rounded-xl"><FileText className="h-6 w-6 text-slate-400" /></div>
                                 <div className="flex flex-col">
@@ -1924,38 +1670,26 @@ export default function ContrattiPage() {
                                 </div>
                               </div>
                               <div className="flex gap-1">
-                                <Button variant="ghost" size="icon" className="h-10 w-10 text-primary" onClick={() => handleFileView(file.url!)}>
-                                  <Eye className="h-5 w-5" />
-                                </Button>
-                                <Button variant="ghost" size="icon" className="h-10 w-10 text-primary" onClick={() => handleFileDownload(file.url!, file.name)}>
-                                  <FileDown className="h-5 w-5" />
-                                </Button>
+                                <Button variant="ghost" size="icon" className="h-10 w-10 text-primary" onClick={() => handleFileView(file.url!)}><Eye className="h-4 w-4" /></Button>
+                                <Button variant="ghost" size="icon" className="h-10 w-10 text-primary" onClick={() => handleFileDownload(file.url!, file.name)}><FileDown className="h-4 w-4" /></Button>
                               </div>
                             </div>
                           ))}
-                          {(!allJobs.find(j => j.id === viewingContractId)?.attachments || allJobs.find(j => j.id === viewingContractId)?.attachments?.length === 0) && (
-                            <div className="col-span-2 py-12 text-center text-muted-foreground italic bg-slate-50/50 rounded-3xl border-2 border-dashed">
-                              Nessun allegato presente in questa commessa.
-                            </div>
-                          )}
                         </div>
                       </div>
                     </div>
                   </TabsContent>
                   <TabsContent value="chat" className="h-full m-0 p-8 flex flex-col overflow-hidden">
-                    <div className="flex-1 overflow-y-auto mb-6 space-y-6">
+                    <div className="flex-1 overflow-y-auto mb-6 pr-4 space-y-6">
                       {(allJobs.find(j => j.id === viewingContractId)?.internalMessages || []).map((msg, i) => (
                         <div key={i} className={cn("flex flex-col max-w-[85%]", msg.authorId === currentUserProfile?.id ? "ml-auto items-end" : "mr-auto items-start")}>
                           <div className={cn("px-5 py-4 rounded-3xl shadow-sm text-sm font-medium", msg.authorId === currentUserProfile?.id ? "bg-primary text-white rounded-tr-none" : "bg-white text-slate-700 rounded-tl-none")}>{msg.text}</div>
-                          <div className="flex items-center gap-2 mt-1 px-2">
-                            <span className="text-[9px] text-slate-400 font-black uppercase">{users.find(u => u.id === msg.authorId)?.name}</span>
-                            <span className="text-[9px] text-slate-300 font-bold uppercase">• {msg.date}</span>
-                          </div>
+                          <p className="text-[9px] text-slate-400 font-black uppercase mt-2 px-2">{msg.date} • {users.find(u=>u.id===msg.authorId)?.name}</p>
                         </div>
                       ))}
                     </div>
                     <div className="max-w-4xl mx-auto w-full flex gap-3 items-center bg-white p-2 rounded-3xl border-2 shadow-lg">
-                      <Input placeholder="Digita un messaggio interno..." className="border-none h-12 px-4 shadow-none" value={chatMessage} onChange={e => setChatMessage(e.target.value)} />
+                      <Input placeholder="Scrivi un messaggio operativo..." className="border-none h-12 px-4 shadow-none" value={chatMessage} onChange={e => setChatMessage(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleSendMessage()} />
                       <Button size="icon" className="rounded-2xl h-12 w-12" onClick={() => {
                         if (!viewingContractId || !chatMessage.trim() || !currentUserProfile) return;
                         const contract = allJobs.find(j => j.id === viewingContractId)!;
@@ -1969,17 +1703,13 @@ export default function ContrattiPage() {
               </Tabs>
             )}
 
-            {/* HIDDEN EXPORT CONTAINERS INSIDE DIALOG FOR DATA STABILITY */}
+            {/* HIDDEN EXPORT CONTAINERS */}
             <div className="fixed -left-[9999px] top-0 pointer-events-none opacity-0">
               {allJobs.find(j => j.id === viewingContractId) && (
                 <div id="contract-export-hidden-unified" className="bg-white p-16 w-[800px] text-slate-800 flex flex-col min-h-[1100px]">
                   {(() => {
                     const contract = allJobs.find(j => j.id === viewingContractId)!;
                     const client = allClients.find(c => c.id === contract.clientId);
-                    const subt = contract.items?.reduce((acc, item) => acc + (item.price * item.qty), 0) || 0;
-                    const adj = (subt * ((contract.adjustmentPercentage || 0) / 100));
-                    const totalNet = contract.adjustmentType === 'discount' ? Math.max(0, subt - adj) : subt + adj;
-                    const totalVat = totalNet * 0.22;
                     return (
                       <>
                         <div className="flex justify-between items-start border-b-2 border-slate-100 pb-10 mb-12">
@@ -1994,29 +1724,18 @@ export default function ContrattiPage() {
                           <TableHeader className="bg-slate-50"><TableRow><TableHead className="text-[10px] font-black py-4 pl-6">Servizio</TableHead><TableHead className="text-[10px] font-black text-right pr-6">Totale</TableHead></TableRow></TableHeader>
                           <TableBody>{contract.items?.map((item, i) => (<TableRow key={i}><TableCell className="text-xs font-black py-5 pl-6">{item.name}</TableCell><TableCell className="text-xs text-right pr-6">€{(item.price * item.qty).toLocaleString('it-IT')}</TableCell></TableRow>))}</TableBody>
                         </Table>
+                        {contract.paymentMethod === 'bonifico' && (
+                          <div className="mb-12 p-6 bg-blue-50 border-2 border-dashed rounded-2xl">
+                            <p className="text-[10px] font-black uppercase text-blue-600 mb-2">Coordinate per il pagamento (Bonifico)</p>
+                            <p className="text-sm font-mono font-black">IBAN: {IBAN_CHEMICHAL}</p>
+                          </div>
+                        )}
                         <div className="mt-auto space-y-3 bg-slate-50 p-8 rounded-2xl border-2 border-dashed">
-                          <div className="flex justify-between text-xs font-bold uppercase"><span>Imponibile</span><span>€{totalNet.toLocaleString('it-IT')}</span></div>
-                          <div className="flex justify-between text-xs font-bold uppercase"><span>IVA 22%</span><span>€{totalVat.toLocaleString('it-IT')}</span></div>
-                          <Separator className="my-4" />
-                          <div className="flex justify-between items-center text-2xl font-black"><span>TOTALE</span><span>€{contract.value.toLocaleString('it-IT')}</span></div>
+                          <div className="flex justify-between items-center text-2xl font-black"><span>TOTALE CONTRATTO</span><span>€{contract.value.toLocaleString('it-IT')}</span></div>
                         </div>
                       </>
                     );
                   })()}
-                </div>
-              )}
-              {allJobs.find(j => j.id === viewingContractId) && (
-                <div id="trainees-export-hidden-unified" className="bg-white p-16 w-[800px] text-slate-800 flex flex-col min-h-[1100px]">
-                  <h1 className="text-2xl font-black uppercase border-b-2 pb-4 mb-8">Elenco Partecipanti Formazione</h1>
-                  {allJobs.find(j => j.id === viewingContractId)?.items?.filter(it => (it.trainees?.length || 0) > 0).map((item, i) => (
-                    <div key={i} className="mb-10">
-                      <h3 className="font-black text-primary uppercase text-sm mb-4">{item.name}</h3>
-                      <Table className="border">
-                        <TableHeader className="bg-slate-50"><TableRow><TableHead className="font-black text-[10px]">Nominativo</TableHead><TableHead className="font-black text-[10px]">Nascita</TableHead><TableHead className="font-black text-[10px]">Mansione</TableHead></TableRow></TableHeader>
-                        <TableBody>{item.trainees?.map((t, ti) => (<TableRow key={t.id || ti}><TableCell className="text-xs font-bold">{t.name}</TableCell><TableCell className="text-xs">{t.birthDate} - {t.birthPlace}</TableCell><TableCell className="text-xs">{t.jobRole}</TableCell></TableRow>))}</TableBody>
-                      </Table>
-                    </div>
-                  ))}
                 </div>
               )}
             </div>
@@ -2025,87 +1744,33 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Registra Incasso */}
-        <Dialog open={isAddPaymentOpen} onOpenChange={setIsAddPaymentOpen}>
-          <DialogContent className="sm:max-w-[450px]">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 font-black"><Banknote className="h-6 w-6 text-primary" /> Registra Incasso</DialogTitle>
-              <DialogDescription>Inserisci i dettagli del pagamento ricevuto.</DialogDescription>
-            </DialogHeader>
-            <div className="grid gap-6 py-4">
-              <div className="space-y-2">
-                <Label>Importo (€)</Label>
-                <Input type="number" value={paymentFormData.amount} onChange={e => setPaymentFormData({...paymentFormData, amount: Number(e.target.value)})} />
-              </div>
-              <div className="space-y-2">
-                <Label>Data Incasso</Label>
-                <Input type="date" value={paymentFormData.date} onChange={e => setPaymentFormData({...paymentFormData, date: e.target.value})} />
-              </div>
-              <div className="space-y-2">
-                <Label>Metodo</Label>
-                <Select value={paymentFormData.method} onValueChange={v => setPaymentFormData({...paymentFormData, method: v})}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="bonifico">Bonifico</SelectItem>
-                    <SelectItem value="contanti">Contanti</SelectItem>
-                    <SelectItem value="assegno">Assegno</SelectItem>
-                    <SelectItem value="carta">Carta di Credito</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label>Note / Riferimenti</Label>
-                <Input value={paymentFormData.note} onChange={e => setPaymentFormData({...paymentFormData, note: e.target.value})} placeholder="es. CRO, N. Assegno..." />
-              </div>
-            </div>
-            <DialogFooter>
-              <Button variant="ghost" onClick={() => setIsAddPaymentOpen(false)}>Annulla</Button>
-              <Button onClick={handleRegisterDetailPayment}>Conferma Incasso</Button>
+        {/* Modal Nuova Anagrafica Rapida */}
+        <Dialog open={isNewClientModalOpen} onOpenChange={setIsNewClientModalOpen}>
+          <DialogContent className="sm:max-w-[800px] h-[80vh] flex flex-col p-0 overflow-hidden">
+            <DialogHeader className="p-6 border-b bg-slate-50/50"><DialogTitle className="text-xl font-black">Nuova Anagrafica Rapida</DialogTitle></DialogHeader>
+            <div className="flex-1 overflow-y-auto p-8"><ClientForm formData={newClientFormData} setFormData={setNewClientFormData} /></div>
+            <DialogFooter className="p-6 border-t bg-slate-50/50 flex flex-row items-center justify-between">
+              <Button variant="ghost" onClick={() => setIsNewClientModalOpen(false)} className="font-bold">Annulla</Button>
+              <Button onClick={handleSaveQuickClient} className="font-black px-10 rounded-xl h-12 shadow-lg shadow-primary/20">Registra e Seleziona</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
 
-        {/* Modal Crea Piano Rateale Post-Firma */}
-        <Dialog open={isCreateInstallmentsOpen} onOpenChange={setIsCreateInstallmentsOpen}>
-          <DialogContent className="sm:max-w-[450px]">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 font-black"><Calculator className="h-6 w-6 text-primary" /> Genera Piano Rateale</DialogTitle>
-              <DialogDescription>Definisci il numero di rate per il saldo del residuo.</DialogDescription>
-            </DialogHeader>
-            <div className="grid gap-6 py-4">
-              <div className="space-y-2">
-                <Label>Numero di Rate</Label>
-                <Input type="number" value={installmentPlanConfig.count} onChange={e => setInstallmentPlanConfig({...installmentPlanConfig, count: Number(e.target.value)})} min={2} max={24} />
-              </div>
-              <div className="space-y-2">
-                <Label>Data Prima Rata</Label>
-                <Input type="date" value={installmentPlanConfig.startDate} onChange={e => setInstallmentPlanConfig({...installmentPlanConfig, startDate: e.target.value})} />
+        {/* Modal Importazione Partecipanti */}
+        <Dialog open={isImportTraineesOpen} onOpenChange={setIsImportTraineesOpen}>
+          <DialogContent className="sm:max-w-[500px] h-[60vh] flex flex-col p-0">
+            <DialogHeader className="p-6 border-b bg-slate-50/50"><DialogTitle className="font-black text-lg">Importa Corsisti</DialogTitle></DialogHeader>
+            <div className="flex-1 overflow-y-auto p-6">
+              <div className="space-y-3">
+                {currentSessionTrainees.length > 0 ? currentSessionTrainees.map((t, idx) => (
+                  <div key={t.id || idx} className="p-4 rounded-xl border bg-white shadow-sm flex items-center justify-between group hover:ring-2 ring-primary/10 transition-all cursor-pointer" onClick={() => handleImportParticipant(t)}>
+                    <div><p className="font-black text-sm uppercase">{t.name}</p><p className="text-[10px] text-muted-foreground font-bold">{formatDisplayDate(t.birthDate)} - {t.birthPlace}</p></div>
+                    <Button size="sm" variant="ghost" className="text-primary font-black text-[10px] uppercase opacity-0 group-hover:opacity-100">Importa</Button>
+                  </div>
+                )) : <div className="text-center py-10 italic text-muted-foreground text-sm">Nessun partecipante disponibile per l'importazione.</div>}
               </div>
             </div>
-            <DialogFooter>
-              <Button variant="ghost" onClick={() => setIsCreateInstallmentsOpen(false)}>Annulla</Button>
-              <Button onClick={handleGeneratePostInstallments}>Genera Piano</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-
-        {/* Modal Conferma Data Incasso Rata */}
-        <Dialog open={isConfirmInstallmentOpen} onOpenChange={(open) => { setIsConfirmInstallmentOpen(open); if(!open) setSelectedInstallmentIdx(null); }}>
-          <DialogContent className="sm:max-w-[400px]">
-            <DialogHeader>
-              <DialogTitle className="font-black">Conferma Data Incasso</DialogTitle>
-              <DialogDescription>Specifica la data in cui la rata è stata effettivamente incassata.</DialogDescription>
-            </DialogHeader>
-            <div className="py-4 space-y-4">
-              <div className="space-y-2">
-                <Label>Data Valuta / Incasso</Label>
-                <Input type="date" value={confirmInstallmentDate} onChange={e => setConfirmInstallmentDate(e.target.value)} />
-              </div>
-            </div>
-            <DialogFooter>
-              <Button variant="ghost" onClick={() => setIsConfirmInstallmentOpen(false)}>Annulla</Button>
-              <Button onClick={handleConfirmInstallmentPaid}>Conferma Pagamento</Button>
-            </DialogFooter>
+            <DialogFooter className="p-4 border-t bg-slate-50/50"><Button variant="outline" className="w-full font-bold" onClick={() => setIsImportTraineesOpen(false)}>Chiudi</Button></DialogFooter>
           </DialogContent>
         </Dialog>
       </div>
