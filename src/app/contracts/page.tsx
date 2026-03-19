@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -171,7 +172,7 @@ export default function ContrattiPage() {
     paymentMethod: "bonifico"
   });
   const [isSuggestingClauses, setIsSuggestingClauses] = useState(false);
-  const [isScanningTrainees, setIsScanningTrainees] = useState(false);
+  const [isScanningTrainees, setIsScanningTrainees] = useState<Record<number, boolean>>({});
   const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
   const [clientSearch, setClientSearch] = useState("");
   const [serviceSearch, setServiceSearch] = useState("");
@@ -259,7 +260,6 @@ export default function ContrattiPage() {
           toast({ title: "Attenzione", description: "Compila i dati obbligatori del nuovo cliente.", variant: "destructive" });
           return;
         }
-        // Create new client and assign roles
         const adminAndOfficeIds = users.filter(u => u.role === 'superadmin' || u.role === 'ufficio').map(u => u.id);
         const assignedIds = Array.from(new Set([...adminAndOfficeIds, currentUserProfile!.id]));
         const cId = `CLI-${Date.now()}`;
@@ -386,6 +386,50 @@ export default function ContrattiPage() {
     toast({ title: "Corsista Aggiunto" });
   };
 
+  const handleAiScanTrainees = async (e: React.ChangeEvent<HTMLInputElement>, itemIdx: number) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsScanningTrainees({ ...isScanningTrainees, [itemIdx]: true });
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      const base64 = event.target?.result as string;
+      try {
+        const result = await extractTraineeData({ imageDataUri: base64 });
+        if (result.trainees && result.trainees.length > 0) {
+          const nextItems = [...(newContractData.items || [])];
+          const item = nextItems[itemIdx];
+          
+          const newTrainees: TraineeInfo[] = result.trainees.map(t => ({
+            ...t,
+            id: `TRN-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+            isFree: false
+          }));
+
+          const updatedTrainees = [...(item.trainees || []), ...newTrainees];
+          nextItems[itemIdx] = { ...item, trainees: updatedTrainees, qty: updatedTrainees.length };
+          
+          setNewContractData({ 
+            ...newContractData, 
+            items: nextItems, 
+            value: calculateContractValue(nextItems) 
+          });
+
+          toast({ 
+            title: "Scansione Completata", 
+            description: `Rilevati ${newTrainees.length} corsisti dai documenti.` 
+          });
+        }
+      } catch (err) {
+        toast({ title: "Errore Scansione", variant: "destructive" });
+      } finally {
+        setIsScanningTrainees({ ...isScanningTrainees, [itemIdx]: false });
+        if (traineeFileInputRef.current) traineeFileInputRef.current.value = "";
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleToggleTraineeFree = (itemIdx: number, traineeId: string) => {
     const nextItems = [...(newContractData.items || [])];
     const item = nextItems[itemIdx];
@@ -417,10 +461,8 @@ export default function ContrattiPage() {
     newContractData.items?.forEach((item, idx) => {
       if (idx === targetTraineeItemIdx) return;
       (item.trainees || []).forEach(t => {
-        // Evita duplicati nello stesso elenco di importazione e nell'elenco di destinazione
         const isDuplicateInSelection = allOtherTrainees.some(existing => existing.name.toLowerCase().trim() === t.name.toLowerCase().trim());
         const isAlreadyInTarget = targetTraineeNames.includes(t.name.toLowerCase().trim());
-        
         if (!isDuplicateInSelection && !isAlreadyInTarget) {
           allOtherTrainees.push(t);
         }
@@ -431,25 +473,15 @@ export default function ContrattiPage() {
 
   const handleConfirmImportTrainees = () => {
     if (targetTraineeItemIdx === null || selectedTraineesToImport.length === 0) return;
-    
     const nextItems = [...(newContractData.items || [])];
     const item = nextItems[targetTraineeItemIdx];
-    
-    // Genera nuovi ID per i corsisti importati
     const importedWithNewIds = selectedTraineesToImport.map(t => ({
       ...t,
       id: `TRN-${Date.now()}-${Math.floor(Math.random() * 1000)}`
     }));
-
     const updatedTrainees = [...(item.trainees || []), ...importedWithNewIds];
     nextItems[targetTraineeItemIdx] = { ...item, trainees: updatedTrainees, qty: updatedTrainees.length };
-    
-    setNewContractData({ 
-      ...newContractData, 
-      items: nextItems,
-      value: calculateContractValue(nextItems) 
-    });
-    
+    setNewContractData({ ...newContractData, items: nextItems, value: calculateContractValue(nextItems) });
     setIsImportTraineeModalOpen(false);
     setTargetTraineeItemIdx(null);
     setSelectedTraineesToImport([]);
@@ -879,7 +911,7 @@ export default function ContrattiPage() {
                 </div>
               )}
 
-              {/* Step 2 & 3: Servizi */}
+              {/* Step 2: Servizi */}
               {wizardStep === 2 && (
                 <div className="flex-1 flex overflow-hidden animate-in fade-in">
                   <div className="w-64 border-r bg-white flex flex-col">
@@ -919,21 +951,34 @@ export default function ContrattiPage() {
                 </div>
               )}
 
+              {/* Step 3: Configurazione */}
               {wizardStep === 3 && (
                 <div className="flex-1 overflow-y-auto p-10 animate-in fade-in">
                   <div className="max-w-5xl mx-auto space-y-6">
                     {newContractData.items?.map((item, idx) => {
-                      const isFormazione = catalogServices.find(s => s.id === item.serviceId)?.category === 'Formazione';
+                      const serviceInfo = catalogServices.find(s => s.id === item.serviceId);
+                      const isFormazione = serviceInfo?.category?.toLowerCase().includes('formazione');
+                      
                       return (
                         <Card key={idx} className="bg-white border-none shadow-lg rounded-3xl overflow-hidden group">
                           <div className="p-8"><div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center mb-8">
-                            <div className="md:col-span-5"><p className="text-[10px] font-black uppercase text-primary mb-1 tracking-widest">{item.name}</p></div>
+                            <div className="md:col-span-5">
+                              <p className="text-[10px] font-black uppercase text-primary mb-1 tracking-widest">{serviceInfo?.category} • {serviceInfo?.subcategory}</p>
+                              <h4 className="font-black text-slate-800 uppercase leading-tight">{item.name}</h4>
+                            </div>
                             <div className="md:col-span-2"><Label className="text-[9px] font-black uppercase text-slate-400 mb-1.5 block">Quantità</Label><Input type="number" className="h-10 text-center font-black" value={item.qty} readOnly={isFormazione} onChange={e=>!isFormazione && handleUpdateItemQty(idx, parseInt(e.target.value))} /></div>
                             <div className="md:col-span-3"><Label className="text-[9px] font-black uppercase text-slate-400 mb-1.5 block">Prezzo Unitario (€)</Label><Input type="number" className="h-10 font-black" value={item.price} onChange={e=>handleUpdateItemPrice(idx, parseFloat(e.target.value))} /></div>
                             <div className="md:col-span-2 text-right"><p className="text-[9px] font-black uppercase text-slate-400">Totale</p><p className="font-black text-primary">€{(item.price * (item.trainees?.filter(t=>!t.isFree).length || item.qty)).toLocaleString('it-IT')}</p></div>
                           </div>
                           {isFormazione && (
-                            <div className="mt-6 pt-6 border-t"><Tabs defaultValue="list"><div className="flex items-center justify-between mb-4"><TabsList className="bg-slate-50"><TabsTrigger value="list" className="text-[10px] font-black uppercase">Corsisti ({item.trainees?.length || 0})</TabsTrigger><TabsTrigger value="add" className="text-[10px] font-black uppercase">Aggiungi</TabsTrigger></TabsList><Button variant="outline" size="sm" className="h-8 gap-2 font-black text-[9px] uppercase border-primary/20 text-primary rounded-lg" onClick={() => handleOpenImportTrainees(idx)}><Import className="h-3.5 w-3.5" /> Importa da altro servizio</Button></div>
+                            <div className="mt-6 pt-6 border-t"><Tabs defaultValue="list"><div className="flex items-center justify-between mb-4"><TabsList className="bg-slate-50"><TabsTrigger value="list" className="text-[10px] font-black uppercase">Corsisti ({item.trainees?.length || 0})</TabsTrigger><TabsTrigger value="add" className="text-[10px] font-black uppercase">Aggiungi</TabsTrigger></TabsList>
+                              <div className="flex gap-2">
+                                <Button variant="outline" size="sm" className="h-8 gap-2 font-black text-[9px] uppercase border-primary/20 text-primary rounded-lg" onClick={() => traineeFileInputRef.current?.click()} disabled={isScanningTrainees[idx]}>
+                                  {isScanningTrainees[idx] ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Scan className="h-3.5 w-3.5" />} Scansiona Elenco AI
+                                </Button>
+                                <Button variant="outline" size="sm" className="h-8 gap-2 font-black text-[9px] uppercase border-primary/20 text-primary rounded-lg" onClick={() => handleOpenImportTrainees(idx)}><Import className="h-3.5 w-3.5" /> Importa da altro servizio</Button>
+                                <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*" onChange={(e) => handleAiScanTrainees(e, idx)} />
+                              </div></div>
                               <TabsContent value="list"><div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                 {item.trainees?.map((t, tIdx) => (
                                   <div key={t.id} className="p-4 bg-slate-50 rounded-2xl flex items-center justify-between border border-transparent hover:border-primary/20 transition-all">
@@ -961,7 +1006,7 @@ export default function ContrattiPage() {
                 </div>
               )}
 
-              {/* Step 4: Allegati e Comunicazioni */}
+              {/* Step 4: Allegati e Note */}
               {wizardStep === 4 && (
                 <div className="flex-1 overflow-y-auto p-10 space-y-10 animate-in fade-in">
                   <div className="max-w-4xl mx-auto space-y-10">
@@ -990,7 +1035,7 @@ export default function ContrattiPage() {
                 </div>
               )}
 
-              {/* Step 5: Pagamenti e Sconti */}
+              {/* Step 5: Finanza */}
               {wizardStep === 5 && (
                 <div className="flex-1 overflow-y-auto p-10 animate-in fade-in">
                   <div className="max-w-4xl mx-auto space-y-10">
@@ -1049,6 +1094,7 @@ export default function ContrattiPage() {
                 </div>
               )}
 
+              {/* Step 6: Clausole AI */}
               {wizardStep === 6 && (
                 <div className="flex-1 overflow-y-auto p-10 animate-in fade-in">
                   <div className="max-w-4xl mx-auto space-y-8">
@@ -1070,7 +1116,7 @@ export default function ContrattiPage() {
                 </div>
               )}
 
-              {/* Step 7: Riepilogo Finale */}
+              {/* Step 7: Riepilogo */}
               {wizardStep === 7 && (
                 <div className="flex-1 overflow-y-auto p-10 animate-in fade-in">
                   <div className="max-w-3xl mx-auto space-y-10">
@@ -1084,7 +1130,7 @@ export default function ContrattiPage() {
                           ))}
                           <Separator />
                           {newContractData.adjustmentPercentage! > 0 && (
-                            <div className="flex justify-between items-center text-[10px] font-black text-orange-600 uppercase"><span>{newContractData.adjustmentType === 'discount' ? 'Sconto' : 'Maggiorazione'} {newContractData.adjustmentPercentage}%</span><span>{newContractData.adjustmentType === 'discount' ? '-' : '+'}€{(calculateContractValue(newContractData.items || []) * (newContractData.adjustmentPercentage! / 100)).toLocaleString('it-IT')}</span></div>
+                            <div className="flex justify-between items-center text-[10px] font-black text-orange-600 uppercase"><span>{newContractData.adjustmentType === 'discount' ? 'Sconto' : 'Maggiorazione'} {newContractData.adjustmentPercentage}%</span><span>{newContractData.adjustmentType === 'discount' ? '-' : '+'}€{(calculateContractValue(newContractData.items || []) * (newContractData.adjustmentPercentage! / 100)).toLocaleString('it-IT')}</span ></div>
                           )}
                           <div className="flex justify-between items-center text-lg font-black text-primary pt-2"><span>TOTALE CONTRATTO</span><span>€{adjustedTotal.toLocaleString('it-IT')}</span></div>
                         </div>
@@ -1173,7 +1219,7 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Registra Incasso */}
+        {/* Modal Incassi */}
         <Dialog open={!!viewingPaymentsId} onOpenChange={(open) => !open && setViewingPaymentsId(null)}>
           <DialogContent className="sm:max-w-[900px] h-[85vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
@@ -1205,7 +1251,7 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Unified View Modal */}
+        {/* Modal Visualizzazione unified */}
         <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
           <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
