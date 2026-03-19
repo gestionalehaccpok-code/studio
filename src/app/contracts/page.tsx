@@ -261,8 +261,11 @@ export default function ContrattiPage() {
       }
     }
 
+    // Filtriamo i record per escludere quelli provenienti dallo Scadenzario ('scheduled')
+    baseJobs = baseJobs.filter(j => j.status !== 'scheduled');
+
     if (activeListTab === 'active') {
-      baseJobs = baseJobs.filter(j => j.status !== 'archived' && j.status !== 'draft');
+      baseJobs = baseJobs.filter(j => j.status === 'active');
     } else if (activeListTab === 'drafts') {
       baseJobs = baseJobs.filter(j => j.status === 'draft');
     } else {
