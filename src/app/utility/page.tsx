@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -9,23 +8,20 @@ import {
   Library, 
   Upload, 
   FileText, 
-  Download, 
   Search, 
   Trash2, 
-  Plus, 
   Clock, 
   User, 
   Info, 
-  X,
-  FileDown,
-  ExternalLink,
+  FileDown, 
   Check,
-  Eye
+  Eye,
+  Loader2
 } from "lucide-react";
 import { useState, useMemo, useRef } from "react";
 import { useUtility } from "@/lib/contexts/UtilityContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
-import { useUser } from "@/firebase";
+import { useUser, useStorage } from "@/firebase";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { Input } from "@/components/ui/input";
@@ -34,17 +30,20 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Badge } from "@/components/ui/badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { uploadFileToStorage, deleteFileFromStorage } from "@/lib/storage-utils";
 
 export default function UtilityPage() {
   const { files, addFile, deleteFile } = useUtility();
   const { users } = useUsers();
   const { user: authUser } = useUser();
+  const storage = useStorage();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [isUploadOpen, setIsNewUploadOpen] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
 
   const currentUserProfile = useMemo(() => {
     if (!authUser) return null;
@@ -72,61 +71,59 @@ export default function UtilityPage() {
     }
   };
 
-  const handleUpload = () => {
+  const handleUpload = async () => {
     if (!selectedFile || !currentUserProfile) return;
 
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const base64 = reader.result as string;
+    setIsUploading(true);
+    try {
+      const fileName = `${Date.now()}_${selectedFile.name}`;
+      const storagePath = `utility/${fileName}`;
+      
+      const downloadURL = await uploadFileToStorage(storage, selectedFile, storagePath);
+
       const newUtilityFile = {
         id: `UTIL-${Date.now()}`,
         name: selectedFile.name,
         size: (selectedFile.size / 1024).toFixed(1) + " KB",
-        url: base64,
+        url: downloadURL,
         uploadedAt: format(new Date(), 'dd/MM/yyyy HH:mm'),
         uploadedBy: currentUserProfile.name
       };
 
       addFile(newUtilityFile);
       toast({
-        title: "File Salvato sul DB",
-        description: `Il documento ${selectedFile.name} è ora disponibile permanentemente per tutto il team.`,
+        title: "File Salvato su Storage",
+        description: `Il documento ${selectedFile.name} è ora disponibile per tutto il team.`,
       });
 
       setIsNewUploadOpen(false);
       setSelectedFile(null);
-    };
-    reader.readAsDataURL(selectedFile);
+    } catch (error) {
+      toast({
+        title: "Errore Caricamento",
+        description: "Impossibile caricare il file su Firebase Storage.",
+        variant: "destructive"
+      });
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleDelete = async (file: any) => {
+    try {
+      if (file.url.includes('firebasestorage')) {
+        await deleteFileFromStorage(storage, file.url);
+      }
+      deleteFile(file.id);
+      toast({ title: "File Eliminato" });
+    } catch (error) {
+      toast({ title: "Errore", description: "Impossibile eliminare il file dallo storage.", variant: "destructive" });
+    }
   };
 
   const handleView = (url: string) => {
     if (!url) return;
     window.open(url, '_blank');
-  };
-
-  const handleDownload = (file: any) => {
-    if (!file.url) return;
-    
-    try {
-      const link = document.createElement('a');
-      link.href = file.url;
-      link.setAttribute('download', file.name);
-      link.setAttribute('target', '_blank');
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      
-      toast({
-        title: "Download Avviato",
-        description: `Il file ${file.name} è in fase di scaricamento.`
-      });
-    } catch (error) {
-      toast({
-        title: "Errore Download",
-        description: "Impossibile scaricare il file. Prova ad aprirlo direttamente.",
-        variant: "destructive"
-      });
-    }
   };
 
   return (
@@ -215,7 +212,7 @@ export default function UtilityPage() {
                           variant="ghost" 
                           size="icon" 
                           className="h-9 w-9 text-primary hover:bg-primary/10 rounded-xl"
-                          onClick={() => handleDownload(file)}
+                          onClick={() => handleView(file.url)}
                           title="Scarica PDF"
                         >
                           <FileDown className="h-5 w-5" />
@@ -236,14 +233,14 @@ export default function UtilityPage() {
                               <AlertDialogHeader>
                                 <AlertDialogTitle className="font-black text-xl">Elimina Documento</AlertDialogTitle>
                                 <AlertDialogDescription>
-                                  Sei sicuro di voler rimuovere il file <strong>{file.name}</strong>? Non sarà più disponibile per il download da parte degli altri utenti.
+                                  Sei sicuro di voler rimuovere il file <strong>{file.name}</strong>? Non sarà più disponibile per il download.
                                 </AlertDialogDescription>
                               </AlertDialogHeader>
                               <AlertDialogFooter>
                                 <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
                                 <AlertDialogAction 
                                   className="bg-red-600 hover:bg-red-700 text-white rounded-xl font-black px-6"
-                                  onClick={() => deleteFile(file.id)}
+                                  onClick={() => handleDelete(file)}
                                 >
                                   Conferma Eliminazione
                                 </AlertDialogAction>
@@ -263,11 +260,6 @@ export default function UtilityPage() {
                           <Library className="h-12 w-12 opacity-10" />
                         </div>
                         <p className="text-sm font-bold text-slate-400">Nessun documento presente nella sezione utility.</p>
-                        {isSuperadmin && (
-                          <Button variant="outline" size="sm" onClick={() => setIsNewUploadOpen(true)} className="text-primary font-bold rounded-xl border-primary/20 mt-2">
-                            Carica il primo file
-                          </Button>
-                        )}
                       </div>
                     </TableCell>
                   </TableRow>
@@ -295,16 +287,22 @@ export default function UtilityPage() {
             <div className="p-6 space-y-6">
               <div 
                 className="border-2 border-dashed rounded-2xl p-10 flex flex-col items-center justify-center bg-slate-50/50 hover:bg-slate-50 transition-colors cursor-pointer group"
-                onClick={() => fileInputRef.current?.click()}
+                onClick={() => !isUploading && fileInputRef.current?.click()}
               >
-                <Library className="h-12 w-12 text-muted-foreground mb-4 group-hover:text-primary transition-colors opacity-30" />
+                {isUploading ? (
+                  <Loader2 className="h-12 w-12 text-primary animate-spin mb-4" />
+                ) : (
+                  <Library className="h-12 w-12 text-muted-foreground mb-4 group-hover:text-primary transition-colors opacity-30" />
+                )}
                 {selectedFile ? (
                   <div className="text-center space-y-2">
                     <p className="text-sm font-black text-primary flex items-center gap-2">
                       <Check className="h-4 w-4" /> {selectedFile.name}
                     </p>
                     <p className="text-[10px] text-muted-foreground font-bold uppercase">{(selectedFile.size / 1024).toFixed(1)} KB</p>
-                    <Button variant="ghost" size="sm" className="text-red-600 font-bold h-7" onClick={(e) => { e.stopPropagation(); setSelectedFile(null); }}>Cambia file</Button>
+                    {!isUploading && (
+                      <Button variant="ghost" size="sm" className="text-red-600 font-bold h-7" onClick={(e) => { e.stopPropagation(); setSelectedFile(null); }}>Cambia file</Button>
+                    )}
                   </div>
                 ) : (
                   <div className="text-center">
@@ -312,25 +310,25 @@ export default function UtilityPage() {
                     <p className="text-[10px] text-muted-foreground uppercase font-black mt-1">Massimo 15MB</p>
                   </div>
                 )}
-                <input type="file" className="hidden" ref={fileInputRef} accept=".pdf" onChange={handleFileSelect} />
+                <input type="file" className="hidden" ref={fileInputRef} accept=".pdf" onChange={handleFileSelect} disabled={isUploading} />
               </div>
 
               <Alert className="bg-blue-50 border-blue-100">
                 <Info className="h-4 w-4 text-blue-600" />
                 <AlertDescription className="text-[11px] text-blue-800 leading-tight">
-                  I file caricati in questa sezione saranno <strong>visibili e scaricabili da chiunque</strong> abbia accesso alla piattaforma. In questa versione di test, i file risiedono nel database.
+                  I file caricati saranno archiviati in modo sicuro su Firebase Storage.
                 </AlertDescription>
               </Alert>
             </div>
 
             <DialogFooter className="p-6 border-t bg-slate-50/50 flex flex-row items-center justify-between">
-              <Button variant="ghost" onClick={() => setIsNewUploadOpen(false)} className="font-bold rounded-xl px-6">Annulla</Button>
+              <Button variant="ghost" onClick={() => setIsNewUploadOpen(false)} className="font-bold rounded-xl px-6" disabled={isUploading}>Annulla</Button>
               <Button 
                 onClick={handleUpload} 
-                disabled={!selectedFile}
+                disabled={!selectedFile || isUploading}
                 className="bg-primary hover:bg-primary/90 text-white font-black px-10 rounded-xl shadow-lg shadow-primary/20 gap-2"
               >
-                Carica Ora <Check className="h-4 w-4" />
+                {isUploading ? "Caricamento..." : "Carica Ora"} {!isUploading && <Check className="h-4 w-4" />}
               </Button>
             </DialogFooter>
           </DialogContent>

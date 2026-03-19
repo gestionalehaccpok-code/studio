@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -11,83 +10,38 @@ import {
   Mail, 
   Phone, 
   Building2, 
-  Settings2, 
-  Briefcase, 
   Eye, 
-  ClipboardCheck, 
-  Calendar, 
-  FileDown, 
-  Loader2, 
-  MessageSquare, 
-  Filter, 
-  MapPin, 
-  X, 
-  ShieldCheck, 
-  Network, 
+  Upload, 
   Trash2, 
   UserPlus, 
-  FileCheck, 
-  GraduationCap, 
-  Upload, 
-  Edit2, 
-  Clock, 
-  FileStack, 
-  Paperclip, 
-  ExternalLink, 
-  FlaskConical, 
-  Droplets, 
-  Pizza, 
-  Check, 
-  Wallet, 
-  TableProperties, 
-  Archive, 
-  ArchiveRestore, 
-  AlertTriangle, 
-  Wand2, 
-  Link2, 
-  Info, 
-  Copy, 
+  FileText, 
   ChevronLeft, 
   ChevronRight, 
   ChevronsLeft, 
   ChevronsRight, 
-  FileWarning, 
-  Smartphone, 
-  Send, 
-  CheckCircle2, 
-  LayoutGrid, 
-  UserCog, 
-  Banknote, 
-  CreditCard, 
-  Calculator, 
-  History, 
-  FileText, 
-  Trophy,
-  FolderOpen,
-  Euro
+  X,
+  Loader2
 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
-import { useInspections } from "@/lib/contexts/InspectionsContext";
-import { useNotifications } from "@/lib/contexts/NotificationsContext";
-import { useUser } from "@/firebase";
+import { useJobs } from "@/lib/contexts/JobsContext";
+import { useServices } from "@/lib/contexts/ServicesContext";
+import { useUser, useStorage } from "@/firebase";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Client, InspectionReport, Contract, OrgMember, ClientDocument } from "@/lib/types";
+import { Client, ClientDocument } from "@/lib/types";
 import ClientForm from "@/components/clients/ClientForm";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { useJobs } from "@/lib/contexts/JobsContext";
-import { useServices } from "@/lib/contexts/ServicesContext";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Separator } from "@/components/ui/separator";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
-import { format, parseISO } from "date-fns";
+import { format } from "date-fns";
 import { cn } from "@/lib/utils";
+import { uploadFileToStorage, deleteFileFromStorage } from "@/lib/storage-utils";
 
 const HACCP_CATEGORIES = ["Documenti", "Formazione", "Tamponi/Prelievi"];
 const SAFETY_CATEGORIES = ["Documenti", "Formazione", "Altro"];
@@ -123,6 +77,7 @@ export default function ClientsPage() {
   const { users } = useUsers();
   const { services: catalogServices } = useServices();
   const { user: authUser } = useUser();
+  const storage = useStorage();
   const { toast } = useToast();
   
   const haccpDocInputRef = useRef<HTMLInputElement>(null);
@@ -134,6 +89,7 @@ export default function ClientsPage() {
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
   const [isMounted, setIsMounted] = useState(false);
   const [activeTab, setActiveTab] = useState<"active" | "archived">("active");
+  const [isUploading, setIsUploading] = useState(false);
 
   // Categories states
   const [newHaccpCategory, setNewHaccpCategory] = useState(HACCP_CATEGORIES[0]);
@@ -147,9 +103,12 @@ export default function ClientsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [userFilter, setUserFilter] = useState("all");
   const [regionFilter, setRegionFilter] = useState("all");
-  const [cityFilter, setCityFilter] = useState("");
   const [provinceFilter, setProvinceFilter] = useState("all");
   const [serviceFilter, setServiceFilter] = useState("all");
+
+  const [formData, setFormData] = useState<Partial<Client>>({
+    name: "", vatNumber: "", email: "", assignedUserIds: [], orgChart: [], documents: [],
+  });
 
   useEffect(() => {
     setIsMounted(true);
@@ -164,7 +123,6 @@ export default function ClientsPage() {
 
   const baseAccessibleClients = useMemo(() => {
     if (!currentUserProfile) return [];
-    
     const role = currentUserProfile.role;
     const myId = currentUserProfile.id;
     const managedIds = currentUserProfile.managedConsultantIds || [];
@@ -189,7 +147,6 @@ export default function ClientsPage() {
       const clientRegion = PROVINCE_TO_REGION[c.province?.toUpperCase()] || "";
       const matchesRegion = regionFilter === "all" || clientRegion === regionFilter;
       const matchesUser = userFilter === "all" || (c.assignedUserIds || []).includes(userFilter);
-      const matchesCity = !cityFilter || (c.city || "").toLowerCase().includes(cityFilter.toLowerCase());
       const matchesProvince = provinceFilter === "all" || c.province?.toUpperCase() === provinceFilter;
       
       let matchesService = true;
@@ -199,9 +156,9 @@ export default function ClientsPage() {
         matchesService = clientCategories.includes(serviceFilter);
       }
       
-      return matchesSearch && matchesRegion && matchesUser && matchesCity && matchesProvince && matchesService;
+      return matchesSearch && matchesRegion && matchesUser && matchesProvince && matchesService;
     }).sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
-  }, [baseAccessibleClients, activeTab, searchQuery, regionFilter, userFilter, cityFilter, provinceFilter, serviceFilter, jobs, catalogServices]);
+  }, [baseAccessibleClients, activeTab, searchQuery, regionFilter, userFilter, provinceFilter, serviceFilter, jobs, catalogServices]);
 
   const paginatedClients = useMemo(() => {
     const startIndex = (currentPage - 1) * pageSize;
@@ -212,11 +169,7 @@ export default function ClientsPage() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, userFilter, regionFilter, cityFilter, provinceFilter, serviceFilter, activeTab, pageSize]);
-
-  const [formData, setFormData] = useState<Partial<Client>>({
-    name: "", vatNumber: "", email: "", assignedUserIds: [], orgChart: [], documents: [],
-  });
+  }, [searchQuery, userFilter, regionFilter, provinceFilter, serviceFilter, activeTab, pageSize]);
 
   const uniqueProvinces = useMemo(() => {
     return Array.from(new Set(baseAccessibleClients.map(c => c.province?.toUpperCase()).filter(Boolean))).sort();
@@ -259,74 +212,64 @@ export default function ClientsPage() {
     toast({ title: "Cliente Eliminato", variant: "destructive" });
   };
 
-  const handleArchiveClient = (client: Client) => {
-    updateClient(client.id, { isArchived: !client.isArchived });
-    toast({ title: client.isArchived ? "Cliente Ripristinato" : "Cliente Archiviato" });
-  };
-
-  const handleUploadClientDoc = (e: React.ChangeEvent<HTMLInputElement>, section: 'haccp' | 'sicurezza') => {
+  const handleUploadClientDoc = async (e: React.ChangeEvent<HTMLInputElement>, section: 'haccp' | 'sicurezza') => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file || !selectedClient) return;
     
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const base64 = reader.result as string;
+    setIsUploading(true);
+    try {
       const category = section === 'haccp' ? newHaccpCategory : newSafetyCategory;
+      const fileName = `${Date.now()}_${file.name}`;
+      const storagePath = `clients/${selectedClient.id}/${section}/${fileName}`;
+      
+      const downloadUrl = await uploadFileToStorage(storage, file, storagePath);
+      
       const newDoc: ClientDocument = {
         id: `DOC-${Date.now()}`,
         name: file.name,
         size: (file.size / 1024).toFixed(1) + " KB",
-        url: base64,
+        url: downloadUrl,
         uploadedAt: format(new Date(), 'dd/MM/yyyy HH:mm'),
         category: category,
         section: section
       };
+      
       const updatedDocs = [...(formData.documents || []), newDoc];
       setFormData({ ...formData, documents: updatedDocs });
+      updateClient(selectedClient.id, { documents: updatedDocs });
       
-      if (selectedClient) {
-        updateClient(selectedClient.id, { documents: updatedDocs });
-      }
-      
-      toast({ title: "Documento Caricato", description: `Aggiunto a ${category}` });
-    };
-    reader.readAsDataURL(file);
-    
-    if (haccpDocInputRef.current) haccpDocInputRef.current.value = "";
-    if (safetyDocInputRef.current) safetyDocInputRef.current.value = "";
+      toast({ title: "Documento Caricato", description: `Archiviato in ${category}` });
+    } catch (error) {
+      toast({ title: "Errore Caricamento", description: "Impossibile caricare il file su Storage.", variant: "destructive" });
+    } finally {
+      setIsUploading(false);
+      if (haccpDocInputRef.current) haccpDocInputRef.current.value = "";
+      if (safetyDocInputRef.current) safetyDocInputRef.current.value = "";
+    }
   };
 
-  const handleRemoveClientDoc = (docId: string) => {
-    const updatedDocs = (formData.documents || []).filter(d => d.id !== docId);
-    setFormData({ ...formData, documents: updatedDocs });
-    
-    if (selectedClient) {
+  const handleRemoveClientDoc = async (docId: string) => {
+    const docToDelete = formData.documents?.find(d => d.id === docId);
+    if (!docToDelete || !selectedClient) return;
+
+    try {
+      if (docToDelete.url.includes('firebasestorage')) {
+        await deleteFileFromStorage(storage, docToDelete.url);
+      }
+      
+      const updatedDocs = (formData.documents || []).filter(d => d.id !== docId);
+      setFormData({ ...formData, documents: updatedDocs });
       updateClient(selectedClient.id, { documents: updatedDocs });
+      
+      toast({ title: "Documento Rimosso" });
+    } catch (error) {
+      toast({ title: "Errore", description: "Impossibile rimuovere il file.", variant: "destructive" });
     }
-    toast({ title: "Documento Rimosso" });
   };
 
   const handleFileView = (url: string) => {
     if (!url) return;
-    try {
-      if (url.startsWith('data:')) {
-        const base64 = url.split(',')[1];
-        const type = url.split(',')[0].split(':')[1].split(';')[0];
-        const byteCharacters = atob(base64);
-        const byteNumbers = new Array(byteCharacters.length);
-        for (let i = 0; i < byteCharacters.length; i++) {
-          byteNumbers[i] = byteCharacters.charCodeAt(i);
-        }
-        const byteArray = new Uint8Array(byteNumbers);
-        const blob = new Blob([byteArray], {type: type});
-        const blobUrl = URL.createObjectURL(blob);
-        window.open(blobUrl, '_blank');
-      } else {
-        window.open(url, '_blank');
-      }
-    } catch (e) {
-      window.open(url, '_blank');
-    }
+    window.open(url, '_blank');
   };
 
   const DocumentSection = ({ section }: { section: 'haccp' | 'sicurezza' }) => {
@@ -354,8 +297,14 @@ export default function ClientsPage() {
               </div>
               <div className="space-y-2">
                 <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Seleziona PDF</Label>
-                <Button variant="outline" className="w-full h-11 border-dashed border-2 rounded-xl gap-2 text-primary font-bold bg-white" onClick={() => inputRef.current?.click()}>
-                  <Upload className="h-4 w-4" /> Sfoglia File...
+                <Button 
+                  variant="outline" 
+                  className="w-full h-11 border-dashed border-2 rounded-xl gap-2 text-primary font-bold bg-white" 
+                  onClick={() => inputRef.current?.click()}
+                  disabled={isUploading}
+                >
+                  {isUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} 
+                  {isUploading ? "Caricamento..." : "Sfoglia File..."}
                 </Button>
                 <input type="file" className="hidden" ref={inputRef} accept=".pdf" onChange={(e) => handleUploadClientDoc(e, section)} />
               </div>
@@ -481,7 +430,7 @@ export default function ClientsPage() {
             </div>
 
             <div className="flex items-center gap-2">
-              <Button variant="ghost" size="sm" onClick={() => { setSearchQuery(""); setUserFilter("all"); setRegionFilter("all"); setCityFilter(""); setProvinceFilter("all"); setServiceFilter("all"); }} className="text-[10px] font-black uppercase gap-2 h-10 px-4">
+              <Button variant="ghost" size="sm" onClick={() => { setSearchQuery(""); setUserFilter("all"); setRegionFilter("all"); setProvinceFilter("all"); setServiceFilter("all"); }} className="text-[10px] font-black uppercase gap-2 h-10 px-4">
                 <X className="h-3 w-3" /> Reset
               </Button>
             </div>
@@ -494,7 +443,7 @@ export default function ClientsPage() {
               <Building2 className="h-4 w-4" /> Clienti Attivi
             </TabsTrigger>
             <TabsTrigger value="archived" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
-              <Archive className="h-4 w-4" /> Archivio Storico
+              <ArchiveIcon className="h-4 w-4" /> Archivio Storico
             </TabsTrigger>
           </TabsList>
 
@@ -579,11 +528,6 @@ export default function ClientsPage() {
                               <Eye className="h-4 w-4" />
                             </Button>
                             {isAdminOrOffice && (
-                              <Button variant="ghost" size="icon" className={cn("h-8 w-8", client.isArchived ? "text-green-600" : "text-slate-500")} onClick={() => handleArchiveClient(client)} title={client.isArchived ? "Ripristina" : "Archivia"}>
-                                {client.isArchived ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
-                              </Button>
-                            )}
-                            {isAdminOrOffice && (
                               <AlertDialog>
                                 <AlertDialogTrigger asChild>
                                   <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive"><Trash2 className="h-4 w-4" /></Button>
@@ -592,7 +536,7 @@ export default function ClientsPage() {
                                   <AlertDialogHeader>
                                     <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
                                     <AlertDialogTitle className="text-2xl font-black">Elimina Cliente</AlertDialogTitle>
-                                    <AlertDialogDescription className="text-sm font-medium text-slate-600">Sei sicuro di voler eliminare definitivamente <strong>{client.name}</strong>? L'operazione rimuoverà anche i collegamenti ai contratti.</AlertDialogDescription>
+                                    <AlertDialogDescription className="text-sm font-medium text-slate-600">Sei sicuro di voler eliminare definitivamente <strong>{client.name}</strong>?</AlertDialogDescription>
                                   </AlertDialogHeader>
                                   <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
                                     <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
@@ -662,7 +606,7 @@ export default function ClientsPage() {
                   </div>
                 </div>
                 <div className="flex gap-2">
-                  <Button onClick={handleSaveClient} className="gap-2 rounded-xl h-10 font-black shadow-md"><Save className="h-4 w-4" /> Salva Modifiche</Button>
+                  <Button onClick={handleSaveClient} className="gap-2 rounded-xl h-10 font-black shadow-md"><SaveIcon className="h-4 w-4" /> Salva Modifiche</Button>
                 </div>
               </div>
             </DialogHeader>
@@ -690,7 +634,7 @@ export default function ClientsPage() {
   );
 }
 
-function Save(props: any) {
+function SaveIcon(props: any) {
   return (
     <svg
       {...props}
@@ -707,6 +651,27 @@ function Save(props: any) {
       <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
       <polyline points="17 21 17 13 7 13 7 21" />
       <polyline points="7 3 7 8 15 8" />
+    </svg>
+  )
+}
+
+function ArchiveIcon(props: any) {
+  return (
+    <svg
+      {...props}
+      xmlns="http://www.w3.org/2000/svg"
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect width="20" height="5" x="2" y="3" rx="1" />
+      <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" />
+      <path d="M10 12h4" />
     </svg>
   )
 }
