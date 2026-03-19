@@ -125,7 +125,6 @@ export default function ContrattiPage() {
   const [activeListTab, setActiveListTab] = useState<"active" | "drafts" | "archived">("active");
   const [isNewJobOpen, setIsNewJobOpen] = useState(false);
   const [viewingContractId, setViewingContractId] = useState<string | null>(null);
-  const [viewingPaymentsId, setViewingPaymentsId] = useState<string | null>(null);
 
   // Wizard State
   const [wizardStep, setWizardStep] = useState(1);
@@ -414,6 +413,10 @@ export default function ContrattiPage() {
     ctx.lineTo(x, y); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x, y); setHasSignature(true);
   };
 
+  const selectedViewContract = useMemo(() => {
+    return allJobs.find(j => j.id === viewingContractId);
+  }, [allJobs, viewingContractId]);
+
   if (!isMounted) return null;
 
   return (
@@ -504,7 +507,6 @@ export default function ContrattiPage() {
                     <TableHead className="font-bold uppercase text-[10px]">Data</TableHead>
                     <TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead>
                     <TableHead className="font-bold uppercase text-[10px]">Valore Totale</TableHead>
-                    <TableHead className="font-bold uppercase text-[10px]">Acconto</TableHead>
                     <TableHead className="font-bold uppercase text-[10px]">Incassi</TableHead>
                     <TableHead className="font-bold uppercase text-[10px]">Avanzamento</TableHead>
                     <TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead>
@@ -534,7 +536,6 @@ export default function ContrattiPage() {
                           </div>
                         </TableCell>
                         <TableCell className="font-black text-sm text-slate-700">€{job.value?.toLocaleString('it-IT')}</TableCell>
-                        <TableCell className="text-xs font-bold text-green-600">€{job.initialPayment?.toLocaleString('it-IT') || '0'}</TableCell>
                         <TableCell>
                           <Badge variant="outline" className={cn(
                             "text-[8px] font-black uppercase border-none px-2 h-5",
@@ -585,7 +586,7 @@ export default function ContrattiPage() {
                   })}
                   {filteredJobs.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={8} className="h-48 text-center text-muted-foreground italic">Nessun contratto trovato.</TableCell>
+                      <TableCell colSpan={7} className="h-48 text-center text-muted-foreground italic">Nessun contratto trovato.</TableCell>
                     </TableRow>
                   )}
                 </TableBody>
@@ -792,6 +793,98 @@ export default function ContrattiPage() {
               {wizardStep >= 2 && <Button variant="outline" className="font-bold rounded-2xl h-12 px-8 border-primary text-primary" onClick={()=>handleSaveContract('draft')}>Salva Bozza</Button>}</div>
               <Button onClick={wizardStep < 6 ? handleNextStep : ()=>handleSaveContract('active')} disabled={wizardStep===6 && (signatureMethod==='grafica'?!hasSignature:enteredOtp!==randomOtp)} className="bg-primary text-white font-black px-12 rounded-2xl h-14 shadow-lg shadow-primary/20 transition-all hover:scale-105 gap-2">{wizardStep < 6 ? "Prosegui" : "Acquisisci Contratto"} {wizardStep < 6 ? <ChevronRight className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" />}</Button>
             </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Visualizzazione Dettaglio Contratto */}
+        <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
+          <DialogContent className="sm:max-w-[1000px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <div className="p-3 bg-primary/10 text-primary rounded-2xl"><Briefcase className="h-8 w-8" /></div>
+                  <div>
+                    <DialogTitle className="text-2xl font-black tracking-tight">{selectedViewContract?.id}</DialogTitle>
+                    <DialogDescription className="font-bold text-[10px] uppercase text-primary tracking-widest mt-1">Dettaglio Pratica Contrattuale</DialogDescription>
+                  </div>
+                </div>
+                <Badge className={cn(
+                  "px-4 py-1.5 rounded-full font-black uppercase text-[10px]",
+                  selectedViewContract?.status === 'active' ? "bg-green-600" : "bg-slate-400"
+                )}>
+                  {selectedViewContract?.status}
+                </Badge>
+              </div>
+            </DialogHeader>
+            <div className="flex-1 overflow-y-auto p-10 bg-slate-50/30">
+              <div className="max-w-4xl mx-auto space-y-10">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                  <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
+                    <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><Building2 className="h-3 w-3" /> Anagrafica Cliente</h4>
+                    <div>
+                      <p className="font-black text-lg text-slate-800 uppercase">{allClients.find(c=>c.id===selectedViewContract?.clientId)?.name}</p>
+                      <p className="text-xs font-bold text-slate-500 uppercase">{allClients.find(c=>c.id===selectedViewContract?.clientId)?.address}, {allClients.find(c=>c.id===selectedViewContract?.clientId)?.city}</p>
+                    </div>
+                  </Card>
+                  <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
+                    <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><History className="h-3 w-3" /> Timeline</h4>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div><p className="text-[9px] font-black text-slate-400 uppercase">Stipula</p><p className="font-bold text-xs">{selectedViewContract?.startDate ? format(parseISO(selectedViewContract.startDate), 'dd/MM/yyyy') : 'N/D'}</p></div>
+                      <div><p className="text-[9px] font-black text-slate-400 uppercase">Scadenza</p><p className="font-bold text-xs">{selectedViewContract?.endDate ? format(parseISO(selectedViewContract.endDate), 'dd/MM/yyyy') : 'N/D'}</p></div>
+                    </div>
+                  </Card>
+                </div>
+
+                <div className="space-y-6">
+                  <h4 className="text-sm font-black uppercase text-slate-800 flex items-center gap-2"><Layers className="h-4 w-4 text-primary" /> Elenco Prestazioni e Corsisti</h4>
+                  <div className="space-y-4">
+                    {selectedViewContract?.items?.map((item, idx) => (
+                      <Card key={idx} className="bg-white border-none shadow-sm rounded-3xl overflow-hidden">
+                        <div className="p-6 bg-slate-50/50 flex items-center justify-between border-b">
+                          <div>
+                            <p className="font-black text-sm text-slate-800 uppercase">{item.name}</p>
+                            <p className="text-[9px] font-bold text-muted-foreground uppercase">Quantità: {item.qty} • Prezzo: €{item.price.toLocaleString('it-IT')}</p>
+                          </div>
+                          <Badge variant="outline" className="font-black text-[9px] uppercase">{item.status}</Badge>
+                        </div>
+                        {item.trainees && item.trainees.length > 0 && (
+                          <div className="p-6 space-y-4">
+                            <p className="text-[10px] font-black uppercase text-primary tracking-widest flex items-center gap-2"><Users className="h-3.5 w-3.5" /> Partecipanti Iscritti ({item.trainees.length})</p>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                              {item.trainees.map((t, tIdx) => (
+                                <div key={tIdx} className="p-4 bg-slate-50 rounded-2xl flex flex-col gap-1 border border-slate-100">
+                                  <div className="flex items-center justify-between">
+                                    <span className="font-black text-xs text-slate-700 uppercase">{t.name}</span>
+                                    {t.isFree && <Badge className="bg-green-600 text-[8px] h-4">OMAGGIO</Badge>}
+                                  </div>
+                                  <div className="grid grid-cols-2 gap-2 text-[9px] font-bold text-slate-500 uppercase">
+                                    <span>Mansione: {t.jobRole || 'N/D'}</span>
+                                    <span className="text-right">{t.birthPlace}, {t.birthDate}</span>
+                                  </div>
+                                  {(t.email || t.phone) && (
+                                    <div className="pt-1 mt-1 border-t border-slate-200 flex items-center gap-3">
+                                      {t.email && <span className="text-[9px] flex items-center gap-1"><Mail className="h-2.5 w-2.5" /> {t.email}</span>}
+                                      {t.phone && <span className="text-[9px] flex items-center gap-1"><Phone className="h-2.5 w-2.5" /> {t.phone}</span>}
+                                    </div>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </Card>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-8 pt-6 border-t">
+                  <div className="space-y-1"><p className="text-[10px] font-black text-slate-400 uppercase">Imponibile</p><p className="text-lg font-black text-slate-700">€{selectedViewContract?.value?.toLocaleString('it-IT')}</p></div>
+                  <div className="space-y-1"><p className="text-[10px] font-black text-slate-400 uppercase">Stato Incassi</p><Badge className="uppercase text-[9px] font-black">{selectedViewContract?.paymentStatus?.replace('_', ' ')}</Badge></div>
+                  <div className="space-y-1"><p className="text-[10px] font-black text-slate-400 uppercase">Metodo Firma</p><p className="text-xs font-bold text-primary uppercase">{selectedViewContract?.signature?.method || 'Tradizionale'}</p></div>
+                </div>
+              </div>
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50"><Button variant="outline" className="font-black rounded-2xl px-10" onClick={() => setViewingContractId(null)}>Chiudi</Button></DialogFooter>
           </DialogContent>
         </Dialog>
 
