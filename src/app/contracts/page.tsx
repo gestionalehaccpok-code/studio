@@ -59,7 +59,9 @@ import {
   Copy,
   CreditCard,
   Wallet,
-  Tag
+  Tag,
+  Settings2,
+  Package
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -210,6 +212,12 @@ export default function ContrattiPage() {
   const handleBackStep = () => setWizardStep(prev => prev - 1);
 
   const handleAddServiceToContract = (service: Service) => {
+    const isAlreadyAdded = newContractData.items?.some(i => i.serviceId === service.id);
+    if (isAlreadyAdded) {
+      toast({ title: "Servizio già presente", description: "Puoi configurare la quantità nello step successivo." });
+      return;
+    }
+
     const newItem: ContractLineItem = {
       serviceId: service.id,
       name: service.name,
@@ -219,22 +227,42 @@ export default function ContrattiPage() {
       status: 'pending'
     };
     const currentItems = newContractData.items || [];
+    const newItems = [...currentItems, newItem];
+    const newValue = newItems.reduce((acc, item) => acc + (item.price * item.qty), 0);
+    
     setNewContractData({ 
       ...newContractData, 
-      items: [...currentItems, newItem],
-      value: (newContractData.value || 0) + service.price
+      items: newItems,
+      value: newValue
     });
-    toast({ title: "Servizio Aggiunto", description: `${service.name} inserito nel carrello.` });
+    toast({ title: "Servizio Selezionato", description: `${service.name} aggiunto alla selezione.` });
   };
 
   const handleRemoveServiceFromContract = (idx: number) => {
     const nextItems = [...(newContractData.items || [])];
     const removedItem = nextItems.splice(idx, 1)[0];
+    const newValue = nextItems.reduce((acc, item) => acc + (item.price * item.qty), 0);
+    
     setNewContractData({ 
       ...newContractData, 
       items: nextItems,
-      value: (newContractData.value || 0) - (removedItem.price * removedItem.qty)
+      value: newValue
     });
+  };
+
+  const handleUpdateItemQty = (idx: number, newQty: number) => {
+    const nextItems = [...(newContractData.items || [])];
+    if (newQty < 1) return;
+    nextItems[idx] = { ...nextItems[idx], qty: newQty };
+    const newValue = nextItems.reduce((acc, item) => acc + (item.price * item.qty), 0);
+    setNewContractData({ ...newContractData, items: nextItems, value: newValue });
+  };
+
+  const handleUpdateItemPrice = (idx: number, newPrice: number) => {
+    const nextItems = [...(newContractData.items || [])];
+    nextItems[idx] = { ...nextItems[idx], price: newPrice };
+    const newValue = nextItems.reduce((acc, item) => acc + (item.price * item.qty), 0);
+    setNewContractData({ ...newContractData, items: nextItems, value: newValue });
   };
 
   const handleAiSuggestClauses = async () => {
@@ -899,28 +927,28 @@ export default function ContrattiPage() {
 
         {/* Wizard Nuovo Contratto */}
         <Dialog open={isNewJobOpen} onOpenChange={(open) => { setIsNewJobOpen(open); if(!open) resetWizard(); }}>
-          <DialogContent className="sm:max-w-[1000px] h-[85vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+          <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
                   <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><PlusCircle className="h-8 w-8" /></div>
                   <div>
                     <DialogTitle className="text-2xl font-black">Nuova Pratica Contrattuale</DialogTitle>
-                    <p className="text-[10px] font-black uppercase text-primary tracking-widest mt-1">Step {wizardStep} di 5</p>
+                    <p className="text-[10px] font-black uppercase text-primary tracking-widest mt-1">Step {wizardStep} di 6</p>
                   </div>
                 </div>
                 <div className="flex gap-1.5">
-                  {[1,2,3,4,5].map(s => (
+                  {[1,2,3,4,5,6].map(s => (
                     <div key={s} className={cn("h-2 w-10 rounded-full transition-all duration-500", s <= wizardStep ? "bg-primary" : "bg-slate-200")} />
                   ))}
                 </div>
               </div>
             </DialogHeader>
 
-            <div className="flex-1 overflow-y-auto p-10 bg-slate-50/30">
+            <div className="flex-1 overflow-hidden flex flex-col bg-slate-50/30">
               {wizardStep === 1 && (
-                <div className="space-y-8 animate-in fade-in slide-in-from-bottom-2">
-                  <div className="relative">
+                <div className="flex-1 overflow-y-auto p-10 animate-in fade-in slide-in-from-bottom-2">
+                  <div className="relative mb-8">
                     <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                     <Input 
                       placeholder="Cerca tra i tuoi clienti..." 
@@ -958,239 +986,330 @@ export default function ContrattiPage() {
               )}
 
               {wizardStep === 2 && (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 animate-in fade-in slide-in-from-bottom-2">
-                  <div className="space-y-6">
-                    <div className="flex items-center gap-2 mb-2">
-                      <Tag className="h-4 w-4 text-primary" />
-                      <h3 className="text-sm font-black uppercase text-slate-700">Filtra Catalogo</h3>
+                <div className="flex-1 flex overflow-hidden animate-in fade-in">
+                  {/* Sidebar Categorie */}
+                  <div className="w-64 border-r bg-white flex flex-col">
+                    <div className="p-4 border-b">
+                      <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Categorie</Label>
                     </div>
-                    
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="space-y-1.5">
-                        <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Categoria</Label>
-                        <Select value={selectedWizardCategory} onValueChange={(v) => { setSelectedWizardCategory(v); setSelectedWizardSubcategory("all"); }}>
-                          <SelectTrigger className="h-11 rounded-xl border-none shadow-sm bg-white font-bold">
-                            <SelectValue placeholder="Tutte" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="all">Tutte le categorie</SelectItem>
-                            {categories.map(cat => (
-                              <SelectItem key={cat.id} value={cat.name}>{cat.name}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Sottocategoria</Label>
-                        <Select value={selectedWizardSubcategory} onValueChange={setSelectedWizardSubcategory} disabled={selectedWizardCategory === 'all'}>
-                          <SelectTrigger className="h-11 rounded-xl border-none shadow-sm bg-white font-bold">
-                            <SelectValue placeholder="Tutte" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="all">Tutte le sottocategorie</SelectItem>
-                            {activeWizardCategoryObj?.subcategories.map((sub, idx) => (
-                              <SelectItem key={idx} value={sub}>{sub}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </div>
-
-                    <div className="relative">
-                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      <Input placeholder="Cerca servizio per nome..." value={serviceSearch} onChange={e=>setServiceSearch(e.target.value)} className="pl-9 h-11 rounded-xl border-none shadow-sm bg-white" />
-                    </div>
-
-                    <ScrollArea className="h-[380px] pr-4">
-                      <div className="grid gap-3">
-                        {filteredWizardServices.map(service => (
-                          <Card key={service.id} className="p-4 hover:border-primary/30 transition-all group bg-white shadow-sm border-none">
-                            <div className="flex items-center justify-between">
-                              <div>
-                                <p className="font-bold text-sm text-slate-700">{service.name}</p>
-                                <div className="flex items-center gap-2 mt-1">
-                                  <Badge variant="outline" className="text-[8px] font-black uppercase text-primary border-primary/10">
-                                    {service.category}
-                                  </Badge>
-                                  {service.subcategory && (
-                                    <Badge variant="outline" className="text-[8px] font-black uppercase text-slate-400">
-                                      {service.subcategory}
-                                    </Badge>
-                                  )}
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-4">
-                                <span className="font-black text-slate-900">€{service.price}</span>
-                                <Button size="sm" variant="outline" className="rounded-lg h-8 w-8 p-0" onClick={() => handleAddServiceToContract(service)}>
-                                  <Plus className="h-4 w-4" />
-                                </Button>
-                              </div>
-                            </div>
-                          </Card>
+                    <ScrollArea className="flex-1">
+                      <div className="p-2 space-y-1">
+                        <button 
+                          className={cn(
+                            "w-full text-left px-4 py-3 rounded-xl text-xs font-bold uppercase transition-all flex items-center justify-between",
+                            selectedWizardCategory === 'all' ? "bg-primary text-white shadow-md" : "hover:bg-slate-50 text-slate-600"
+                          )}
+                          onClick={() => { setSelectedWizardCategory('all'); setSelectedWizardSubcategory('all'); }}
+                        >
+                          Tutte le Categorie
+                          {selectedWizardCategory === 'all' && <ChevronRight className="h-3.5 w-3.5" />}
+                        </button>
+                        {categories.map(cat => (
+                          <button 
+                            key={cat.id}
+                            className={cn(
+                              "w-full text-left px-4 py-3 rounded-xl text-xs font-bold uppercase transition-all flex items-center justify-between",
+                              selectedWizardCategory === cat.name ? "bg-primary text-white shadow-md" : "hover:bg-slate-50 text-slate-600"
+                            )}
+                            onClick={() => { setSelectedWizardCategory(cat.name); setSelectedWizardSubcategory('all'); }}
+                          >
+                            {cat.name}
+                            {selectedWizardCategory === cat.name && <ChevronRight className="h-3.5 w-3.5" />}
+                          </button>
                         ))}
-                        {filteredWizardServices.length === 0 && (
-                          <div className="h-32 flex flex-col items-center justify-center text-muted-foreground bg-white/50 rounded-2xl border-2 border-dashed border-slate-200">
-                            <p className="text-xs font-bold italic">Nessun servizio corrispondente ai filtri.</p>
-                          </div>
-                        )}
                       </div>
                     </ScrollArea>
                   </div>
-                  <div className="bg-white rounded-3xl shadow-xl p-8 space-y-6 flex flex-col h-full border border-slate-100">
-                    <h3 className="text-xl font-black uppercase tracking-tight flex items-center gap-2 text-primary">
-                      <LayoutGrid className="h-5 w-5" /> Carrello Servizi
-                    </h3>
-                    <ScrollArea className="flex-1">
-                      <div className="space-y-4">
-                        {newContractData.items?.map((item, idx) => (
-                          <div key={idx} className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl group border border-transparent hover:border-primary/10">
-                            <div className="space-y-0.5">
-                              <p className="text-xs font-black text-slate-700 uppercase">{item.name}</p>
-                              <div className="flex items-center gap-2">
-                                <span className="text-[10px] font-bold text-muted-foreground">Quantità: {item.qty}</span>
-                                <span className="text-[10px] font-black text-primary">€{(item.price * item.qty).toLocaleString('it-IT')}</span>
-                              </div>
-                            </div>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100" onClick={() => handleRemoveServiceFromContract(idx)}>
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        ))}
-                        {(!newContractData.items || newContractData.items.length === 0) && (
-                          <div className="h-48 flex flex-col items-center justify-center text-muted-foreground italic border-2 border-dashed rounded-3xl">
-                            <Zap className="h-8 w-8 opacity-10 mb-2" />
-                            <p className="text-sm font-bold">Nessun servizio selezionato</p>
-                          </div>
-                        )}
-                      </div>
-                    </ScrollArea>
-                    <div className="pt-6 border-t space-y-4">
+
+                  {/* Area Principale Servizi */}
+                  <div className="flex-1 flex flex-col overflow-hidden bg-slate-50/50">
+                    {/* Top Bar Sottocategorie */}
+                    <div className="p-4 bg-white border-b flex flex-col gap-4">
                       <div className="flex items-center justify-between">
-                        <span className="text-sm font-bold text-slate-500 uppercase">Imponibile Totale</span>
-                        <span className="text-2xl font-black text-primary">€{newContractData.value?.toLocaleString('it-IT')}</span>
+                        <div className="relative w-72">
+                          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                          <Input 
+                            placeholder="Cerca servizio..." 
+                            value={serviceSearch} 
+                            onChange={e=>setServiceSearch(e.target.value)} 
+                            className="pl-9 h-10 border-none bg-slate-50 rounded-xl"
+                          />
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <Badge variant="outline" className="bg-white font-black text-primary px-3 h-8 rounded-lg">
+                            {newContractData.items?.length || 0} SELEZIONATI
+                          </Badge>
+                        </div>
+                      </div>
+                      
+                      <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+                        <Button 
+                          variant={selectedWizardSubcategory === 'all' ? 'default' : 'outline'} 
+                          size="sm" 
+                          onClick={() => setSelectedWizardSubcategory('all')}
+                          className="h-8 text-[9px] font-black uppercase rounded-full shrink-0"
+                        >
+                          Tutte le Sottocategorie
+                        </Button>
+                        {activeWizardCategoryObj?.subcategories.map((sub, idx) => (
+                          <Button 
+                            key={idx} 
+                            variant={selectedWizardSubcategory === sub ? 'default' : 'outline'} 
+                            size="sm" 
+                            onClick={() => setSelectedWizardSubcategory(sub)}
+                            className="h-8 text-[9px] font-black uppercase rounded-full shrink-0"
+                          >
+                            {sub}
+                          </Button>
+                        ))}
                       </div>
                     </div>
+
+                    <ScrollArea className="flex-1 p-6">
+                      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                        {filteredWizardServices.map(service => {
+                          const isSelected = newContractData.items?.some(i => i.serviceId === service.id);
+                          return (
+                            <Card 
+                              key={service.id} 
+                              className={cn(
+                                "p-5 hover:shadow-md transition-all group border-none",
+                                isSelected ? "bg-primary text-white shadow-lg ring-2 ring-primary/20" : "bg-white text-slate-700"
+                              )}
+                            >
+                              <div className="flex items-center justify-between gap-4">
+                                <div className="flex-1 min-w-0">
+                                  <p className="font-black text-xs uppercase truncate mb-1">{service.name}</p>
+                                  <div className="flex items-center gap-2">
+                                    <span className={cn("text-[9px] font-bold uppercase", isSelected ? "text-white/70" : "text-muted-foreground")}>
+                                      {service.category} • {service.subcategory || "Nessuna"}
+                                    </span>
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-4 shrink-0">
+                                  <span className="font-black text-sm">€{service.price}</span>
+                                  <Button 
+                                    size="sm" 
+                                    variant={isSelected ? "secondary" : "outline"}
+                                    className={cn("rounded-lg h-9 w-9 p-0 shadow-sm", isSelected && "bg-white text-primary border-none")} 
+                                    onClick={() => isSelected ? handleRemoveServiceFromContract(newContractData.items!.findIndex(i => i.serviceId === service.id)) : handleAddServiceToContract(service)}
+                                  >
+                                    {isSelected ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                                  </Button>
+                                </div>
+                              </div>
+                            </Card>
+                          );
+                        })}
+                      </div>
+                    </ScrollArea>
                   </div>
                 </div>
               )}
 
               {wizardStep === 3 && (
-                <div className="max-w-2xl mx-auto space-y-10 animate-in fade-in slide-in-from-bottom-2">
-                  <div className="grid grid-cols-2 gap-8">
-                    <div className="space-y-2">
-                      <Label className="text-[10px] font-black uppercase text-slate-500 ml-1">Data Stipula</Label>
-                      <Input type="date" value={newContractData.startDate} onChange={e=>setNewContractData({...newContractData, startDate: e.target.value})} className="h-12 rounded-xl bg-white border-none shadow-lg font-bold" />
+                <div className="flex-1 overflow-y-auto p-10 animate-in fade-in slide-in-from-bottom-2">
+                  <div className="max-w-4xl mx-auto space-y-8">
+                    <div className="flex items-center gap-4 mb-2">
+                      <div className="p-3 bg-primary/10 text-primary rounded-2xl"><Settings2 className="h-6 w-6" /></div>
+                      <div>
+                        <h3 className="text-xl font-black uppercase tracking-tight">Configura Prestazioni</h3>
+                        <p className="text-xs text-muted-foreground font-medium">Imposta quantità e adegua i prezzi per i servizi scelti.</p>
+                      </div>
                     </div>
-                    <div className="space-y-2">
-                      <Label className="text-[10px] font-black uppercase text-slate-500 ml-1">Scadenza Contratto</Label>
-                      <Input type="date" value={newContractData.endDate} onChange={e=>setNewContractData({...newContractData, endDate: e.target.value})} className="h-12 rounded-xl bg-white border-none shadow-lg font-bold" />
+
+                    <div className="space-y-4">
+                      {newContractData.items?.map((item, idx) => (
+                        <Card key={idx} className="p-6 bg-white border-none shadow-lg rounded-3xl overflow-hidden relative group">
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="absolute top-2 right-2 h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
+                            onClick={() => handleRemoveServiceFromContract(idx)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
+                            <div className="md:col-span-5">
+                              <p className="text-[10px] font-black uppercase text-primary mb-1 tracking-widest">Servizio</p>
+                              <p className="font-black text-sm text-slate-800 uppercase leading-tight">{item.name}</p>
+                            </div>
+                            <div className="md:col-span-2">
+                              <Label className="text-[9px] font-black uppercase text-slate-400 mb-1.5 block">Quantità</Label>
+                              <div className="flex items-center gap-2">
+                                <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg shrink-0" onClick={() => handleUpdateItemQty(idx, item.qty - 1)} disabled={item.qty <= 1}>
+                                  <ChevronDown className="h-3 w-3" />
+                                </Button>
+                                <Input 
+                                  type="number" 
+                                  className="h-8 text-center font-black text-xs border-none bg-slate-50 w-12" 
+                                  value={item.qty} 
+                                  onChange={e => handleUpdateItemQty(idx, parseInt(e.target.value) || 1)} 
+                                />
+                                <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg shrink-0" onClick={() => handleUpdateItemQty(idx, item.qty + 1)}>
+                                  <ChevronUp className="h-3 w-3" />
+                                </Button>
+                              </div>
+                            </div>
+                            <div className="md:col-span-3">
+                              <Label className="text-[9px] font-black uppercase text-slate-400 mb-1.5 block">Prezzo Unitario (€)</Label>
+                              <div className="relative">
+                                <Euro className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3 w-3 text-slate-400" />
+                                <Input 
+                                  type="number" 
+                                  className="h-9 pl-7 font-black text-xs border-none bg-slate-50 rounded-xl" 
+                                  value={item.price} 
+                                  onChange={e => handleUpdateItemPrice(idx, parseFloat(e.target.value) || 0)} 
+                                />
+                              </div>
+                            </div>
+                            <div className="md:col-span-2 text-right">
+                              <p className="text-[9px] font-black uppercase text-slate-400 mb-1">Totale Riga</p>
+                              <p className="font-black text-base text-primary">€{(item.price * item.qty).toLocaleString('it-IT')}</p>
+                            </div>
+                          </div>
+                        </Card>
+                      ))}
+                    </div>
+
+                    <div className="flex justify-end pt-6">
+                      <Card className="bg-primary p-6 px-10 rounded-[2rem] border-none shadow-2xl text-white">
+                        <div className="flex items-center gap-8">
+                          <div className="text-right">
+                            <p className="text-[10px] font-black uppercase text-white/60 tracking-widest">Totale Imponibile</p>
+                            <p className="text-3xl font-black">€{newContractData.value?.toLocaleString('it-IT')}</p>
+                          </div>
+                          <Package className="h-10 w-10 text-white/20" />
+                        </div>
+                      </Card>
                     </div>
                   </div>
-                  <Card className="p-8 rounded-[2rem] border-none shadow-xl bg-white space-y-8">
-                    <div className="grid grid-cols-2 gap-10">
-                      <div className="space-y-2">
-                        <Label className="text-[10px] font-black uppercase text-slate-500 ml-1">Acconto alla Firma (€)</Label>
-                        <div className="relative">
-                          <Wallet className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-green-600" />
-                          <Input type="number" value={newContractData.initialPayment} onChange={e=>setNewContractData({...newContractData, initialPayment: parseFloat(e.target.value) || 0})} className="h-14 pl-12 rounded-2xl bg-slate-50 border-none shadow-inner text-xl font-black text-green-700" />
-                        </div>
-                      </div>
-                      <div className="space-y-2">
-                        <Label className="text-[10px] font-black uppercase text-slate-500 ml-1">Metodo di Pagamento Acconto</Label>
-                        <Select value={newContractData.paymentMethod} onValueChange={v=>setNewContractData({...newContractData, paymentMethod: v})}>
-                          <SelectTrigger className="h-14 rounded-2xl bg-slate-50 border-none shadow-inner font-bold"><SelectValue placeholder="Seleziona..." /></SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="bonifico">Bonifico Bancario</SelectItem>
-                            <SelectItem value="contanti">Contanti</SelectItem>
-                            <SelectItem value="assegno">Assegno</SelectItem>
-                            <SelectItem value="carta_di_credito">Carta di Credito</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </div>
-                    <Alert className="bg-primary/5 border-primary/10 rounded-2xl">
-                      <Info className="h-5 w-5 text-primary" />
-                      <AlertDescription className="text-xs font-bold text-primary/80 leading-relaxed ml-2">
-                        L'importo residuo (€{(newContractData.value || 0) - (newContractData.initialPayment || 0)}) verrà inserito nello scadenzario amministrativo per la gestione del saldo o delle rate.
-                      </AlertDescription>
-                    </Alert>
-                  </Card>
                 </div>
               )}
 
               {wizardStep === 4 && (
-                <div className="space-y-8 animate-in fade-in slide-in-from-bottom-2">
-                  <div className="flex items-center justify-between">
-                    <div className="space-y-1">
-                      <h3 className="text-2xl font-black uppercase tracking-tight">Clausole Contrattuali</h3>
-                      <p className="text-sm text-muted-foreground font-medium">Standardizzazione legale delle condizioni di fornitura.</p>
-                    </div>
-                    <Button variant="outline" className="rounded-xl font-bold gap-2 h-11 px-6 shadow-sm bg-white" onClick={handleAiSuggestClauses} disabled={isSuggestingClauses}>
-                      {isSuggestingClauses ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />} Genera con AI
-                    </Button>
-                  </div>
-                  <div className="grid gap-4">
-                    {newContractData.clauses?.map((clause, idx) => (
-                      <div key={idx} className="flex gap-4 p-6 bg-white rounded-3xl shadow-sm border border-transparent hover:border-primary/20 transition-all group">
-                        <div className="h-8 w-8 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0 font-black text-xs">{idx + 1}</div>
-                        <Textarea 
-                          value={clause} 
-                          onChange={e => {
-                            const next = [...(newContractData.clauses || [])];
-                            next[idx] = e.target.value;
-                            setNewContractData({...newContractData, clauses: next});
-                          }}
-                          className="flex-1 border-none bg-transparent shadow-none p-0 focus-visible:ring-0 min-h-[60px] text-sm font-medium text-slate-600 leading-relaxed"
-                        />
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100" onClick={() => {
-                          const next = [...(newContractData.clauses || [])];
-                          next.splice(idx, 1);
-                          setNewContractData({...newContractData, clauses: next});
-                        }}>
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                <div className="flex-1 overflow-y-auto p-10 animate-in fade-in slide-in-from-bottom-2">
+                  <div className="max-w-2xl mx-auto space-y-10">
+                    <div className="grid grid-cols-2 gap-8">
+                      <div className="space-y-2">
+                        <Label className="text-[10px] font-black uppercase text-slate-500 ml-1">Data Stipula</Label>
+                        <Input type="date" value={newContractData.startDate} onChange={e=>setNewContractData({...newContractData, startDate: e.target.value})} className="h-12 rounded-xl bg-white border-none shadow-lg font-bold" />
                       </div>
-                    ))}
-                    <Button variant="dashed" className="h-16 rounded-3xl border-2 border-slate-200 text-slate-400 font-bold uppercase text-[10px] tracking-widest hover:border-primary hover:text-primary transition-all" onClick={() => setNewContractData({...newContractData, clauses: [...(newContractData.clauses || []), "Nuova clausola personalizzata..."]})}>
-                      <Plus className="h-4 w-4 mr-2" /> Aggiungi Clausola Manuale
-                    </Button>
+                      <div className="space-y-2">
+                        <Label className="text-[10px] font-black uppercase text-slate-500 ml-1">Scadenza Contratto</Label>
+                        <Input type="date" value={newContractData.endDate} onChange={e=>setNewContractData({...newContractData, endDate: e.target.value})} className="h-12 rounded-xl bg-white border-none shadow-lg font-bold" />
+                      </div>
+                    </div>
+                    <Card className="p-8 rounded-[2rem] border-none shadow-xl bg-white space-y-8">
+                      <div className="grid grid-cols-2 gap-10">
+                        <div className="space-y-2">
+                          <Label className="text-[10px] font-black uppercase text-slate-500 ml-1">Acconto alla Firma (€)</Label>
+                          <div className="relative">
+                            <Wallet className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-green-600" />
+                            <Input type="number" value={newContractData.initialPayment} onChange={e=>setNewContractData({...newContractData, initialPayment: parseFloat(e.target.value) || 0})} className="h-14 pl-12 rounded-2xl bg-slate-50 border-none shadow-inner text-xl font-black text-green-700" />
+                          </div>
+                        </div>
+                        <div className="space-y-2">
+                          <Label className="text-[10px] font-black uppercase text-slate-500 ml-1">Metodo di Pagamento Acconto</Label>
+                          <Select value={newContractData.paymentMethod} onValueChange={v=>setNewContractData({...newContractData, paymentMethod: v})}>
+                            <SelectTrigger className="h-14 rounded-2xl bg-slate-50 border-none shadow-inner font-bold"><SelectValue placeholder="Seleziona..." /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="bonifico">Bonifico Bancario</SelectItem>
+                              <SelectItem value="contanti">Contanti</SelectItem>
+                              <SelectItem value="assegno">Assegno</SelectItem>
+                              <SelectItem value="carta_di_credito">Carta di Credito</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+                      <Alert className="bg-primary/5 border-primary/10 rounded-2xl">
+                        <Info className="h-5 w-5 text-primary" />
+                        <AlertDescription className="text-xs font-bold text-primary/80 leading-relaxed ml-2">
+                          L'importo residuo (€{(newContractData.value || 0) - (newContractData.initialPayment || 0)}) verrà inserito nello scadenzario amministrativo per la gestione del saldo o delle rate.
+                        </AlertDescription>
+                      </Alert>
+                    </Card>
                   </div>
                 </div>
               )}
 
               {wizardStep === 5 && (
-                <div className="max-w-3xl mx-auto space-y-10 animate-in fade-in slide-in-from-bottom-2">
-                  <div className="text-center space-y-2">
-                    <div className="inline-flex p-4 bg-green-100 text-green-600 rounded-3xl mb-2"><ShieldCheck className="h-12 w-12" /></div>
-                    <h3 className="text-3xl font-black">Revisione Finale</h3>
-                    <p className="text-muted-foreground font-medium">Verifica i dati della commessa prima dell'acquisizione definitiva.</p>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <Card className="p-6 rounded-3xl border-none shadow-lg bg-white space-y-4">
-                      <h4 className="text-[10px] font-black uppercase text-primary tracking-widest">Riepilogo Prestazioni</h4>
-                      <div className="space-y-3">
-                        {newContractData.items?.map((item, idx) => (
-                          <div key={idx} className="flex justify-between items-center text-xs font-bold text-slate-600">
-                            <span>{item.name}</span>
-                            <span>€{item.price}</span>
-                          </div>
-                        ))}
-                        <Separator />
-                        <div className="flex justify-between items-center text-lg font-black text-primary pt-2">
-                          <span>TOTALE CONTRATTO</span>
-                          <span>€{newContractData.value?.toLocaleString('it-IT')}</span>
-                        </div>
+                <div className="flex-1 overflow-y-auto p-10 animate-in fade-in slide-in-from-bottom-2">
+                  <div className="space-y-8">
+                    <div className="flex items-center justify-between">
+                      <div className="space-y-1">
+                        <h3 className="text-2xl font-black uppercase tracking-tight">Clausole Contrattuali</h3>
+                        <p className="text-sm text-muted-foreground font-medium">Standardizzazione legale delle condizioni di fornitura.</p>
                       </div>
-                    </Card>
-                    <Card className="p-6 rounded-3xl border-none shadow-lg bg-white space-y-4">
-                      <h4 className="text-[10px] font-black uppercase text-primary tracking-widest">Note Tecniche</h4>
-                      <Textarea 
-                        placeholder="Inserisci istruzioni specifiche per l'ufficio tecnico..." 
-                        value={newContractData.officeNotes}
-                        onChange={e=>setNewContractData({...newContractData, officeNotes: e.target.value})}
-                        className="min-h-[120px] rounded-2xl border-slate-100 bg-slate-50 italic"
-                      />
-                    </Card>
+                      <Button variant="outline" className="rounded-xl font-bold gap-2 h-11 px-6 shadow-sm bg-white" onClick={handleAiSuggestClauses} disabled={isSuggestingClauses}>
+                        {isSuggestingClauses ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />} Genera con AI
+                      </Button>
+                    </div>
+                    <div className="grid gap-4">
+                      {newContractData.clauses?.map((clause, idx) => (
+                        <div key={idx} className="flex gap-4 p-6 bg-white rounded-3xl shadow-sm border border-transparent hover:border-primary/20 transition-all group">
+                          <div className="h-8 w-8 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0 font-black text-xs">{idx + 1}</div>
+                          <Textarea 
+                            value={clause} 
+                            onChange={e => {
+                              const next = [...(newContractData.clauses || [])];
+                              next[idx] = e.target.value;
+                              setNewContractData({...newContractData, clauses: next});
+                            }}
+                            className="flex-1 border-none bg-transparent shadow-none p-0 focus-visible:ring-0 min-h-[60px] text-sm font-medium text-slate-600 leading-relaxed"
+                          />
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100" onClick={() => {
+                            const next = [...(newContractData.clauses || [])];
+                            next.splice(idx, 1);
+                            setNewContractData({...newContractData, clauses: next});
+                          }}>
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      ))}
+                      <Button variant="dashed" className="h-16 rounded-3xl border-2 border-slate-200 text-slate-400 font-bold uppercase text-[10px] tracking-widest hover:border-primary hover:text-primary transition-all" onClick={() => setNewContractData({...newContractData, clauses: [...(newContractData.clauses || []), "Nuova clausola personalizzata..."]})}>
+                        <Plus className="h-4 w-4 mr-2" /> Aggiungi Clausola Manuale
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {wizardStep === 6 && (
+                <div className="flex-1 overflow-y-auto p-10 animate-in fade-in slide-in-from-bottom-2">
+                  <div className="max-w-3xl mx-auto space-y-10">
+                    <div className="text-center space-y-2">
+                      <div className="inline-flex p-4 bg-green-100 text-green-600 rounded-3xl mb-2"><ShieldCheck className="h-12 w-12" /></div>
+                      <h3 className="text-3xl font-black">Revisione Finale</h3>
+                      <p className="text-muted-foreground font-medium">Verifica i dati della commessa prima dell'acquisizione definitiva.</p>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <Card className="p-6 rounded-3xl border-none shadow-lg bg-white space-y-4">
+                        <h4 className="text-[10px] font-black uppercase text-primary tracking-widest">Riepilogo Prestazioni</h4>
+                        <div className="space-y-3">
+                          {newContractData.items?.map((item, idx) => (
+                            <div key={idx} className="flex justify-between items-center text-xs font-bold text-slate-600">
+                              <span>{item.qty}x {item.name}</span>
+                              <span>€{(item.price * item.qty).toLocaleString('it-IT')}</span>
+                            </div>
+                          ))}
+                          <Separator />
+                          <div className="flex justify-between items-center text-lg font-black text-primary pt-2">
+                            <span>TOTALE CONTRATTO</span>
+                            <span>€{newContractData.value?.toLocaleString('it-IT')}</span>
+                          </div>
+                        </div>
+                      </Card>
+                      <Card className="p-6 rounded-3xl border-none shadow-lg bg-white space-y-4">
+                        <h4 className="text-[10px] font-black uppercase text-primary tracking-widest">Note Tecniche</h4>
+                        <Textarea 
+                          placeholder="Inserisci istruzioni specifiche per l'ufficio tecnico..." 
+                          value={newContractData.officeNotes}
+                          onChange={e=>setNewContractData({...newContractData, officeNotes: e.target.value})}
+                          className="min-h-[120px] rounded-2xl border-slate-100 bg-slate-50 italic"
+                        />
+                      </Card>
+                    </div>
                   </div>
                 </div>
               )}
@@ -1200,8 +1319,8 @@ export default function ContrattiPage() {
               <Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => wizardStep > 1 ? handleBackStep() : setIsNewJobOpen(false)}>
                 {wizardStep === 1 ? "Annulla" : "Indietro"}
               </Button>
-              <Button onClick={wizardStep < 5 ? handleNextStep : handleSaveNewContract} className="bg-primary text-white font-black px-12 rounded-2xl h-14 shadow-lg shadow-primary/20 transition-all hover:scale-105 gap-2">
-                {wizardStep < 5 ? "Prosegui" : "Acquisisci Contratto"} {wizardStep < 5 ? <ChevronRight className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" />}
+              <Button onClick={wizardStep < 6 ? handleNextStep : handleSaveNewContract} className="bg-primary text-white font-black px-12 rounded-2xl h-14 shadow-lg shadow-primary/20 transition-all hover:scale-105 gap-2">
+                {wizardStep < 6 ? "Prosegui" : "Acquisisci Contratto"} {wizardStep < 6 ? <ChevronRight className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" />}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -1352,7 +1471,7 @@ export default function ContrattiPage() {
                             <TableHeader><TableRow className="bg-slate-50"><TableHead className="font-bold text-[10px]">PRESTAZIONE</TableHead><TableHead className="text-right font-bold text-[10px]">VALORE</TableHead></TableRow></TableHeader>
                             <TableBody>
                               {viewingContract?.items?.map((item, i) => (
-                                <TableRow key={i}><TableCell className="text-xs font-medium">{item.name}</TableCell><TableCell className="text-right text-xs font-bold">€{item.price.toLocaleString('it-IT')}</TableCell></TableRow>
+                                <TableRow key={i}><TableCell className="text-xs font-medium">{item.qty}x {item.name}</TableCell><TableCell className="text-right text-xs font-bold">€{(item.price * item.qty).toLocaleString('it-IT')}</TableCell></TableRow>
                               ))}
                             </TableBody>
                           </Table>
