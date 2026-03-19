@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -572,16 +571,16 @@ export default function ContrattiPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                   <div className="space-y-2">
                     <Label className="text-[10px] font-black uppercase text-slate-500 ml-1">Data Scadenza Commessa (Lavorativi +15)</Label>
-                    <Input 
+                    <input 
                       type="date" 
                       value={assignDeadline} 
                       onChange={e=>setAssignDeadline(e.target.value)} 
-                      className="h-12 rounded-xl bg-white border-none shadow-xl font-bold" 
+                      className="h-12 w-full px-4 rounded-xl bg-white border border-slate-200 shadow-sm font-bold focus:outline-none focus:ring-2 focus:ring-primary/20" 
                     />
                   </div>
                   <div className="space-y-2">
                     <Label className="text-[10px] font-black uppercase text-slate-500 ml-1">Responsabili d'Ufficio Assegnati</Label>
-                    <div className="bg-white p-4 rounded-xl shadow-xl space-y-2 max-h-[150px] overflow-y-auto border">
+                    <div className="bg-white p-4 rounded-xl shadow-sm space-y-2 max-h-[150px] overflow-y-auto border border-slate-200">
                       {users.filter(u=>u.role==='ufficio' || u.role==='superadmin').map(u=>(
                         <div key={u.id} className="flex items-center space-x-3 p-2 rounded-lg hover:bg-slate-50 transition-colors">
                           <Checkbox id={`user-${u.id}`} checked={assignUsers.includes(u.id)} onCheckedChange={(checked)=>{
@@ -726,7 +725,6 @@ export default function ContrattiPage() {
                 <div className="px-8 border-b bg-white">
                   <TabsList className="bg-transparent border-none p-0 h-14">
                     <TabsTrigger value="overview" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold">Panoramica</TabsTrigger>
-                    <TabsTrigger value="services" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold">Servizi</TabsTrigger>
                     {viewingContract?.items?.some(i => (i.trainees?.length || 0) > 0) && (
                       <TabsTrigger value="trainees" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold">Corsi di Formazione</TabsTrigger>
                     )}
@@ -735,7 +733,7 @@ export default function ContrattiPage() {
                 </div>
                 <div className="flex-1 overflow-y-auto p-8 bg-slate-50/30">
                   <TabsContent value="overview" className="m-0">
-                    <div id="contract-preview-container" className="bg-white p-12 shadow-sm rounded-2xl max-w-4xl mx-auto min-h-[1000px] border">
+                    <div id="contract-preview-container" className="bg-white p-12 shadow-sm rounded-2xl max-w-4xl mx-auto min-h-[1000px] border border-slate-200">
                       <div className="flex justify-between items-start border-b-2 border-slate-100 pb-10 mb-12">
                         <div className="space-y-2">
                           {logo && <img src={logo.imageUrl} alt="Logo" width="140" className="mb-4 object-contain" />}
