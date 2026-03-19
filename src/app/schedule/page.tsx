@@ -40,7 +40,11 @@ import {
   Mail,
   Phone,
   LayoutGrid,
-  Beaker
+  Beaker,
+  User as UserIcon,
+  Settings2,
+  AlertTriangle,
+  FileEdit
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -53,6 +57,7 @@ import { useRouter } from "next/navigation";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
 
 interface PlannedItem {
   id: string;
@@ -103,6 +108,12 @@ export default function ScadenzarioPage() {
   const [samplingType, setSamplingType] = useState<'tamponi' | 'acqua' | 'alimenti'>('tamponi');
   const [samplingAnalysisId, setSamplingAnalysisId] = useState<string>("");
 
+  // Management Modal State
+  const [isManageModalOpen, setIsManageModalOpen] = useState(false);
+  const [selectedManageItem, setSelectedManageItem] = useState<any>(null);
+  const [newStatus, setNewStatus] = useState<string>("");
+  const [nonRenewalReason, setNonRenewalReason] = useState<string>("");
+
   // Trainee Form State
   const [traineeForm, setTraineeForm] = useState<TraineeInfo>({
     name: "",
@@ -149,6 +160,13 @@ export default function ScadenzarioPage() {
       const client = clients.find(c => c.id === job.clientId);
       if (!client) return;
 
+      // Find primary consultant for the client
+      const consultantId = client.assignedUserIds?.find(id => {
+        const u = users.find(x => x.id === id);
+        return u && (u.role === 'consulente' || u.role === 'capo area');
+      });
+      const consultant = users.find(u => u.id === consultantId);
+
       if (job.items) {
         job.items.forEach((item, index) => {
           if (!item.plannedDeadline) return;
@@ -161,17 +179,20 @@ export default function ScadenzarioPage() {
             clientName: client?.name || "N/D",
             clientProvince: client?.province || "",
             clientCity: client?.city || "",
+            consultantName: consultant?.name || "Non assegnato",
             serviceName: item.name, 
             serviceId: item.serviceId,
             deadline: item.plannedDeadline, 
             status: item.status || 'pending',
-            createdBy: job.createdBy
+            createdBy: job.createdBy,
+            trainees: item.trainees || [],
+            originalItem: item
           });
         });
       }
     });
     return items;
-  }, [jobs, clients, currentUserProfile, isMounted]);
+  }, [jobs, clients, currentUserProfile, isMounted, users]);
 
   const filteredItems = useMemo(() => {
     return allPendingItems.filter(item => {
@@ -312,6 +333,53 @@ export default function ScadenzarioPage() {
     resetWizard();
   };
 
+  const handleSaveStatusChange = () => {
+    if (!selectedManageItem || !newStatus) return;
+
+    const job = jobs.find(j => j.id === selectedManageItem.jobId);
+    if (!job || !job.items) return;
+
+    let nextItems = [...job.items];
+    const currentDeadline = selectedManageItem.deadline;
+    const currentServiceId = selectedManageItem.serviceId;
+
+    if (newStatus === 'not_renewed') {
+      if (!nonRenewalReason.trim()) {
+        toast({ title: "Attenzione", description: "Inserisci la motivazione del non rinnovo.", variant: "destructive" });
+        return;
+      }
+      
+      // Update current item
+      nextItems[selectedManageItem.itemIndex] = {
+        ...nextItems[selectedManageItem.itemIndex],
+        status: 'not_renewed',
+        nonRenewalReason: nonRenewalReason.trim()
+      };
+
+      // Remove future items of the same service plan
+      nextItems = nextItems.filter((item, idx) => {
+        if (idx === selectedManageItem.itemIndex) return true; // keep current one
+        const isFuture = item.plannedDeadline && item.plannedDeadline > currentDeadline;
+        const isSameService = item.serviceId === currentServiceId;
+        return !(isFuture && isSameService);
+      });
+
+      toast({ title: "Non Rinnovo Confermato", description: "Scadenze future cancellate." });
+    } else {
+      nextItems[selectedManageItem.itemIndex] = {
+        ...nextItems[selectedManageItem.itemIndex],
+        status: newStatus as any
+      };
+      toast({ title: "Stato Aggiornato" });
+    }
+
+    updateJob(job.id, { items: nextItems });
+    setIsManageModalOpen(false);
+    setSelectedManageItem(null);
+    setNewStatus("");
+    setNonRenewalReason("");
+  };
+
   if (!isMounted) return null;
 
   return (
@@ -344,6 +412,7 @@ export default function ScadenzarioPage() {
                   <SelectItem value="pending">In Attesa</SelectItem>
                   <SelectItem value="in_progress">In Corso</SelectItem>
                   <SelectItem value="completed">Eseguito</SelectItem>
+                  <SelectItem value="not_renewed">Non Rinnovato</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -371,6 +440,7 @@ export default function ScadenzarioPage() {
                   <TableHead className="font-bold uppercase text-[10px] pl-6">Scadenza</TableHead>
                   <TableHead className="font-bold uppercase text-[10px]">Stato</TableHead>
                   <TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead>
+                  <TableHead className="font-bold uppercase text-[10px]">Consulente</TableHead>
                   <TableHead className="font-bold uppercase text-[10px]">Prestazione</TableHead>
                   <TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead>
                 </TableRow>
@@ -387,6 +457,7 @@ export default function ScadenzarioPage() {
                     <TableCell>
                       {item.status === 'completed' ? <Badge className="bg-green-600 uppercase text-[9px] font-black">Eseguito</Badge> : 
                        item.status === 'in_progress' ? <Badge variant="outline" className="text-blue-600 border-blue-200 bg-blue-50 uppercase text-[9px] font-black">In Corso</Badge> : 
+                       item.status === 'not_renewed' ? <Badge variant="outline" className="text-amber-600 border-amber-200 bg-amber-50 uppercase text-[9px] font-black">Non Rinnovato</Badge> :
                        <Badge variant="outline" className="text-slate-500 uppercase text-[9px] font-black">In Attesa</Badge>}
                     </TableCell>
                     <TableCell>
@@ -395,17 +466,25 @@ export default function ScadenzarioPage() {
                         <span className="text-[9px] font-black text-muted-foreground uppercase">{item.clientCity} ({item.clientProvince})</span>
                       </div>
                     </TableCell>
+                    <TableCell>
+                      <span className="text-[10px] font-black uppercase text-slate-500">{item.consultantName}</span>
+                    </TableCell>
                     <TableCell className="text-xs font-bold text-slate-600 uppercase">{item.serviceName}</TableCell>
                     <TableCell className="text-right pr-6">
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => router.push(`/contracts?id=${item.jobId}`)}>
-                        <ChevronRight className="h-4 w-4" />
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        className="h-8 w-8 text-primary" 
+                        onClick={() => { setSelectedManageItem(item); setNewStatus(item.status); setIsManageModalOpen(true); }}
+                      >
+                        <Settings2 className="h-4 w-4" />
                       </Button>
                     </TableCell>
                   </TableRow>
                 ))}
                 {filteredItems.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={5} className="h-48 text-center text-muted-foreground italic">Nessuna scadenza trovata.</TableCell>
+                    <TableCell colSpan={6} className="h-48 text-center text-muted-foreground italic">Nessuna scadenza trovata.</TableCell>
                   </TableRow>
                 )}
               </TableBody>
@@ -413,6 +492,93 @@ export default function ScadenzarioPage() {
           </CardContent>
         </Card>
         
+        {/* Modale Gestione Scadenza */}
+        <Dialog open={isManageModalOpen} onOpenChange={setIsManageModalOpen}>
+          <DialogContent className="sm:max-w-[600px] rounded-3xl border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><FileEdit className="h-8 w-8" /></div>
+                <div>
+                  <DialogTitle className="text-2xl font-black">Gestione Scadenza</DialogTitle>
+                  <p className="text-[10px] font-black uppercase text-primary tracking-widest mt-1">{selectedManageItem?.id} • {selectedManageItem?.clientName}</p>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="p-8 space-y-8 bg-white">
+              <div className="grid grid-cols-2 gap-6">
+                <div className="space-y-1">
+                  <Label className="text-[10px] font-black uppercase text-slate-400">Prestazione</Label>
+                  <p className="font-bold text-slate-800 uppercase text-sm">{selectedManageItem?.serviceName}</p>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-[10px] font-black uppercase text-slate-400">Data Prevista</Label>
+                  <p className="font-black text-primary text-sm">{selectedManageItem?.deadline && format(parseISO(selectedManageItem.deadline), 'dd/MM/yyyy')}</p>
+                </div>
+              </div>
+
+              {selectedManageItem?.trainees && selectedManageItem.trainees.length > 0 && (
+                <div className="space-y-3">
+                  <Label className="text-[10px] font-black uppercase text-primary flex items-center gap-2">
+                    <Users className="h-3.5 w-3.5" /> Elenco Partecipanti ({selectedManageItem.trainees.length})
+                  </Label>
+                  <div className="grid gap-2">
+                    {selectedManageItem.trainees.map((t: any, idx: number) => (
+                      <div key={idx} className="p-3 bg-slate-50 rounded-xl flex items-center justify-between text-[10px] font-bold uppercase">
+                        <span>{t.name}</span>
+                        <span className="text-slate-400">{t.jobRole}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <Separator className="bg-slate-100" />
+
+              <div className="space-y-6">
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-black uppercase text-slate-500 ml-1">Aggiorna Stato Scadenza</Label>
+                  <Select value={newStatus} onValueChange={setNewStatus}>
+                    <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="pending">In Attesa</SelectItem>
+                      <SelectItem value="in_progress">In Lavorazione</SelectItem>
+                      <SelectItem value="completed">Eseguito / Completato</SelectItem>
+                      <SelectItem value="not_renewed" className="text-destructive font-bold">Non Rinnovato (Cancella future)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {newStatus === 'not_renewed' && (
+                  <div className="space-y-3 p-6 bg-amber-50 border border-amber-100 rounded-2xl animate-in zoom-in-95">
+                    <div className="flex items-center gap-2 text-amber-700 mb-2">
+                      <AlertTriangle className="h-4 w-4" />
+                      <p className="text-[10px] font-black uppercase">Attenzione: Procedura di disdetta</p>
+                    </div>
+                    <Label className="text-[10px] font-black uppercase text-amber-600">Motivazione del non rinnovo *</Label>
+                    <Textarea 
+                      placeholder="Indica il motivo della disdetta o interruzione del servizio..." 
+                      className="min-h-[100px] bg-white border-amber-200"
+                      value={nonRenewalReason}
+                      onChange={e => setNonRenewalReason(e.target.value)}
+                    />
+                    <p className="text-[9px] text-amber-700 italic font-medium">
+                      Confermando il non rinnovo, questo movimento rimarrà come storico e tutte le scadenze future di questo servizio verranno rimosse definitivamente dallo scadenzario.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
+              <Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => setIsManageModalOpen(false)}>Chiudi</Button>
+              <Button onClick={handleSaveStatusChange} className="font-black px-12 rounded-2xl h-14 shadow-lg shadow-primary/20 bg-primary text-white hover:bg-primary/90">
+                Salva Modifiche
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
         {/* Nuova Modale Scadenza (Wizard) */}
         <Dialog open={isNewDeadlineOpen} onOpenChange={(o) => { setIsNewDeadlineOpen(o); if(!o) resetWizard(); }}>
           <DialogContent className="sm:max-w-[1000px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
