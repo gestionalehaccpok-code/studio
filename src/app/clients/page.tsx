@@ -809,7 +809,7 @@ export default function ClientsPage() {
                                 <TableCell className="font-mono text-xs font-black text-primary pl-6">{report.id}</TableCell>
                                 <TableCell className="text-xs font-medium">{formatDisplayDate(report.date)}</TableCell>
                                 <TableCell className="text-xs font-bold text-slate-600">{users.find(u => u.id === report.inspectorId)?.name}</TableCell>
-                                <TableCell className="text-right pr-6"><Button variant="ghost" size="icon" className="h-9 w-9 text-primary hover:bg-primary/10 rounded-xl" onClick={() => setViewingReportId(report.id)} title="Anteprima Verbale"><Eye className="h-5 w-5" /></Button></TableCell>
+                                <TableCell className="text-right pr-6"><Button variant="ghost" size="icon" className="h-9 w-9 text-primary hover:bg-primary/10 rounded-xl" onClick={() => setViewingReportId(report.id)} title="Antepreview Verbale"><Eye className="h-5 w-5" /></Button></TableCell>
                               </TableRow>
                             ))}
                             {reports.filter(r => r.clientId === selectedClient?.id).length === 0 && (
