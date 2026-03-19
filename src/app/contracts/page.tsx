@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -61,7 +62,8 @@ import {
   Wallet,
   Tag,
   Settings2,
-  Package
+  Package,
+  MapPin
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -159,6 +161,16 @@ export default function ContrattiPage() {
   const [selectedWizardCategory, setSelectedWizardCategory] = useState<string>("all");
   const [selectedWizardSubcategory, setSelectedWizardSubcategory] = useState<string>("all");
 
+  // Trainee Form State
+  const [traineeForm, setTraineeForm] = useState<TraineeInfo>({
+    name: "",
+    jobRole: "",
+    birthPlace: "",
+    birthDate: "",
+    email: "",
+    phone: ""
+  });
+
   useEffect(() => {
     setIsMounted(true);
     setDateFrom(format(startOfMonth(new Date()), 'yyyy-MM-dd'));
@@ -224,7 +236,8 @@ export default function ContrattiPage() {
       qty: 1,
       price: service.price,
       taxRate: service.taxRate,
-      status: 'pending'
+      status: 'pending',
+      trainees: []
     };
     const currentItems = newContractData.items || [];
     const newItems = [...currentItems, newItem];
@@ -263,6 +276,52 @@ export default function ContrattiPage() {
     nextItems[idx] = { ...nextItems[idx], price: newPrice };
     const newValue = nextItems.reduce((acc, item) => acc + (item.price * item.qty), 0);
     setNewContractData({ ...newContractData, items: nextItems, value: newValue });
+  };
+
+  // Trainee Handlers
+  const handleAddTrainee = (itemIdx: number) => {
+    if (!traineeForm.name) {
+      toast({ title: "Attenzione", description: "Inserisci almeno il nome del corsista.", variant: "destructive" });
+      return;
+    }
+
+    const nextItems = [...(newContractData.items || [])];
+    const item = nextItems[itemIdx];
+    const newTrainee = { ...traineeForm, id: `TRN-${Date.now()}` };
+    
+    const updatedTrainees = [...(item.trainees || []), newTrainee];
+    // Increment quantity automatically as per user request
+    const nextQty = updatedTrainees.length;
+    
+    nextItems[itemIdx] = { 
+      ...item, 
+      trainees: updatedTrainees,
+      qty: nextQty
+    };
+
+    const newValue = nextItems.reduce((acc, i) => acc + (i.price * i.qty), 0);
+    setNewContractData({ ...newContractData, items: nextItems, value: newValue });
+    setTraineeForm({ name: "", jobRole: "", birthPlace: "", birthDate: "", email: "", phone: "" });
+    toast({ title: "Corsista Aggiunto", description: `Quantità aggiornata a ${nextQty}.` });
+  };
+
+  const handleRemoveTrainee = (itemIdx: number, traineeId: string) => {
+    const nextItems = [...(newContractData.items || [])];
+    const item = nextItems[itemIdx];
+    const updatedTrainees = (item.trainees || []).filter(t => t.id !== traineeId);
+    
+    // Decrement quantity automatically
+    const nextQty = Math.max(1, updatedTrainees.length);
+    
+    nextItems[itemIdx] = { 
+      ...item, 
+      trainees: updatedTrainees,
+      qty: nextQty
+    };
+
+    const newValue = nextItems.reduce((acc, i) => acc + (i.price * i.qty), 0);
+    setNewContractData({ ...newContractData, items: nextItems, value: newValue });
+    toast({ title: "Corsista Rimosso", description: `Quantità aggiornata a ${nextQty}.` });
   };
 
   const handleAiSuggestClauses = async () => {
@@ -1109,67 +1168,192 @@ export default function ContrattiPage() {
 
               {wizardStep === 3 && (
                 <div className="flex-1 overflow-y-auto p-10 animate-in fade-in slide-in-from-bottom-2">
-                  <div className="max-w-4xl mx-auto space-y-8">
+                  <div className="max-w-5xl mx-auto space-y-8">
                     <div className="flex items-center gap-4 mb-2">
                       <div className="p-3 bg-primary/10 text-primary rounded-2xl"><Settings2 className="h-6 w-6" /></div>
                       <div>
                         <h3 className="text-xl font-black uppercase tracking-tight">Configura Prestazioni</h3>
-                        <p className="text-xs text-muted-foreground font-medium">Imposta quantità e adegua i prezzi per i servizi scelti.</p>
+                        <p className="text-xs text-muted-foreground font-medium">Imposta quantità, adegua i prezzi e inserisci i corsisti per la formazione.</p>
                       </div>
                     </div>
 
-                    <div className="space-y-4">
-                      {newContractData.items?.map((item, idx) => (
-                        <Card key={idx} className="p-6 bg-white border-none shadow-lg rounded-3xl overflow-hidden relative group">
-                          <Button 
-                            variant="ghost" 
-                            size="icon" 
-                            className="absolute top-2 right-2 h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
-                            onClick={() => handleRemoveServiceFromContract(idx)}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
-                            <div className="md:col-span-5">
-                              <p className="text-[10px] font-black uppercase text-primary mb-1 tracking-widest">Servizio</p>
-                              <p className="font-black text-sm text-slate-800 uppercase leading-tight">{item.name}</p>
-                            </div>
-                            <div className="md:col-span-2">
-                              <Label className="text-[9px] font-black uppercase text-slate-400 mb-1.5 block">Quantità</Label>
-                              <div className="flex items-center gap-2">
-                                <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg shrink-0" onClick={() => handleUpdateItemQty(idx, item.qty - 1)} disabled={item.qty <= 1}>
-                                  <ChevronDown className="h-3 w-3" />
-                                </Button>
-                                <Input 
-                                  type="number" 
-                                  className="h-8 text-center font-black text-xs border-none bg-slate-50 w-12" 
-                                  value={item.qty} 
-                                  onChange={e => handleUpdateItemQty(idx, parseInt(e.target.value) || 1)} 
-                                />
-                                <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg shrink-0" onClick={() => handleUpdateItemQty(idx, item.qty + 1)}>
-                                  <ChevronUp className="h-3 w-3" />
-                                </Button>
+                    <div className="space-y-6">
+                      {newContractData.items?.map((item, idx) => {
+                        const catalogSrv = catalogServices.find(s => s.id === item.serviceId);
+                        const isFormazione = catalogSrv?.type === 'formazione' || catalogSrv?.category === 'Formazione';
+
+                        return (
+                          <Card key={idx} className="bg-white border-none shadow-lg rounded-3xl overflow-hidden relative group transition-all hover:ring-2 ring-primary/5">
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="absolute top-4 right-4 h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
+                              onClick={() => handleRemoveServiceFromContract(idx)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                            
+                            <div className="p-8">
+                              <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center mb-8">
+                                <div className="md:col-span-5">
+                                  <p className="text-[10px] font-black uppercase text-primary mb-1 tracking-widest">Servizio</p>
+                                  <p className="font-black text-sm text-slate-800 uppercase leading-tight">{item.name}</p>
+                                  {isFormazione && <Badge variant="secondary" className="mt-2 text-[8px] font-black bg-orange-50 text-orange-600 border-orange-100">SERVIZIO FORMAZIONE</Badge>}
+                                </div>
+                                <div className="md:col-span-2">
+                                  <Label className="text-[9px] font-black uppercase text-slate-400 mb-1.5 block">Quantità</Label>
+                                  <div className="flex items-center gap-2">
+                                    <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg shrink-0" onClick={() => handleUpdateItemQty(idx, item.qty - 1)} disabled={item.qty <= 1 || isFormazione}>
+                                      <ChevronDown className="h-3 w-3" />
+                                    </Button>
+                                    <Input 
+                                      type="number" 
+                                      className="h-8 text-center font-black text-xs border-none bg-slate-50 w-12" 
+                                      value={item.qty} 
+                                      readOnly={isFormazione}
+                                      onChange={e => !isFormazione && handleUpdateItemQty(idx, parseInt(e.target.value) || 1)} 
+                                    />
+                                    <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg shrink-0" onClick={() => handleUpdateItemQty(idx, item.qty + 1)} disabled={isFormazione}>
+                                      <ChevronUp className="h-3 w-3" />
+                                    </Button>
+                                  </div>
+                                  {isFormazione && <p className="text-[8px] text-muted-foreground mt-1 italic">Calcolata sui corsisti</p>}
+                                </div>
+                                <div className="md:col-span-3">
+                                  <Label className="text-[9px] font-black uppercase text-slate-400 mb-1.5 block">Prezzo Unitario (€)</Label>
+                                  <div className="relative">
+                                    <Euro className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3 w-3 text-slate-400" />
+                                    <Input 
+                                      type="number" 
+                                      className="h-9 pl-7 font-black text-xs border-none bg-slate-50 rounded-xl" 
+                                      value={item.price} 
+                                      onChange={e => handleUpdateItemPrice(idx, parseFloat(e.target.value) || 0)} 
+                                    />
+                                  </div>
+                                </div>
+                                <div className="md:col-span-2 text-right">
+                                  <p className="text-[9px] font-black uppercase text-slate-400 mb-1">Totale Riga</p>
+                                  <p className="font-black text-base text-primary">€{(item.price * item.qty).toLocaleString('it-IT')}</p>
+                                </div>
                               </div>
+
+                              {isFormazione && (
+                                <div className="mt-6 pt-6 border-t border-slate-100">
+                                  <Tabs defaultValue="list" className="w-full">
+                                    <div className="flex items-center justify-between mb-4">
+                                      <TabsList className="bg-slate-50 p-1 rounded-xl">
+                                        <TabsTrigger value="list" className="text-[10px] font-black uppercase gap-2">
+                                          <Users className="h-3 w-3" /> Elenco Corsisti ({item.trainees?.length || 0})
+                                        </TabsTrigger>
+                                        <TabsTrigger value="add" className="text-[10px] font-black uppercase gap-2">
+                                          <UserPlus className="h-3 w-3" /> Aggiungi Nuovo
+                                        </TabsTrigger>
+                                      </TabsList>
+                                    </div>
+
+                                    <TabsContent value="list" className="m-0">
+                                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                        {item.trainees?.map((t, tIdx) => (
+                                          <div key={t.id} className="p-4 bg-slate-50 rounded-2xl flex items-center justify-between group/trainee border border-transparent hover:border-primary/20 transition-all">
+                                            <div className="flex items-center gap-3">
+                                              <div className="h-8 w-8 rounded-full bg-primary/10 text-primary flex items-center justify-center font-black text-[10px]">
+                                                {tIdx + 1}
+                                              </div>
+                                              <div className="flex flex-col">
+                                                <span className="text-xs font-black uppercase text-slate-700">{t.name}</span>
+                                                <span className="text-[9px] font-bold text-muted-foreground uppercase">{t.jobRole || "N/D"}</span>
+                                              </div>
+                                            </div>
+                                            <Button 
+                                              variant="ghost" 
+                                              size="icon" 
+                                              className="h-7 w-7 text-destructive opacity-0 group-hover/trainee:opacity-100 transition-opacity"
+                                              onClick={() => handleRemoveTrainee(idx, t.id!)}
+                                            >
+                                              <Trash2 className="h-3.5 w-3.5" />
+                                            </Button>
+                                          </div>
+                                        ))}
+                                        {(!item.trainees || item.trainees.length === 0) && (
+                                          <div className="col-span-full py-8 text-center bg-slate-50 rounded-2xl border-2 border-dashed">
+                                            <GraduationCap className="h-8 w-8 mx-auto text-slate-300 mb-2" />
+                                            <p className="text-xs font-bold text-slate-400">Nessun corsista registrato per questa sessione.</p>
+                                          </div>
+                                        )}
+                                      </div>
+                                    </TabsContent>
+
+                                    <TabsContent value="add" className="m-0">
+                                      <Card className="p-6 bg-slate-50/50 border-none rounded-2xl">
+                                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                                          <div className="space-y-1.5">
+                                            <Label className="text-[9px] font-black uppercase text-slate-500">Nominativo Corsista *</Label>
+                                            <Input 
+                                              placeholder="Nome e Cognome..." 
+                                              className="h-9 text-xs rounded-lg border-none shadow-inner" 
+                                              value={traineeForm.name}
+                                              onChange={e => setTraineeForm({...traineeForm, name: e.target.value})}
+                                            />
+                                          </div>
+                                          <div className="space-y-1.5">
+                                            <Label className="text-[9px] font-black uppercase text-slate-500">Mansione Aziendale</Label>
+                                            <Input 
+                                              placeholder="es. Operaio, Responsabile..." 
+                                              className="h-9 text-xs rounded-lg border-none shadow-inner" 
+                                              value={traineeForm.jobRole}
+                                              onChange={e => setTraineeForm({...traineeForm, jobRole: e.target.value})}
+                                            />
+                                          </div>
+                                          <div className="space-y-1.5">
+                                            <Label className="text-[9px] font-black uppercase text-slate-500">Luogo di Nascita</Label>
+                                            <Input 
+                                              placeholder="Città..." 
+                                              className="h-9 text-xs rounded-lg border-none shadow-inner" 
+                                              value={traineeForm.birthPlace}
+                                              onChange={e => setTraineeForm({...traineeForm, birthPlace: e.target.value})}
+                                            />
+                                          </div>
+                                          <div className="space-y-1.5">
+                                            <Label className="text-[9px] font-black uppercase text-slate-500">Data di Nascita</Label>
+                                            <Input 
+                                              type="date" 
+                                              className="h-9 text-xs rounded-lg border-none shadow-inner" 
+                                              value={traineeForm.birthDate}
+                                              onChange={e => setTraineeForm({...traineeForm, birthDate: e.target.value})}
+                                            />
+                                          </div>
+                                          <div className="space-y-1.5">
+                                            <Label className="text-[9px] font-black uppercase text-slate-500">Email</Label>
+                                            <Input 
+                                              type="email" 
+                                              placeholder="corsista@email.it" 
+                                              className="h-9 text-xs rounded-lg border-none shadow-inner" 
+                                              value={traineeForm.email}
+                                              onChange={e => setTraineeForm({...traineeForm, email: e.target.value})}
+                                            />
+                                          </div>
+                                          <div className="space-y-1.5">
+                                            <Label className="text-[9px] font-black uppercase text-slate-500">Cellulare</Label>
+                                            <Input 
+                                              placeholder="+39..." 
+                                              className="h-9 text-xs rounded-lg border-none shadow-inner" 
+                                              value={traineeForm.phone}
+                                              onChange={e => setTraineeForm({...traineeForm, phone: e.target.value})}
+                                            />
+                                          </div>
+                                        </div>
+                                        <Button className="w-full h-10 gap-2 font-black text-xs uppercase rounded-xl shadow-md" onClick={() => handleAddTrainee(idx)}>
+                                          <UserPlus className="h-4 w-4" /> Registra e Incrementa Quantità
+                                        </Button>
+                                      </Card>
+                                    </TabsContent>
+                                  </Tabs>
+                                </div>
+                              )}
                             </div>
-                            <div className="md:col-span-3">
-                              <Label className="text-[9px] font-black uppercase text-slate-400 mb-1.5 block">Prezzo Unitario (€)</Label>
-                              <div className="relative">
-                                <Euro className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3 w-3 text-slate-400" />
-                                <Input 
-                                  type="number" 
-                                  className="h-9 pl-7 font-black text-xs border-none bg-slate-50 rounded-xl" 
-                                  value={item.price} 
-                                  onChange={e => handleUpdateItemPrice(idx, parseFloat(e.target.value) || 0)} 
-                                />
-                              </div>
-                            </div>
-                            <div className="md:col-span-2 text-right">
-                              <p className="text-[9px] font-black uppercase text-slate-400 mb-1">Totale Riga</p>
-                              <p className="font-black text-base text-primary">€{(item.price * item.qty).toLocaleString('it-IT')}</p>
-                            </div>
-                          </div>
-                        </Card>
-                      ))}
+                          </Card>
+                        );
+                      })}
                     </div>
 
                     <div className="flex justify-end pt-6">
