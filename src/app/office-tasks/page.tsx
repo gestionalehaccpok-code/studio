@@ -64,7 +64,7 @@ import { useUsers } from "@/lib/contexts/UsersContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useUser } from "@/firebase";
 import React, { useState, useMemo, useEffect, useRef } from "react";
-import { format, parseISO, addMonths } from "date-fns";
+import { format, parseISO, addMonths, addDays, isValid } from "date-fns";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { Input } from "@/components/ui/input";
@@ -87,6 +87,8 @@ import Image from "next/image";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { Checkbox } from "@/components/ui/checkbox";
 import { PaymentEntry, PaymentStatus, Installment, OperationalChecklistItem } from "@/lib/types";
+
+const IBAN_CHEMICHAL = "IT26T0542441990000000155732";
 
 export default function OfficeTasksPage() {
   const { jobs, updateJob, isLoading: isLoadingJobs } = useJobs();
@@ -145,6 +147,7 @@ export default function OfficeTasksPage() {
   const [assignUsers, setAssignUsers] = useState<string[]>([]);
   const [assignChecklist, setAssignChecklist] = useState<OperationalChecklistItem[]>([]);
   const [newChecklistItemLabel, setNewChecklistItemLabel] = useState("");
+  const [newSubChecklistLabel, setNewSubChecklistLabel] = useState<string>("");
 
   useEffect(() => {
     setIsMounted(true);
@@ -211,7 +214,7 @@ export default function OfficeTasksPage() {
     const tasks: any[] = [];
     
     jobs.filter(job => job.status === 'active' || job.status === 'scheduled').forEach(job => {
-      // Check for global assignment
+      // Controllo assegnazione globale
       if (job.globalAssignedToIds?.includes(profileId)) {
         const client = clients.find(c => c.id === job.clientId);
         tasks.push({
@@ -228,7 +231,7 @@ export default function OfficeTasksPage() {
         });
       }
 
-      // Check individual items
+      // Controllo singoli servizi
       if (job.items) {
         const client = clients.find(c => c.id === job.clientId);
         job.items.forEach((item, index) => {
@@ -488,7 +491,25 @@ export default function OfficeTasksPage() {
     const item = viewingContract.items?.[idx];
     if (!item) return;
     setAssignmentTargetIdx(idx);
-    setAssignDeadline(item.plannedDeadline || viewingContract.endDate || "");
+    
+    // Default: 15 giorni dalla stipula
+    let calculated = "";
+    if (viewingContract.startDate) {
+      try {
+        const stipula = parseISO(viewingContract.startDate);
+        if (isValid(stipula)) {
+          calculated = format(addDays(stipula, 15), 'yyyy-MM-dd');
+        } else {
+          calculated = format(addDays(new Date(), 15), 'yyyy-MM-dd');
+        }
+      } catch(e) {
+        calculated = format(addDays(new Date(), 15), 'yyyy-MM-dd');
+      }
+    } else {
+      calculated = format(addDays(new Date(), 15), 'yyyy-MM-dd');
+    }
+
+    setAssignDeadline(item.plannedDeadline || calculated);
     setAssignNotes(item.assignmentNotes || "");
     setAssignUsers(item.assignedToIds || []);
     setAssignChecklist(item.operationalChecklist || []);
@@ -969,7 +990,7 @@ export default function OfficeTasksPage() {
                               <Banknote className="h-3 w-3" /> Coordinate per il pagamento (Bonifico Bancario)
                             </p>
                             <p className="text-xs font-bold text-slate-700">Intestatario: <span className="font-black">Chemichal S.p.A.</span></p>
-                            <p className="text-sm font-mono font-black text-primary mt-1">IBAN: IT26T0542441990000000155732</p>
+                            <p className="text-sm font-mono font-black text-primary mt-1">IBAN: {IBAN_CHEMICHAL}</p>
                           </div>
                         )}
 
@@ -1526,7 +1547,7 @@ export default function OfficeTasksPage() {
               <div className="space-y-4">
                 <Label className="text-[10px] font-black uppercase">Checklist di Esecuzione</Label>
                 <div className="flex gap-2">
-                  <Input placeholder="Nuovo step..." value={newChecklistItemLabel} onChange={e=>setNewChecklistItemLabel(e.target.value)} />
+                  <Input placeholder="Nuovo step..." value={newChecklistItemLabel} onChange={e=>setNewChecklistItemLabel(e.target.value)} onKeyDown={e=>e.key==='Enter' && handleAddChecklistItem()} />
                   <Button onClick={handleAddChecklistItem} size="icon"><Plus className="h-4 w-4" /></Button>
                 </div>
                 <div className="space-y-2">
@@ -1603,7 +1624,7 @@ export default function OfficeTasksPage() {
                   <Banknote className="h-3 w-3" /> Coordinate per il pagamento (Bonifico Bancario)
                 </p>
                 <p className="text-xs font-bold text-slate-700">Intestatario: <span className="font-black">Chemichal S.p.A.</span></p>
-                <p className="text-sm font-mono font-black text-primary mt-1">IBAN: IT26T0542441990000000155732</p>
+                <p className="text-sm font-mono font-black text-primary mt-1">IBAN: {IBAN_CHEMICHAL}</p>
               </div>
             )}
             <div className="mt-auto space-y-3 bg-slate-50 p-8 rounded-2xl border-2 border-dashed">

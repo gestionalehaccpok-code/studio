@@ -77,7 +77,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
-import { format, parseISO, addMonths, addDays, isWeekend, differenceInDays, startOfMonth, endOfMonth, isWithinInterval, startOfDay, endOfDay } from "date-fns";
+import { format, parseISO, addMonths, addDays, isWeekend, differenceInDays, startOfMonth, endOfMonth, isWithinInterval, startOfDay, endOfDay, isValid } from "date-fns";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Contract, Client, TraineeInfo, ContractLineItem, Service, Installment, PaymentEntry, PaymentStatus, OperationalChecklistItem } from "@/lib/types";
 import { useJobs } from "@/lib/contexts/JobsContext";
@@ -277,52 +277,27 @@ export default function ContrattiPage() {
     return list;
   }, [newContractItems]);
 
-  const calculate15BusinessDays = () => {
-    let date = new Date();
-    let addedDays = 0;
-    while (addedDays < 15) {
-      date.setDate(date.getDate() + 1);
-      if (date.getDay() !== 0 && date.getDay() !== 6) {
-        addedDays++;
-      }
-    }
-    return format(date, 'yyyy-MM-dd');
-  };
-
-  const resetWizard = () => {
-    setStep(1); setSelectedClientId(null); setEditingContractId(null); setNewContractItems([]);
-    setRandomEmailOtpCode(""); setEnteredEmailOtpCode(""); setIsEmailOtpSent(false);
-    setRandomOtpCode(""); setEnteredOtpCode(""); setIsOtpSent(false);
-    setSignatureMethod("grafica"); setHasSignature(false); setClientSearch("");
-    setActiveCategory(null); setActiveSubcategory(null); setAdjustmentType('discount');
-    setAdjustmentPercentage(0); setPaymentMethod('bonifico'); setPaymentJustification("");
-    setInitialPayment(0); setInstallmentCount(1); setInstallments([]);
-    setOfficeNotes(""); setContractAttachments([]);
-  };
-
-  const handleEditContract = (contract: Contract) => {
-    setEditingContractId(contract.id); setSelectedClientId(contract.clientId);
-    setNewContractItems(contract.items || []); setAdjustmentType(contract.adjustmentType || 'discount');
-    setAdjustmentPercentage(contract.adjustmentPercentage || 0); setPaymentMethod((contract.paymentMethod as any) || 'bonifico');
-    setPaymentJustification(contract.paymentProofName || ""); setInitialPayment(contract.initialPayment || 0);
-    setInstallments(contract.installments || []); setInstallmentCount(contract.installments?.length || 1);
-    setOfficeNotes(contract.officeNotes || ""); setContractAttachments(contract.attachments || []);
-    if (contract.signature) {
-      setHasSignature(true);
-      if (contract.signature.method === 'email_otp') {
-        setSignatureMethod('email_otp'); setEnteredEmailOtpCode(contract.signature.otpDetails?.code || "");
-        setRandomEmailOtpCode(contract.signature.otpDetails?.code || "");
-      } else if (contract.signature.method === 'otp') {
-        setSignatureMethod('otp'); setEnteredOtpCode(contract.signature.otpDetails?.code || "");
-        setRandomOtpCode(contract.signature.otpDetails?.code || "");
-      } else { setSignatureMethod('grafica'); }
-    }
-    setStep(1); setIsNewJobOpen(true);
-  };
-
   const openAssignmentModal = (contract: Contract) => {
     setAssigningContractId(contract.id);
-    setAssignDeadline(contract.endDate || calculate15BusinessDays());
+    
+    // Scadenza predefinita: 15 giorni dalla stipula (startDate)
+    let calculatedDeadline = "";
+    if (contract.startDate) {
+      try {
+        const stipulaDate = parseISO(contract.startDate);
+        if (isValid(stipulaDate)) {
+          calculatedDeadline = format(addDays(stipulaDate, 15), 'yyyy-MM-dd');
+        } else {
+          calculatedDeadline = format(addDays(new Date(), 15), 'yyyy-MM-dd');
+        }
+      } catch (e) {
+        calculatedDeadline = format(addDays(new Date(), 15), 'yyyy-MM-dd');
+      }
+    } else {
+      calculatedDeadline = format(addDays(new Date(), 15), 'yyyy-MM-dd');
+    }
+
+    setAssignDeadline(contract.endDate || calculatedDeadline);
     setAssignNotes("");
     setAssignUsers(contract.globalAssignedToIds || []);
     setAssignChecklist(contract.globalChecklist || []);
@@ -362,7 +337,7 @@ export default function ContrattiPage() {
     if (!label?.trim()) return;
     const next = [...localContractItems];
     const newItem: OperationalChecklistItem = {
-      id: `SUBCHK-${Date.now()}`,
+      id: `SUBCHK-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
       label: label.trim(),
       completed: false
     };
@@ -400,7 +375,7 @@ export default function ContrattiPage() {
     const contract = allJobs.find(j => j.id === assigningContractId);
     const client = allClients.find(c => c.id === contract?.clientId);
     
-    // Check for suspended services to send notifications
+    // Notifiche per servizi sospesi
     localContractItems.forEach((newItem, idx) => {
       const oldItem = contract?.items?.[idx];
       if (newItem.status === 'suspended' && oldItem?.status !== 'suspended' && contract?.createdBy) {
@@ -423,6 +398,37 @@ export default function ContrattiPage() {
     })));
     setIsAssignmentModalOpen(false);
     toast({ title: "Assegnazione Completata", description: "La lavorazione e i relativi servizi sono stati pianificati." });
+  };
+
+  const resetWizard = () => {
+    setStep(1); setSelectedClientId(null); setEditingContractId(null); setNewContractItems([]);
+    setRandomEmailOtpCode(""); setEnteredEmailOtpCode(""); setIsEmailOtpSent(false);
+    setRandomOtpCode(""); setEnteredOtpCode(""); setIsOtpSent(false);
+    setSignatureMethod("grafica"); setHasSignature(false); setClientSearch("");
+    setActiveCategory(null); setActiveSubcategory(null); setAdjustmentType('discount');
+    setAdjustmentPercentage(0); setPaymentMethod('bonifico'); setPaymentJustification("");
+    setInitialPayment(0); setInstallmentCount(1); setInstallments([]);
+    setOfficeNotes(""); setContractAttachments([]);
+  };
+
+  const handleEditContract = (contract: Contract) => {
+    setEditingContractId(contract.id); setSelectedClientId(contract.clientId);
+    setNewContractItems(contract.items || []); setAdjustmentType(contract.adjustmentType || 'discount');
+    setAdjustmentPercentage(contract.adjustmentPercentage || 0); setPaymentMethod((contract.paymentMethod as any) || 'bonifico');
+    setPaymentJustification(contract.paymentProofName || ""); setInitialPayment(contract.initialPayment || 0);
+    setInstallments(contract.installments || []); setInstallmentCount(contract.installments?.length || 1);
+    setOfficeNotes(contract.officeNotes || ""); setContractAttachments(contract.attachments || []);
+    if (contract.signature) {
+      setHasSignature(true);
+      if (contract.signature.method === 'email_otp') {
+        setSignatureMethod('email_otp'); setEnteredEmailOtpCode(contract.signature.otpDetails?.code || "");
+        setRandomEmailOtpCode(contract.signature.otpDetails?.code || "");
+      } else if (contract.signature.method === 'otp') {
+        setSignatureMethod('otp'); setEnteredOtpCode(contract.signature.otpDetails?.code || "");
+        setRandomOtpCode(contract.signature.otpDetails?.code || "");
+      } else { setSignatureMethod('grafica'); }
+    }
+    setStep(1); setIsNewJobOpen(true);
   };
 
   const handleSaveQuickClient = () => {
@@ -1209,7 +1215,7 @@ export default function ContrattiPage() {
                         {contractAttachments.map((file, idx) => (
                           <div key={idx} className="flex items-center justify-between p-4 bg-white border border-slate-100 rounded-2xl shadow-sm group">
                             <div className="flex items-center gap-3">
-                              <div className="p-2 bg-slate-50 rounded-lg"><FileText className="h-5 w-5 text-slate-400" /></div>
+                              <div className="p-2 bg-slate-50 rounded-lg"><FileText className="h-5 w-5" /></div>
                               <div className="flex flex-col min-w-0">
                                 <span className="text-xs font-black text-slate-700 truncate pr-2">{file.name}</span>
                                 <span className="text-[9px] text-muted-foreground font-bold">{file.size}</span>
@@ -1398,13 +1404,13 @@ export default function ContrattiPage() {
                 </div>
 
                 <div className="space-y-4 pt-6 border-t">
-                  <Label className="text-[10px] font-black uppercase text-slate-500 ml-1">Stato dei singoli servizi</Label>
-                  <div className="grid gap-4">
+                  <Label className="text-[10px] font-black uppercase text-slate-500 ml-1">Stato dei singoli servizi e checklist dedicate</Label>
+                  <div className="grid gap-6">
                     {localContractItems.map((item, idx) => (
                       <Card key={idx} className="border-none shadow-sm overflow-hidden">
                         <div className="p-4 bg-slate-50/50 flex items-center justify-between border-b">
                           <span className="font-black text-xs uppercase text-slate-700">{item.name}</span>
-                          <Select value={item.status} onValueChange={(v)=>handleUpdateStatus(idx, v)}>
+                          <Select value={item.status} onValueChange={(v)=>handleUpdateItemStatus(idx, v)}>
                             <SelectTrigger className="h-8 w-32 bg-white text-[10px] font-black uppercase rounded-lg">
                               <SelectValue />
                             </SelectTrigger>
@@ -1415,6 +1421,33 @@ export default function ContrattiPage() {
                               <SelectItem value="suspended">Sospeso</SelectItem>
                             </SelectContent>
                           </Select>
+                        </div>
+                        <div className="p-4 bg-white space-y-3">
+                          <div className="flex gap-2">
+                            <Input 
+                              placeholder="Aggiungi procedura specifica per questo servizio..." 
+                              className="h-9 text-[10px] rounded-lg" 
+                              value={newSubChecklistLabel[idx] || ""} 
+                              onChange={e => setNewSubChecklistLabel({...newSubChecklistLabel, [idx]: e.target.value})}
+                              onKeyDown={e => e.key === 'Enter' && handleAddItemChecklist(idx)}
+                            />
+                            <Button size="icon" variant="outline" className="h-9 w-9 rounded-lg" onClick={() => handleAddItemChecklist(idx)}>
+                              <Plus className="h-4 w-4" />
+                            </Button>
+                          </div>
+                          <div className="space-y-1.5">
+                            {(item.operationalChecklist || []).map((chk) => (
+                              <div key={chk.id} className="flex items-center justify-between p-2 bg-slate-50/50 rounded-lg group/sub">
+                                <div className="flex items-center gap-2">
+                                  <Checkbox checked={chk.completed} onCheckedChange={() => handleToggleItemChecklist(idx, chk.id)} />
+                                  <span className={cn("text-[10px] font-medium", chk.completed && "line-through text-muted-foreground")}>{chk.label}</span>
+                                </div>
+                                <Button variant="ghost" size="icon" className="h-5 w-5 text-destructive opacity-0 group-hover/sub:opacity-100" onClick={() => handleRemoveItemChecklist(idx, chk.id)}>
+                                  <Trash2 className="h-3 w-3" />
+                                </Button>
+                              </div>
+                            ))}
+                          </div>
                         </div>
                       </Card>
                     ))}
