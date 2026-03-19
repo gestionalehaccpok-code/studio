@@ -63,7 +63,8 @@ import {
   Tag,
   Settings2,
   Package,
-  MapPin
+  MapPin,
+  ArrowDownToLine
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -91,6 +92,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { suggestContractClauses } from "@/ai/flows/ai-contract-clause-suggester";
+import { extractTraineeData } from "@/ai/flows/ai-trainee-data-extractor";
 
 export default function ContrattiPage() {
   const { jobs: allJobs, addJob, updateJob, deleteJob } = useJobs();
@@ -156,10 +158,13 @@ export default function ContrattiPage() {
     officeNotes: "",
   });
   const [isSuggestingClauses, setIsSuggestingClauses] = useState(false);
+  const [isScanningTrainees, setIsScanningTrainees] = useState(false);
   const [clientSearch, setClientSearch] = useState("");
   const [serviceSearch, setServiceSearch] = useState("");
   const [selectedWizardCategory, setSelectedWizardCategory] = useState<string>("all");
   const [selectedWizardSubcategory, setSelectedWizardSubcategory] = useState<string>("all");
+
+  const traineeFileInputRef = useRef<HTMLInputElement>(null);
 
   // Trainee Form State
   const [traineeForm, setTraineeForm] = useState<TraineeInfo>({
@@ -290,7 +295,6 @@ export default function ContrattiPage() {
     const newTrainee = { ...traineeForm, id: `TRN-${Date.now()}` };
     
     const updatedTrainees = [...(item.trainees || []), newTrainee];
-    // Increment quantity automatically as per user request
     const nextQty = updatedTrainees.length;
     
     nextItems[itemIdx] = { 
@@ -309,8 +313,6 @@ export default function ContrattiPage() {
     const nextItems = [...(newContractData.items || [])];
     const item = nextItems[itemIdx];
     const updatedTrainees = (item.trainees || []).filter(t => t.id !== traineeId);
-    
-    // Decrement quantity automatically
     const nextQty = Math.max(1, updatedTrainees.length);
     
     nextItems[itemIdx] = { 
@@ -322,6 +324,77 @@ export default function ContrattiPage() {
     const newValue = nextItems.reduce((acc, i) => acc + (i.price * i.qty), 0);
     setNewContractData({ ...newContractData, items: nextItems, value: newValue });
     toast({ title: "Corsista Rimosso", description: `Quantità aggiornata a ${nextQty}.` });
+  };
+
+  const handleImportTraineesFromOtherItems = (targetIdx: number, sourceIdx: string) => {
+    const sourceIdxInt = parseInt(sourceIdx);
+    if (isNaN(sourceIdxInt) || sourceIdxInt === targetIdx) return;
+
+    const nextItems = [...(newContractData.items || [])];
+    const sourceTrainees = nextItems[sourceIdxInt].trainees || [];
+    
+    if (sourceTrainees.length === 0) {
+      toast({ title: "Attenzione", description: "Il servizio selezionato non ha corsisti da importare.", variant: "destructive" });
+      return;
+    }
+
+    // Create deep copies with new IDs to avoid reference issues
+    const importedTrainees = sourceTrainees.map(t => ({
+      ...t,
+      id: `TRN-IMP-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`
+    }));
+
+    nextItems[targetIdx] = {
+      ...nextItems[targetIdx],
+      trainees: [...(nextItems[targetIdx].trainees || []), ...importedTrainees],
+      qty: (nextItems[targetIdx].trainees?.length || 0) + importedTrainees.length
+    };
+
+    const newValue = nextItems.reduce((acc, i) => acc + (i.price * i.qty), 0);
+    setNewContractData({ ...newContractData, items: nextItems, value: newValue });
+    toast({ title: "Importazione Completata", description: `Aggiunti ${importedTrainees.length} corsisti.` });
+  };
+
+  const handleAiTraineeScan = async (e: React.ChangeEvent<HTMLInputElement>, itemIdx: number) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsScanningTrainees(true);
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      const base64 = event.target?.result as string;
+      try {
+        const result = await extractTraineeData({ imageDataUri: base64 });
+        
+        if (result.trainees && result.trainees.length > 0) {
+          const nextItems = [...(newContractData.items || [])];
+          const currentTrainees = nextItems[itemIdx].trainees || [];
+          
+          const newTrainees = result.trainees.map(t => ({
+            ...t,
+            id: `TRN-AI-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`
+          }));
+
+          nextItems[itemIdx] = {
+            ...nextItems[itemIdx],
+            trainees: [...currentTrainees, ...newTrainees],
+            qty: currentTrainees.length + newTrainees.length
+          };
+
+          const newValue = nextItems.reduce((acc, i) => acc + (i.price * i.qty), 0);
+          setNewContractData({ ...newContractData, items: nextItems, value: newValue });
+          toast({ title: "Scansione Completata", description: `Estratti ${newTrainees.length} corsisti dai documenti.` });
+        } else {
+          toast({ title: "Nessun dato trovato", description: "L'AI non ha rilevato corsisti leggibili nel documento.", variant: "destructive" });
+        }
+      } catch (err) {
+        toast({ title: "Errore Scansione", description: "Impossibile analizzare il file. Riprova con una foto più nitida.", variant: "destructive" });
+      } finally {
+        setIsScanningTrainees(false);
+        if (traineeFileInputRef.current) traineeFileInputRef.current.value = "";
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleAiSuggestClauses = async () => {
@@ -1046,7 +1119,6 @@ export default function ContrattiPage() {
 
               {wizardStep === 2 && (
                 <div className="flex-1 flex overflow-hidden animate-in fade-in">
-                  {/* Sidebar Categorie */}
                   <div className="w-64 border-r bg-white flex flex-col">
                     <div className="p-4 border-b">
                       <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Categorie</Label>
@@ -1080,9 +1152,7 @@ export default function ContrattiPage() {
                     </ScrollArea>
                   </div>
 
-                  {/* Area Principale Servizi */}
                   <div className="flex-1 flex flex-col overflow-hidden bg-slate-50/50">
-                    {/* Top Bar Sottocategorie */}
                     <div className="p-4 bg-white border-b flex flex-col gap-4">
                       <div className="flex items-center justify-between">
                         <div className="relative w-72">
@@ -1249,6 +1319,39 @@ export default function ContrattiPage() {
                                           <UserPlus className="h-3 w-3" /> Aggiungi Nuovo
                                         </TabsTrigger>
                                       </TabsList>
+                                      <div className="flex gap-2">
+                                        <Select onValueChange={(v) => handleImportTraineesFromOtherItems(idx, v)}>
+                                          <SelectTrigger className="h-9 w-48 text-[9px] font-black uppercase border-dashed">
+                                            <SelectValue placeholder="Importa da altro servizio" />
+                                          </SelectTrigger>
+                                          <SelectContent>
+                                            {newContractData.items?.map((other, oIdx) => {
+                                              const isOtherFormazione = catalogServices.find(s => s.id === other.serviceId)?.type === 'formazione' || catalogServices.find(s => s.id === other.serviceId)?.category === 'Formazione';
+                                              if (oIdx === idx || !isOtherFormazione || (other.trainees?.length || 0) === 0) return null;
+                                              return (
+                                                <SelectItem key={oIdx} value={oIdx.toString()}>{other.name}</SelectItem>
+                                              );
+                                            })}
+                                          </SelectContent>
+                                        </Select>
+                                        <Button 
+                                          variant="outline" 
+                                          size="sm" 
+                                          className="h-9 gap-2 text-[9px] font-black uppercase border-primary text-primary"
+                                          onClick={() => traineeFileInputRef.current?.click()}
+                                          disabled={isScanningTrainees}
+                                        >
+                                          {isScanningTrainees ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Scan className="h-3.5 w-3.5" />}
+                                          Scansiona Elenco AI
+                                        </Button>
+                                        <input 
+                                          type="file" 
+                                          className="hidden" 
+                                          ref={traineeFileInputRef} 
+                                          accept="image/*,.pdf" 
+                                          onChange={(e) => handleAiTraineeScan(e, idx)} 
+                                        />
+                                      </div>
                                     </div>
 
                                     <TabsContent value="list" className="m-0">
