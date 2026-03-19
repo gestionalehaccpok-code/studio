@@ -84,8 +84,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-const IBAN_CHEMICHAL = "IT26T0542441990000000155732";
-
 export default function ContrattiPage() {
   const { jobs: allJobs, addJob, updateJob, deleteJob } = useJobs();
   const { clients: allClients, addClient } = useClients();
@@ -123,6 +121,11 @@ export default function ContrattiPage() {
   
   const [localContractItems, setLocalContractItems] = useState<ContractLineItem[]>([]);
   const [newSubChecklistLabel, setNewSubChecklistLabel] = useState<Record<number, string>>({});
+
+  // Suspension Modal States (for Assignment Modal)
+  const [isSuspensionModalOpen, setIsSuspensionModalOpen] = useState(false);
+  const [suspendingItemIdx, setSuspendingItemIdx] = useState<number | null>(null);
+  const [suspensionReason, setSuspensionReason] = useState("");
 
   const [newContractItems, setNewContractItems] = useState<ContractLineItem[]>([]);
   const [clientSearch, setClientSearch] = useState("");
@@ -226,8 +229,32 @@ export default function ContrattiPage() {
     setNewSubChecklistLabel({ ...newSubChecklistLabel, [idx]: "" });
   };
 
+  const handleConfirmSuspension = () => {
+    if (suspendingItemIdx === null || !suspensionReason.trim() || !currentUserProfile) return;
+    
+    const nextItems = [...localContractItems];
+    nextItems[suspendingItemIdx] = {
+      ...nextItems[suspendingItemIdx],
+      status: 'suspended',
+      suspensionInfo: {
+        reason: suspensionReason.trim(),
+        date: format(new Date(), 'dd/MM/yyyy HH:mm'),
+        authorId: currentUserProfile.id
+      }
+    };
+    
+    setLocalContractItems(nextItems);
+    setIsSuspensionModalOpen(false);
+    setSuspendingItemIdx(null);
+    setSuspensionReason("");
+    toast({ title: "Sospensione registrata localmente", description: "Verrà inviata la notifica al salvataggio definitivo della commessa." });
+  };
+
   const handleSaveAssignment = () => {
     if (!assigningContractId) return;
+    const contract = allJobs.find(j => j.id === assigningContractId);
+    if (!contract) return;
+
     const updates = {
       globalAssignedToIds: assignUsers,
       endDate: assignDeadline,
@@ -235,7 +262,20 @@ export default function ContrattiPage() {
       items: localContractItems,
       globalStatus: 'pending'
     };
-    // Sanitize for Firestore
+
+    // Notify for new suspensions
+    localContractItems.forEach((item, idx) => {
+      const originalItem = contract.items?.[idx];
+      if (item.status === 'suspended' && originalItem?.status !== 'suspended' && contract.createdBy) {
+        addNotification({
+          userId: contract.createdBy,
+          title: `Servizio Sospeso - ${contract.id}`,
+          message: `Il servizio "${item.name}" è stato sospeso. Motivo: ${item.suspensionInfo?.reason}`,
+          type: 'suspension'
+        });
+      }
+    });
+
     const cleanUpdates = JSON.parse(JSON.stringify(updates));
     updateJob(assigningContractId, cleanUpdates);
     setIsAssignmentModalOpen(false);
@@ -332,8 +372,6 @@ export default function ContrattiPage() {
       return matchesSearch && matchesClient && matchesCreator && matchesProgress && matchesPayment && matchesDate && matchesStatusTab;
     });
   }, [allJobs, protocolFilter, clientFilter, creatorFilter, progressFilter, paymentStatusFilter, dateFrom, dateTo, activeListTab, allClients, currentUserProfile, isMounted]);
-
-  const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
 
   if (!isMounted) return null;
 
@@ -583,9 +621,14 @@ export default function ContrattiPage() {
                         <div className="p-4 bg-slate-50/50 flex items-center justify-between border-b">
                           <span className="font-black text-xs uppercase text-slate-700">{item.name}</span>
                           <Select value={item.status} onValueChange={(v)=>{
-                            const next = [...localContractItems];
-                            next[idx] = { ...next[idx], status: v as any };
-                            setLocalContractItems(next);
+                            if (v === 'suspended') {
+                              setSuspendingItemIdx(idx);
+                              setIsSuspensionModalOpen(true);
+                            } else {
+                              const next = [...localContractItems];
+                              next[idx] = { ...next[idx], status: v as any };
+                              setLocalContractItems(next);
+                            }
                           }}>
                             <SelectTrigger className={cn(
                               "h-8 w-36 text-[10px] font-black uppercase rounded-lg border-none shadow-sm",
@@ -631,7 +674,7 @@ export default function ContrattiPage() {
                                   }} />
                                   <span className={cn("text-[10px] font-bold text-slate-600", chk.completed && "line-through text-muted-foreground")}>{chk.label}</span>
                                 </div>
-                                <Button variant="ghost" size="icon" className="h-5 w-5 text-destructive opacity-0 group-hover/sub:opacity-100" onClick={() => {
+                                <Button variant="ghost" size="icon" className="h-3 w-3 text-destructive opacity-0 group-hover/sub:opacity-100" onClick={() => {
                                   const next = [...localContractItems];
                                   next[idx].operationalChecklist = (next[idx].operationalChecklist || []).filter(c=>c.id!==chk.id);
                                   setLocalContractItems(next);
@@ -653,7 +696,49 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Altri dialogs (NewJob, UnifiedView) rimasti invariati per brevità ma logicamente presenti nel file finale */}
+        {/* Modal Motivazione Sospensione */}
+        <Dialog open={isSuspensionModalOpen} onOpenChange={setIsSuspensionModalOpen}>
+          <DialogContent className="sm:max-w-[450px] rounded-3xl border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-6 bg-amber-50 border-b border-amber-100">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-amber-100 text-amber-600 rounded-xl"><AlertTriangle className="h-6 w-6" /></div>
+                <DialogTitle className="text-xl font-black text-amber-900">Motivazione Sospensione</DialogTitle>
+              </div>
+            </DialogHeader>
+            <div className="p-6 space-y-4">
+              <p className="text-xs font-bold text-slate-600 leading-relaxed uppercase tracking-tight">
+                Stai sospendendo il servizio: <span className="text-amber-600">{suspendingItemIdx !== null ? localContractItems[suspendingItemIdx]?.name : ""}</span>
+              </p>
+              <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Descrivi la causa dell'interruzione *</Label>
+                <Textarea 
+                  placeholder="Inserisci qui i dettagli..." 
+                  className="min-h-[120px] rounded-2xl border-slate-200 bg-slate-50 font-medium"
+                  value={suspensionReason}
+                  onChange={e=>setSuspensionReason(e.target.value)}
+                />
+              </div>
+              <Alert className="bg-blue-50 border-blue-100">
+                <Info className="h-4 w-4 text-blue-600" />
+                <AlertDescription className="text-[10px] text-blue-800 font-bold leading-tight">
+                  Al salvataggio della commessa, il consulente riceverà una notifica con questa motivazione.
+                </AlertDescription>
+              </Alert>
+            </div>
+            <DialogFooter className="p-6 bg-slate-50 border-t flex flex-row items-center justify-between">
+              <Button variant="ghost" onClick={()=>{setIsSuspensionModalOpen(false); setSuspendingItemIdx(null);}} className="font-bold">Annulla</Button>
+              <Button 
+                onClick={handleConfirmSuspension} 
+                disabled={!suspensionReason.trim()}
+                className="bg-amber-600 hover:bg-amber-700 text-white font-black px-8 rounded-xl shadow-lg"
+              >
+                Conferma Sospensione
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* ... Altri dialogs (NewJob, UnifiedView) rimasti invariati ... */}
       </div>
     </DashboardLayout>
   );

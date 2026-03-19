@@ -32,11 +32,13 @@ import {
   ListTodo,
   Send,
   Users,
-  Trophy
+  Trophy,
+  AlertTriangle
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
+import { useNotifications } from "@/lib/contexts/NotificationsContext";
 import { useUser } from "@/firebase";
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import { format, parseISO } from "date-fns";
@@ -46,11 +48,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 export default function OfficeTasksPage() {
   const { jobs, updateJob } = useJobs();
   const { clients } = useClients();
   const { users } = useUsers();
+  const { addNotification } = useNotifications();
   const { user: authUser } = useUser();
   const { toast } = useToast();
   
@@ -58,6 +64,12 @@ export default function OfficeTasksPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [expandedTasks, setExpandedTasks] = useState<string[]>([]);
+
+  // Suspension Modal States
+  const [isSuspensionModalOpen, setIsSuspensionModalOpen] = useState(false);
+  const [suspensionData, setSuspensionReason] = useState("");
+  const [targetContractId, setTargetContractId] = useState<string | null>(null);
+  const [targetItemIdx, setTargetItemIdx] = useState<number | null>(null);
 
   useEffect(() => {
     setIsMounted(true);
@@ -94,7 +106,8 @@ export default function OfficeTasksPage() {
           deadline: job.endDate,
           status: job.globalStatus || 'pending',
           operationalChecklist: job.globalChecklist || [],
-          items: job.items || []
+          items: job.items || [],
+          createdBy: job.createdBy
         };
       })
       .sort((a, b) => a.deadline.localeCompare(b.deadline));
@@ -131,11 +144,50 @@ export default function OfficeTasksPage() {
     toast({ title: "Stato Commessa Aggiornato" });
   };
 
+  const handleConfirmSuspension = () => {
+    if (targetContractId === null || targetItemIdx === null || !suspensionData.trim() || !currentUserProfile) return;
+    
+    const job = jobs.find(j => j.id === targetContractId);
+    if (!job || !job.items) return;
+
+    const nextItems = [...job.items];
+    const item = nextItems[targetItemIdx];
+    
+    nextItems[targetItemIdx] = {
+      ...item,
+      status: 'suspended',
+      suspensionInfo: {
+        reason: suspensionData.trim(),
+        date: format(new Date(), 'dd/MM/yyyy HH:mm'),
+        authorId: currentUserProfile.id
+      }
+    };
+
+    updateJob(targetContractId, { items: nextItems });
+
+    // Send Notification to contract creator
+    if (job.createdBy) {
+      addNotification({
+        userId: job.createdBy,
+        title: `Servizio Sospeso - ${job.id}`,
+        message: `Il servizio "${item.name}" è stato sospeso. Motivo: ${suspensionData.trim()}`,
+        type: 'suspension'
+      });
+    }
+
+    setIsSuspensionModalOpen(false);
+    setTargetContractId(null);
+    setTargetItemIdx(null);
+    setSuspensionReason("");
+    toast({ title: "Sospensione Notificata", description: "Il consulente è stato informato della motivazione." });
+  };
+
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'pending': return <Badge variant="outline" className="bg-slate-50 text-slate-600 border-slate-200 uppercase text-[9px] font-black">In attesa</Badge>;
       case 'in_progress': return <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200 uppercase text-[9px] font-black">In corso</Badge>;
       case 'completed': return <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 uppercase text-[9px] font-black">Completato</Badge>;
+      case 'suspended': return <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 uppercase text-[9px] font-black">Sospeso</Badge>;
       default: return <Badge variant="secondary">{status}</Badge>;
     }
   };
@@ -164,7 +216,7 @@ export default function OfficeTasksPage() {
                   />
                 </div>
                 <Select value={statusFilter} onValueChange={setStatusFilter}>
-                  <SelectTrigger className="w-[180px] h-10 rounded-xl bg-slate-100/50 border-none shadow-inner">
+                  <SelectTrigger className="w-[180px] h-10 rounded-xl bg-slate-100/50 border-none shadow-inner text-sm font-bold">
                     <SelectValue placeholder="Tutti gli stati" />
                   </SelectTrigger>
                   <SelectContent>
@@ -237,9 +289,15 @@ export default function OfficeTasksPage() {
                                     <div className="p-3 bg-slate-50/50 flex items-center justify-between border-b">
                                       <span className="text-[10px] font-black uppercase text-slate-700 truncate max-w-[150px]">{item.name}</span>
                                       <Select value={item.status} onValueChange={(v) => {
-                                        const nextItems = [...task.items];
-                                        nextItems[idx] = { ...nextItems[idx], status: v };
-                                        updateJob(task.id, { items: nextItems });
+                                        if (v === 'suspended') {
+                                          setTargetContractId(task.id);
+                                          setTargetItemIdx(idx);
+                                          setIsSuspensionModalOpen(true);
+                                        } else {
+                                          const nextItems = [...task.items];
+                                          nextItems[idx] = { ...nextItems[idx], status: v };
+                                          updateJob(task.id, { items: nextItems });
+                                        }
                                       }}>
                                         <SelectTrigger className={cn(
                                           "h-7 w-28 text-[9px] font-black uppercase rounded-md border-none shadow-sm",
@@ -288,6 +346,48 @@ export default function OfficeTasksPage() {
             </Table>
           </CardContent>
         </Card>
+
+        {/* Modal Motivazione Sospensione (Office Tasks) */}
+        <Dialog open={isSuspensionModalOpen} onOpenChange={setIsSuspensionModalOpen}>
+          <DialogContent className="sm:max-w-[450px] rounded-3xl border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-6 bg-amber-50 border-b border-amber-100">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-amber-100 text-amber-600 rounded-xl"><AlertTriangle className="h-6 w-6" /></div>
+                <DialogTitle className="text-xl font-black text-amber-900">Motivazione Sospensione</DialogTitle>
+              </div>
+            </DialogHeader>
+            <div className="p-6 space-y-4">
+              <p className="text-xs font-bold text-slate-600 leading-relaxed uppercase tracking-tight">
+                Stai sospendendo un servizio del protocollo: <span className="text-amber-600">{targetContractId}</span>
+              </p>
+              <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Descrivi la causa dell'interruzione *</Label>
+                <Textarea 
+                  placeholder="Inserisci qui i dettagli..." 
+                  className="min-h-[120px] rounded-2xl border-slate-200 bg-slate-50 font-medium"
+                  value={suspensionData}
+                  onChange={e=>setSuspensionReason(e.target.value)}
+                />
+              </div>
+              <Alert className="bg-blue-50 border-blue-100">
+                <Info className="h-4 w-4 text-blue-600" />
+                <AlertDescription className="text-[10px] text-blue-800 font-bold leading-tight">
+                  Una notifica verrà inviata immediatamente al consulente responsabile del contratto.
+                </AlertDescription>
+              </Alert>
+            </div>
+            <DialogFooter className="p-6 bg-slate-50 border-t flex flex-row items-center justify-between">
+              <Button variant="ghost" onClick={()=>{setIsSuspensionModalOpen(false); setTargetContractId(null);}} className="font-bold">Annulla</Button>
+              <Button 
+                onClick={handleConfirmSuspension} 
+                disabled={!suspensionData.trim()}
+                className="bg-amber-600 hover:bg-amber-700 text-white font-black px-8 rounded-xl shadow-lg"
+              >
+                Invia Sospensione
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </DashboardLayout>
   );
