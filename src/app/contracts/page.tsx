@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -801,9 +800,6 @@ export default function ContrattiPage() {
                                 <Button variant="ghost" size="icon" className="h-8 w-8 text-amber-600" onClick={() => handleEditDraft(job)} title="Modifica e Finalizza">
                                   <Edit2 className="h-4 w-4" />
                                 </Button>
-                                <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" onClick={() => setAssigningWorkId(job.id)} title="Dettaglio Lavorazione">
-                                  <Eye className="h-4 w-4" />
-                                </Button>
                               </>
                             ) : (
                               <>
@@ -978,7 +974,7 @@ export default function ContrattiPage() {
                               <TabsContent value="add" className="space-y-4">
                                 <div className="grid grid-cols-2 gap-4">
                                   <div className="space-y-1"><Label className="text-[10px] font-black uppercase">Nominativo</Label><Input value={traineeForm.name} onChange={e=>setTraineeForm({...traineeForm, name:e.target.value})} className="h-11 rounded-xl" /></div>
-                                  <div className="space-y-1"><Label className="text-[10px] font-black uppercase">Luogo Nascita</Label><Input value={traineeForm.birthPlace} onChange={e=>setTraineeForm({...traineeForm, birthPlace:e.target.value})} className="h-11 rounded-xl" /></div>
+                                  <div className="space-y-1"><Label className="text-[10px] font-black uppercase">Luogo e Data Nascita</Label><Input value={traineeForm.birthPlace} onChange={e=>setTraineeForm({...traineeForm, birthPlace:e.target.value})} className="h-11 rounded-xl" /></div>
                                   <div className="space-y-1"><Label className="text-[10px] font-black uppercase">Data Nascita</Label><Input type="date" value={traineeForm.birthDate} onChange={e=>setTraineeForm({...traineeForm, birthDate:e.target.value})} className="h-11 rounded-xl" /></div>
                                   <div className="space-y-1"><Label className="text-[10px] font-black uppercase">Mansione</Label><Input value={traineeForm.jobRole} onChange={e=>setTraineeForm({...traineeForm, jobRole:e.target.value})} className="h-11 rounded-xl" /></div>
                                   <div className="space-y-1"><Label className="text-[10px] font-black uppercase">Email</Label><Input type="email" value={traineeForm.email} onChange={e=>setTraineeForm({...traineeForm, email:e.target.value})} className="h-11 rounded-xl" /></div>
@@ -1655,4 +1651,46 @@ export default function ContrattiPage() {
       </div>
     </DashboardLayout>
   );
+}
+
+function SaveIcon(props: any) {
+  return (
+    <svg
+      {...props}
+      xmlns="http://www.w3.org/2000/svg"
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+      <polyline points="17 21 17 13 7 13 7 21" />
+      <polyline points="7 3 7 8 15 8" />
+    </svg>
+  )
+}
+
+function ArchiveIcon(props: any) {
+  return (
+    <svg
+      {...props}
+      xmlns="http://www.w3.org/2000/svg"
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect width="20" height="5" x="2" y="3" rx="1" />
+      <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" />
+      <path d="M10 12h4" />
+    </svg>
+  )
 }
