@@ -205,7 +205,6 @@ export default function ClientsPage() {
 
   const isAdminOrOffice = currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio';
 
-  // Base list of clients the user can see (independent of tab selection)
   const baseAccessibleClients = useMemo(() => {
     if (!currentUserProfile) return [];
     
@@ -227,11 +226,9 @@ export default function ClientsPage() {
     return filtered;
   }, [clients, currentUserProfile]);
 
-  // Tab counts
   const activeCount = useMemo(() => baseAccessibleClients.filter(c => !c.isArchived).length, [baseAccessibleClients]);
   const archivedCount = baseAccessibleClients.length - activeCount;
 
-  // Paginated list based on active tab and filters
   const filteredClientsList = useMemo(() => {
     const listByTab = activeTab === 'active' 
       ? baseAccessibleClients.filter(c => !c.isArchived)
@@ -239,14 +236,10 @@ export default function ClientsPage() {
 
     return listByTab.filter(c => {
       const matchesSearch = c.name.toLowerCase().includes(searchQuery.toLowerCase()) || c.vatNumber.includes(searchQuery);
-      
       const clientRegion = PROVINCE_TO_REGION[c.province?.toUpperCase()] || "";
       const matchesRegion = regionFilter === "all" || clientRegion === regionFilter;
-      
       const matchesUser = userFilter === "all" || (c.assignedUserIds || []).includes(userFilter);
-      
       const matchesCity = !cityFilter || c.city?.toLowerCase().includes(cityFilter.toLowerCase());
-      
       const matchesProvince = provinceFilter === "all" || c.province?.toUpperCase() === provinceFilter;
       
       let matchesService = true;
@@ -372,31 +365,42 @@ export default function ClientsPage() {
   const handleUploadAttestation = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !editingOrgMember) return;
-    const url = URL.createObjectURL(file);
-    const updatedMember = { ...editingOrgMember, trainingDocName: file.name, trainingDocUrl: url };
-    const updatedOrg = (formData.orgChart || []).map(m => m.id === editingOrgMember.id ? updatedMember : m);
-    setFormData({ ...formData, orgChart: updatedOrg });
-    setEditingOrgMember(updatedMember);
-    toast({ title: "Attestato Caricato" });
+    
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const base64 = reader.result as string;
+      const updatedMember = { ...editingOrgMember, trainingDocName: file.name, trainingDocUrl: base64 };
+      const updatedOrg = (formData.orgChart || []).map(m => m.id === editingOrgMember.id ? updatedMember : m);
+      setFormData({ ...formData, orgChart: updatedOrg });
+      setEditingOrgMember(updatedMember);
+      toast({ title: "Attestato Salvato nel DB" });
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleUploadClientDoc = (e: React.ChangeEvent<HTMLInputElement>, section: 'haccp' | 'sicurezza') => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const url = URL.createObjectURL(file);
-    const category = section === 'haccp' ? newHaccpCategory : newSafetyCategory;
-    const newDoc: ClientDocument = {
-      id: `DOC-${Date.now()}`,
-      name: file.name,
-      size: (file.size / 1024).toFixed(1) + " KB",
-      url: url,
-      uploadedAt: format(new Date(), 'dd/MM/yyyy HH:mm'),
-      category: category,
-      section: section
+    
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const base64 = reader.result as string;
+      const category = section === 'haccp' ? newHaccpCategory : newSafetyCategory;
+      const newDoc: ClientDocument = {
+        id: `DOC-${Date.now()}`,
+        name: file.name,
+        size: (file.size / 1024).toFixed(1) + " KB",
+        url: base64,
+        uploadedAt: format(new Date(), 'dd/MM/yyyy HH:mm'),
+        category: category,
+        section: section
+      };
+      const updatedDocs = [...(formData.documents || []), newDoc];
+      setFormData({ ...formData, documents: updatedDocs });
+      toast({ title: "Documento Salvato nel DB", description: `Aggiunto a ${category}` });
     };
-    const updatedDocs = [...(formData.documents || []), newDoc];
-    setFormData({ ...formData, documents: updatedDocs });
-    toast({ title: "Documento Caricato", description: `Aggiunto a ${category}` });
+    reader.readAsDataURL(file);
+    
     if (haccpDocInputRef.current) haccpDocInputRef.current.value = "";
     if (safetyDocInputRef.current) safetyDocInputRef.current.value = "";
   };
@@ -1001,9 +1005,14 @@ export default function ClientsPage() {
                                   <span className="text-[10px] text-muted-foreground uppercase font-black">{file.size}</span>
                                 </div>
                               </div>
-                              <Button variant="ghost" size="icon" className="h-10 w-10 text-primary" onClick={() => file.url && window.open(file.url, '_blank')}>
-                                <FileDown className="h-5 w-5" />
-                              </Button>
+                              <div className="flex gap-1">
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-primary hover:bg-primary/5" onClick={() => handleFileView(file.url!)} title="Visualizza">
+                                  <Eye className="h-4 w-4" />
+                                </Button>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-primary hover:bg-primary/5" onClick={() => handleFileDownload(file.url!, file.name)} title="Scarica">
+                                  <FileDown className="h-4 w-4" />
+                                </Button>
+                              </div>
                             </div>
                           ))}
                           {(!viewingContract.attachments || viewingContract.attachments.length === 0) && (

@@ -75,23 +75,28 @@ export default function UtilityPage() {
   const handleUpload = () => {
     if (!selectedFile || !currentUserProfile) return;
 
-    const newUtilityFile = {
-      id: `UTIL-${Date.now()}`,
-      name: selectedFile.name,
-      size: (selectedFile.size / 1024).toFixed(1) + " KB",
-      url: URL.createObjectURL(selectedFile),
-      uploadedAt: format(new Date(), 'dd/MM/yyyy HH:mm'),
-      uploadedBy: currentUserProfile.name
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const base64 = reader.result as string;
+      const newUtilityFile = {
+        id: `UTIL-${Date.now()}`,
+        name: selectedFile.name,
+        size: (selectedFile.size / 1024).toFixed(1) + " KB",
+        url: base64,
+        uploadedAt: format(new Date(), 'dd/MM/yyyy HH:mm'),
+        uploadedBy: currentUserProfile.name
+      };
+
+      addFile(newUtilityFile);
+      toast({
+        title: "File Salvato sul DB",
+        description: `Il documento ${selectedFile.name} è ora disponibile permanentemente per tutto il team.`,
+      });
+
+      setIsNewUploadOpen(false);
+      setSelectedFile(null);
     };
-
-    addFile(newUtilityFile);
-    toast({
-      title: "File Caricato",
-      description: `Il documento ${selectedFile.name} è ora disponibile. Nota: in questa versione demo, i file sono salvati come riferimenti locali della sessione corrente.`,
-    });
-
-    setIsNewUploadOpen(false);
-    setSelectedFile(null);
+    reader.readAsDataURL(selectedFile);
   };
 
   const handleView = (url: string) => {
@@ -313,7 +318,7 @@ export default function UtilityPage() {
               <Alert className="bg-blue-50 border-blue-100">
                 <Info className="h-4 w-4 text-blue-600" />
                 <AlertDescription className="text-[11px] text-blue-800 leading-tight">
-                  I file caricati in questa sezione saranno <strong>visibili e scaricabili da chiunque</strong> abbia accesso alla piattaforma. In questa versione di test, i file risiedono nella memoria del browser.
+                  I file caricati in questa sezione saranno <strong>visibili e scaricabili da chiunque</strong> abbia accesso alla piattaforma. In questa versione di test, i file risiedono nel database.
                 </AlertDescription>
               </Alert>
             </div>

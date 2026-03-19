@@ -402,7 +402,7 @@ export default function OfficeTasksPage() {
     if (!job || !job.items) return;
     const newItems = [...job.items];
     newItems[completingTask.itemIndex] = { ...newItems[completingTask.itemIndex], status: 'completed', completionNotes, completionAttachments: completionFiles };
-    updateJob(completingTask.contractId, { items: newItems });
+    updateJob(completingTask.contractId, JSON.parse(JSON.stringify({ items: newItems })));
     toast({ title: "Lavorazione Completata" });
     setCompletingTask(null);
     setCompletionNotes("");
@@ -415,7 +415,7 @@ export default function OfficeTasksPage() {
     if (!job || !job.items) return;
     const newItems = [...job.items];
     newItems[suspendingTask.itemIndex] = { ...newItems[suspendingTask.itemIndex], status: 'suspended', suspensionInfo: { reason: suspensionReason, date: format(new Date(), 'dd/MM/yyyy HH:mm'), authorId: currentUserProfile?.id || "N/D" } };
-    updateJob(suspendingTask.contractId, { items: newItems });
+    updateJob(suspendingTask.contractId, JSON.parse(JSON.stringify({ items: newItems })));
     setSuspendingTask(null);
     setSuspensionReason("");
     toast({ title: "Lavorazione Sospesa" });
@@ -550,7 +550,7 @@ export default function OfficeTasksPage() {
     if (!viewingContractId || assignmentTargetIdx === null || !viewingContract) return;
     const newItems = [...(viewingContract.items || [])];
     newItems[assignmentTargetIdx] = { ...newItems[assignmentTargetIdx], assignedToIds: assignUsers, plannedDeadline: assignDeadline, assignmentNotes: assignNotes, operationalChecklist: assignChecklist };
-    updateJob(viewingContractId, { items: newItems });
+    updateJob(viewingContractId, JSON.parse(JSON.stringify({ items: newItems })));
     setIsAssignmentModalOpen(false);
     setAssignmentTargetIdx(null);
     toast({ title: "Pianificazione Salvata" });
@@ -559,15 +559,26 @@ export default function OfficeTasksPage() {
   const handleSaveGlobalPlanning = () => {
     if(!viewingContractId || !viewingContract) return;
     const newItems = (viewingContract.items || []).map(item => ({ ...item, plannedDeadline: assignDeadline }));
-    updateJob(viewingContractId, { globalAssignedToIds: assignUsers, globalChecklist: assignChecklist, items: newItems });
+    updateJob(viewingContractId, JSON.parse(JSON.stringify({ globalAssignedToIds: assignUsers, globalChecklist: assignChecklist, items: newItems })));
     setIsGlobalPlanningOpen(false);
     toast({ title: "Pianificazione Globale Salvata" });
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
-      const newFiles = Array.from(e.target.files).map(file => ({ name: file.name, size: (file.size / 1024).toFixed(1) + " KB", url: URL.createObjectURL(file) }));
-      setCompletionFiles(prev => [...prev, ...newFiles]);
+      const files = Array.from(e.target.files);
+      files.forEach(file => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const base64 = reader.result as string;
+          setCompletionFiles(prev => [...prev, {
+            name: file.name,
+            size: (file.size / 1024).toFixed(1) + " KB",
+            url: base64
+          }]);
+        };
+        reader.readAsDataURL(file);
+      });
     }
   };
 

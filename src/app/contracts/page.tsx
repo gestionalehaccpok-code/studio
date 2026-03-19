@@ -623,13 +623,20 @@ export default function ContrattiPage() {
 
   const handleUploadAttachment = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
-      const filesArray = Array.from(e.target.files).map(file => ({
-        name: file.name,
-        size: (file.size / 1024).toFixed(1) + " KB",
-        url: URL.createObjectURL(file) 
-      }));
-      setContractAttachments([...contractAttachments, ...filesArray]);
-      toast({ title: "Allegati Aggiunti", description: `Caricati ${filesArray.length} file.` });
+      const files = Array.from(e.target.files);
+      files.forEach(file => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const base64 = reader.result as string;
+          setContractAttachments(prev => [...prev, {
+            name: file.name,
+            size: (file.size / 1024).toFixed(1) + " KB",
+            url: base64
+          }]);
+        };
+        reader.readAsDataURL(file);
+      });
+      toast({ title: "Allegati Caricati", description: "I file sono stati salvati nel database aziendale." });
     }
   };
 
