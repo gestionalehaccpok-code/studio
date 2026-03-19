@@ -131,6 +131,7 @@ export default function ContrattiPage() {
   const [viewingContractId, setViewingContractId] = useState<string | null>(null);
   const [viewingPaymentsId, setViewingPaymentsId] = useState<string | null>(null);
   const [assigningWorkId, setAssigningWorkId] = useState<string | null>(null);
+  const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
 
   // Wizard State
@@ -346,11 +347,19 @@ export default function ContrattiPage() {
     setWizardStep(1);
     setClientSearch("");
     setIsCreatingNewClient(false);
+    setEditingDraftId(null);
     setNewContractData({ clientId: "", title: "", type: "consulenza", startDate: format(new Date(), 'yyyy-MM-dd'), items: [], attachments: [], adjustmentType: 'none', adjustmentPercentage: 0, paymentMethod: "bonifico", initialPayment: 0 });
     setSignatureMethod('grafica');
     setHasSignature(false);
     setOtpSent(false);
     setEnteredOtp("");
+  };
+
+  const handleEditDraft = (job: Contract) => {
+    setEditingDraftId(job.id);
+    setNewContractData({ ...job });
+    setWizardStep(1);
+    setIsNewJobOpen(true);
   };
 
   const handleAddTrainee = (itemIdx: number) => {
@@ -392,19 +401,24 @@ export default function ContrattiPage() {
 
     const finalContract: Contract = {
       ...newContractData,
-      id: `PRT-${format(new Date(), 'yyyy')}-${(allJobs.length + 1).toString().padStart(4, '0')}`,
+      id: editingDraftId || `PRT-${format(new Date(), 'yyyy')}-${(allJobs.length + 1).toString().padStart(4, '0')}`,
       status: status,
       value: adjustedTotal,
       technicalDeadline: calculateBusinessDeadline(newContractData.startDate),
-      createdBy: currentUserProfile.id,
+      createdBy: newContractData.createdBy || currentUserProfile.id,
       paymentStatus: status === 'draft' ? 'non_saldato' : (newContractData.initialPayment! >= adjustedTotal ? 'saldato' : (wizardInstallments.length > 0 ? 'pagamento_rateale' : 'da_incassare')),
       installments: wizardInstallments,
       signature: finalSignature,
-      globalStatus: 'pending',
-      globalChecklist: []
+      globalStatus: newContractData.globalStatus || 'pending',
+      globalChecklist: newContractData.globalChecklist || []
     } as Contract;
 
-    addJob(JSON.parse(JSON.stringify(finalContract)));
+    if (editingDraftId) {
+      updateJob(editingDraftId, JSON.parse(JSON.stringify(finalContract)));
+    } else {
+      addJob(JSON.parse(JSON.stringify(finalContract)));
+    }
+
     setIsNewJobOpen(false);
     resetWizard();
     toast({ title: status === 'active' ? "Contratto Acquisito" : "Bozza Salvata" });
@@ -782,18 +796,33 @@ export default function ContrattiPage() {
                         </TableCell>
                         <TableCell className="text-right pr-6">
                           <div className="flex justify-end gap-1">
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(job.id)} title="Preview">
-                              <Eye className="h-4 w-4" />
-                            </Button>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => setViewingPaymentsId(job.id)} title="Pagamenti">
-                              <Euro className="h-4 w-4" />
-                            </Button>
+                            {job.status === 'draft' ? (
+                              <>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-amber-600" onClick={() => handleEditDraft(job)} title="Modifica e Finalizza">
+                                  <Edit2 className="h-4 w-4" />
+                                </Button>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" onClick={() => setAssigningWorkId(job.id)} title="Dettaglio Lavorazione">
+                                  <Eye className="h-4 w-4" />
+                                </Button>
+                              </>
+                            ) : (
+                              <>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(job.id)} title="Preview">
+                                  <Eye className="h-4 w-4" />
+                                </Button>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => setViewingPaymentsId(job.id)} title="Pagamenti">
+                                  <Euro className="h-4 w-4" />
+                                </Button>
+                                {isAdminOrOffice && (
+                                  <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" onClick={() => setAssigningWorkId(job.id)} title="Lavorazione">
+                                    <ClipboardList className="h-4 w-4" />
+                                  </Button>
+                                )}
+                              </>
+                            )}
                             
                             {isAdminOrOffice && (
                               <>
-                                <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" onClick={() => setAssigningWorkId(job.id)} title="Lavorazione">
-                                  <ClipboardList className="h-4 w-4" />
-                                </Button>
                                 {isArchivable && activeListTab === 'active' && (
                                   <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500" onClick={() => updateJob(job.id, { status: 'archived' })} title="Archivia">
                                     <Archive className="h-4 w-4" />
@@ -834,8 +863,13 @@ export default function ContrattiPage() {
             <DialogHeader className="p-8 border-b bg-slate-50/50">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
-                  <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><PlusCircle className="h-8 w-8" /></div>
-                  <div><DialogTitle className="text-2xl font-black">Nuova Pratica Contrattuale</DialogTitle><p className="text-[10px] font-black uppercase text-primary mt-1">Step {wizardStep} di 6</p></div>
+                  <div className="p-3 bg-primary text-white rounded-2xl shadow-lg">
+                    {editingDraftId ? <Edit2 className="h-8 w-8" /> : <PlusCircle className="h-8 w-8" />}
+                  </div>
+                  <div>
+                    <DialogTitle className="text-2xl font-black">{editingDraftId ? 'Riprendi Bozza' : 'Nuova Pratica Contrattuale'}</DialogTitle>
+                    <p className="text-[10px] font-black uppercase text-primary mt-1">Step {wizardStep} di 6</p>
+                  </div>
                 </div>
                 <div className="flex gap-1.5">{[1,2,3,4,5,6].map(s => (<div key={s} className={cn("h-2 w-10 rounded-full transition-all duration-500", s <= wizardStep ? "bg-primary" : "bg-slate-200")} />))}</div>
               </div>
