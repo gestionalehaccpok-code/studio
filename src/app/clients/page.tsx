@@ -65,7 +65,8 @@ import {
   History, 
   FileText, 
   Trophy,
-  FolderOpen
+  FolderOpen,
+  Euro
 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -134,6 +135,7 @@ const PROVINCE_TO_REGION: Record<string, string> = {
 };
 
 const REGIONS = Object.values(PROVINCE_TO_REGION).filter((v, i, a) => a.indexOf(v) === i).sort();
+const IBAN_CHEMICHAL = "IT26T0542441990000000155732";
 
 export default function ClientsPage() {
   const { clients, addClient, updateClient, deleteClient } = useClients();
@@ -879,7 +881,7 @@ export default function ClientsPage() {
                   <div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><Briefcase className="h-8 w-8" /></div>
                   <div><DialogTitle className="text-2xl font-black tracking-tight">Protocollo {viewingContract?.id}</DialogTitle><DialogDescription className="font-black text-[10px] uppercase text-slate-500 mt-1">{selectedClient?.name}</DialogDescription></div>
                 </div>
-                <Button variant="outline" size="sm" className="gap-2 font-black text-[10px] uppercase rounded-xl h-10 px-5 shadow-sm bg-white" onClick={() => viewingContract && downloadPdf('contract-preview-container', `Contratto_${viewingContract.id}.pdf`)} disabled={isExporting}>{isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} PDF</Button>
+                <Button variant="outline" size="sm" className="gap-2 font-black text-[10px] uppercase rounded-xl h-10 px-5 shadow-sm bg-white" onClick={() => viewingContract && downloadPdf('contract-preview-container-client', `Contratto_${viewingContract.id}.pdf`)} disabled={isExporting}>{isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} PDF</Button>
               </div>
             </DialogHeader>
             {viewingContract && (
@@ -887,23 +889,59 @@ export default function ClientsPage() {
                 <div className="px-8 bg-white border-b shadow-sm"><TabsList className="bg-transparent h-14 p-0 gap-10"><TabsTrigger value="anteprima" className="rounded-none h-full px-0 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none">Documento</TabsTrigger><TabsTrigger value="formazione" className="rounded-none h-full px-0 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none">Corsisti</TabsTrigger><TabsTrigger value="pagamenti" className="rounded-none h-full px-0 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none">Pagamenti</TabsTrigger><TabsTrigger value="chat" className="rounded-none h-full px-0 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none">Chat Interna</TabsTrigger></TabsList></div>
                 <div className="flex-1 overflow-hidden bg-slate-100/50">
                   <TabsContent value="anteprima" className="h-full m-0 p-8 overflow-y-auto">
-                    <div id="contract-preview-container" className="max-w-4xl mx-auto py-10 bg-white shadow-xl p-12 min-h-[1100px] border border-slate-200 relative rounded-lg">
+                    <div id="contract-preview-container-client" className="max-w-4xl mx-auto py-10 bg-white shadow-xl p-12 min-h-[1100px] border border-slate-200 relative rounded-lg text-slate-800 flex flex-col">
                       <div className="absolute top-0 left-0 w-full h-2 bg-primary" />
                       <div className="flex justify-between items-start border-b-2 border-slate-100 pb-10 mb-12">
                         <div className="space-y-2">{logo && <img src={logo.imageUrl} alt="Logo" width="140" className="mb-4 object-contain" />}<h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2><p className="text-[10px] leading-relaxed text-slate-500 font-bold max-w-[250px]">Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />P.IVA 01787260767 - Numero Verde 800980404</p></div>
                         <div className="text-right space-y-1"><h1 className="text-4xl font-black tracking-tighter uppercase text-slate-900">Contratto</h1><p className="text-sm font-black text-primary">RIF: {viewingContract.id}</p><p className="text-[10px] font-bold text-slate-400">Emesso il {formatDisplayDate(viewingContract.startDate)}</p></div>
                       </div>
-                      <div className="grid grid-cols-2 gap-12 mb-12"><div><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Committente</h3><p className="text-lg font-black text-slate-800 uppercase">{selectedClient?.name}</p><p className="text-xs font-medium text-slate-500">{selectedClient?.address}</p><p className="text-xs font-medium text-slate-500">{selectedClient?.city} ({selectedClient?.province})</p></div></div>
+                      <div className="grid grid-cols-2 gap-12 mb-12">
+                        <div>
+                          <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Committente</h3>
+                          <p className="text-lg font-black text-slate-800 uppercase">{selectedClient?.name}</p>
+                          <p className="text-xs font-medium text-slate-500">{selectedClient?.address}</p>
+                          <p className="text-xs font-medium text-slate-500">{selectedClient?.city} ({selectedClient?.province})</p>
+                        </div>
+                        <div className="text-right">
+                          <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Referente Chemichal</h3>
+                          <p className="text-sm font-black text-slate-800">{users.find(u => u.id === viewingContract.createdBy)?.name}</p>
+                        </div>
+                      </div>
                       <div className="border rounded-xl overflow-hidden mb-8">
                         <Table><TableHeader className="bg-slate-50"><TableRow><TableHead className="text-[10px] font-black uppercase py-4 pl-6">Servizio</TableHead><TableHead className="text-[10px] font-black text-right uppercase">Costo Unit.</TableHead><TableHead className="text-[10px] font-black text-center uppercase">Qtà</TableHead><TableHead className="text-[10px] font-black text-right uppercase pr-6">Totale</TableHead></TableRow></TableHeader>
-                          <TableBody>{viewingContract.items?.map((item, idx) => (<TableRow key={idx} className="border-b border-slate-100 last:border-0"><TableCell className="text-xs font-black py-5 pl-6 uppercase">{item.name}</TableCell><TableCell className="text-xs text-right font-medium text-slate-600">€{item.price.toLocaleString('it-IT')}</TableCell><TableCell className="text-xs text-center font-bold">{item.qty}</TableCell><TableCell className="text-xs text-right font-black pr-6">€{(item.price * item.qty).toLocaleString('it-IT')}</TableCell></TableRow>))}</TableBody>
+                          <TableBody>{viewingContract.items?.map((item, idx) => (<TableRow key={idx} className="border-b border-slate-100 last:border-0"><TableCell className="text-xs font-black py-5 pl-6 uppercase">{item.name}</TableCell><TableCell className="text-xs text-right font-medium text-slate-600">€{item.price.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</TableCell><TableCell className="text-xs text-center font-bold">{item.qty}</TableCell><TableCell className="text-xs text-right font-black pr-6">€{(item.price * item.qty).toLocaleString('it-IT', { minimumFractionDigits: 2 })}</TableCell></TableRow>))}</TableBody>
                         </Table>
                       </div>
+
+                      {viewingContract.paymentMethod === 'bonifico' && (
+                        <div className="mb-12 p-6 bg-blue-50/50 border-2 border-dashed border-blue-100 rounded-2xl">
+                          <p className="text-[10px] font-black uppercase text-blue-600 mb-2 flex items-center gap-2">
+                            <Banknote className="h-3 w-3" /> Coordinate per il pagamento (Bonifico Bancario)
+                          </p>
+                          <p className="text-xs font-bold text-slate-700">Intestatario: <span className="font-black">Chemichal S.p.A.</span></p>
+                          <p className="text-sm font-mono font-black text-primary mt-1">IBAN: {IBAN_CHEMICHAL}</p>
+                        </div>
+                      )}
+
                       <div className="mt-auto space-y-3 bg-slate-50 p-8 rounded-2xl border-2 border-dashed">
                         <div className="flex justify-between items-center text-xs font-bold text-slate-500"><span className="uppercase tracking-widest">Imponibile Netto</span><span>€{(viewingContract.value / 1.22).toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
                         <div className="flex justify-between items-center text-xs font-bold text-slate-500"><span className="uppercase tracking-widest">IVA 22%</span><span>€{(viewingContract.value - (viewingContract.value / 1.22)).toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
                         <Separator className="my-4 bg-slate-200" />
-                        <div className="flex justify-between items-center"><span className="text-lg font-black uppercase tracking-tighter text-slate-900">Importo Totale</span><span className="text-3xl font-black text-primary tracking-tighter">€{viewingContract.value.toLocaleString('it-IT')}</span></div>
+                        <div className="flex justify-between items-center"><span className="text-lg font-black uppercase tracking-tighter text-slate-900">Importo Totale</span><span className="text-3xl font-black text-primary tracking-tighter">€{viewingContract.value.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
+                      </div>
+
+                      <div className="mt-16 pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-200">
+                        <div className="flex-1">
+                          <p className="text-[9px] font-black uppercase text-slate-400 mb-12">Firma del Committente</p>
+                          {viewingContract.signature?.data && <img src={viewingContract.signature.data} alt="Firma" className="h-16 object-contain" />}
+                          {viewingContract.signature?.method === 'email_otp' && (
+                            <div className="text-[9px] font-black text-green-600 italic p-3 bg-green-50 rounded-xl border border-green-100">Validato tramite OTP Email</div>
+                          )}
+                        </div>
+                        <div className="flex-1 text-right">
+                          <p className="text-[9px] font-black uppercase text-slate-400 mb-12">L'Incaricato Chemichal S.p.A.</p>
+                          <p className="text-sm font-black text-slate-800">{users.find(u => u.id === viewingContract.createdBy)?.name}</p>
+                        </div>
                       </div>
                     </div>
                   </TabsContent>

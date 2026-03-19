@@ -99,6 +99,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Progress } from "@/components/ui/progress";
 import ClientForm from "@/components/clients/ClientForm";
 
+const IBAN_CHEMICHAL = "IT26T0542441990000000155732";
+
 export default function ContrattiPage() {
   const { jobs: allJobs, addJob, updateJob, deleteJob } = useJobs();
   const { clients: allClients, addClient } = useClients();
@@ -1130,7 +1132,7 @@ export default function ContrattiPage() {
                                   <Scan className="h-3 w-3" /> Scansiona AI
                                 </Button>
                                 <Button size="sm" className="rounded-xl font-black text-[10px] uppercase h-8" onClick={() => handleUpdateItem(idx, { trainees: [...(item.trainees || []), { id: `T-${Date.now()}`, name: "", isFree: false }] })}>
-                                  <Plus className="h-3 w-3 mr-1" /> Aggiungi
+                                  <Plus className="h-3 w-3 mr-1.5" /> Aggiungi
                                 </Button>
                               </div>
                             </div>
@@ -1247,6 +1249,17 @@ export default function ContrattiPage() {
                               </Select>
                             </div>
                           </div>
+
+                          {paymentMethod === 'bonifico' && (
+                            <div className="p-4 bg-blue-50 border border-blue-100 rounded-xl animate-in fade-in slide-in-from-top-1">
+                              <p className="text-[10px] font-black uppercase text-blue-600 mb-1 flex items-center gap-2">
+                                <Banknote className="h-3 w-3" /> IBAN per il versamento:
+                              </p>
+                              <p className="text-xs font-mono font-black text-primary select-all">
+                                {IBAN_CHEMICHAL}
+                              </p>
+                            </div>
+                          )}
 
                           {paymentMethod !== 'carta' && (
                             <div className="space-y-2 animate-in fade-in slide-in-from-top-1">
@@ -1528,10 +1541,10 @@ export default function ContrattiPage() {
                     {(() => {
                       const contract = allJobs.find(j => j.id === viewingContractId)!;
                       const client = allClients.find(c => c.id === contract.clientId);
-                      const subtotal = contract.items?.reduce((acc, item) => acc + (item.price * item.qty), 0) || 0;
-                      const adjustmentValue = (subtotal * ((contract.adjustmentPercentage || 0) / 100));
-                      const totalNet = contract.adjustmentType === 'discount' ? Math.max(0, subtotal - adjustmentValue) : subtotal + adjustmentValue;
-                      const totalVat = totalNet * 0.22;
+                      const subtotalValue = contract.items?.reduce((acc, item) => acc + (item.price * item.qty), 0) || 0;
+                      const adjValue = (subtotalValue * ((contract.adjustmentPercentage || 0) / 100));
+                      const totalNetValue = contract.adjustmentType === 'discount' ? Math.max(0, subtotalValue - adjValue) : subtotalValue + adjValue;
+                      const totalVatValue = totalNetValue * 0.22;
                       
                       return (
                         <div id="contract-preview-container" className="max-w-4xl mx-auto py-10 bg-white shadow-xl p-16 min-h-[1100px] border border-slate-200 relative rounded-lg text-slate-800 flex flex-col">
@@ -1616,11 +1629,11 @@ export default function ContrattiPage() {
                             <div className="space-y-2 bg-slate-50 p-8 rounded-2xl border-2 border-dashed">
                               <div className="flex justify-between items-center text-xs font-bold text-slate-500">
                                 <span className="uppercase tracking-widest">Imponibile Netto</span>
-                                <span>€{totalNet.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                                <span>€{totalNetValue.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
                               </div>
                               <div className="flex justify-between items-center text-xs font-bold text-slate-500">
                                 <span className="uppercase tracking-widest">IVA (22%)</span>
-                                <span>€{totalVat.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                                <span>€{totalVatValue.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
                               </div>
                               <Separator className="my-4 bg-slate-200" />
                               <div className="flex justify-between items-center">
@@ -1629,6 +1642,16 @@ export default function ContrattiPage() {
                               </div>
                             </div>
                           </div>
+
+                          {contract.paymentMethod === 'bonifico' && (
+                            <div className="mb-12 p-6 bg-blue-50/50 border-2 border-dashed border-blue-100 rounded-2xl">
+                              <p className="text-[10px] font-black uppercase text-blue-600 mb-2 flex items-center gap-2">
+                                <Banknote className="h-3 w-3" /> Coordinate per il pagamento (Bonifico Bancario)
+                              </p>
+                              <p className="text-xs font-bold text-slate-700">Intestatario: <span className="font-black">Chemichal S.p.A.</span></p>
+                              <p className="text-sm font-mono font-black text-primary mt-1">IBAN: {IBAN_CHEMICHAL}</p>
+                            </div>
+                          )}
 
                           <div className="mt-16 pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-200">
                             <div className="flex-1">
