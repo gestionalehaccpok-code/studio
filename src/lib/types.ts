@@ -165,7 +165,7 @@ export interface Contract {
   status: 'draft' | 'active' | 'expired' | 'terminated' | 'scheduled' | 'archived';
   type: string;
   startDate: string;
-  endDate: string;
+  endDate?: string;
   technicalDeadline?: string;
   value: number;
   originalValue?: number;

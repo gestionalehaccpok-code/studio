@@ -139,7 +139,6 @@ export default function ContrattiPage() {
     title: "",
     type: "consulenza",
     startDate: format(new Date(), 'yyyy-MM-dd'),
-    endDate: format(addMonths(new Date(), 12), 'yyyy-MM-dd'),
     items: [],
     clauses: [],
     value: 0,
@@ -816,7 +815,7 @@ export default function ContrattiPage() {
               {wizardStep === 4 && (
                 <div className="flex-1 overflow-y-auto p-10 space-y-10"><div className="max-w-4xl mx-auto space-y-10">
                   <Card className="p-8 rounded-[2rem] bg-white shadow-sm space-y-6"><h3 className="text-xl font-black uppercase tracking-tight flex items-center gap-2"><Paperclip className="h-6 w-6 text-primary" /> Allegati</h3>
-                    <div className="border-2 border-dashed rounded-3xl p-10 text-center bg-slate-50 cursor-pointer transition-all hover:bg-slate-100" onClick={()=>attachmentInputRef.current?.click()}><p className="font-black text-slate-600">Scegli file o trascina...</p><input type="file" className="hidden" ref={attachmentInputRef} onChange={async (e)=>{ const file=e.target.files?.[0]; if(!file)return; setIsUploadingAttachment(true); const url=await uploadFileToStorage(storage, file, `contracts/attachments/${Date.now()}_${file.name}`); setNewContractData({...newContractData, attachments:[...(newContractData.attachments||[]), {name:file.name, size: (file.size/1024).toFixed(1)+" KB", url}]}); setIsUploadingAttachment(false); }} /></div>
+                    <div className="border-2 border-dashed rounded-3xl p-10 text-center bg-slate-50 cursor-pointer transition-all hover:bg-slate-100" onClick={()=>attachmentInputRef.current?.click()+(<p className="font-black text-slate-600">Scegli file o trascina...</p>)}><input type="file" className="hidden" ref={attachmentInputRef} onChange={async (e)=>{ const file=e.target.files?.[0]; if(!file)return; setIsUploadingAttachment(true); const url=await uploadFileToStorage(storage, file, `contracts/attachments/${Date.now()}_${file.name}`); setNewContractData({...newContractData, attachments:[...(newContractData.attachments||[]), {name:file.name, size: (file.size/1024).toFixed(1)+" KB", url}]}); setIsUploadingAttachment(false); }} /></div>
                     <div className="grid gap-2">
                       {newContractData.attachments?.map((a, i) => (
                         <div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
@@ -916,9 +915,8 @@ export default function ContrattiPage() {
                   </Card>
                   <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
                     <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><History className="h-3 w-3" /> Timeline</h4>
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 gap-4">
                       <div><p className="text-[9px] font-black text-slate-400 uppercase">Stipula</p><p className="font-bold text-xs">{selectedViewContract?.startDate ? format(parseISO(selectedViewContract.startDate), 'dd/MM/yyyy') : 'N/D'}</p></div>
-                      <div><p className="text-[9px] font-black text-slate-400 uppercase">Scadenza</p><p className="font-bold text-xs">{selectedViewContract?.endDate ? format(parseISO(selectedViewContract.endDate), 'dd/MM/yyyy') : 'N/D'}</p></div>
                     </div>
                   </Card>
                 </div>

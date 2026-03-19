@@ -112,6 +112,8 @@ export default function ScadenzarioPage() {
 
       if (job.items) {
         job.items.forEach((item, index) => {
+          if (!item.plannedDeadline) return; // Se non ha scadenza, non va nello scadenzario
+          
           items.push({
             uniqueId: `${job.id}-${index}`,
             jobId: job.id, 
@@ -122,7 +124,7 @@ export default function ScadenzarioPage() {
             clientCity: client?.city || "",
             serviceName: item.name, 
             serviceId: item.serviceId,
-            deadline: item.plannedDeadline || job.endDate, 
+            deadline: item.plannedDeadline, 
             status: item.status || 'pending',
             createdBy: job.createdBy
           });
@@ -173,7 +175,6 @@ export default function ScadenzarioPage() {
       status: 'scheduled',
       type: 'manutenzione',
       startDate: format(new Date(), 'yyyy-MM-dd'),
-      endDate: manualTask.date,
       value: 0,
       clauses: [],
       createdBy: currentUserProfile.id,
@@ -205,9 +206,14 @@ export default function ScadenzarioPage() {
       return {
         ...item,
         status: 'pending',
-        plannedDeadline: importDeadlines[idx] || sourceContract.endDate
+        plannedDeadline: importDeadlines[idx]
       };
-    });
+    }).filter(i => i.plannedDeadline); // Solo quelli con scadenza impostata
+
+    if (itemsToSchedule.length === 0) {
+      toast({ title: "Attenzione", description: "Imposta almeno una data di scadenza.", variant: "destructive" });
+      return;
+    }
 
     const newJob: Contract = {
       id: `SCD-IMP-${Date.now()}`,
@@ -216,7 +222,6 @@ export default function ScadenzarioPage() {
       status: 'scheduled',
       type: sourceContract.type,
       startDate: format(new Date(), 'yyyy-MM-dd'),
-      endDate: Object.values(importDeadlines).sort().reverse()[0] || sourceContract.endDate,
       value: 0,
       clauses: [],
       createdBy: currentUserProfile.id,
