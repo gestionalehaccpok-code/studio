@@ -237,15 +237,42 @@ export default function ContrattiPage() {
   const vatAmount = useMemo(() => adjustedTotal * 0.22, [adjustedTotal]);
   const grandTotal = useMemo(() => adjustedTotal + vatAmount, [adjustedTotal, vatAmount]);
 
-  const residualAmount = useMemo(() => {
-    const viewing = allJobs.find(j => j.id === viewingPaymentsId);
-    if (!viewing) return 0;
-    const total = viewing.value || 0;
-    const initial = viewing.initialPayment || 0;
-    const extraPayments = (viewing.payments || []).reduce((acc, p) => acc + p.amount, 0);
-    const paidInstallments = (viewing.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
-    return Math.max(0, total - (initial + extraPayments + paidInstallments));
-  }, [allJobs, viewingPaymentsId]);
+  // Filtered List Logic
+  const filteredJobs = useMemo(() => {
+    if (!isMounted) return [];
+    
+    // Filtro base per ruolo
+    let baseJobs = allJobs;
+    if (!isAdminOrOffice && currentUserProfile) {
+      if (currentUserProfile.role === 'capo area') {
+        const teamIds = [currentUserProfile.id, ...(currentUserProfile.managedConsultantIds || [])];
+        baseJobs = allJobs.filter(j => teamIds.includes(j.createdBy || ""));
+      } else {
+        baseJobs = allJobs.filter(j => j.createdBy === currentUserProfile.id);
+      }
+    }
+
+    // Filtro Tab (Attivi vs Archiviati)
+    baseJobs = baseJobs.filter(j => activeListTab === 'active' ? j.status !== 'archived' : j.status === 'archived');
+
+    return baseJobs.filter(j => {
+      const client = allClients.find(c => c.id === j.clientId);
+      const matchesProtocol = !protocolFilter || j.id.toLowerCase().includes(protocolFilter.toLowerCase());
+      const matchesClient = !clientFilter || client?.name.toLowerCase().includes(clientFilter.toLowerCase());
+      const matchesCreator = creatorFilter === "all" || j.createdBy === creatorFilter;
+      const matchesPayment = paymentStatusFilter === "all" || j.paymentStatus === paymentStatusFilter;
+      
+      let matchesDate = true;
+      if (dateFrom || dateTo) {
+        const jDate = parseISO(j.startDate);
+        const start = dateFrom ? startOfDay(parseISO(dateFrom)) : startOfDay(new Date(0));
+        const end = dateTo ? endOfDay(parseISO(dateTo)) : endOfDay(new Date(8640000000000000));
+        matchesDate = isWithinInterval(jDate, { start, end });
+      }
+
+      return matchesProtocol && matchesClient && matchesCreator && matchesPayment && matchesDate;
+    }).sort((a, b) => b.id.localeCompare(a.id));
+  }, [allJobs, allClients, isMounted, protocolFilter, clientFilter, creatorFilter, paymentStatusFilter, dateFrom, dateTo, activeListTab, currentUserProfile, isAdminOrOffice]);
 
   const wizardInstallments = useMemo(() => {
     if (!newContractData.installmentsCount || newContractData.installmentsCount <= 1) return [];
@@ -388,6 +415,180 @@ export default function ContrattiPage() {
           <Button onClick={() => setIsNewJobOpen(true)} className="gap-2 rounded-xl shadow-lg h-11 px-6"><Plus className="h-4 w-4" /> Nuovo Contratto</Button>
         </div>
 
+        {/* Barre Filtri */}
+        <Card className="shadow-sm border-none bg-white p-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-6 items-end">
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Protocollo</Label>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input placeholder="PRT-..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs font-bold" value={protocolFilter} onChange={e=>setProtocolFilter(e.target.value)} />
+              </div>
+            </div>
+            
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Cliente</Label>
+              <div className="relative">
+                <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input placeholder="Filtra azienda..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs font-bold" value={clientFilter} onChange={e=>setClientFilter(e.target.value)} />
+              </div>
+            </div>
+
+            {isAdminOrOffice && (
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Consulente</Label>
+                <Select value={creatorFilter} onValueChange={setCreatorFilter}>
+                  <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold"><SelectValue placeholder="Tutti" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tutti i consulenti</SelectItem>
+                    {users.map(u => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Stato Incassi</Label>
+              <Select value={paymentStatusFilter} onValueChange={setPaymentStatusFilter}>
+                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold"><SelectValue placeholder="Tutti" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tutti gli stati</SelectItem>
+                  <SelectItem value="saldato">Saldato</SelectItem>
+                  <SelectItem value="da_incassare">Da Incassare</SelectItem>
+                  <SelectItem value="pagamento_rateale">Rateale</SelectItem>
+                  <SelectItem value="insoluto">Insoluto</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Dal</Label>
+              <Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold" />
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Button variant="ghost" size="sm" onClick={() => { setProtocolFilter(""); setClientFilter(""); setCreatorFilter("all"); setPaymentStatusFilter("all"); setDateFrom(""); setDateTo(""); }} className="text-[10px] font-black uppercase gap-2 h-10 px-4">
+                <X className="h-3 w-3" /> Reset
+              </Button>
+            </div>
+          </div>
+        </Card>
+
+        {/* Tab Lista e Tabella */}
+        <Tabs value={activeListTab} onValueChange={(v: any) => setActiveListTab(v)} className="space-y-6">
+          <TabsList className="bg-white border p-1 h-12 shadow-sm rounded-xl">
+            <TabsTrigger value="active" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
+              <ClipboardList className="h-4 w-4" /> Contratti Attivi
+            </TabsTrigger>
+            <TabsTrigger value="archived" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
+              <Archive className="h-4 w-4" /> Archivio Storico
+            </TabsTrigger>
+          </TabsList>
+
+          <Card className="shadow-sm border-none bg-white overflow-hidden">
+            <CardContent className="p-0">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-slate-50/50 h-12">
+                    <TableHead className="font-bold uppercase text-[10px] pl-6">ID Contratto</TableHead>
+                    <TableHead className="font-bold uppercase text-[10px]">Data</TableHead>
+                    <TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead>
+                    <TableHead className="font-bold uppercase text-[10px]">Valore Totale</TableHead>
+                    <TableHead className="font-bold uppercase text-[10px]">Acconto</TableHead>
+                    <TableHead className="font-bold uppercase text-[10px]">Incassi</TableHead>
+                    <TableHead className="font-bold uppercase text-[10px]">Avanzamento</TableHead>
+                    <TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredJobs.map((job) => {
+                    const client = allClients.find(c => c.id === job.clientId);
+                    const creator = users.find(u => u.id === job.createdBy);
+                    const totalItems = job.items?.length || 0;
+                    const completedItems = job.items?.filter(i => i.status === 'completed').length || 0;
+                    const progress = totalItems > 0 ? Math.round((completedItems / totalItems) * 100) : 0;
+
+                    return (
+                      <TableRow key={job.id} className="hover:bg-slate-50/50 transition-colors group">
+                        <TableCell className="pl-6">
+                          <div className="flex flex-col">
+                            <span className="font-black text-sm text-primary uppercase tracking-tight">{job.id}</span>
+                            <span className="text-[9px] text-muted-foreground font-black uppercase">Cons: {creator?.name || 'N/D'}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-xs font-bold text-slate-600">{format(parseISO(job.startDate), 'dd/MM/yyyy')}</TableCell>
+                        <TableCell>
+                          <div className="flex flex-col">
+                            <span className="font-bold text-sm text-slate-800 uppercase truncate max-w-[180px]">{client?.name || 'N/D'}</span>
+                            <span className="text-[9px] text-muted-foreground uppercase font-black">{client?.city} ({client?.province})</span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="font-black text-sm text-slate-700">€{job.value?.toLocaleString('it-IT')}</TableCell>
+                        <TableCell className="text-xs font-bold text-green-600">€{job.initialPayment?.toLocaleString('it-IT') || '0'}</TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className={cn(
+                            "text-[8px] font-black uppercase border-none px-2 h-5",
+                            job.paymentStatus === 'saldato' ? "bg-green-100 text-green-700" :
+                            job.paymentStatus === 'pagamento_rateale' ? "bg-blue-100 text-blue-700" :
+                            job.paymentStatus === 'insoluto' ? "bg-red-100 text-red-700" :
+                            "bg-slate-100 text-slate-600"
+                          )}>
+                            {job.paymentStatus?.replace('_', ' ')}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex flex-col gap-1 w-24">
+                            <div className="flex justify-between text-[8px] font-black uppercase text-muted-foreground">
+                              <span>Progresso</span>
+                              <span>{progress}%</span>
+                            </div>
+                            <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                              <div className="h-full bg-primary transition-all duration-500" style={{ width: `${progress}%` }} />
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right pr-6">
+                          <div className="flex justify-end gap-1">
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(job.id)}>
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                            {isAdminOrOffice && (
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500" onClick={() => setViewingPaymentsId(job.id)}>
+                                <Calculator className="h-4 w-4" />
+                              </Button>
+                            )}
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive"><Trash2 className="h-4 w-4" /></Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                                <AlertDialogHeader>
+                                  <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
+                                  <AlertDialogTitle className="text-2xl font-black">Annulla Pratica</AlertDialogTitle>
+                                  <AlertDialogDescription className="text-sm font-medium text-slate-600">Sei sicuro di voler eliminare definitivamente il protocollo <strong>{job.id}</strong>?</AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
+                                  <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
+                                  <AlertDialogAction onClick={() => deleteJob(job.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina Definitivamente</AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                  {filteredJobs.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={8} className="h-48 text-center text-muted-foreground italic">Nessun contratto trovato per i criteri selezionati.</TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </Tabs>
+
         {/* Wizard Nuovo Contratto */}
         <Dialog open={isNewJobOpen} onOpenChange={(open) => { setIsNewJobOpen(open); if(!open) resetWizard(); }}>
           <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
@@ -470,7 +671,28 @@ export default function ContrattiPage() {
                             <div className="md:col-span-2 text-right"><p className="text-[9px] font-black uppercase text-slate-400">Totale</p><p className="font-black text-primary">€{(item.price * (item.trainees?.filter(t=>!t.isFree).length || item.qty)).toLocaleString('it-IT')}</p></div>
                           </div>
                           {isFormazione && (
-                            <Tabs defaultValue="list" className="border-t pt-6"><div className="flex items-center justify-between mb-4"><TabsList className="bg-slate-50"><TabsTrigger value="list" className="text-[10px] font-black uppercase">Corsisti ({item.trainees?.length || 0})</TabsTrigger><TabsTrigger value="add" className="text-[10px] font-black uppercase">Aggiungi</TabsTrigger></TabsList></div>
+                            <Tabs defaultValue="list" className="border-t pt-6"><div className="flex items-center justify-between mb-4"><TabsList className="bg-slate-50"><TabsTrigger value="list" className="text-[10px] font-black uppercase">Corsisti ({item.trainees?.length || 0})</TabsTrigger><TabsTrigger value="add" className="text-[10px] font-black uppercase">Aggiungi</TabsTrigger></TabsList>
+                              <div className="flex gap-2">
+                                <Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[9px] uppercase gap-1.5" onClick={() => { setTargetTraineeItemIdx(idx); setIsImportTraineeModalOpen(true); }}><Import className="h-3 w-3" /> Importa</Button>
+                                <Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[9px] uppercase gap-1.5" onClick={() => traineeFileInputRef.current?.click()} disabled={isScanningTrainees[idx]}><Scan className="h-3 w-3" /> AI Scan</Button>
+                                <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*" onChange={async (e) => {
+                                  const file = e.target.files?.[0]; if(!file) return;
+                                  setIsScanningTrainees({...isScanningTrainees, [idx]: true});
+                                  const reader = new FileReader(); reader.onload = async (ev) => {
+                                    try {
+                                      const data = await extractTraineeData({ imageDataUri: ev.target?.result as string });
+                                      const next = [...(newContractData.items||[])];
+                                      const existing = next[idx].trainees || [];
+                                      const newAdded = data.trainees.map(t => ({ ...t, id: `TRN-${Date.now()}-${Math.random()}`, isFree: false }));
+                                      next[idx].trainees = [...existing, ...newAdded]; next[idx].qty = next[idx].trainees.length;
+                                      setNewContractData({...newContractData, items: next});
+                                      toast({ title: "Corsisti Estratti", description: `Aggiunti ${newAdded.length} nominativi.` });
+                                    } catch(err) { toast({ title: "Errore AI", variant: "destructive" }); }
+                                    finally { setIsScanningTrainees({...isScanningTrainees, [idx]: false}); }
+                                  }; reader.readAsDataURL(file);
+                                }} />
+                              </div>
+                            </div>
                               <TabsContent value="list"><div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                 {item.trainees?.map((t, tIdx) => (
                                   <div key={t.id} className="p-4 bg-slate-50 rounded-2xl flex items-center justify-between">
@@ -568,6 +790,63 @@ export default function ContrattiPage() {
               <div className="flex gap-2"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => wizardStep > 1 ? handleBackStep() : setIsNewJobOpen(false)}>{wizardStep === 1 ? "Annulla" : "Indietro"}</Button>
               {wizardStep >= 2 && <Button variant="outline" className="font-bold rounded-2xl h-12 px-8 border-primary text-primary" onClick={()=>handleSaveContract('draft')}>Salva Bozza</Button>}</div>
               <Button onClick={wizardStep < 7 ? handleNextStep : ()=>handleSaveContract('active')} disabled={wizardStep===6 && (signatureMethod==='grafica'?!hasSignature:enteredOtp!==randomOtp)} className="bg-primary text-white font-black px-12 rounded-2xl h-14 shadow-lg shadow-primary/20 transition-all hover:scale-105 gap-2">{wizardStep < 7 ? "Prosegui" : "Acquisisci Contratto"} {wizardStep < 7 ? <ChevronRight className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" />}</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modale Importazione Corsisti */}
+        <Dialog open={isImportTraineeModalOpen} onOpenChange={setIsImportTraineeModalOpen}>
+          <DialogContent className="sm:max-w-[600px] rounded-3xl border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-6 bg-slate-50 border-b">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-primary text-white rounded-xl"><Import className="h-6 w-6" /></div>
+                <DialogTitle className="text-xl font-black">Importa Corsisti</DialogTitle>
+              </div>
+            </DialogHeader>
+            <div className="p-6 space-y-4">
+              <p className="text-xs font-bold text-slate-500 uppercase">Seleziona i partecipanti inseriti in altri servizi:</p>
+              <ScrollArea className="h-[300px] pr-4">
+                <div className="space-y-2">
+                  {newContractData.items?.flatMap((item, sIdx) => {
+                    if (sIdx === targetTraineeItemIdx) return [];
+                    return (item.trainees || []).filter(t => 
+                      !newContractData.items![targetTraineeItemIdx!]?.trainees?.some(ext => ext.name === t.name)
+                    ).map(t => ({ ...t, sourceServiceName: item.name }));
+                  }).map((t, idx) => (
+                    <div key={idx} className="flex items-center space-x-3 p-3 bg-white border rounded-xl hover:bg-slate-50 transition-colors">
+                      <Checkbox id={`import-${idx}`} checked={selectedTraineesToImport.some(x => x.name === t.name)} onCheckedChange={(checked) => {
+                        if(checked) setSelectedTraineesToImport([...selectedTraineesToImport, t]);
+                        else setSelectedTraineesToImport(selectedTraineesToImport.filter(x => x.name !== t.name));
+                      }} />
+                      <div className="flex-1">
+                        <Label htmlFor={`import-${idx}`} className="cursor-pointer">
+                          <p className="text-sm font-black uppercase text-slate-800">{t.name}</p>
+                          <p className="text-[10px] text-muted-foreground font-bold">Da: {t.sourceServiceName}</p>
+                        </Label>
+                      </div>
+                    </div>
+                  ))}
+                  {(!newContractData.items || newContractData.items.every((item, idx) => idx === targetTraineeItemIdx || !item.trainees || item.trainees.length === 0)) && (
+                    <p className="text-center py-10 text-xs italic text-muted-foreground">Nessun corsista disponibile per l'importazione.</p>
+                  )}
+                </div>
+              </ScrollArea>
+            </div>
+            <DialogFooter className="p-6 bg-slate-50 border-t">
+              <Button variant="ghost" onClick={() => { setIsImportTraineeModalOpen(false); setSelectedTraineesToImport([]); }} className="font-bold">Annulla</Button>
+              <Button onClick={() => {
+                if (targetTraineeItemIdx !== null) {
+                  const next = [...(newContractData.items||[])];
+                  const existing = next[targetTraineeItemIdx].trainees || [];
+                  const newAdded = selectedTraineesToImport.map(t => ({ ...t, id: `TRN-${Date.now()}-${Math.random()}` }));
+                  next[targetTraineeItemIdx].trainees = [...existing, ...newAdded];
+                  next[targetTraineeItemIdx].qty = next[targetTraineeItemIdx].trainees.length;
+                  setNewContractData({...newContractData, items: next});
+                  setIsImportTraineeModalOpen(false);
+                  setSelectedTraineesToImport([]);
+                  toast({ title: "Importazione Completata" });
+                }
+              }} className="font-black px-8">Importa {selectedTraineesToImport.length} Selezionati</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
