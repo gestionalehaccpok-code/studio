@@ -788,30 +788,35 @@ export default function ContrattiPage() {
                             <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => setViewingPaymentsId(job.id)} title="Pagamenti">
                               <Euro className="h-4 w-4" />
                             </Button>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" onClick={() => setAssigningWorkId(job.id)} title="Lavorazione">
-                              <ClipboardList className="h-4 w-4" />
-                            </Button>
-                            {isArchivable && activeListTab === 'active' && (
-                              <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500" onClick={() => updateJob(job.id, { status: 'archived' })} title="Archivia">
-                                <Archive className="h-4 w-4" />
-                              </Button>
+                            
+                            {isAdminOrOffice && (
+                              <>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" onClick={() => setAssigningWorkId(job.id)} title="Lavorazione">
+                                  <ClipboardList className="h-4 w-4" />
+                                </Button>
+                                {isArchivable && activeListTab === 'active' && (
+                                  <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500" onClick={() => updateJob(job.id, { status: 'archived' })} title="Archivia">
+                                    <Archive className="h-4 w-4" />
+                                  </Button>
+                                )}
+                                <AlertDialog>
+                                  <AlertDialogTrigger asChild>
+                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive"><Trash2 className="h-4 w-4" /></Button>
+                                  </AlertDialogTrigger>
+                                  <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                                    <AlertDialogHeader>
+                                      <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
+                                      <AlertDialogTitle className="text-2xl font-black">Annulla Pratica</AlertDialogTitle>
+                                      <AlertDialogDescription className="text-sm font-medium text-slate-600">Sei sicuro di voler eliminare definitivamente il protocollo <strong>{job.id}</strong>?</AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
+                                      <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
+                                      <AlertDialogAction onClick={() => deleteJob(job.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina Definitivamente</AlertDialogAction>
+                                    </AlertDialogFooter>
+                                  </AlertDialogContent>
+                                </AlertDialog>
+                              </>
                             )}
-                            <AlertDialog>
-                              <AlertDialogTrigger asChild>
-                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive"><Trash2 className="h-4 w-4" /></Button>
-                              </AlertDialogTrigger>
-                              <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
-                                <AlertDialogHeader>
-                                  <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
-                                  <AlertDialogTitle className="text-2xl font-black">Annulla Pratica</AlertDialogTitle>
-                                  <AlertDialogDescription className="text-sm font-medium text-slate-600">Sei sicuro di voler eliminare definitivamente il protocollo <strong>{job.id}</strong>?</AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
-                                  <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
-                                  <AlertDialogAction onClick={() => deleteJob(job.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina Definitivamente</AlertDialogAction>
-                                </AlertDialogFooter>
-                              </AlertDialogContent>
-                            </AlertDialog>
                           </div>
                         </TableCell>
                       </TableRow>
@@ -1324,26 +1329,30 @@ export default function ContrattiPage() {
                     <Card className="p-4 border-none shadow-sm bg-orange-50/50"><Label className="text-[9px] font-black uppercase text-orange-600">Residuo da Versare</Label><p className="text-xl font-black text-orange-700">€{(selectedPaymentContract.value - ((selectedPaymentContract.initialPayment || 0) + (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0) + (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0))).toLocaleString('it-IT')}</p></Card>
                   </div>
 
-                  <Card className="p-6 border-none shadow-sm space-y-4">
-                    <h4 className="text-[10px] font-black uppercase text-slate-500 tracking-widest border-b pb-2 flex items-center gap-2"><Banknote className="h-3.5 w-3.5" /> Registra Nuovo Incasso</h4>
-                    <div className="grid grid-cols-3 gap-4 items-end">
-                      <div className="space-y-1.5"><Label className="text-[9px] font-black uppercase">Importo (€)</Label><Input type="number" value={newPaymentAmount} onChange={e=>setNewPaymentAmount(e.target.value)} className="h-10" /></div>
-                      <div className="space-y-1.5"><Label className="text-[9px] font-black uppercase">Metodo</Label><Select value={newPaymentMethod} onValueChange={setNewPaymentMethod}><SelectTrigger className="h-10"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="contanti">Contanti</SelectItem><SelectItem value="assegno">Assegno</SelectItem><SelectItem value="bonifico">Bonifico</SelectItem><SelectItem value="carta_credito">Carta di Credito</SelectItem></SelectContent></Select></div>
-                      <Button className="h-10 font-black bg-green-600 hover:bg-green-700" onClick={handleRegisterPayment}>Salva Incasso</Button>
-                    </div>
-                    <div className="space-y-1.5"><Label className="text-[9px] font-black uppercase">Note / Estremi</Label><Input value={newPaymentNote} onChange={e=>setNewPaymentNote(e.target.value)} placeholder="es. Bonifico n. 123 del..." className="h-10" /></div>
-                  </Card>
+                  {isAdminOrOffice && (
+                    <Card className="p-6 border-none shadow-sm space-y-4">
+                      <h4 className="text-[10px] font-black uppercase text-slate-500 tracking-widest border-b pb-2 flex items-center gap-2"><Banknote className="h-3.5 w-3.5" /> Registra Nuovo Incasso</h4>
+                      <div className="grid grid-cols-3 gap-4 items-end">
+                        <div className="space-y-1.5"><Label className="text-[9px] font-black uppercase">Importo (€)</Label><Input type="number" value={newPaymentAmount} onChange={e=>setNewPaymentAmount(e.target.value)} className="h-10" /></div>
+                        <div className="space-y-1.5"><Label className="text-[9px] font-black uppercase">Metodo</Label><Select value={newPaymentMethod} onValueChange={setNewPaymentMethod}><SelectTrigger className="h-10"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="contanti">Contanti</SelectItem><SelectItem value="assegno">Assegno</SelectItem><SelectItem value="bonifico">Bonifico</SelectItem><SelectItem value="carta_credito">Carta di Credito</SelectItem></SelectContent></Select></div>
+                        <Button className="h-10 font-black bg-green-600 hover:bg-green-700" onClick={handleRegisterPayment}>Salva Incasso</Button>
+                      </div>
+                      <div className="space-y-1.5"><Label className="text-[9px] font-black uppercase">Note / Estremi</Label><Input value={newPaymentNote} onChange={e=>setNewPaymentNote(e.target.value)} placeholder="es. Bonifico n. 123 del..." className="h-10" /></div>
+                    </Card>
+                  )}
 
                   <div className="space-y-4">
                     <div className="flex items-center justify-between border-b pb-2">
                       <h4 className="text-[10px] font-black uppercase text-slate-500 tracking-widest flex items-center gap-2"><Calendar className="h-3.5 w-3.5" /> Piano Rateale</h4>
-                      {selectedPaymentContract.installments && selectedPaymentContract.installments.length > 0 ? (
-                        <Button variant="ghost" size="sm" className="text-destructive font-bold h-7 gap-1" onClick={handleClearInstallments}><Trash className="h-3 w-3" /> Annulla Piano</Button>
-                      ) : (
-                        <div className="flex items-center gap-2">
-                          <Select value={newInstallmentCount} onValueChange={setNewInstallmentCount}><SelectTrigger className="h-8 w-24 text-xs"><SelectValue /></SelectTrigger><SelectContent>{[2,3,4,5,6,12].map(n=>(<SelectItem key={n} value={n.toString()}>{n} Rate</SelectItem>))}</SelectContent></Select>
-                          <Button size="sm" className="h-8 font-black" onClick={handleCreateInstallments}>Crea Piano</Button>
-                        </div>
+                      {isAdminOrOffice && (
+                        selectedPaymentContract.installments && selectedPaymentContract.installments.length > 0 ? (
+                          <Button variant="ghost" size="sm" className="text-destructive font-bold h-7 gap-1" onClick={handleClearInstallments}><Trash className="h-3 w-3" /> Annulla Piano</Button>
+                        ) : (
+                          <div className="flex items-center gap-2">
+                            <Select value={newInstallmentCount} onValueChange={setNewInstallmentCount}><SelectTrigger className="h-8 w-24 text-xs"><SelectValue /></SelectTrigger><SelectContent>{[2,3,4,5,6,12].map(n=>(<SelectItem key={n} value={n.toString()}>{n} Rate</SelectItem>))}</SelectContent></Select>
+                            <Button size="sm" className="h-8 font-black" onClick={handleCreateInstallments}>Crea Piano</Button>
+                          </div>
+                        )
                       )}
                     </div>
                     {selectedPaymentContract.installments && selectedPaymentContract.installments.length > 0 ? (
@@ -1356,12 +1365,17 @@ export default function ContrattiPage() {
                             </div>
                             <div className="flex items-center gap-4">
                               <span className="text-sm font-black">€{inst.amount.toLocaleString('it-IT')}</span>
-                              <Checkbox checked={inst.paid} onCheckedChange={(checked) => {
-                                const nextInst = [...(selectedPaymentContract.installments || [])];
-                                nextInst[i] = { ...nextInst[i], paid: !!checked, paidDate: !!checked ? format(new Date(), 'dd/MM/yyyy') : undefined };
-                                const allPaid = nextInst.every(x => x.paid);
-                                updateJob(selectedPaymentContract.id, { installments: nextInst, paymentStatus: allPaid ? 'saldato' : 'pagamento_rateale' });
-                              }} />
+                              <Checkbox 
+                                checked={inst.paid} 
+                                disabled={!isAdminOrOffice}
+                                onCheckedChange={(checked) => {
+                                  if (!isAdminOrOffice) return;
+                                  const nextInst = [...(selectedPaymentContract.installments || [])];
+                                  nextInst[i] = { ...nextInst[i], paid: !!checked, paidDate: !!checked ? format(new Date(), 'dd/MM/yyyy') : undefined };
+                                  const allPaid = nextInst.every(x => x.paid);
+                                  updateJob(selectedPaymentContract.id, { installments: nextInst, paymentStatus: allPaid ? 'saldato' : 'pagamento_rateale' });
+                                }} 
+                              />
                             </div>
                           </div>
                         ))}
