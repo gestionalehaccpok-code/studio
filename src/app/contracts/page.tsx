@@ -58,7 +58,8 @@ import {
   Wand2,
   Copy,
   CreditCard,
-  Wallet
+  Wallet,
+  Tag
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -91,7 +92,7 @@ export default function ContrattiPage() {
   const { jobs: allJobs, addJob, updateJob, deleteJob } = useJobs();
   const { clients: allClients } = useClients();
   const { users } = useUsers();
-  const { services: catalogServices } = useServices();
+  const { services: catalogServices, categories } = useServices();
   const { addNotification } = useNotifications();
   const { user: authUser } = useUser();
   const { toast } = useToast();
@@ -153,6 +154,8 @@ export default function ContrattiPage() {
   const [isSuggestingClauses, setIsSuggestingClauses] = useState(false);
   const [clientSearch, setClientSearch] = useState("");
   const [serviceSearch, setServiceSearch] = useState("");
+  const [selectedWizardCategory, setSelectedWizardCategory] = useState<string>("all");
+  const [selectedWizardSubcategory, setSelectedWizardSubcategory] = useState<string>("all");
 
   useEffect(() => {
     setIsMounted(true);
@@ -190,75 +193,6 @@ export default function ContrattiPage() {
     if (!viewingPayments) return 0;
     return calculateResidual(viewingPayments);
   }, [viewingPayments]);
-
-  // Accounting Handlers
-  const handleAddPayment = () => {
-    if (!isAdminOrOffice || !viewingPaymentsId || newPayment.amount <= 0) return;
-    const payment: PaymentEntry = {
-      id: `PAY-${Date.now()}`,
-      amount: newPayment.amount,
-      method: newPayment.method,
-      date: format(parseISO(newPayment.date), 'dd/MM/yyyy'),
-    };
-    const currentPayments = viewingPayments?.payments || [];
-    updateJob(viewingPaymentsId, { payments: [...currentPayments, payment] });
-    setIsRegisterPaymentOpen(false);
-    setNewPayment({ amount: 0, method: "bonifico", date: format(new Date(), 'yyyy-MM-dd') });
-    toast({ title: "Incasso Registrato" });
-  };
-
-  const handleRemovePayment = (payId: string) => {
-    if (!isAdminOrOffice || !viewingPaymentsId || !viewingPayments) return;
-    const updated = (viewingPayments.payments || []).filter(p => p.id !== payId);
-    updateJob(viewingPaymentsId, { payments: updated });
-    toast({ title: "Registrazione Eliminata" });
-  };
-
-  const handleGeneratePlan = () => {
-    if (!isAdminOrOffice || !viewingPaymentsId || !viewingPayments || planConfig.count <= 0) return;
-    const amountPerInst = parseFloat((residualAmount / planConfig.count).toFixed(2));
-    const insts: Installment[] = [];
-    let currentStartDate = parseISO(planConfig.startDate);
-
-    for (let i = 0; i < planConfig.count; i++) {
-      insts.push({
-        date: format(currentStartDate, 'dd/MM/yyyy'),
-        amount: i === planConfig.count - 1 ? residualAmount - (amountPerInst * (planConfig.count - 1)) : amountPerInst,
-        paid: false
-      });
-      currentStartDate = addMonths(currentStartDate, 1);
-    }
-
-    updateJob(viewingPaymentsId, { installments: insts, paymentStatus: 'pagamento_rateale' });
-    setIsInstallmentPlanOpen(false);
-    toast({ title: "Piano Rateale Generato", description: `Create ${planConfig.count} rate mensili.` });
-  };
-
-  const handleRemovePlan = () => {
-    if (!isAdminOrOffice || !viewingPaymentsId) return;
-    updateJob(viewingPaymentsId, { installments: [], paymentStatus: 'da_incassare' });
-    toast({ title: "Piano Rateale Rimosso" });
-  };
-
-  const handleConfirmInstallmentPaid = () => {
-    if (!isAdminOrOffice || !viewingPaymentsId || !viewingPayments || confirmPaymentDate.instIdx === -1) return;
-    const insts = [...(viewingPayments.installments || [])];
-    insts[confirmPaymentDate.instIdx] = {
-      ...insts[confirmPaymentDate.instIdx],
-      paid: true,
-      paidDate: format(parseISO(confirmPaymentDate.date), 'dd/MM/yyyy')
-    };
-    
-    // Check if fully paid
-    const isAllPaid = insts.every(i => i.paid);
-    updateJob(viewingPaymentsId, { 
-      installments: insts, 
-      paymentStatus: isAllPaid && residualAmount - insts[confirmPaymentDate.instIdx].amount <= 0.01 ? 'saldato' : 'parziale' 
-    });
-    
-    setConfirmPaymentDate({ open: false, instIdx: -1, date: format(new Date(), 'yyyy-MM-dd') });
-    toast({ title: "Rata Saldata" });
-  };
 
   // Wizard Handlers
   const handleNextStep = () => {
@@ -339,11 +273,93 @@ export default function ContrattiPage() {
     setWizardStep(1);
     setClientSearch("");
     setServiceSearch("");
+    setSelectedWizardCategory("all");
+    setSelectedWizardSubcategory("all");
     setNewContractData({
       clientId: "", title: "", type: "consulenza", startDate: format(new Date(), 'yyyy-MM-dd'),
       endDate: format(addMonths(new Date(), 12), 'yyyy-MM-dd'), items: [], clauses: [], value: 0,
       initialPayment: 0, officeNotes: "",
     });
+  };
+
+  const filteredWizardServices = useMemo(() => {
+    return catalogServices.filter(s => {
+      const matchesSearch = s.name.toLowerCase().includes(serviceSearch.toLowerCase());
+      const matchesCat = selectedWizardCategory === "all" || s.category === selectedWizardCategory;
+      const matchesSub = selectedWizardSubcategory === "all" || s.subcategory === selectedWizardSubcategory;
+      return matchesSearch && matchesCat && matchesSub;
+    });
+  }, [catalogServices, serviceSearch, selectedWizardCategory, selectedWizardSubcategory]);
+
+  const activeWizardCategoryObj = useMemo(() => {
+    return categories.find(c => c.name === selectedWizardCategory);
+  }, [categories, selectedWizardCategory]);
+
+  const handleAddPayment = () => {
+    if (!isAdminOrOffice || !viewingPaymentsId || newPayment.amount <= 0) return;
+    const payment: PaymentEntry = {
+      id: `PAY-${Date.now()}`,
+      amount: newPayment.amount,
+      method: newPayment.method,
+      date: format(parseISO(newPayment.date), 'dd/MM/yyyy'),
+    };
+    const currentPayments = viewingPayments?.payments || [];
+    updateJob(viewingPaymentsId, { payments: [...currentPayments, payment] });
+    setIsRegisterPaymentOpen(false);
+    setNewPayment({ amount: 0, method: "bonifico", date: format(new Date(), 'yyyy-MM-dd') });
+    toast({ title: "Incasso Registrato" });
+  };
+
+  const handleRemovePayment = (payId: string) => {
+    if (!isAdminOrOffice || !viewingPaymentsId || !viewingPayments) return;
+    const updated = (viewingPayments.payments || []).filter(p => p.id !== payId);
+    updateJob(viewingPaymentsId, { payments: updated });
+    toast({ title: "Registrazione Eliminata" });
+  };
+
+  const handleGeneratePlan = () => {
+    if (!isAdminOrOffice || !viewingPaymentsId || !viewingPayments || planConfig.count <= 0) return;
+    const amountPerInst = parseFloat((residualAmount / planConfig.count).toFixed(2));
+    const insts: Installment[] = [];
+    let currentStartDate = parseISO(planConfig.startDate);
+
+    for (let i = 0; i < planConfig.count; i++) {
+      insts.push({
+        date: format(currentStartDate, 'dd/MM/yyyy'),
+        amount: i === planConfig.count - 1 ? residualAmount - (amountPerInst * (planConfig.count - 1)) : amountPerInst,
+        paid: false
+      });
+      currentStartDate = addMonths(currentStartDate, 1);
+    }
+
+    updateJob(viewingPaymentsId, { installments: insts, paymentStatus: 'pagamento_rateale' });
+    setIsInstallmentPlanOpen(false);
+    toast({ title: "Piano Rateale Generato", description: `Create ${planConfig.count} rate mensili.` });
+  };
+
+  const handleRemovePlan = () => {
+    if (!isAdminOrOffice || !viewingPaymentsId) return;
+    updateJob(viewingPaymentsId, { installments: [], paymentStatus: 'da_incassare' });
+    toast({ title: "Piano Rateale Rimosso" });
+  };
+
+  const handleConfirmInstallmentPaid = () => {
+    if (!isAdminOrOffice || !viewingPaymentsId || !viewingPayments || confirmPaymentDate.instIdx === -1) return;
+    const insts = [...(viewingPayments.installments || [])];
+    insts[confirmPaymentDate.instIdx] = {
+      ...insts[confirmPaymentDate.instIdx],
+      paid: true,
+      paidDate: format(parseISO(confirmPaymentDate.date), 'dd/MM/yyyy')
+    };
+    
+    const isAllPaid = insts.every(i => i.paid);
+    updateJob(viewingPaymentsId, { 
+      installments: insts, 
+      paymentStatus: isAllPaid && residualAmount - insts[confirmPaymentDate.instIdx].amount <= 0.01 ? 'saldato' : 'parziale' 
+    });
+    
+    setConfirmPaymentDate({ open: false, instIdx: -1, date: format(new Date(), 'yyyy-MM-dd') });
+    toast({ title: "Rata Saldata" });
   };
 
   const openAssignmentModal = (contract: Contract) => {
@@ -944,19 +960,64 @@ export default function ContrattiPage() {
               {wizardStep === 2 && (
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 animate-in fade-in slide-in-from-bottom-2">
                   <div className="space-y-6">
-                    <Label className="text-[10px] font-black uppercase text-slate-500 ml-1">Catalogo Prestazioni</Label>
+                    <div className="flex items-center gap-2 mb-2">
+                      <Tag className="h-4 w-4 text-primary" />
+                      <h3 className="text-sm font-black uppercase text-slate-700">Filtra Catalogo</h3>
+                    </div>
+                    
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Categoria</Label>
+                        <Select value={selectedWizardCategory} onValueChange={(v) => { setSelectedWizardCategory(v); setSelectedWizardSubcategory("all"); }}>
+                          <SelectTrigger className="h-11 rounded-xl border-none shadow-sm bg-white font-bold">
+                            <SelectValue placeholder="Tutte" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">Tutte le categorie</SelectItem>
+                            {categories.map(cat => (
+                              <SelectItem key={cat.id} value={cat.name}>{cat.name}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Sottocategoria</Label>
+                        <Select value={selectedWizardSubcategory} onValueChange={setSelectedWizardSubcategory} disabled={selectedWizardCategory === 'all'}>
+                          <SelectTrigger className="h-11 rounded-xl border-none shadow-sm bg-white font-bold">
+                            <SelectValue placeholder="Tutte" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">Tutte le sottocategorie</SelectItem>
+                            {activeWizardCategoryObj?.subcategories.map((sub, idx) => (
+                              <SelectItem key={idx} value={sub}>{sub}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+
                     <div className="relative">
                       <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      <Input placeholder="Filtra servizi..." value={serviceSearch} onChange={e=>setServiceSearch(e.target.value)} className="pl-9 h-11 rounded-xl border-none shadow-sm bg-white" />
+                      <Input placeholder="Cerca servizio per nome..." value={serviceSearch} onChange={e=>setServiceSearch(e.target.value)} className="pl-9 h-11 rounded-xl border-none shadow-sm bg-white" />
                     </div>
-                    <ScrollArea className="h-[450px] pr-4">
+
+                    <ScrollArea className="h-[380px] pr-4">
                       <div className="grid gap-3">
-                        {catalogServices.filter(s => s.name.toLowerCase().includes(serviceSearch.toLowerCase())).map(service => (
+                        {filteredWizardServices.map(service => (
                           <Card key={service.id} className="p-4 hover:border-primary/30 transition-all group bg-white shadow-sm border-none">
                             <div className="flex items-center justify-between">
                               <div>
                                 <p className="font-bold text-sm text-slate-700">{service.name}</p>
-                                <p className="text-[10px] font-black text-primary uppercase">{service.category}</p>
+                                <div className="flex items-center gap-2 mt-1">
+                                  <Badge variant="outline" className="text-[8px] font-black uppercase text-primary border-primary/10">
+                                    {service.category}
+                                  </Badge>
+                                  {service.subcategory && (
+                                    <Badge variant="outline" className="text-[8px] font-black uppercase text-slate-400">
+                                      {service.subcategory}
+                                    </Badge>
+                                  )}
+                                </div>
                               </div>
                               <div className="flex items-center gap-4">
                                 <span className="font-black text-slate-900">€{service.price}</span>
@@ -967,6 +1028,11 @@ export default function ContrattiPage() {
                             </div>
                           </Card>
                         ))}
+                        {filteredWizardServices.length === 0 && (
+                          <div className="h-32 flex flex-col items-center justify-center text-muted-foreground bg-white/50 rounded-2xl border-2 border-dashed border-slate-200">
+                            <p className="text-xs font-bold italic">Nessun servizio corrispondente ai filtri.</p>
+                          </div>
+                        )}
                       </div>
                     </ScrollArea>
                   </div>
