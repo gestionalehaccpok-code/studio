@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -160,13 +159,17 @@ export default function ContrattiPage() {
     [allJobs, viewingPaymentsId]
   );
 
+  const calculateResidual = (contract: Contract) => {
+    const total = contract.value || 0;
+    const initial = contract.initialPayment || 0;
+    const extraPayments = (contract.payments || []).reduce((acc, p) => acc + p.amount, 0);
+    const paidInstallments = (contract.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+    return Math.max(0, total - (initial + extraPayments + paidInstallments));
+  };
+
   const residualAmount = useMemo(() => {
     if (!viewingPayments) return 0;
-    const total = viewingPayments.value || 0;
-    const initial = viewingPayments.initialPayment || 0;
-    const extraPayments = (viewingPayments.payments || []).reduce((acc, p) => acc + p.amount, 0);
-    const paidInstallments = (viewingPayments.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
-    return Math.max(0, total - (initial + extraPayments + paidInstallments));
+    return calculateResidual(viewingPayments);
   }, [viewingPayments]);
 
   // Accounting Handlers
@@ -383,32 +386,43 @@ export default function ContrattiPage() {
   const filteredContracts = useMemo(() => {
     if (!currentUserProfile || !isMounted) return [];
     const role = currentUserProfile.role; const myId = currentUserProfile.id; const managedIds = currentUserProfile.managedConsultantIds || [];
+    const now = new Date();
+
     return allJobs.filter(j => !j.id.startsWith('SCD-')).filter(contract => {
       let isVisible = role === 'superadmin' || role === 'ufficio' || (role === 'capo area' && [myId, ...managedIds].includes(contract.createdBy || "")) || contract.createdBy === myId;
       if (!isVisible) return false;
+      
       const matchesSearch = contract.id.toLowerCase().includes(protocolFilter.toLowerCase());
       const client = allClients.find(c => c.id === contract.clientId);
       const matchesClient = !clientFilter || (client?.name.toLowerCase().includes(clientFilter.toLowerCase()));
       const matchesCreator = creatorFilter === "all" || contract.createdBy === creatorFilter;
+      
       const calculateProgress = (items?: any[]) => {
         if (!items || items.length === 0) return 0;
         const completed = items.filter(i => i.status === 'completed').length;
         return Math.round((completed / items.length) * 100);
       };
+      
       const progress = calculateProgress(contract.items);
       let matchesProgress = true;
       if (progressFilter === 'completed') matchesProgress = progress === 100;
       else if (progressFilter === 'in_progress') matchesProgress = progress > 0 && progress < 100;
       else if (progressFilter === 'pending') matchesProgress = progress === 0;
-      const isOverdue = contract.startDate && contract.paymentStatus !== 'saldato' && differenceInDays(new Date(), parseISO(contract.startDate)) > 60;
+      
+      const residual = calculateResidual(contract);
+      const isOverdue = contract.startDate && residual > 0.01 && differenceInDays(now, parseISO(contract.startDate)) > 60;
+      
       const effectiveStatus = isOverdue ? 'insoluto' : (contract.paymentStatus || 'da_incassare');
       const matchesPayment = paymentStatusFilter === "all" || effectiveStatus === paymentStatusFilter;
+      
       const jobDate = parseISO(contract.startDate);
       const matchesDate = isWithinInterval(jobDate, { 
         start: startOfDay(parseISO(dateFrom || "1970-01-01")), 
         end: endOfDay(parseISO(dateTo || "2100-01-01")) 
       });
+      
       const matchesStatusTab = activeListTab === 'archived' ? contract.status === 'archived' : contract.status !== 'archived';
+      
       return matchesSearch && matchesClient && matchesCreator && matchesProgress && matchesPayment && matchesDate && matchesStatusTab;
     });
   }, [allJobs, protocolFilter, clientFilter, creatorFilter, progressFilter, paymentStatusFilter, dateFrom, dateTo, activeListTab, allClients, currentUserProfile, isMounted]);
@@ -430,11 +444,11 @@ export default function ContrattiPage() {
           </Button>
         </div>
 
-        {/* Filtri Avanzati */}
+        {/* Filtri Avanzati Riorganizzati per Stabilità Build */}
         <Card className="shadow-sm border-none bg-white p-6">
           <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-6 items-end">
             <div className="space-y-1.5">
-              <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground">Protocollo</Label>
+              <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Protocollo</Label>
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input 
@@ -447,7 +461,7 @@ export default function ContrattiPage() {
             </div>
             
             <div className="space-y-1.5">
-              <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground">Ragione Sociale</Label>
+              <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Ragione Sociale</Label>
               <div className="relative">
                 <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input 
@@ -461,7 +475,7 @@ export default function ContrattiPage() {
             
             {isAdminOrOffice && (
               <div className="space-y-1.5">
-                <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground">Consulente</Label>
+                <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Consulente</Label>
                 <Select value={creatorFilter} onValueChange={setCreatorFilter}>
                   <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs">
                     <SelectValue placeholder="Tutti" />
@@ -477,7 +491,7 @@ export default function ContrattiPage() {
             )}
             
             <div className="space-y-1.5">
-              <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground">Andamento</Label>
+              <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Andamento</Label>
               <Select value={progressFilter} onValueChange={setProgressFilter}>
                 <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs">
                   <SelectValue placeholder="Tutti" />
@@ -492,7 +506,7 @@ export default function ContrattiPage() {
             </div>
             
             <div className="space-y-1.5">
-              <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground">Stato Pagamento</Label>
+              <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Stato Pagamento</Label>
               <Select value={paymentStatusFilter} onValueChange={setPaymentStatusFilter}>
                 <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs">
                   <SelectValue placeholder="Tutti" />
@@ -522,7 +536,6 @@ export default function ContrattiPage() {
           </div>
         </Card>
 
-        {/* Tabella Contratti */}
         <Tabs value={activeListTab} onValueChange={(v: any) => setActiveListTab(v)} className="space-y-6">
           <TabsList className="bg-white border p-1 h-12 shadow-sm rounded-xl">
             <TabsTrigger value="active" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
@@ -538,7 +551,7 @@ export default function ContrattiPage() {
               <Table>
                 <TableHeader>
                   <TableRow className="bg-slate-50/50 h-12">
-                    <TableHead className="font-bold uppercase text-[10px] pl-6">Data Inizio</TableHead>
+                    <TableHead className="font-bold uppercase text-[10px] pl-6">Data Stipula</TableHead>
                     <TableHead className="font-bold uppercase text-[10px]">Protocollo</TableHead>
                     <TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead>
                     <TableHead className="font-bold uppercase text-[10px]">Andamento</TableHead>
@@ -555,7 +568,9 @@ export default function ContrattiPage() {
                       return Math.round((completed / items.length) * 100);
                     };
                     const progress = calculateProgress(contract.items);
-                    const isOverdue = contract.startDate && contract.paymentStatus !== 'saldato' && differenceInDays(new Date(), parseISO(contract.startDate)) > 60;
+                    const residual = calculateResidual(contract);
+                    const isOverdue = contract.startDate && residual > 0.01 && differenceInDays(new Date(), parseISO(contract.startDate)) > 60;
+                    
                     return (
                       <TableRow key={contract.id} className="hover:bg-slate-50/50 transition-colors group">
                         <TableCell className="text-xs font-medium text-slate-500 pl-6">{contract.startDate}</TableCell>
@@ -570,9 +585,17 @@ export default function ContrattiPage() {
                           </div>
                         </TableCell>
                         <TableCell>
-                          {isOverdue ? <Badge variant="destructive" className="bg-red-600 uppercase text-[9px] font-black flex items-center gap-1"><AlertTriangle className="h-2.5 w-2.5" /> Insoluto</Badge> : 
-                           contract.paymentStatus === 'saldato' ? <Badge className="bg-green-600 uppercase text-[9px] font-black">Saldato</Badge> : 
-                           <Badge variant="outline" className="text-blue-600 border-blue-200 uppercase text-[9px] font-black bg-blue-50">Attesa</Badge>}
+                          {isOverdue ? (
+                            <Badge variant="destructive" className="bg-red-600 uppercase text-[9px] font-black flex items-center gap-1">
+                              <AlertTriangle className="h-2.5 w-2.5" /> Insoluto
+                            </Badge>
+                          ) : contract.paymentStatus === 'saldato' ? (
+                            <Badge className="bg-green-600 uppercase text-[9px] font-black">Saldato</Badge>
+                          ) : (
+                            <Badge variant="outline" className="text-blue-600 border-blue-200 uppercase text-[9px] font-black bg-blue-50">
+                              {contract.paymentStatus === 'parziale' ? 'Parziale' : 'Da Incassare'}
+                            </Badge>
+                          )}
                         </TableCell>
                         <TableCell className="text-right font-black text-primary">€{contract.value.toLocaleString('it-IT')}</TableCell>
                         <TableCell className="text-right pr-6">
@@ -628,7 +651,7 @@ export default function ContrattiPage() {
           </Card>
         </Tabs>
 
-        {/* Modal Riepilogo Contabile Avanzato */}
+        {/* Modal Riepilogo Contabile */}
         <Dialog open={!!viewingPaymentsId} onOpenChange={(open) => !open && setViewingPaymentsId(null)}>
           <DialogContent className="sm:max-w-[900px] h-[85vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">

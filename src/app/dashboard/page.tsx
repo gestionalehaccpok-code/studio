@@ -63,10 +63,6 @@ export default function DashboardPage() {
     return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
   }, [authUser, users]);
 
-  const isOfficeUser = currentUserProfile?.role === 'ufficio';
-  const isSuperadmin = currentUserProfile?.role === 'superadmin';
-  const isConsultant = currentUserProfile?.role === 'consulente';
-
   const accessibleData = useMemo(() => {
     if (!currentUserProfile || !isMounted) return { jobs: [], clients: [] };
     const role = currentUserProfile.role; const myId = currentUserProfile.id; const managedIds = currentUserProfile.managedConsultantIds || [];
@@ -86,30 +82,44 @@ export default function DashboardPage() {
   const stats = useMemo(() => {
     if (!isMounted || !startDate || !endDate) return [];
     const start = parseISO(startDate); const end = parseISO(endDate); const now = new Date();
+    
     const filteredJobs = accessibleData.jobs.filter(job => {
       const jobDate = parseISO(job.startDate);
       return (job.status === 'active' || job.status === 'terminated' || job.status === 'scheduled') && isWithinInterval(jobDate, { start, end });
     });
+
     const totalRevenue = filteredJobs.reduce((acc, job) => acc + (job.value || 0), 0);
     const totalClientsCount = accessibleData.clients.length;
-    let daIncassareTotal = 0; let insolutiTotal = 0;
+    
+    let daIncassareTotal = 0; 
+    let insolutiTotal = 0;
+
+    // Calcolo residui su tutti i lavori attivi/chiusi del database accessibile
     accessibleData.jobs.forEach(job => {
-      const subt = job.items?.reduce((acc, item) => acc + (item.price * item.qty), 0) || 0;
-      const adj = (subt * ((job.adjustmentPercentage || 0) / 100));
-      const net = job.adjustmentType === 'discount' ? Math.max(0, subt - adj) : subt + adj;
-      const total = net * 1.22;
-      const totalPaid = (job.initialPayment || 0) + (job.payments?.reduce((acc, p) => acc + p.amount, 0) || 0) + (job.installments?.reduce((acc, i) => i.paid ? acc + i.amount : acc, 0) || 0);
-      const residual = Math.max(0, total - totalPaid);
+      if (job.status === 'archived') return;
+      
+      const total = job.value || 0;
+      const initial = job.initialPayment || 0;
+      const extraPayments = (job.payments || []).reduce((acc, p) => acc + p.amount, 0);
+      const paidInstallments = (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+      const residual = Math.max(0, total - (initial + extraPayments + paidInstallments));
+
       if (residual > 0.01) {
-        const jobStartDate = parseISO(job.startDate);
-        if (differenceInDays(now, jobStartDate) > 60) insolutiTotal += residual;
-        else daIncassareTotal += residual;
+        const jobDate = parseISO(job.startDate);
+        const daysPassed = differenceInDays(now, jobDate);
+        if (daysPassed > 60) {
+          insolutiTotal += residual;
+        } else {
+          daIncassareTotal += residual;
+        }
       }
     });
+
     const newClients = accessibleData.clients.filter(client => client.createdAt && isWithinInterval(parseISO(client.createdAt), { start, end })).length;
     const averageValue = filteredJobs.length > 0 ? totalRevenue / filteredJobs.length : 0;
+
     return [
-      { name: "Fatturato", value: `€${totalRevenue.toLocaleString('it-IT')}`, icon: Euro, color: "text-green-600", bg: "bg-green-100", description: "Valore nel periodo" },
+      { name: "Fatturato", value: `€${totalRevenue.toLocaleString('it-IT')}`, icon: Euro, color: "text-green-600", bg: "bg-green-100", description: "Valore acquisito nel periodo" },
       { name: "Da Incassare", value: `€${daIncassareTotal.toLocaleString('it-IT')}`, icon: Wallet, color: "text-blue-600", bg: "bg-blue-100", description: "Residui entro i 60gg" },
       { name: "Insoluti", value: `€${insolutiTotal.toLocaleString('it-IT')}`, icon: AlertTriangle, color: "text-red-600", bg: "bg-red-100", description: "Oltre 60gg dalla stipula" },
       { name: "Nuovi Clienti", value: newClients.toString(), icon: UserPlus, color: "text-purple-600", bg: "bg-purple-100", description: "Acquisiti nel periodo" },
