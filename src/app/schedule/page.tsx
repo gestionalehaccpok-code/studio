@@ -33,7 +33,12 @@ import {
   Plus,
   Trash2,
   CalendarRange,
-  Zap
+  Zap,
+  GraduationCap,
+  Users,
+  UserPlus,
+  Mail,
+  Phone
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -41,19 +46,22 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { Contract, ContractLineItem, Service, Category } from "@/lib/types";
+import { Contract, ContractLineItem, Service, Category, TraineeInfo } from "@/lib/types";
 import { useRouter } from "next/navigation";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 interface PlannedItem {
   id: string;
   name: string;
   serviceId: string;
   type: 'service' | 'sampling';
+  category?: string;
   duration: number; // in months
   startDate: string;
   repetitions: number;
+  trainees?: TraineeInfo[];
 }
 
 export default function ScadenzarioPage() {
@@ -83,6 +91,16 @@ export default function ScadenzarioPage() {
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [selectedSubcategory, setSelectedSubcategory] = useState<string>("all");
   const [plannedItems, setPlannedItems] = useState<PlannedItem[]>([]);
+
+  // Trainee Form State
+  const [traineeForm, setTraineeForm] = useState<TraineeInfo>({
+    name: "",
+    birthPlace: "",
+    birthDate: "",
+    jobRole: "",
+    email: "",
+    phone: ""
+  });
 
   useEffect(() => {
     setIsMounted(true);
@@ -166,6 +184,7 @@ export default function ScadenzarioPage() {
     setPlannedItems([]);
     setSelectedCategory("all");
     setSelectedSubcategory("all");
+    setTraineeForm({ name: "", birthPlace: "", birthDate: "", jobRole: "", email: "", phone: "" });
   };
 
   const handleAddService = (service: Service) => {
@@ -175,9 +194,11 @@ export default function ScadenzarioPage() {
       name: service.name,
       serviceId: service.id,
       type: 'service',
+      category: service.category,
       duration: duration,
       startDate: format(new Date(), 'yyyy-MM-dd'),
-      repetitions: 2
+      repetitions: 2,
+      trainees: []
     };
     setPlannedItems([...plannedItems, newItem]);
     toast({ title: "Servizio Aggiunto", description: `"${service.name}" aggiunto alla pianificazione.` });
@@ -190,9 +211,11 @@ export default function ScadenzarioPage() {
       name: labels[type],
       serviceId: type.toUpperCase(),
       type: 'sampling',
+      category: 'Tecnico',
       duration: 12,
       startDate: format(new Date(), 'yyyy-MM-dd'),
-      repetitions: 2
+      repetitions: 2,
+      trainees: []
     };
     setPlannedItems([...plannedItems, newItem]);
     toast({ title: "Campionamento Aggiunto", description: `Pianificazione ${type} aggiunta.` });
@@ -206,6 +229,23 @@ export default function ScadenzarioPage() {
     setPlannedItems(plannedItems.filter(item => item.id !== id));
   };
 
+  const handleAddTrainee = (itemId: string) => {
+    if (!traineeForm.name) return;
+    const item = plannedItems.find(i => i.id === itemId);
+    if (!item) return;
+
+    const newTrainee = { ...traineeForm, id: `TRN-${Date.now()}` };
+    const updatedTrainees = [...(item.trainees || []), newTrainee];
+    handleUpdatePlannedItem(itemId, { trainees: updatedTrainees });
+    setTraineeForm({ name: "", birthPlace: "", birthDate: "", jobRole: "", email: "", phone: "" });
+  };
+
+  const handleRemoveTrainee = (itemId: string, traineeId: string) => {
+    const item = plannedItems.find(i => i.id === itemId);
+    if (!item) return;
+    handleUpdatePlannedItem(itemId, { trainees: item.trainees?.filter(t => t.id !== traineeId) });
+  };
+
   const handleFinalizeSchedule = () => {
     if (!selectedClientId || plannedItems.length === 0 || !currentUserProfile) return;
 
@@ -217,11 +257,12 @@ export default function ScadenzarioPage() {
         allMovements.push({
           serviceId: item.serviceId,
           name: item.name,
-          qty: 1,
+          qty: item.trainees && item.trainees.length > 0 ? item.trainees.length : 1,
           price: 0,
           taxRate: 22,
           status: 'pending',
-          plannedDeadline: format(currentDeadline, 'yyyy-MM-dd')
+          plannedDeadline: format(currentDeadline, 'yyyy-MM-dd'),
+          trainees: item.trainees || []
         });
         currentDeadline = addMonths(currentDeadline, item.duration);
       }
@@ -240,8 +281,8 @@ export default function ScadenzarioPage() {
       items: allMovements
     };
 
-    addJob(newJob);
-    toast({ title: "Scadenze Salvaste", description: `Inseriti ${allMovements.length} movimenti nello scadenzario.` });
+    addJob(JSON.parse(JSON.stringify(newJob)));
+    toast({ title: "Scadenze Salvate", description: `Inseriti ${allMovements.length} movimenti nello scadenzario.` });
     setIsNewDeadlineOpen(false);
     resetWizard();
   };
@@ -484,57 +525,107 @@ export default function ScadenzarioPage() {
                       <div className="p-3 bg-blue-600 text-white rounded-2xl shadow-lg"><Zap className="h-6 w-6" /></div>
                       <div>
                         <h4 className="font-black text-sm uppercase text-blue-900">Configura Ricorrenze</h4>
-                        <p className="text-xs text-blue-700 font-medium">Imposta la data di inizio e quante volte vuoi ripetere ogni attività nello scadenzario.</p>
+                        <p className="text-xs text-blue-700 font-medium">Imposta la data di inizio, la frequenza e i dettagli dei partecipanti se necessario.</p>
                       </div>
                     </div>
 
-                    {plannedItems.map((item) => (
-                      <Card key={item.id} className="p-8 rounded-[2rem] border-none shadow-lg bg-white space-y-6 relative overflow-hidden group">
-                        <div className="absolute top-0 left-0 w-1.5 h-full bg-primary" />
-                        <div className="flex items-start justify-between gap-6">
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-3 mb-1">
-                              <p className="text-[10px] font-black uppercase text-primary tracking-widest">{item.type === 'service' ? 'Catalogo' : 'Tecnico'}</p>
-                              <Badge variant="outline" className="text-[8px] font-black uppercase bg-slate-50">Freq: {item.duration} Mesi</Badge>
+                    {plannedItems.map((item) => {
+                      const isFormazione = item.category?.toLowerCase().includes('formazione');
+                      return (
+                        <Card key={item.id} className="p-8 rounded-[2rem] border-none shadow-lg bg-white space-y-6 relative overflow-hidden group">
+                          <div className="absolute top-0 left-0 w-1.5 h-full bg-primary" />
+                          <div className="flex items-start justify-between gap-6">
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-3 mb-1">
+                                <p className="text-[10px] font-black uppercase text-primary tracking-widest">{item.type === 'service' ? 'Catalogo' : 'Tecnico'}</p>
+                                <Badge variant="outline" className="text-[8px] font-black uppercase bg-slate-50">{item.category}</Badge>
+                              </div>
+                              <h4 className="text-lg font-black uppercase text-slate-800 leading-tight">{item.name}</h4>
                             </div>
-                            <h4 className="text-lg font-black uppercase text-slate-800 leading-tight">{item.name}</h4>
+                            <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive hover:bg-red-50 rounded-xl" onClick={() => handleRemovePlannedItem(item.id)}>
+                              <Trash2 className="h-4.5 w-4.5" />
+                            </Button>
                           </div>
-                          <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive hover:bg-red-50 rounded-xl" onClick={() => handleRemovePlannedItem(item.id)}>
-                            <Trash2 className="h-4.5 w-4.5" />
-                          </Button>
-                        </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pt-4 border-t border-dashed">
-                          <div className="space-y-2">
-                            <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Data Primo Inserimento</Label>
-                            <Input 
-                              type="date" 
-                              className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-black text-lg"
-                              value={item.startDate}
-                              onChange={e => handleUpdatePlannedItem(item.id, { startDate: e.target.value })}
-                            />
-                          </div>
-                          <div className="space-y-2">
-                            <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">N. Ripetizioni Previste</Label>
-                            <div className="flex items-center gap-4">
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4 border-t border-dashed">
+                            <div className="space-y-2">
+                              <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Data Primo Inserimento</Label>
+                              <Input 
+                                type="date" 
+                                className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold"
+                                value={item.startDate}
+                                onChange={e => handleUpdatePlannedItem(item.id, { startDate: e.target.value })}
+                              />
+                            </div>
+                            <div className="space-y-2">
+                              <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Frequenza (Mesi)</Label>
+                              <Select 
+                                value={item.duration.toString()} 
+                                onValueChange={v => handleUpdatePlannedItem(item.id, { duration: parseInt(v) })}
+                              >
+                                <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {[1, 2, 3, 4, 6, 12, 24, 36, 48, 60].map(m => (
+                                    <SelectItem key={m} value={m.toString()}>{m} Mesi</SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            <div className="space-y-2">
+                              <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">N. Ripetizioni</Label>
                               <Input 
                                 type="number" 
                                 min={1}
                                 max={12}
-                                className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-black text-xl text-center w-24"
+                                className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold text-center"
                                 value={item.repetitions}
                                 onChange={e => handleUpdatePlannedItem(item.id, { repetitions: parseInt(e.target.value) || 1 })}
                               />
-                              <div className="flex-1">
-                                <p className="text-[10px] font-bold text-slate-500 uppercase leading-tight">
-                                  Verranno creati {item.repetitions} record nello scadenzario con intervallo di {item.duration} mesi.
-                                </p>
-                              </div>
                             </div>
                           </div>
-                        </div>
-                      </Card>
-                    ))}
+
+                          {isFormazione && (
+                            <div className="pt-6 border-t border-dashed space-y-4">
+                              <div className="flex items-center justify-between">
+                                <h5 className="text-[10px] font-black uppercase text-primary flex items-center gap-2">
+                                  <Users className="h-4 w-4" /> Gestione Corsisti ({item.trainees?.length || 0})
+                                </h5>
+                              </div>
+                              
+                              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                                {item.trainees?.map((t, idx) => (
+                                  <div key={t.id} className="p-3 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
+                                    <div className="min-w-0">
+                                      <p className="text-xs font-black uppercase truncate">{t.name}</p>
+                                      <p className="text-[9px] text-muted-foreground font-bold truncate">{t.jobRole}</p>
+                                    </div>
+                                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleRemoveTrainee(item.id, t.id!)}>
+                                      <X className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </div>
+                                ))}
+                              </div>
+
+                              <div className="p-6 bg-slate-50/50 rounded-2xl border border-dashed space-y-4">
+                                <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Nominativo</Label><Input value={traineeForm.name} onChange={e=>setTraineeForm({...traineeForm, name:e.target.value})} className="h-9 text-xs" placeholder="Nome e Cognome" /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Luogo Nascita</Label><Input value={traineeForm.birthPlace} onChange={e=>setTraineeForm({...traineeForm, birthPlace:e.target.value})} className="h-9 text-xs" /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Data Nascita</Label><Input type="date" value={traineeForm.birthDate} onChange={e=>setTraineeForm({...traineeForm, birthDate:e.target.value})} className="h-9 text-xs" /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Mansione</Label><Input value={traineeForm.jobRole} onChange={e=>setTraineeForm({...traineeForm, jobRole:e.target.value})} className="h-9 text-xs" /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Email</Label><Input value={traineeForm.email} onChange={e=>setTraineeForm({...traineeForm, email:e.target.value})} className="h-9 text-xs" /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Telefono</Label><Input value={traineeForm.phone} onChange={e=>setTraineeForm({...traineeForm, phone:e.target.value})} className="h-9 text-xs" /></div>
+                                </div>
+                                <Button size="sm" variant="outline" className="w-full h-10 rounded-xl font-bold gap-2" onClick={() => handleAddTrainee(item.id)}>
+                                  <UserPlus className="h-4 w-4" /> Aggiungi Corsista
+                                </Button>
+                              </div>
+                            </div>
+                          )}
+                        </Card>
+                      );
+                    })}
                   </div>
                 </div>
               )}
