@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Settings2, BookOpen, Trash2, Edit2, Tag, FolderPlus, X, ChevronRight, ClipboardCheck, FlaskConical, Droplets, Pizza, Users, ShieldCheck, Mail, UserPlus, User as UserIcon, Check, Info, MoreVertical, Layers, Clock, Infinity as InfinityIcon, CalendarDays, KeyRound, AlertTriangle, Eye, EyeOff, Search, LayoutGrid, CreditCard, Link2, ExternalLink } from "lucide-react";
+import { Plus, Settings2, BookOpen, Trash2, Edit2, Tag, FolderPlus, X, ChevronRight, ClipboardCheck, FlaskConical, Droplets, Pizza, Users, ShieldCheck, Mail, UserPlus, Check, Info, MoreVertical, Layers, Clock, Infinity as InfinityIcon, CalendarDays, KeyRound, AlertTriangle, Eye, EyeOff, Search, LayoutGrid, CreditCard, Link2, ExternalLink } from "lucide-react";
 import { useState, useEffect, useMemo } from "react";
 import { Service, ServiceType, PredefinedAnalysis, InspectionSettings, User, UserRole, Category, PaymentSettings } from "@/lib/types";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -274,7 +274,6 @@ export default function SettingsPage() {
             </TabsTrigger>
           </TabsList>
 
-          {/* TAB TEAM */}
           <TabsContent value="team" className="animate-in fade-in-50 duration-500">
             <Card className="border-none shadow-sm overflow-hidden">
               <CardHeader className="bg-white border-b flex flex-row items-center justify-between">
@@ -301,12 +300,7 @@ export default function SettingsPage() {
                     {users.map((u) => (
                       <TableRow key={u.id} className="hover:bg-slate-50/50 transition-colors">
                         <TableCell className="pl-6">
-                          <div className="flex items-center gap-3">
-                            <div className="p-2 bg-primary/10 rounded-lg text-primary">
-                              <UserIcon className="h-4 w-4" />
-                            </div>
-                            <span className="font-bold text-sm text-slate-800">{u.name}</span>
-                          </div>
+                          <span className="font-bold text-sm text-slate-800">{u.name}</span>
                         </TableCell>
                         <TableCell className="text-xs font-medium text-slate-500 font-mono">{u.email}</TableCell>
                         <TableCell>
@@ -354,7 +348,6 @@ export default function SettingsPage() {
             </Card>
           </TabsContent>
 
-          {/* TAB CATALOGO RIORGANIZZATO */}
           <TabsContent value="catalog" className="animate-in fade-in-50 duration-500">
             <div className="space-y-6">
               <Card className="border-none shadow-sm overflow-hidden">
@@ -401,7 +394,6 @@ export default function SettingsPage() {
                       );
                     })}
                     
-                    {/* Caso per servizi senza categoria o con categorie rimosse */}
                     {servicesByCategory["Altro"] && (
                       <Card className="hover:ring-2 ring-slate-200 transition-all cursor-pointer bg-slate-50 border-dashed" onClick={() => { setViewingCategory({ id: 'none', name: 'Altro', subcategories: [] }); setActiveSubFilter('all'); }}>
                         <CardHeader>
@@ -424,7 +416,6 @@ export default function SettingsPage() {
             </div>
           </TabsContent>
 
-          {/* TAB ISPEZIONI */}
           <TabsContent value="inspections" className="animate-in fade-in-50 duration-500">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {(['tamponi', 'acqua', 'alimenti'] as const).map((type) => (
@@ -475,7 +466,6 @@ export default function SettingsPage() {
             </div>
           </TabsContent>
 
-          {/* TAB PAGAMENTI (STRIPE) */}
           <TabsContent value="payments" className="animate-in fade-in-50 duration-500">
             <div className="max-w-4xl mx-auto space-y-6">
               <Card className="border-none shadow-sm overflow-hidden">
@@ -594,7 +584,6 @@ export default function SettingsPage() {
           </TabsContent>
         </Tabs>
 
-        {/* MODALE VISUALIZZAZIONE SERVIZI CATEGORIA */}
         <Dialog open={!!viewingCategory} onOpenChange={(open) => !open && setViewingCategory(null)}>
           <DialogContent className="sm:max-w-[1000px] h-[85vh] flex flex-col p-0 overflow-hidden">
             <DialogHeader className="p-6 border-b bg-slate-50/50">
@@ -615,7 +604,6 @@ export default function SettingsPage() {
             </DialogHeader>
 
             <div className="flex-1 overflow-hidden flex flex-col">
-              {/* Sottocategorie Pills Filter */}
               {viewingCategory && viewingCategory.subcategories.length > 0 && (
                 <div className="px-6 py-4 bg-white border-b flex flex-wrap gap-2">
                   <Button 
@@ -696,7 +684,6 @@ export default function SettingsPage() {
           </DialogContent>
         </Dialog>
 
-        {/* MODALE UTENTE */}
         <Dialog open={isUserModalOpen} onOpenChange={(open) => { setIsUserModalOpen(open); if(!open) setEditingUser(null); }}>
           <DialogContent className="sm:max-w-[550px] rounded-3xl overflow-hidden p-0 border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
@@ -823,7 +810,6 @@ export default function SettingsPage() {
           </DialogContent>
         </Dialog>
 
-        {/* MODALE SERVIZIO */}
         <Dialog open={isServiceModalOpen} onOpenChange={(open) => { setIsServiceModalOpen(open); if(!open) setEditingService(null); }}>
           <DialogContent className="sm:max-w-[600px]">
             <DialogHeader>
@@ -953,7 +939,6 @@ export default function SettingsPage() {
           </DialogContent>
         </Dialog>
 
-        {/* MODALE GESTIONE CATEGORIE */}
         <Dialog open={isCategoryModalOpen} onOpenChange={setIsCategoryModalOpen}>
           <DialogContent className="sm:max-w-[700px] h-[80vh] flex flex-col p-0 overflow-hidden">
             <DialogHeader className="p-6 border-b bg-slate-50/50">

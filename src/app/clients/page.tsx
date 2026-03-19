@@ -11,7 +11,6 @@ import {
   Mail, 
   Phone, 
   Building2, 
-  User as UserIcon, 
   Settings2, 
   Briefcase, 
   Eye, 
@@ -23,7 +22,6 @@ import {
   Filter, 
   MapPin, 
   X, 
-  Users as UsersIcon, 
   ShieldCheck, 
   Network, 
   Trash2, 
@@ -80,7 +78,6 @@ import { useToast } from "@/hooks/use-toast";
 import { Client, InspectionReport, Contract, OrgMember, ClientDocument } from "@/lib/types";
 import ClientForm from "@/components/clients/ClientForm";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
@@ -89,8 +86,6 @@ import { Separator } from "@/components/ui/separator";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
-import Image from "next/image";
-import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { format, parseISO } from "date-fns";
 import { cn } from "@/lib/utils";
 
@@ -429,7 +424,6 @@ export default function ClientsPage() {
           </Button>
         </div>
 
-        {/* Filtri Avanzati */}
         <Card className="shadow-sm border-none bg-white p-6">
           <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-6 items-end">
             <div className="space-y-1.5">
@@ -545,20 +539,17 @@ export default function ClientsPage() {
                           </div>
                         </TableCell>
                         <TableCell>
-                          <div className="flex -space-x-2">
-                            {(client.assignedUserIds || []).slice(0, 3).map(uid => {
+                          <div className="flex flex-col gap-0.5">
+                            {(client.assignedUserIds || []).map(uid => {
                               const u = users.find(x => x.id === uid);
                               return (
-                                <Avatar key={uid} className="h-7 w-7 border-2 border-white ring-1 ring-slate-100" title={u?.name}>
-                                  <AvatarImage src={`https://picsum.photos/seed/${u?.name}/50/50`} />
-                                  <AvatarFallback className="text-[8px] font-black">{u?.name?.[0]}</AvatarFallback>
-                                </Avatar>
+                                <span key={uid} className="text-[10px] font-black text-slate-600 uppercase tracking-tight truncate max-w-[120px]">
+                                  {u?.name}
+                                </span>
                               );
                             })}
-                            {(client.assignedUserIds || []).length > 3 && (
-                              <div className="h-7 w-7 rounded-full bg-slate-100 border-2 border-white flex items-center justify-center text-[8px] font-black text-slate-500">
-                                +{(client.assignedUserIds || []).length - 3}
-                              </div>
+                            {(!client.assignedUserIds || client.assignedUserIds.length === 0) && (
+                              <span className="text-[10px] italic text-muted-foreground">Non assegnato</span>
                             )}
                           </div>
                         </TableCell>
@@ -608,7 +599,6 @@ export default function ClientsPage() {
                 </TableBody>
               </Table>
               
-              {/* Paginazione */}
               <div className="p-6 border-t bg-slate-50/30 flex items-center justify-between">
                 <div className="text-xs font-bold text-slate-500">
                   Mostrati {paginatedClients.length} di {filteredClientsList.length} clienti
@@ -629,7 +619,6 @@ export default function ClientsPage() {
           </Card>
         </Tabs>
 
-        {/* Modal Aggiungi Cliente */}
         <Dialog open={isAddModalOpen} onOpenChange={setIsAddModalOpen}>
           <DialogContent className="sm:max-w-[900px] h-[85vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
@@ -651,7 +640,6 @@ export default function ClientsPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Gestisci Cliente (Modifica + Documenti) */}
         <Dialog open={isManageModalOpen} onOpenChange={setIsManageModalOpen}>
           <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">

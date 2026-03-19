@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -7,7 +8,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { ShieldCheck, UserPlus, MoreVertical, Mail } from "lucide-react";
 import { MOCK_USERS } from "@/lib/mock-data";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 export default function UsersPage() {
   // In a real app, logic to verify currentUser.role === 'superadmin' goes here
@@ -45,13 +45,7 @@ export default function UsersPage() {
                 {MOCK_USERS.map((user) => (
                   <TableRow key={user.id}>
                     <TableCell>
-                      <div className="flex items-center gap-3">
-                        <Avatar className="h-8 w-8">
-                          <AvatarImage src={`https://picsum.photos/seed/${user.name}/50/50`} />
-                          <AvatarFallback>{user.name[0]}</AvatarFallback>
-                        </Avatar>
-                        <span className="font-medium">{user.name}</span>
-                      </div>
+                      <span className="font-medium">{user.name}</span>
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2 text-muted-foreground text-sm">

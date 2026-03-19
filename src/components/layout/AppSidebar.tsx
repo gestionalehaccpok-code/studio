@@ -30,7 +30,6 @@ import {
 } from "@/components/ui/sidebar";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useAuth, useUser } from "@/firebase";
 import { signOut } from "firebase/auth";
 import { useUsers } from "@/lib/contexts/UsersContext";
@@ -70,7 +69,7 @@ export function AppSidebar() {
       { name: "Impostazioni", href: "/settings", icon: Settings, roles: ['superadmin'] },
     ];
     
-    return items.filter(item => {
+    return navItems.filter(item => {
       const hasRole = item.roles.includes(role);
       const meetsCondition = item.condition ? item.condition(currentUserProfile) : true;
       return hasRole && meetsCondition;
@@ -107,7 +106,7 @@ export function AppSidebar() {
                   <SidebarMenuItem key={item.name}>
                     <SidebarMenuButton asChild isActive={isActive} tooltip={item.name} className="h-10 px-3">
                       <Link href={item.href} className="flex items-center gap-3">
-                        <item.icon className={cn("h-5 w-5 transition-colors", isActive ? "text-primary" : "text-slate-50")} />
+                        <item.icon className={cn("h-5 w-5 transition-colors", isActive ? "text-primary" : "text-slate-500")} />
                         <span className={cn("font-bold text-sm", isActive ? "text-primary" : "text-slate-700")}>{item.name}</span>
                         {isActive && <div className="ml-auto h-1.5 w-1.5 rounded-full bg-primary" />}
                       </Link>
@@ -120,17 +119,13 @@ export function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter className="p-4">
-        <div className="flex items-center gap-3 p-3 bg-slate-50 border rounded-2xl shadow-sm">
-          <Avatar className="h-10 w-10 border-2 border-primary/10">
-            <AvatarImage src={`https://picsum.photos/seed/${currentUserProfile?.name || 'user'}/100/100`} />
-            <AvatarFallback className="bg-primary/10 text-primary font-black">{currentUserProfile?.name?.[0] || 'U'}</AvatarFallback>
-          </Avatar>
+        <div className="flex items-center justify-between p-3 bg-slate-50 border rounded-2xl shadow-sm">
           <div className="flex flex-col min-w-0">
-            <span className="text-[11px] font-black text-slate-800 truncate leading-tight">{currentUserProfile?.name || "Utente"}</span>
+            <span className="text-[11px] font-black text-slate-800 truncate leading-tight uppercase">{currentUserProfile?.name || "Utente"}</span>
             <span className="text-[10px] text-primary font-black uppercase tracking-tight">{role}</span>
           </div>
           <button 
-            className="ml-auto p-1.5 text-slate-400 hover:text-destructive hover:bg-red-50 rounded-lg transition-all"
+            className="p-1.5 text-slate-400 hover:text-destructive hover:bg-red-50 rounded-lg transition-all"
             onClick={handleLogout}
             title="Esci"
           >
