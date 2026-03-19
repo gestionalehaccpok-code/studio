@@ -69,7 +69,7 @@ export function AppSidebar() {
       { name: "Impostazioni", href: "/settings", icon: Settings, roles: ['superadmin'] },
     ];
     
-    return navItems.filter(item => {
+    return items.filter(item => {
       const hasRole = item.roles.includes(role);
       const meetsCondition = item.condition ? item.condition(currentUserProfile) : true;
       return hasRole && meetsCondition;
