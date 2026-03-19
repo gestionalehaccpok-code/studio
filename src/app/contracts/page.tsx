@@ -406,13 +406,13 @@ export default function ContrattiPage() {
       }
     });
 
-    updateJob(assigningContractId, {
+    updateJob(assigningContractId, JSON.parse(JSON.stringify({
       globalAssignedToIds: assignUsers,
       endDate: assignDeadline,
       globalChecklist: assignChecklist,
       items: localContractItems,
       globalStatus: 'pending'
-    });
+    })));
     setIsAssignmentModalOpen(false);
     toast({ title: "Assegnazione Completata", description: "La lavorazione e i relativi servizi sono stati pianificati." });
   };
@@ -432,7 +432,7 @@ export default function ContrattiPage() {
       documents: [], 
       isArchived: false 
     } as Client;
-    addClient(clientData); 
+    addClient(JSON.parse(JSON.stringify(clientData))); 
     setSelectedClientId(clientId); 
     setIsNewClientModalOpen(false);
     setNewClientFormData({ name: "", vatNumber: "", email: "", isLegalSameAsOperating: true, assignedUserIds: [] });
@@ -461,7 +461,7 @@ export default function ContrattiPage() {
       note: paymentFormData.note
     };
     const updatedPayments = [...(viewingContract.payments || []), newPayment];
-    updateJob(viewingContractId, { payments: updatedPayments });
+    updateJob(viewingContractId, JSON.parse(JSON.stringify({ payments: updatedPayments })));
     setIsAddPaymentOpen(false);
     setPaymentFormData({ amount: 0, date: format(new Date(), 'yyyy-MM-dd'), method: 'bonifico', note: '' });
     toast({ title: "Incasso Registrato", description: `Ricevuto importo di €${newPayment.amount}` });
@@ -488,7 +488,7 @@ export default function ContrattiPage() {
         paid: false 
       });
     }
-    updateJob(viewingContractId, { installments: newInst, paymentStatus: 'pagamento_rateale' });
+    updateJob(viewingContractId, JSON.parse(JSON.stringify({ installments: newInst, paymentStatus: 'pagamento_rateale' })));
     setIsCreateInstallmentsOpen(false);
     toast({ title: "Piano Rateale Generato", description: `Create ${installmentPlanConfig.count} rate.` });
   };
@@ -504,7 +504,7 @@ export default function ContrattiPage() {
       paidDate: confirmInstallmentDate
     };
 
-    updateJob(viewingContractId, { installments: updatedInstallments });
+    updateJob(viewingContractId, JSON.parse(JSON.stringify({ installments: updatedInstallments })));
     setIsConfirmInstallmentOpen(false);
     setSelectedInstallmentIdx(null);
     toast({ title: "Rata Saldata", description: `Incasso confermato per il ${formatDisplayDate(confirmInstallmentDate)}` });
@@ -537,16 +537,18 @@ export default function ContrattiPage() {
   const handleAddService = (service: Service) => {
     const isAlreadyAdded = newContractItems.some(it => it.serviceId === service.id);
     if (isAlreadyAdded) { setNewContractItems(newContractItems.filter(it => it.serviceId !== service.id)); return; }
-    const newItem: ContractLineItem = { 
+    const newItem: any = { 
       serviceId: service.id, 
       name: service.name, 
       price: service.price, 
       qty: 1, 
       taxRate: service.taxRate, 
-      trainees: service.type === 'formazione' ? [] : undefined, 
       status: 'pending' 
     };
-    setNewContractItems([...newContractItems, newItem]);
+    if (service.type === 'formazione') {
+      newItem.trainees = [];
+    }
+    setNewContractItems([...newContractItems, newItem as ContractLineItem]);
   };
 
   const handleUpdateItem = (index: number, updates: Partial<ContractLineItem>) => {
@@ -609,16 +611,18 @@ export default function ContrattiPage() {
       discount: adjustmentType === 'discount' ? adjustmentValue : 0, 
       initialPayment,
       paymentMethod, 
-      paymentProofName: paymentJustification, 
+      paymentProofName: paymentJustification || "", 
       installments: installments.length > 0 ? installments : [], 
       items: newContractItems,
       paymentStatus: initialPayment >= totalValue ? 'saldato' : installments.length > 0 ? 'pagamento_rateale' : initialPayment > 0 ? 'parziale' : 'da_incassare'
     };
     if (finalSignature) jobData.signature = finalSignature;
     
-    if (editingContractId) updateJob(editingContractId, jobData);
+    const cleanData = JSON.parse(JSON.stringify(jobData));
+
+    if (editingContractId) updateJob(editingContractId, cleanData);
     else addJob({ 
-      ...jobData, 
+      ...cleanData, 
       id: `PRT-${Date.now()}`, 
       status: 'active', 
       type: 'Nuova Commessa', 
@@ -1849,14 +1853,13 @@ export default function ContrattiPage() {
                         if (!viewingContractId || !chatMessage.trim() || !currentUserProfile) return;
                         const contract = allJobs.find(j => j.id === viewingContractId)!;
                         const messages = [...(contract.internalMessages || []), { id: Date.now().toString(), text: chatMessage, date: format(new Date(), 'dd/MM HH:mm'), authorId: currentUserProfile.id }];
-                        updateJob(viewingContractId, { internalMessages: messages });
+                        updateJob(viewingContractId, JSON.parse(JSON.stringify({ internalMessages: messages })));
                         setChatMessage("");
                       }} disabled={!chatMessage.trim()}><Send className="h-5 w-5" /></Button>
                     </div>
                   </TabsContent>
                 </div>
-              </Tabs>
-            )}
+              )}
             <DialogFooter className="p-8 border-t bg-slate-50/50"><Button variant="outline" className="font-black text-xs uppercase tracking-widest rounded-2xl h-12 px-10" onClick={() => setViewingContractId(null)}>Chiudi Dettaglio</Button></DialogFooter>
           </DialogContent>
         </Dialog>

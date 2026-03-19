@@ -261,16 +261,16 @@ export default function InspectionsPage() {
     if (!selectedClientId || !currentUserProfile) return;
     const client = allClients.find(c => c.id === selectedClientId);
 
-    let finalSignature: any = undefined;
+    let finalSignature: any = null;
     if (signatureMethod === 'grafica') {
-      finalSignature = hasSignature ? { method: 'grafica', data: canvasRef.current?.toDataURL() } : undefined;
+      finalSignature = hasSignature ? { method: 'grafica', data: canvasRef.current?.toDataURL() } : null;
     } else if (signatureMethod === 'otp') {
       finalSignature = { method: 'otp', otpDetails: { code: randomOtpCode, phone: client?.phone || "N/D", timestamp: otpTimestamp || new Date().toISOString() } };
     } else if (signatureMethod === 'email_otp') {
       finalSignature = { method: 'email_otp', otpDetails: { code: randomEmailOtpCode, email: client?.email || "N/D", timestamp: otpTimestamp || new Date().toISOString() } };
     }
 
-    const newReport: InspectionReport = {
+    const newReport: any = {
       id: `VRB-${format(new Date(), 'yyyy')}-${(reports.length + 1).toString().padStart(3, '0')}`,
       clientId: selectedClientId,
       contractId: selectedContractId || "GENERIC",
@@ -279,10 +279,14 @@ export default function InspectionsPage() {
       content: reportNotes,
       status: 'finalized',
       inspectionData: inspectionData,
-      signature: finalSignature
     };
 
-    addReport(newReport);
+    if (finalSignature) newReport.signature = finalSignature;
+
+    // Sanitize data for Firestore
+    const cleanReport = JSON.parse(JSON.stringify(newReport));
+
+    addReport(cleanReport as InspectionReport);
     setIsNewReportOpen(false);
     resetForm();
     toast({ title: "Verbale Finalizzato" });
