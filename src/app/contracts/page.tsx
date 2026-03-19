@@ -1561,16 +1561,8 @@ export default function ContrattiPage() {
                         <div id="contract-preview-container" className="max-w-4xl mx-auto py-10 bg-white shadow-xl p-16 min-h-[1100px] border border-slate-200 relative rounded-lg text-slate-800 flex flex-col">
                           <div className="absolute top-0 left-0 w-full h-2 bg-primary" />
                           <div className="flex justify-between items-start border-b-2 border-slate-100 pb-10 mb-12">
-                            <div className="space-y-2">
-                              {logo && <img src={logo.imageUrl} alt="Logo" width="140" className="mb-4 object-contain" />}
-                              <h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2>
-                              <p className="text-[10px] leading-relaxed text-slate-500 font-bold max-w-[250px]">Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />P.IVA 01787260767 - Numero Verde 800980404</p>
-                            </div>
-                            <div className="text-right space-y-1">
-                              <h1 className="text-4xl font-black tracking-tighter uppercase text-slate-900">Contratto</h1>
-                              <p className="text-sm font-black text-primary">RIF: {contract.id}</p>
-                              <p className="text-[10px] font-bold text-slate-400">Emesso il {formatDisplayDate(contract.startDate)}</p>
-                            </div>
+                            <div className="space-y-2">{logo && <img src={logo.imageUrl} alt="Logo" width="140" className="mb-4 object-contain" />}<h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2><p className="text-[10px] leading-relaxed text-slate-500 font-bold max-w-[250px]">Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />P.IVA 01787260767 - Numero Verde 800980404</p></div>
+                            <div className="text-right space-y-1"><h1 className="text-4xl font-black tracking-tighter uppercase text-slate-900">Contratto</h1><p className="text-sm font-black text-primary">RIF: {contract.id}</p><p className="text-[10px] font-bold text-slate-400">Emesso il {formatDisplayDate(contract.startDate)}</p></div>
                           </div>
                           
                           <div className="grid grid-cols-2 gap-12 mb-12">
@@ -1859,7 +1851,8 @@ export default function ContrattiPage() {
                     </div>
                   </TabsContent>
                 </div>
-              )}
+              </Tabs>
+            )}
             <DialogFooter className="p-8 border-t bg-slate-50/50"><Button variant="outline" className="font-black text-xs uppercase tracking-widest rounded-2xl h-12 px-10" onClick={() => setViewingContractId(null)}>Chiudi Dettaglio</Button></DialogFooter>
           </DialogContent>
         </Dialog>
