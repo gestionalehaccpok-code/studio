@@ -168,13 +168,14 @@ export interface Contract {
   endDate: string;
   value: number;
   originalValue?: number;
-  adjustmentType?: 'discount' | 'surcharge';
+  adjustmentType?: 'none' | 'discount' | 'surcharge';
   adjustmentAmount?: number;
   adjustmentPercentage?: number;
   discount?: number;
   initialPayment?: number;
   paymentProofName?: string;
   paymentMethod?: string;
+  installmentsCount?: number;
   installments?: Installment[];
   payments?: PaymentEntry[];
   items?: ContractLineItem[];
