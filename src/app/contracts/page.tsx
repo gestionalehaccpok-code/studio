@@ -71,7 +71,8 @@ import {
   Import,
   Save,
   PenTool,
-  CheckCircle
+  CheckCircle,
+  Trash
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -151,6 +152,9 @@ export default function ContrattiPage() {
     paymentProofName: ""
   });
 
+  // Checklist Item adding state
+  const [newChecklistLabels, setNewChecklistLabels] = useState<Record<number, string>>({});
+
   // Signature States
   const [signatureMethod, setSignatureMethod] = useState<'grafica' | 'otp' | 'email_otp'>('grafica');
   const [isDrawing, setIsDrawing] = useState(false);
@@ -197,6 +201,24 @@ export default function ContrattiPage() {
   }, [authUser, users]);
 
   const isAdminOrOffice = useMemo(() => currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio', [currentUserProfile]);
+
+  const calculateBusinessDeadline = (startDateStr?: string) => {
+    if (!startDateStr) return "N/D";
+    try {
+      let date = parseISO(startDateStr);
+      if (!isValid(date)) return "N/D";
+      let count = 0;
+      while (count < 15) {
+        date = addDays(date, 1);
+        if (date.getDay() !== 0 && date.getDay() !== 6) {
+          count++;
+        }
+      }
+      return format(date, 'dd/MM/yyyy');
+    } catch (e) {
+      return "N/D";
+    }
+  };
 
   const calculateContractValue = (items: ContractLineItem[]) => {
     return items.reduce((acc, item) => {
@@ -417,6 +439,64 @@ export default function ContrattiPage() {
   const selectedViewContract = useMemo(() => allJobs.find(j => j.id === viewingContractId), [allJobs, viewingContractId]);
   const selectedPaymentContract = useMemo(() => allJobs.find(j => j.id === viewingPaymentsId), [allJobs, viewingPaymentsId]);
   const selectedWorkContract = useMemo(() => allJobs.find(j => j.id === assigningWorkId), [allJobs, assigningWorkId]);
+
+  const handleUpdateGlobalStatusFromChecklist = (contractId: string, items: ContractLineItem[]) => {
+    const allChecklistItems = items.flatMap(i => i.operationalChecklist || []);
+    if (allChecklistItems.length === 0) return;
+
+    const completedCount = allChecklistItems.filter(c => c.completed).length;
+    let newStatus: 'pending' | 'in_progress' | 'completed' = 'pending';
+
+    if (completedCount === allChecklistItems.length) {
+      newStatus = 'completed';
+    } else if (completedCount > 0) {
+      newStatus = 'in_progress';
+    }
+
+    updateJob(contractId, { globalStatus: newStatus });
+  };
+
+  const handleAddChecklistItem = (itemIdx: number) => {
+    const label = newChecklistLabels[itemIdx];
+    if (!label || !selectedWorkContract) return;
+
+    const nextItems = [...(selectedWorkContract.items || [])];
+    const newItem: OperationalChecklistItem = {
+      id: `CHK-${Date.now()}`,
+      label: label,
+      completed: false
+    };
+
+    nextItems[itemIdx].operationalChecklist = [...(nextItems[itemIdx].operationalChecklist || []), newItem];
+    updateJob(selectedWorkContract.id, { items: nextItems });
+    setNewChecklistLabels({ ...newChecklistLabels, [itemIdx]: "" });
+    handleUpdateGlobalStatusFromChecklist(selectedWorkContract.id, nextItems);
+  };
+
+  const handleRemoveChecklistItem = (itemIdx: number, chkId: string) => {
+    if (!selectedWorkContract) return;
+    const nextItems = [...(selectedWorkContract.items || [])];
+    nextItems[itemIdx].operationalChecklist = (nextItems[itemIdx].operationalChecklist || []).filter(c => c.id !== chkId);
+    updateJob(selectedWorkContract.id, { items: nextItems });
+    handleUpdateGlobalStatusFromChecklist(selectedWorkContract.id, nextItems);
+  };
+
+  const handleToggleChecklistItem = (itemIdx: number, chkId: string) => {
+    if (!selectedWorkContract) return;
+    const nextItems = [...(selectedWorkContract.items || [])];
+    const chkIdx = nextItems[itemIdx].operationalChecklist?.findIndex(c => c.id === chkId);
+    if (chkIdx !== undefined && chkIdx !== -1) {
+      const current = nextItems[itemIdx].operationalChecklist![chkIdx];
+      nextItems[itemIdx].operationalChecklist![chkIdx] = { 
+        ...current, 
+        completed: !current.completed,
+        completedAt: !current.completed ? format(new Date(), 'dd/MM/yyyy HH:mm') : undefined,
+        completedBy: !current.completed ? currentUserProfile?.name : undefined
+      };
+      updateJob(selectedWorkContract.id, { items: nextItems });
+      handleUpdateGlobalStatusFromChecklist(selectedWorkContract.id, nextItems);
+    }
+  };
 
   if (!isMounted) return null;
 
@@ -655,7 +735,7 @@ export default function ContrattiPage() {
                           if (items.some(i=>i.serviceId===service.id)) {
                             setNewContractData({...newContractData, items: items.filter(i=>i.serviceId!==service.id)});
                           } else {
-                            setNewContractData({...newContractData, items: [...items, { serviceId: service.id, name: service.name, qty: 1, price: service.price, taxRate: 22, status: 'pending', trainees: [] }]});
+                            setNewContractData({...newContractData, items: [...items, { serviceId: service.id, name: service.name, qty: 1, price: service.price, taxRate: 22, status: 'pending', trainees: [], operationalChecklist: [] }]});
                           }
                         }}>
                           <div className="flex-1 min-w-0"><p className="font-black text-xs uppercase truncate">{service.name}</p><span className="text-[9px] uppercase opacity-70">{service.category} • {service.subcategory}</span></div>
@@ -808,7 +888,7 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modali Dettaglio, Pagamenti e Lavorazione */}
+        {/* Modal Dettaglio, Pagamenti e Lavorazione */}
         <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
           <DialogContent className="sm:max-w-[1000px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
@@ -918,57 +998,91 @@ export default function ContrattiPage() {
 
         {/* Modal Lavorazione e Assegnazione */}
         <Dialog open={!!assigningWorkId} onOpenChange={(open) => !open && setAssigningWorkId(null)}>
-          <DialogContent className="sm:max-w-[800px] h-[80vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+          <DialogContent className="sm:max-w-[900px] h-[85vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-blue-50/50">
               <div className="flex items-center gap-4">
                 <div className="p-3 bg-blue-600 text-white rounded-2xl shadow-lg"><ClipboardList className="h-8 w-8" /></div>
-                <div><DialogTitle className="text-2xl font-black">Gestione Lavorazione</DialogTitle><p className="text-[10px] font-black uppercase text-blue-700">Pianificazione operativa servizi</p></div>
+                <div>
+                  <DialogTitle className="text-2xl font-black">Gestione Operativa Commessa</DialogTitle>
+                  <p className="text-[10px] font-black uppercase text-blue-700">Pianificazione e controllo checklist</p>
+                </div>
               </div>
             </DialogHeader>
             <div className="flex-1 overflow-y-auto p-10 bg-slate-50/30 space-y-8">
-              <div className="flex items-center justify-between p-6 bg-white rounded-3xl shadow-sm border border-blue-100">
-                <div className="space-y-1"><Label className="text-[10px] font-black uppercase text-slate-400">Stato Globale Commessa</Label>
-                  <Select value={selectedWorkContract?.globalStatus || 'pending'} onValueChange={(v:any) => updateJob(selectedWorkContract!.id, { globalStatus: v })}>
-                    <SelectTrigger className="h-10 w-48 rounded-xl font-black uppercase text-[10px]"><SelectValue /></SelectTrigger>
-                    <SelectContent><SelectItem value="pending">In Attesa</SelectItem><SelectItem value="in_progress">In Corso</SelectItem><SelectItem value="completed">Completata</SelectItem></SelectContent>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
+                  <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest flex items-center gap-2"><Calendar className="h-3 w-3" /> Pianificazione</Label>
+                  <div className="flex items-center justify-between">
+                    <div><p className="text-[9px] font-black text-slate-400 uppercase">Scadenza Prevista (15gg Lavorativi)</p>
+                    <p className="text-lg font-black text-primary">{calculateBusinessDeadline(selectedWorkContract?.startDate)}</p></div>
+                    <Badge variant="outline" className={cn(
+                      "font-black uppercase text-[10px] border-none px-3 h-6",
+                      selectedWorkContract?.globalStatus === 'completed' ? "bg-green-100 text-green-700" :
+                      selectedWorkContract?.globalStatus === 'in_progress' ? "bg-blue-100 text-blue-700" : "bg-slate-100 text-slate-600"
+                    )}>{selectedWorkContract?.globalStatus?.replace('_', ' ')}</Badge>
+                  </div>
+                </Card>
+                <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
+                  <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest flex items-center gap-2"><UserCog className="h-3 w-3" /> Responsabile Lavorazione</Label>
+                  <Select value={selectedWorkContract?.globalAssignedToIds?.[0] || 'none'} onValueChange={(v) => updateJob(selectedWorkContract!.id, { globalAssignedToIds: v === 'none' ? [] : [v] })}>
+                    <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold"><SelectValue placeholder="Seleziona..." /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Nessun assegnatario</SelectItem>
+                      {users.filter(u => u.role === 'superadmin' || u.role === 'ufficio').map(u => (
+                        <SelectItem key={u.id} value={u.id}>{u.name} ({u.role})</SelectItem>
+                      ))}
+                    </SelectContent>
                   </Select>
-                </div>
-                <div className="text-right"><p className="text-[10px] font-black text-slate-400 uppercase">Referente Cliente</p><p className="text-sm font-black text-slate-800 uppercase">{allClients.find(c=>c.id===selectedWorkContract?.clientId)?.name}</p></div>
+                </Card>
               </div>
-              <div className="space-y-4">
-                <h4 className="text-[10px] font-black uppercase text-slate-500 tracking-widest px-2">Assegnazione Consulenti per Servizio</h4>
+
+              <div className="space-y-6">
+                <h4 className="text-[10px] font-black uppercase text-slate-500 tracking-widest px-2 flex items-center gap-2"><ListTodo className="h-4 w-4" /> Checklist per Servizio</h4>
                 {selectedWorkContract?.items?.map((item, idx) => (
-                  <Card key={idx} className="p-6 rounded-3xl border-none shadow-sm space-y-4">
-                    <div className="flex items-center justify-between">
+                  <Card key={idx} className="p-6 rounded-3xl border-none shadow-sm space-y-6 bg-white">
+                    <div className="flex items-center justify-between border-b pb-4">
                       <div className="flex items-center gap-3">
-                        <div className="p-2 bg-slate-100 rounded-xl"><Package className="h-5 w-5 text-slate-500" /></div>
-                        <div><p className="font-black text-xs uppercase">{item.name}</p><p className="text-[9px] font-bold text-muted-foreground uppercase">Qty: {item.qty}</p></div>
+                        <div className="p-2 bg-slate-100 rounded-xl text-slate-500"><Package className="h-5 w-5" /></div>
+                        <p className="font-black text-sm uppercase tracking-tight">{item.name}</p>
                       </div>
-                      <Select value={item.status || 'pending'} onValueChange={(v:any) => {
-                        const next = [...(selectedWorkContract.items || [])];
-                        next[idx] = { ...next[idx], status: v };
-                        updateJob(selectedWorkContract.id, { items: next });
-                      }}>
-                        <SelectTrigger className="h-8 w-32 rounded-lg font-bold uppercase text-[9px]"><SelectValue /></SelectTrigger>
-                        <SelectContent><SelectItem value="pending">Attesa</SelectItem><SelectItem value="in_progress">Corso</SelectItem><SelectItem value="completed">Eseguito</SelectItem></SelectContent>
-                      </Select>
                     </div>
-                    <div className="space-y-2">
-                      <Label className="text-[9px] font-black uppercase text-slate-400">Consulente Responsabile</Label>
-                      <Select value={item.assignedToIds?.[0] || 'none'} onValueChange={(v) => {
-                        const next = [...(selectedWorkContract.items || [])];
-                        next[idx] = { ...next[idx], assignedToIds: v === 'none' ? [] : [v] };
-                        updateJob(selectedWorkContract.id, { items: next });
-                      }}>
-                        <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold"><SelectValue placeholder="Seleziona..." /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="none">Nessun incaricato</SelectItem>
-                          {users.filter(u=>u.role!=='ufficio').map(u=>(<SelectItem key={u.id} value={u.id}>{u.name} ({u.role})</SelectItem>))}
-                        </SelectContent>
-                      </Select>
+                    
+                    <div className="space-y-4">
+                      {(item.operationalChecklist || []).map((chk) => (
+                        <div key={chk.id} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl group">
+                          <div className="flex items-center gap-3">
+                            <Checkbox checked={chk.completed} onCheckedChange={() => handleToggleChecklistItem(idx, chk.id)} />
+                            <span className={cn("text-xs font-bold", chk.completed && "line-through text-muted-foreground")}>{chk.label}</span>
+                          </div>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive opacity-0 group-hover:opacity-100" onClick={() => handleRemoveChecklistItem(idx, chk.id)}>
+                            <Trash className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      ))}
+                      
+                      <div className="flex gap-2">
+                        <Input 
+                          placeholder="Aggiungi compito alla checklist..." 
+                          className="h-10 rounded-xl border-dashed"
+                          value={newChecklistLabels[idx] || ""}
+                          onChange={(e) => setNewChecklistLabels({ ...newChecklistLabels, [idx]: e.target.value })}
+                          onKeyDown={(e) => e.key === 'Enter' && handleAddChecklistItem(idx)}
+                        />
+                        <Button variant="outline" className="h-10 px-4 rounded-xl font-bold" onClick={() => handleAddChecklistItem(idx)}>Aggiungi</Button>
+                      </div>
                     </div>
                   </Card>
                 ))}
+              </div>
+
+              <div className="space-y-4">
+                <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">Note Libere Lavorazione</Label>
+                <Textarea 
+                  className="min-h-[150px] rounded-[2rem] bg-white border-none shadow-sm p-6" 
+                  placeholder="Inserisci qui annotazioni, aggiornamenti o comunicazioni interne..."
+                  value={selectedWorkContract?.officeNotes || ""}
+                  onChange={(e) => updateJob(selectedWorkContract!.id, { officeNotes: e.target.value })}
+                />
               </div>
             </div>
             <DialogFooter className="p-8 border-t bg-slate-50/50"><Button variant="outline" className="font-black rounded-2xl" onClick={() => setAssigningWorkId(null)}>Chiudi Gestione</Button></DialogFooter>
