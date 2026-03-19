@@ -203,10 +203,10 @@ export default function ContrattiPage() {
   const isAdminOrOffice = useMemo(() => currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio', [currentUserProfile]);
 
   const calculateBusinessDeadline = (startDateStr?: string) => {
-    if (!startDateStr) return "N/D";
+    if (!startDateStr) return format(addDays(new Date(), 15), 'yyyy-MM-dd');
     try {
       let date = parseISO(startDateStr);
-      if (!isValid(date)) return "N/D";
+      if (!isValid(date)) return format(addDays(new Date(), 15), 'yyyy-MM-dd');
       let count = 0;
       while (count < 15) {
         date = addDays(date, 1);
@@ -214,9 +214,9 @@ export default function ContrattiPage() {
           count++;
         }
       }
-      return format(date, 'dd/MM/yyyy');
+      return format(date, 'yyyy-MM-dd');
     } catch (e) {
-      return "N/D";
+      return format(addDays(new Date(), 15), 'yyyy-MM-dd');
     }
   };
 
@@ -378,6 +378,7 @@ export default function ContrattiPage() {
       id: `PRT-${format(new Date(), 'yyyy')}-${(allJobs.length + 1).toString().padStart(4, '0')}`,
       status: status,
       value: adjustedTotal,
+      technicalDeadline: calculateBusinessDeadline(newContractData.startDate),
       createdBy: currentUserProfile.id,
       paymentStatus: status === 'draft' ? 'non_saldato' : (newContractData.initialPayment! >= adjustedTotal ? 'saldato' : (wizardInstallments.length > 0 ? 'pagamento_rateale' : 'da_incassare')),
       installments: wizardInstallments,
@@ -1012,27 +1013,57 @@ export default function ContrattiPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
                   <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest flex items-center gap-2"><Calendar className="h-3 w-3" /> Pianificazione</Label>
-                  <div className="flex items-center justify-between">
-                    <div><p className="text-[9px] font-black text-slate-400 uppercase">Scadenza Prevista (15gg Lavorativi)</p>
-                    <p className="text-lg font-black text-primary">{calculateBusinessDeadline(selectedWorkContract?.startDate)}</p></div>
-                    <Badge variant="outline" className={cn(
-                      "font-black uppercase text-[10px] border-none px-3 h-6",
-                      selectedWorkContract?.globalStatus === 'completed' ? "bg-green-100 text-green-700" :
-                      selectedWorkContract?.globalStatus === 'in_progress' ? "bg-blue-100 text-blue-700" : "bg-slate-100 text-slate-600"
-                    )}>{selectedWorkContract?.globalStatus?.replace('_', ' ')}</Badge>
+                  <div className="space-y-4">
+                    <div className="space-y-1.5">
+                      <p className="text-[9px] font-black text-slate-400 uppercase">Titolo Commessa</p>
+                      <Input 
+                        value={selectedWorkContract?.title || ""} 
+                        onChange={(e) => updateJob(selectedWorkContract!.id, { title: e.target.value })}
+                        className="h-10 font-bold border-none bg-slate-50"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between gap-4">
+                      <div className="flex-1 space-y-1.5">
+                        <p className="text-[9px] font-black text-slate-400 uppercase">Scadenza Prevista</p>
+                        <Input 
+                          type="date"
+                          value={selectedWorkContract?.technicalDeadline || ""} 
+                          onChange={(e) => updateJob(selectedWorkContract!.id, { technicalDeadline: e.target.value })}
+                          className="h-10 font-bold border-none bg-slate-50"
+                        />
+                      </div>
+                      <Badge variant="outline" className={cn(
+                        "font-black uppercase text-[10px] border-none px-3 h-6",
+                        selectedWorkContract?.globalStatus === 'completed' ? "bg-green-100 text-green-700" :
+                        selectedWorkContract?.globalStatus === 'in_progress' ? "bg-blue-100 text-blue-700" :
+                        "bg-slate-100 text-slate-600"
+                      )}>{selectedWorkContract?.globalStatus?.replace('_', ' ')}</Badge>
+                    </div>
                   </div>
                 </Card>
                 <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
-                  <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest flex items-center gap-2"><UserCog className="h-3 w-3" /> Responsabile Lavorazione</Label>
-                  <Select value={selectedWorkContract?.globalAssignedToIds?.[0] || 'none'} onValueChange={(v) => updateJob(selectedWorkContract!.id, { globalAssignedToIds: v === 'none' ? [] : [v] })}>
-                    <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold"><SelectValue placeholder="Seleziona..." /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">Nessun assegnatario</SelectItem>
-                      {users.filter(u => u.role === 'superadmin' || u.role === 'ufficio').map(u => (
-                        <SelectItem key={u.id} value={u.id}>{u.name} ({u.role})</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest flex items-center gap-2"><Users className="h-3 w-3" /> Responsabili Lavorazione</Label>
+                  <ScrollArea className="h-[120px] pr-2">
+                    <div className="grid grid-cols-1 gap-2">
+                      {users.filter(u => u.role === 'superadmin' || u.role === 'ufficio').map(u => {
+                        const isAssigned = (selectedWorkContract?.globalAssignedToIds || []).includes(u.id);
+                        return (
+                          <div key={u.id} className="flex items-center space-x-3 p-2 rounded-xl hover:bg-slate-50 transition-colors">
+                            <Checkbox 
+                              id={`resp-${u.id}`} 
+                              checked={isAssigned}
+                              onCheckedChange={(checked) => {
+                                const current = selectedWorkContract?.globalAssignedToIds || [];
+                                const next = checked ? [...current, u.id] : current.filter(id => id !== u.id);
+                                updateJob(selectedWorkContract!.id, { globalAssignedToIds: next });
+                              }}
+                            />
+                            <Label htmlFor={`resp-${u.id}`} className="flex-1 cursor-pointer text-xs font-bold text-slate-700">{u.name} ({u.role})</Label>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </ScrollArea>
                 </Card>
               </div>
 

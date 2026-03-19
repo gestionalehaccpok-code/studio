@@ -166,6 +166,7 @@ export interface Contract {
   type: string;
   startDate: string;
   endDate: string;
+  technicalDeadline?: string;
   value: number;
   originalValue?: number;
   adjustmentType?: 'none' | 'discount' | 'surcharge';

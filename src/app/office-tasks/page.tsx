@@ -101,9 +101,9 @@ export default function OfficeTasksPage() {
         const client = clients.find(c => c.id === job.clientId);
         return {
           id: job.id,
-          name: job.id,
+          name: job.title || job.id,
           clientName: client?.name || "N/D",
-          deadline: job.endDate,
+          deadline: job.technicalDeadline || job.endDate,
           status: job.globalStatus || 'pending',
           operationalChecklist: job.globalChecklist || [],
           items: job.items || [],
@@ -234,9 +234,9 @@ export default function OfficeTasksPage() {
               <TableHeader>
                 <TableRow className="bg-slate-50/50">
                   <TableHead className="font-black uppercase text-[10px] pl-6">Stato</TableHead>
-                  <TableHead className="font-black uppercase text-[10px]">Protocollo</TableHead>
+                  <TableHead className="font-black uppercase text-[10px]">Protocollo / Titolo</TableHead>
                   <TableHead className="font-black uppercase text-[10px]">Cliente</TableHead>
-                  <TableHead className="font-black uppercase text-[10px]">Scadenza Globale</TableHead>
+                  <TableHead className="font-black uppercase text-[10px]">Scadenza Consegna</TableHead>
                   <TableHead className="text-right font-black uppercase text-[10px] pr-6">Azioni</TableHead>
                 </TableRow>
               </TableHeader>
@@ -248,6 +248,7 @@ export default function OfficeTasksPage() {
                       <TableCell>
                         <div className="flex flex-col">
                           <span className="font-bold text-sm text-slate-800 flex items-center gap-2"><Trophy className="h-3.5 w-3.5 text-primary" /> {task.id}</span>
+                          <span className="text-[10px] font-medium text-muted-foreground uppercase">{task.name}</span>
                           <button onClick={() => setExpandedTasks(prev => prev.includes(task.id) ? prev.filter(id => id !== task.id) : [...prev, task.id])} className="text-[10px] font-black text-primary uppercase flex items-center gap-1 mt-1 hover:underline">
                             {expandedTasks.includes(task.id) ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
                             Dettagli Servizi & Checklist
