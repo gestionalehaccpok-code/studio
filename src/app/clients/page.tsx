@@ -508,14 +508,19 @@ export default function ClientsPage() {
                     <TableHead className="font-bold uppercase text-[10px]">Sede</TableHead>
                     <TableHead className="font-bold uppercase text-[10px]">Contatti</TableHead>
                     <TableHead className="font-bold uppercase text-[10px]">Gestito Da</TableHead>
-                    <TableHead className="font-bold uppercase text-[10px]">Documenti</TableHead>
+                    <TableHead className="font-bold uppercase text-[10px]">Servizi Acquistati</TableHead>
                     <TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {paginatedClients.map((client) => {
-                    const haccpCount = (client.documents || []).filter(d => d.section === 'haccp').length;
-                    const safetyCount = (client.documents || []).filter(d => d.section === 'sicurezza').length;
+                    const clientJobs = jobs.filter(j => j.clientId === client.id);
+                    const purchasedCategories = Array.from(new Set(
+                      clientJobs.flatMap(j => (j.items || []).map(item => {
+                        const s = catalogServices.find(cs => cs.id === item.serviceId);
+                        return s?.category;
+                      })).filter(Boolean)
+                    ));
                     
                     return (
                       <TableRow key={client.id} className="hover:bg-slate-50/50 transition-colors group">
@@ -542,25 +547,30 @@ export default function ClientsPage() {
                           <div className="flex flex-col gap-0.5">
                             {(client.assignedUserIds || []).map(uid => {
                               const u = users.find(x => x.id === uid);
-                              return (
-                                <span key={uid} className="text-[10px] font-black text-slate-600 uppercase tracking-tight truncate max-w-[120px]">
-                                  {u?.name}
-                                </span>
-                              );
+                              if (u && (u.role === 'consulente' || u.role === 'capo area')) {
+                                return (
+                                  <span key={uid} className="text-[10px] font-black text-slate-600 uppercase tracking-tight truncate max-w-[120px]">
+                                    {u.name}
+                                  </span>
+                                );
+                              }
+                              return null;
                             })}
-                            {(!client.assignedUserIds || client.assignedUserIds.length === 0) && (
+                            {(!client.assignedUserIds || client.assignedUserIds.filter(uid => {
+                              const u = users.find(x => x.id === uid);
+                              return u && (u.role === 'consulente' || u.role === 'capo area');
+                            }).length === 0) && (
                               <span className="text-[10px] italic text-muted-foreground">Non assegnato</span>
                             )}
                           </div>
                         </TableCell>
                         <TableCell>
-                          <div className="flex gap-2">
-                            <Badge variant="outline" className={cn("text-[8px] font-black uppercase h-5 px-1.5", haccpCount > 0 ? "bg-blue-50 text-primary border-blue-200" : "bg-slate-50 text-slate-400 border-slate-200")}>
-                              HACCP: {haccpCount}
-                            </Badge>
-                            <Badge variant="outline" className={cn("text-[8px] font-black uppercase h-5 px-1.5", safetyCount > 0 ? "bg-orange-50 text-orange-600 border-orange-200" : "bg-slate-50 text-slate-400 border-slate-200")}>
-                              SICUREZZA: {safetyCount}
-                            </Badge>
+                          <div className="flex flex-wrap gap-1 max-w-[200px]">
+                            {purchasedCategories.length > 0 ? purchasedCategories.map((cat, idx) => (
+                              <Badge key={idx} variant="outline" className="text-[8px] font-black uppercase bg-primary/5 text-primary border-primary/10 px-1.5 h-4">
+                                {cat}
+                              </Badge>
+                            )) : <span className="text-[10px] italic text-muted-foreground">—</span>}
                           </div>
                         </TableCell>
                         <TableCell className="text-right pr-6">
