@@ -244,6 +244,24 @@ export default function ContrattiPage() {
     }
   };
 
+  const handleFileDownload = (url: string, filename: string) => {
+    if (!url) return;
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', filename);
+    link.setAttribute('target', '_blank');
+    link.setAttribute('rel', 'noopener noreferrer');
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    toast({ title: "Download Avviato", description: filename });
+  };
+
+  const handleFileView = (url: string) => {
+    if (!url) return;
+    window.open(url, '_blank');
+  };
+
   const accessibleClients = useMemo(() => {
     if (!currentUserProfile) return [];
     const role = currentUserProfile.role;
@@ -1221,9 +1239,17 @@ export default function ContrattiPage() {
                                 <span className="text-[9px] text-muted-foreground font-bold">{file.size}</span>
                               </div>
                             </div>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleRemoveAttachment(idx)}>
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
+                            <div className="flex gap-1">
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-primary opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleFileView(file.url!)}>
+                                <Eye className="h-4 w-4" />
+                              </Button>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-primary opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleFileDownload(file.url!, file.name)}>
+                                <FileDown className="h-4 w-4" />
+                              </Button>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleRemoveAttachment(idx)}>
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
                           </div>
                         ))}
                         {contractAttachments.length === 0 && (
@@ -1860,9 +1886,14 @@ export default function ContrattiPage() {
                                   <span className="text-[10px] text-muted-foreground uppercase font-black">{file.size}</span>
                                 </div>
                               </div>
-                              <Button variant="ghost" size="icon" className="h-10 w-10 text-primary" onClick={() => file.url && window.open(file.url, '_blank')}>
-                                <FileDown className="h-5 w-5" />
-                              </Button>
+                              <div className="flex gap-1">
+                                <Button variant="ghost" size="icon" className="h-10 w-10 text-primary" onClick={() => handleFileView(file.url!)}>
+                                  <Eye className="h-5 w-5" />
+                                </Button>
+                                <Button variant="ghost" size="icon" className="h-10 w-10 text-primary" onClick={() => handleFileDownload(file.url!, file.name)}>
+                                  <FileDown className="h-5 w-5" />
+                                </Button>
+                              </div>
                             </div>
                           ))}
                           {(!allJobs.find(j => j.id === viewingContractId)?.attachments || allJobs.find(j => j.id === viewingContractId)?.attachments?.length === 0) && (

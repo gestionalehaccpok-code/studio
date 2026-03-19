@@ -183,6 +183,24 @@ export default function OfficeTasksPage() {
     }
   };
 
+  const handleFileDownload = (url: string, filename: string) => {
+    if (!url) return;
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', filename);
+    link.setAttribute('target', '_blank');
+    link.setAttribute('rel', 'noopener noreferrer');
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    toast({ title: "Download Avviato", description: filename });
+  };
+
+  const handleFileView = (url: string) => {
+    if (!url) return;
+    window.open(url, '_blank');
+  };
+
   const contractFinancials = useMemo(() => {
     if (!viewingContract) return { subtotal: 0, tax: 0, total: 0, paid: 0, remaining: 0 };
     const subtotal = viewingContract.items?.reduce((acc, item) => acc + (item.price * item.qty), 0) || 0;
@@ -1393,14 +1411,14 @@ export default function OfficeTasksPage() {
                           {(viewingContract?.attachments || []).map((file, i) => (
                             <div key={i} className="flex items-center justify-between p-5 bg-white border border-slate-100 rounded-3xl shadow-sm group">
                               <div className="flex items-center gap-4"><FileText className="h-6 w-6 text-slate-400" /><div className="flex flex-col"><span className="text-sm font-black text-slate-700 truncate max-w-[180px]">{file.name}</span><span className="text-[10px] text-muted-foreground uppercase font-black">{file.size}</span></div></div>
-                              <Button variant="ghost" size="icon" onClick={() => {
-                                if(file.url) {
-                                  const link = document.createElement('a');
-                                  link.href = file.url;
-                                  link.download = file.name;
-                                  link.click();
-                                }
-                              }}><FileDown className="h-5 w-5" /></Button>
+                              <div className="flex gap-1">
+                                <Button variant="ghost" size="icon" className="h-9 w-9 text-primary" onClick={() => handleFileView(file.url!)}>
+                                  <Eye className="h-4 w-4" />
+                                </Button>
+                                <Button variant="ghost" size="icon" className="h-9 w-9 text-primary" onClick={() => handleFileDownload(file.url!, file.name)}>
+                                  <FileDown className="h-4 w-4" />
+                                </Button>
+                              </div>
                             </div>
                           ))}
                         </div>
