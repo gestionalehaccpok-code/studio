@@ -63,6 +63,9 @@ export default function DashboardPage() {
     return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
   }, [authUser, users]);
 
+  const isSuperadmin = currentUserProfile?.role === 'superadmin';
+  const isConsultant = currentUserProfile?.role === 'consulente' || currentUserProfile?.role === 'capo area';
+
   const accessibleData = useMemo(() => {
     if (!currentUserProfile || !isMounted) return { jobs: [], clients: [] };
     const role = currentUserProfile.role; const myId = currentUserProfile.id; const managedIds = currentUserProfile.managedConsultantIds || [];
@@ -154,8 +157,8 @@ export default function DashboardPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div><h1 className="text-3xl font-black tracking-tighter mb-2">Dashboard {currentUserProfile?.role || 'Utente'}</h1><p className="text-muted-foreground font-medium">Monitoraggio performance e flussi operativi.</p></div>
           <Card className="p-4 shadow-sm border-none bg-white flex flex-col md:flex-row items-end gap-4">
-            <div className="space-y-1.5 flex-1"><Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Calendar className="h-3 w-3" /> Dal</Label><Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="h-9 font-bold bg-slate-50 border-none shadow-inner" /></div>
-            <div className="space-y-1.5 flex-1"><Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Calendar className="h-3 w-3" /> Al</Label><Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="h-9 font-bold bg-slate-50 border-none shadow-inner" /></div>
+            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Calendar className="h-3 w-3" /> Dal</Label><Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="h-9 font-bold bg-slate-50 border-none shadow-inner" /></div>
+            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Calendar className="h-3 w-3" /> Al</Label><Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="h-9 font-bold bg-slate-50 border-none shadow-inner" /></div>
             <Button variant="ghost" size="sm" onClick={() => { setStartDate(format(startOfMonth(new Date()), 'yyyy-MM-dd')); setEndDate(format(endOfMonth(new Date()), 'yyyy-MM-dd')); }} className="text-[10px] uppercase font-bold h-9">Reset</Button>
           </Card>
         </div>
