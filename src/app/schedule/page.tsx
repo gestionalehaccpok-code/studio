@@ -160,7 +160,6 @@ export default function ScadenzarioPage() {
       const client = clients.find(c => c.id === job.clientId);
       if (!client) return;
 
-      // Find primary consultant for the client
       const consultantId = client.assignedUserIds?.find(id => {
         const u = users.find(x => x.id === id);
         return u && (u.role === 'consulente' || u.role === 'capo area');
@@ -171,6 +170,8 @@ export default function ScadenzarioPage() {
         job.items.forEach((item, index) => {
           if (!item.plannedDeadline) return;
           
+          const trainee = item.trainees && item.trainees.length > 0 ? item.trainees[0] : null;
+
           items.push({
             uniqueId: `${job.id}-${index}`,
             jobId: job.id, 
@@ -185,7 +186,8 @@ export default function ScadenzarioPage() {
             deadline: item.plannedDeadline, 
             status: item.status || 'pending',
             createdBy: job.createdBy,
-            trainees: item.trainees || [],
+            traineeName: trainee?.name || null,
+            traineeDetails: trainee,
             originalItem: item
           });
         });
@@ -300,16 +302,33 @@ export default function ScadenzarioPage() {
     plannedItems.forEach(item => {
       let currentDeadline = parseISO(item.startDate);
       for (let i = 0; i < item.repetitions; i++) {
-        allMovements.push({
-          serviceId: item.serviceId,
-          name: item.name,
-          qty: item.trainees && item.trainees.length > 0 ? item.trainees.length : 1,
-          price: 0,
-          taxRate: 22,
-          status: 'pending',
-          plannedDeadline: format(currentDeadline, 'yyyy-MM-dd'),
-          trainees: item.trainees || []
-        });
+        if (item.trainees && item.trainees.length > 0) {
+          // Duplichiamo la scadenza per ogni corsista
+          item.trainees.forEach(trainee => {
+            allMovements.push({
+              serviceId: item.serviceId,
+              name: item.name,
+              qty: 1,
+              price: 0,
+              taxRate: 22,
+              status: 'pending',
+              plannedDeadline: format(currentDeadline, 'yyyy-MM-dd'),
+              trainees: [trainee]
+            });
+          });
+        } else {
+          // Movimento singolo standard
+          allMovements.push({
+            serviceId: item.serviceId,
+            name: item.name,
+            qty: 1,
+            price: 0,
+            taxRate: 22,
+            status: 'pending',
+            plannedDeadline: format(currentDeadline, 'yyyy-MM-dd'),
+            trainees: []
+          });
+        }
         currentDeadline = addMonths(currentDeadline, item.duration);
       }
     });
@@ -342,6 +361,7 @@ export default function ScadenzarioPage() {
     let nextItems = [...job.items];
     const currentDeadline = selectedManageItem.deadline;
     const currentServiceId = selectedManageItem.serviceId;
+    const currentTraineeName = selectedManageItem.traineeName;
 
     if (newStatus === 'not_renewed') {
       if (!nonRenewalReason.trim()) {
@@ -349,22 +369,23 @@ export default function ScadenzarioPage() {
         return;
       }
       
-      // Update current item
       nextItems[selectedManageItem.itemIndex] = {
         ...nextItems[selectedManageItem.itemIndex],
         status: 'not_renewed',
         nonRenewalReason: nonRenewalReason.trim()
       };
 
-      // Remove future items of the same service plan
+      // Rimuoviamo scadenze future filtrate per servizio E per lo stesso corsista (se presente)
       nextItems = nextItems.filter((item, idx) => {
-        if (idx === selectedManageItem.itemIndex) return true; // keep current one
+        if (idx === selectedManageItem.itemIndex) return true;
         const isFuture = item.plannedDeadline && item.plannedDeadline > currentDeadline;
         const isSameService = item.serviceId === currentServiceId;
-        return !(isFuture && isSameService);
+        const isSameTrainee = (!currentTraineeName && (!item.trainees || item.trainees.length === 0)) || 
+                              (item.trainees && item.trainees.length > 0 && item.trainees[0].name === currentTraineeName);
+        return !(isFuture && isSameService && isSameTrainee);
       });
 
-      toast({ title: "Non Rinnovo Confermato", description: "Scadenze future cancellate." });
+      toast({ title: "Non Rinnovo Confermato", description: `Scadenze future${currentTraineeName ? ' del corsista ' + currentTraineeName : ''} rimosse.` });
     } else {
       nextItems[selectedManageItem.itemIndex] = {
         ...nextItems[selectedManageItem.itemIndex],
@@ -441,7 +462,7 @@ export default function ScadenzarioPage() {
                   <TableHead className="font-bold uppercase text-[10px]">Stato</TableHead>
                   <TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead>
                   <TableHead className="font-bold uppercase text-[10px]">Consulente</TableHead>
-                  <TableHead className="font-bold uppercase text-[10px]">Prestazione</TableHead>
+                  <TableHead className="font-bold uppercase text-[10px]">Prestazione / Corsista</TableHead>
                   <TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead>
                 </TableRow>
               </TableHeader>
@@ -469,7 +490,16 @@ export default function ScadenzarioPage() {
                     <TableCell>
                       <span className="text-[10px] font-black uppercase text-slate-500">{item.consultantName}</span>
                     </TableCell>
-                    <TableCell className="text-xs font-bold text-slate-600 uppercase">{item.serviceName}</TableCell>
+                    <TableCell className="text-xs font-bold text-slate-600 uppercase">
+                      <div className="flex flex-col">
+                        <span className="truncate max-w-[200px]">{item.serviceName}</span>
+                        {item.traineeName && (
+                          <span className="text-[9px] font-black text-primary mt-0.5 border-l-2 border-primary/20 pl-1.5 uppercase">
+                            Corsista: {item.traineeName}
+                          </span>
+                        )}
+                      </div>
+                    </TableCell>
                     <TableCell className="text-right pr-6">
                       <Button 
                         variant="ghost" 
@@ -516,18 +546,20 @@ export default function ScadenzarioPage() {
                 </div>
               </div>
 
-              {selectedManageItem?.trainees && selectedManageItem.trainees.length > 0 && (
-                <div className="space-y-3">
+              {selectedManageItem?.traineeName && (
+                <div className="space-y-3 p-4 bg-slate-50 rounded-2xl border">
                   <Label className="text-[10px] font-black uppercase text-primary flex items-center gap-2">
-                    <Users className="h-3.5 w-3.5" /> Elenco Partecipanti ({selectedManageItem.trainees.length})
+                    <Users className="h-3.5 w-3.5" /> Dati Corsista Associato
                   </Label>
-                  <div className="grid gap-2">
-                    {selectedManageItem.trainees.map((t: any, idx: number) => (
-                      <div key={idx} className="p-3 bg-slate-50 rounded-xl flex items-center justify-between text-[10px] font-bold uppercase">
-                        <span>{t.name}</span>
-                        <span className="text-slate-400">{t.jobRole}</span>
-                      </div>
-                    ))}
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <p className="text-[9px] font-black text-slate-400 uppercase">Nominativo</p>
+                      <p className="text-xs font-bold uppercase">{selectedManageItem.traineeName}</p>
+                    </div>
+                    <div>
+                      <p className="text-[9px] font-black text-slate-400 uppercase">Mansione</p>
+                      <p className="text-xs font-bold uppercase">{selectedManageItem.traineeDetails?.jobRole || 'N/D'}</p>
+                    </div>
                   </div>
                 </div>
               )}
@@ -564,7 +596,7 @@ export default function ScadenzarioPage() {
                       onChange={e => setNonRenewalReason(e.target.value)}
                     />
                     <p className="text-[9px] text-amber-700 italic font-medium">
-                      Confermando il non rinnovo, questo movimento rimarrà come storico e tutte le scadenze future di questo servizio verranno rimosse definitivamente dallo scadenzario.
+                      Confermando il non rinnovo, questo movimento rimarrà come storico e tutte le scadenze future di questo servizio {selectedManageItem?.traineeName ? 'per questo corsista' : ''} verranno rimosse definitivamente.
                     </p>
                   </div>
                 )}
