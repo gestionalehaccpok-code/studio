@@ -64,7 +64,8 @@ import {
   Settings2,
   Package,
   MapPin,
-  ArrowDownToLine
+  ArrowDownToLine,
+  Gift
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -173,7 +174,8 @@ export default function ContrattiPage() {
     birthPlace: "",
     birthDate: "",
     email: "",
-    phone: ""
+    phone: "",
+    isFree: false
   });
 
   useEffect(() => {
@@ -206,6 +208,16 @@ export default function ContrattiPage() {
     const extraPayments = (contract.payments || []).reduce((acc, p) => acc + p.amount, 0);
     const paidInstallments = (contract.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
     return Math.max(0, total - (initial + extraPayments + paidInstallments));
+  };
+
+  const calculateContractValue = (items: ContractLineItem[]) => {
+    return items.reduce((acc, item) => {
+      // Logic: if it's formation and has trainees, only bill non-free ones
+      const billableQty = item.trainees && item.trainees.length > 0 
+        ? item.trainees.filter(t => !t.isFree).length 
+        : item.qty;
+      return acc + (item.price * billableQty);
+    }, 0);
   };
 
   const residualAmount = useMemo(() => {
@@ -246,7 +258,7 @@ export default function ContrattiPage() {
     };
     const currentItems = newContractData.items || [];
     const newItems = [...currentItems, newItem];
-    const newValue = newItems.reduce((acc, item) => acc + (item.price * item.qty), 0);
+    const newValue = calculateContractValue(newItems);
     
     setNewContractData({ 
       ...newContractData, 
@@ -258,8 +270,8 @@ export default function ContrattiPage() {
 
   const handleRemoveServiceFromContract = (idx: number) => {
     const nextItems = [...(newContractData.items || [])];
-    const removedItem = nextItems.splice(idx, 1)[0];
-    const newValue = nextItems.reduce((acc, item) => acc + (item.price * item.qty), 0);
+    nextItems.splice(idx, 1);
+    const newValue = calculateContractValue(nextItems);
     
     setNewContractData({ 
       ...newContractData, 
@@ -272,14 +284,14 @@ export default function ContrattiPage() {
     const nextItems = [...(newContractData.items || [])];
     if (newQty < 1) return;
     nextItems[idx] = { ...nextItems[idx], qty: newQty };
-    const newValue = nextItems.reduce((acc, item) => acc + (item.price * item.qty), 0);
+    const newValue = calculateContractValue(nextItems);
     setNewContractData({ ...newContractData, items: nextItems, value: newValue });
   };
 
   const handleUpdateItemPrice = (idx: number, newPrice: number) => {
     const nextItems = [...(newContractData.items || [])];
     nextItems[idx] = { ...nextItems[idx], price: newPrice };
-    const newValue = nextItems.reduce((acc, item) => acc + (item.price * item.qty), 0);
+    const newValue = calculateContractValue(nextItems);
     setNewContractData({ ...newContractData, items: nextItems, value: newValue });
   };
 
@@ -303,10 +315,22 @@ export default function ContrattiPage() {
       qty: nextQty
     };
 
-    const newValue = nextItems.reduce((acc, i) => acc + (i.price * i.qty), 0);
+    const newValue = calculateContractValue(nextItems);
     setNewContractData({ ...newContractData, items: nextItems, value: newValue });
-    setTraineeForm({ name: "", jobRole: "", birthPlace: "", birthDate: "", email: "", phone: "" });
+    setTraineeForm({ name: "", jobRole: "", birthPlace: "", birthDate: "", email: "", phone: "", isFree: false });
     toast({ title: "Corsista Aggiunto", description: `Quantità aggiornata a ${nextQty}.` });
+  };
+
+  const handleToggleTraineeFree = (itemIdx: number, traineeId: string) => {
+    const nextItems = [...(newContractData.items || [])];
+    const item = nextItems[itemIdx];
+    const updatedTrainees = (item.trainees || []).map(t => 
+      t.id === traineeId ? { ...t, isFree: !t.isFree } : t
+    );
+    
+    nextItems[itemIdx] = { ...item, trainees: updatedTrainees };
+    const newValue = calculateContractValue(nextItems);
+    setNewContractData({ ...newContractData, items: nextItems, value: newValue });
   };
 
   const handleRemoveTrainee = (itemIdx: number, traineeId: string) => {
@@ -321,7 +345,7 @@ export default function ContrattiPage() {
       qty: nextQty
     };
 
-    const newValue = nextItems.reduce((acc, i) => acc + (i.price * i.qty), 0);
+    const newValue = calculateContractValue(nextItems);
     setNewContractData({ ...newContractData, items: nextItems, value: newValue });
     toast({ title: "Corsista Rimosso", description: `Quantità aggiornata a ${nextQty}.` });
   };
@@ -338,7 +362,6 @@ export default function ContrattiPage() {
       return;
     }
 
-    // Create deep copies with new IDs to avoid reference issues
     const importedTrainees = sourceTrainees.map(t => ({
       ...t,
       id: `TRN-IMP-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`
@@ -350,7 +373,7 @@ export default function ContrattiPage() {
       qty: (nextItems[targetIdx].trainees?.length || 0) + importedTrainees.length
     };
 
-    const newValue = nextItems.reduce((acc, i) => acc + (i.price * i.qty), 0);
+    const newValue = calculateContractValue(nextItems);
     setNewContractData({ ...newContractData, items: nextItems, value: newValue });
     toast({ title: "Importazione Completata", description: `Aggiunti ${importedTrainees.length} corsisti.` });
   };
@@ -372,7 +395,8 @@ export default function ContrattiPage() {
           
           const newTrainees = result.trainees.map(t => ({
             ...t,
-            id: `TRN-AI-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`
+            id: `TRN-AI-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+            isFree: false
           }));
 
           nextItems[itemIdx] = {
@@ -381,7 +405,7 @@ export default function ContrattiPage() {
             qty: currentTrainees.length + newTrainees.length
           };
 
-          const newValue = nextItems.reduce((acc, i) => acc + (i.price * i.qty), 0);
+          const newValue = calculateContractValue(nextItems);
           setNewContractData({ ...newContractData, items: nextItems, value: newValue });
           toast({ title: "Scansione Completata", description: `Estratti ${newTrainees.length} corsisti dai documenti.` });
         } else {
@@ -883,9 +907,11 @@ export default function ContrattiPage() {
                             <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => { setViewingTab("overview"); setViewingContractId(contract.id); }}>
                               <Eye className="h-4 w-4" />
                             </Button>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => { setViewingPaymentsId(contract.id); }}>
-                              <Euro className="h-4 w-4" />
-                            </Button>
+                            {!['consulente', 'capo area'].includes(currentUserProfile?.role || '') && (
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => { setViewingPaymentsId(contract.id); }}>
+                                <Euro className="h-4 w-4" />
+                              </Button>
+                            )}
                             {isAdminOrOffice && (
                               <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" onClick={() => openAssignmentModal(contract)}>
                                 <UserCog className="h-4 w-4" />
@@ -1106,7 +1132,9 @@ export default function ContrattiPage() {
                             </div>
                             <div>
                               <p className="font-black text-slate-800 uppercase tracking-tight">{c.name}</p>
-                              <p className="text-[10px] font-bold text-muted-foreground uppercase">{c.city} ({c.province})</p>
+                              <p className="text-[10px] font-bold text-muted-foreground uppercase leading-relaxed">
+                                {c.address}<br />{c.city} ({c.province})
+                              </p>
                             </div>
                           </div>
                           {newContractData.clientId === c.id && <CheckCircle2 className="h-6 w-6 text-primary" />}
@@ -1266,7 +1294,9 @@ export default function ContrattiPage() {
                             <div className="p-8">
                               <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center mb-8">
                                 <div className="md:col-span-5">
-                                  <p className="text-[10px] font-black uppercase text-primary mb-1 tracking-widest">Servizio</p>
+                                  <p className="text-[10px] font-black uppercase text-primary mb-1 tracking-widest">
+                                    {catalogSrv?.category} • {catalogSrv?.subcategory || "Generale"}
+                                  </p>
                                   <p className="font-black text-sm text-slate-800 uppercase leading-tight">{item.name}</p>
                                   {isFormazione && <Badge variant="secondary" className="mt-2 text-[8px] font-black bg-orange-50 text-orange-600 border-orange-100">SERVIZIO FORMAZIONE</Badge>}
                                 </div>
@@ -1302,8 +1332,10 @@ export default function ContrattiPage() {
                                   </div>
                                 </div>
                                 <div className="md:col-span-2 text-right">
-                                  <p className="text-[9px] font-black uppercase text-slate-400 mb-1">Totale Riga</p>
-                                  <p className="font-black text-base text-primary">€{(item.price * item.qty).toLocaleString('it-IT')}</p>
+                                  <p className="text-[9px] font-black uppercase text-slate-400 mb-1">Totale Imponibile</p>
+                                  <p className="font-black text-base text-primary">
+                                    €{(item.price * (item.trainees && item.trainees.length > 0 ? item.trainees.filter(t => !t.isFree).length : item.qty)).toLocaleString('it-IT')}
+                                  </p>
                                 </div>
                               </div>
 
@@ -1363,18 +1395,32 @@ export default function ContrattiPage() {
                                                 {tIdx + 1}
                                               </div>
                                               <div className="flex flex-col">
-                                                <span className="text-xs font-black uppercase text-slate-700">{t.name}</span>
+                                                <div className="flex items-center gap-2">
+                                                  <span className="text-xs font-black uppercase text-slate-700">{t.name}</span>
+                                                  {t.isFree && <Badge variant="outline" className="text-[8px] font-black bg-white text-green-600 border-green-200">OMAGGIO</Badge>}
+                                                </div>
                                                 <span className="text-[9px] font-bold text-muted-foreground uppercase">{t.jobRole || "N/D"}</span>
                                               </div>
                                             </div>
-                                            <Button 
-                                              variant="ghost" 
-                                              size="icon" 
-                                              className="h-7 w-7 text-destructive opacity-0 group-hover/trainee:opacity-100 transition-opacity"
-                                              onClick={() => handleRemoveTrainee(idx, t.id!)}
-                                            >
-                                              <Trash2 className="h-3.5 w-3.5" />
-                                            </Button>
+                                            <div className="flex items-center gap-1">
+                                              <Button 
+                                                variant="ghost" 
+                                                size="icon" 
+                                                className={cn("h-7 w-7 transition-colors", t.isFree ? "text-green-600" : "text-slate-400 opacity-0 group-hover/trainee:opacity-100")}
+                                                onClick={() => handleToggleTraineeFree(idx, t.id!)}
+                                                title={t.isFree ? "Rendi pagante" : "Segna come omaggio"}
+                                              >
+                                                <Gift className="h-3.5 w-3.5" />
+                                              </Button>
+                                              <Button 
+                                                variant="ghost" 
+                                                size="icon" 
+                                                className="h-7 w-7 text-destructive opacity-0 group-hover/trainee:opacity-100 transition-opacity"
+                                                onClick={() => handleRemoveTrainee(idx, t.id!)}
+                                              >
+                                                <Trash2 className="h-3.5 w-3.5" />
+                                              </Button>
+                                            </div>
                                           </div>
                                         ))}
                                         {(!item.trainees || item.trainees.length === 0) && (
@@ -1444,6 +1490,14 @@ export default function ContrattiPage() {
                                               onChange={e => setTraineeForm({...traineeForm, phone: e.target.value})}
                                             />
                                           </div>
+                                          <div className="flex items-center space-x-2 pt-6">
+                                            <Checkbox 
+                                              id="isFree" 
+                                              checked={traineeForm.isFree} 
+                                              onCheckedChange={(checked) => setTraineeForm({...traineeForm, isFree: !!checked})} 
+                                            />
+                                            <Label htmlFor="isFree" className="text-[10px] font-black uppercase text-green-600 cursor-pointer">Segna come Omaggio</Label>
+                                          </div>
                                         </div>
                                         <Button className="w-full h-10 gap-2 font-black text-xs uppercase rounded-xl shadow-md" onClick={() => handleAddTrainee(idx)}>
                                           <UserPlus className="h-4 w-4" /> Registra e Incrementa Quantità
@@ -1463,7 +1517,7 @@ export default function ContrattiPage() {
                       <Card className="bg-primary p-6 px-10 rounded-[2rem] border-none shadow-2xl text-white">
                         <div className="flex items-center gap-8">
                           <div className="text-right">
-                            <p className="text-[10px] font-black uppercase text-white/60 tracking-widest">Totale Imponibile</p>
+                            <p className="text-[10px] font-black uppercase text-white/60 tracking-widest">Totale Imponibile (Al Netto di Omaggi)</p>
                             <p className="text-3xl font-black">€{newContractData.value?.toLocaleString('it-IT')}</p>
                           </div>
                           <Package className="h-10 w-10 text-white/20" />
@@ -1574,12 +1628,26 @@ export default function ContrattiPage() {
                       <Card className="p-6 rounded-3xl border-none shadow-lg bg-white space-y-4">
                         <h4 className="text-[10px] font-black uppercase text-primary tracking-widest">Riepilogo Prestazioni</h4>
                         <div className="space-y-3">
-                          {newContractData.items?.map((item, idx) => (
-                            <div key={idx} className="flex justify-between items-center text-xs font-bold text-slate-600">
-                              <span>{item.qty}x {item.name}</span>
-                              <span>€{(item.price * item.qty).toLocaleString('it-IT')}</span>
-                            </div>
-                          ))}
+                          {newContractData.items?.map((item, idx) => {
+                            const billableQty = item.trainees && item.trainees.length > 0 
+                              ? item.trainees.filter(t => !t.isFree).length 
+                              : item.qty;
+                            const totalFree = (item.trainees?.length || 0) - billableQty;
+                            
+                            return (
+                              <div key={idx} className="flex flex-col gap-1">
+                                <div className="flex justify-between items-center text-xs font-bold text-slate-600">
+                                  <span>{item.qty}x {item.name}</span>
+                                  <span>€{(item.price * billableQty).toLocaleString('it-IT')}</span>
+                                </div>
+                                {totalFree > 0 && (
+                                  <span className="text-[9px] font-black text-green-600 uppercase ml-4">
+                                    • {totalFree} partecipante/i incluso/i in omaggio
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })}
                           <Separator />
                           <div className="flex justify-between items-center text-lg font-black text-primary pt-2">
                             <span>TOTALE CONTRATTO</span>
@@ -1757,9 +1825,26 @@ export default function ContrattiPage() {
                           <Table className="border rounded-lg overflow-hidden">
                             <TableHeader><TableRow className="bg-slate-50"><TableHead className="font-bold text-[10px]">PRESTAZIONE</TableHead><TableHead className="text-right font-bold text-[10px]">VALORE</TableHead></TableRow></TableHeader>
                             <TableBody>
-                              {viewingContract?.items?.map((item, i) => (
-                                <TableRow key={i}><TableCell className="text-xs font-medium">{item.qty}x {item.name}</TableCell><TableCell className="text-right text-xs font-bold">€{(item.price * item.qty).toLocaleString('it-IT')}</TableCell></TableRow>
-                              ))}
+                              {viewingContract?.items?.map((item, i) => {
+                                const billableQty = item.trainees && item.trainees.length > 0 
+                                  ? item.trainees.filter(t => !t.isFree).length 
+                                  : item.qty;
+                                return (
+                                  <TableRow key={i}>
+                                    <TableCell className="text-xs font-medium">
+                                      <div className="flex flex-col">
+                                        <span>{item.qty}x {item.name}</span>
+                                        {item.trainees && item.trainees.length > billableQty && (
+                                          <span className="text-[9px] text-green-600 font-bold uppercase italic">
+                                            ({item.trainees.length - billableQty} partecipante/i incluso/i in omaggio)
+                                          </span>
+                                        )}
+                                      </div>
+                                    </TableCell>
+                                    <TableCell className="text-right text-xs font-bold">€{(item.price * billableQty).toLocaleString('it-IT')}</TableCell>
+                                  </TableRow>
+                                );
+                              })}
                             </TableBody>
                           </Table>
                         </div>
@@ -1789,6 +1874,7 @@ export default function ContrattiPage() {
                                 <TableHead className="text-[10px] font-black uppercase">Mansione</TableHead>
                                 <TableHead className="text-[10px] font-black uppercase">Data Nascita</TableHead>
                                 <TableHead className="text-[10px] font-black uppercase">Email / Telefono</TableHead>
+                                <TableHead className="text-right text-[10px] font-black uppercase">Quota</TableHead>
                               </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -1802,6 +1888,9 @@ export default function ContrattiPage() {
                                       <span className="text-[10px] text-slate-500 flex items-center gap-1"><Mail className="h-2.5 w-2.5" /> {t.email || "—"}</span>
                                       <span className="text-[10px] text-slate-500 flex items-center gap-1"><Phone className="h-2.5 w-2.5" /> {t.phone || "—"}</span>
                                     </div>
+                                  </TableCell>
+                                  <TableCell className="text-right">
+                                    {t.isFree ? <Badge variant="outline" className="text-[8px] font-black uppercase border-green-200 text-green-600 bg-green-50">Omaggio</Badge> : <span className="text-[10px] font-black uppercase text-slate-400">Standard</span>}
                                   </TableCell>
                                 </TableRow>
                               ))}
