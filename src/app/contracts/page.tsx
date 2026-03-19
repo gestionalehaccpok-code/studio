@@ -87,7 +87,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 
 export default function ContrattiPage() {
   const { jobs: allJobs, addJob, updateJob, deleteJob } = useJobs();
-  const { clients: allClients, addClient } = useClients();
+  const { clients: allClients } = useClients();
   const { users } = useUsers();
   const { services: catalogServices } = useServices();
   const { addNotification } = useNotifications();
@@ -107,9 +107,8 @@ export default function ContrattiPage() {
   
   const [activeListTab, setActiveListTab] = useState<"active" | "archived">("active");
   const [isNewJobOpen, setIsNewJobOpen] = useState(false);
-  const [step, setStep] = useState(1);
-  const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [viewingContractId, setViewingContractId] = useState<string | null>(null);
+  const [viewingPaymentsId, setViewingPaymentsId] = useState<string | null>(null);
   const [viewingTab, setViewingTab] = useState("overview");
 
   // Assignment Modal States
@@ -123,27 +122,10 @@ export default function ContrattiPage() {
   const [localContractItems, setLocalContractItems] = useState<ContractLineItem[]>([]);
   const [newSubChecklistLabel, setNewSubChecklistLabel] = useState<Record<number, string>>({});
 
-  // Suspension Modal States (for Assignment Modal)
+  // Suspension Modal States
   const [isSuspensionModalOpen, setIsSuspensionModalOpen] = useState(false);
   const [suspendingItemIdx, setSuspendingItemIdx] = useState<number | null>(null);
   const [suspensionReason, setSuspensionReason] = useState("");
-
-  const [newContractItems, setNewContractItems] = useState<ContractLineItem[]>([]);
-  const [clientSearch, setClientSearch] = useState("");
-  const attachmentInputRef = useRef<HTMLInputElement>(null);
-
-  // Pricing & Payment
-  const [adjustmentType, setAdjustmentType] = useState<'discount' | 'surcharge'>('discount');
-  const [adjustmentPercentage, setAdjustmentPercentage] = useState(0);
-  const [paymentMethod, setPaymentMethod] = useState<'contanti' | 'assegno' | 'bonifico' | 'carta'>('bonifico');
-  const [paymentJustification, setPaymentJustification] = useState("");
-  const [initialPayment, setInitialPayment] = useState(0);
-  const [installments, setInstallments] = useState<Installment[]>([]);
-
-  // Notes & Attachments
-  const [officeNotes, setOfficeNotes] = useState("");
-  const [contractAttachments, setContractAttachments] = useState<Array<{ name: string, size: string, url?: string }>>([]);
-  const [isUploadingAttachments, setIsUploadingAttachments] = useState(false);
 
   useEffect(() => {
     setIsMounted(true);
@@ -158,12 +140,6 @@ export default function ContrattiPage() {
 
   const isAdminOrOffice = useMemo(() => currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio', [currentUserProfile]);
   const canDeleteOrArchive = useMemo(() => currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'consulente', [currentUserProfile]);
-
-  const subtotal = useMemo(() => newContractItems.reduce((acc, item) => acc + (item.price * item.qty), 0), [newContractItems]);
-  const adjustmentValue = useMemo(() => (subtotal * (adjustmentPercentage / 100)), [subtotal, adjustmentPercentage]);
-  const totalNet = adjustmentType === 'discount' ? Math.max(0, subtotal - adjustmentValue) : subtotal + adjustmentValue;
-  const totalVat = totalNet * 0.22;
-  const totalValue = totalNet + totalVat;
 
   const openAssignmentModal = (contract: Contract) => {
     setAssigningContractId(contract.id);
@@ -291,6 +267,29 @@ export default function ContrattiPage() {
     toast({ title: "Contratto Eliminato", variant: "destructive" });
   };
 
+  const handleFileView = (url?: string) => {
+    if (!url) return;
+    try {
+      if (url.startsWith('data:')) {
+        const base64 = url.split(',')[1];
+        const type = url.split(',')[0].split(':')[1].split(';')[0];
+        const byteCharacters = atob(base64);
+        const byteNumbers = new Array(byteCharacters.length);
+        for (let i = 0; i < byteCharacters.length; i++) {
+          byteNumbers[i] = byteCharacters.charCodeAt(i);
+        }
+        const byteArray = new Uint8Array(byteNumbers);
+        const blob = new Blob([byteArray], {type: type});
+        const blobUrl = URL.createObjectURL(blob);
+        window.open(blobUrl, '_blank');
+      } else {
+        window.open(url, '_blank');
+      }
+    } catch (e) {
+      window.open(url, '_blank');
+    }
+  };
+
   const filteredContracts = useMemo(() => {
     if (!currentUserProfile || !isMounted) return [];
     const role = currentUserProfile.role; const myId = currentUserProfile.id; const managedIds = currentUserProfile.managedConsultantIds || [];
@@ -334,6 +333,11 @@ export default function ContrattiPage() {
   const viewingContract = useMemo(() => 
     allJobs.find(j => j.id === viewingContractId) || null, 
     [allJobs, viewingContractId]
+  );
+
+  const viewingPayments = useMemo(() => 
+    allJobs.find(j => j.id === viewingPaymentsId) || null, 
+    [allJobs, viewingPaymentsId]
   );
 
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
@@ -503,7 +507,7 @@ export default function ContrattiPage() {
                             <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => { setViewingTab("overview"); setViewingContractId(contract.id); }}>
                               <Eye className="h-4 w-4" />
                             </Button>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => { setViewingTab("payments"); setViewingContractId(contract.id); }}>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => { setViewingPaymentsId(contract.id); }}>
                               <Euro className="h-4 w-4" />
                             </Button>
                             {isAdminOrOffice && (
@@ -567,7 +571,7 @@ export default function ContrattiPage() {
               <div className="space-y-10">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                   <div className="space-y-2">
-                    <Label className="text-[10px] font-black uppercase text-slate-500 ml-1">Data Scadenza Commessa (Default +15 Lavorativi)</Label>
+                    <Label className="text-[10px] font-black uppercase text-slate-500 ml-1">Data Scadenza Commessa (Lavorativi +15)</Label>
                     <Input 
                       type="date" 
                       value={assignDeadline} 
@@ -693,7 +697,7 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Unified View Modal */}
+        {/* Unified View Modal (Technical/Technical) */}
         <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
           <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
@@ -726,14 +730,12 @@ export default function ContrattiPage() {
                     {viewingContract?.items?.some(i => (i.trainees?.length || 0) > 0) && (
                       <TabsTrigger value="trainees" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold">Corsi di Formazione</TabsTrigger>
                     )}
-                    <TabsTrigger value="payments" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold">Pagamenti</TabsTrigger>
                     <TabsTrigger value="attachments" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold">Note & Allegati</TabsTrigger>
                   </TabsList>
                 </div>
                 <div className="flex-1 overflow-y-auto p-8 bg-slate-50/30">
                   <TabsContent value="overview" className="m-0">
                     <div id="contract-preview-container" className="bg-white p-12 shadow-sm rounded-2xl max-w-4xl mx-auto min-h-[1000px] border">
-                      {/* Logo & Header */}
                       <div className="flex justify-between items-start border-b-2 border-slate-100 pb-10 mb-12">
                         <div className="space-y-2">
                           {logo && <img src={logo.imageUrl} alt="Logo" width="140" className="mb-4 object-contain" />}
@@ -746,7 +748,6 @@ export default function ContrattiPage() {
                           <p className="text-[10px] font-bold text-slate-400">Data Stipula: {viewingContract?.startDate}</p>
                         </div>
                       </div>
-                      {/* Content Preview Truncated for Space but Functional */}
                       <div className="space-y-8">
                         <div><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 mb-4">Dati Committente</h3>
                           <p className="text-lg font-black text-slate-800">{allClients.find(c=>c.id===viewingContract?.clientId)?.name}</p>
@@ -793,7 +794,7 @@ export default function ContrattiPage() {
                             </TableHeader>
                             <TableBody>
                               {item.trainees?.map((t, tIdx) => (
-                                <TableRow key={tIdx}>
+                                <TableRow key={`${sIdx}-${tIdx}`}>
                                   <TableCell className="text-xs font-bold text-slate-800">{t.name}</TableCell>
                                   <TableCell className="text-xs text-slate-600 font-medium">{t.jobRole || "N/D"}</TableCell>
                                   <TableCell className="text-xs text-slate-500 font-mono">{t.birthDate || "—"}</TableCell>
@@ -812,40 +813,6 @@ export default function ContrattiPage() {
                     </div>
                   </TabsContent>
 
-                  <TabsContent value="payments" className="m-0 space-y-8">
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                      <Card className="bg-white p-6 border-none shadow-sm rounded-2xl">
-                        <Label className="text-[10px] font-black uppercase text-muted-foreground">Totale Contratto (IVA Incl.)</Label>
-                        <p className="text-2xl font-black text-primary mt-1">€{viewingContract?.value.toLocaleString('it-IT')}</p>
-                      </Card>
-                      <Card className="bg-white p-6 border-none shadow-sm rounded-2xl">
-                        <Label className="text-[10px] font-black uppercase text-muted-foreground">Versato / Acconto</Label>
-                        <p className="text-2xl font-black text-green-600 mt-1">€{viewingContract?.initialPayment?.toLocaleString('it-IT') || '0'}</p>
-                      </Card>
-                      <Card className="bg-white p-6 border-none shadow-sm rounded-2xl">
-                        <Label className="text-[10px] font-black uppercase text-muted-foreground">Residuo da Incassare</Label>
-                        <p className="text-2xl font-black text-blue-600 mt-1">€{(viewingContract?.value - (viewingContract?.initialPayment || 0)).toLocaleString('it-IT')}</p>
-                      </Card>
-                    </div>
-                    {viewingContract?.installments && viewingContract.installments.length > 0 && (
-                      <Card className="bg-white border-none shadow-sm overflow-hidden rounded-2xl">
-                        <CardHeader className="bg-slate-50/50 border-b"><CardTitle className="text-sm font-black uppercase flex items-center gap-2"><History className="h-4 w-4" /> Piano di Ammortamento</CardTitle></CardHeader>
-                        <Table>
-                          <TableHeader><TableRow><TableHead className="font-bold text-[10px]">SCADENZA</TableHead><TableHead className="font-bold text-[10px]">IMPORTO</TableHead><TableHead className="font-bold text-[10px]">STATO</TableHead></TableRow></TableHeader>
-                          <TableBody>
-                            {viewingContract.installments.map((inst, i) => (
-                              <TableRow key={i}>
-                                <TableCell className="text-xs font-medium">{inst.date}</TableCell>
-                                <TableCell className="text-xs font-black">€{inst.amount.toLocaleString('it-IT')}</TableCell>
-                                <TableCell>{inst.paid ? <Badge className="bg-green-600 uppercase text-[8px] font-black">Saldato</Badge> : <Badge variant="outline" className="text-blue-600 border-blue-200 uppercase text-[8px] font-black bg-blue-50">Attesa</Badge>}</TableCell>
-                              </TableRow>
-                            ))}
-                          </TableBody>
-                        </Table>
-                      </Card>
-                    )}
-                  </TabsContent>
-
                   <TabsContent value="attachments" className="m-0 space-y-8">
                     <Card className="border-none shadow-sm p-6 bg-white rounded-2xl">
                       <h3 className="text-sm font-black uppercase text-primary mb-4 flex items-center gap-2"><Info className="h-4 w-4" /> Istruzioni per l'Ufficio</h3>
@@ -861,8 +828,8 @@ export default function ContrattiPage() {
                               <div className="flex flex-col"><span className="text-xs font-bold text-slate-700 truncate max-w-[200px]">{file.name}</span><span className="text-[10px] font-black uppercase text-slate-400">{file.size}</span></div>
                             </div>
                             <div className="flex gap-1">
-                              <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => file.url && window.open(file.url, '_blank')}><Eye className="h-4 w-4" /></Button>
-                              <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => file.url && downloadPdf(file.url, file.name)}><Download className="h-4 w-4" /></Button>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => handleFileView(file.url)}><Eye className="h-4 w-4" /></Button>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" asChild><a href={file.url} download={file.name}><Download className="h-4 w-4" /></a></Button>
                             </div>
                           </div>
                         ))}
@@ -874,6 +841,63 @@ export default function ContrattiPage() {
             </div>
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-between">
               <Button variant="ghost" onClick={()=>setViewingContractId(null)} className="font-bold">Chiudi</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Dedicated Payments Modal */}
+        <Dialog open={!!viewingPaymentsId} onOpenChange={(open) => !open && setViewingPaymentsId(null)}>
+          <DialogContent className="sm:max-w-[750px] p-0 overflow-hidden rounded-[2rem] border-none shadow-2xl">
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-green-600 text-white rounded-2xl shadow-sm"><Euro className="h-8 w-8" /></div>
+                <div>
+                  <DialogTitle className="text-2xl font-black">Riepilogo Contabile</DialogTitle>
+                  <DialogDescription className="font-bold text-[10px] uppercase text-green-600 tracking-widest">Protocollo: {viewingPaymentsId}</DialogDescription>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="p-10 space-y-8 bg-slate-50/30">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <Card className="bg-white p-6 border-none shadow-sm rounded-2xl">
+                  <Label className="text-[10px] font-black uppercase text-muted-foreground">Totale (IVA Incl.)</Label>
+                  <p className="text-2xl font-black text-primary mt-1">€{viewingPayments?.value.toLocaleString('it-IT')}</p>
+                </Card>
+                <Card className="bg-white p-6 border-none shadow-sm rounded-2xl">
+                  <Label className="text-[10px] font-black uppercase text-muted-foreground">Versato / Acconto</Label>
+                  <p className="text-2xl font-black text-green-600 mt-1">€{viewingPayments?.initialPayment?.toLocaleString('it-IT') || '0'}</p>
+                </Card>
+                <Card className="bg-white p-6 border-none shadow-sm rounded-2xl">
+                  <Label className="text-[10px] font-black uppercase text-muted-foreground">Residuo</Label>
+                  <p className="text-2xl font-black text-blue-600 mt-1">€{( (viewingPayments?.value || 0) - (viewingPayments?.initialPayment || 0)).toLocaleString('it-IT')}</p>
+                </Card>
+              </div>
+
+              {viewingPayments?.installments && viewingPayments.installments.length > 0 ? (
+                <Card className="bg-white border-none shadow-sm overflow-hidden rounded-2xl">
+                  <CardHeader className="bg-slate-50/50 border-b"><CardTitle className="text-sm font-black uppercase flex items-center gap-2"><History className="h-4 w-4" /> Piano Scadenze</CardTitle></CardHeader>
+                  <Table>
+                    <TableHeader><TableRow><TableHead className="font-bold text-[10px]">SCADENZA</TableHead><TableHead className="font-bold text-[10px]">IMPORTO</TableHead><TableHead className="font-bold text-[10px]">STATO</TableHead></TableRow></TableHeader>
+                    <TableBody>
+                      {viewingPayments.installments.map((inst, i) => (
+                        <TableRow key={i}>
+                          <TableCell className="text-xs font-medium">{inst.date}</TableCell>
+                          <TableCell className="text-xs font-black">€{inst.amount.toLocaleString('it-IT')}</TableCell>
+                          <TableCell>{inst.paid ? <Badge className="bg-green-600 uppercase text-[8px] font-black">Saldato</Badge> : <Badge variant="outline" className="text-blue-600 border-blue-200 uppercase text-[8px] font-black bg-blue-50">In Attesa</Badge>}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </Card>
+              ) : (
+                <Alert className="bg-white border-none shadow-sm rounded-2xl">
+                  <Info className="h-4 w-4 text-primary" />
+                  <AlertDescription className="text-xs font-medium text-slate-600">Non sono previste rate per questo contratto. Il saldo è atteso in un'unica soluzione.</AlertDescription>
+                </Alert>
+              )}
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50">
+              <Button variant="outline" onClick={()=>setViewingPaymentsId(null)} className="font-black text-xs uppercase rounded-xl h-11 px-8">Chiudi</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
