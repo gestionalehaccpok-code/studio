@@ -966,7 +966,7 @@ export default function ContrattiPage() {
                             
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                               {item.trainees?.map((t, tIdx) => (
-                                <Card key={tIdx} className={cn(
+                                <Card key={t.id || tIdx} className={cn(
                                   "p-5 border-none shadow-lg relative group overflow-hidden transition-all",
                                   t.isFree ? "bg-slate-50 opacity-80" : "bg-white"
                                 )}>
@@ -1355,7 +1355,7 @@ export default function ContrattiPage() {
             <div className="flex-1 overflow-y-auto p-6">
               <div className="space-y-3">
                 {currentSessionTrainees.length > 0 ? currentSessionTrainees.map((t, idx) => (
-                  <div key={idx} className="p-4 rounded-xl border bg-white shadow-sm flex items-center justify-between group hover:ring-2 ring-primary/10 transition-all cursor-pointer" onClick={() => handleImportParticipant(t)}>
+                  <div key={t.id || idx} className="p-4 rounded-xl border bg-white shadow-sm flex items-center justify-between group hover:ring-2 ring-primary/10 transition-all cursor-pointer" onClick={() => handleImportParticipant(t)}>
                     <div>
                       <p className="font-black text-sm uppercase">{t.name}</p>
                       <p className="text-[10px] text-muted-foreground font-bold">{formatDisplayDate(t.birthDate)} - {t.birthPlace}</p>
@@ -1568,7 +1568,7 @@ export default function ContrattiPage() {
                           <h4 className="font-black text-primary uppercase text-sm border-b pb-2">{item.name}</h4>
                           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                             {item.trainees?.map((t, tIdx) => (
-                              <Card key={tIdx} className="p-4 bg-white shadow-sm border-none">
+                              <Card key={t.id || tIdx} className="p-4 bg-white shadow-sm border-none">
                                 <p className="font-black text-sm uppercase">{t.name}</p>
                                 <div className="text-[10px] text-muted-foreground mt-2 space-y-1">
                                   {t.jobRole && <p className="font-black text-primary uppercase">{t.jobRole}</p>}
@@ -1826,7 +1826,7 @@ export default function ContrattiPage() {
                       <h3 className="font-black text-primary uppercase text-sm mb-4">{item.name}</h3>
                       <Table className="border">
                         <TableHeader className="bg-slate-50"><TableRow><TableHead className="font-black text-[10px]">Nominativo</TableHead><TableHead className="font-black text-[10px]">Nascita</TableHead><TableHead className="font-black text-[10px]">Mansione</TableHead></TableRow></TableHeader>
-                        <TableBody>{item.trainees?.map((t, ti) => (<TableRow key={i}><TableCell className="text-xs font-bold">{t.name}</TableCell><TableCell className="text-xs">{t.birthDate} - {t.birthPlace}</TableCell><TableCell className="text-xs">{t.jobRole}</TableCell></TableRow>))}</TableBody>
+                        <TableBody>{item.trainees?.map((t, ti) => (<TableRow key={t.id || ti}><TableCell className="text-xs font-bold">{t.name}</TableCell><TableCell className="text-xs">{t.birthDate} - {t.birthPlace}</TableCell><TableCell className="text-xs">{t.jobRole}</TableCell></TableRow>))}</TableBody>
                       </Table>
                     </div>
                   ))}
