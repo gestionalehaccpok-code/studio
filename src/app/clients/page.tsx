@@ -886,7 +886,7 @@ export default function ClientsPage() {
             </DialogHeader>
             {viewingContract && (
               <Tabs defaultValue="anteprima" className="flex-1 flex flex-col overflow-hidden">
-                <div className="px-8 bg-white border-b shadow-sm"><TabsList className="bg-transparent h-14 p-0 gap-10"><TabsTrigger value="anteprima" className="rounded-none h-full px-0 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none">Documento</TabsTrigger><TabsTrigger value="formazione" className="rounded-none h-full px-0 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none">Corsisti</TabsTrigger><TabsTrigger value="pagamenti" className="rounded-none h-full px-0 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none">Pagamenti</TabsTrigger><TabsTrigger value="chat" className="rounded-none h-full px-0 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none">Chat Interna</TabsTrigger></TabsList></div>
+                <div className="px-8 bg-white border-b shadow-sm"><TabsList className="bg-transparent h-14 p-0 gap-10"><TabsTrigger value="anteprima" className="rounded-none h-full px-0 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none">Documento</TabsTrigger><TabsTrigger value="formazione" className="rounded-none h-full px-0 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none">Corsisti</TabsTrigger><TabsTrigger value="pagamenti" className="rounded-none h-full px-0 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none">Pagamenti</TabsTrigger><TabsTrigger value="note" className="rounded-none h-full px-0 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none">Note & Allegati</TabsTrigger><TabsTrigger value="chat" className="rounded-none h-full px-0 font-black text-xs uppercase data-[state=active]:border-b-2 border-primary shadow-none">Chat Interna</TabsTrigger></TabsList></div>
                 <div className="flex-1 overflow-hidden bg-slate-100/50">
                   <TabsContent value="anteprima" className="h-full m-0 p-8 overflow-y-auto">
                     <div id="contract-preview-container-client" className="max-w-4xl mx-auto py-10 bg-white shadow-xl p-12 min-h-[1100px] border border-slate-200 relative rounded-lg text-slate-800 flex flex-col">
@@ -971,6 +971,46 @@ export default function ClientsPage() {
                     <div className="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-6">
                       <Card className="p-8 border-none shadow-sm bg-white"><p className="text-[10px] font-black uppercase text-slate-500 mb-2 tracking-widest">Totale Contratto</p><p className="text-3xl font-black text-slate-800">€{viewingContract.value.toLocaleString('it-IT')}</p></Card>
                       <Card className="p-8 border-none shadow-sm bg-white"><p className="text-[10px] font-black uppercase text-green-600 mb-2 tracking-widest">Incassato</p><p className="text-3xl font-black text-green-600">€{(viewingContract.payments?.reduce((a,b)=>a+b.amount,0) || 0).toLocaleString('it-IT')}</p></Card>
+                    </div>
+                  </TabsContent>
+                  <TabsContent value="note" className="h-full m-0 p-8 overflow-y-auto">
+                    <div className="max-w-4xl mx-auto space-y-10">
+                      <div className="space-y-4">
+                        <h3 className="text-sm font-black uppercase text-primary tracking-widest flex items-center gap-2">
+                          <Info className="h-4 w-4" /> Note Operative per l'Ufficio
+                        </h3>
+                        <Card className="p-8 border-none shadow-sm bg-white rounded-[2rem]">
+                          <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-wrap">
+                            {viewingContract.officeNotes || "Nessuna nota aggiuntiva inserita dal consulente."}
+                          </p>
+                        </Card>
+                      </div>
+                      <div className="space-y-4">
+                        <h3 className="text-sm font-black uppercase text-primary tracking-widest flex items-center gap-2">
+                          <Paperclip className="h-4 w-4" /> Fascicolo Digitale Allegati
+                        </h3>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          {viewingContract.attachments?.map((file, i) => (
+                            <div key={i} className="flex items-center justify-between p-5 bg-white border border-slate-100 rounded-3xl shadow-sm group hover:ring-2 ring-primary/10 transition-all">
+                              <div className="flex items-center gap-4">
+                                <div className="p-3 bg-slate-50 rounded-xl"><FileText className="h-6 w-6 text-slate-400" /></div>
+                                <div className="flex flex-col">
+                                  <span className="text-sm font-black text-slate-700 truncate max-w-[180px]">{file.name}</span>
+                                  <span className="text-[10px] text-muted-foreground uppercase font-black">{file.size}</span>
+                                </div>
+                              </div>
+                              <Button variant="ghost" size="icon" className="h-10 w-10 text-primary" onClick={() => file.url && window.open(file.url, '_blank')}>
+                                <FileDown className="h-5 w-5" />
+                              </Button>
+                            </div>
+                          ))}
+                          {(!viewingContract.attachments || viewingContract.attachments.length === 0) && (
+                            <div className="col-span-2 py-12 text-center text-muted-foreground italic bg-slate-50/50 rounded-3xl border-2 border-dashed">
+                              Nessun allegato presente in questa commessa.
+                            </div>
+                          )}
+                        </div>
+                      </div>
                     </div>
                   </TabsContent>
                   <TabsContent value="chat" className="h-full m-0 p-8 flex flex-col overflow-hidden">
