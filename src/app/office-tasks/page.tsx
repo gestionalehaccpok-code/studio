@@ -662,7 +662,7 @@ export default function OfficeTasksPage() {
             <TableCell colSpan={5} className="h-64 text-center">
               <div className="flex flex-col items-center justify-center gap-3 text-muted-foreground italic">
                 <div className="bg-slate-50 p-6 rounded-full mb-2">
-                  <CheckCircle2 className="h-12 w-12 opacity-10" />
+                  <CheckCircle2 className="h-12 w-12 opacity(10)" />
                 </div>
                 <p className="text-sm font-bold text-slate-400">Nessuna attività trovata in questa sezione.</p>
               </div>
@@ -1446,6 +1446,105 @@ export default function OfficeTasksPage() {
           </DialogContent>
         </Dialog>
 
+        {/* Modal Pianificazione Globale */}
+        <Dialog open={isGlobalPlanningOpen} onOpenChange={setIsGlobalPlanningOpen}>
+          <DialogContent className="sm:max-w-[600px] rounded-3xl border-none shadow-2xl">
+            <DialogHeader className="p-6 border-b bg-slate-50/50">
+              <DialogTitle className="flex items-center gap-2 font-black text-xl">
+                <LayoutGrid className="h-6 w-6 text-primary" /> Pianificazione Globale
+              </DialogTitle>
+            </DialogHeader>
+            <div className="p-6 space-y-6">
+              <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase">Scadenza per tutti i servizi</Label>
+                <Input type="date" value={assignDeadline} onChange={e=>setAssignDeadline(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase">Responsabili Globali</Label>
+                <div className="grid grid-cols-2 gap-2 max-h-[150px] overflow-y-auto border p-3 rounded-xl">
+                  {users.filter(u=>u.role==='ufficio' || u.role==='superadmin').map(u=>(
+                    <div key={u.id} className="flex items-center space-x-2">
+                      <Checkbox checked={assignUsers.includes(u.id)} onCheckedChange={(c)=>c?setAssignUsers([...assignUsers,u.id]):setAssignUsers(assignUsers.filter(i=>i!==u.id))} />
+                      <span className="text-xs font-bold">{u.name}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="space-y-4">
+                <Label className="text-[10px] font-black uppercase">Checklist di Commessa</Label>
+                <div className="flex gap-2">
+                  <Input placeholder="Aggiungi procedura..." value={newChecklistItemLabel} onChange={e=>setNewChecklistItemLabel(e.target.value)} />
+                  <Button onClick={handleAddChecklistItem} size="icon"><Plus className="h-4 w-4" /></Button>
+                </div>
+                <div className="space-y-2">
+                  {assignChecklist.map(item=>(
+                    <div key={item.id} className="flex items-center justify-between p-2 bg-slate-50 rounded-lg">
+                      <span className="text-xs font-medium">{item.label}</span>
+                      <Button variant="ghost" size="icon" onClick={()=>setAssignChecklist(assignChecklist.filter(i=>i.id!==item.id))}><Trash2 className="h-3 w-3" /></Button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <DialogFooter className="p-6 bg-slate-50/50">
+              <Button onClick={handleSaveGlobalPlanning} className="w-full font-black rounded-xl h-12 shadow-lg shadow-primary/20">Salva Impostazioni Globali</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Pianificazione Singolo Servizio */}
+        <Dialog open={isAssignmentModalOpen} onOpenChange={setIsAssignmentModalOpen}>
+          <DialogContent className="sm:max-w-[600px] rounded-3xl border-none shadow-2xl">
+            <DialogHeader className="p-6 border-b bg-slate-50/50">
+              <DialogTitle className="flex items-center gap-2 font-black text-xl">
+                <UserCog className="h-6 w-6 text-primary" /> Pianificazione Servizio
+              </DialogTitle>
+              <DialogDescription className="font-bold text-[10px] uppercase text-primary">
+                {assignmentTargetIdx !== null && viewingContract?.items?.[assignmentTargetIdx]?.name}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="p-6 space-y-6">
+              <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase">Scadenza Specifica</Label>
+                <Input type="date" value={assignDeadline} onChange={e=>setAssignDeadline(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase">Operatori Incaricati</Label>
+                <div className="grid grid-cols-2 gap-2 max-h-[150px] overflow-y-auto border p-3 rounded-xl">
+                  {users.filter(u=>u.role==='ufficio' || u.role==='superadmin').map(u=>(
+                    <div key={u.id} className="flex items-center space-x-2">
+                      <Checkbox checked={assignUsers.includes(u.id)} onCheckedChange={(c)=>c?setAssignUsers([...assignUsers,u.id]):setAssignUsers(assignUsers.filter(i=>i!==u.id))} />
+                      <span className="text-xs font-bold">{u.name}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase">Istruzioni Operative</Label>
+                <Textarea value={assignNotes} onChange={e=>setAssignNotes(e.target.value)} placeholder="Dettagli per l'operatore..." className="min-h-[100px]" />
+              </div>
+              <div className="space-y-4">
+                <Label className="text-[10px] font-black uppercase">Checklist di Esecuzione</Label>
+                <div className="flex gap-2">
+                  <Input placeholder="Nuovo step..." value={newChecklistItemLabel} onChange={e=>setNewChecklistItemLabel(e.target.value)} />
+                  <Button onClick={handleAddChecklistItem} size="icon"><Plus className="h-4 w-4" /></Button>
+                </div>
+                <div className="space-y-2">
+                  {assignChecklist.map(item=>(
+                    <div key={item.id} className="flex items-center justify-between p-2 bg-slate-50 rounded-lg">
+                      <span className="text-xs font-medium">{item.label}</span>
+                      <Button variant="ghost" size="icon" onClick={()=>setAssignChecklist(assignChecklist.filter(i=>i.id!==item.id))}><Trash2 className="h-3 w-3" /></Button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <DialogFooter className="p-6 bg-slate-50/50">
+              <Button onClick={handleSaveAssignment} className="w-full font-black rounded-xl h-12 shadow-lg shadow-primary/20">Salva Assegnazione</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
         {/* HIDDEN EXPORT CONTAINER */}
         <div className="fixed -left-[2000px] top-0 pointer-events-none">
           <div id="office-tasks-contract-pdf-export" className="bg-white p-16 w-[800px] text-slate-800 flex flex-col min-h-[1100px] rounded-lg">
@@ -1537,6 +1636,81 @@ export default function OfficeTasksPage() {
             <DialogFooter><Button onClick={handleSaveInvoiceInfo} className="font-black px-10 rounded-xl h-12" disabled={!invoiceForm.number}>Associa Fattura</Button></DialogFooter>
           </DialogContent>
         </Dialog>
+
+        <Dialog open={isAddPaymentOpen} onOpenChange={setIsAddPaymentOpen}>
+          <DialogContent className="sm:max-w-[450px]">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 font-black">
+                <Banknote className="h-6 w-6 text-primary" /> Registra Incasso
+              </DialogTitle>
+            </DialogHeader>
+            <div className="grid gap-6 py-4">
+              <div className="space-y-2">
+                <Label>Importo (€)</Label>
+                <Input type="number" value={newPaymentData.amount} onChange={e=>setNewPaymentData({...newPaymentData, amount: Number(e.target.value)})} />
+              </div>
+              <div className="space-y-2">
+                <Label>Data</Label>
+                <Input type="date" value={newPaymentData.date} onChange={e=>setNewPaymentData({...newPaymentData, date: e.target.value})} />
+              </div>
+              <div className="space-y-2">
+                <Label>Metodo</Label>
+                <Select value={newPaymentData.method} onValueChange={v=>setNewPaymentData({...newPaymentData, method: v})}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="bonifico">Bonifico</SelectItem>
+                    <SelectItem value="contanti">Contanti</SelectItem>
+                    <SelectItem value="assegno">Assegno</SelectItem>
+                    <SelectItem value="carta">Carta</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="ghost" onClick={()=>setIsAddPaymentOpen(false)}>Annulla</Button>
+              <Button onClick={handleRegisterPayment}>Conferma</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={isCreateInstallmentsOpen} onOpenChange={setIsCreateInstallmentsOpen}>
+          <DialogContent className="sm:max-w-[450px]">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 font-black">
+                <Calculator className="h-6 w-6 text-primary" /> Genera Rate
+              </DialogTitle>
+            </DialogHeader>
+            <div className="grid gap-6 py-4">
+              <div className="space-y-2">
+                <Label>N. Rate</Label>
+                <Input type="number" value={postInstallmentPlan.count} onChange={e=>setPostInstallmentPlan({...postInstallmentPlan, count: Number(e.target.value)})} />
+              </div>
+              <div className="space-y-2">
+                <Label>Decorrenza</Label>
+                <Input type="date" value={postInstallmentPlan.startDate} onChange={e=>setPostInstallmentPlan({...postInstallmentPlan, startDate: e.target.value})} />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="ghost" onClick={()=>setIsCreateInstallmentsOpen(false)}>Annulla</Button>
+              <Button onClick={handleGeneratePostInstallments}>Genera</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <AlertDialog open={isInvoiceConfirmOpen} onOpenChange={setIsInvoiceConfirmOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Saldo Raggiunto!</AlertDialogTitle>
+              <AlertDialogDescription>
+                Il contratto è stato interamente saldato. Vuoi procedere ora con l'inserimento degli estremi della fattura?
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel onClick={()=>setIsInvoiceConfirmOpen(false)}>Più tardi</AlertDialogCancel>
+              <AlertDialogAction onClick={()=>{setIsInvoiceConfirmOpen(false); setIsInvoiceInfoModalOpen(true);}}>Sì, inserisci fattura</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </DashboardLayout>
   );

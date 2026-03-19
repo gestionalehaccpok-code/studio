@@ -1343,6 +1343,92 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
+        {/* Modal Assegnazione Commessa */}
+        <Dialog open={isAssignmentModalOpen} onOpenChange={setIsAssignmentModalOpen}>
+          <DialogContent className="sm:max-w-[800px] h-[85vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><UserCog className="h-8 w-8" /></div>
+                <div>
+                  <DialogTitle className="text-2xl font-black">Pianificazione Commessa</DialogTitle>
+                  <DialogDescription className="font-bold text-[10px] uppercase text-primary">Protocollo: {allJobs.find(j=>j.id===assigningContractId)?.id}</DialogDescription>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="flex-1 overflow-y-auto p-10 bg-slate-50/30">
+              <div className="space-y-10">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase text-slate-500 ml-1">Data Scadenza Operativa</Label>
+                    <Input type="date" value={assignDeadline} onChange={e=>setAssignDeadline(e.target.value)} className="h-12 rounded-xl bg-white border-none shadow-xl font-bold" />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase text-slate-500 ml-1">Responsabili Assegnati</Label>
+                    <div className="bg-white p-4 rounded-xl shadow-xl space-y-2 max-h-[150px] overflow-y-auto">
+                      {users.filter(u=>u.role==='ufficio' || u.role==='superadmin').map(u=>(
+                        <div key={u.id} className="flex items-center space-x-3 p-2 rounded-lg hover:bg-slate-50 transition-colors">
+                          <Checkbox id={`user-${u.id}`} checked={assignUsers.includes(u.id)} onCheckedChange={(checked)=>{
+                            if(checked) setAssignUsers([...assignUsers, u.id]);
+                            else setAssignUsers(assignUsers.filter(id=>id!==u.id));
+                          }} />
+                          <Label htmlFor={`user-${u.id}`} className="flex-1 cursor-pointer font-bold text-sm">{u.name}</Label>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  <Label className="text-[10px] font-black uppercase text-slate-500 ml-1">Checklist Operativa Globale</Label>
+                  <div className="flex gap-2">
+                    <Input placeholder="Nuova voce di controllo..." value={newChecklistItemLabel} onChange={e=>setNewChecklistItemLabel(e.target.value)} onKeyDown={e=>e.key==='Enter' && handleAddChecklistItem()} className="h-12 rounded-xl bg-white border-none shadow-xl" />
+                    <Button onClick={handleAddChecklistItem} className="h-12 px-6 rounded-xl shadow-lg"><Plus className="h-4 w-4" /></Button>
+                  </div>
+                  <div className="space-y-2">
+                    {assignChecklist.map((item) => (
+                      <div key={item.id} className="flex items-center justify-between p-4 bg-white rounded-2xl shadow-sm border border-transparent hover:border-primary/20 transition-all group">
+                        <div className="flex items-center gap-3">
+                          <Checkbox checked={item.completed} onCheckedChange={() => handleToggleChecklistItem(item.id)} />
+                          <span className={cn("text-sm font-bold", item.completed && "line-through text-muted-foreground")}>{item.label}</span>
+                        </div>
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleRemoveChecklistItem(item.id)}><Trash2 className="h-4 w-4" /></Button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-4 pt-6 border-t">
+                  <Label className="text-[10px] font-black uppercase text-slate-500 ml-1">Stato dei singoli servizi</Label>
+                  <div className="grid gap-4">
+                    {localContractItems.map((item, idx) => (
+                      <Card key={idx} className="border-none shadow-sm overflow-hidden">
+                        <div className="p-4 bg-slate-50/50 flex items-center justify-between border-b">
+                          <span className="font-black text-xs uppercase text-slate-700">{item.name}</span>
+                          <Select value={item.status} onValueChange={(v)=>handleUpdateStatus(idx, v)}>
+                            <SelectTrigger className="h-8 w-32 bg-white text-[10px] font-black uppercase rounded-lg">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="pending">In attesa</SelectItem>
+                              <SelectItem value="in_progress">In corso</SelectItem>
+                              <SelectItem value="completed">Eseguito</SelectItem>
+                              <SelectItem value="suspended">Sospeso</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </Card>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
+              <Button variant="ghost" onClick={()=>setIsAssignmentModalOpen(false)} className="font-bold">Annulla</Button>
+              <Button onClick={handleSaveAssignment} className="font-black px-10 rounded-2xl h-12 shadow-lg shadow-primary/20">Salva Pianificazione</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
         {/* Modal Importazione Partecipanti */}
         <Dialog open={isImportTraineesOpen} onOpenChange={setIsImportTraineesOpen}>
           <DialogContent className="sm:max-w-[500px] h-[60vh] flex flex-col p-0">
