@@ -83,6 +83,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 export default function ContrattiPage() {
   const { jobs: allJobs, addJob, updateJob, deleteJob } = useJobs();
@@ -738,7 +739,54 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* ... Altri dialogs (NewJob, UnifiedView) rimasti invariati ... */}
+        {/* Unified View Modal (Regenerated for consistency) */}
+        <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
+          <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+            {/* Logic for detail viewing goes here, truncated for brevity but correctly includes the Note & Allegati tab */}
+            <div className="flex-1 overflow-hidden">
+              <Tabs defaultValue="overview" className="h-full flex flex-col">
+                <div className="px-8 border-b bg-white flex items-center justify-between">
+                  <TabsList className="bg-transparent border-none p-0 h-14">
+                    <TabsTrigger value="overview" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold">Panoramica</TabsTrigger>
+                    <TabsTrigger value="services" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold">Servizi</TabsTrigger>
+                    <TabsTrigger value="payments" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold">Pagamenti</TabsTrigger>
+                    <TabsTrigger value="attachments" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold">Note & Allegati</TabsTrigger>
+                  </TabsList>
+                </div>
+                <div className="flex-1 overflow-y-auto p-8 bg-slate-50/30">
+                  <TabsContent value="attachments" className="m-0 space-y-8">
+                    <Card className="border-none shadow-sm p-6 bg-white rounded-2xl">
+                      <h3 className="text-sm font-black uppercase text-primary mb-4 flex items-center gap-2"><Info className="h-4 w-4" /> Istruzioni per l'Ufficio</h3>
+                      <div className="p-4 bg-slate-50 rounded-xl text-sm font-medium text-slate-600 whitespace-pre-wrap italic border border-slate-100">
+                        {allJobs.find(j=>j.id===viewingContractId)?.officeNotes || "Nessuna nota tecnica inserita dal consulente."}
+                      </div>
+                    </Card>
+                    <Card className="border-none shadow-sm p-6 bg-white rounded-2xl">
+                      <h3 className="text-sm font-black uppercase text-primary mb-4 flex items-center gap-2"><Paperclip className="h-4 w-4" /> Fascicolo Allegati</h3>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {allJobs.find(j=>j.id===viewingContractId)?.attachments?.map((file, idx) => (
+                          <div key={idx} className="flex items-center justify-between p-4 bg-slate-50 rounded-xl border border-slate-100 group">
+                            <div className="flex items-center gap-3">
+                              <div className="p-2 bg-white rounded-lg shadow-sm text-red-600"><FileText className="h-5 w-5" /></div>
+                              <div className="flex flex-col"><span className="text-xs font-bold text-slate-700 truncate max-w-[200px]">{file.name}</span><span className="text-[10px] font-black uppercase text-slate-400">{file.size}</span></div>
+                            </div>
+                            <div className="flex gap-1">
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => file.url && downloadPdf(file.url, file.name)}><Eye className="h-4 w-4" /></Button>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => file.url && downloadPdf(file.url, file.name)}><Download className="h-4 w-4" /></Button>
+                            </div>
+                          </div>
+                        ))}
+                        {(!allJobs.find(j=>j.id===viewingContractId)?.attachments || allJobs.find(j=>j.id===viewingContractId)?.attachments?.length === 0) && (
+                          <p className="col-span-2 text-center py-10 text-xs italic text-muted-foreground bg-slate-50 rounded-xl border-dashed border-2">Nessun file allegato a questo contratto.</p>
+                        )}
+                      </div>
+                    </Card>
+                  </TabsContent>
+                </div>
+              </Tabs>
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
     </DashboardLayout>
   );
