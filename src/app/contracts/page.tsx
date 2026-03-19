@@ -770,14 +770,86 @@ export default function ContrattiPage() {
 
         <Card className="shadow-sm border-none bg-white p-6">
           <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-6 items-end">
-            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Protocollo</Label><div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="PRT-..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs" value={protocolFilter} onChange={e=>setProtocolFilter(e.target.value)} /></div></div>
-            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Ragione Sociale</Label><div className="relative"><Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Filtra Cliente..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs" value={clientFilter} onChange={e=>setClientFilter(e.target.value)} /></div></div>
-            {isAdminOrOffice && (<div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Consulente</Label><Select value={creatorFilter} onValueChange={setCreatorFilter}><SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Tutti i consulenti</SelectItem>{users.filter(u => u.role !== 'ufficio').map(u => (<SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>))}</SelectContent></Select></div>)}
-            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Andamento</Label><Select value={progressFilter} onValueChange={setProgressFilter}><SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Tutti gli stati</SelectItem><SelectItem value="pending">In Attesa (0%)</SelectItem><SelectItem value="in_progress">In Corso (1-99%)</SelectItem><SelectItem value="completed">Completati (100%)</SelectItem></Select></div>
-            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Stato Pagamento</Label><Select value={paymentStatusFilter} onValueChange={setPaymentStatusFilter}><SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Tutti</SelectItem><SelectItem value="saldato">Saldato</SelectItem><SelectItem value="parziale">Parziale</SelectItem><SelectItem value="da_incassare">Da Incassare</SelectItem><SelectItem value="pagamento_rateale">Rateale</SelectItem><SelectItem value="insoluto">Insoluto (+60gg)</SelectItem></Select></div>
-            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Periodo Dal</Label><Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" /></div>
-            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Periodo Al</Label><Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" /></div>
-            <div className="flex items-center gap-2"><Button variant="ghost" size="sm" onClick={() => { setProtocolFilter(""); setClientFilter(""); setCreatorFilter("all"); setProgressFilter("all"); setPaymentStatusFilter("all"); setDateFrom(format(startOfMonth(new Date()), 'yyyy-MM-dd')); setDateTo(format(endOfMonth(new Date()), 'yyyy-MM-dd')); }} className="text-[10px] font-black uppercase gap-2 h-10 px-4"><X className="h-3 w-3" /> Reset</Button></div>
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black">Protocollo</Label>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input placeholder="PRT-..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs" value={protocolFilter} onChange={e=>setProtocolFilter(e.target.value)} />
+              </div>
+            </div>
+            
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black">Ragione Sociale</Label>
+              <div className="relative">
+                <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input placeholder="Filtra Cliente..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs" value={clientFilter} onChange={e=>setClientFilter(e.target.value)} />
+              </div>
+            </div>
+            
+            {isAdminOrOffice && (
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black">Consulente</Label>
+                <Select value={creatorFilter} onValueChange={setCreatorFilter}>
+                  <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tutti i consulenti</SelectItem>
+                    {users.filter(u => u.role !== 'ufficio').map(u => (
+                      <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black">Andamento</Label>
+              <Select value={progressFilter} onValueChange={setProgressFilter}>
+                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tutti gli stati</SelectItem>
+                  <SelectItem value="pending">In Attesa (0%)</SelectItem>
+                  <SelectItem value="in_progress">In Corso (1-99%)</SelectItem>
+                  <SelectItem value="completed">Completati (100%)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black">Stato Pagamento</Label>
+              <Select value={paymentStatusFilter} onValueChange={setPaymentStatusFilter}>
+                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tutti</SelectItem>
+                  <SelectItem value="saldato">Saldato</SelectItem>
+                  <SelectItem value="parziale">Parziale</SelectItem>
+                  <SelectItem value="da_incassare">Da Incassare</SelectItem>
+                  <SelectItem value="pagamento_rateale">Rateale</SelectItem>
+                  <SelectItem value="insoluto">Insoluto (+60gg)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black">Periodo Dal</Label>
+              <Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
+            </div>
+            
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black">Periodo Al</Label>
+              <Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
+            </div>
+            
+            <div className="flex items-center gap-2">
+              <Button variant="ghost" size="sm" onClick={() => { setProtocolFilter(""); setClientFilter(""); setCreatorFilter("all"); setProgressFilter("all"); setPaymentStatusFilter("all"); setDateFrom(format(startOfMonth(new Date()), 'yyyy-MM-dd')); setDateTo(format(endOfMonth(new Date()), 'yyyy-MM-dd')); }} className="text-[10px] font-black uppercase gap-2 h-10 px-4">
+                <X className="h-3 w-3" /> Reset
+              </Button>
+            </div>
           </div>
         </Card>
 
@@ -1339,7 +1411,7 @@ export default function ContrattiPage() {
                           </div>
                           <div className="space-y-1">
                             <p className="text-sm font-black text-slate-700">Validazione WhatsApp</p>
-                            <p className="text-[10px] font-bold text-slate-500 uppercase">Destinatario: {allClients.find(c => c.id === selectedClientId)?.phone || "N/D"}</p>
+                            <p className="text-[10px] font-bold text-muted-foreground uppercase">Destinatario: {allClients.find(c => c.id === selectedClientId)?.phone || "N/D"}</p>
                           </div>
                         </div>
                         {!isOtpSent ? (
@@ -1368,7 +1440,7 @@ export default function ContrattiPage() {
                           </div>
                           <div className="space-y-1">
                             <p className="text-sm font-black text-slate-700">Validazione Email</p>
-                            <p className="text-[10px] font-bold text-slate-500 uppercase">Email: {allClients.find(c => c.id === selectedClientId)?.email || "N/D"}</p>
+                            <p className="text-[10px] font-bold text-muted-foreground uppercase">Email: {allClients.find(c => c.id === selectedClientId)?.email || "N/D"}</p>
                           </div>
                         </div>
                         {!isEmailOtpSent ? (
@@ -1558,6 +1630,8 @@ export default function ContrattiPage() {
                     {(() => {
                       const contract = allJobs.find(j => j.id === viewingContractId)!;
                       const client = allClients.find(c => c.id === contract.clientId);
+                      const subVal = contract.items?.reduce((a,b) => a + (b.price * b.qty), 0) || 0;
+                      const vatVal = subVal * 0.22;
                       return (
                         <div className="max-w-4xl mx-auto py-10 bg-white shadow-xl p-16 min-h-[1100px] border border-slate-200 relative rounded-lg text-slate-800 flex flex-col">
                           <div className="absolute top-0 left-0 w-full h-2 bg-primary" />
@@ -1596,6 +1670,14 @@ export default function ContrattiPage() {
                           )}
 
                           <div className="mt-auto space-y-3 bg-slate-50 p-8 rounded-2xl border-2 border-dashed">
+                            <div className="flex justify-between items-center text-xs font-bold text-slate-500">
+                              <span className="uppercase tracking-widest">Imponibile Netto</span>
+                              <span>€{subVal.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                            </div>
+                            <div className="flex justify-between items-center text-xs font-bold text-slate-500">
+                              <span className="uppercase tracking-widest">IVA (22%)</span>
+                              <span>€{vatVal.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                            </div>
                             <Separator className="my-4 bg-slate-200" />
                             <div className="flex justify-between items-center"><span className="text-lg font-black uppercase tracking-tighter text-slate-900">Importo Totale</span><span className="text-3xl font-black text-primary tracking-tighter">€{contract.value.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span></div>
                           </div>
@@ -1703,7 +1785,6 @@ export default function ContrattiPage() {
               </Tabs>
             )}
 
-            {/* HIDDEN EXPORT CONTAINERS */}
             <div className="fixed -left-[9999px] top-0 pointer-events-none opacity-0">
               {allJobs.find(j => j.id === viewingContractId) && (
                 <div id="contract-export-hidden-unified" className="bg-white p-16 w-[800px] text-slate-800 flex flex-col min-h-[1100px]">
@@ -1740,11 +1821,12 @@ export default function ContrattiPage() {
               )}
             </div>
 
-            <DialogFooter className="p-8 border-t bg-slate-50/50"><Button variant="outline" className="font-black text-xs uppercase tracking-widest rounded-2xl h-12 px-10" onClick={() => setViewingContractId(null)}>Chiudi Dettaglio</Button></DialogFooter>
+            <DialogFooter className="p-8 border-t bg-slate-50/50">
+              <Button variant="outline" className="font-black text-xs uppercase tracking-widest rounded-2xl h-12 px-10" onClick={() => setViewingContractId(null)}>Chiudi Dettaglio</Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
 
-        {/* Modal Nuova Anagrafica Rapida */}
         <Dialog open={isNewClientModalOpen} onOpenChange={setIsNewClientModalOpen}>
           <DialogContent className="sm:max-w-[800px] h-[80vh] flex flex-col p-0 overflow-hidden">
             <DialogHeader className="p-6 border-b bg-slate-50/50"><DialogTitle className="text-xl font-black">Nuova Anagrafica Rapida</DialogTitle></DialogHeader>
@@ -1756,7 +1838,6 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Importazione Partecipanti */}
         <Dialog open={isImportTraineesOpen} onOpenChange={setIsImportTraineesOpen}>
           <DialogContent className="sm:max-w-[500px] h-[60vh] flex flex-col p-0">
             <DialogHeader className="p-6 border-b bg-slate-50/50"><DialogTitle className="font-black text-lg">Importa Corsisti</DialogTitle></DialogHeader>
