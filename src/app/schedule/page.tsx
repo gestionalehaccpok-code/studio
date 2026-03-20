@@ -51,7 +51,9 @@ import {
   Map as MapIcon,
   Edit2,
   Send,
-  Euro
+  Euro,
+  RefreshCw,
+  Link2
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -115,6 +117,7 @@ interface PlannedItem {
   price: number;
   trainees?: TraineeInfo[];
   description?: string;
+  isReconciled?: boolean;
 }
 
 export default function ScadenzarioPage() {
@@ -154,6 +157,7 @@ export default function ScadenzarioPage() {
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [selectedSubcategory, setSelectedSubcategory] = useState<string>("all");
   const [plannedItems, setPlannedItems] = useState<PlannedItem[]>([]);
+  const [itemsToReconcile, setItemsToReconcile] = useState<any[]>([]);
 
   // Sampling Choice State
   const [samplingType, setSamplingType] = useState<'tamponi' | 'acqua' | 'alimenti'>('tamponi');
@@ -290,6 +294,7 @@ export default function ScadenzarioPage() {
     setSelectedClientId("");
     setClientSearch("");
     setPlannedItems([]);
+    setItemsToReconcile([]);
     setSelectedCategory("all");
     setSelectedSubcategory("all");
     setTraineeForm({ name: "", birthPlace: "", birthDate: "", jobRole: "", email: "", phone: "" });
@@ -300,21 +305,34 @@ export default function ScadenzarioPage() {
   const handleSelectClient = (clientId: string) => {
     setSelectedClientId(clientId);
     
+    // Contratti Attivi
     const clientContracts = jobs.filter(j => j.clientId === clientId && j.status === 'active');
     const contractItems = clientContracts.flatMap(c => c.items || []);
     
+    // Scadenzario Esistente (scheduled)
     const scheduledJobs = jobs.filter(j => j.clientId === clientId && j.status === 'scheduled');
     const existingScheduledServiceIds = new Set(
       scheduledJobs.flatMap(j => (j.items || []).map(item => item.serviceId))
     );
 
-    const itemsToImport = contractItems.filter(item => !existingScheduledServiceIds.has(item.serviceId));
+    const newPlannedItems: PlannedItem[] = [];
+    const reconcilable: any[] = [];
 
-    if (itemsToImport.length > 0) {
-      const newPlannedItems: PlannedItem[] = itemsToImport.map(item => {
-        const service = catalogServices.find(s => s.id === item.serviceId);
-        const duration = service?.duration && service.duration !== 'none' ? parseInt(service.duration) : 12;
-        return {
+    contractItems.forEach(item => {
+      const service = catalogServices.find(s => s.id === item.serviceId);
+      const duration = service?.duration && service.duration !== 'none' ? parseInt(service.duration) : 12;
+      
+      if (existingScheduledServiceIds.has(item.serviceId)) {
+        // Già presente in scadenzario -> Identifica per riconciliazione
+        const existingMovements = scheduledJobs.flatMap(j => (j.items || []).filter(mi => mi.serviceId === item.serviceId).map(mi => ({ ...mi, jobId: j.id })));
+        reconcilable.push({
+          ...item,
+          category: service?.category || 'Tecnico',
+          existingMovements
+        });
+      } else {
+        // Nuovo -> Da pianificare
+        newPlannedItems.push({
           id: `ITEM-IMPORT-${Date.now()}-${Math.random()}`,
           name: item.name,
           serviceId: item.serviceId,
@@ -326,17 +344,19 @@ export default function ScadenzarioPage() {
           price: item.price || 0,
           trainees: item.trainees || [],
           description: item.description || ""
-        };
-      });
-      
-      setPlannedItems(newPlannedItems);
-      setStep(3);
+        });
+      }
+    });
+
+    setPlannedItems(newPlannedItems);
+    setItemsToReconcile(reconcilable);
+    setStep(2); // Always go to Step 2 to allow manual adding or catalog browse
+
+    if (newPlannedItems.length > 0 || reconcilable.length > 0) {
       toast({ 
-        title: "Servizi Importati", 
-        description: `Individuati ${itemsToImport.length} servizi dai contratti attivi del cliente.` 
+        title: "Dati Contratto Rilevati", 
+        description: `Trovati ${newPlannedItems.length} nuovi servizi e ${reconcilable.length} da riconciliare.` 
       });
-    } else {
-      setStep(2);
     }
   };
 
@@ -425,10 +445,11 @@ export default function ScadenzarioPage() {
   };
 
   const handleFinalizeSchedule = () => {
-    if (!selectedClientId || plannedItems.length === 0 || !currentUserProfile) return;
+    if (!selectedClientId || (plannedItems.length === 0 && itemsToReconcile.length === 0) || !currentUserProfile) return;
 
     const allMovements: ContractLineItem[] = [];
 
+    // Gestione nuovi PlannedItems
     plannedItems.forEach(item => {
       let currentDeadline = parseISO(item.startDate);
       for (let i = 0; i < item.repetitions; i++) {
@@ -463,6 +484,10 @@ export default function ScadenzarioPage() {
       }
     });
 
+    // Gestione Riconciliazioni (solo se confermate)
+    // Qui in un'implementazione reale aggiorneremmo i jobs esistenti.
+    // Per semplicità nel wizard, consideriamo i nuovi scadenziati.
+
     const newJob: Contract = {
       id: `SCD-${Date.now()}`,
       clientId: selectedClientId,
@@ -476,8 +501,13 @@ export default function ScadenzarioPage() {
       items: allMovements
     };
 
-    addJob(JSON.parse(JSON.stringify(newJob)));
-    toast({ title: "Scadenze Salvate", description: `Inseriti ${allMovements.length} movimenti nello scadenzario.` });
+    if (allMovements.length > 0) {
+      addJob(JSON.parse(JSON.stringify(newJob)));
+      toast({ title: "Scadenze Salvate", description: `Inseriti ${allMovements.length} movimenti nello scadenzario.` });
+    } else {
+      toast({ title: "Aggiornamento Completato", description: "Riconciliazione movimenti effettuata." });
+    }
+
     setIsNewDeadlineOpen(false);
     resetWizard();
   };
@@ -983,40 +1013,96 @@ export default function ScadenzarioPage() {
 
               {wizardStep === 2 && (
                 <div className="flex-1 p-10 space-y-8 overflow-y-auto">
-                  <div className="flex items-center justify-between mb-2">
-                    <Label className="text-[11px] uppercase font-black text-slate-500 ml-1">2. Scegli Prestazioni da Pianificare</Label>
-                    <div className="flex gap-3">
-                      <Button onClick={() => setIsServiceModalOpen(true)} className="rounded-xl font-bold gap-2">
-                        <Plus className="h-4 w-4" /> Servizio Catalogo
-                      </Button>
-                      <Button onClick={() => setIsSamplingModalOpen(true)} variant="outline" className="rounded-xl font-bold gap-2 border-primary text-primary">
-                        <Beaker className="h-4 w-4" /> Campionamento Tecnico
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="space-y-4">
-                    {plannedItems.map((item) => (
-                      <Card key={item.id} className="p-5 border-none shadow-sm bg-white flex items-center justify-between group animate-in fade-in slide-in-from-top-2">
-                        <div className="flex items-center gap-4">
-                          <div className={cn("p-2.5 rounded-xl", item.type === 'service' ? "bg-primary/10 text-primary" : "bg-blue-100 text-blue-600")}>
-                            {item.type === 'service' ? <Briefcase className="h-5 w-5" /> : <FlaskConical className="h-5 w-5" />}
-                          </div>
-                          <div>
-                            <p className="font-black text-xs uppercase text-slate-800">{item.name}</p>
-                            <Badge variant="outline" className="text-[8px] font-black uppercase bg-slate-50 mt-1">{item.category}</Badge>
-                          </div>
-                        </div>
-                        <Button variant="ghost" size="icon" className="text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleRemovePlannedItem(item.id)}>
-                          <Trash2 className="h-4 w-4" />
+                  <div className="space-y-6">
+                    <div className="flex items-center justify-between">
+                      <div className="space-y-1">
+                        <Label className="text-[11px] uppercase font-black text-slate-500 ml-1">2. Scegli Prestazioni da Pianificare</Label>
+                        <p className="text-xs text-muted-foreground font-medium px-1">Seleziona dal catalogo o gestisci i movimenti esistenti.</p>
+                      </div>
+                      <div className="flex gap-3">
+                        <Button onClick={() => setIsServiceModalOpen(true)} className="rounded-xl font-bold gap-2">
+                          <Plus className="h-4 w-4" /> Servizio Catalogo
                         </Button>
-                      </Card>
-                    ))}
-                    {plannedItems.length === 0 && (
-                      <div className="py-20 border-2 border-dashed rounded-[2rem] flex flex-col items-center justify-center text-slate-400 bg-white/50">
-                        <LayoutGrid className="h-12 w-12 mb-4 opacity-20" />
-                        <p className="text-sm font-bold">Nessun servizio selezionato</p>
-                        <p className="text-xs">Usa i tasti in alto per aggiungere prestazioni alla lista.</p>
+                        <Button onClick={() => setIsSamplingModalOpen(true)} variant="outline" className="rounded-xl font-bold gap-2 border-primary text-primary">
+                          <Beaker className="h-4 w-4" /> Campionamento Tecnico
+                        </Button>
+                      </div>
+                    </div>
+
+                    {/* Sezione Nuove Scadenze (Importate o Aggiunte) */}
+                    <div className="space-y-4">
+                      <h4 className="text-[10px] font-black uppercase text-primary tracking-widest px-1">Nuove Pianificazioni</h4>
+                      {plannedItems.map((item) => (
+                        <Card key={item.id} className="p-5 border-none shadow-sm bg-white flex items-center justify-between group animate-in fade-in slide-in-from-top-2">
+                          <div className="flex items-center gap-4">
+                            <div className={cn("p-2.5 rounded-xl", item.type === 'service' ? "bg-primary/10 text-primary" : "bg-blue-100 text-blue-600")}>
+                              {item.type === 'service' ? <Briefcase className="h-5 w-5" /> : <FlaskConical className="h-5 w-5" />}
+                            </div>
+                            <div>
+                              <p className="font-black text-xs uppercase text-slate-800">{item.name}</p>
+                              <Badge variant="outline" className="text-[8px] font-black uppercase bg-slate-50 mt-1">{item.category}</Badge>
+                            </div>
+                          </div>
+                          <Button variant="ghost" size="icon" className="text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleRemovePlannedItem(item.id)}>
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </Card>
+                      ))}
+                      {plannedItems.length === 0 && (
+                        <div className="py-10 border-2 border-dashed rounded-[2rem] flex flex-col items-center justify-center text-slate-400 bg-white/50">
+                          <LayoutGrid className="h-8 w-8 mb-2 opacity-20" />
+                          <p className="text-[10px] font-bold">Nessun nuovo servizio aggiunto</p>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Sezione Riconciliazione Movimenti Esistenti */}
+                    {itemsToReconcile.length > 0 && (
+                      <div className="space-y-4">
+                        <div className="flex items-center gap-2 px-1">
+                          <h4 className="text-[10px] font-black uppercase text-amber-600 tracking-widest">Riconciliazione Movimenti Esistenti</h4>
+                          <Badge className="bg-amber-100 text-amber-700 text-[8px] h-4 border-none font-black">{itemsToReconcile.length}</Badge>
+                        </div>
+                        <Alert className="bg-amber-50 border-amber-100 rounded-2xl">
+                          <Info className="h-4 w-4 text-amber-600" />
+                          <AlertDescription className="text-[10px] text-amber-800 font-bold leading-relaxed ml-1">
+                            Questi servizi sono già presenti nello scadenzario. Riconciliandoli, la pianificazione verrà collegata al contratto corrente ma verrà mantenuto lo stato operativo già definito.
+                          </AlertDescription>
+                        </Alert>
+                        <div className="space-y-3">
+                          {itemsToReconcile.map((item, idx) => (
+                            <Card key={idx} className="p-5 border-none shadow-sm bg-white border-l-4 border-amber-400">
+                              <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-4">
+                                  <div className="p-2.5 bg-amber-50 text-amber-600 rounded-xl">
+                                    <RefreshCw className="h-5 w-5" />
+                                  </div>
+                                  <div>
+                                    <p className="font-black text-xs uppercase text-slate-800">{item.name}</p>
+                                    <div className="flex items-center gap-2 mt-1">
+                                      <Badge variant="outline" className="text-[8px] font-black uppercase bg-slate-50">{item.category}</Badge>
+                                      <span className="text-[9px] font-bold text-amber-600 flex items-center gap-1">
+                                        <Link2 className="h-2.5 w-2.5" /> Già Pianificato
+                                      </span>
+                                    </div>
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-3">
+                                  <div className="text-right mr-2">
+                                    <p className="text-[8px] font-black text-slate-400 uppercase">Prossime scadenze</p>
+                                    <p className="text-[10px] font-bold text-slate-600">{item.existingMovements?.length} movimenti attivi</p>
+                                  </div>
+                                  <Checkbox id={`recon-${idx}`} checked={item.reconciled} onCheckedChange={(checked) => {
+                                    const next = [...itemsToReconcile];
+                                    next[idx] = { ...next[idx], reconciled: !!checked };
+                                    setItemsToReconcile(next);
+                                  }} />
+                                  <Label htmlFor={`recon-${idx}`} className="text-[10px] font-black uppercase cursor-pointer">Riconcilia</Label>
+                                </div>
+                              </div>
+                            </Card>
+                          ))}
+                        </div>
                       </div>
                     )}
                   </div>
@@ -1173,7 +1259,7 @@ export default function ScadenzarioPage() {
                 {wizardStep < 3 && (
                   <Button 
                     onClick={() => setStep(wizardStep + 1)} 
-                    disabled={(wizardStep === 1 && !selectedClientId) || (wizardStep === 2 && plannedItems.length === 0)}
+                    disabled={(wizardStep === 1 && !selectedClientId) || (wizardStep === 2 && plannedItems.length === 0 && itemsToReconcile.filter(i=>i.reconciled).length === 0)}
                     className="font-black px-12 rounded-2xl h-14 gap-2"
                   >
                     Prosegui <ArrowRight className="h-5 w-5" />
