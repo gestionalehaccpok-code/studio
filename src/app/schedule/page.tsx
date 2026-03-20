@@ -44,12 +44,25 @@ import {
   User as UserIcon,
   Settings2,
   AlertTriangle,
-  FileEdit
+  FileEdit,
+  MapPin,
+  Map as MapIcon
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { 
+  AlertDialog, 
+  AlertDialogAction, 
+  AlertDialogCancel, 
+  AlertDialogContent, 
+  AlertDialogDescription, 
+  AlertDialogFooter, 
+  AlertDialogHeader, 
+  AlertDialogTitle, 
+  AlertDialogTrigger 
+} from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { Contract, ContractLineItem, Service, Category, TraineeInfo } from "@/lib/types";
@@ -58,6 +71,31 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+
+const PROVINCE_TO_REGION: Record<string, string> = {
+  'CH': 'Abruzzo', 'AQ': 'Abruzzo', 'PE': 'Abruzzo', 'TE': 'Abruzzo',
+  'MT': 'Basilicata', 'PZ': 'Basilicata',
+  'CZ': 'Calabria', 'CS': 'Calabria', 'KR': 'Calabria', 'RC': 'Calabria', 'VV': 'Calabria',
+  'AV': 'Campania', 'BN': 'Campania', 'CE': 'Campania', 'NA': 'Campania', 'SA': 'Campania',
+  'BO': 'Emilia-Romagna', 'FE': 'Emilia-Romagna', 'FC': 'Emilia-Romagna', 'MO': 'Emilia-Romagna', 'PR': 'Emilia-Romagna', 'PC': 'Emilia-Romagna', 'RA': 'Emilia-Romagna', 'RE': 'Emilia-Romagna', 'RN': 'Emilia-Romagna',
+  'GO': 'Friuli-Venezia Giulia', 'PN': 'Friuli-Venezia Giulia', 'TS': 'Friuli-Venezia Giulia', 'UD': 'Friuli-Venezia Giulia',
+  'FR': 'Lazio', 'LT': 'Lazio', 'RI': 'Lazio', 'RM': 'Lazio', 'VT': 'Lazio',
+  'GE': 'Liguria', 'IM': 'Liguria', 'SP': 'Liguria', 'SV': 'Liguria',
+  'BG': 'Lombardia', 'BS': 'Lombardia', 'CO': 'Lombardia', 'CR': 'Lombardia', 'LC': 'Lombardia', 'LO': 'Lombardia', 'MN': 'Lombardia', 'MI': 'Lombardia', 'MB': 'Lombardia', 'PV': 'Lombardia', 'SO': 'Lombardia', 'VA': 'Lombardia',
+  'AN': 'Marche', 'AP': 'Marche', 'FM': 'Marche', 'MC': 'Marche', 'PU': 'Marche',
+  'CB': 'Molise', 'IS': 'Molise',
+  'AL': 'Piemonte', 'AT': 'Piemonte', 'BI': 'Piemonte', 'CN': 'Piemonte', 'NO': 'Piemonte', 'TO': 'Piemonte', 'VB': 'Piemonte', 'VC': 'Piemonte',
+  'BA': 'Puglia', 'BT': 'Puglia', 'BR': 'Puglia', 'FG': 'Puglia', 'LE': 'Puglia', 'TA': 'Puglia',
+  'CA': 'Sardegna', 'NU': 'Sardegna', 'OR': 'Sardegna', 'SS': 'Sardegna', 'SU': 'Sardegna',
+  'AG': 'Sicilia', 'CL': 'Sicilia', 'CT': 'Sicilia', 'EN': 'Sicilia', 'ME': 'Sicilia', 'PA': 'Sicilia', 'RG': 'Sicilia', 'SR': 'Sicilia', 'TP': 'Sicilia',
+  'AR': 'Toscana', 'FI': 'Toscana', 'GR': 'Toscana', 'LI': 'Toscana', 'LU': 'Toscana', 'MS': 'Toscana', 'PI': 'Toscana', 'PT': 'Toscana', 'PO': 'Toscana', 'SI': 'Toscana',
+  'BZ': 'Trentino-Alto Adige', 'TN': 'Trentino-Alto Adige',
+  'PG': 'Umbria', 'TR': 'Umbria',
+  'AO': 'Valle d\'Aosta',
+  'BL': 'Veneto', 'PD': 'Veneto', 'RO': 'Veneto', 'TV': 'Veneto', 'VE': 'Veneto', 'VR': 'Veneto', 'VI': 'Veneto',
+};
+
+const REGIONS = Object.values(PROVINCE_TO_REGION).filter((v, i, a) => a.indexOf(v) === i).sort();
 
 interface PlannedItem {
   id: string;
@@ -85,7 +123,11 @@ export default function ScadenzarioPage() {
 
   // Filter States
   const [searchClient, setSearchClient] = useState("");
+  const [searchTrainee, setSearchTrainee] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [regionFilter, setRegionFilter] = useState("all");
+  const [provinceFilter, setProvinceFilter] = useState("all");
+  const [consultantFilter, setConsultantFilter] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
 
@@ -180,6 +222,7 @@ export default function ScadenzarioPage() {
             clientName: client?.name || "N/D",
             clientProvince: client?.province || "",
             clientCity: client?.city || "",
+            consultantId: consultantId,
             consultantName: consultant?.name || "Non assegnato",
             serviceName: item.name, 
             serviceId: item.serviceId,
@@ -199,7 +242,16 @@ export default function ScadenzarioPage() {
   const filteredItems = useMemo(() => {
     return allPendingItems.filter(item => {
       const matchesClient = item.clientName.toLowerCase().includes(searchClient.toLowerCase());
+      const matchesTrainee = !searchTrainee || (item.traineeName || "").toLowerCase().includes(searchTrainee.toLowerCase());
       const matchesStatus = statusFilter === "all" || item.status === statusFilter;
+      const matchesConsultant = consultantFilter === "all" || item.consultantId === consultantFilter;
+      
+      const clientProvince = item.clientProvince?.toUpperCase() || "";
+      const clientRegion = PROVINCE_TO_REGION[clientProvince] || "";
+      
+      const matchesRegion = regionFilter === "all" || clientRegion === regionFilter;
+      const matchesProvince = provinceFilter === "all" || clientProvince === provinceFilter;
+
       let matchesDate = true;
       try {
         const itemDate = parseISO(item.deadline);
@@ -207,9 +259,14 @@ export default function ScadenzarioPage() {
         const end = endOfDay(parseISO(dateTo || "2100-01-01"));
         matchesDate = isWithinInterval(itemDate, { start, end });
       } catch (e) { matchesDate = true; }
-      return matchesClient && matchesStatus && matchesDate;
+      
+      return matchesClient && matchesTrainee && matchesStatus && matchesConsultant && matchesRegion && matchesProvince && matchesDate;
     }).sort((a, b) => a.deadline.localeCompare(b.deadline));
-  }, [allPendingItems, searchClient, statusFilter, dateFrom, dateTo]);
+  }, [allPendingItems, searchClient, searchTrainee, statusFilter, consultantFilter, regionFilter, provinceFilter, dateFrom, dateTo]);
+
+  const uniqueProvinces = useMemo(() => {
+    return Array.from(new Set(allPendingItems.map(i => i.clientProvince?.toUpperCase()).filter(Boolean))).sort();
+  }, [allPendingItems]);
 
   const resetWizard = () => {
     setStep(1);
@@ -275,6 +332,15 @@ export default function ScadenzarioPage() {
 
   const handleRemovePlannedItem = (id: string) => {
     setPlannedItems(plannedItems.filter(item => item.id !== id));
+  };
+
+  const handleDeleteMovement = (jobId: string, itemIndex: number) => {
+    const job = jobs.find(j => j.id === jobId);
+    if (!job || !job.items) return;
+    
+    const nextItems = job.items.filter((_, idx) => idx !== itemIndex);
+    updateJob(jobId, { items: nextItems });
+    toast({ title: "Movimento Eliminato" });
   };
 
   const handleAddTrainee = (itemId: string) => {
@@ -416,20 +482,62 @@ export default function ScadenzarioPage() {
         </div>
 
         <Card className="shadow-sm border-none bg-white p-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6 items-end">
+          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6 items-end">
             <div className="space-y-1.5">
               <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Ragione Sociale</Label>
               <div className="relative">
                 <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input placeholder="Filtra Cliente..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs font-bold" value={searchClient} onChange={e=>setSearchClient(e.target.value)} />
+                <Input placeholder="Cerca cliente..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs font-bold" value={searchClient} onChange={e=>setSearchClient(e.target.value)} />
               </div>
             </div>
+            
             <div className="space-y-1.5">
-              <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Andamento</Label>
+              <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Cerca Corsista</Label>
+              <div className="relative">
+                <Users className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input placeholder="Nome partecipante..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs font-bold" value={searchTrainee} onChange={e=>setSearchTrainee(e.target.value)} />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Regione</Label>
+              <Select value={regionFilter} onValueChange={setRegionFilter}>
+                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold"><SelectValue placeholder="Tutte" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tutte le regioni</SelectItem>
+                  {REGIONS.map(r => <SelectItem key={r} value={r}>{r}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Provincia</Label>
+              <Select value={provinceFilter} onValueChange={setProvinceFilter}>
+                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold"><SelectValue placeholder="Tutte" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tutte le province</SelectItem>
+                  {uniqueProvinces.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Consulente</Label>
+              <Select value={consultantFilter} onValueChange={setConsultantFilter}>
+                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold"><SelectValue placeholder="Tutti" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tutti i consulenti</SelectItem>
+                  {users.filter(u => u.role !== 'ufficio').map(u => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Stato Scadenza</Label>
               <Select value={statusFilter} onValueChange={setStatusFilter}>
                 <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold"><SelectValue placeholder="Tutti" /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Tutte le scadenze</SelectItem>
+                  <SelectItem value="all">Tutti gli stati</SelectItem>
                   <SelectItem value="pending">In Attesa</SelectItem>
                   <SelectItem value="in_progress">In Corso</SelectItem>
                   <SelectItem value="completed">Eseguito</SelectItem>
@@ -437,16 +545,19 @@ export default function ScadenzarioPage() {
                 </SelectContent>
               </Select>
             </div>
+
             <div className="space-y-1.5">
               <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Dal</Label>
               <Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold" />
             </div>
+
             <div className="space-y-1.5">
               <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Al</Label>
               <Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold" />
             </div>
+
             <div className="flex items-center gap-2">
-              <Button variant="ghost" size="sm" onClick={() => { setSearchClient(""); setStatusFilter("all"); setDateFrom(format(new Date(), 'yyyy-MM-dd')); setDateTo(format(addMonths(new Date(), 3), 'yyyy-MM-dd')); }} className="text-[10px] font-black uppercase gap-2 h-10 px-4">
+              <Button variant="ghost" size="sm" onClick={() => { setSearchClient(""); setSearchTrainee(""); setStatusFilter("all"); setRegionFilter("all"); setProvinceFilter("all"); setConsultantFilter("all"); setDateFrom(format(new Date(), 'yyyy-MM-dd')); setDateTo(format(addMonths(new Date(), 3), 'yyyy-MM-dd')); }} className="text-[10px] font-black uppercase gap-2 h-10 px-4">
                 <X className="h-3 w-3" /> Reset
               </Button>
             </div>
@@ -501,14 +612,34 @@ export default function ScadenzarioPage() {
                       </div>
                     </TableCell>
                     <TableCell className="text-right pr-6">
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
-                        className="h-8 w-8 text-primary" 
-                        onClick={() => { setSelectedManageItem(item); setNewStatus(item.status); setIsManageModalOpen(true); }}
-                      >
-                        <Settings2 className="h-4 w-4" />
-                      </Button>
+                      <div className="flex justify-end gap-1">
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="h-8 w-8 text-primary" 
+                          onClick={() => { setSelectedManageItem(item); setNewStatus(item.status); setIsManageModalOpen(true); }}
+                        >
+                          <Settings2 className="h-4 w-4" />
+                        </Button>
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive"><Trash2 className="h-4 w-4" /></Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                            <AlertDialogHeader>
+                              <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
+                              <AlertDialogTitle className="text-2xl font-black">Elimina Movimento</AlertDialogTitle>
+                              <AlertDialogDescription className="text-sm font-medium text-slate-600">
+                                Sei sicuro di voler eliminare definitivamente questa singola scadenza del <strong>{format(parseISO(item.deadline), 'dd/MM/yyyy')}</strong>?<br/>L'operazione non influenzerà le altre pianificazioni.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
+                              <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
+                              <AlertDialogAction onClick={() => handleDeleteMovement(item.jobId, item.itemIndex)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Conferma Eliminazione</AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
