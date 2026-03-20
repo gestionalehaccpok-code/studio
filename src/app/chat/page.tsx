@@ -24,7 +24,9 @@ import {
   X,
   Loader2,
   FileDown,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Check,
+  CheckCheck
 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useChat } from "@/lib/contexts/ChatContext";
@@ -37,7 +39,7 @@ import { uploadFileToStorage } from "@/lib/storage-utils";
 import { useToast } from "@/hooks/use-toast";
 
 export default function ChatPage() {
-  const { messages, sendMessage, markAsRead } = useChat();
+  const { messages, sendMessage, markAsRead, getUnreadCountForThread } = useChat();
   const { users } = useUsers();
   const { user: authUser } = useUser();
   const storage = useStorage();
@@ -85,7 +87,7 @@ export default function ChatPage() {
     // Mark as read when viewing thread
     const unreadInThread = currentThreadMessages.filter(m => !m.isRead && (m.receiverId === authUser?.uid || (selectedReceiverId === 'office-group' && m.receiverId === 'office-group' && m.senderId !== authUser?.uid)));
     unreadInThread.forEach(m => markAsRead(m.id));
-  }, [currentThreadMessages, authUser, selectedReceiverId]);
+  }, [currentThreadMessages, authUser, selectedReceiverId, markAsRead]);
 
   const handleSend = async () => {
     if (!messageText.trim() && !selectedFile) return;
@@ -150,33 +152,46 @@ export default function ChatPage() {
           <ScrollArea className="flex-1">
             <div className="p-3 space-y-1">
               {/* Canale Ufficio & Admin */}
-              <button 
-                onClick={() => setSelectedReceiverId('office-group')}
-                className={cn(
-                  "w-full flex items-center gap-3 p-4 rounded-2xl transition-all group",
-                  selectedReceiverId === 'office-group' ? "bg-primary text-white shadow-lg shadow-primary/20" : "hover:bg-slate-50 text-slate-600"
-                )}
-              >
-                <div className={cn("p-2.5 rounded-xl shadow-sm", selectedReceiverId === 'office-group' ? "bg-white/20" : "bg-primary/10 text-primary")}>
-                  <ShieldAlert className="h-5 w-5" />
-                </div>
-                <div className="flex-1 text-left min-w-0">
-                  <p className="font-black text-xs uppercase tracking-tight">Ufficio & Admin</p>
-                  <p className={cn("text-[10px] font-bold truncate", selectedReceiverId === 'office-group' ? "text-white/70" : "text-slate-400")}>Canale Comunicazioni</p>
-                </div>
-              </button>
+              {(() => {
+                const groupUnread = getUnreadCountForThread('office-group');
+                return (
+                  <button 
+                    onClick={() => setSelectedReceiverId('office-group')}
+                    className={cn(
+                      "w-full flex items-center gap-3 p-4 rounded-2xl transition-all group relative",
+                      selectedReceiverId === 'office-group' ? "bg-primary text-white shadow-lg shadow-primary/20" : 
+                      groupUnread > 0 ? "bg-primary/5 text-slate-900 ring-1 ring-primary/20" : "hover:bg-slate-50 text-slate-600"
+                    )}
+                  >
+                    <div className={cn("p-2.5 rounded-xl shadow-sm", selectedReceiverId === 'office-group' ? "bg-white/20" : "bg-primary/10 text-primary")}>
+                      <ShieldAlert className="h-5 w-5" />
+                    </div>
+                    <div className="flex-1 text-left min-w-0">
+                      <p className="font-black text-xs uppercase tracking-tight">Ufficio & Admin</p>
+                      <p className={cn("text-[10px] font-bold truncate", selectedReceiverId === 'office-group' ? "text-white/70" : "text-slate-400")}>Canale Comunicazioni</p>
+                    </div>
+                    {groupUnread > 0 && selectedReceiverId !== 'office-group' && (
+                      <Badge className="absolute top-2 right-2 bg-red-600 text-white border-none h-5 min-w-[20px] flex items-center justify-center text-[10px] font-black px-1 shadow-md">
+                        {groupUnread}
+                      </Badge>
+                    )}
+                  </button>
+                );
+              })()}
 
               <div className="py-4 px-4"><p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Messaggi Diretti</p></div>
 
               {filteredUsers.map(user => {
                 const isSelected = selectedReceiverId === user.id;
+                const unread = getUnreadCountForThread(user.id);
                 return (
                   <button 
                     key={user.id}
                     onClick={() => setSelectedReceiverId(user.id)}
                     className={cn(
-                      "w-full flex items-center gap-3 p-3 rounded-2xl transition-all",
-                      isSelected ? "bg-slate-100 text-slate-900 ring-1 ring-slate-200" : "hover:bg-slate-50 text-slate-600"
+                      "w-full flex items-center gap-3 p-3 rounded-2xl transition-all relative group",
+                      isSelected ? "bg-slate-100 text-slate-900 ring-1 ring-slate-200" : 
+                      unread > 0 ? "bg-primary/5 text-slate-900 ring-1 ring-primary/10" : "hover:bg-slate-50 text-slate-600"
                     )}
                   >
                     <Avatar className="h-10 w-10 border-2 border-white shadow-sm">
@@ -187,6 +202,11 @@ export default function ChatPage() {
                       <p className="font-bold text-xs uppercase truncate">{user.name}</p>
                       <p className="text-[9px] font-black text-slate-400 uppercase tracking-tighter">{user.role}</p>
                     </div>
+                    {unread > 0 && !isSelected && (
+                      <Badge className="absolute top-3 right-3 bg-red-600 text-white border-none h-5 min-w-[20px] flex items-center justify-center text-[10px] font-black px-1 shadow-md animate-in zoom-in">
+                        {unread}
+                      </Badge>
+                    )}
                   </button>
                 );
               })}
@@ -233,12 +253,12 @@ export default function ChatPage() {
                       
                       {isSystem && (
                         <div className={cn("flex items-start gap-3 mb-3 p-3 rounded-2xl", isMe ? "bg-white/10" : "bg-white")}>
-                          <div className={cn("p-2 rounded-xl shadow-sm", msg.systemType === 'rectification' ? "bg-amber-100 text-amber-600" : "bg-red-100 text-red-600")}>
+                          <div className={cn("p-2 rounded-xl shadow-sm", msg.systemType === 'rectification' ? "bg-amber-100 text-amber-600" : msg.systemType === 'suspension' ? "bg-red-100 text-red-600" : "bg-blue-100 text-blue-600")}>
                             {msg.systemType === 'rectification' ? <Clock className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
                           </div>
                           <div>
                             <p className="text-[10px] font-black uppercase opacity-70">
-                              {msg.systemType === 'rectification' ? 'Richiesta Rettifica Scadenza' : 'Segnalazione Sospensione'}
+                              {msg.systemType === 'rectification' ? 'Richiesta Rettifica Scadenza' : msg.systemType === 'suspension' ? 'Segnalazione Sospensione' : 'Notifica di Sistema'}
                             </p>
                             <p className="text-xs font-bold">{msg.metadata?.clientName || 'N/D'}</p>
                           </div>
@@ -269,7 +289,12 @@ export default function ChatPage() {
                         <span className={cn("text-[9px] font-black uppercase opacity-50")}>
                           {format(parseISO(msg.createdAt), 'HH:mm')}
                         </span>
-                        {isMe && <Badge className="bg-white/20 text-[8px] h-4 border-none uppercase font-black">{msg.isRead ? 'Letto' : 'Inviato'}</Badge>}
+                        {isMe && (
+                          <div className="flex items-center gap-0.5">
+                            {msg.isRead ? <CheckCheck className="h-3 w-3 text-white/70" /> : <Check className="h-3 w-3 text-white/50" />}
+                            <span className="text-[8px] uppercase font-black opacity-70">{msg.isRead ? 'Letto' : 'Inviato'}</span>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>

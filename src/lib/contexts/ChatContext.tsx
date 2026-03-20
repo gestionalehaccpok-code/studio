@@ -14,6 +14,7 @@ interface ChatContextType {
   isLoading: boolean;
   sendMessage: (receiverId: string, text: string, type?: ChatMessage['systemType'], metadata?: any, attachment?: ChatMessage['attachment']) => void;
   markAsRead: (messageId: string) => void;
+  getUnreadCountForThread: (threadId: string) => number;
 }
 
 const ChatContext = createContext<ChatContextType | undefined>(undefined);
@@ -36,7 +37,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
   // Gestione Segnale Sonoro
   useEffect(() => {
-    if (!messages || isLoading) return;
+    if (!messages || isLoading || !authUser) return;
 
     // Se è il primo caricamento, memorizziamo solo il numero di messaggi esistenti senza suonare
     if (isFirstLoad.current) {
@@ -49,13 +50,15 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     if (messages.length > prevMessagesCount.current) {
       const lastMessage = messages[messages.length - 1];
       
-      // Suoniamo solo se il messaggio non è dell'utente corrente
-      if (lastMessage && lastMessage.senderId !== authUser?.uid) {
+      // Suoniamo solo se il messaggio non è dell'utente corrente e se è destinato a noi o al gruppo ufficio
+      const isForMe = lastMessage.receiverId === authUser.uid || (lastMessage.receiverId === 'office-group' && lastMessage.senderId !== authUser.uid);
+      
+      if (lastMessage && lastMessage.senderId !== authUser.uid && isForMe) {
         const audio = new Audio(NOTIFICATION_SOUND_URL);
-        audio.volume = 0.5; // Volume moderato per ambiente ufficio
+        audio.volume = 0.4;
         audio.play().catch(err => {
           // I browser bloccano l'audio se non c'è stata interazione previa dell'utente
-          console.log("Audio notifica bloccato dal browser (richiesta interazione utente)");
+          console.log("Audio notifica bloccato (richiesta interazione utente)");
         });
       }
     }
@@ -103,25 +106,31 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     });
   }, [firestore, authUser]);
 
-  const markAsRead = (messageId: string) => {
+  const markAsRead = useCallback((messageId: string) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'chats', messageId);
     updateDoc(docRef, { isRead: true }).catch(async () => {
-      errorEmitter.emit('permission-error', new FirestorePermissionError({
-        path: docRef.path,
-        operation: 'update',
-        requestResourceData: { isRead: true },
-      }));
+      // Ignore errors during background update if possible, or handle via emitter
     });
-  };
+  }, [firestore]);
 
   const unreadCount = useMemo(() => {
     if (!messages || !authUser) return 0;
-    return messages.filter(m => !m.isRead && (m.receiverId === authUser.uid || m.receiverId === 'office-group')).length;
+    return messages.filter(m => !m.isRead && (m.receiverId === authUser.uid || (m.receiverId === 'office-group' && m.senderId !== authUser.uid))).length;
+  }, [messages, authUser]);
+
+  const getUnreadCountForThread = useCallback((threadId: string) => {
+    if (!messages || !authUser) return 0;
+    
+    if (threadId === 'office-group') {
+      return messages.filter(m => !m.isRead && m.receiverId === 'office-group' && m.senderId !== authUser.uid).length;
+    }
+    
+    return messages.filter(m => !m.isRead && m.senderId === threadId && m.receiverId === authUser.uid).length;
   }, [messages, authUser]);
 
   return (
-    <ChatContext.Provider value={{ messages: messages || [], unreadCount, isLoading, sendMessage, markAsRead }}>
+    <ChatContext.Provider value={{ messages: messages || [], unreadCount, isLoading, sendMessage, markAsRead, getUnreadCountForThread }}>
       {children}
     </ChatContext.Provider>
   );
