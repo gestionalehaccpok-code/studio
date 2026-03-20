@@ -14,13 +14,16 @@ import { useNotifications } from "@/lib/contexts/NotificationsContext";
 import { useChat } from "@/lib/contexts/ChatContext";
 import { useUser } from "@/firebase";
 import { useMemo, useState, useEffect } from "react";
-import { format, isWithinInterval, parseISO, addMonths, startOfDay, endOfDay, isValid } from "date-fns";
+import { format, isWithinInterval, parseISO, addMonths, startOfDay, endOfDay, startOfMonth, endOfMonth, isValid } from "date-fns";
 import { 
   Building2, 
   Search, 
   X, 
   PlusCircle, 
   ChevronRight, 
+  ChevronLeft,
+  ChevronsLeft,
+  ChevronsRight,
   Check, 
   Calendar, 
   Briefcase, 
@@ -143,6 +146,10 @@ export default function ScadenzarioPage() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
 
+  // Pagination States
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
   // Wizard State
   const [isNewDeadlineOpen, setIsNewDeadlineOpen] = useState(false);
   const [wizardStep, setStep] = useState(1);
@@ -187,8 +194,10 @@ export default function ScadenzarioPage() {
 
   useEffect(() => {
     setIsMounted(true);
-    setDateFrom(format(new Date(), 'yyyy-MM-dd'));
-    setDateTo(format(addMonths(new Date(), 3), 'yyyy-MM-dd'));
+    // Imposta default mese corrente
+    const now = new Date();
+    setDateFrom(format(startOfMonth(now), 'yyyy-MM-dd'));
+    setDateTo(format(endOfMonth(now), 'yyyy-MM-dd'));
   }, []);
 
   const currentUserProfile = useMemo(() => {
@@ -284,6 +293,18 @@ export default function ScadenzarioPage() {
       return matchesClient && matchesTrainee && matchesStatus && matchesConsultant && matchesRegion && matchesProvince && matchesDate;
     }).sort((a, b) => a.deadline.localeCompare(b.deadline));
   }, [allPendingItems, searchClient, searchTrainee, statusFilter, consultantFilter, regionFilter, provinceFilter, dateFrom, dateTo]);
+
+  // Reset pagination when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchClient, searchTrainee, statusFilter, consultantFilter, regionFilter, provinceFilter, dateFrom, dateTo, pageSize]);
+
+  const paginatedItems = useMemo(() => {
+    const startIndex = (currentPage - 1) * pageSize;
+    return filteredItems.slice(startIndex, startIndex + pageSize);
+  }, [filteredItems, currentPage, pageSize]);
+
+  const totalPages = Math.ceil(filteredItems.length / pageSize);
 
   const uniqueProvinces = useMemo(() => {
     return Array.from(new Set(allPendingItems.map(i => i.clientProvince?.toUpperCase()).filter(Boolean))).sort();
@@ -484,10 +505,6 @@ export default function ScadenzarioPage() {
       }
     });
 
-    // Gestione Riconciliazioni (solo se confermate)
-    // Qui in un'implementazione reale aggiorneremmo i jobs esistenti.
-    // Per semplicità nel wizard, consideriamo i nuovi scadenziati.
-
     const newJob: Contract = {
       id: `SCD-${Date.now()}`,
       clientId: selectedClientId,
@@ -677,7 +694,17 @@ export default function ScadenzarioPage() {
             </div>
 
             <div className="flex items-center gap-2">
-              <Button variant="ghost" size="sm" onClick={() => { setSearchClient(""); setSearchTrainee(""); setStatusFilter("all"); setRegionFilter("all"); setProvinceFilter("all"); setConsultantFilter("all"); setDateFrom(format(new Date(), 'yyyy-MM-dd')); setDateTo(format(addMonths(new Date(), 3), 'yyyy-MM-dd')); }} className="text-[10px] font-black uppercase gap-2 h-10 px-4">
+              <Button variant="ghost" size="sm" onClick={() => { 
+                const now = new Date();
+                setSearchClient(""); 
+                setSearchTrainee(""); 
+                setStatusFilter("all"); 
+                setRegionFilter("all"); 
+                setProvinceFilter("all"); 
+                setConsultantFilter("all"); 
+                setDateFrom(format(startOfMonth(now), 'yyyy-MM-dd')); 
+                setDateTo(format(endOfMonth(now), 'yyyy-MM-dd')); 
+              }} className="text-[10px] font-black uppercase gap-2 h-10 px-4">
                 <X className="h-3 w-3" /> Reset
               </Button>
             </div>
@@ -699,7 +726,7 @@ export default function ScadenzarioPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredItems.map((item) => (
+                {paginatedItems.map((item) => (
                   <TableRow key={item.uniqueId} className="hover:bg-slate-50/50 transition-colors group">
                     <TableCell className="pl-6">
                       <div className="flex flex-col">
@@ -783,13 +810,55 @@ export default function ScadenzarioPage() {
                     </TableCell>
                   </TableRow>
                 ))}
-                {filteredItems.length === 0 && (
+                {paginatedItems.length === 0 && (
                   <TableRow>
                     <TableCell colSpan={7} className="h-48 text-center text-muted-foreground italic">Nessuna scadenza trovata.</TableCell>
                   </TableRow>
                 )}
               </TableBody>
             </Table>
+
+            {/* Pagination Controls */}
+            <div className="p-6 border-t bg-slate-50/30 flex flex-col md:flex-row items-center justify-between gap-4">
+              <div className="flex items-center gap-4">
+                <div className="text-xs font-bold text-slate-500">
+                  Mostrati {paginatedItems.length} di {filteredItems.length} movimenti
+                </div>
+                <div className="flex items-center gap-2">
+                  <Label className="text-[10px] font-black uppercase text-slate-400">Righe per pagina:</Label>
+                  <Select value={pageSize.toString()} onValueChange={(v) => setPageSize(parseInt(v))}>
+                    <SelectTrigger className="h-8 w-20 text-xs font-bold bg-white border-slate-200">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {[10, 20, 50, 100].map(size => (
+                        <SelectItem key={size} value={size.toString()}>{size}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg bg-white" onClick={() => setCurrentPage(1)} disabled={currentPage === 1}>
+                  <ChevronsLeft className="h-4 w-4" />
+                </Button>
+                <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg bg-white" onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))} disabled={currentPage === 1}>
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <div className="flex items-center gap-1.5 mx-2">
+                  <span className="text-xs font-black text-primary px-2 py-1 bg-primary/5 rounded-md">{currentPage}</span>
+                  <span className="text-xs font-bold text-slate-400">/</span>
+                  <span className="text-xs font-bold text-slate-400">{totalPages || 1}</span>
+                </div>
+                <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg bg-white" onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))} disabled={currentPage === totalPages || totalPages === 0}>
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+                <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg bg-white" onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages || totalPages === 0}>
+                  <ChevronsRight className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
           </CardContent>
         </Card>
         
