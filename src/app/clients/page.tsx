@@ -2,7 +2,7 @@
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { 
   Search, 
@@ -20,15 +20,19 @@ import {
   ChevronsLeft, 
   ChevronsRight, 
   X,
-  Loader2
+  Loader2,
+  Archive,
+  ArchiveRestore,
+  Filter
 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
+import { useInspections } from "@/lib/contexts/InspectionsContext";
 import { useUser, useStorage } from "@/firebase";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { Client, ClientDocument } from "@/lib/types";
@@ -73,8 +77,9 @@ const REGIONS = Object.values(PROVINCE_TO_REGION).filter((v, i, a) => a.indexOf(
 
 export default function ClientsPage() {
   const { clients, addClient, updateClient, deleteClient } = useClients();
-  const { jobs } = useJobs();
+  const { jobs, deleteJobs } = useJobs();
   const { users } = useUsers();
+  const { reports, deleteReports } = useInspections();
   const { services: catalogServices } = useServices();
   const { user: authUser } = useUser();
   const storage = useStorage();
@@ -207,9 +212,37 @@ export default function ClientsPage() {
     setSelectedClient(null);
   };
 
-  const handleDeleteClient = (id: string) => {
+  const handleArchiveClient = (id: string, archive: boolean) => {
+    updateClient(id, { isArchived: archive });
+    toast({ 
+      title: archive ? "Cliente Archiviato" : "Cliente Ripristinato", 
+      description: archive ? "Spostato nell'archivio storico." : "Riportato tra i clienti attivi."
+    });
+  };
+
+  const handleDeleteClientDeep = async (id: string) => {
+    // 1. Identifica dati collegati
+    const clientJobs = jobs.filter(j => j.clientId === id);
+    const clientReports = reports.filter(r => r.clientId === id);
+
+    // 2. Elimina contratti e lavorazioni
+    if (clientJobs.length > 0) {
+      deleteJobs(clientJobs.map(j => j.id));
+    }
+
+    // 3. Elimina verbali
+    if (clientReports.length > 0) {
+      await deleteReports(clientReports.map(r => r.id));
+    }
+
+    // 4. Elimina anagrafica
     deleteClient(id);
-    toast({ title: "Cliente Eliminato", variant: "destructive" });
+    
+    toast({ 
+      title: "Eliminazione Definitiva Completata", 
+      description: `Rimosso cliente e ${clientJobs.length} contratti associati.`,
+      variant: "destructive"
+    });
   };
 
   const handleUploadClientDoc = async (e: React.ChangeEvent<HTMLInputElement>, section: 'haccp' | 'sicurezza') => {
@@ -443,7 +476,7 @@ export default function ClientsPage() {
               <Building2 className="h-4 w-4" /> Clienti Attivi
             </TabsTrigger>
             <TabsTrigger value="archived" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
-              <ArchiveIcon className="h-4 w-4" /> Archivio Storico
+              <Archive className="h-4 w-4" /> Archivio Storico
             </TabsTrigger>
           </TabsList>
 
@@ -515,41 +548,100 @@ export default function ClientsPage() {
                         </TableCell>
                         <TableCell>
                           <div className="flex flex-wrap gap-1 max-w-[200px]">
-                            {purchasedCategories.length > 0 ? purchasedCategories.map((cat, idx) => (
-                              <Badge key={idx} variant="outline" className="text-[8px] font-black uppercase bg-primary/5 text-primary border-primary/10 px-1.5 h-4">
-                                {cat}
-                              </Badge>
-                            )) : <span className="text-[10px] italic text-muted-foreground">—</span>}
+                            {purchasedCategories.length > 0 ? (
+                              <>
+                                {purchasedCategories.slice(0, 2).map((cat, idx) => (
+                                  <Badge key={idx} variant="outline" className="text-[8px] font-black uppercase bg-primary/5 text-primary border-primary/10 px-1.5 h-4">
+                                    {cat}
+                                  </Badge>
+                                ))}
+                                {purchasedCategories.length > 2 && (
+                                  <Badge variant="outline" className="text-[8px] font-black uppercase bg-slate-50 text-slate-400 border-none px-1.5 h-4">
+                                    +{purchasedCategories.length - 2}
+                                  </Badge>
+                                )}
+                              </>
+                            ) : <span className="text-[10px] italic text-muted-foreground">—</span>}
                           </div>
                         </TableCell>
                         <TableCell className="text-right pr-6">
                           <div className="flex justify-end gap-1">
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => { setSelectedClient(client); setFormData({ ...client }); setIsManageModalOpen(true); }}>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => { setSelectedClient(client); setFormData({ ...client }); setIsManageModalOpen(true); }} title="Vedi Dettagli">
                               <Eye className="h-4 w-4" />
                             </Button>
+                            
                             {isAdminOrOffice && (
-                              <AlertDialog>
-                                <AlertDialogTrigger asChild>
-                                  <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive"><Trash2 className="h-4 w-4" /></Button>
-                                </AlertDialogTrigger>
-                                <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
-                                  <AlertDialogHeader>
-                                    <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
-                                    <AlertDialogTitle className="text-2xl font-black">Elimina Cliente</AlertDialogTitle>
-                                    <AlertDialogDescription className="text-sm font-medium text-slate-600">Sei sicuro di voler eliminare definitivamente <strong>{client.name}</strong>?</AlertDialogDescription>
-                                  </AlertDialogHeader>
-                                  <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
-                                    <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
-                                    <AlertDialogAction onClick={() => handleDeleteClient(client.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina Definitivamente</AlertDialogAction>
-                                  </AlertDialogFooter>
-                                </AlertDialogContent>
-                              </AlertDialog>
+                              <>
+                                {activeTab === 'active' ? (
+                                  <AlertDialog>
+                                    <AlertDialogTrigger asChild>
+                                      <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500" title="Archivia Cliente"><Archive className="h-4 w-4" /></Button>
+                                    </AlertDialogTrigger>
+                                    <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                                      <AlertDialogHeader>
+                                        <div className="p-4 bg-slate-100 text-slate-600 rounded-2xl w-fit mb-4"><Archive className="h-8 w-8" /></div>
+                                        <AlertDialogTitle className="text-2xl font-black">Archivia Cliente</AlertDialogTitle>
+                                        <AlertDialogDescription className="text-sm font-medium text-slate-600">
+                                          Spostando <strong>{client.name}</strong> nell'archivio storico, il cliente non apparirà più nelle liste attive. Potrai ripristinarlo in qualsiasi momento.
+                                        </AlertDialogDescription>
+                                      </AlertDialogHeader>
+                                      <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
+                                        <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
+                                        <AlertDialogAction onClick={() => handleArchiveClient(client.id, true)} className="bg-primary hover:bg-primary/90 rounded-xl font-black px-8">Archivia Ora</AlertDialogAction>
+                                      </AlertDialogFooter>
+                                    </AlertDialogContent>
+                                  </AlertDialog>
+                                ) : (
+                                  <>
+                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => handleArchiveClient(client.id, false)} title="Ripristina Cliente"><ArchiveRestore className="h-4 w-4" /></Button>
+                                    
+                                    <AlertDialog>
+                                      <AlertDialogTrigger asChild>
+                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" title="Elimina Definitivamente"><Trash2 className="h-4 w-4" /></Button>
+                                      </AlertDialogTrigger>
+                                      <AlertDialogContent className="rounded-3xl border-none shadow-2xl max-w-xl">
+                                        <AlertDialogHeader>
+                                          <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
+                                          <AlertDialogTitle className="text-2xl font-black">Eliminazione Definitiva</AlertDialogTitle>
+                                          <AlertDialogDescription className="space-y-4">
+                                            <p className="text-sm font-bold text-red-600">ATTENZIONE: Questa azione è irreversibile.</p>
+                                            <p className="text-sm font-medium text-slate-600 leading-relaxed">
+                                              Stai per eliminare definitivamente <strong>{client.name}</strong>. Il sistema rimuoverà automaticamente:
+                                            </p>
+                                            <ul className="list-disc pl-5 text-xs font-bold text-slate-500 space-y-1">
+                                              <li>Tutti i Contratti associati (attivi e scaduti)</li>
+                                              <li>Tutte le Lavorazioni pendenti e in corso</li>
+                                              <li>Tutti i Verbali d'Ispezione emessi</li>
+                                              <li>Tutta la documentazione caricata (Storage)</li>
+                                            </ul>
+                                          </AlertDialogDescription>
+                                        </AlertDialogHeader>
+                                        <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
+                                          <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
+                                          <AlertDialogAction onClick={() => handleDeleteClientDeep(client.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina Tutto Definitivamente</AlertDialogAction>
+                                        </AlertDialogFooter>
+                                      </AlertDialogContent>
+                                    </AlertDialog>
+                                  </>
+                                )}
+                              </>
                             )}
                           </div>
                         </TableCell>
                       </TableRow>
                     );
                   })}
+                  {filteredClientsList.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={7} className="h-64 text-center">
+                        <div className="flex flex-col items-center justify-center gap-3 text-muted-foreground">
+                          <Filter className="h-12 w-12 opacity-10 mb-2" />
+                          <p className="text-sm font-bold">Nessun cliente trovato</p>
+                          <p className="text-xs italic">Modifica i filtri o controlla l'archivio storico.</p>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )}
                 </TableBody>
               </Table>
               
@@ -626,7 +718,7 @@ export default function ClientsPage() {
                 </div>
               </Tabs>
             </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50"><Button variant="ghost" onClick={() => setIsManageModalOpen(false)} className="font-bold">Chiudi</Button></DialogFooter>
+            <DialogFooter className="p-8 border-t bg-slate-50/50"><Button variant="outline" onClick={() => setIsManageModalOpen(false)} className="font-bold rounded-xl px-10 h-12">Chiudi</Button></DialogFooter>
           </DialogContent>
         </Dialog>
       </div>
@@ -651,27 +743,6 @@ function SaveIcon(props: any) {
       <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
       <polyline points="17 21 17 13 7 13 7 21" />
       <polyline points="7 3 7 8 15 8" />
-    </svg>
-  )
-}
-
-function ArchiveIcon(props: any) {
-  return (
-    <svg
-      {...props}
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect width="20" height="5" x="2" y="3" rx="1" />
-      <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" />
-      <path d="M10 12h4" />
     </svg>
   )
 }
