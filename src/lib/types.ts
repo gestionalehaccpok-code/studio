@@ -33,6 +33,12 @@ export interface ChatMessage {
   isRead: boolean;
   systemType: 'direct' | 'rectification' | 'suspension' | 'system';
   metadata?: any;
+  attachment?: {
+    name: string;
+    url: string;
+    type: string;
+    size: string;
+  };
 }
 
 export interface OrgMember {
@@ -187,6 +193,7 @@ export interface Contract {
   discount?: number;
   initialPayment?: number;
   paymentProofName?: string;
+  paymentProofUrl?: string;
   paymentMethod?: string;
   installmentsCount?: number;
   installments?: Installment[];

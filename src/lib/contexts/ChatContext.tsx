@@ -5,7 +5,6 @@ import React, { createContext, useContext, useMemo, useCallback } from 'react';
 import { ChatMessage, User } from '@/lib/types';
 import { useFirestore, useCollection, useUser, useMemoFirebase } from '@/firebase';
 import { collection, doc, setDoc, updateDoc, writeBatch, query, orderBy } from 'firebase/firestore';
-import { format } from 'date-fns';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 
@@ -13,7 +12,7 @@ interface ChatContextType {
   messages: ChatMessage[];
   unreadCount: number;
   isLoading: boolean;
-  sendMessage: (receiverId: string, text: string, type?: ChatMessage['systemType'], metadata?: any) => void;
+  sendMessage: (receiverId: string, text: string, type?: ChatMessage['systemType'], metadata?: any, attachment?: ChatMessage['attachment']) => void;
   markAsRead: (messageId: string) => void;
 }
 
@@ -30,7 +29,13 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
   const { data: messages, isLoading } = useCollection<ChatMessage>(messagesQuery);
 
-  const sendMessage = useCallback((receiverId: string, text: string, type: ChatMessage['systemType'] = 'direct', metadata?: any) => {
+  const sendMessage = useCallback((
+    receiverId: string, 
+    text: string, 
+    type: ChatMessage['systemType'] = 'direct', 
+    metadata?: any,
+    attachment?: ChatMessage['attachment']
+  ) => {
     if (!firestore || !authUser) return;
     
     const id = `MSG-${Date.now()}`;
@@ -45,7 +50,8 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       createdAt: new Date().toISOString(),
       isRead: false,
       systemType: type,
-      metadata
+      metadata,
+      attachment
     };
 
     setDoc(docRef, data).catch(async () => {

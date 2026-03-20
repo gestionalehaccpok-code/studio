@@ -18,26 +18,39 @@ import {
   MessageSquare,
   ShieldAlert,
   Clock,
-  Briefcase
+  Briefcase,
+  Paperclip,
+  FileText,
+  X,
+  Loader2,
+  FileDown,
+  Image as ImageIcon
 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useChat } from "@/lib/contexts/ChatContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
-import { useUser } from "@/firebase";
+import { useUser, useStorage } from "@/firebase";
 import { format, parseISO } from "date-fns";
 import { cn } from "@/lib/utils";
 import { ChatMessage, User } from "@/lib/types";
+import { uploadFileToStorage } from "@/lib/storage-utils";
+import { useToast } from "@/hooks/use-toast";
 
 export default function ChatPage() {
   const { messages, sendMessage, markAsRead } = useChat();
   const { users } = useUsers();
   const { user: authUser } = useUser();
+  const storage = useStorage();
+  const { toast } = useToast();
   
   const [selectedReceiverId, setSelectedReceiverId] = useState<string>('office-group');
   const [messageText, setMessageText] = useState("");
   const [searchUser, setSearchUser] = useState("");
+  const [isUploading, setIsUploading] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   
   const scrollRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const currentUserProfile = useMemo(() => {
     if (!authUser) return null;
@@ -70,14 +83,48 @@ export default function ChatPage() {
     }
     
     // Mark as read when viewing thread
-    const unreadInThread = currentThreadMessages.filter(m => !m.isRead && m.receiverId === authUser?.uid);
+    const unreadInThread = currentThreadMessages.filter(m => !m.isRead && (m.receiverId === authUser?.uid || (selectedReceiverId === 'office-group' && m.receiverId === 'office-group' && m.senderId !== authUser?.uid)));
     unreadInThread.forEach(m => markAsRead(m.id));
-  }, [currentThreadMessages, authUser]);
+  }, [currentThreadMessages, authUser, selectedReceiverId]);
 
-  const handleSend = () => {
-    if (!messageText.trim()) return;
-    sendMessage(selectedReceiverId, messageText);
+  const handleSend = async () => {
+    if (!messageText.trim() && !selectedFile) return;
+
+    let attachmentData = undefined;
+
+    if (selectedFile) {
+      setIsUploading(true);
+      try {
+        const path = `chats/${selectedReceiverId}/${Date.now()}_${selectedFile.name}`;
+        const url = await uploadFileToStorage(storage, selectedFile, path);
+        attachmentData = {
+          name: selectedFile.name,
+          url: url,
+          type: selectedFile.type,
+          size: (selectedFile.size / 1024).toFixed(1) + " KB"
+        };
+      } catch (err) {
+        toast({ title: "Errore Caricamento", description: "Impossibile caricare l'allegato.", variant: "destructive" });
+        setIsUploading(false);
+        return;
+      }
+    }
+
+    sendMessage(selectedReceiverId, messageText, 'direct', null, attachmentData);
     setMessageText("");
+    setSelectedFile(null);
+    setIsUploading(false);
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size > 10 * 1024 * 1024) {
+        toast({ title: "File troppo grande", description: "Il limite è 10MB.", variant: "destructive" });
+        return;
+      }
+      setSelectedFile(file);
+    }
   };
 
   const getInitials = (name: string) => {
@@ -199,6 +246,24 @@ export default function ChatPage() {
                       )}
 
                       <p className="text-sm font-medium leading-relaxed whitespace-pre-wrap">{msg.text}</p>
+
+                      {msg.attachment && (
+                        <div className={cn(
+                          "mt-3 p-3 rounded-2xl border flex items-center justify-between gap-4 cursor-pointer hover:bg-black/5 transition-colors",
+                          isMe ? "bg-white/10 border-white/20" : "bg-slate-50 border-slate-100"
+                        )} onClick={() => window.open(msg.attachment?.url, '_blank')}>
+                          <div className="flex items-center gap-3">
+                            <div className={cn("p-2 rounded-lg", isMe ? "bg-white/20" : "bg-primary/10 text-primary")}>
+                              {msg.attachment.type.startsWith('image/') ? <ImageIcon className="h-4 w-4" /> : <FileText className="h-4 w-4" />}
+                            </div>
+                            <div className="flex flex-col min-w-0">
+                              <span className="text-xs font-bold truncate max-w-[150px]">{msg.attachment.name}</span>
+                              <span className="text-[9px] uppercase font-black opacity-60">{msg.attachment.size}</span>
+                            </div>
+                          </div>
+                          <FileDown className="h-4 w-4 opacity-50" />
+                        </div>
+                      )}
                       
                       <div className={cn("flex items-center gap-2 mt-2", isMe ? "justify-end" : "justify-start")}>
                         <span className={cn("text-[9px] font-black uppercase opacity-50")}>
@@ -214,21 +279,54 @@ export default function ChatPage() {
             </div>
           </ScrollArea>
 
-          <div className="p-6 border-t bg-white">
+          <div className="p-6 border-t bg-white space-y-4">
+            {selectedFile && (
+              <div className="flex items-center justify-between p-3 bg-primary/5 border border-primary/10 rounded-2xl animate-in slide-in-from-bottom-2">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-primary text-white rounded-xl">
+                    {selectedFile.type.startsWith('image/') ? <ImageIcon className="h-4 w-4" /> : <FileText className="h-4 w-4" />}
+                  </div>
+                  <div>
+                    <p className="text-xs font-black uppercase truncate max-w-[200px]">{selectedFile.name}</p>
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase">{(selectedFile.size / 1024).toFixed(1)} KB</p>
+                  </div>
+                </div>
+                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => setSelectedFile(null)}>
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+            )}
+
             <div className="flex gap-3 bg-slate-50 p-2 rounded-[2rem] border focus-within:ring-2 ring-primary/10 transition-all shadow-inner">
+              <input 
+                type="file" 
+                className="hidden" 
+                ref={fileInputRef} 
+                onChange={handleFileSelect}
+              />
+              <Button 
+                variant="ghost" 
+                size="icon" 
+                className="h-12 w-12 rounded-full text-slate-400 hover:text-primary hover:bg-primary/5"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isUploading}
+              >
+                <Paperclip className="h-5 w-5" />
+              </Button>
               <Input 
-                placeholder="Scrivi un messaggio o incolla dati..." 
+                placeholder="Scrivi un messaggio o allega un file..." 
                 className="flex-1 border-none bg-transparent shadow-none focus-visible:ring-0 text-sm font-medium"
                 value={messageText}
                 onChange={e => setMessageText(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && handleSend()}
+                onKeyDown={e => e.key === 'Enter' && !isUploading && handleSend()}
+                disabled={isUploading}
               />
               <Button 
                 onClick={handleSend}
-                disabled={!messageText.trim()}
+                disabled={(!messageText.trim() && !selectedFile) || isUploading}
                 className="h-12 w-12 rounded-full shadow-lg shadow-primary/20"
               >
-                <Send className="h-5 w-5" />
+                {isUploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
               </Button>
             </div>
           </div>
