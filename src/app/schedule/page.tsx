@@ -240,7 +240,10 @@ export default function ScadenzarioPage() {
   const allPendingItems = useMemo(() => {
     if (!currentUserProfile || !isMounted) return [];
     const items: any[] = [];
-    const scheduledJobs = jobs.filter(job => job.status === 'scheduled');
+    
+    // Privacy: Filtriamo i jobs scheduled basandoci sull'accesso ai clienti
+    const accessibleClientIds = new Set(accessibleClients.map(c => c.id));
+    const scheduledJobs = jobs.filter(job => job.status === 'scheduled' && accessibleClientIds.has(job.clientId));
 
     scheduledJobs.forEach(job => {
       const client = clients.find(c => c.id === job.clientId);
@@ -285,7 +288,7 @@ export default function ScadenzarioPage() {
       }
     });
     return items;
-  }, [jobs, clients, currentUserProfile, isMounted, users, catalogServices]);
+  }, [jobs, clients, currentUserProfile, isMounted, users, catalogServices, accessibleClients]);
 
   const filteredItems = useMemo(() => {
     return allPendingItems.filter(item => {
@@ -1471,7 +1474,7 @@ export default function ScadenzarioPage() {
                                   <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Luogo Nascita</Label><Input value={traineeForm.birthPlace} onChange={e=>setTraineeForm({...traineeForm, birthPlace:e.target.value})} className="h-9 text-xs" /></div>
                                   <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Data Nascita</Label><Input type="date" value={traineeForm.birthDate} onChange={e=>setTraineeForm({...traineeForm, birthDate:e.target.value})} className="h-9 text-xs" /></div>
                                   <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Mansione</Label><Input value={traineeForm.jobRole} onChange={e=>setTraineeForm({...traineeForm, jobRole:e.target.value})} className="h-9 text-xs" /></div>
-                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Email</Label><Input value={traineeForm.email} onChange={e=>setTraineeForm({...traineeForm, email:e.target.value})} className="h-9 text-xs" /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Email</Label><Input type="email" value={traineeForm.email} onChange={e=>setTraineeForm({...traineeForm, email:e.target.value})} className="h-9 text-xs" /></div>
                                   <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Telefono</Label><Input value={traineeForm.phone} onChange={e=>setTraineeForm({...traineeForm, phone:e.target.value})} className="h-9 text-xs" /></div>
                                 </div>
                                 <Button size="sm" variant="outline" className="w-full h-10 rounded-xl font-bold gap-2" onClick={() => handleAddTrainee(item.id)}>

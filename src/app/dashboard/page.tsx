@@ -28,7 +28,8 @@ import {
   PauseCircle,
   PlayCircle,
   CheckCircle2,
-  Layers
+  Layers,
+  CalendarClock
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -109,7 +110,7 @@ export default function DashboardPage() {
       { name: "Le mie Lavorazioni", value: myTasks.toString(), icon: Briefcase, color: "text-primary", bg: "bg-primary/10", description: "Commesse assegnate a te" },
       { name: "In Corso (Personali)", value: myInProgress.toString(), icon: PlayCircle, color: "text-green-600", bg: "bg-green-100", description: "Tue commesse avviate" },
       { name: "Lavorazioni Sospese", value: officeSuspended.toString(), icon: PauseCircle, color: "text-amber-600", bg: "bg-amber-100", description: "Blocchi segnalati dall'ufficio" },
-      { name: "Anagrafica Clienti", value: clients.length.toString(), icon: Building2, color: "text-slate-600", bg: "bg-slate-100", description: "Totale database aziendale" },
+      { name: "Anagrafica Clienti", value: clients.length.toString(), icon: Building2, color: "text-sidebar-foreground", bg: "bg-slate-100", description: "Totale database aziendale" },
       { name: "Completate", value: activeOrScheduled.filter(j => j.globalStatus === 'completed').length.toString(), icon: CheckCircle2, color: "text-purple-600", bg: "bg-purple-100", description: "Pratiche evase" },
     ];
   }, [jobs, clients, currentUserProfile, isMounted, isOffice, isSuperadmin]);
@@ -128,37 +129,49 @@ export default function DashboardPage() {
     
     let daIncassareTotal = 0; 
     let insolutiTotal = 0;
+    let pendingDeadlines = 0;
+    let completedDeadlines = 0;
 
     accessibleData.jobs.forEach(job => {
       if (job.status === 'archived' || job.status === 'draft') return;
       
-      const total = job.value || 0;
-      const initial = job.initialPayment || 0;
-      const extraPayments = (job.payments || []).reduce((acc, p) => acc + p.amount, 0);
-      const paidInstallments = (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
-      const residual = Math.max(0, total - (initial + extraPayments + paidInstallments));
+      // Calcolo Incassi (Solo per contratti attivi)
+      if (job.status === 'active') {
+        const total = job.value || 0;
+        const initial = job.initialPayment || 0;
+        const extraPayments = (job.payments || []).reduce((acc, p) => acc + p.amount, 0);
+        const paidInstallments = (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+        const residual = Math.max(0, total - (initial + extraPayments + paidInstallments));
 
-      if (residual > 0.01) {
-        const jobDate = parseISO(job.startDate);
-        const daysPassed = differenceInDays(now, jobDate);
-        if (daysPassed > 60) {
-          insolutiTotal += residual;
-        } else {
-          daIncassareTotal += residual;
+        if (residual > 0.01) {
+          const jobDate = parseISO(job.startDate);
+          const daysPassed = differenceInDays(now, jobDate);
+          if (daysPassed > 60) {
+            insolutiTotal += residual;
+          } else {
+            daIncassareTotal += residual;
+          }
         }
+      }
+
+      // Calcolo Scadenze (Solo per pianificazioni)
+      if (job.status === 'scheduled') {
+        job.items?.forEach(item => {
+          if (item.status === 'pending') pendingDeadlines++;
+          if (item.status === 'completed') completedDeadlines++;
+        });
       }
     });
 
     const newClients = accessibleData.clients.filter(client => client.createdAt && isWithinInterval(parseISO(client.createdAt), { start, end })).length;
-    const averageValue = jobsInPeriod.length > 0 ? totalRevenue / jobsInPeriod.length : 0;
 
     return [
-      { name: "Fatturato", value: `€${totalRevenue.toLocaleString('it-IT')}`, icon: Euro, color: "text-green-600", bg: "bg-green-100", description: "Valore acquisito nel periodo" },
+      { name: "Fatturato Periodo", value: `€${totalRevenue.toLocaleString('it-IT')}`, icon: Euro, color: "text-green-600", bg: "bg-green-100", description: "Valore acquisito nel periodo" },
       { name: "Da Incassare", value: `€${daIncassareTotal.toLocaleString('it-IT')}`, icon: Wallet, color: "text-blue-600", bg: "bg-blue-100", description: "Residui entro i 60gg" },
       { name: "Insoluti", value: `€${insolutiTotal.toLocaleString('it-IT')}`, icon: AlertTriangle, color: "text-red-600", bg: "bg-red-100", description: "Oltre 60gg dalla stipula" },
+      { name: "Scadenze in Attesa", value: pendingDeadlines.toString(), icon: Clock, color: "text-orange-600", bg: "bg-orange-100", description: "Pianificazioni da evadere" },
+      { name: "Scadenze Eseguite", value: completedDeadlines.toString(), icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-100", description: "Interventi chiusi" },
       { name: "Nuovi Clienti", value: newClients.toString(), icon: UserPlus, color: "text-purple-600", bg: "bg-purple-100", description: "Acquisiti nel periodo" },
-      { name: "Anagrafica Clienti", value: totalClientsCount.toString(), icon: Building2, color: "text-slate-600", bg: "bg-slate-100", description: "Totale database" },
-      { name: "Valore Medio", value: `€${averageValue.toLocaleString('it-IT')}`, icon: Target, color: "text-rose-600", bg: "bg-rose-100", description: "Ticket medio" },
     ];
   }, [accessibleData, startDate, endDate, isMounted, isConsultant, isSuperadmin]);
 
@@ -258,7 +271,7 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* Contatori Commerciali per Consulenti / Superadmin */}
+        {/* Contatori Commerciali ed Operativi per Consulenti / Superadmin */}
         {(isConsultant || isSuperadmin) && (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {stats.map((stat) => (
