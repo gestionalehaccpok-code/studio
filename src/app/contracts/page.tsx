@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -1003,7 +1002,6 @@ export default function ContrattiPage() {
                 </ScrollArea>
               )}
 
-              {/* Step 2-6 Omitted for brevity, but they remain the same */}
               {wizardStep === 2 && (
                 <div className="flex-1 flex overflow-hidden">
                   <div className="w-64 shrink-0 border-r bg-white flex flex-col">
@@ -1015,7 +1013,7 @@ export default function ContrattiPage() {
                   <div className="flex-1 flex flex-col bg-slate-50/50">
                     <div className="p-4 bg-white border-b flex flex-wrap gap-2">
                       <Button variant={selectedWizardSubcategory === 'all' ? 'default' : 'outline'} size="sm" onClick={() => setSelectedWizardSubcategory('all')} className="h-8 text-[9px] font-black uppercase rounded-full">Tutte le Sottocategorie</Button>
-                      {categories.find(c=>c.name===selectedWizardCategory)?.subcategories.map(sub => (<Button key={sub} variant={selectedSubcategory === sub ? 'default' : 'outline'} size="sm" onClick={() => setSelectedWizardSubcategory(sub)} className="h-8 text-[9px] font-black uppercase rounded-full">{sub}</Button>))}
+                      {categories.find(c=>c.name===selectedWizardCategory)?.subcategories.map(sub => (<Button key={sub} variant={selectedWizardSubcategory === sub ? 'default' : 'outline'} size="sm" onClick={() => setSelectedWizardSubcategory(sub)} className="h-8 text-[9px] font-black uppercase rounded-full">{sub}</Button>))}
                     </div>
                     <ScrollArea className="flex-1 p-6"><div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
                       {catalogServices.filter(s => (selectedWizardCategory === 'all' || s.category === selectedWizardCategory) && (selectedWizardSubcategory === 'all' || s.subcategory === selectedWizardSubcategory)).map(service => (
