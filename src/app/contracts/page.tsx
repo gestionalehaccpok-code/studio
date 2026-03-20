@@ -547,11 +547,11 @@ export default function ContrattiPage() {
         nextGlobal[chkIdx] = { 
           ...current, 
           completed: isDone,
-          completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : null as any,
-          completedBy: isDone ? currentUserProfile?.name : null as any
+          completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : null,
+          completedBy: isDone ? currentUserProfile?.name : null
         };
         updateJob(selectedWorkContract.id, { globalChecklist: nextGlobal });
-        handleUpdateGlobalStatusFromChecklist(selectedWorkContract.id, selectedWorkContract.items || [], nextGlobal);
+        handleUpdateGlobalStatusFromChecklist(selectedWorkContract.id, selectedViewContract?.items || [], nextGlobal);
       }
     } else {
       const nextItems = [...(selectedWorkContract.items || [])];
@@ -562,8 +562,8 @@ export default function ContrattiPage() {
         nextItems[itemIdx].operationalChecklist![chkIdx] = { 
           ...current, 
           completed: isDone,
-          completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : null as any,
-          completedBy: isDone ? currentUserProfile?.name : null as any
+          completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : null,
+          completedBy: isDone ? currentUserProfile?.name : null
         };
         updateJob(selectedWorkContract.id, { items: nextItems });
         handleUpdateGlobalStatusFromChecklist(selectedWorkContract.id, nextItems, selectedWorkContract.globalChecklist || []);
@@ -1121,6 +1121,39 @@ export default function ContrattiPage() {
                         </div>
                       </Card>
                     </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                      <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
+                        <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><MessageSquare className="h-3 w-3" /> Note Comunicazioni Ufficio</h4>
+                        <div className="p-4 bg-slate-50 rounded-2xl border border-dashed text-xs font-medium text-slate-600 italic whitespace-pre-wrap">
+                          {selectedViewContract?.officeNotes || "Nessuna nota aggiuntiva acquisita."}
+                        </div>
+                      </Card>
+                      <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
+                        <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><Paperclip className="h-3 w-3" /> Documenti Allegati</h4>
+                        <div className="space-y-2">
+                          {selectedViewContract?.attachments && selectedViewContract.attachments.length > 0 ? (
+                            selectedViewContract.attachments.map((file, i) => (
+                              <div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer group" onClick={() => file.url && window.open(file.url, '_blank')}>
+                                <div className="flex items-center gap-3">
+                                  <div className="p-2 bg-white rounded-lg border text-primary">
+                                    <FileText className="h-4 w-4" />
+                                  </div>
+                                  <div className="flex flex-col">
+                                    <span className="text-xs font-bold text-slate-700 truncate max-w-[150px]">{file.name}</span>
+                                    <span className="text-[9px] font-black text-slate-400 uppercase">{file.size}</span>
+                                  </div>
+                                </div>
+                                <FileDown className="h-4 w-4 text-slate-400 group-hover:text-primary" />
+                              </div>
+                            ))
+                          ) : (
+                            <p className="text-[10px] italic text-muted-foreground text-center py-4">Nessun allegato presente.</p>
+                          )}
+                        </div>
+                      </Card>
+                    </div>
+
                     <div className="space-y-6">
                       <h4 className="text-sm font-black uppercase text-slate-800 flex items-center gap-2"><Layers className="h-4 w-4 text-primary" /> Prestazioni e Partecipanti</h4>
                       {selectedViewContract?.items?.map((item, idx) => (
@@ -1408,7 +1441,7 @@ export default function ContrattiPage() {
                                 onCheckedChange={(checked) => {
                                   if (!isAdminOrOffice) return;
                                   const nextInst = [...(selectedPaymentContract.installments || [])];
-                                  nextInst[i] = { ...nextInst[i], paid: !!checked, paidDate: !!checked ? format(new Date(), 'dd/MM/yyyy') : undefined };
+                                  nextInst[i] = { ...nextInst[i], paid: !!checked, paidDate: !!checked ? format(new Date(), 'dd/MM/yyyy') : null };
                                   const allPaid = nextInst.every(x => x.paid);
                                   updateJob(selectedPaymentContract.id, { installments: nextInst, paymentStatus: allPaid ? 'saldato' : 'pagamento_rateale' });
                                 }} 
