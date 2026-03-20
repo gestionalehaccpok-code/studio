@@ -154,6 +154,10 @@ export default function ContrattiPage() {
     paymentProofName: ""
   });
 
+  // Insolvency Check States
+  const [insolventContracts, setInsolventContracts] = useState<Contract[]>([]);
+  const [showInsolvencyWarning, setShowInsolvencyWarning] = useState(false);
+
   // Checklist Item adding state
   const [newChecklistLabels, setNewChecklistLabels] = useState<Record<string, string>>({});
 
@@ -316,6 +320,32 @@ export default function ContrattiPage() {
     return list;
   }, [newContractData.installmentsCount, newContractData.initialPayment, adjustedTotal, newContractData.startDate]);
 
+  // Check for insolvencies when a client is selected
+  useEffect(() => {
+    if (newContractData.clientId && wizardStep === 1) {
+      const clientInsolvents = allJobs.filter(j => {
+        if (j.clientId !== newContractData.clientId) return false;
+        if (j.status === 'draft' || j.status === 'archived') return false;
+        
+        const totalCollected = (j.initialPayment || 0) + 
+                               (j.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
+                               (j.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+        const residual = Math.max(0, (j.value || 0) - totalCollected);
+        const daysPassed = differenceInDays(new Date(), parseISO(j.startDate));
+        
+        return residual > 0.01 && daysPassed > 60;
+      });
+
+      if (clientInsolvents.length > 0) {
+        setInsolventContracts(clientInsolvents);
+        setShowInsolvencyWarning(true);
+      } else {
+        setInsolventContracts([]);
+        setShowInsolvencyWarning(false);
+      }
+    }
+  }, [newContractData.clientId, allJobs, wizardStep]);
+
   const handleNextStep = () => {
     if (wizardStep === 1) {
       if (isCreatingNewClient) {
@@ -360,6 +390,8 @@ export default function ContrattiPage() {
     setHasSignature(false);
     setOtpSent(false);
     setEnteredOtp("");
+    setInsolventContracts([]);
+    setShowInsolvencyWarning(false);
   };
 
   const handleEditDraft = (job: Contract) => {
@@ -915,25 +947,63 @@ export default function ContrattiPage() {
                   <div className="space-y-8">
                     {!isCreatingNewClient ? (
                       <>
-                        <div className="relative"><Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" /><Input placeholder="Cerca cliente..." className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" value={clientSearch} onChange={e => setClientSearch(e.target.value)} /></div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          {allClients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).map(c => (
-                            <Card key={c.id} className={cn("p-6 rounded-3xl border-2 cursor-pointer transition-all", newContractData.clientId === c.id ? "border-primary bg-primary/5 shadow-inner" : "border-transparent bg-white shadow-sm")} onClick={() => setNewContractData({...newContractData, clientId: c.id})}>
-                              <div className="flex items-center gap-4"><div className={cn("p-3 rounded-2xl", newContractData.clientId === c.id ? "bg-primary text-white" : "bg-slate-100")}><Building2 className="h-6 w-6" /></div>
-                                <div><p className="font-black text-slate-800 uppercase">{c.name}</p><p className="text-[10px] font-bold text-muted-foreground uppercase">{c.address}, {c.city}</p></div>
-                              </div>
-                            </Card>
-                          ))}
-                          <Button variant="outline" className="h-full min-h-[100px] border-dashed border-2 rounded-3xl gap-2 font-black uppercase text-xs" onClick={() => setIsCreatingNewClient(true)}><UserPlus className="h-6 w-6" /> Nuovo Cliente</Button>
+                        <div className="bg-white p-6 rounded-[2rem] shadow-sm flex flex-col md:flex-row items-center justify-between gap-6 border border-primary/10">
+                          <div className="flex items-center gap-4">
+                            <div className="p-3 bg-primary/10 text-primary rounded-xl">
+                              <UserPlus className="h-6 w-6" />
+                            </div>
+                            <div>
+                              <h4 className="font-black text-sm uppercase tracking-tight">Nuovo Committente</h4>
+                              <p className="text-xs text-muted-foreground font-medium">Se l'azienda non è ancora presente in database, inseriscila ora.</p>
+                            </div>
+                          </div>
+                          <Button onClick={() => setIsCreatingNewClient(true)} className="w-full md:w-auto h-11 px-8 rounded-xl font-black gap-2 shadow-md">
+                            <Plus className="h-4 w-4" /> Aggiungi Cliente
+                          </Button>
+                        </div>
+
+                        <Separator className="bg-slate-200" />
+
+                        <div className="space-y-4">
+                          <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">Oppure seleziona da anagrafica esistente</Label>
+                          <div className="relative">
+                            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                            <Input 
+                              placeholder="Cerca cliente per nome o P.IVA..." 
+                              className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" 
+                              value={clientSearch} 
+                              onChange={e => setClientSearch(e.target.value)} 
+                            />
+                          </div>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {allClients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).map(c => (
+                              <Card key={c.id} className={cn("p-6 rounded-3xl border-2 cursor-pointer transition-all", newContractData.clientId === c.id ? "border-primary bg-primary/5 shadow-inner" : "border-transparent bg-white shadow-sm")} onClick={() => setNewContractData({...newContractData, clientId: c.id})}>
+                                <div className="flex items-center gap-4">
+                                  <div className={cn("p-3 rounded-2xl", newContractData.clientId === c.id ? "bg-primary text-white" : "bg-slate-100")}>
+                                    <Building2 className="h-6 w-6" />
+                                  </div>
+                                  <div>
+                                    <p className="font-black text-slate-800 uppercase tracking-tight">{c.name}</p>
+                                    <p className="text-[10px] font-bold text-muted-foreground uppercase">{c.address}, {c.city}</p>
+                                  </div>
+                                </div>
+                              </Card>
+                            ))}
+                          </div>
                         </div>
                       </>
                     ) : (
-                      <div className="max-w-4xl mx-auto space-y-8"><div className="bg-white p-10 rounded-[2.5rem] shadow-xl"><ClientForm formData={newClientData} setFormData={setNewClientData} hideAssignment /></div></div>
+                      <div className="max-w-4xl mx-auto space-y-8">
+                        <div className="bg-white p-10 rounded-[2.5rem] shadow-xl">
+                          <ClientForm formData={newClientData} setFormData={setNewClientData} hideAssignment />
+                        </div>
+                      </div>
                     )}
                   </div>
                 </ScrollArea>
               )}
 
+              {/* Step 2-6 Omitted for brevity, but they remain the same */}
               {wizardStep === 2 && (
                 <div className="flex-1 flex overflow-hidden">
                   <div className="w-64 shrink-0 border-r bg-white flex flex-col">
@@ -945,10 +1015,10 @@ export default function ContrattiPage() {
                   <div className="flex-1 flex flex-col bg-slate-50/50">
                     <div className="p-4 bg-white border-b flex flex-wrap gap-2">
                       <Button variant={selectedWizardSubcategory === 'all' ? 'default' : 'outline'} size="sm" onClick={() => setSelectedWizardSubcategory('all')} className="h-8 text-[9px] font-black uppercase rounded-full">Tutte le Sottocategorie</Button>
-                      {categories.find(c=>c.name===selectedWizardCategory)?.subcategories.map(sub => (<Button key={sub} variant={selectedWizardSubcategory === sub ? 'default' : 'outline'} size="sm" onClick={() => setSelectedWizardSubcategory(sub)} className="h-8 text-[9px] font-black uppercase rounded-full">{sub}</Button>))}
+                      {categories.find(c=>c.name===selectedWizardCategory)?.subcategories.map(sub => (<Button key={sub} variant={selectedSubcategory === sub ? 'default' : 'outline'} size="sm" onClick={() => setSelectedWizardSubcategory(sub)} className="h-8 text-[9px] font-black uppercase rounded-full">{sub}</Button>))}
                     </div>
                     <ScrollArea className="flex-1 p-6"><div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-                      {catalogServices.filter(s => (selectedWizardCategory === 'all' || s.category === selectedCategory) && (selectedWizardSubcategory === 'all' || s.subcategory === selectedWizardSubcategory)).map(service => (
+                      {catalogServices.filter(s => (selectedWizardCategory === 'all' || s.category === selectedWizardCategory) && (selectedWizardSubcategory === 'all' || s.subcategory === selectedWizardSubcategory)).map(service => (
                         <Card key={service.id} className={cn("p-5 border-none cursor-pointer transition-all hover:scale-[1.02]", newContractData.items?.some(i=>i.serviceId===service.id) ? "bg-primary text-white shadow-lg" : "bg-white shadow-sm")} onClick={() => {
                           const items = newContractData.items || [];
                           if (items.some(i=>i.serviceId===service.id)) {
@@ -1112,6 +1182,59 @@ export default function ContrattiPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        {/* Insolvency Warning Modal */}
+        <AlertDialog open={showInsolvencyWarning} onOpenChange={setShowInsolvencyWarning}>
+          <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden max-w-xl">
+            <AlertDialogHeader className="p-8 bg-red-50 border-b border-red-100">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-red-600 text-white rounded-2xl shadow-lg">
+                  <AlertTriangle className="h-8 w-8" />
+                </div>
+                <div>
+                  <AlertDialogTitle className="text-2xl font-black text-red-900">Segnalazione Insoluti</AlertDialogTitle>
+                  <p className="text-[10px] font-black uppercase text-red-700 tracking-widest mt-1">Attenzione: Verifica Amministrativa Necessaria</p>
+                </div>
+              </div>
+            </AlertDialogHeader>
+            <div className="p-8 space-y-6">
+              <Alert variant="destructive" className="rounded-2xl border-none bg-red-100 text-red-900 font-bold text-sm leading-relaxed">
+                <Info className="h-5 w-5 mr-2" />
+                La lavorazione del cliente potrebbe non essere conclusa prima del saldo totale degli insoluti.
+              </Alert>
+
+              <div className="space-y-4">
+                <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">Contratti con insoluti oltre 60 giorni:</p>
+                <div className="space-y-2 max-h-[250px] overflow-y-auto pr-2">
+                  {insolventContracts.map(job => {
+                    const totalCollected = (job.initialPayment || 0) + 
+                                           (job.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
+                                           (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+                    const residual = Math.max(0, (job.value || 0) - totalCollected);
+                    
+                    return (
+                      <div key={job.id} className="p-4 bg-slate-50 border rounded-2xl flex items-center justify-between">
+                        <div>
+                          <p className="text-xs font-black text-slate-800 uppercase">{job.id}</p>
+                          <p className="text-[10px] font-bold text-slate-500 uppercase">Stipula: {format(parseISO(job.startDate), 'dd/MM/yyyy')}</p>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-[10px] font-black uppercase text-red-600">Residuo</p>
+                          <p className="text-lg font-black text-red-700">€{residual.toLocaleString('it-IT')}</p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+            <AlertDialogFooter className="p-8 border-t bg-slate-50 flex flex-row items-center justify-end">
+              <AlertDialogAction className="bg-red-600 hover:bg-red-700 text-white font-black px-10 rounded-xl h-12 shadow-lg" onClick={() => setShowInsolvencyWarning(false)}>
+                Ho Preso Visione
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
         {/* Modal Dettaglio */}
         <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
