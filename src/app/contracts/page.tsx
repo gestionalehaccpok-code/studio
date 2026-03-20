@@ -131,6 +131,7 @@ export default function ContrattiPage() {
   const [viewingContractId, setViewingContractId] = useState<string | null>(null);
   const [assigningWorkId, setAssigningWorkId] = useState<string | null>(null);
   const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
+  const [viewingPaymentsId, setViewingPaymentsId] = useState<string | null>(null);
 
   // Wizard State
   const [wizardStep, setWizardStep] = useState(1);
@@ -941,7 +942,7 @@ export default function ContrattiPage() {
                       {categories.find(c=>c.name===selectedWizardCategory)?.subcategories.map(sub => (<Button key={sub} variant={selectedWizardSubcategory === sub ? 'default' : 'outline'} size="sm" onClick={() => setSelectedWizardSubcategory(sub)} className="h-8 text-[9px] font-black uppercase rounded-full">{sub}</Button>))}
                     </div>
                     <ScrollArea className="flex-1 p-6"><div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-                      {catalogServices.filter(s => (selectedWizardCategory === 'all' || s.category === selectedWizardCategory) && (selectedWizardSubcategory === 'all' || s.subcategory === selectedWizardSubcategory)).map(service => (
+                      {catalogServices.filter(s => (selectedWizardCategory === 'all' || s.category === selectedCategory) && (selectedWizardSubcategory === 'all' || s.subcategory === selectedWizardSubcategory)).map(service => (
                         <Card key={service.id} className={cn("p-5 border-none cursor-pointer transition-all hover:scale-[1.02]", newContractData.items?.some(i=>i.serviceId===service.id) ? "bg-primary text-white shadow-lg" : "bg-white shadow-sm")} onClick={() => {
                           const items = newContractData.items || [];
                           if (items.some(i=>i.serviceId===service.id)) {
