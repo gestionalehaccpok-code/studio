@@ -68,8 +68,6 @@ import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 
-const IBAN_CHEMICHAL = "IT26T0542441990000000155732";
-
 export default function OfficeTasksPage() {
   const { jobs, updateJob } = useJobs();
   const { clients } = useClients();
@@ -115,8 +113,10 @@ export default function OfficeTasksPage() {
     if (!currentUserProfile || !isMounted) return [];
     const profileId = currentUserProfile.id;
     
+    // Filtriamo i jobs per mostrare solo quelli attivi o pianificati, 
+    // escludendo esplicitamente quelli che sono stati archiviati o sono in bozza.
     return jobs
-      .filter(job => job.status === 'active' || job.status === 'scheduled')
+      .filter(job => (job.status === 'active' || job.status === 'scheduled') && job.status !== 'archived')
       .filter(job => job.globalAssignedToIds?.includes(profileId))
       .map(job => {
         const client = clients.find(c => c.id === job.clientId);
@@ -293,6 +293,14 @@ export default function OfficeTasksPage() {
     printWindow.document.close();
   };
 
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case 'completed': return <Badge className="bg-green-600 uppercase text-[9px] font-black">Completato</Badge>;
+      case 'in_progress': return <Badge variant="outline" className="text-blue-600 border-blue-200 bg-blue-50 uppercase text-[9px] font-black">In Corso</Badge>;
+      default: return <Badge variant="outline" className="text-slate-500 uppercase text-[9px] font-black">In Attesa</Badge>;
+    }
+  };
+
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
 
   if (!isMounted) return null;
@@ -300,9 +308,14 @@ export default function OfficeTasksPage() {
   return (
     <DashboardLayout>
       <div className="space-y-8">
-        <div>
-          <h1 className="text-3xl font-black tracking-tighter mb-2">Le mie Lavorazioni</h1>
-          <p className="text-muted-foreground font-medium text-sm">Sei responsabile globale per le seguenti commesse acquisite.</p>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-black tracking-tighter mb-2">Le mie Lavorazioni</h1>
+            <p className="text-muted-foreground font-medium text-sm">Focalizza l'attenzione sulle attività in attesa e in corso per i contratti attivi.</p>
+          </div>
+          <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20 px-4 py-1.5 rounded-full font-bold">
+            {filteredTasks.length} Commesse Operative
+          </Badge>
         </div>
 
         <Card className="shadow-sm border-none bg-white">
@@ -461,6 +474,19 @@ export default function OfficeTasksPage() {
                     )}
                   </React.Fragment>
                 ))}
+                {filteredTasks.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={5} className="h-64 text-center">
+                      <div className="flex flex-col items-center justify-center gap-3 text-muted-foreground">
+                        <div className="bg-slate-50 p-6 rounded-full mb-2">
+                          <CheckCircle2 className="h-12 w-12 opacity-10" />
+                        </div>
+                        <p className="text-sm font-bold">Nessuna lavorazione operativa</p>
+                        <p className="text-xs italic">Ottimo lavoro! Tutte le pratiche assegnate sono state evase o archiviate.</p>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                )}
               </TableBody>
             </Table>
           </CardContent>
