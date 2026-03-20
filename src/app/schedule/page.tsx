@@ -114,6 +114,7 @@ interface PlannedItem {
   repetitions: number;
   price: number;
   trainees?: TraineeInfo[];
+  description?: string;
 }
 
 export default function ScadenzarioPage() {
@@ -299,17 +300,14 @@ export default function ScadenzarioPage() {
   const handleSelectClient = (clientId: string) => {
     setSelectedClientId(clientId);
     
-    // 1. Trova i contratti attivi per il cliente
     const clientContracts = jobs.filter(j => j.clientId === clientId && j.status === 'active');
     const contractItems = clientContracts.flatMap(c => c.items || []);
     
-    // 2. Trova le scadenze già esistenti (scheduled) per evitare duplicati
     const scheduledJobs = jobs.filter(j => j.clientId === clientId && j.status === 'scheduled');
     const existingScheduledServiceIds = new Set(
       scheduledJobs.flatMap(j => (j.items || []).map(item => item.serviceId))
     );
 
-    // 3. Filtra le voci del contratto che non sono ancora scadenziate
     const itemsToImport = contractItems.filter(item => !existingScheduledServiceIds.has(item.serviceId));
 
     if (itemsToImport.length > 0) {
@@ -326,18 +324,19 @@ export default function ScadenzarioPage() {
           startDate: format(new Date(), 'yyyy-MM-dd'),
           repetitions: 2,
           price: item.price || 0,
-          trainees: item.trainees || []
+          trainees: item.trainees || [],
+          description: item.description || ""
         };
       });
       
       setPlannedItems(newPlannedItems);
-      setStep(3); // Vai direttamente alla configurazione pre-popolata come richiesto
+      setStep(3);
       toast({ 
         title: "Servizi Importati", 
         description: `Individuati ${itemsToImport.length} servizi dai contratti attivi del cliente.` 
       });
     } else {
-      setStep(2); // Nessun servizio trovato, procedi con selezione manuale
+      setStep(2);
     }
   };
 
@@ -353,7 +352,8 @@ export default function ScadenzarioPage() {
       startDate: format(new Date(), 'yyyy-MM-dd'),
       repetitions: 2,
       price: service.price || 0,
-      trainees: []
+      trainees: [],
+      description: ""
     };
     setPlannedItems([...plannedItems, newItem]);
     toast({ title: "Servizio Aggiunto", description: `"${service.name}" aggiunto alla pianificazione.` });
@@ -381,7 +381,8 @@ export default function ScadenzarioPage() {
       startDate: format(new Date(), 'yyyy-MM-dd'),
       repetitions: 2,
       price: 0,
-      trainees: []
+      trainees: [],
+      description: ""
     };
     setPlannedItems([...plannedItems, newItem]);
     setIsSamplingModalOpen(false);
@@ -432,11 +433,11 @@ export default function ScadenzarioPage() {
       let currentDeadline = parseISO(item.startDate);
       for (let i = 0; i < item.repetitions; i++) {
         if (item.trainees && item.trainees.length > 0) {
-          // Duplichiamo la scadenza per ogni corsista
           item.trainees.forEach(trainee => {
             allMovements.push({
               serviceId: item.serviceId,
               name: item.name,
+              description: item.description,
               qty: 1,
               price: item.price,
               taxRate: 22,
@@ -446,10 +447,10 @@ export default function ScadenzarioPage() {
             });
           });
         } else {
-          // Movimento singolo standard
           allMovements.push({
             serviceId: item.serviceId,
             name: item.name,
+            description: item.description,
             qty: 1,
             price: item.price,
             taxRate: 22,
@@ -504,7 +505,6 @@ export default function ScadenzarioPage() {
         nonRenewalReason: nonRenewalReason.trim()
       };
 
-      // Rimuoviamo scadenze future filtrate per servizio E per lo stesso corsista (se presente)
       nextItems = nextItems.filter((item, idx) => {
         if (idx === selectedManageItem.itemIndex) return true;
         const isFuture = item.plannedDeadline && item.plannedDeadline > currentDeadline;
@@ -535,7 +535,6 @@ export default function ScadenzarioPage() {
 
     setIsSendingRectify(true);
     try {
-      // Invia messaggio in chat al gruppo ufficio
       sendMessage(
         'office-group',
         `RICHIESTA RETTIFICA SCADENZA:\nCliente: ${targetRectifyItem.clientName}\nServizio: ${targetRectifyItem.serviceName}\nScadenza: ${format(parseISO(targetRectifyItem.deadline), 'dd/MM/yyyy')}\n\nMotivazione: ${rectifyReason.trim()}`,
@@ -1103,6 +1102,18 @@ export default function ScadenzarioPage() {
                               </div>
                             </div>
                           </div>
+
+                          {item.type === 'sampling' && (
+                            <div className="pt-4 space-y-2">
+                              <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Descrizione del prelievo / Punto di prelievo</Label>
+                              <Input 
+                                placeholder="es. Rubinetto cucina, Bancone bar, Lotto XYZ..."
+                                className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold"
+                                value={item.description || ""}
+                                onChange={e => handleUpdatePlannedItem(item.id, { description: e.target.value })}
+                              />
+                            </div>
+                          )}
 
                           {isFormazione && (
                             <div className="pt-6 border-t border-dashed space-y-4">
