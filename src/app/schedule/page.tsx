@@ -211,9 +211,14 @@ export default function ScadenzarioPage() {
   useEffect(() => {
     setIsMounted(true);
     const now = new Date();
+    setStartDateRange();
+  }, []);
+
+  const setStartDateRange = () => {
+    const now = new Date();
     setDateFrom(format(startOfMonth(now), 'yyyy-MM-dd'));
     setDateTo(format(endOfMonth(now), 'yyyy-MM-dd'));
-  }, []);
+  };
 
   const currentUserProfile = useMemo(() => {
     if (!authUser) return null;
@@ -727,16 +732,29 @@ export default function ScadenzarioPage() {
               </Select>
             </div>
 
-            <div className="space-y-1.5">
-              <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Consulente</Label>
-              <Select value={consultantFilter} onValueChange={setConsultantFilter}>
-                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold"><SelectValue placeholder="Tutti" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Tutti i consulenti</SelectItem>
-                  {users.filter(u => u.role !== 'ufficio').map(u => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
+            {currentUserProfile?.role !== 'consulente' && (
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Consulente</Label>
+                <Select value={consultantFilter} onValueChange={setConsultantFilter}>
+                  <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold"><SelectValue placeholder="Tutti" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tutti i consulenti</SelectItem>
+                    {users
+                      .filter(u => {
+                        if (currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio') {
+                          return u.role !== 'ufficio';
+                        }
+                        if (currentUserProfile?.role === 'capo area') {
+                          return u.id === currentUserProfile.id || (currentUserProfile.managedConsultantIds || []).includes(u.id);
+                        }
+                        return false;
+                      })
+                      .map(u => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)
+                    }
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
             <div className="space-y-1.5">
               <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Categoria</Label>
@@ -795,7 +813,7 @@ export default function ScadenzarioPage() {
 
             <div className="flex items-center gap-2">
               <Button variant="ghost" size="sm" onClick={() => { 
-                const now = new Date();
+                setStartDateRange();
                 setSearchClient(""); 
                 setSearchTrainee(""); 
                 setStatusFilter("all"); 
@@ -804,8 +822,6 @@ export default function ScadenzarioPage() {
                 setConsultantFilter("all"); 
                 setCategoryFilter("all");
                 setSubcategoryFilter("all");
-                setDateFrom(format(startOfMonth(now), 'yyyy-MM-dd')); 
-                setDateTo(format(endOfMonth(now), 'yyyy-MM-dd')); 
               }} className="text-[10px] font-black uppercase gap-2 h-10 px-4">
                 <X className="h-3 w-3" /> Reset
               </Button>
