@@ -296,6 +296,51 @@ export default function ScadenzarioPage() {
     setSamplingAnalysisId("");
   };
 
+  const handleSelectClient = (clientId: string) => {
+    setSelectedClientId(clientId);
+    
+    // 1. Trova i contratti attivi per il cliente
+    const clientContracts = jobs.filter(j => j.clientId === clientId && j.status === 'active');
+    const contractItems = clientContracts.flatMap(c => c.items || []);
+    
+    // 2. Trova le scadenze già esistenti (scheduled) per evitare duplicati
+    const scheduledJobs = jobs.filter(j => j.clientId === clientId && j.status === 'scheduled');
+    const existingScheduledServiceIds = new Set(
+      scheduledJobs.flatMap(j => (j.items || []).map(item => item.serviceId))
+    );
+
+    // 3. Filtra le voci del contratto che non sono ancora scadenziate
+    const itemsToImport = contractItems.filter(item => !existingScheduledServiceIds.has(item.serviceId));
+
+    if (itemsToImport.length > 0) {
+      const newPlannedItems: PlannedItem[] = itemsToImport.map(item => {
+        const service = catalogServices.find(s => s.id === item.serviceId);
+        const duration = service?.duration && service.duration !== 'none' ? parseInt(service.duration) : 12;
+        return {
+          id: `ITEM-IMPORT-${Date.now()}-${Math.random()}`,
+          name: item.name,
+          serviceId: item.serviceId,
+          type: 'service',
+          category: service?.category || 'Tecnico',
+          duration: duration,
+          startDate: format(new Date(), 'yyyy-MM-dd'),
+          repetitions: 2,
+          price: item.price || 0,
+          trainees: item.trainees || []
+        };
+      });
+      
+      setPlannedItems(newPlannedItems);
+      setStep(3); // Vai direttamente alla configurazione pre-popolata come richiesto
+      toast({ 
+        title: "Servizi Importati", 
+        description: `Individuati ${itemsToImport.length} servizi dai contratti attivi del cliente.` 
+      });
+    } else {
+      setStep(2); // Nessun servizio trovato, procedi con selezione manuale
+    }
+  };
+
   const handleAddService = (service: Service) => {
     const duration = service.duration && service.duration !== 'none' ? parseInt(service.duration) : 12;
     const newItem: PlannedItem = {
@@ -507,7 +552,7 @@ export default function ScadenzarioPage() {
       setRectifyReason("");
       setTargetRectifyItem(null);
     } catch (err) {
-      toast({ title: "Errore", description: "Impossibile inviare la richiesta.", variant: "destructive" });
+      toast({ title: "Errore", description: "Impostibile inviare la richiesta.", variant: "destructive" });
     } finally {
       setIsSendingRectify(false);
     }
@@ -916,7 +961,7 @@ export default function ScadenzarioPage() {
                             "p-6 border-2 cursor-pointer transition-all hover:shadow-md",
                             selectedClientId === c.id ? "border-primary bg-primary/5 ring-2 ring-primary/5" : "border-transparent bg-white"
                           )}
-                          onClick={() => setSelectedClientId(c.id)}
+                          onClick={() => handleSelectClient(c.id)}
                         >
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-4">
@@ -1069,7 +1114,7 @@ export default function ScadenzarioPage() {
                               
                               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                                 {item.trainees?.map((t, idx) => (
-                                  <div key={t.id} className="p-3 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
+                                  <div key={t.id || idx} className="p-3 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
                                     <div className="min-w-0">
                                       <p className="text-xs font-black uppercase truncate">{t.name}</p>
                                       <p className="text-[9px] text-muted-foreground font-bold truncate">{t.jobRole}</p>
