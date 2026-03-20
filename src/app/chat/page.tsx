@@ -10,15 +10,11 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { 
   Send, 
-  Users, 
   User as UserIcon, 
-  Building2, 
-  AlertTriangle, 
   Search,
-  MessageSquare,
   ShieldAlert,
   Clock,
-  Briefcase,
+  AlertTriangle,
   Paperclip,
   FileText,
   X,
@@ -26,8 +22,7 @@ import {
   FileDown,
   Image as ImageIcon,
   Check,
-  CheckCheck,
-  Dot
+  CheckCheck
 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useChat } from "@/lib/contexts/ChatContext";
@@ -35,12 +30,11 @@ import { useUsers } from "@/lib/contexts/UsersContext";
 import { useUser, useStorage } from "@/firebase";
 import { format, parseISO } from "date-fns";
 import { cn } from "@/lib/utils";
-import { ChatMessage, User } from "@/lib/types";
 import { uploadFileToStorage } from "@/lib/storage-utils";
 import { useToast } from "@/hooks/use-toast";
 
 export default function ChatPage() {
-  const { messages, sendMessage, markAsRead, getUnreadCountForThread } = useChat();
+  const { messages, sendMessage, markThreadAsRead, getUnreadCountForThread } = useChat();
   const { users } = useUsers();
   const { user: authUser } = useUser();
   const storage = useStorage();
@@ -54,11 +48,6 @@ export default function ChatPage() {
   
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const currentUserProfile = useMemo(() => {
-    if (!authUser) return null;
-    return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
-  }, [authUser, users]);
 
   // Ordinamento: prima chi ha messaggi non letti, poi per nome
   const filteredUsers = useMemo(() => {
@@ -94,10 +83,11 @@ export default function ChatPage() {
       scrollRef.current.scrollIntoView({ behavior: 'smooth' });
     }
     
-    // Mark as read when viewing thread
-    const unreadInThread = currentThreadMessages.filter(m => !m.isRead && (m.receiverId === authUser?.uid || (selectedReceiverId === 'office-group' && m.receiverId === 'office-group' && m.senderId !== authUser?.uid)));
-    unreadInThread.forEach(m => markAsRead(m.id));
-  }, [currentThreadMessages, authUser, selectedReceiverId, markAsRead]);
+    // Mark thread as read when viewing or when new messages arrive in current thread
+    if (selectedReceiverId && authUser) {
+      markThreadAsRead(selectedReceiverId);
+    }
+  }, [currentThreadMessages.length, selectedReceiverId, authUser, markThreadAsRead]);
 
   const handleSend = async () => {
     if (!messageText.trim() && !selectedFile) return;
