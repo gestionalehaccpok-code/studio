@@ -114,7 +114,8 @@ export default function OfficeTasksPage() {
           status: job.globalStatus || 'pending',
           globalChecklist: job.globalChecklist || [],
           items: job.items || [],
-          createdBy: job.createdBy
+          createdBy: job.createdBy,
+          clientId: job.clientId
         };
       })
       .sort((a, b) => a.deadline.localeCompare(b.deadline));
@@ -158,8 +159,8 @@ export default function OfficeTasksPage() {
         checklist[idx] = { 
           ...checklist[idx], 
           completed: isDone,
-          completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : null as any,
-          completedBy: isDone ? currentUserProfile.name : null as any
+          completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : null,
+          completedBy: isDone ? currentUserProfile.name : null
         };
         updateJob(contractId, { globalChecklist: checklist });
         handleUpdateGlobalStatusFromChecklist(contractId, job.items || [], checklist);
@@ -173,8 +174,8 @@ export default function OfficeTasksPage() {
         subList[cIdx] = { 
           ...subList[cIdx], 
           completed: isDone,
-          completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : null as any,
-          completedBy: isDone ? currentUserProfile.name : null as any
+          completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : null,
+          completedBy: isDone ? currentUserProfile.name : null
         };
         items[itemIdx].operationalChecklist = subList;
         updateJob(contractId, { items });
@@ -209,13 +210,25 @@ export default function OfficeTasksPage() {
 
     updateJob(targetContractId, { items: nextItems });
 
+    const client = clients.find(c => c.id === job.clientId);
+
     // Send Chat Message to Office Group
     sendMessage(
       'office-group', 
-      `ATTENZIONE: Il servizio "${item.name}" per il cliente ${job.id} è stato sospeso.\nMotivo: ${suspensionData.trim()}`,
+      `ATTENZIONE: Il servizio "${item.name}" per il cliente ${client?.name || job.id} è stato sospeso.\nMotivo: ${suspensionData.trim()}`,
       'suspension',
-      { clientName: job.id, contractId: job.id }
+      { clientName: client?.name, contractId: job.id }
     );
+
+    // Send Chat Message to the Consultant (creator)
+    if (job.createdBy && job.createdBy !== authUser?.uid) {
+      sendMessage(
+        job.createdBy,
+        `NOTIFICA SOSPENSIONE:\nProtocollo: ${job.id}\nCliente: ${client?.name || 'N/D'}\nServizio: ${item.name}\n\nMotivazione: ${suspensionData.trim()}`,
+        'suspension',
+        { clientName: client?.name, contractId: job.id, reason: suspensionData.trim() }
+      );
+    }
 
     setIsSuspensionModalOpen(false);
     setTargetContractId(null);
