@@ -26,7 +26,8 @@ import {
   FileDown,
   Image as ImageIcon,
   Check,
-  CheckCheck
+  CheckCheck,
+  Dot
 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useChat } from "@/lib/contexts/ChatContext";
@@ -59,12 +60,21 @@ export default function ChatPage() {
     return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
   }, [authUser, users]);
 
+  // Ordinamento: prima chi ha messaggi non letti, poi per nome
   const filteredUsers = useMemo(() => {
-    return users.filter(u => 
-      u.id !== authUser?.uid && 
-      u.name.toLowerCase().includes(searchUser.toLowerCase())
-    );
-  }, [users, authUser, searchUser]);
+    return users
+      .filter(u => 
+        u.id !== authUser?.uid && 
+        u.name.toLowerCase().includes(searchUser.toLowerCase())
+      )
+      .sort((a, b) => {
+        const unreadA = getUnreadCountForThread(a.id);
+        const unreadB = getUnreadCountForThread(b.id);
+        
+        if (unreadA !== unreadB) return unreadB - unreadA; // Chi ha messaggi non letti va sopra
+        return a.name.localeCompare(b.name);
+      });
+  }, [users, authUser, searchUser, getUnreadCountForThread]);
 
   const currentThreadMessages = useMemo(() => {
     if (!selectedReceiverId || !authUser) return [];
@@ -154,23 +164,27 @@ export default function ChatPage() {
               {/* Canale Ufficio & Admin */}
               {(() => {
                 const groupUnread = getUnreadCountForThread('office-group');
+                const isSelected = selectedReceiverId === 'office-group';
                 return (
                   <button 
                     onClick={() => setSelectedReceiverId('office-group')}
                     className={cn(
                       "w-full flex items-center gap-3 p-4 rounded-2xl transition-all group relative",
-                      selectedReceiverId === 'office-group' ? "bg-primary text-white shadow-lg shadow-primary/20" : 
-                      groupUnread > 0 ? "bg-primary/5 text-slate-900 ring-1 ring-primary/20" : "hover:bg-slate-50 text-slate-600"
+                      isSelected ? "bg-primary text-white shadow-lg shadow-primary/20" : 
+                      groupUnread > 0 ? "bg-blue-50 text-slate-900 ring-1 ring-blue-200" : "hover:bg-slate-50 text-slate-600"
                     )}
                   >
-                    <div className={cn("p-2.5 rounded-xl shadow-sm", selectedReceiverId === 'office-group' ? "bg-white/20" : "bg-primary/10 text-primary")}>
+                    <div className={cn("p-2.5 rounded-xl shadow-sm", isSelected ? "bg-white/20" : groupUnread > 0 ? "bg-blue-600 text-white" : "bg-primary/10 text-primary")}>
                       <ShieldAlert className="h-5 w-5" />
                     </div>
                     <div className="flex-1 text-left min-w-0">
-                      <p className="font-black text-xs uppercase tracking-tight">Ufficio & Admin</p>
-                      <p className={cn("text-[10px] font-bold truncate", selectedReceiverId === 'office-group' ? "text-white/70" : "text-slate-400")}>Canale Comunicazioni</p>
+                      <div className="flex items-center gap-1.5">
+                        <p className="font-black text-xs uppercase tracking-tight">Ufficio & Admin</p>
+                        {groupUnread > 0 && !isSelected && <div className="h-2 w-2 rounded-full bg-blue-600 animate-pulse" />}
+                      </div>
+                      <p className={cn("text-[10px] font-bold truncate", isSelected ? "text-white/70" : "text-slate-400")}>Canale Comunicazioni</p>
                     </div>
-                    {groupUnread > 0 && selectedReceiverId !== 'office-group' && (
+                    {groupUnread > 0 && !isSelected && (
                       <Badge className="absolute top-2 right-2 bg-red-600 text-white border-none h-5 min-w-[20px] flex items-center justify-center text-[10px] font-black px-1 shadow-md">
                         {groupUnread}
                       </Badge>
@@ -179,7 +193,10 @@ export default function ChatPage() {
                 );
               })()}
 
-              <div className="py-4 px-4"><p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Messaggi Diretti</p></div>
+              <div className="py-4 px-4 flex items-center justify-between">
+                <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Messaggi Diretti</p>
+                <div className="h-px flex-1 bg-slate-100 ml-4" />
+              </div>
 
               {filteredUsers.map(user => {
                 const isSelected = selectedReceiverId === user.id;
@@ -191,15 +208,24 @@ export default function ChatPage() {
                     className={cn(
                       "w-full flex items-center gap-3 p-3 rounded-2xl transition-all relative group",
                       isSelected ? "bg-slate-100 text-slate-900 ring-1 ring-slate-200" : 
-                      unread > 0 ? "bg-primary/5 text-slate-900 ring-1 ring-primary/10" : "hover:bg-slate-50 text-slate-600"
+                      unread > 0 ? "bg-blue-50 text-slate-900 ring-1 ring-blue-100 shadow-sm" : "hover:bg-slate-50 text-slate-600"
                     )}
                   >
-                    <Avatar className="h-10 w-10 border-2 border-white shadow-sm">
-                      <AvatarImage src={user.avatar} />
-                      <AvatarFallback className="bg-primary/5 text-primary font-black text-xs">{getInitials(user.name)}</AvatarFallback>
-                    </Avatar>
+                    <div className="relative">
+                      <Avatar className="h-10 w-10 border-2 border-white shadow-sm">
+                        <AvatarImage src={user.avatar} />
+                        <AvatarFallback className={cn("font-black text-xs", unread > 0 ? "bg-blue-600 text-white" : "bg-primary/5 text-primary")}>
+                          {getInitials(user.name)}
+                        </AvatarFallback>
+                      </Avatar>
+                      {unread > 0 && !isSelected && (
+                        <span className="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 bg-blue-600 border-2 border-white rounded-full animate-pulse" />
+                      )}
+                    </div>
                     <div className="flex-1 text-left min-w-0">
-                      <p className="font-bold text-xs uppercase truncate">{user.name}</p>
+                      <div className="flex items-center justify-between gap-2">
+                        <p className={cn("font-bold text-xs uppercase truncate", unread > 0 ? "text-blue-700" : "text-slate-800")}>{user.name}</p>
+                      </div>
                       <p className="text-[9px] font-black text-slate-400 uppercase tracking-tighter">{user.role}</p>
                     </div>
                     {unread > 0 && !isSelected && (
