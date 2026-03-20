@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -23,7 +24,8 @@ import {
   Loader2,
   Archive,
   ArchiveRestore,
-  Filter
+  Filter,
+  Info
 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -46,6 +48,12 @@ import { Input } from "@/components/ui/input";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { uploadFileToStorage, deleteFileFromStorage } from "@/lib/storage-utils";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 const HACCP_CATEGORIES = ["Documenti", "Formazione", "Tamponi/Prelievi"];
 const SAFETY_CATEGORIES = ["Documenti", "Formazione", "Altro"];
@@ -221,21 +229,17 @@ export default function ClientsPage() {
   };
 
   const handleDeleteClientDeep = async (id: string) => {
-    // 1. Identifica dati collegati
     const clientJobs = jobs.filter(j => j.clientId === id);
     const clientReports = reports.filter(r => r.clientId === id);
 
-    // 2. Elimina contratti e lavorazioni
     if (clientJobs.length > 0) {
       deleteJobs(clientJobs.map(j => j.id));
     }
 
-    // 3. Elimina verbali
     if (clientReports.length > 0) {
       await deleteReports(clientReports.map(r => r.id));
     }
 
-    // 4. Elimina anagrafica
     deleteClient(id);
     
     toast({ 
@@ -490,19 +494,27 @@ export default function ClientsPage() {
                     <TableHead className="font-bold uppercase text-[10px]">Sede</TableHead>
                     <TableHead className="font-bold uppercase text-[10px]">Contatti</TableHead>
                     <TableHead className="font-bold uppercase text-[10px]">Gestito Da</TableHead>
-                    <TableHead className="font-bold uppercase text-[10px]">Servizi Acquistati</TableHead>
+                    <TableHead className="font-bold uppercase text-[10px] w-[250px]">Copertura Servizi</TableHead>
                     <TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {paginatedClients.map((client) => {
                     const clientJobs = jobs.filter(j => j.clientId === client.id);
-                    const purchasedCategories = Array.from(new Set(
-                      clientJobs.flatMap(j => (j.items || []).map(item => {
+                    
+                    const servicesByCategory: Record<string, string[]> = {};
+                    clientJobs.forEach(job => {
+                      job.items?.forEach(item => {
                         const s = catalogServices.find(cs => cs.id === item.serviceId);
-                        return s?.category;
-                      })).filter(Boolean)
-                    ));
+                        const cat = s?.category || "Altro";
+                        if (!servicesByCategory[cat]) servicesByCategory[cat] = [];
+                        if (!servicesByCategory[cat].includes(item.name)) {
+                          servicesByCategory[cat].push(item.name);
+                        }
+                      });
+                    });
+
+                    const categoryNames = Object.keys(servicesByCategory).sort();
                     
                     return (
                       <TableRow key={client.id} className="hover:bg-slate-50/50 transition-colors group">
@@ -546,22 +558,48 @@ export default function ClientsPage() {
                             )}
                           </div>
                         </TableCell>
-                        <TableCell>
-                          <div className="flex flex-wrap gap-1 max-w-[200px]">
-                            {purchasedCategories.length > 0 ? (
-                              <>
-                                {purchasedCategories.slice(0, 2).map((cat, idx) => (
-                                  <Badge key={idx} variant="outline" className="text-[8px] font-black uppercase bg-primary/5 text-primary border-primary/10 px-1.5 h-4">
-                                    {cat}
-                                  </Badge>
-                                ))}
-                                {purchasedCategories.length > 2 && (
-                                  <Badge variant="outline" className="text-[8px] font-black uppercase bg-slate-50 text-slate-400 border-none px-1.5 h-4">
-                                    +{purchasedCategories.length - 2}
-                                  </Badge>
-                                )}
-                              </>
-                            ) : <span className="text-[10px] italic text-muted-foreground">—</span>}
+                        <TableCell className="max-w-[250px]">
+                          <div className="flex flex-wrap gap-1.5">
+                            {categoryNames.length > 0 ? (
+                              categoryNames.map((cat) => (
+                                <TooltipProvider key={cat} delayDuration={200}>
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <Badge 
+                                        variant="secondary" 
+                                        className={cn(
+                                          "text-[9px] font-black uppercase px-2 h-5 border-none cursor-help",
+                                          cat.toLowerCase().includes('sicurezza') ? "bg-orange-100 text-orange-700" :
+                                          cat.toLowerCase().includes('haccp') ? "bg-green-100 text-green-700" :
+                                          cat.toLowerCase().includes('formazione') ? "bg-blue-100 text-blue-700" :
+                                          "bg-slate-100 text-slate-600"
+                                        )}
+                                      >
+                                        {cat}
+                                      </Badge>
+                                    </TooltipTrigger>
+                                    <TooltipContent className="p-3 rounded-xl border-none shadow-2xl bg-white max-w-[250px]">
+                                      <div className="space-y-2">
+                                        <div className="flex items-center gap-2 border-b pb-1">
+                                          <Info className="h-3 w-3 text-primary" />
+                                          <p className="text-[10px] font-black uppercase text-primary">{cat}</p>
+                                        </div>
+                                        <ul className="space-y-1 pt-1">
+                                          {servicesByCategory[cat].map((srv, i) => (
+                                            <li key={i} className="text-[10px] font-bold text-slate-600 leading-tight flex items-start gap-1.5">
+                                              <span className="text-primary mt-0.5">•</span>
+                                              <span>{srv}</span>
+                                            </li>
+                                          ))}
+                                        </ul>
+                                      </div>
+                                    </TooltipContent>
+                                  </Tooltip>
+                                </TooltipProvider>
+                              ))
+                            ) : (
+                              <span className="text-[10px] italic text-muted-foreground">—</span>
+                            )}
                           </div>
                         </TableCell>
                         <TableCell className="text-right pr-6">
