@@ -59,7 +59,8 @@ import {
   Link2,
   Clock,
   MessageSquare,
-  Info
+  Info,
+  Tag
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -118,6 +119,7 @@ interface PlannedItem {
   serviceId: string;
   type: 'service' | 'sampling';
   category?: string;
+  subcategory?: string;
   analysisId?: string;
   duration: number; // in months
   startDate: string;
@@ -148,6 +150,8 @@ export default function ScadenzarioPage() {
   const [regionFilter, setRegionFilter] = useState("all");
   const [provinceFilter, setProvinceFilter] = useState("all");
   const [consultantFilter, setConsultantFilter] = useState("all");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [subcategoryFilter, setSubcategoryFilter] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
 
@@ -252,6 +256,7 @@ export default function ScadenzarioPage() {
         job.items.forEach((item, index) => {
           if (!item.plannedDeadline) return;
           
+          const service = catalogServices.find(s => s.id === item.serviceId);
           const trainee = item.trainees && item.trainees.length > 0 ? item.trainees[0] : null;
 
           items.push({
@@ -266,6 +271,8 @@ export default function ScadenzarioPage() {
             consultantName: consultant?.name || "Non assegnato",
             serviceName: item.name, 
             serviceId: item.serviceId,
+            category: service?.category || "Altro",
+            subcategory: service?.subcategory || "Altra",
             deadline: item.plannedDeadline, 
             status: item.status || 'pending',
             createdBy: job.createdBy,
@@ -278,7 +285,7 @@ export default function ScadenzarioPage() {
       }
     });
     return items;
-  }, [jobs, clients, currentUserProfile, isMounted, users]);
+  }, [jobs, clients, currentUserProfile, isMounted, users, catalogServices]);
 
   const filteredItems = useMemo(() => {
     return allPendingItems.filter(item => {
@@ -286,6 +293,8 @@ export default function ScadenzarioPage() {
       const matchesTrainee = !searchTrainee || (item.traineeName || "").toLowerCase().includes(searchTrainee.toLowerCase());
       const matchesStatus = statusFilter === "all" || item.status === statusFilter;
       const matchesConsultant = consultantFilter === "all" || item.consultantId === consultantFilter;
+      const matchesCategory = categoryFilter === "all" || item.category === categoryFilter;
+      const matchesSubcategory = subcategoryFilter === "all" || item.subcategory === subcategoryFilter;
       
       const clientProvince = item.clientProvince?.toUpperCase() || "";
       const clientRegion = PROVINCE_TO_REGION[clientProvince] || "";
@@ -301,13 +310,13 @@ export default function ScadenzarioPage() {
         matchesDate = isWithinInterval(itemDate, { start, end });
       } catch (e) { matchesDate = true; }
       
-      return matchesClient && matchesTrainee && matchesStatus && matchesConsultant && matchesRegion && matchesProvince && matchesDate;
+      return matchesClient && matchesTrainee && matchesStatus && matchesConsultant && matchesRegion && matchesProvince && matchesDate && matchesCategory && matchesSubcategory;
     }).sort((a, b) => a.deadline.localeCompare(b.deadline));
-  }, [allPendingItems, searchClient, searchTrainee, statusFilter, consultantFilter, regionFilter, provinceFilter, dateFrom, dateTo]);
+  }, [allPendingItems, searchClient, searchTrainee, statusFilter, consultantFilter, regionFilter, provinceFilter, dateFrom, dateTo, categoryFilter, subcategoryFilter]);
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchClient, searchTrainee, statusFilter, consultantFilter, regionFilter, provinceFilter, dateFrom, dateTo, pageSize]);
+  }, [searchClient, searchTrainee, statusFilter, consultantFilter, regionFilter, provinceFilter, dateFrom, dateTo, pageSize, categoryFilter, subcategoryFilter]);
 
   const paginatedItems = useMemo(() => {
     const startIndex = (currentPage - 1) * pageSize;
@@ -365,6 +374,7 @@ export default function ScadenzarioPage() {
           serviceId: item.serviceId,
           type: 'service',
           category: service?.category || 'Tecnico',
+          subcategory: service?.subcategory || 'Altra',
           duration: duration,
           startDate: format(new Date(), 'yyyy-MM-dd'),
           repetitions: 2,
@@ -395,6 +405,7 @@ export default function ScadenzarioPage() {
       serviceId: service.id,
       type: 'service',
       category: service.category,
+      subcategory: service.subcategory,
       duration: duration,
       startDate: format(new Date(), 'yyyy-MM-dd'),
       repetitions: 2,
@@ -424,6 +435,7 @@ export default function ScadenzarioPage() {
       analysisId: samplingAnalysisId,
       type: 'sampling',
       category: 'Tecnico',
+      subcategory: labels[samplingType],
       duration: 12,
       startDate: format(new Date(), 'yyyy-MM-dd'),
       repetitions: 2,
@@ -724,6 +736,37 @@ export default function ScadenzarioPage() {
             </div>
 
             <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Categoria</Label>
+              <Select value={categoryFilter} onValueChange={(v) => { setCategoryFilter(v); setSubcategoryFilter("all"); }}>
+                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold">
+                  <div className="flex items-center gap-2">
+                    <Tag className="h-3 w-3" />
+                    <SelectValue placeholder="Tutte" />
+                  </div>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tutte le categorie</SelectItem>
+                  {categories.map(c => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Sottocategoria</Label>
+              <Select value={subcategoryFilter} onValueChange={setSubcategoryFilter} disabled={categoryFilter === "all"}>
+                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold">
+                  <SelectValue placeholder="Tutte" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tutte le sottocategorie</SelectItem>
+                  {categories.find(c => c.name === categoryFilter)?.subcategories.map(s => (
+                    <SelectItem key={s} value={s}>{s}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
               <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Stato Scadenza</Label>
               <Select value={statusFilter} onValueChange={setStatusFilter}>
                 <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold"><SelectValue placeholder="Tutti" /></SelectTrigger>
@@ -756,6 +799,8 @@ export default function ScadenzarioPage() {
                 setRegionFilter("all"); 
                 setProvinceFilter("all"); 
                 setConsultantFilter("all"); 
+                setCategoryFilter("all");
+                setSubcategoryFilter("all");
                 setDateFrom(format(startOfMonth(now), 'yyyy-MM-dd')); 
                 setDateTo(format(endOfMonth(now), 'yyyy-MM-dd')); 
               }} className="text-[10px] font-black uppercase gap-2 h-10 px-4">
@@ -806,8 +851,12 @@ export default function ScadenzarioPage() {
                     <TableCell className="text-xs font-bold text-slate-600 uppercase">
                       <div className="flex flex-col">
                         <span className="truncate max-w-[200px]">{item.serviceName}</span>
+                        <div className="flex items-center gap-1.5 mt-0.5">
+                          <Badge variant="secondary" className="text-[8px] font-black uppercase bg-slate-100 text-slate-500 border-none px-1.5 h-3.5">{item.category}</Badge>
+                          {item.subcategory && <span className="text-[8px] text-muted-foreground font-bold">• {item.subcategory}</span>}
+                        </div>
                         {item.traineeName && (
-                          <span className="text-[9px] font-black text-primary mt-0.5 border-l-2 border-primary/20 pl-1.5 uppercase">
+                          <span className="text-[9px] font-black text-primary mt-1 border-l-2 border-primary/20 pl-1.5 uppercase">
                             Corsista: {item.traineeName}
                           </span>
                         )}
@@ -1267,7 +1316,7 @@ export default function ScadenzarioPage() {
                             <Card key={idx} className="p-5 border-none shadow-sm bg-white border-l-4 border-amber-400">
                               <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-4">
-                                  <div className="p-2.5 bg-amber-50 text-amber-600 rounded-xl">
+                                  <div className={cn("p-2.5 bg-amber-50 text-amber-600 rounded-xl")}>
                                     <RefreshCw className="h-5 w-5" />
                                   </div>
                                   <div>
