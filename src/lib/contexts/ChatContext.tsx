@@ -1,10 +1,10 @@
 
 "use client";
 
-import React, { createContext, useContext, useMemo, useCallback } from 'react';
+import React, { createContext, useContext, useMemo, useCallback, useEffect, useRef } from 'react';
 import { ChatMessage, User } from '@/lib/types';
 import { useFirestore, useCollection, useUser, useMemoFirebase } from '@/firebase';
-import { collection, doc, setDoc, updateDoc, writeBatch, query, orderBy } from 'firebase/firestore';
+import { collection, doc, setDoc, updateDoc, query, orderBy } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 
@@ -18,9 +18,14 @@ interface ChatContextType {
 
 const ChatContext = createContext<ChatContextType | undefined>(undefined);
 
+// URL per un suono di notifica professionale e discreto
+const NOTIFICATION_SOUND_URL = 'https://assets.mixkit.co/active_storage/sfx/2358/2358-preview.mp3';
+
 export function ChatProvider({ children }: { children: React.ReactNode }) {
   const firestore = useFirestore();
   const { user: authUser } = useUser();
+  const prevMessagesCount = useRef<number>(0);
+  const isFirstLoad = useRef<boolean>(true);
 
   const messagesQuery = useMemoFirebase(() => {
     if (!firestore || !authUser) return null;
@@ -28,6 +33,35 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   }, [firestore, authUser]);
 
   const { data: messages, isLoading } = useCollection<ChatMessage>(messagesQuery);
+
+  // Gestione Segnale Sonoro
+  useEffect(() => {
+    if (!messages || isLoading) return;
+
+    // Se è il primo caricamento, memorizziamo solo il numero di messaggi esistenti senza suonare
+    if (isFirstLoad.current) {
+      prevMessagesCount.current = messages.length;
+      isFirstLoad.current = false;
+      return;
+    }
+
+    // Se il numero di messaggi è aumentato
+    if (messages.length > prevMessagesCount.current) {
+      const lastMessage = messages[messages.length - 1];
+      
+      // Suoniamo solo se il messaggio non è dell'utente corrente
+      if (lastMessage && lastMessage.senderId !== authUser?.uid) {
+        const audio = new Audio(NOTIFICATION_SOUND_URL);
+        audio.volume = 0.5; // Volume moderato per ambiente ufficio
+        audio.play().catch(err => {
+          // I browser bloccano l'audio se non c'è stata interazione previa dell'utente
+          console.log("Audio notifica bloccato dal browser (richiesta interazione utente)");
+        });
+      }
+    }
+
+    prevMessagesCount.current = messages.length;
+  }, [messages, isLoading, authUser]);
 
   const sendMessage = useCallback((
     receiverId: string, 
@@ -41,7 +75,6 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     const id = `MSG-${Date.now()}`;
     const docRef = doc(firestore, 'chats', id);
     
-    // Costruiamo l'oggetto dati evitando chiavi con valore 'undefined'
     const data: any = {
       id,
       senderId: authUser.uid,
@@ -53,7 +86,6 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       systemType: type,
     };
 
-    // Aggiungiamo i campi opzionali solo se definiti e non nulli
     if (metadata !== undefined && metadata !== null) {
       data.metadata = metadata;
     }
