@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -88,6 +89,7 @@ import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useNotifications } from "@/lib/contexts/NotificationsContext";
+import { useChat } from "@/lib/contexts/ChatContext";
 import { useUser, useStorage } from "@/firebase";
 import { downloadPdf } from "@/lib/pdf-export";
 import { cn } from "@/lib/utils";
@@ -541,11 +543,12 @@ export default function ContrattiPage() {
       const chkIdx = nextGlobal.findIndex(c => c.id === chkId);
       if (chkIdx !== -1) {
         const current = nextGlobal[chkIdx];
+        const isDone = !current.completed;
         nextGlobal[chkIdx] = { 
           ...current, 
-          completed: !current.completed,
-          completedAt: !current.completed ? format(new Date(), 'dd/MM/yyyy HH:mm') : undefined,
-          completedBy: !current.completed ? currentUserProfile?.name : undefined
+          completed: isDone,
+          completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : null as any,
+          completedBy: isDone ? currentUserProfile?.name : null as any
         };
         updateJob(selectedWorkContract.id, { globalChecklist: nextGlobal });
         handleUpdateGlobalStatusFromChecklist(selectedWorkContract.id, selectedWorkContract.items || [], nextGlobal);
@@ -555,11 +558,12 @@ export default function ContrattiPage() {
       const chkIdx = nextItems[itemIdx].operationalChecklist?.findIndex(c => c.id === chkId);
       if (chkIdx !== undefined && chkIdx !== -1) {
         const current = nextItems[itemIdx].operationalChecklist![chkIdx];
+        const isDone = !current.completed;
         nextItems[itemIdx].operationalChecklist![chkIdx] = { 
           ...current, 
-          completed: !current.completed,
-          completedAt: !current.completed ? format(new Date(), 'dd/MM/yyyy HH:mm') : undefined,
-          completedBy: !current.completed ? currentUserProfile?.name : undefined
+          completed: isDone,
+          completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : null as any,
+          completedBy: isDone ? currentUserProfile?.name : null as any
         };
         updateJob(selectedWorkContract.id, { items: nextItems });
         handleUpdateGlobalStatusFromChecklist(selectedWorkContract.id, nextItems, selectedWorkContract.globalChecklist || []);

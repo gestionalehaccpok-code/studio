@@ -158,8 +158,8 @@ export default function OfficeTasksPage() {
         checklist[idx] = { 
           ...checklist[idx], 
           completed: isDone,
-          completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : undefined,
-          completedBy: isDone ? currentUserProfile.name : undefined
+          completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : null as any,
+          completedBy: isDone ? currentUserProfile.name : null as any
         };
         updateJob(contractId, { globalChecklist: checklist });
         handleUpdateGlobalStatusFromChecklist(contractId, job.items || [], checklist);
@@ -169,11 +169,12 @@ export default function OfficeTasksPage() {
       const subList = [...(items[itemIdx].operationalChecklist || [])];
       const cIdx = subList.findIndex(c => c.id === checklistId);
       if (cIdx !== -1) {
+        const isDone = !subList[cIdx].completed;
         subList[cIdx] = { 
           ...subList[cIdx], 
-          completed: !subList[cIdx].completed,
-          completedAt: !subList[cIdx].completed ? format(new Date(), 'dd/MM/yyyy HH:mm') : undefined,
-          completedBy: !subList[cIdx].completed ? currentUserProfile.name : undefined
+          completed: isDone,
+          completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : null as any,
+          completedBy: isDone ? currentUserProfile.name : null as any
         };
         items[itemIdx].operationalChecklist = subList;
         updateJob(contractId, { items });
