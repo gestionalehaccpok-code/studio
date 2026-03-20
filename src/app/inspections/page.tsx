@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -66,7 +65,7 @@ import { downloadPdf } from "@/lib/pdf-export";
 import { populateInspectionReport } from "@/ai/flows/ai-inspection-report-populator";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import Image from "next/image";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 
@@ -267,8 +266,8 @@ export default function InspectionsPage() {
         otpDetails: { 
           code: randomOtp, 
           timestamp: otpTimestamp || new Date().toISOString(),
-          phone: method === 'otp' ? client?.phone : undefined,
-          email: method === 'email_otp' ? client?.email : undefined
+          phone: signatureMethod === 'otp' ? client?.phone : undefined,
+          email: signatureMethod === 'email_otp' ? client?.email : undefined
         } 
       };
     }
@@ -441,7 +440,7 @@ export default function InspectionsPage() {
             <div className="flex-1 overflow-hidden bg-slate-50/30">
               {step === 1 && (
                 <ScrollArea className="h-full p-10">
-                  <div className="space-y-8">
+                  <div className="space-y-8 pb-12">
                     <div className="relative"><Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" /><Input placeholder="Cerca tra i tuoi clienti gestiti..." className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" value={clientSearch} onChange={e => setClientSearch(e.target.value)} /></div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       {accessibleClients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).map(c => (
@@ -465,7 +464,7 @@ export default function InspectionsPage() {
 
               {step === 2 && (
                 <ScrollArea className="h-full p-10">
-                  <div className="space-y-6">
+                  <div className="space-y-6 pb-12">
                     {inspectionData.checklist.map((item, idx) => (
                       <Card key={idx} className="rounded-3xl border-none shadow-lg bg-white overflow-hidden group hover:ring-2 ring-primary/5 transition-all">
                         <CardContent className="p-6 flex items-center justify-between gap-6">
@@ -483,7 +482,7 @@ export default function InspectionsPage() {
 
               {step === 3 && (
                 <ScrollArea className="h-full p-10">
-                  <div className="space-y-12 pb-10">
+                  <div className="space-y-12 pb-20">
                     <div className="space-y-6">
                       <div className="flex items-center justify-between">
                         <h4 className="text-[10px] font-black uppercase text-primary tracking-widest flex items-center gap-2">
@@ -631,7 +630,7 @@ export default function InspectionsPage() {
 
               {step === 5 && (
                 <ScrollArea className="h-full p-10 animate-in fade-in">
-                  <div className="max-w-2xl mx-auto space-y-10 text-center">
+                  <div className="max-w-2xl mx-auto space-y-10 text-center pb-12">
                     <div className="inline-flex p-4 bg-primary/10 text-primary rounded-3xl mb-4"><PenTool className="h-12 w-12" /></div>
                     <h3 className="text-3xl font-black">Sottoscrizione Digitale</h3>
                     <p className="text-muted-foreground font-medium">Acquisisci la firma del committente per validare l'ispezione.</p>
@@ -714,132 +713,135 @@ export default function InspectionsPage() {
               </div>
             </DialogHeader>
             <ScrollArea className="flex-1 bg-slate-100/50">
-              <div id="inspection-report-pdf" className="max-w-4xl mx-auto py-10 bg-white shadow-xl p-16 min-h-[1100px] border border-slate-200 relative rounded-lg text-slate-800">
-                <div className="absolute top-0 left-0 w-full h-2 bg-primary" />
-                <div className="flex justify-between items-start border-b-2 border-slate-100 pb-10 mb-12">
-                  <div className="space-y-2">
-                    {logo && <img src={logo.imageUrl} alt="Logo" width="140" className="mb-4 object-contain" />}
-                    <h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2>
-                    <p className="text-[10px] font-bold leading-relaxed text-slate-500 max-w-[250px]">Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />P.IVA 01787260767 - Numero Verde 800980404</p>
+              <div className="p-10 flex flex-col items-center pb-20">
+                <div id="inspection-report-pdf" className="w-full max-w-4xl bg-white shadow-xl p-16 min-h-[1100px] border border-slate-200 relative rounded-lg text-slate-800">
+                  <div className="absolute top-0 left-0 w-full h-2 bg-primary" />
+                  <div className="flex justify-between items-start border-b-2 border-slate-100 pb-10 mb-12">
+                    <div className="space-y-2">
+                      {logo && <img src={logo.imageUrl} alt="Logo" width="140" className="mb-4 object-contain" />}
+                      <h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2>
+                      <p className="text-[10px] font-bold leading-relaxed text-slate-500 max-w-[250px]">Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />P.IVA 01787260767 - Numero Verde 800980404</p>
+                    </div>
+                    <div className="text-right space-y-1">
+                      <h1 className="text-4xl font-black tracking-tighter uppercase text-slate-900">Verbale Ispezione</h1>
+                      <p className="text-sm font-black text-primary">ID: {viewingReport?.id}</p>
+                      <p className="text-[10px] font-bold text-slate-400">Data Sopralluogo: {formatDisplayDate(viewingReport?.date)}</p>
+                    </div>
                   </div>
-                  <div className="text-right space-y-1">
-                    <h1 className="text-4xl font-black tracking-tighter uppercase text-slate-900">Verbale Ispezione</h1>
-                    <p className="text-sm font-black text-primary">ID: {viewingReport?.id}</p>
-                    <p className="text-[10px] font-bold text-slate-400">Data Sopralluogo: {formatDisplayDate(viewingReport?.date)}</p>
-                  </div>
-                </div>
 
-                <div className="grid grid-cols-2 gap-12 mb-12">
-                  <div className="space-y-3">
-                    <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Azienda Ispezionata</h3>
-                    <p className="text-lg font-black text-slate-800">{allClients.find(c=>c.id===viewingReport?.clientId)?.name}</p>
-                    <p className="text-xs text-slate-500 font-medium">{allClients.find(c=>c.id===viewingReport?.clientId)?.address}, {allClients.find(c=>c.id===viewingReport?.clientId)?.city}</p>
+                  <div className="grid grid-cols-2 gap-12 mb-12">
+                    <div className="space-y-3">
+                      <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Azienda Ispezionata</h3>
+                      <p className="text-lg font-black text-slate-800">{allClients.find(c=>c.id===viewingReport?.clientId)?.name}</p>
+                      <p className="text-xs text-slate-500 font-medium">{allClients.find(c=>c.id===viewingReport?.clientId)?.address}, {allClients.find(c=>c.id===viewingReport?.clientId)?.city}</p>
+                    </div>
+                    <div className="space-y-3 text-right">
+                      <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Incaricato Tecnico</h3>
+                      <p className="text-sm font-black text-slate-800">{users.find(u=>u.id===viewingReport?.inspectorId)?.name}</p>
+                    </div>
                   </div>
-                  <div className="space-y-3 text-right">
-                    <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Incaricato Tecnico</h3>
-                    <p className="text-sm font-black text-slate-800">{users.find(u=>u.id===viewingReport?.inspectorId)?.name}</p>
-                  </div>
-                </div>
 
-                <div className="space-y-8 mb-12">
-                  <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Esiti della Verifica</h3>
-                  <div className="grid gap-3">
-                    {viewingReport?.inspectionData?.checklist.map((item, idx) => (
-                      <div key={idx} className="flex items-center justify-between p-4 bg-slate-50 rounded-xl border border-slate-100">
-                        <span className="text-xs font-bold text-slate-700">{item.label}</span>
-                        <Badge variant={item.status === 'conforme' ? 'default' : 'destructive'} className="uppercase text-[8px] font-black">{item.status.replace('_', ' ')}</Badge>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {viewingReport?.inspectionData && (
                   <div className="space-y-8 mb-12">
-                    <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Campionamenti e Prelievi</h3>
-                    <div className="grid gap-4">
-                      {viewingReport.inspectionData.tamponi?.length > 0 && (
-                        <div className="space-y-3">
-                          <p className="text-[9px] font-black uppercase text-slate-400">Tamponi Ambientali</p>
-                          <Table className="border rounded-lg overflow-hidden">
-                            <TableBody>
-                              {viewingReport.inspectionData.tamponi.map((t, i) => (
-                                <TableRow key={i} className="bg-slate-50/30">
-                                  <TableCell className="text-[10px] font-black text-primary">{t.analysisName}</TableCell>
-                                  <TableCell className="text-[10px] font-medium">{t.pointDescription}</TableCell>
-                                  <TableCell className="text-[10px] font-bold text-right">{t.time}</TableCell>
-                                </TableRow>
-                              ))}
-                            </TableBody>
-                          </Table>
+                    <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Esiti della Verifica</h3>
+                    <div className="grid gap-3">
+                      {viewingReport?.inspectionData?.checklist.map((item, idx) => (
+                        <div key={idx} className="flex items-center justify-between p-4 bg-slate-50 rounded-xl border border-slate-100">
+                          <span className="text-xs font-bold text-slate-700">{item.label}</span>
+                          <Badge variant={item.status === 'conforme' ? 'default' : 'destructive'} className="uppercase text-[8px] font-black">{item.status.replace('_', ' ')}</Badge>
                         </div>
-                      )}
-                      
-                      {viewingReport.inspectionData.prelieviAcqua?.length > 0 && (
-                        <div className="space-y-3">
-                          <p className="text-[9px] font-black uppercase text-blue-400">Prelievi Acqua</p>
-                          <Table className="border rounded-lg overflow-hidden">
-                            <TableBody>
-                              {viewingReport.inspectionData.prelieviAcqua.map((w, i) => (
-                                <TableRow key={i} className="bg-blue-50/10">
-                                  <TableCell className="text-[10px] font-black text-blue-600">{w.analysisName}</TableCell>
-                                  <TableCell className="text-[10px] font-medium">{w.pointDescription}</TableCell>
-                                  <TableCell className="text-[10px] font-bold text-center text-blue-500">{w.temperature}&deg;C</TableCell>
-                                  <TableCell className="text-[10px] font-bold text-right">{w.time}</TableCell>
-                                </TableRow>
-                              ))}
-                            </TableBody>
-                          </Table>
-                        </div>
-                      )}
+                      ))}
+                    </div>
+                  </div>
 
-                      {viewingReport.inspectionData.prelieviAlimenti?.length > 0 && (
-                        <div className="space-y-3">
-                          <p className="text-[9px] font-black uppercase text-orange-400">Prelievi Alimenti</p>
-                          <Table className="border rounded-lg overflow-hidden">
-                            <TableBody>
-                              {viewingReport.inspectionData.prelieviAlimenti.map((a, i) => (
-                                <TableRow key={i} className="bg-orange-50/10">
-                                  <TableCell className="text-[10px] font-black text-orange-600">{a.analysisName}</TableCell>
-                                  <TableCell className="text-[10px] font-medium">{a.pointDescription}</TableCell>
-                                  <TableCell className="text-[10px] font-bold text-right">{a.time}</TableCell>
-                                </TableRow>
-                              ))}
-                            </TableBody>
-                          </Table>
+                  {viewingReport?.inspectionData && (
+                    <div className="space-y-8 mb-12">
+                      <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Campionamenti e Prelievi</h3>
+                      <div className="grid gap-4">
+                        {viewingReport.inspectionData.tamponi?.length > 0 && (
+                          <div className="space-y-3">
+                            <p className="text-[9px] font-black uppercase text-slate-400">Tamponi Ambientali</p>
+                            <Table className="border rounded-lg overflow-hidden">
+                              <TableBody>
+                                {viewingReport.inspectionData.tamponi.map((t, i) => (
+                                  <TableRow key={i} className="bg-slate-50/30">
+                                    <TableCell className="text-[10px] font-black text-primary">{t.analysisName}</TableCell>
+                                    <TableCell className="text-[10px] font-medium">{t.pointDescription}</TableCell>
+                                    <TableCell className="text-[10px] font-bold text-right">{t.time}</TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          </div>
+                        )}
+                        
+                        {viewingReport.inspectionData.prelieviAcqua?.length > 0 && (
+                          <div className="space-y-3">
+                            <p className="text-[9px] font-black uppercase text-blue-400">Prelievi Acqua</p>
+                            <Table className="border rounded-lg overflow-hidden">
+                              <TableBody>
+                                {viewingReport.inspectionData.prelieviAcqua.map((w, i) => (
+                                  <TableRow key={i} className="bg-blue-50/10">
+                                    <TableCell className="text-[10px] font-black text-blue-600">{w.analysisName}</TableCell>
+                                    <TableCell className="text-[10px] font-medium">{w.pointDescription}</TableCell>
+                                    <TableCell className="text-[10px] font-bold text-center text-blue-500">{w.temperature}&deg;C</TableCell>
+                                    <TableCell className="text-[10px] font-bold text-right">{w.time}</TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          </div>
+                        )}
+
+                        {viewingReport.inspectionData.prelieviAlimenti?.length > 0 && (
+                          <div className="space-y-3">
+                            <p className="text-[9px] font-black uppercase text-orange-400">Prelievi Alimenti</p>
+                            <Table className="border rounded-lg overflow-hidden">
+                              <TableBody>
+                                {viewingReport.inspectionData.prelieviAlimenti.map((a, i) => (
+                                  <TableRow key={i} className="bg-orange-50/10">
+                                    <TableCell className="text-[10px] font-black text-orange-600">{a.analysisName}</TableCell>
+                                    <TableCell className="text-[10px] font-medium">{a.pointDescription}</TableCell>
+                                    <TableCell className="text-[10px] font-bold text-right">{a.time}</TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="space-y-4 mb-12">
+                    <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Relazione Tecnica e Prescrizioni</h3>
+                    <div className="text-sm font-medium leading-relaxed text-slate-600 whitespace-pre-wrap p-6 bg-slate-50 rounded-2xl border border-slate-100 italic">
+                      {viewingReport?.content}
+                    </div>
+                  </div>
+
+                  <div className="mt-16 pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-200">
+                    <div className="flex-1">
+                      <p className="text-[9px] font-black uppercase text-slate-400 mb-12">Il Committente (Firma per presa visione)</p>
+                      {viewingReport?.signature?.data && <img src={viewingReport.signature.data} alt="Firma" className="h-16 object-contain" />}
+                      {viewingReport?.signature?.method === 'otp' && (
+                        <div className="text-[9px] font-black text-green-600 italic p-3 bg-green-50 rounded-xl border border-green-100 flex items-center gap-2">
+                          <CheckCircle className="h-3 w-3" /> Validato tramite OTP WhatsApp il {viewingReport.signature.otpDetails?.timestamp && format(parseISO(viewingReport.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}
+                        </div>
+                      )}
+                      {viewingReport?.signature?.method === 'email_otp' && (
+                        <div className="text-[9px] font-black text-green-600 italic p-3 bg-green-50 rounded-xl border border-green-100 flex items-center gap-2">
+                          <CheckCircle className="h-3 w-3" /> Validato tramite OTP Email il {viewingReport.signature.otpDetails?.timestamp && format(parseISO(viewingReport.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}
                         </div>
                       )}
                     </div>
-                  </div>
-                )}
-
-                <div className="space-y-4 mb-12">
-                  <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Relazione Tecnica e Prescrizioni</h3>
-                  <div className="text-sm font-medium leading-relaxed text-slate-600 whitespace-pre-wrap p-6 bg-slate-50 rounded-2xl border border-slate-100 italic">
-                    {viewingReport?.content}
-                  </div>
-                </div>
-
-                <div className="mt-16 pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-200">
-                  <div className="flex-1">
-                    <p className="text-[9px] font-black uppercase text-slate-400 mb-12">Il Committente (Firma per presa visione)</p>
-                    {viewingReport?.signature?.data && <img src={viewingReport.signature.data} alt="Firma" className="h-16 object-contain" />}
-                    {viewingReport?.signature?.method === 'otp' && (
-                      <div className="text-[9px] font-black text-green-600 italic p-3 bg-green-50 rounded-xl border border-green-100 flex items-center gap-2">
-                        <CheckCircle className="h-3 w-3" /> Validato tramite OTP WhatsApp il {viewingReport.signature.otpDetails?.timestamp && format(parseISO(viewingReport.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}
-                      </div>
-                    )}
-                    {viewingReport?.signature?.method === 'email_otp' && (
-                      <div className="text-[9px] font-black text-green-600 italic p-3 bg-green-50 rounded-xl border border-green-100 flex items-center gap-2">
-                        <CheckCircle className="h-3 w-3" /> Validato tramite OTP Email il {viewingReport.signature.otpDetails?.timestamp && format(parseISO(viewingReport.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex-1 text-right">
-                    <p className="text-[9px] font-black uppercase text-slate-400 mb-12">L'Incaricato Chemichal S.p.A.</p>
-                    <p className="text-sm font-black text-slate-800">{users.find(u=>u.id===viewingReport?.inspectorId)?.name}</p>
+                    <div className="flex-1 text-right">
+                      <p className="text-[9px] font-black uppercase text-slate-400 mb-12">L'Incaricato Chemichal S.p.A.</p>
+                      <p className="text-sm font-black text-slate-800">{users.find(u=>u.id===viewingReport?.inspectorId)?.name}</p>
+                    </div>
                   </div>
                 </div>
               </div>
+              <ScrollBar orientation="vertical" />
             </ScrollArea>
             <DialogFooter className="p-8 border-t bg-slate-50/50"><Button variant="outline" className="font-black text-xs uppercase tracking-widest rounded-2xl h-12 px-10" onClick={() => setViewingReport(null)}>Chiudi</Button></DialogFooter>
           </DialogContent>
