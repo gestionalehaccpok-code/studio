@@ -24,11 +24,16 @@ import {
   Star,
   Wallet,
   AlertTriangle,
-  Building2
+  Building2,
+  PauseCircle,
+  PlayCircle,
+  CheckCircle2,
+  Layers
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
+import { useServices } from "@/lib/contexts/ServicesContext";
 import { useUser } from "@/firebase";
 import { useMemo, useState, useEffect } from "react";
 import { format, isWithinInterval, parseISO, startOfMonth, endOfMonth, differenceInDays } from "date-fns";
@@ -47,6 +52,7 @@ export default function DashboardPage() {
   const { jobs } = useJobs();
   const { clients } = useClients();
   const { users } = useUsers();
+  const { services: catalogServices } = useServices();
   const { user: authUser } = useUser();
   const [isMounted, setIsMounted] = useState(false);
 
@@ -55,8 +61,9 @@ export default function DashboardPage() {
 
   useEffect(() => {
     setIsMounted(true);
-    setStartDate(format(startOfMonth(new Date()), 'yyyy-MM-dd'));
-    setEndDate(format(endOfMonth(new Date()), 'yyyy-MM-dd'));
+    const now = new Date();
+    setStartDate(format(startOfMonth(now), 'yyyy-MM-dd'));
+    setEndDate(format(endOfMonth(now), 'yyyy-MM-dd'));
   }, []);
 
   const currentUserProfile = useMemo(() => {
@@ -65,6 +72,7 @@ export default function DashboardPage() {
   }, [authUser, users]);
 
   const isSuperadmin = currentUserProfile?.role === 'superadmin';
+  const isOffice = currentUserProfile?.role === 'ufficio';
   const isConsultant = currentUserProfile?.role === 'consulente' || currentUserProfile?.role === 'capo area';
 
   const accessibleData = useMemo(() => {
@@ -86,8 +94,28 @@ export default function DashboardPage() {
     return { jobs: filteredJobs, clients: filteredClients };
   }, [currentUserProfile, jobs, clients, isMounted]);
 
+  const officeStats = useMemo(() => {
+    if (!isMounted || !currentUserProfile || (!isOffice && !isSuperadmin)) return null;
+
+    const activeOrScheduled = jobs.filter(j => j.status !== 'draft' && j.status !== 'archived');
+    
+    const totalOfficeTasks = activeOrScheduled.filter(j => (j.globalAssignedToIds || []).length > 0).length;
+    const myTasks = activeOrScheduled.filter(j => (j.globalAssignedToIds || []).includes(currentUserProfile.id)).length;
+    const myInProgress = activeOrScheduled.filter(j => (j.globalAssignedToIds || []).includes(currentUserProfile.id) && j.globalStatus === 'in_progress').length;
+    const officeSuspended = activeOrScheduled.filter(j => (j.globalAssignedToIds || []).length > 0 && (j.items || []).some(item => item.status === 'suspended')).length;
+
+    return [
+      { name: "Carico Totale Ufficio", value: totalOfficeTasks.toString(), icon: ClipboardList, color: "text-blue-600", bg: "bg-blue-100", description: "Commesse assegnate all'ufficio" },
+      { name: "Le mie Lavorazioni", value: myTasks.toString(), icon: Briefcase, color: "text-primary", bg: "bg-primary/10", description: "Commesse assegnate a te" },
+      { name: "In Corso (Personali)", value: myInProgress.toString(), icon: PlayCircle, color: "text-green-600", bg: "bg-green-100", description: "Tue commesse avviate" },
+      { name: "Lavorazioni Sospese", value: officeSuspended.toString(), icon: PauseCircle, color: "text-amber-600", bg: "bg-amber-100", description: "Blocchi segnalati dall'ufficio" },
+      { name: "Anagrafica Clienti", value: clients.length.toString(), icon: Building2, color: "text-slate-600", bg: "bg-slate-100", description: "Totale database aziendale" },
+      { name: "Completate", value: activeOrScheduled.filter(j => j.globalStatus === 'completed').length.toString(), icon: CheckCircle2, color: "text-purple-600", bg: "bg-purple-100", description: "Pratiche evase" },
+    ];
+  }, [jobs, clients, currentUserProfile, isMounted, isOffice, isSuperadmin]);
+
   const stats = useMemo(() => {
-    if (!isMounted || !startDate || !endDate) return [];
+    if (!isMounted || !startDate || !endDate || (!isConsultant && !isSuperadmin)) return [];
     const start = parseISO(startDate); const end = parseISO(endDate); const now = new Date();
     
     const jobsInPeriod = accessibleData.jobs.filter(job => {
@@ -101,7 +129,6 @@ export default function DashboardPage() {
     let daIncassareTotal = 0; 
     let insolutiTotal = 0;
 
-    // Calcolo residui su tutti i contratti attivi dell'utente (non limitati al periodo selezionato per avere il dato globale di cassa)
     accessibleData.jobs.forEach(job => {
       if (job.status === 'archived' || job.status === 'draft') return;
       
@@ -133,41 +160,178 @@ export default function DashboardPage() {
       { name: "Anagrafica Clienti", value: totalClientsCount.toString(), icon: Building2, color: "text-slate-600", bg: "bg-slate-100", description: "Totale database" },
       { name: "Valore Medio", value: `€${averageValue.toLocaleString('it-IT')}`, icon: Target, color: "text-rose-600", bg: "bg-rose-100", description: "Ticket medio" },
     ];
-  }, [accessibleData, startDate, endDate, isMounted]);
+  }, [accessibleData, startDate, endDate, isMounted, isConsultant, isSuperadmin]);
 
   const analyticalData = useMemo(() => {
-    if (!isMounted || !startDate || !endDate) return null;
-    const start = parseISO(startDate); const end = parseISO(endDate);
-    const filteredJobs = accessibleData.jobs.filter(job => {
+    if (!isMounted) return null;
+    
+    // Per l'ufficio guardiamo la distribuzione globale dei servizi lavorati
+    const activeJobs = jobs.filter(job => job.status !== 'draft' && job.status !== 'archived');
+    const serviceRevenue: Record<string, number> = {};
+    const serviceCount: Record<string, number> = {};
+    let totalItemsCount = 0;
+
+    activeJobs.forEach(job => {
+      job.items?.forEach(item => {
+        const service = catalogServices.find(s => s.id === item.serviceId);
+        const catName = service?.category || "Altro";
+        serviceCount[catName] = (serviceCount[catName] || 0) + 1;
+        totalItemsCount++;
+      });
+    });
+
+    const topServices = Object.entries(serviceCount).map(([name, count]) => ({ 
+      name, 
+      count, 
+      percentage: totalItemsCount > 0 ? ((count / totalItemsCount) * 100).toFixed(1) : "0" 
+    })).sort((a, b) => b.count - a.count).slice(0, 5).reverse();
+
+    // Dati specifici per consulenti (Spender nel periodo)
+    const start = startDate ? parseISO(startDate) : new Date(0);
+    const end = endDate ? parseISO(endDate) : new Date();
+    const periodJobs = accessibleData.jobs.filter(job => {
       const jobDate = parseISO(job.startDate);
       return (job.status !== 'draft' && job.status !== 'archived') && isWithinInterval(jobDate, { start, end });
     });
-    const clientRevenue: Record<string, number> = {}; const serviceRevenue: Record<string, number> = {}; let totalServiceRevenue = 0;
-    filteredJobs.forEach(job => {
+
+    const clientRevenue: Record<string, number> = {};
+    periodJobs.forEach(job => {
       if (job.clientId) clientRevenue[job.clientId] = (clientRevenue[job.clientId] || 0) + (job.value || 0);
-      job.items?.forEach(item => {
-        const itemVal = (item.price || 0) * (item.qty || 1);
-        serviceRevenue[item.name] = (serviceRevenue[item.name] || 0) + itemVal; totalServiceRevenue += itemVal;
-      });
     });
-    const sortedClients = Object.entries(clientRevenue).map(([id, total]) => ({ id, client: clients.find(c => c.id === id), total })).sort((a, b) => b.total - a.total);
-    const topServices = Object.entries(serviceRevenue).map(([name, revenue]) => ({ name, revenue, percentage: totalServiceRevenue > 0 ? ((revenue / totalServiceRevenue) * 100).toFixed(1) : "0" })).sort((a, b) => b.revenue - a.revenue).slice(0, 5).reverse();
-    return { topSpenders: sortedClients.slice(0, 5), lowSpenders: sortedClients.filter(c => c.total > 0).slice(-5).reverse(), topServices };
-  }, [accessibleData, clients, isMounted, startDate, endDate]);
+
+    const sortedClients = Object.entries(clientRevenue)
+      .map(([id, total]) => ({ id, client: clients.find(c => c.id === id), total }))
+      .sort((a, b) => b.total - a.total);
+
+    return { 
+      topSpenders: sortedClients.slice(0, 5), 
+      topServices 
+    };
+  }, [accessibleData, clients, jobs, catalogServices, isMounted, startDate, endDate]);
 
   return (
     <DashboardLayout>
       <div className="space-y-8">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div><h1 className="text-3xl font-black tracking-tighter mb-2">Dashboard {currentUserProfile?.role || 'Utente'}</h1><p className="text-muted-foreground font-medium">Monitoraggio performance e flussi operativi.</p></div>
+          <div>
+            <h1 className="text-3xl font-black tracking-tighter mb-2">Dashboard {currentUserProfile?.role || 'Utente'}</h1>
+            <p className="text-muted-foreground font-medium">Monitoraggio performance e flussi operativi.</p>
+          </div>
           <Card className="p-4 shadow-sm border-none bg-white flex flex-col md:flex-row items-end gap-4">
-            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Calendar className="h-3 w-3" /> Dal</Label><Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="h-9 font-bold bg-slate-50 border-none shadow-inner" /></div>
-            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Calendar className="h-3 w-3" /> Al</Label><Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="h-9 font-bold bg-slate-50 border-none shadow-inner" /></div>
-            <Button variant="ghost" size="sm" onClick={() => { setStartDate(format(startOfMonth(new Date()), 'yyyy-MM-dd')); setEndDate(format(endOfMonth(new Date()), 'yyyy-MM-dd')); }} className="text-[10px] uppercase font-bold h-9">Reset</Button>
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5">
+                <Calendar className="h-3 w-3" /> Filtro Periodo Dal
+              </Label>
+              <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="h-9 font-bold bg-slate-50 border-none shadow-inner" />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5">
+                <Calendar className="h-3 w-3" /> Al
+              </Label>
+              <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="h-9 font-bold bg-slate-50 border-none shadow-inner" />
+            </div>
+            <Button variant="ghost" size="sm" onClick={() => { 
+              const now = new Date();
+              setStartDate(format(startOfMonth(now), 'yyyy-MM-dd')); 
+              setEndDate(format(endOfMonth(now), 'yyyy-MM-dd')); 
+            }} className="text-[10px] uppercase font-bold h-9">Reset</Button>
           </Card>
         </div>
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">{stats.map((stat) => (<Card key={stat.name} className="shadow-sm border-none bg-card hover:ring-2 ring-primary/10 transition-all cursor-default overflow-hidden"><CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-xs uppercase tracking-widest font-black text-muted-foreground">{stat.name}</CardTitle><div className={`${stat.bg} ${stat.color} p-2.5 rounded-xl shadow-sm`}><stat.icon className="h-5 w-5" /></div></CardHeader><CardContent><div className="text-2xl font-black tracking-tight mb-1">{stat.value}</div><p className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-1">{stat.description}</p></CardContent></Card>))}</div>
-        {(isSuperadmin || isConsultant) && analyticalData && (<div className="grid gap-6 md:grid-cols-2 lg:grid-cols-7"><Card className="col-span-4 shadow-sm border-none bg-white overflow-hidden"><CardHeader className="bg-slate-50/50 border-b"><CardTitle className="text-lg font-black flex items-center gap-2"><Star className="h-5 w-5 text-primary" /> Top 5 Servizi</CardTitle></CardHeader><CardContent className="pt-6"><div className="h-[300px] w-full"><ResponsiveContainer width="100%" height="100%"><BarChart data={analyticalData.topServices} layout="vertical" margin={{ left: 40, right: 60 }}><CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#f1f5f9" /><XAxis type="number" hide /><YAxis dataKey="name" type="category" axisLine={false} tickLine={false} width={120} style={{ fontSize: '10px', fontWeight: 'bold' }} /><Bar dataKey="revenue" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} barSize={20}><LabelList dataKey="percentage" position="right" formatter={(val: any) => `${val}%`} style={{ fontSize: '10px', fontWeight: 'bold', fill: 'hsl(var(--muted-foreground))' }} /></Bar></BarChart></ResponsiveContainer></div></CardContent></Card><div className="col-span-3 space-y-6"><Card className="shadow-sm border-none bg-white overflow-hidden"><CardHeader className="bg-green-50/50 border-b border-green-100"><div className="flex items-center gap-2"><div className="p-1.5 bg-green-100 text-green-600 rounded-lg"><TrendingUp className="h-4 w-4" /></div><CardTitle className="text-sm font-black uppercase tracking-widest text-green-700">Top 5 Spender</CardTitle></div></CardHeader><CardContent className="p-0">{analyticalData.topSpenders.length > 0 ? (<div className="divide-y divide-green-50">{analyticalData.topSpenders.map((item, i) => (<div key={item.id} className="p-4 flex items-center justify-between hover:bg-green-50/30 transition-colors"><div className="flex flex-col"><span className="text-sm font-black text-slate-800">{item.client?.name}</span><span className="text-[9px] font-mono text-muted-foreground uppercase">{item.client?.vatNumber}</span></div><div className="text-right"><span className="text-sm font-black text-green-600">€{item.total.toLocaleString('it-IT')}</span></div></div>))}</div>) : (<p className="p-6 text-sm text-muted-foreground italic">Nessun dato disponibile.</p>)}</CardContent></Card></div></div>)}
+
+        {/* Contatori Operativi per Ufficio / Superadmin */}
+        {(isOffice || isSuperadmin) && officeStats && (
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+            {officeStats.map((stat) => (
+              <Card key={stat.name} className="shadow-sm border-none bg-white hover:ring-2 ring-primary/10 transition-all overflow-hidden">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-[9px] uppercase tracking-widest font-black text-muted-foreground">{stat.name}</CardTitle>
+                  <div className={`${stat.bg} ${stat.color} p-2 rounded-lg`}>
+                    <stat.icon className="h-4 w-4" />
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-black tracking-tight">{stat.value}</div>
+                  <p className="text-[9px] font-bold text-muted-foreground uppercase mt-1">{stat.description}</p>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
+
+        {/* Contatori Commerciali per Consulenti / Superadmin */}
+        {(isConsultant || isSuperadmin) && (
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {stats.map((stat) => (
+              <Card key={stat.name} className="shadow-sm border-none bg-card hover:ring-2 ring-primary/10 transition-all cursor-default overflow-hidden">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-xs uppercase tracking-widest font-black text-muted-foreground">{stat.name}</CardTitle>
+                  <div className={`${stat.bg} ${stat.color} p-2.5 rounded-xl shadow-sm`}><stat.icon className="h-5 w-5" /></div>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-black tracking-tight mb-1">{stat.value}</div>
+                  <p className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-1">{stat.description}</p>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
+
+        {analyticalData && (
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-7">
+            <Card className="col-span-4 shadow-sm border-none bg-white overflow-hidden">
+              <CardHeader className="bg-slate-50/50 border-b">
+                <CardTitle className="text-lg font-black flex items-center gap-2">
+                  <Layers className="h-5 w-5 text-primary" /> Distribuzione Servizi per Categoria
+                </CardTitle>
+                <CardDescription className="text-[10px] uppercase font-bold">Incidenza dei servizi lavorati nel database</CardDescription>
+              </CardHeader>
+              <CardContent className="pt-6">
+                <div className="h-[300px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={analyticalData.topServices} layout="vertical" margin={{ left: 40, right: 60 }}>
+                      <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#f1f5f9" />
+                      <XAxis type="number" hide />
+                      <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} width={120} style={{ fontSize: '10px', fontWeight: 'bold' }} />
+                      <Bar dataKey="count" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} barSize={20}>
+                        <LabelList dataKey="percentage" position="right" formatter={(val: any) => `${val}%`} style={{ fontSize: '10px', fontWeight: 'bold', fill: 'hsl(var(--muted-foreground))' }} />
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </CardContent>
+            </Card>
+
+            <div className="col-span-3 space-y-6">
+              <Card className="shadow-sm border-none bg-white overflow-hidden">
+                <CardHeader className="bg-green-50/50 border-b border-green-100">
+                  <div className="flex items-center gap-2">
+                    <div className="p-1.5 bg-green-100 text-green-600 rounded-lg"><TrendingUp className="h-4 w-4" /></div>
+                    <CardTitle className="text-sm font-black uppercase tracking-widest text-green-700">Top 5 Spender (Periodo)</CardTitle>
+                  </div>
+                </CardHeader>
+                <CardContent className="p-0">
+                  {analyticalData.topSpenders.length > 0 ? (
+                    <div className="divide-y divide-green-50">
+                      {analyticalData.topSpenders.map((item, i) => (
+                        <div key={item.id} className="p-4 flex items-center justify-between hover:bg-green-50/30 transition-colors">
+                          <div className="flex flex-col min-w-0">
+                            <span className="text-sm font-black text-slate-800 uppercase truncate">{item.client?.name}</span>
+                            <span className="text-[9px] font-mono text-muted-foreground uppercase">{item.client?.city}</span>
+                          </div>
+                          <div className="text-right">
+                            <span className="text-sm font-black text-green-600">€{item.total.toLocaleString('it-IT')}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="p-6 text-sm text-muted-foreground italic text-center">Nessun dato di fatturato nel periodo.</p>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        )}
       </div>
     </DashboardLayout>
   );
