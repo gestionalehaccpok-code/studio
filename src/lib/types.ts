@@ -23,6 +23,18 @@ export interface Notification {
   link?: string;
 }
 
+export interface ChatMessage {
+  id: string;
+  senderId: string;
+  senderName?: string;
+  receiverId: string; // User ID or 'office-group'
+  text: string;
+  createdAt: string;
+  isRead: boolean;
+  systemType: 'direct' | 'rectification' | 'suspension' | 'system';
+  metadata?: any;
+}
+
 export interface OrgMember {
   id: string;
   role: string;

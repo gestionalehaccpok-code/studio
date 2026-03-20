@@ -14,6 +14,7 @@ import {
   ClipboardList,
   Beaker,
   Library,
+  MessageSquare,
 } from "lucide-react";
 import {
   Sidebar,
@@ -33,6 +34,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAuth, useUser } from "@/firebase";
 import { signOut } from "firebase/auth";
 import { useUsers } from "@/lib/contexts/UsersContext";
+import { useChat } from "@/lib/contexts/ChatContext";
 import { useMemo } from "react";
 import { cn } from "@/lib/utils";
 
@@ -40,6 +42,7 @@ export function AppSidebar() {
   const pathname = usePathname();
   const { user } = useUser();
   const { users } = useUsers();
+  const { unreadCount } = useChat();
   const auth = useAuth();
   const router = useRouter();
 
@@ -53,6 +56,7 @@ export function AppSidebar() {
   const navItems = useMemo(() => {
     const items = [
       { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
+      { name: "Messaggi", href: "/chat", icon: MessageSquare, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'], badge: unreadCount },
       { name: "Le mie Lavorazioni", href: "/office-tasks", icon: ClipboardList, roles: ['superadmin', 'ufficio'] },
       { name: "Clienti", href: "/clients", icon: Users, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
       { name: "Contratti", href: "/contracts", icon: FileText, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
@@ -74,7 +78,7 @@ export function AppSidebar() {
       const meetsCondition = item.condition ? item.condition(currentUserProfile) : true;
       return hasRole && meetsCondition;
     });
-  }, [role, currentUserProfile]);
+  }, [role, currentUserProfile, unreadCount]);
 
   const handleLogout = async () => {
     await signOut(auth);
@@ -108,7 +112,13 @@ export function AppSidebar() {
                       <Link href={item.href} className="flex items-center gap-3">
                         <item.icon className={cn("h-5 w-5 transition-colors", isActive ? "text-primary" : "text-slate-500")} />
                         <span className={cn("font-bold text-sm", isActive ? "text-primary" : "text-slate-700")}>{item.name}</span>
-                        {isActive && <div className="ml-auto h-1.5 w-1.5 rounded-full bg-primary" />}
+                        {item.badge && item.badge > 0 ? (
+                          <div className="ml-auto bg-red-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full min-w-[18px] text-center shadow-md">
+                            {item.badge}
+                          </div>
+                        ) : isActive && (
+                          <div className="ml-auto h-1.5 w-1.5 rounded-full bg-primary" />
+                        )}
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>

@@ -62,6 +62,19 @@
         "status": { "type": "string" },
         "samples": { "type": "array" }
       }
+    },
+    "ChatMessage": {
+      "title": "Chat Message",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "senderId": { "type": "string" },
+        "receiverId": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "isRead": { "type": "boolean" },
+        "systemType": { "type": "string", "enum": ["direct", "rectification", "suspension", "system"] }
+      }
     }
   },
   "auth": {
@@ -78,7 +91,8 @@
       { "path": "/utility_files/{fileId}", "definition": { "entityName": "UtilityFile", "description": "Company shared files" } },
       { "path": "/services/{serviceId}", "definition": { "entityName": "Service", "description": "Service catalog" } },
       { "path": "/categories/{catId}", "definition": { "entityName": "Category", "description": "Service categories" } },
-      { "path": "/system/inspection_settings", "definition": { "entityName": "InspectionSettings", "description": "Global settings for inspections" } }
+      { "path": "/system/inspection_settings", "definition": { "entityName": "InspectionSettings", "description": "Global settings for inspections" } },
+      { "path": "/chats/{messageId}", "definition": { "entityName": "ChatMessage", "description": "Global and direct chat messages" } }
     ]
   }
 }

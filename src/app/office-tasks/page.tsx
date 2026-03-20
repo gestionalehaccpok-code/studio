@@ -43,6 +43,7 @@ import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useNotifications } from "@/lib/contexts/NotificationsContext";
+import { useChat } from "@/lib/contexts/ChatContext";
 import { useUser } from "@/firebase";
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import { format, parseISO } from "date-fns";
@@ -62,6 +63,7 @@ export default function OfficeTasksPage() {
   const { clients } = useClients();
   const { users } = useUsers();
   const { addNotification } = useNotifications();
+  const { sendMessage } = useChat();
   const { user: authUser } = useUser();
   const { toast } = useToast();
   
@@ -206,20 +208,19 @@ export default function OfficeTasksPage() {
 
     updateJob(targetContractId, { items: nextItems });
 
-    if (job.createdBy) {
-      addNotification({
-        userId: job.createdBy,
-        title: `Servizio Sospeso - ${job.id}`,
-        message: `Il servizio "${item.name}" è stato sospeso. Motivo: ${suspensionData.trim()}`,
-        type: 'suspension'
-      });
-    }
+    // Send Chat Message to Office Group
+    sendMessage(
+      'office-group', 
+      `ATTENZIONE: Il servizio "${item.name}" per il cliente ${job.id} è stato sospeso.\nMotivo: ${suspensionData.trim()}`,
+      'suspension',
+      { clientName: job.id, contractId: job.id }
+    );
 
     setIsSuspensionModalOpen(false);
     setTargetContractId(null);
     setTargetItemIdx(null);
     setSuspensionReason("");
-    toast({ title: "Sospensione Notificata" });
+    toast({ title: "Sospensione Segnalata in Chat" });
   };
 
   const getStatusBadge = (status: string) => {

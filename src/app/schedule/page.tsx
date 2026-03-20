@@ -11,6 +11,7 @@ import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useNotifications } from "@/lib/contexts/NotificationsContext";
+import { useChat } from "@/lib/contexts/ChatContext";
 import { useUser } from "@/firebase";
 import { useMemo, useState, useEffect } from "react";
 import { format, isWithinInterval, parseISO, addMonths, startOfDay, endOfDay, isValid } from "date-fns";
@@ -117,6 +118,7 @@ export default function ScadenzarioPage() {
   const { jobs, addJob, updateJob } = useJobs();
   const { clients } = useClients();
   const { users } = useUsers();
+  const { sendMessage } = useChat();
   const { services: catalogServices, categories, inspectionSettings } = useServices();
   const { addNotification } = useNotifications();
   const { user: authUser } = useUser();
@@ -483,19 +485,19 @@ export default function ScadenzarioPage() {
 
     setIsSendingRectify(true);
     try {
-      // Trova tutti gli utenti admin/ufficio per inviare la notifica
-      const targetUsers = users.filter(u => u.role === 'superadmin' || u.role === 'ufficio');
-      
-      targetUsers.forEach(u => {
-        addNotification({
-          userId: u.id,
-          title: "Richiesta Rettifica Scadenza",
-          message: `${currentUserProfile.name} ha chiesto una rettifica per ${targetRectifyItem.clientName} (${targetRectifyItem.serviceName}). Motivo: ${rectifyReason}`,
-          type: 'system'
-        });
-      });
+      // Invia messaggio in chat al gruppo ufficio
+      sendMessage(
+        'office-group',
+        `RICHIESTA RETTIFICA SCADENZA:\nCliente: ${targetRectifyItem.clientName}\nServizio: ${targetRectifyItem.serviceName}\nScadenza: ${format(parseISO(targetRectifyItem.deadline), 'dd/MM/yyyy')}\n\nMotivazione: ${rectifyReason.trim()}`,
+        'rectification',
+        { 
+          clientName: targetRectifyItem.clientName, 
+          deadline: targetRectifyItem.deadline,
+          serviceName: targetRectifyItem.serviceName
+        }
+      );
 
-      toast({ title: "Richiesta Inviata", description: "L'ufficio è stato notificato della tua richiesta di rettifica." });
+      toast({ title: "Richiesta Inviata in Chat", description: "L'ufficio è stato notificato tramite il centro messaggi." });
       setIsRectifyModalOpen(false);
       setRectifyReason("");
       setTargetRectifyItem(null);
@@ -835,7 +837,7 @@ export default function ScadenzarioPage() {
                 <div className="p-3 bg-amber-100 text-amber-600 rounded-2xl"><Edit2 className="h-8 w-8" /></div>
                 <div>
                   <DialogTitle className="text-2xl font-black">Richiedi Rettifica</DialogTitle>
-                  <p className="text-[10px] font-black uppercase text-amber-700 tracking-widest mt-1">Invio segnalazione all'Ufficio</p>
+                  <p className="text-[10px] font-black uppercase text-amber-700 tracking-widest mt-1">Invio segnalazione in Chat Ufficio</p>
                 </div>
               </div>
             </DialogHeader>
@@ -854,7 +856,7 @@ export default function ScadenzarioPage() {
                   value={rectifyReason}
                   onChange={e => setRectifyReason(e.target.value)}
                 />
-                <p className="text-[9px] text-muted-foreground italic px-1">L'invio di questa richiesta genererà una notifica prioritaria per il personale amministrativo.</p>
+                <p className="text-[9px] text-muted-foreground italic px-1">L'invio di questa richiesta genererà un messaggio prioritario nel canale Chat Ufficio.</p>
               </div>
             </div>
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
@@ -864,7 +866,7 @@ export default function ScadenzarioPage() {
                 disabled={!rectifyReason.trim() || isSendingRectify}
                 className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl shadow-lg gap-2"
               >
-                {isSendingRectify ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Invia Richiesta
+                {isSendingRectify ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Invia in Chat
               </Button>
             </DialogFooter>
           </DialogContent>
