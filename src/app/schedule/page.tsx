@@ -10,6 +10,7 @@ import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
+import { useNotifications } from "@/lib/contexts/NotificationsContext";
 import { useUser } from "@/firebase";
 import { useMemo, useState, useEffect } from "react";
 import { format, isWithinInterval, parseISO, addMonths, startOfDay, endOfDay, isValid } from "date-fns";
@@ -46,7 +47,9 @@ import {
   AlertTriangle,
   FileEdit,
   MapPin,
-  Map as MapIcon
+  Map as MapIcon,
+  Edit2,
+  Send
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -115,6 +118,7 @@ export default function ScadenzarioPage() {
   const { clients } = useClients();
   const { users } = useUsers();
   const { services: catalogServices, categories, inspectionSettings } = useServices();
+  const { addNotification } = useNotifications();
   const { user: authUser } = useUser();
   const { toast } = useToast();
   const router = useRouter();
@@ -156,6 +160,12 @@ export default function ScadenzarioPage() {
   const [newStatus, setNewStatus] = useState<string>("");
   const [nonRenewalReason, setNonRenewalReason] = useState<string>("");
 
+  // Rectification Modal State
+  const [isRectifyModalOpen, setIsRectifyModalOpen] = useState(false);
+  const [rectifyReason, setRectifyReason] = useState("");
+  const [targetRectifyItem, setTargetRectifyItem] = useState<any>(null);
+  const [isSendingRectify, setIsSendingRectify] = useState(false);
+
   // Trainee Form State
   const [traineeForm, setTraineeForm] = useState<TraineeInfo>({
     name: "",
@@ -178,6 +188,7 @@ export default function ScadenzarioPage() {
   }, [authUser, users]);
 
   const isAdminOrOffice = useMemo(() => currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio', [currentUserProfile]);
+  const isConsultantOrCapo = useMemo(() => currentUserProfile?.role === 'consulente' || currentUserProfile?.role === 'capo area', [currentUserProfile]);
 
   const accessibleClients = useMemo(() => {
     if (!currentUserProfile) return [];
@@ -467,6 +478,34 @@ export default function ScadenzarioPage() {
     setNonRenewalReason("");
   };
 
+  const handleSendRectification = () => {
+    if (!targetRectifyItem || !rectifyReason.trim() || !currentUserProfile) return;
+
+    setIsSendingRectify(true);
+    try {
+      // Trova tutti gli utenti admin/ufficio per inviare la notifica
+      const targetUsers = users.filter(u => u.role === 'superadmin' || u.role === 'ufficio');
+      
+      targetUsers.forEach(u => {
+        addNotification({
+          userId: u.id,
+          title: "Richiesta Rettifica Scadenza",
+          message: `${currentUserProfile.name} ha chiesto una rettifica per ${targetRectifyItem.clientName} (${targetRectifyItem.serviceName}). Motivo: ${rectifyReason}`,
+          type: 'system'
+        });
+      });
+
+      toast({ title: "Richiesta Inviata", description: "L'ufficio è stato notificato della tua richiesta di rettifica." });
+      setIsRectifyModalOpen(false);
+      setRectifyReason("");
+      setTargetRectifyItem(null);
+    } catch (err) {
+      toast({ title: "Errore", description: "Impossibile inviare la richiesta.", variant: "destructive" });
+    } finally {
+      setIsSendingRectify(false);
+    }
+  };
+
   if (!isMounted) return null;
 
   return (
@@ -618,27 +657,43 @@ export default function ScadenzarioPage() {
                           size="icon" 
                           className="h-8 w-8 text-primary" 
                           onClick={() => { setSelectedManageItem(item); setNewStatus(item.status); setIsManageModalOpen(true); }}
+                          title={isAdminOrOffice ? "Gestione" : "Dettaglio (Sola Lettura)"}
                         >
                           <Settings2 className="h-4 w-4" />
                         </Button>
-                        <AlertDialog>
-                          <AlertDialogTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive"><Trash2 className="h-4 w-4" /></Button>
-                          </AlertDialogTrigger>
-                          <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
-                            <AlertDialogHeader>
-                              <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
-                              <AlertDialogTitle className="text-2xl font-black">Elimina Movimento</AlertDialogTitle>
-                              <AlertDialogDescription className="text-sm font-medium text-slate-600">
-                                Sei sicuro di voler eliminare definitivamente questa singola scadenza del <strong>{format(parseISO(item.deadline), 'dd/MM/yyyy')}</strong>?<br/>L'operazione non influenzerà le altre pianificazioni.
-                              </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
-                              <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
-                              <AlertDialogAction onClick={() => handleDeleteMovement(item.jobId, item.itemIndex)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Conferma Eliminazione</AlertDialogAction>
-                            </AlertDialogFooter>
-                          </AlertDialogContent>
-                        </AlertDialog>
+                        
+                        {isConsultantOrCapo && (
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-8 w-8 text-amber-600"
+                            onClick={() => { setTargetRectifyItem(item); setIsRectifyModalOpen(true); }}
+                            title="Richiedi Rettifica"
+                          >
+                            <Edit2 className="h-4 w-4" />
+                          </Button>
+                        )}
+
+                        {isAdminOrOffice && (
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" title="Elimina"><Trash2 className="h-4 w-4" /></Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                              <AlertDialogHeader>
+                                <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
+                                <AlertDialogTitle className="text-2xl font-black">Elimina Movimento</AlertDialogTitle>
+                                <AlertDialogDescription className="text-sm font-medium text-slate-600">
+                                  Sei sicuro di voler eliminare definitivamente questa singola scadenza del <strong>{format(parseISO(item.deadline), 'dd/MM/yyyy')}</strong>?<br/>L'operazione non influenzerà le altre pianificazioni.
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
+                                <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
+                                <AlertDialogAction onClick={() => handleDeleteMovement(item.jobId, item.itemIndex)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Conferma Eliminazione</AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>
@@ -724,8 +779,11 @@ export default function ScadenzarioPage() {
 
               <div className="space-y-6">
                 <div className="space-y-2">
-                  <Label className="text-[10px] font-black uppercase text-slate-500 ml-1">Aggiorna Stato Scadenza</Label>
-                  <Select value={newStatus} onValueChange={setNewStatus}>
+                  <div className="flex items-center justify-between">
+                    <Label className="text-[10px] font-black uppercase text-slate-500 ml-1">Aggiorna Stato Scadenza</Label>
+                    {!isAdminOrOffice && <Badge variant="outline" className="text-[8px] font-black uppercase bg-slate-50">Sola Lettura</Badge>}
+                  </div>
+                  <Select value={newStatus} onValueChange={setNewStatus} disabled={!isAdminOrOffice}>
                     <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold">
                       <SelectValue />
                     </SelectTrigger>
@@ -738,7 +796,7 @@ export default function ScadenzarioPage() {
                   </Select>
                 </div>
 
-                {newStatus === 'not_renewed' && (
+                {newStatus === 'not_renewed' && isAdminOrOffice && (
                   <div className="space-y-3 p-6 bg-amber-50 border border-amber-100 rounded-2xl animate-in zoom-in-95">
                     <div className="flex items-center gap-2 text-amber-700 mb-2">
                       <AlertTriangle className="h-4 w-4" />
@@ -760,8 +818,53 @@ export default function ScadenzarioPage() {
             </div>
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
               <Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => setIsManageModalOpen(false)}>Chiudi</Button>
-              <Button onClick={handleSaveStatusChange} className="font-black px-12 rounded-2xl h-14 shadow-lg shadow-primary/20 bg-primary text-white hover:bg-primary/90">
-                Salva Modifiche
+              {isAdminOrOffice && (
+                <Button onClick={handleSaveStatusChange} className="font-black px-12 rounded-2xl h-14 shadow-lg shadow-primary/20 bg-primary text-white hover:bg-primary/90">
+                  Salva Modifiche
+                </Button>
+              )}
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modale Richiesta Rettifica */}
+        <Dialog open={isRectifyModalOpen} onOpenChange={setIsRectifyModalOpen}>
+          <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-amber-50/50">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-amber-100 text-amber-600 rounded-2xl"><Edit2 className="h-8 w-8" /></div>
+                <div>
+                  <DialogTitle className="text-2xl font-black">Richiedi Rettifica</DialogTitle>
+                  <p className="text-[10px] font-black uppercase text-amber-700 tracking-widest mt-1">Invio segnalazione all'Ufficio</p>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="p-8 space-y-6 bg-white">
+              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                <p className="text-[9px] font-black uppercase text-slate-400 mb-1">Riferimento Scadenza</p>
+                <p className="text-sm font-bold text-slate-700 uppercase">{targetRectifyItem?.clientName}</p>
+                <p className="text-xs font-medium text-slate-500">{targetRectifyItem?.serviceName} del {targetRectifyItem?.deadline && format(parseISO(targetRectifyItem.deadline), 'dd/MM/yyyy')}</p>
+              </div>
+
+              <div className="space-y-3">
+                <Label className="text-[10px] font-black uppercase text-slate-500 ml-1">Motivazione della Rettifica *</Label>
+                <Textarea 
+                  placeholder="Descrivi qui le variazioni necessarie (es. cambio data, errore nominativo, disdetta parziale...)" 
+                  className="min-h-[150px] rounded-2xl bg-slate-50 border-none shadow-inner"
+                  value={rectifyReason}
+                  onChange={e => setRectifyReason(e.target.value)}
+                />
+                <p className="text-[9px] text-muted-foreground italic px-1">L'invio di questa richiesta genererà una notifica prioritaria per il personale amministrativo.</p>
+              </div>
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
+              <Button variant="ghost" className="font-bold rounded-2xl" onClick={() => setIsRectifyModalOpen(false)}>Annulla</Button>
+              <Button 
+                onClick={handleSendRectification} 
+                disabled={!rectifyReason.trim() || isSendingRectify}
+                className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl shadow-lg gap-2"
+              >
+                {isSendingRectify ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Invia Richiesta
               </Button>
             </DialogFooter>
           </DialogContent>
