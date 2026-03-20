@@ -50,7 +50,8 @@ import {
   MapPin,
   Map as MapIcon,
   Edit2,
-  Send
+  Send,
+  Euro
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -111,6 +112,7 @@ interface PlannedItem {
   duration: number; // in months
   startDate: string;
   repetitions: number;
+  price: number;
   trainees?: TraineeInfo[];
 }
 
@@ -242,6 +244,7 @@ export default function ScadenzarioPage() {
             deadline: item.plannedDeadline, 
             status: item.status || 'pending',
             createdBy: job.createdBy,
+            price: item.price || 0,
             traineeName: trainee?.name || null,
             traineeDetails: trainee,
             originalItem: item
@@ -304,6 +307,7 @@ export default function ScadenzarioPage() {
       duration: duration,
       startDate: format(new Date(), 'yyyy-MM-dd'),
       repetitions: 2,
+      price: service.price || 0,
       trainees: []
     };
     setPlannedItems([...plannedItems, newItem]);
@@ -331,6 +335,7 @@ export default function ScadenzarioPage() {
       duration: 12,
       startDate: format(new Date(), 'yyyy-MM-dd'),
       repetitions: 2,
+      price: 0,
       trainees: []
     };
     setPlannedItems([...plannedItems, newItem]);
@@ -388,7 +393,7 @@ export default function ScadenzarioPage() {
               serviceId: item.serviceId,
               name: item.name,
               qty: 1,
-              price: 0,
+              price: item.price,
               taxRate: 22,
               status: 'pending',
               plannedDeadline: format(currentDeadline, 'yyyy-MM-dd'),
@@ -401,7 +406,7 @@ export default function ScadenzarioPage() {
             serviceId: item.serviceId,
             name: item.name,
             qty: 1,
-            price: 0,
+            price: item.price,
             taxRate: 22,
             status: 'pending',
             plannedDeadline: format(currentDeadline, 'yyyy-MM-dd'),
@@ -615,6 +620,7 @@ export default function ScadenzarioPage() {
                   <TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead>
                   <TableHead className="font-bold uppercase text-[10px]">Consulente</TableHead>
                   <TableHead className="font-bold uppercase text-[10px]">Prestazione / Corsista</TableHead>
+                  <TableHead className="font-bold uppercase text-[10px]">Importo</TableHead>
                   <TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead>
                 </TableRow>
               </TableHeader>
@@ -651,6 +657,9 @@ export default function ScadenzarioPage() {
                           </span>
                         )}
                       </div>
+                    </TableCell>
+                    <TableCell>
+                      <span className="text-xs font-black text-slate-700">€{item.price?.toLocaleString('it-IT')}</span>
                     </TableCell>
                     <TableCell className="text-right pr-6">
                       <div className="flex justify-end gap-1">
@@ -702,7 +711,7 @@ export default function ScadenzarioPage() {
                 ))}
                 {filteredItems.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={6} className="h-48 text-center text-muted-foreground italic">Nessuna scadenza trovata.</TableCell>
+                    <TableCell colSpan={7} className="h-48 text-center text-muted-foreground italic">Nessuna scadenza trovata.</TableCell>
                   </TableRow>
                 )}
               </TableBody>
@@ -976,8 +985,8 @@ export default function ScadenzarioPage() {
                     <div className="bg-blue-50 p-6 rounded-3xl border border-blue-100 flex items-center gap-4">
                       <div className="p-3 bg-blue-600 text-white rounded-2xl shadow-lg"><Zap className="h-6 w-6" /></div>
                       <div>
-                        <h4 className="font-black text-sm uppercase text-blue-900">Configura Ricorrenze</h4>
-                        <p className="text-xs text-blue-700 font-medium">Imposta la data di inizio, la frequenza e i dettagli dei partecipanti se necessario.</p>
+                        <h4 className="font-black text-sm uppercase text-blue-900">Configura Ricorrenze ed Economica</h4>
+                        <p className="text-xs text-blue-700 font-medium">Imposta la data di inizio, la frequenza, il prezzo e i dettagli dei partecipanti.</p>
                       </div>
                     </div>
 
@@ -999,7 +1008,7 @@ export default function ScadenzarioPage() {
                             </Button>
                           </div>
 
-                          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4 border-t border-dashed">
+                          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 pt-4 border-t border-dashed">
                             <div className="space-y-2">
                               <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Data Primo Inserimento</Label>
                               <Input 
@@ -1035,6 +1044,18 @@ export default function ScadenzarioPage() {
                                 value={item.repetitions}
                                 onChange={e => handleUpdatePlannedItem(item.id, { repetitions: parseInt(e.target.value) || 1 })}
                               />
+                            </div>
+                            <div className="space-y-2">
+                              <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Prezzo (€)</Label>
+                              <div className="relative">
+                                <Euro className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                                <Input 
+                                  type="number" 
+                                  className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-black pl-9 text-primary"
+                                  value={item.price}
+                                  onChange={e => handleUpdatePlannedItem(item.id, { price: parseFloat(e.target.value) || 0 })}
+                                />
+                              </div>
                             </div>
                           </div>
 
