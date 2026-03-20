@@ -14,7 +14,7 @@ import { useNotifications } from "@/lib/contexts/NotificationsContext";
 import { useChat } from "@/lib/contexts/ChatContext";
 import { useUser } from "@/firebase";
 import { useMemo, useState, useEffect } from "react";
-import { format, isWithinInterval, parseISO, addMonths, startOfDay, endOfDay, startOfMonth, endOfMonth, isValid } from "date-fns";
+import { format, isWithinInterval, parseISO, addMonths, startOfDay, endOfDay, startOfMonth, endOfMonth, isValid, differenceInMonths } from "date-fns";
 import { 
   Building2, 
   Search, 
@@ -56,7 +56,9 @@ import {
   Send,
   Euro,
   RefreshCw,
-  Link2
+  Link2,
+  Clock,
+  MessageSquare
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -175,6 +177,13 @@ export default function ScadenzarioPage() {
   const [selectedManageItem, setSelectedManageItem] = useState<any>(null);
   const [newStatus, setNewStatus] = useState<string>("");
   const [nonRenewalReason, setNonRenewalReason] = useState<string>("");
+  
+  // Advanced Editing States
+  const [editDeadline, setEditDeadline] = useState("");
+  const [editPrice, setEditPrice] = useState("");
+  const [editDuration, setEditDuration] = useState("12");
+  const [editNotes, setEditNotes] = useState("");
+  const [syncFuture, setSyncFuture] = useState(true);
 
   // Rectification Modal State
   const [isRectifyModalOpen, setIsRectifyModalOpen] = useState(false);
@@ -194,7 +203,6 @@ export default function ScadenzarioPage() {
 
   useEffect(() => {
     setIsMounted(true);
-    // Imposta default mese corrente
     const now = new Date();
     setDateFrom(format(startOfMonth(now), 'yyyy-MM-dd'));
     setDateTo(format(endOfMonth(now), 'yyyy-MM-dd'));
@@ -294,7 +302,6 @@ export default function ScadenzarioPage() {
     }).sort((a, b) => a.deadline.localeCompare(b.deadline));
   }, [allPendingItems, searchClient, searchTrainee, statusFilter, consultantFilter, regionFilter, provinceFilter, dateFrom, dateTo]);
 
-  // Reset pagination when filters change
   useEffect(() => {
     setCurrentPage(1);
   }, [searchClient, searchTrainee, statusFilter, consultantFilter, regionFilter, provinceFilter, dateFrom, dateTo, pageSize]);
@@ -326,11 +333,9 @@ export default function ScadenzarioPage() {
   const handleSelectClient = (clientId: string) => {
     setSelectedClientId(clientId);
     
-    // Contratti Attivi
     const clientContracts = jobs.filter(j => j.clientId === clientId && j.status === 'active');
     const contractItems = clientContracts.flatMap(c => c.items || []);
     
-    // Scadenzario Esistente (scheduled)
     const scheduledJobs = jobs.filter(j => j.clientId === clientId && j.status === 'scheduled');
     const existingScheduledServiceIds = new Set(
       scheduledJobs.flatMap(j => (j.items || []).map(item => item.serviceId))
@@ -344,7 +349,6 @@ export default function ScadenzarioPage() {
       const duration = service?.duration && service.duration !== 'none' ? parseInt(service.duration) : 12;
       
       if (existingScheduledServiceIds.has(item.serviceId)) {
-        // Già presente in scadenzario -> Identifica per riconciliazione
         const existingMovements = scheduledJobs.flatMap(j => (j.items || []).filter(mi => mi.serviceId === item.serviceId).map(mi => ({ ...mi, jobId: j.id })));
         reconcilable.push({
           ...item,
@@ -352,7 +356,6 @@ export default function ScadenzarioPage() {
           existingMovements
         });
       } else {
-        // Nuovo -> Da pianificare
         newPlannedItems.push({
           id: `ITEM-IMPORT-${Date.now()}-${Math.random()}`,
           name: item.name,
@@ -371,7 +374,7 @@ export default function ScadenzarioPage() {
 
     setPlannedItems(newPlannedItems);
     setItemsToReconcile(reconcilable);
-    setStep(2); // Always go to Step 2 to allow manual adding or catalog browse
+    setStep(2);
 
     if (newPlannedItems.length > 0 || reconcilable.length > 0) {
       toast({ 
@@ -470,7 +473,6 @@ export default function ScadenzarioPage() {
 
     const allMovements: ContractLineItem[] = [];
 
-    // Gestione nuovi PlannedItems
     plannedItems.forEach(item => {
       let currentDeadline = parseISO(item.startDate);
       for (let i = 0; i < item.repetitions; i++) {
@@ -529,52 +531,87 @@ export default function ScadenzarioPage() {
     resetWizard();
   };
 
-  const handleSaveStatusChange = () => {
-    if (!selectedManageItem || !newStatus) return;
+  const handleSaveManagement = () => {
+    if (!selectedManageItem || !currentUserProfile) return;
 
     const job = jobs.find(j => j.id === selectedManageItem.jobId);
     if (!job || !job.items) return;
 
     let nextItems = [...job.items];
-    const currentDeadline = selectedManageItem.deadline;
+    const itemIdx = selectedManageItem.itemIndex;
+    const oldDeadline = selectedManageItem.deadline;
     const currentServiceId = selectedManageItem.serviceId;
     const currentTraineeName = selectedManageItem.traineeName;
 
+    // 1. Aggiorna l'item corrente
+    const currentItem = { ...nextItems[itemIdx] };
+    
     if (newStatus === 'not_renewed') {
       if (!nonRenewalReason.trim()) {
         toast({ title: "Attenzione", description: "Inserisci la motivazione del non rinnovo.", variant: "destructive" });
         return;
       }
       
-      nextItems[selectedManageItem.itemIndex] = {
-        ...nextItems[selectedManageItem.itemIndex],
-        status: 'not_renewed',
-        nonRenewalReason: nonRenewalReason.trim()
-      };
+      currentItem.status = 'not_renewed';
+      currentItem.nonRenewalReason = nonRenewalReason.trim();
 
+      // Rimuovi movimenti futuri della stessa serie
       nextItems = nextItems.filter((item, idx) => {
-        if (idx === selectedManageItem.itemIndex) return true;
-        const isFuture = item.plannedDeadline && item.plannedDeadline > currentDeadline;
+        if (idx === itemIdx) return true;
+        const isFuture = item.plannedDeadline && item.plannedDeadline > oldDeadline;
         const isSameService = item.serviceId === currentServiceId;
         const isSameTrainee = (!currentTraineeName && (!item.trainees || item.trainees.length === 0)) || 
                               (item.trainees && item.trainees.length > 0 && item.trainees[0].name === currentTraineeName);
         return !(isFuture && isSameService && isSameTrainee);
       });
-
-      toast({ title: "Non Rinnovo Confermato", description: `Scadenze future${currentTraineeName ? ' del corsista ' + currentTraineeName : ''} rimosse.` });
     } else {
-      nextItems[selectedManageItem.itemIndex] = {
-        ...nextItems[selectedManageItem.itemIndex],
-        status: newStatus as any
-      };
-      toast({ title: "Stato Aggiornato" });
+      currentItem.status = newStatus as any;
     }
 
+    // Applica modifiche avanzate (se Superadmin/Ufficio)
+    if (isAdminOrOffice) {
+      currentItem.plannedDeadline = editDeadline;
+      currentItem.price = parseFloat(editPrice) || 0;
+      currentItem.assignmentNotes = editNotes;
+
+      // Sincronizzazione a cascata per i futuri
+      if (syncFuture && newStatus !== 'not_renewed') {
+        const durationMonths = parseInt(editDuration) || 12;
+        let baseDate = parseISO(editDeadline);
+        
+        // Ordina gli item per deadline per calcolare la cascata correttamente
+        const futureItemsIndices = nextItems
+          .map((item, idx) => ({ item, idx }))
+          .filter(({ item, idx }) => {
+            if (idx === itemIdx) return false;
+            const isFuture = item.plannedDeadline && item.plannedDeadline > oldDeadline;
+            const isSameService = item.serviceId === currentServiceId;
+            const isSameTrainee = (!currentTraineeName && (!item.trainees || item.trainees.length === 0)) || 
+                                  (item.trainees && item.trainees.length > 0 && item.trainees[0].name === currentTraineeName);
+            const isPending = item.status === 'pending';
+            return isFuture && isSameService && isSameTrainee && isPending;
+          })
+          .sort((a, b) => (a.item.plannedDeadline || "").localeCompare(b.item.plannedDeadline || ""))
+          .map(x => x.idx);
+
+        futureItemsIndices.forEach((idx, i) => {
+          const nextDate = addMonths(baseDate, durationMonths * (i + 1));
+          nextItems[idx] = {
+            ...nextItems[idx],
+            plannedDeadline: format(nextDate, 'yyyy-MM-dd'),
+            price: currentItem.price // Sincronizza anche il prezzo se richiesto
+          };
+        });
+      }
+    }
+
+    nextItems[itemIdx] = currentItem;
     updateJob(job.id, { items: nextItems });
     setIsManageModalOpen(false);
     setSelectedManageItem(null);
     setNewStatus("");
     setNonRenewalReason("");
+    toast({ title: "Scadenza Aggiornata", description: "Le modifiche sono state salvate correttamente." });
   };
 
   const handleSendRectification = () => {
@@ -602,6 +639,20 @@ export default function ScadenzarioPage() {
     } finally {
       setIsSendingRectify(false);
     }
+  };
+
+  const openManageModal = (item: any) => {
+    setSelectedManageItem(item);
+    setNewStatus(item.status);
+    setEditDeadline(item.deadline);
+    setEditPrice(item.price.toString());
+    setEditNotes(item.originalItem?.assignmentNotes || "");
+    
+    // Prova a dedurre la durata (mesi) basandosi sul catalogo
+    const service = catalogServices.find(s => s.id === item.serviceId);
+    setEditDuration(service?.duration && service.duration !== 'none' ? service.duration : "12");
+    
+    setIsManageModalOpen(true);
   };
 
   if (!isMounted) return null;
@@ -768,7 +819,7 @@ export default function ScadenzarioPage() {
                           variant="ghost" 
                           size="icon" 
                           className="h-8 w-8 text-primary" 
-                          onClick={() => { setSelectedManageItem(item); setNewStatus(item.status); setIsManageModalOpen(true); }}
+                          onClick={() => openManageModal(item)}
                           title={isAdminOrOffice ? "Gestione" : "Dettaglio (Sola Lettura)"}
                         >
                           <Settings2 className="h-4 w-4" />
@@ -864,7 +915,7 @@ export default function ScadenzarioPage() {
         
         {/* Modale Gestione Scadenza */}
         <Dialog open={isManageModalOpen} onOpenChange={setIsManageModalOpen}>
-          <DialogContent className="sm:max-w-[650px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
+          <DialogContent className="sm:max-w-[750px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
               <div className="flex items-center gap-4">
                 <div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><FileEdit className="h-8 w-8" /></div>
@@ -874,81 +925,156 @@ export default function ScadenzarioPage() {
                 </div>
               </div>
             </DialogHeader>
-            <div className="p-8 space-y-8 bg-white">
-              <div className="grid grid-cols-2 gap-6">
-                <div className="space-y-1">
-                  <Label className="text-[10px] font-black uppercase text-slate-400">Prestazione</Label>
-                  <p className="font-bold text-slate-800 uppercase text-sm">{selectedManageItem?.serviceName}</p>
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-[10px] font-black uppercase text-slate-400">Data Prevista</Label>
-                  <p className="font-black text-primary text-sm">{selectedManageItem?.deadline && format(parseISO(selectedManageItem.deadline), 'dd/MM/yyyy')}</p>
-                </div>
-              </div>
+            <ScrollArea className="max-h-[70vh]">
+              <div className="p-8 space-y-8 bg-white">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                  <div className="space-y-6">
+                    <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2">Informazioni Base</h4>
+                    <div className="space-y-4">
+                      <div className="space-y-1">
+                        <Label className="text-[10px] font-black uppercase text-slate-400">Prestazione</Label>
+                        <p className="font-bold text-slate-800 uppercase text-sm">{selectedManageItem?.serviceName}</p>
+                      </div>
+                      
+                      {isAdminOrOffice ? (
+                        <>
+                          <div className="space-y-2">
+                            <Label className="text-[10px] font-black uppercase text-slate-500">Data Scadenza</Label>
+                            <Input 
+                              type="date" 
+                              value={editDeadline} 
+                              onChange={e => setEditDeadline(e.target.value)} 
+                              className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label className="text-[10px] font-black uppercase text-slate-500">Importo (€)</Label>
+                            <div className="relative">
+                              <Euro className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                              <Input 
+                                type="number" 
+                                value={editPrice} 
+                                onChange={e => setEditPrice(e.target.value)} 
+                                className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-black pl-9 text-primary"
+                              />
+                            </div>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="space-y-1">
+                          <Label className="text-[10px] font-black uppercase text-slate-400">Data Prevista</Label>
+                          <p className="font-black text-primary text-sm">{selectedManageItem?.deadline && format(parseISO(selectedManageItem.deadline), 'dd/MM/yyyy')}</p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
 
-              {selectedManageItem?.traineeName && (
-                <div className="space-y-4 p-6 bg-slate-50 rounded-3xl border border-slate-100 shadow-inner">
-                  <Label className="text-[10px] font-black uppercase text-primary flex items-center gap-2 tracking-widest">
-                    <Users className="h-4 w-4" /> Anagrafica Corsista
-                  </Label>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div className="space-y-1">
-                      <p className="text-[9px] font-black text-slate-400 uppercase">Nominativo</p>
-                      <p className="text-sm font-black uppercase text-slate-700">{selectedManageItem.traineeName}</p>
-                    </div>
-                    <div className="space-y-1">
-                      <p className="text-[9px] font-black text-slate-400 uppercase">Mansione</p>
-                      <p className="text-sm font-bold uppercase text-slate-600">{selectedManageItem.traineeDetails?.jobRole || 'N/D'}</p>
-                    </div>
-                    <div className="space-y-1">
-                      <p className="text-[9px] font-black text-slate-400 uppercase">Luogo e Data di Nascita</p>
-                      <p className="text-xs font-medium text-slate-600 uppercase">
-                        {selectedManageItem.traineeDetails?.birthPlace || 'N/D'} 
-                        {selectedManageItem.traineeDetails?.birthDate ? ` • ${format(parseISO(selectedManageItem.traineeDetails.birthDate), 'dd/MM/yyyy')}` : ''}
-                      </p>
-                    </div>
-                    <div className="space-y-1">
-                      <p className="text-[9px] font-black text-slate-400 uppercase">Contatti Diretti</p>
-                      <div className="flex flex-col gap-1">
-                        {selectedManageItem.traineeDetails?.email && (
-                          <span className="text-[10px] flex items-center gap-1.5 font-bold text-slate-500">
-                            <Mail className="h-3 w-3 text-primary" /> {selectedManageItem.traineeDetails.email}
-                          </span>
-                        )}
-                        {selectedManageItem.traineeDetails?.phone && (
-                          <span className="text-[10px] flex items-center gap-1.5 font-bold text-slate-500">
-                            <Phone className="h-3 w-3 text-primary" /> {selectedManageItem.traineeDetails.phone}
-                          </span>
-                        )}
-                        {!selectedManageItem.traineeDetails?.email && !selectedManageItem.traineeDetails?.phone && (
-                          <span className="text-xs italic text-muted-foreground">Nessun contatto</span>
-                        )}
+                  <div className="space-y-6">
+                    <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2">Stato e Note</h4>
+                    <div className="space-y-4">
+                      <div className="space-y-2">
+                        <Label className="text-[10px] font-black uppercase text-slate-500">Stato Operativo</Label>
+                        <Select value={newStatus} onValueChange={setNewStatus} disabled={!isAdminOrOffice}>
+                          <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="pending">In Attesa</SelectItem>
+                            <SelectItem value="in_progress">In Lavorazione</SelectItem>
+                            <SelectItem value="completed">Eseguito / Completato</SelectItem>
+                            <SelectItem value="not_renewed" className="text-destructive font-bold">Non Rinnovato (Cancella future)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label className="text-[10px] font-black uppercase text-slate-500">Note Libere / Istruzioni</Label>
+                        <Textarea 
+                          value={editNotes} 
+                          onChange={e => setEditNotes(e.target.value)} 
+                          placeholder="Annotazioni interne o note per l'ufficio..."
+                          className="min-h-[100px] rounded-xl bg-slate-50 border-none shadow-inner text-xs"
+                        />
                       </div>
                     </div>
                   </div>
                 </div>
-              )}
 
-              <Separator className="bg-slate-100" />
-
-              <div className="space-y-6">
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-[10px] font-black uppercase text-slate-500 ml-1">Aggiorna Stato Scadenza</Label>
-                    {!isAdminOrOffice && <Badge variant="outline" className="text-[8px] font-black uppercase bg-slate-50">Sola Lettura</Badge>}
+                {isAdminOrOffice && newStatus !== 'not_renewed' && (
+                  <div className="p-6 bg-primary/5 rounded-[2rem] border border-primary/10 space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2 text-primary">
+                        <RefreshCw className="h-4 w-4" />
+                        <Label className="text-[10px] font-black uppercase tracking-widest">Sincronizzazione Scadenze Future</Label>
+                      </div>
+                      <Switch checked={syncFuture} onCheckedChange={setSyncFuture} />
+                    </div>
+                    
+                    {syncFuture && (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-in fade-in slide-in-from-top-2">
+                        <div className="space-y-2">
+                          <Label className="text-[10px] font-black uppercase text-slate-500">Cadenza Servizio (Frequenza Mesi)</Label>
+                          <Select value={editDuration} onValueChange={setEditDuration}>
+                            <SelectTrigger className="h-10 rounded-xl bg-white shadow-sm border-slate-200">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {[1, 2, 3, 4, 6, 12, 24, 36, 48, 60].map(m => (
+                                <SelectItem key={m} value={m.toString()}>{m} Mesi</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <Alert className="bg-white border-primary/20 py-2">
+                          <Info className="h-3 w-3 text-primary" />
+                          <AlertDescription className="text-[9px] text-slate-600 font-medium">
+                            La data delle scadenze future verrà ricalcolata a cascata partendo dalla nuova data impostata ({editDeadline}).
+                          </AlertDescription>
+                        </Alert>
+                      </div>
+                    )}
                   </div>
-                  <Select value={newStatus} onValueChange={setNewStatus} disabled={!isAdminOrOffice}>
-                    <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="pending">In Attesa</SelectItem>
-                      <SelectItem value="in_progress">In Lavorazione</SelectItem>
-                      <SelectItem value="completed">Eseguito / Completato</SelectItem>
-                      <SelectItem value="not_renewed" className="text-destructive font-bold">Non Rinnovato (Cancella future)</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
+                )}
+
+                {selectedManageItem?.traineeName && (
+                  <div className="space-y-4 p-6 bg-slate-50 rounded-3xl border border-slate-100 shadow-inner">
+                    <Label className="text-[10px] font-black uppercase text-primary flex items-center gap-2 tracking-widest">
+                      <Users className="h-4 w-4" /> Anagrafica Corsista
+                    </Label>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <div className="space-y-1">
+                        <p className="text-[9px] font-black text-slate-400 uppercase">Nominativo</p>
+                        <p className="text-sm font-black uppercase text-slate-700">{selectedManageItem.traineeName}</p>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-[9px] font-black text-slate-400 uppercase">Mansione</p>
+                        <p className="text-sm font-bold uppercase text-slate-600">{selectedManageItem.traineeDetails?.jobRole || 'N/D'}</p>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-[9px] font-black text-slate-400 uppercase">Luogo e Data di Nascita</p>
+                        <p className="text-xs font-medium text-slate-600 uppercase">
+                          {selectedManageItem.traineeDetails?.birthPlace || 'N/D'} 
+                          {selectedManageItem.traineeDetails?.birthDate ? ` • ${format(parseISO(selectedManageItem.traineeDetails.birthDate), 'dd/MM/yyyy')}` : ''}
+                        </p>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-[9px] font-black text-slate-400 uppercase">Contatti Diretti</p>
+                        <div className="flex flex-col gap-1">
+                          {selectedManageItem.traineeDetails?.email && (
+                            <span className="text-[10px] flex items-center gap-1.5 font-bold text-slate-500">
+                              <Mail className="h-3 w-3 text-primary" /> {selectedManageItem.traineeDetails.email}
+                            </span>
+                          )}
+                          {selectedManageItem.traineeDetails?.phone && (
+                            <span className="text-[10px] flex items-center gap-1.5 font-bold text-slate-500">
+                              <Phone className="h-3 w-3 text-primary" /> {selectedManageItem.traineeDetails.phone}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 {newStatus === 'not_renewed' && isAdminOrOffice && (
                   <div className="space-y-3 p-6 bg-amber-50 border border-amber-100 rounded-2xl animate-in zoom-in-95">
@@ -963,17 +1089,14 @@ export default function ScadenzarioPage() {
                       value={nonRenewalReason}
                       onChange={e => setNonRenewalReason(e.target.value)}
                     />
-                    <p className="text-[9px] text-amber-700 italic font-medium">
-                      Confermando il non rinnovo, questo movimento rimarrà come storico e tutte le scadenze future di questo servizio {selectedManageItem?.traineeName ? 'per questo corsista' : ''} verranno rimosse definitivamente.
-                    </p>
                   </div>
                 )}
               </div>
-            </div>
+            </ScrollArea>
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
               <Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => setIsManageModalOpen(false)}>Chiudi</Button>
               {isAdminOrOffice && (
-                <Button onClick={handleSaveStatusChange} className="font-black px-12 rounded-2xl h-14 shadow-lg shadow-primary/20 bg-primary text-white hover:bg-primary/90">
+                <Button onClick={handleSaveManagement} className="font-black px-12 rounded-2xl h-14 shadow-lg shadow-primary/20 bg-primary text-white hover:bg-primary/90">
                   Salva Modifiche
                 </Button>
               )}
@@ -1098,7 +1221,6 @@ export default function ScadenzarioPage() {
                       </div>
                     </div>
 
-                    {/* Sezione Nuove Scadenze (Importate o Aggiunte) */}
                     <div className="space-y-4">
                       <h4 className="text-[10px] font-black uppercase text-primary tracking-widest px-1">Nuove Pianificazioni</h4>
                       {plannedItems.map((item) => (
@@ -1125,7 +1247,6 @@ export default function ScadenzarioPage() {
                       )}
                     </div>
 
-                    {/* Sezione Riconciliazione Movimenti Esistenti */}
                     {itemsToReconcile.length > 0 && (
                       <div className="space-y-4">
                         <div className="flex items-center gap-2 px-1">
@@ -1459,5 +1580,24 @@ export default function ScadenzarioPage() {
         </Dialog>
       </div>
     </DashboardLayout>
+  );
+}
+
+function Switch({ checked, onCheckedChange }: { checked: boolean, onCheckedChange: (val: boolean) => void }) {
+  return (
+    <button
+      onClick={() => onCheckedChange(!checked)}
+      className={cn(
+        "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
+        checked ? "bg-primary" : "bg-slate-200"
+      )}
+    >
+      <span
+        className={cn(
+          "pointer-events-none block h-5 w-5 rounded-full bg-white shadow-lg ring-0 transition-transform",
+          checked ? "translate-x-5" : "translate-x-1"
+        )}
+      />
+    </button>
   );
 }
