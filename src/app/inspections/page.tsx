@@ -40,7 +40,8 @@ import {
   Smartphone, 
   Send, 
   CheckCircle2, 
-  Mail 
+  Mail,
+  CheckCircle
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useState, useMemo, useEffect, useRef } from "react";
@@ -110,20 +111,15 @@ export default function InspectionsPage() {
   const [reportNotes, setReportNotes] = useState("");
   const [isDrawing, setIsDrawing] = useState(false);
   const [hasSignature, setHasSignature] = useState(false);
-  const [signatureMethod, setSignatureMethod] = useState("grafica");
+  const [signatureMethod, setSignatureMethod] = useState<'grafica' | 'otp' | 'email_otp'>('grafica');
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  // OTP States (WhatsApp)
-  const [randomOtpCode, setRandomOtpCode] = useState("");
-  const [enteredOtpCode, setEnteredOtpCode] = useState("");
-  const [isOtpSent, setIsOtpSent] = useState(false);
+  // OTP States
+  const [randomOtp, setRandomOtp] = useState("");
+  const [enteredOtp, setEnteredOtp] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
   const [otpTimestamp, setOtpTimestamp] = useState<string | null>(null);
 
-  // OTP States (Email)
-  const [randomEmailOtpCode, setRandomEmailOtpCode] = useState("");
-  const [enteredEmailOtpCode, setEnteredEmailOtpCode] = useState("");
-  const [isEmailOtpSent, setIsEmailOtpSent] = useState(false);
-  
   const [inspectionData, setInspectionData] = useState<InspectionData>({
     tamponi: [], 
     prelieviAcqua: [], 
@@ -225,36 +221,37 @@ export default function InspectionsPage() {
     }
   };
 
-  const handleSendOtpViaWhatsApp = () => {
+  const handleSendOtp = (method: 'otp' | 'email_otp') => {
     const client = allClients.find(c => c.id === selectedClientId);
-    if (!client || !client.phone) {
-      toast({ title: "Errore", description: "Il cliente non ha un numero WhatsApp registrato.", variant: "destructive" });
+    if (!client) {
+      toast({ title: "Errore", description: "Cliente non trovato.", variant: "destructive" });
       return;
     }
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
-    setRandomOtpCode(code);
-    setIsOtpSent(true);
-    setOtpTimestamp(new Date().toISOString());
-    const message = `Codice di validazione Verbale Chemichal: ${code}. Inseriscilo nel portale per firmare.`;
-    const url = `https://wa.me/${client.phone.replace(/\s+/g, '')}?text=${encodeURIComponent(message)}`;
-    window.open(url, '_blank');
-    toast({ title: "Codice Inviato via WhatsApp" });
-  };
 
-  const handleSendOtpViaEmail = () => {
-    const client = allClients.find(c => c.id === selectedClientId);
-    if (!client || !client.email) {
-      toast({ title: "Errore", description: "Il cliente non ha una email registrata.", variant: "destructive" });
-      return;
-    }
     const code = Math.floor(100000 + Math.random() * 900000).toString();
-    setRandomEmailOtpCode(code);
-    setIsEmailOtpSent(true);
+    setRandomOtp(code);
+    setOtpSent(true);
     setOtpTimestamp(new Date().toISOString());
-    const subject = "Codice Validazione Verbale Chemichal";
-    const body = `Il tuo codice per la firma digitale è: ${code}`;
-    window.location.href = `mailto:${client.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-    toast({ title: "Email Generata" });
+
+    if (method === 'otp') {
+      if (!client.phone) {
+        toast({ title: "Errore", description: "Il cliente non ha un numero di telefono registrato.", variant: "destructive" });
+        return;
+      }
+      const message = `Il tuo codice di firma digitale per il verbale Vinsystem è: ${code}`;
+      const url = `https://wa.me/${client.phone.replace(/\s+/g, '')}?text=${encodeURIComponent(message)}`;
+      window.open(url, '_blank');
+      toast({ title: "Codice WhatsApp Generato" });
+    } else {
+      if (!client.email) {
+        toast({ title: "Errore", description: "Il cliente non ha un indirizzo email registrato.", variant: "destructive" });
+        return;
+      }
+      const subject = "Codice Firma Digitale Verbale - Vinsystem";
+      const body = `Il tuo codice per la sottoscrizione del verbale di ispezione è: ${code}`;
+      window.location.href = `mailto:${client.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      toast({ title: "Email Generata" });
+    }
   };
 
   const handleSaveReport = () => {
@@ -264,10 +261,16 @@ export default function InspectionsPage() {
     let finalSignature: any = null;
     if (signatureMethod === 'grafica') {
       finalSignature = hasSignature ? { method: 'grafica', data: canvasRef.current?.toDataURL() } : null;
-    } else if (signatureMethod === 'otp') {
-      finalSignature = { method: 'otp', otpDetails: { code: randomOtpCode, phone: client?.phone || "N/D", timestamp: otpTimestamp || new Date().toISOString() } };
-    } else if (signatureMethod === 'email_otp') {
-      finalSignature = { method: 'email_otp', otpDetails: { code: randomEmailOtpCode, email: client?.email || "N/D", timestamp: otpTimestamp || new Date().toISOString() } };
+    } else if (signatureMethod === 'otp' || signatureMethod === 'email_otp') {
+      finalSignature = { 
+        method: signatureMethod, 
+        otpDetails: { 
+          code: randomOtp, 
+          timestamp: otpTimestamp || new Date().toISOString(),
+          phone: method === 'otp' ? client?.phone : undefined,
+          email: method === 'email_otp' ? client?.email : undefined
+        } 
+      };
     }
 
     const newReport: any = {
@@ -283,7 +286,6 @@ export default function InspectionsPage() {
 
     if (finalSignature) newReport.signature = finalSignature;
 
-    // Sanitize data for Firestore
     const cleanReport = JSON.parse(JSON.stringify(newReport));
 
     addReport(cleanReport as InspectionReport);
@@ -293,9 +295,16 @@ export default function InspectionsPage() {
   };
 
   const resetForm = () => {
-    setStep(1); setSelectedClientId(null); setReportNotes(""); setHasSignature(false); setSignatureMethod("grafica");
-    setRandomOtpCode(""); setEnteredOtpCode(""); setIsOtpSent(false); setRandomEmailOtpCode(""); setEnteredEmailOtpCode("");
-    setIsEmailOtpSent(false); setInspectionData({ tamponi: [], prelieviAcqua: [], prelieviAlimenti: [], checklist: [...DEFAULT_CHECKLIST] });
+    setStep(1); 
+    setSelectedClientId(null); 
+    setReportNotes(""); 
+    setHasSignature(false); 
+    setSignatureMethod("grafica");
+    setRandomOtp(""); 
+    setEnteredOtp(""); 
+    setOtpSent(false);
+    setOtpTimestamp(null);
+    setInspectionData({ tamponi: [], prelieviAcqua: [], prelieviAlimenti: [], checklist: [...DEFAULT_CHECKLIST] });
   };
 
   const startDrawing = (e: any) => { setIsDrawing(true); draw(e); };
@@ -321,7 +330,6 @@ export default function InspectionsPage() {
           <Button onClick={() => setIsNewReportOpen(true)} className="gap-2 rounded-xl shadow-lg h-11 px-6"><Plus className="h-4 w-4" /> Nuovo Verbale</Button>
         </div>
 
-        {/* Barra Filtri Avanzata */}
         <Card className="shadow-sm border-none bg-white p-6">
           <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6 items-end">
             <div className="space-y-1.5">
@@ -476,7 +484,6 @@ export default function InspectionsPage() {
               {step === 3 && (
                 <ScrollArea className="h-full p-10">
                   <div className="space-y-12 pb-10">
-                    {/* Sezione Tamponi */}
                     <div className="space-y-6">
                       <div className="flex items-center justify-between">
                         <h4 className="text-[10px] font-black uppercase text-primary tracking-widest flex items-center gap-2">
@@ -519,7 +526,6 @@ export default function InspectionsPage() {
                       </div>
                     </div>
 
-                    {/* Sezione Acqua */}
                     <div className="space-y-6">
                       <div className="flex items-center justify-between">
                         <h4 className="text-[10px] font-black uppercase text-blue-600 tracking-widest flex items-center gap-2">
@@ -569,7 +575,6 @@ export default function InspectionsPage() {
                       </div>
                     </div>
 
-                    {/* Sezione Alimenti */}
                     <div className="space-y-6">
                       <div className="flex items-center justify-between">
                         <h4 className="text-[10px] font-black uppercase text-orange-600 tracking-widest flex items-center gap-2">
@@ -625,24 +630,50 @@ export default function InspectionsPage() {
               )}
 
               {step === 5 && (
-                <ScrollArea className="h-full p-10">
-                  <div className="max-w-2xl mx-auto space-y-10">
-                    <div className="text-center space-y-2"><div className="inline-flex p-4 bg-green-100 text-green-600 rounded-3xl mb-2"><CheckCircle2 className="h-12 w-12" /></div><h3 className="text-3xl font-black">Finalizzazione Verbale</h3><p className="text-slate-50 font-medium">Acquisisci la firma del committente per validare l'ispezione.</p></div>
-                    <Card className="bg-white p-10 rounded-[3rem] shadow-2xl space-y-8 border-none">
-                      <div className="flex items-center justify-between"><Label className="text-lg font-black flex items-center gap-3"><PenTool className="h-6 w-6 text-primary" /> Firma Committente</Label>
-                        <Tabs value={signatureMethod} onValueChange={setSignatureMethod} className="w-auto"><TabsList className="bg-slate-100 p-1 rounded-xl"><TabsTrigger value="grafica" className="text-[10px] font-black uppercase">Grafica</TabsTrigger><TabsTrigger value="otp" className="text-[10px] font-black uppercase">WhatsApp</TabsTrigger><TabsTrigger value="email_otp" className="text-[10px] font-black uppercase">Email</TabsTrigger></TabsList></Tabs>
-                      </div>
-                      {signatureMethod === 'grafica' && (
-                        <div className="space-y-6 flex flex-col items-center">
-                          <div className="relative bg-slate-50 border-2 border-dashed border-slate-200 rounded-[2rem] w-full h-[250px] overflow-hidden"><canvas ref={canvasRef} width={500} height={250} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={()=>setIsDrawing(false)} className="w-full cursor-crosshair touch-none" /></div>
-                          <Button variant="ghost" size="sm" className="text-destructive font-black uppercase text-[10px]" onClick={()=>{const ctx=canvasRef.current?.getContext('2d');ctx?.clearRect(0,0,500,250);setHasSignature(false);}}>Pulisci Firma</Button>
+                <ScrollArea className="h-full p-10 animate-in fade-in">
+                  <div className="max-w-2xl mx-auto space-y-10 text-center">
+                    <div className="inline-flex p-4 bg-primary/10 text-primary rounded-3xl mb-4"><PenTool className="h-12 w-12" /></div>
+                    <h3 className="text-3xl font-black">Sottoscrizione Digitale</h3>
+                    <p className="text-muted-foreground font-medium">Acquisisci la firma del committente per validare l'ispezione.</p>
+                    
+                    <Card className="p-8 rounded-[3rem] bg-white shadow-xl space-y-8 border-none">
+                      <Tabs value={signatureMethod} onValueChange={(v:any)=>setSignatureMethod(v)}>
+                        <TabsList className="bg-slate-100 p-1 rounded-xl w-full">
+                          <TabsTrigger value="grafica" className="flex-1 font-black text-[10px] uppercase">Grafica</TabsTrigger>
+                          <TabsTrigger value="otp" className="flex-1 font-black text-[10px] uppercase">WhatsApp</TabsTrigger>
+                          <TabsTrigger value="email_otp" className="flex-1 font-black text-[10px] uppercase">Email</TabsTrigger>
+                        </TabsList>
+                      </Tabs>
+
+                      {signatureMethod === 'grafica' ? (
+                        <div className="space-y-4 flex flex-col items-center">
+                          <div className="bg-slate-50 border-2 border-dashed rounded-3xl w-full h-[250px] overflow-hidden shadow-inner">
+                            <canvas ref={canvasRef} width={500} height={250} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={()=>setIsDrawing(false)} className="w-full cursor-crosshair touch-none" />
+                          </div>
+                          <Button variant="ghost" onClick={()=>{const ctx=canvasRef.current?.getContext('2d');ctx?.clearRect(0,0,500,250);setHasSignature(false);}} className="text-[10px] font-black uppercase text-destructive">Pulisci Area Firma</Button>
                         </div>
-                      )}
-                      {signatureMethod === 'email_otp' && (
+                      ) : (
                         <div className="space-y-6">
-                          <div className="p-6 bg-blue-50/50 border-2 border-dashed border-blue-100 rounded-3xl text-center"><Mail className="h-8 w-8 mx-auto text-primary mb-3" /><p className="text-xs font-bold text-slate-600">Invio codice di validazione alla email aziendale del cliente.</p></div>
-                          {!isEmailOtpSent ? (<Button className="w-full h-14 bg-primary text-white font-black rounded-2xl shadow-lg shadow-primary/20" onClick={handleSendOtpViaEmail} disabled={!selectedClientId}>Genera e Invia Codice</Button>) : (
-                            <div className="space-y-4 animate-in zoom-in-95"><Label className="text-[10px] uppercase font-black text-center block text-muted-foreground">Inserisci il codice ricevuto dal cliente</Label><Input placeholder="••••••" className="h-16 text-center text-3xl font-black rounded-2xl tracking-[0.5em]" value={enteredEmailOtpCode} onChange={e=>setEnteredEmailOtpCode(e.target.value)} maxLength={6} />{enteredEmailOtpCode === randomEmailOtpCode && <div className="text-green-600 font-bold text-center flex items-center justify-center gap-2"><CheckCircle2 className="h-4 w-4" /> Firma Elettronica Validata</div>}</div>
+                          {!otpSent ? (
+                            <Button className="w-full h-14 bg-primary text-white font-black rounded-2xl shadow-lg shadow-primary/20" onClick={() => handleSendOtp(signatureMethod)}>
+                              Invia Codice di Validazione
+                            </Button>
+                          ) : (
+                            <div className="space-y-4">
+                              <Label className="text-[10px] uppercase font-black">Inserisci Codice Ricevuto</Label>
+                              <Input 
+                                placeholder="••••••" 
+                                className="h-16 text-center text-3xl font-black rounded-2xl tracking-[0.5em] shadow-inner border-none bg-slate-50" 
+                                value={enteredOtp} 
+                                onChange={e=>setEnteredOtp(e.target.value)} 
+                                maxLength={6} 
+                              />
+                              {enteredOtp === randomOtp && (
+                                <div className="text-green-600 font-bold text-center flex items-center justify-center gap-2 animate-in zoom-in">
+                                  <CheckCircle2 className="h-4 w-4" /> Firma Elettronica Validata
+                                </div>
+                              )}
+                            </div>
                           )}
                         </div>
                       )}
@@ -654,7 +685,13 @@ export default function InspectionsPage() {
 
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-between">
               <Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => step > 1 ? setStep(step - 1) : setIsNewReportOpen(false)}>{step === 1 ? "Annulla" : "Indietro"}</Button>
-              <Button onClick={() => step < 5 ? setStep(step + 1) : handleSaveReport()} disabled={(step === 5 && signatureMethod === 'email_otp' && enteredEmailOtpCode !== randomEmailOtpCode) || (step === 1 && !selectedClientId)} className="bg-primary text-white font-black px-12 rounded-2xl h-14 shadow-lg shadow-primary/20 transition-all hover:scale-105">{step < 5 ? "Prosegui" : "Finalizza Verbale"}</Button>
+              <Button 
+                onClick={() => step < 5 ? setStep(step + 1) : handleSaveReport()} 
+                disabled={(step === 5 && (signatureMethod === 'grafica' ? !hasSignature : enteredOtp !== randomOtp)) || (step === 1 && !selectedClientId)} 
+                className="bg-primary text-white font-black px-12 rounded-2xl h-14 shadow-lg shadow-primary/20 transition-all hover:scale-105 gap-2"
+              >
+                {step < 5 ? "Prosegui" : "Finalizza Verbale"} {step < 5 ? <ChevronRight className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" />}
+              </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -786,8 +823,15 @@ export default function InspectionsPage() {
                   <div className="flex-1">
                     <p className="text-[9px] font-black uppercase text-slate-400 mb-12">Il Committente (Firma per presa visione)</p>
                     {viewingReport?.signature?.data && <img src={viewingReport.signature.data} alt="Firma" className="h-16 object-contain" />}
+                    {viewingReport?.signature?.method === 'otp' && (
+                      <div className="text-[9px] font-black text-green-600 italic p-3 bg-green-50 rounded-xl border border-green-100 flex items-center gap-2">
+                        <CheckCircle className="h-3 w-3" /> Validato tramite OTP WhatsApp il {viewingReport.signature.otpDetails?.timestamp && format(parseISO(viewingReport.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}
+                      </div>
+                    )}
                     {viewingReport?.signature?.method === 'email_otp' && (
-                      <div className="text-[9px] font-black text-green-600 italic p-3 bg-green-50 rounded-xl border border-green-100">Validato tramite OTP Email</div>
+                      <div className="text-[9px] font-black text-green-600 italic p-3 bg-green-50 rounded-xl border border-green-100 flex items-center gap-2">
+                        <CheckCircle className="h-3 w-3" /> Validato tramite OTP Email il {viewingReport.signature.otpDetails?.timestamp && format(parseISO(viewingReport.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}
+                      </div>
                     )}
                   </div>
                   <div className="flex-1 text-right">
