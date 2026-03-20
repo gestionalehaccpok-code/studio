@@ -342,7 +342,13 @@ export default function ContrattiPage() {
     setWizardStep(prev => prev + 1);
   };
 
-  const handleBackStep = () => setWizardStep(prev => prev - 1);
+  const handleBackStep = () => {
+    if (wizardStep === 1 && isCreatingNewClient) {
+      setIsCreatingNewClient(false);
+    } else {
+      setWizardStep(prev => Math.max(1, prev - 1));
+    }
+  };
 
   const resetWizard = () => {
     setWizardStep(1);
@@ -1100,7 +1106,7 @@ export default function ContrattiPage() {
             </div>
 
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
-              <div className="flex gap-2"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => wizardStep > 1 ? handleBackStep() : setIsNewJobOpen(false)}>{wizardStep === 1 ? "Annulla" : "Indietro"}</Button>
+              <div className="flex gap-2"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => (wizardStep === 1 && isCreatingNewClient) ? handleBackStep() : (wizardStep > 1 ? handleBackStep() : setIsNewJobOpen(false))}>{ (wizardStep === 1 && !isCreatingNewClient) ? "Annulla" : "Indietro" }</Button>
               {wizardStep >= 2 && <Button variant="outline" className="font-bold rounded-2xl h-12 px-8 border-primary text-primary" onClick={()=>handleSaveContract('draft')}>Salva Bozza</Button>}</div>
               <Button onClick={wizardStep < 6 ? handleNextStep : ()=>handleSaveContract('active')} disabled={wizardStep===6 && (signatureMethod==='grafica'?!hasSignature:enteredOtp!==randomOtp)} className="bg-primary text-white font-black px-12 rounded-2xl h-14 shadow-lg shadow-primary/20 transition-all hover:scale-105 gap-2">{wizardStep < 6 ? "Prosegui" : "Acquisisci Contratto"} {wizardStep < 6 ? <ChevronRight className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" />}</Button>
             </DialogFooter>
