@@ -25,7 +25,7 @@ import {
   Info,
   Eye,
   Briefcase,
-  FileDown,
+  Printer,
   Loader2,
   ChevronDown,
   ChevronUp,
@@ -42,7 +42,8 @@ import {
   Paperclip,
   MessageSquare,
   History,
-  CheckCircle
+  CheckCircle,
+  Download
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -62,10 +63,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { ContractLineItem, OperationalChecklistItem } from "@/lib/types";
+import { ContractLineItem, OperationalChecklistItem, Contract } from "@/lib/types";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { downloadPdf } from "@/lib/pdf-export";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 
 const IBAN_CHEMICHAL = "IT26T0542441990000000155732";
@@ -85,7 +85,6 @@ export default function OfficeTasksPage() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [expandedTasks, setExpandedTasks] = useState<string[]>([]);
   const [viewingContractId, setViewingContractId] = useState<string | null>(null);
-  const [isExporting, setIsExporting] = useState(false);
 
   // Suspension Modal States
   const [isSuspensionModalOpen, setIsSuspensionModalOpen] = useState(false);
@@ -229,7 +228,6 @@ export default function OfficeTasksPage() {
 
     const client = clients.find(c => c.id === job.clientId);
 
-    // Send Chat Message to Office Group
     sendMessage(
       'office-group', 
       `ATTENZIONE: Il servizio "${item.name}" per il cliente ${client?.name || job.id} è stato sospeso.\nMotivo: ${suspensionData.trim()}`,
@@ -237,7 +235,6 @@ export default function OfficeTasksPage() {
       { clientName: client?.name, contractId: job.id }
     );
 
-    // Send Chat Message to the Consultant (creator)
     if (job.createdBy && job.createdBy !== authUser?.uid) {
       sendMessage(
         job.createdBy,
@@ -254,27 +251,46 @@ export default function OfficeTasksPage() {
     toast({ title: "Sospensione Segnalata in Chat" });
   };
 
-  const handleExportContractPdf = async () => {
-    if (!selectedViewContract) return;
-    setIsExporting(true);
-    try {
-      await downloadPdf('contract-graphical-view', `Contratto_${selectedViewContract.id}.pdf`);
-      toast({ title: "Esportazione Completata" });
-    } catch (err) {
-      toast({ title: "Errore Esportazione", variant: "destructive" });
-    } finally {
-      setIsExporting(false);
-    }
-  };
+  const handlePrintContract = () => {
+    const content = document.getElementById('contract-graphical-view');
+    if (!content) return;
 
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'pending': return <Badge variant="outline" className="bg-slate-50 text-slate-600 border-slate-200 uppercase text-[9px] font-black">In attesa</Badge>;
-      case 'in_progress': return <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200 uppercase text-[9px] font-black">In corso</Badge>;
-      case 'completed': return <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 uppercase text-[9px] font-black">Completato</Badge>;
-      case 'suspended': return <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 uppercase text-[9px] font-black">Sospeso</Badge>;
-      default: return <Badge variant="secondary">{status}</Badge>;
-    }
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) return;
+
+    const styles = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
+      .map(style => style.outerHTML)
+      .join('');
+
+    printWindow.document.write(`
+      <html>
+        <head>
+          <title>Stampa Contratto - ${selectedViewContract?.id}</title>
+          ${styles}
+          <style>
+            body { background: white !important; padding: 0 !important; margin: 0 !important; }
+            #contract-graphical-view { box-shadow: none !important; border: none !important; margin: 0 auto !important; width: 100% !important; max-width: none !important; }
+            @page { size: A4; margin: 15mm; }
+            @media print {
+              .no-print { display: none !important; }
+              body { -webkit-print-color-adjust: exact; }
+            }
+          </style>
+        </head>
+        <body>
+          ${content.outerHTML}
+          <script>
+            window.onload = () => {
+              setTimeout(() => {
+                window.print();
+                window.close();
+              }, 500);
+            };
+          </script>
+        </body>
+      </html>
+    `);
+    printWindow.document.close();
   };
 
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
@@ -483,7 +499,7 @@ export default function OfficeTasksPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Dettaglio Pratica (Replicata da Contratti) */}
+        {/* Modal Dettaglio Pratica */}
         <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
           <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
@@ -496,8 +512,8 @@ export default function OfficeTasksPage() {
                   </div>
                 </div>
                 <div className="flex gap-3">
-                  <Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10 px-5 shadow-sm bg-white" onClick={handleExportContractPdf} disabled={isExporting}>
-                    {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} Esporta PDF
+                  <Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10 px-5 shadow-sm bg-white" onClick={handlePrintContract}>
+                    <Printer className="h-4 w-4" /> Stampa Contratto
                   </Button>
                   <Badge className={cn("px-4 py-1.5 rounded-full font-black uppercase text-[10px] flex items-center", selectedViewContract?.status === 'active' ? "bg-green-600" : "bg-slate-400")}>{selectedViewContract?.status}</Badge>
                 </div>
@@ -554,7 +570,7 @@ export default function OfficeTasksPage() {
                                       <span className="text-[9px] font-black text-slate-400 uppercase">{file.size}</span>
                                     </div>
                                   </div>
-                                  <FileDown className="h-4 w-4 text-slate-400 group-hover:text-primary" />
+                                  <Download className="h-4 w-4 text-slate-400 group-hover:text-primary" />
                                 </div>
                               ))
                             ) : (
@@ -736,7 +752,6 @@ export default function OfficeTasksPage() {
                         </div>
                       </div>
 
-                      {/* Pagina Nuova: Elenco Corsisti (se presente) */}
                       {selectedViewContract?.items?.some(i => i.trainees && i.trainees.length > 0) && (
                         <div className="mt-20 pt-20 border-t-2 border-slate-100 page-break-before">
                           <div className="flex justify-between items-center mb-8">

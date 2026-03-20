@@ -19,7 +19,7 @@ import {
   Filter, 
   X, 
   Loader2, 
-  FileDown, 
+  Printer, 
   Download,
   FileText, 
   Info, 
@@ -91,7 +91,6 @@ import { useServices } from "@/lib/contexts/ServicesContext";
 import { useNotifications } from "@/lib/contexts/NotificationsContext";
 import { useChat } from "@/lib/contexts/ChatContext";
 import { useUser, useStorage } from "@/firebase";
-import { downloadPdf } from "@/lib/pdf-export";
 import { cn } from "@/lib/utils";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { Separator } from "@/components/ui/separator";
@@ -130,10 +129,8 @@ export default function ContrattiPage() {
   const [activeListTab, setActiveListTab] = useState<"active" | "drafts" | "archived">("active");
   const [isNewJobOpen, setIsNewJobOpen] = useState(false);
   const [viewingContractId, setViewingContractId] = useState<string | null>(null);
-  const [viewingPaymentsId, setViewingPaymentsId] = useState<string | null>(null);
   const [assigningWorkId, setAssigningWorkId] = useState<string | null>(null);
   const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
-  const [isExporting, setIsExporting] = useState(false);
 
   // Wizard State
   const [wizardStep, setWizardStep] = useState(1);
@@ -263,7 +260,6 @@ export default function ContrattiPage() {
       }
     }
 
-    // Filtriamo i record per escludere quelli provenienti dallo Scadenzario ('scheduled')
     baseJobs = baseJobs.filter(j => j.status !== 'scheduled');
 
     if (activeListTab === 'active') {
@@ -586,7 +582,6 @@ export default function ContrattiPage() {
 
     const nextPayments = [...(selectedPaymentContract.payments || []), newEntry];
     
-    // Check if fully paid
     const totalCollected = (selectedPaymentContract.initialPayment || 0) + 
                            nextPayments.reduce((acc, p) => acc + p.amount, 0) + 
                            (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
@@ -639,17 +634,46 @@ export default function ContrattiPage() {
     toast({ title: "Piano Rateale Rimosso" });
   };
 
-  const handleExportContractPdf = async () => {
-    if (!selectedViewContract) return;
-    setIsExporting(true);
-    try {
-      await downloadPdf('contract-graphical-view', `Contratto_${selectedViewContract.id}.pdf`);
-      toast({ title: "Esportazione Completata" });
-    } catch (err) {
-      toast({ title: "Errore Esportazione", variant: "destructive" });
-    } finally {
-      setIsExporting(false);
-    }
+  const handlePrintContract = () => {
+    const content = document.getElementById('contract-graphical-view');
+    if (!content) return;
+
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) return;
+
+    const styles = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
+      .map(style => style.outerHTML)
+      .join('');
+
+    printWindow.document.write(`
+      <html>
+        <head>
+          <title>Stampa Contratto - ${selectedViewContract?.id}</title>
+          ${styles}
+          <style>
+            body { background: white !important; padding: 0 !important; margin: 0 !important; }
+            #contract-graphical-view { box-shadow: none !important; border: none !important; margin: 0 auto !important; width: 100% !important; max-width: none !important; }
+            @page { size: A4; margin: 15mm; }
+            @media print {
+              .no-print { display: none !important; }
+              body { -webkit-print-color-adjust: exact; }
+            }
+          </style>
+        </head>
+        <body>
+          ${content.outerHTML}
+          <script>
+            window.onload = () => {
+              setTimeout(() => {
+                window.print();
+                window.close();
+              }, 500);
+            };
+          </script>
+        </body>
+      </html>
+    `);
+    printWindow.document.close();
   };
 
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
@@ -1095,8 +1119,8 @@ export default function ContrattiPage() {
                   </div>
                 </div>
                 <div className="flex gap-3">
-                  <Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10 px-5 shadow-sm bg-white" onClick={handleExportContractPdf} disabled={isExporting}>
-                    {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} Esporta PDF
+                  <Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10 px-5 shadow-sm bg-white" onClick={handlePrintContract}>
+                    <Printer className="h-4 w-4" /> Stampa Contratto
                   </Button>
                   <Badge className={cn("px-4 py-1.5 rounded-full font-black uppercase text-[10px] flex items-center", selectedViewContract?.status === 'active' ? "bg-green-600" : "bg-slate-400")}>{selectedViewContract?.status}</Badge>
                 </div>
@@ -1153,7 +1177,7 @@ export default function ContrattiPage() {
                                       <span className="text-[9px] font-black text-slate-400 uppercase">{file.size}</span>
                                     </div>
                                   </div>
-                                  <FileDown className="h-4 w-4 text-slate-400 group-hover:text-primary" />
+                                  <Download className="h-4 w-4 text-slate-400 group-hover:text-primary" />
                                 </div>
                               ))
                             ) : (
@@ -1335,7 +1359,6 @@ export default function ContrattiPage() {
                         </div>
                       </div>
 
-                      {/* Pagina Nuova: Elenco Corsisti (se presente) */}
                       {selectedViewContract?.items?.some(i => i.trainees && i.trainees.length > 0) && (
                         <div className="mt-20 pt-20 border-t-2 border-slate-100 page-break-before">
                           <div className="flex justify-between items-center mb-8">
@@ -1367,8 +1390,8 @@ export default function ContrattiPage() {
                                       <TableCell className="text-[9px] font-bold text-slate-700 uppercase">{t.jobRole}</TableCell>
                                       <TableCell>
                                         <div className="flex flex-col text-[8px] text-slate-500 gap-0.5">
-                                          <span className="flex items-center gap-1"><Mail className="h-2 w-2" /> {t.email}</span>
-                                          <span className="flex items-center gap-1"><Phone className="h-2 w-2" /> {t.phone}</span>
+                                          <span className="flex items-center gap-1"><Mail className="h-2.5 w-2.5" /> {t.email}</span>
+                                          <span className="flex items-center gap-1"><Phone className="h-2.5 w-2.5" /> {t.phone}</span>
                                         </div>
                                       </TableCell>
                                     </TableRow>
@@ -1707,46 +1730,4 @@ export default function ContrattiPage() {
       </div>
     </DashboardLayout>
   );
-}
-
-function SaveIcon(props: any) {
-  return (
-    <svg
-      {...props}
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
-      <polyline points="17 21 17 13 7 13 7 21" />
-      <polyline points="7 3 7 8 15 8" />
-    </svg>
-  )
-}
-
-function ArchiveIcon(props: any) {
-  return (
-    <svg
-      {...props}
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect width="20" height="5" x="2" y="3" rx="1" />
-      <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" />
-      <path d="M10 12h4" />
-    </svg>
-  )
 }
