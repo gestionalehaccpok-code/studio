@@ -41,18 +41,26 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     const id = `MSG-${Date.now()}`;
     const docRef = doc(firestore, 'chats', id);
     
-    const data: ChatMessage = {
+    // Costruiamo l'oggetto dati evitando chiavi con valore 'undefined'
+    const data: any = {
       id,
       senderId: authUser.uid,
       senderName: authUser.displayName || authUser.email?.split('@')[0] || 'Utente',
       receiverId,
-      text,
+      text: text || "",
       createdAt: new Date().toISOString(),
       isRead: false,
       systemType: type,
-      metadata,
-      attachment
     };
+
+    // Aggiungiamo i campi opzionali solo se definiti e non nulli
+    if (metadata !== undefined && metadata !== null) {
+      data.metadata = metadata;
+    }
+    
+    if (attachment !== undefined && attachment !== null) {
+      data.attachment = attachment;
+    }
 
     setDoc(docRef, data).catch(async () => {
       errorEmitter.emit('permission-error', new FirestorePermissionError({
