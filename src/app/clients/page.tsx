@@ -31,7 +31,8 @@ import {
   FlaskConical,
   Droplets,
   Pizza,
-  Calendar
+  Calendar,
+  Link2
 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -121,6 +122,7 @@ export default function ClientsPage() {
 
   // Filters State
   const [searchQuery, setSearchQuery] = useState("");
+  const [groupFilter, setGroupFilter] = useState("");
   const [userFilter, setUserFilter] = useState("all");
   const [regionFilter, setRegionFilter] = useState("all");
   const [provinceFilter, setProvinceFilter] = useState("all");
@@ -164,6 +166,7 @@ export default function ClientsPage() {
 
     return listByTab.filter(c => {
       const matchesSearch = c.name.toLowerCase().includes(searchQuery.toLowerCase()) || (c.vatNumber || "").includes(searchQuery);
+      const matchesGroup = !groupFilter || (c.groupName || "").toLowerCase().includes(groupFilter.toLowerCase());
       const clientRegion = PROVINCE_TO_REGION[c.province?.toUpperCase()] || "";
       const matchesRegion = regionFilter === "all" || clientRegion === regionFilter;
       const matchesUser = userFilter === "all" || (c.assignedUserIds || []).includes(userFilter);
@@ -176,9 +179,9 @@ export default function ClientsPage() {
         matchesService = clientCategories.includes(serviceFilter);
       }
       
-      return matchesSearch && matchesRegion && matchesUser && matchesProvince && matchesService;
+      return matchesSearch && matchesGroup && matchesRegion && matchesUser && matchesProvince && matchesService;
     }).sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
-  }, [baseAccessibleClients, activeTab, searchQuery, regionFilter, userFilter, provinceFilter, serviceFilter, jobs, catalogServices]);
+  }, [baseAccessibleClients, activeTab, searchQuery, groupFilter, regionFilter, userFilter, provinceFilter, serviceFilter, jobs, catalogServices]);
 
   const paginatedClients = useMemo(() => {
     const startIndex = (currentPage - 1) * pageSize;
@@ -189,7 +192,7 @@ export default function ClientsPage() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, userFilter, regionFilter, provinceFilter, serviceFilter, activeTab, pageSize]);
+  }, [searchQuery, groupFilter, userFilter, regionFilter, provinceFilter, serviceFilter, activeTab, pageSize]);
 
   const uniqueProvinces = useMemo(() => {
     return Array.from(new Set(baseAccessibleClients.map(c => c.province?.toUpperCase()).filter(Boolean))).sort();
@@ -497,12 +500,20 @@ export default function ClientsPage() {
         </div>
 
         <Card className="shadow-sm border-none bg-white p-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-6 items-end">
+          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-6 items-end">
             <div className="space-y-1.5">
               <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Cerca Cliente</Label>
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input placeholder="Ragione sociale o P.IVA..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs" value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Gruppo / Holding</Label>
+              <div className="relative">
+                <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input placeholder="Filtra gruppo..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs" value={groupFilter} onChange={e=>setGroupFilter(e.target.value)} />
               </div>
             </div>
             
@@ -553,7 +564,7 @@ export default function ClientsPage() {
             </div>
 
             <div className="flex items-center gap-2">
-              <Button variant="ghost" size="sm" onClick={() => { setSearchQuery(""); setUserFilter("all"); setRegionFilter("all"); setProvinceFilter("all"); setServiceFilter("all"); }} className="text-[10px] font-black uppercase gap-2 h-10 px-4">
+              <Button variant="ghost" size="sm" onClick={() => { setSearchQuery(""); setGroupFilter(""); setUserFilter("all"); setRegionFilter("all"); setProvinceFilter("all"); setServiceFilter("all"); }} className="text-[10px] font-black uppercase gap-2 h-10 px-4">
                 <X className="h-3 w-3" /> Reset
               </Button>
             </div>
@@ -827,7 +838,7 @@ export default function ClientsPage() {
               </div>
             </DialogHeader>
             <div className="flex-1 overflow-hidden flex flex-col">
-              <Tabs defaultValue="info" className="flex-1 flex flex-col">
+              <Tabs defaultValue="info" className="flex-1 flex flex-col min-h-0">
                 <div className="px-8 border-b bg-white">
                   <TabsList className="bg-transparent border-none p-0 h-14">
                     <TabsTrigger value="info" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold">Informazioni Anagrafiche</TabsTrigger>
@@ -836,11 +847,32 @@ export default function ClientsPage() {
                     <TabsTrigger value="sicurezza" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold flex gap-2">SICUREZZA <Badge variant="secondary" className="text-[9px] font-black">{(formData.documents || []).filter(d => d.section === 'sicurezza').length}</Badge></TabsTrigger>
                   </TabsList>
                 </div>
-                <div className="flex-1 overflow-y-auto p-8 bg-slate-50/30">
-                  <TabsContent value="info" className="m-0 max-w-4xl mx-auto"><ClientForm formData={formData} setFormData={setFormData} isEdit /></TabsContent>
-                  <TabsContent value="servizi" className="m-0 max-w-5xl mx-auto"><ServicesTab /></TabsContent>
-                  <TabsContent value="haccp" className="m-0 h-full"><DocumentSection section="haccp" /></TabsContent>
-                  <TabsContent value="sicurezza" className="m-0 h-full"><DocumentSection section="sicurezza" /></TabsContent>
+                
+                <div className="flex-1 overflow-hidden">
+                  <TabsContent value="info" className="m-0 h-full">
+                    <ScrollArea className="h-full p-8 bg-slate-50/30">
+                      <div className="max-w-4xl mx-auto">
+                        <ClientForm formData={formData} setFormData={setFormData} isEdit />
+                      </div>
+                    </ScrollArea>
+                  </TabsContent>
+                  <TabsContent value="servizi" className="m-0 h-full">
+                    <ScrollArea className="h-full p-8 bg-slate-50/30">
+                      <div className="max-w-5xl mx-auto">
+                        <ServicesTab />
+                      </div>
+                    </ScrollArea>
+                  </TabsContent>
+                  <TabsContent value="haccp" className="m-0 h-full">
+                    <ScrollArea className="h-full p-8 bg-slate-50/30">
+                      <DocumentSection section="haccp" />
+                    </ScrollArea>
+                  </TabsContent>
+                  <TabsContent value="sicurezza" className="m-0 h-full">
+                    <ScrollArea className="h-full p-8 bg-slate-50/30">
+                      <DocumentSection section="sicurezza" />
+                    </ScrollArea>
+                  </TabsContent>
                 </div>
               </Tabs>
             </div>
