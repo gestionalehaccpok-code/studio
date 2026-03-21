@@ -737,7 +737,7 @@ export default function ScadenzarioPage() {
                           return u.role !== 'ufficio';
                         }
                         if (currentUserProfile?.role === 'capo area') {
-                          return u.id === currentUserProfile.id || (currentUserProfile.managedConsultantIds || []).includes(u.id);
+                          return u.id === currentUserProfile.id || (currentUserProfile.managedConsultantIds || []).includes(cons.id);
                         }
                         return false;
                       })
@@ -1425,7 +1425,9 @@ export default function ScadenzarioPage() {
                                   <div key={t.id || idx} className="p-3 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
                                     <div className="min-w-0">
                                       <p className="text-xs font-black uppercase truncate">{t.name}</p>
-                                      <p className="text-[9px] text-muted-foreground font-bold truncate">{t.jobRole}</p>
+                                      <p className="text-[9px] text-muted-foreground font-bold truncate">
+                                        {t.jobRole} • {t.birthPlace} ({t.birthDate ? format(parseISO(t.birthDate), 'dd/MM/yy') : '-'})
+                                      </p>
                                     </div>
                                     <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleRemoveTrainee(item.id, t.id!)}>
                                       <X className="h-3.5 w-3.5" />
@@ -1435,9 +1437,13 @@ export default function ScadenzarioPage() {
                               </div>
 
                               <div className="p-6 bg-slate-50/50 rounded-2xl border border-dashed space-y-4">
-                                <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                   <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Nominativo</Label><Input value={traineeForm.name} onChange={e=>setTraineeForm({...traineeForm, name:e.target.value})} className="h-9 text-xs" /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Luogo di Nascita</Label><Input value={traineeForm.birthPlace} onChange={e=>setTraineeForm({...traineeForm, birthPlace:e.target.value})} className="h-9 text-xs" /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Data di Nascita</Label><Input type="date" value={traineeForm.birthDate} onChange={e=>setTraineeForm({...traineeForm, birthDate:e.target.value})} className="h-9 text-xs" /></div>
                                   <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Mansione</Label><Input value={traineeForm.jobRole} onChange={e=>setTraineeForm({...traineeForm, jobRole:e.target.value})} className="h-9 text-xs" /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Telefono</Label><Input value={traineeForm.phone} onChange={e=>setTraineeForm({...traineeForm, phone:e.target.value})} className="h-9 text-xs" /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Email</Label><Input type="email" value={traineeForm.email} onChange={e=>setTraineeForm({...traineeForm, email:e.target.value})} className="h-9 text-xs" /></div>
                                 </div>
                                 <Button size="sm" variant="outline" className="w-full h-10 rounded-xl font-bold gap-2" onClick={() => handleAddTrainee(item.id)}>
                                   <UserPlus className="h-4 w-4" /> Aggiungi Corsista
@@ -1477,7 +1483,7 @@ export default function ScadenzarioPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Selezione Servizio Catalogo Perfezionata */}
+        {/* Modal Selezione Servizio Catalogo */}
         <Dialog open={isServiceModalOpen} onOpenChange={setIsServiceModalOpen}>
           <DialogContent className="sm:max-w-[1000px] h-[85vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-6 border-b bg-slate-50/50">
@@ -1488,9 +1494,7 @@ export default function ScadenzarioPage() {
             </DialogHeader>
             
             <div className="flex-1 flex overflow-hidden">
-              {/* Contenuto Principale: Ricerca, Sottocategorie e Grid */}
               <div className="flex-1 flex flex-col overflow-hidden bg-white">
-                {/* Top Bar: Ricerca e Sottocategorie */}
                 <div className="p-6 border-b space-y-4">
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -1527,7 +1531,6 @@ export default function ScadenzarioPage() {
                   )}
                 </div>
 
-                {/* Grid Servizi */}
                 <ScrollArea className="flex-1 p-6">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-10">
                     {catalogServices.filter(s => 
@@ -1562,7 +1565,6 @@ export default function ScadenzarioPage() {
                 </ScrollArea>
               </div>
 
-              {/* Sidebar Destra: Categorie */}
               <div className="w-64 border-l bg-slate-50 flex flex-col overflow-hidden">
                 <div className="p-4 border-b bg-slate-100/50">
                   <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Macro Categorie</Label>
