@@ -25,7 +25,13 @@ import {
   Archive,
   ArchiveRestore,
   Filter,
-  Info
+  Info,
+  Briefcase,
+  ClipboardCheck,
+  FlaskConical,
+  Droplets,
+  Pizza,
+  Calendar
 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -45,7 +51,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
-import { format } from "date-fns";
+import { format, parseISO } from "date-fns";
 import { cn } from "@/lib/utils";
 import { uploadFileToStorage, deleteFileFromStorage } from "@/lib/storage-utils";
 import {
@@ -348,48 +354,127 @@ export default function ClientsPage() {
             </div>
           </Card>
 
-          <ScrollArea className="flex-1 -mx-2 px-2">
-            <div className="space-y-8 pb-8">
-              {categories.map(category => {
-                const categoryDocs = (formData.documents || []).filter(d => d.section === section && d.category === category);
-                if (categoryDocs.length === 0) return null;
-                return (
-                  <div key={category} className="space-y-4">
-                    <div className="flex items-center gap-3">
-                      <div className={cn("h-1.5 w-1.5 rounded-full", isHaccp ? "bg-primary" : "bg-orange-500")} />
-                      <h4 className="text-xs font-black uppercase text-slate-500 tracking-widest">{category}</h4>
-                      <Badge variant="secondary" className="text-[9px] font-black bg-slate-100 text-slate-400 border-none">{categoryDocs.length}</Badge>
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {categoryDocs.map(doc => (
-                        <Card key={doc.id} className="border-none shadow-sm bg-white p-4 group hover:ring-2 ring-primary/10 transition-all">
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-3 min-w-0">
-                              <div className={cn("p-2 rounded-lg", isHaccp ? "bg-blue-50 text-primary" : "bg-orange-50 text-orange-600")}>
-                                <FileText className="h-5 w-5" />
-                              </div>
-                              <div className="flex flex-col min-w-0">
-                                <span className="text-xs font-bold text-slate-700 truncate pr-2">{doc.name}</span>
-                                <span className="text-[9px] text-muted-foreground font-black uppercase">{doc.size} • {doc.uploadedAt}</span>
-                              </div>
+          <div className="space-y-8 pb-8">
+            {categories.map(category => {
+              const categoryDocs = (formData.documents || []).filter(d => d.section === section && d.category === category);
+              if (categoryDocs.length === 0) return null;
+              return (
+                <div key={category} className="space-y-4">
+                  <div className="flex items-center gap-3">
+                    <div className={cn("h-1.5 w-1.5 rounded-full", isHaccp ? "bg-primary" : "bg-orange-500")} />
+                    <h4 className="text-xs font-black uppercase text-slate-500 tracking-widest">{category}</h4>
+                    <Badge variant="secondary" className="text-[9px] font-black bg-slate-100 text-slate-400 border-none">{categoryDocs.length}</Badge>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {categoryDocs.map(doc => (
+                      <Card key={doc.id} className="border-none shadow-sm bg-white p-4 group hover:ring-2 ring-primary/10 transition-all">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className={cn("p-2 rounded-lg", isHaccp ? "bg-blue-50 text-primary" : "bg-orange-50 text-orange-600")}>
+                              <FileText className="h-5 w-5" />
                             </div>
-                            <div className="flex gap-1">
-                              <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-primary hover:bg-primary/5" onClick={() => handleFileView(doc.url)} title="Visualizza">
-                                <Eye className="h-4 w-4" />
-                              </Button>
-                              <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-destructive hover:bg-red-50" onClick={() => handleRemoveClientDoc(doc.id)} title="Rimuovi">
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
+                            <div className="flex flex-col min-w-0">
+                              <span className="text-xs font-bold text-slate-700 truncate pr-2">{doc.name}</span>
+                              <span className="text-[9px] text-muted-foreground font-black uppercase">{doc.size} • {doc.uploadedAt}</span>
                             </div>
                           </div>
-                        </Card>
-                      ))}
+                          <div className="flex gap-1">
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-primary hover:bg-primary/5" onClick={() => handleFileView(doc.url)} title="Visualizza">
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-destructive hover:bg-red-50" onClick={() => handleRemoveClientDoc(doc.id)} title="Rimuovi">
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      </Card>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const ServicesTab = () => {
+    if (!selectedClient) return null;
+    const clientJobs = jobs.filter(j => j.clientId === selectedClient.id && j.status !== 'scheduled');
+    const clientReports = reports.filter(r => r.clientId === selectedClient.id);
+
+    return (
+      <div className="space-y-10 pb-10">
+        <div className="space-y-6">
+          <div className="flex items-center gap-3 px-2">
+            <div className="p-2 bg-primary/10 text-primary rounded-lg"><Briefcase className="h-5 w-5" /></div>
+            <h3 className="text-xl font-black uppercase tracking-tight">Contratti e Commesse</h3>
+          </div>
+          <div className="grid gap-4">
+            {clientJobs.map(job => (
+              <Card key={job.id} className="p-5 border-none shadow-sm bg-white hover:ring-2 ring-primary/10 transition-all">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-3">
+                      <span className="font-black text-sm text-primary uppercase">{job.id}</span>
+                      <Badge variant="outline" className="text-[8px] font-black uppercase">{job.status}</Badge>
+                    </div>
+                    <p className="text-xs font-bold text-slate-700">{job.title || "Contratto Servizi"}</p>
+                    <p className="text-[10px] text-muted-foreground flex items-center gap-1.5 font-medium">
+                      <Calendar className="h-3 w-3" /> Stipula: {format(parseISO(job.startDate), 'dd/MM/yyyy')}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[10px] font-black text-muted-foreground uppercase mb-1">Valore Totale</p>
+                    <p className="text-lg font-black text-slate-800">€{job.value?.toLocaleString('it-IT')}</p>
+                    <Badge variant="secondary" className="text-[8px] font-black uppercase bg-slate-100 text-slate-500 mt-1">{job.paymentStatus?.replace('_', ' ')}</Badge>
+                  </div>
+                </div>
+              </Card>
+            ))}
+            {clientJobs.length === 0 && (
+              <div className="p-8 text-center bg-slate-50 rounded-3xl border border-dashed text-slate-400 italic text-xs">
+                Nessun contratto attivo o storico trovato per questo cliente.
+              </div>
+            )}
+          </div>
+        </div>
+
+        <Separator className="bg-slate-200" />
+
+        <div className="space-y-6">
+          <div className="flex items-center gap-3 px-2">
+            <div className="p-2 bg-green-50 text-green-600 rounded-lg"><ClipboardCheck className="h-5 w-5" /></div>
+            <h3 className="text-xl font-black uppercase tracking-tight">Rapporti d'Ispezione Emessi</h3>
+          </div>
+          <div className="grid gap-4">
+            {clientReports.map(report => (
+              <Card key={report.id} className="p-5 border-none shadow-sm bg-white hover:ring-2 ring-green-100 transition-all">
+                <div className="flex items-center justify-between">
+                  <div className="space-y-1">
+                    <span className="font-mono text-xs font-black text-green-600 uppercase">{report.id}</span>
+                    <p className="text-[10px] text-muted-foreground font-bold flex items-center gap-1.5">
+                      <Calendar className="h-3 w-3" /> Data Sopralluogo: {report.date}
+                    </p>
+                    <div className="flex flex-wrap gap-1.5 mt-2">
+                      {report.inspectionData?.tamponi?.length ? <Badge variant="outline" className="bg-blue-50 text-blue-700 border-none text-[8px] font-black gap-1"><FlaskConical className="h-2.5 w-2.5" /> TAMPONI</Badge> : null}
+                      {report.inspectionData?.prelieviAcqua?.length ? <Badge variant="outline" className="bg-cyan-50 text-cyan-700 border-none text-[8px] font-black gap-1"><Droplets className="h-2.5 w-2.5" /> ACQUA</Badge> : null}
+                      {report.inspectionData?.prelieviAlimenti?.length ? <Badge variant="outline" className="bg-orange-50 text-orange-700 border-none text-[8px] font-black gap-1"><Pizza className="h-2.5 w-2.5" /> ALIMENTI</Badge> : null}
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          </ScrollArea>
+                  <Button variant="ghost" size="icon" className="h-10 w-10 text-slate-400 hover:text-green-600" title="Vedi Verbale">
+                    <ChevronRight className="h-5 w-5" />
+                  </Button>
+                </div>
+              </Card>
+            ))}
+            {clientReports.length === 0 && (
+              <div className="p-8 text-center bg-slate-50 rounded-3xl border border-dashed text-slate-400 italic text-xs">
+                Nessun rapporto di ispezione registrato per questo cliente.
+              </div>
+            )}
+          </div>
         </div>
       </div>
     );
@@ -745,12 +830,14 @@ export default function ClientsPage() {
                 <div className="px-8 border-b bg-white">
                   <TabsList className="bg-transparent border-none p-0 h-14">
                     <TabsTrigger value="info" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold">Informazioni Anagrafiche</TabsTrigger>
+                    <TabsTrigger value="servizi" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold">Servizi e Verbali</TabsTrigger>
                     <TabsTrigger value="haccp" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold flex gap-2">HACCP <Badge variant="secondary" className="text-[9px] font-black">{(formData.documents || []).filter(d => d.section === 'haccp').length}</Badge></TabsTrigger>
                     <TabsTrigger value="sicurezza" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold flex gap-2">SICUREZZA <Badge variant="secondary" className="text-[9px] font-black">{(formData.documents || []).filter(d => d.section === 'sicurezza').length}</Badge></TabsTrigger>
                   </TabsList>
                 </div>
                 <div className="flex-1 overflow-y-auto p-8 bg-slate-50/30">
                   <TabsContent value="info" className="m-0 max-w-4xl mx-auto"><ClientForm formData={formData} setFormData={setFormData} isEdit /></TabsContent>
+                  <TabsContent value="servizi" className="m-0 max-w-5xl mx-auto"><ServicesTab /></TabsContent>
                   <TabsContent value="haccp" className="m-0 h-full"><DocumentSection section="haccp" /></TabsContent>
                   <TabsContent value="sicurezza" className="m-0 h-full"><DocumentSection section="sicurezza" /></TabsContent>
                 </div>
