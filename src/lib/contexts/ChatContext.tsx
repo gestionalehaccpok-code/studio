@@ -2,9 +2,9 @@
 "use client";
 
 import React, { createContext, useContext, useMemo, useCallback, useEffect, useRef } from 'react';
-import { ChatMessage, User } from '@/lib/types';
+import { ChatMessage } from '@/lib/types';
 import { useFirestore, useCollection, useUser, useMemoFirebase } from '@/firebase';
-import { collection, doc, setDoc, updateDoc, query, orderBy, writeBatch } from 'firebase/firestore';
+import { collection, addDoc, doc, query, orderBy, writeBatch } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 
@@ -13,7 +13,6 @@ interface ChatContextType {
   unreadCount: number;
   isLoading: boolean;
   sendMessage: (receiverId: string, text: string, type?: ChatMessage['systemType'], metadata?: any, attachment?: ChatMessage['attachment']) => void;
-  markAsRead: (messageId: string) => void;
   markThreadAsRead: (threadId: string) => Promise<void>;
   getUnreadCountForThread: (threadId: string) => number;
 }
@@ -35,11 +34,12 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
   const { data: messages, isLoading } = useCollection<ChatMessage>(messagesQuery);
 
+  // Gestione notifica sonora per nuovi messaggi in arrivo
   useEffect(() => {
     if (!messages || isLoading || !authUser) return;
 
     if (isFirstLoad.current) {
-      prevMessagesCount.current = (messages || []).length;
+      prevMessagesCount.current = messages.length;
       isFirstLoad.current = false;
       return;
     }
@@ -67,11 +67,9 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   ) => {
     if (!firestore || !authUser) return;
     
-    const id = `MSG-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-    const docRef = doc(firestore, 'chats', id);
+    const chatsRef = collection(firestore, 'chats');
     
     const data: any = {
-      id,
       senderId: authUser.uid,
       senderName: authUser.displayName || authUser.email?.split('@')[0] || 'Utente',
       receiverId,
@@ -84,24 +82,19 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     if (metadata) data.metadata = metadata;
     if (attachment) data.attachment = attachment;
 
-    setDoc(docRef, data).catch(async () => {
+    addDoc(chatsRef, data).catch(async () => {
       errorEmitter.emit('permission-error', new FirestorePermissionError({
-        path: docRef.path,
+        path: chatsRef.path,
         operation: 'create',
         requestResourceData: data,
       }));
     });
   }, [firestore, authUser]);
 
-  const markAsRead = useCallback((messageId: string) => {
-    if (!firestore) return;
-    const docRef = doc(firestore, 'chats', messageId);
-    updateDoc(docRef, { isRead: true }).catch(() => {});
-  }, [firestore]);
-
   const markThreadAsRead = useCallback(async (threadId: string) => {
     if (!firestore || !authUser || !messages) return;
 
+    // Filtra solo i messaggi non letti inviati dall'interlocutore selezionato a me
     const unreadInThread = messages.filter(m => 
       !m.isRead && m.senderId === threadId && m.receiverId === authUser.uid
     );
@@ -117,7 +110,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     try {
       await batch.commit();
     } catch (err) {
-      console.error("Error marking thread as read:", err);
+      console.error("Errore nel marcare i messaggi come letti:", err);
     }
   }, [firestore, authUser, messages]);
 
@@ -137,7 +130,6 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       unreadCount, 
       isLoading, 
       sendMessage, 
-      markAsRead, 
       markThreadAsRead,
       getUnreadCountForThread 
     }}>

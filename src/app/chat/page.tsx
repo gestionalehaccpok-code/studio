@@ -19,7 +19,8 @@ import {
   FileDown,
   Image as ImageIcon,
   Check,
-  CheckCheck
+  CheckCheck,
+  MessageSquare
 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useChat } from "@/lib/contexts/ChatContext";
@@ -46,6 +47,7 @@ export default function ChatPage() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Filtra la lista utenti escludendo se stessi e applicando la ricerca
   const filteredUsers = useMemo(() => {
     return users
       .filter(u => 
@@ -60,13 +62,14 @@ export default function ChatPage() {
       });
   }, [users, authUser, searchUser, getUnreadCountForThread]);
 
-  // Se non c'è nessuno selezionato, seleziona il primo con messaggi non letti o il primo della lista
+  // Seleziona automaticamente il primo utente se nessuno è selezionato
   useEffect(() => {
     if (!selectedReceiverId && filteredUsers.length > 0) {
       setSelectedReceiverId(filteredUsers[0].id);
     }
   }, [filteredUsers, selectedReceiverId]);
 
+  // Recupera i messaggi per la conversazione corrente
   const currentThreadMessages = useMemo(() => {
     if (!selectedReceiverId || !authUser) return [];
     return messages.filter(m => 
@@ -75,6 +78,7 @@ export default function ChatPage() {
     );
   }, [messages, selectedReceiverId, authUser]);
 
+  // Gestione scroll automatico e lettura messaggi
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollIntoView({ behavior: 'smooth' });
@@ -108,7 +112,7 @@ export default function ChatPage() {
       }
     }
 
-    sendMessage(selectedReceiverId, messageText, 'direct', null, attachmentData);
+    sendMessage(selectedReceiverId, messageText, 'direct', undefined, attachmentData);
     setMessageText("");
     setSelectedFile(null);
     setIsUploading(false);
@@ -150,7 +154,7 @@ export default function ChatPage() {
           <ScrollArea className="flex-1">
             <div className="p-3 space-y-1">
               <div className="py-2 px-4">
-                <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Conversazioni</p>
+                <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Conversazioni Dirette</p>
               </div>
 
               {filteredUsers.map(user => {
@@ -315,23 +319,4 @@ export default function ChatPage() {
       </div>
     </DashboardLayout>
   );
-}
-
-function MessageSquare(props: any) {
-  return (
-    <svg
-      {...props}
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-    </svg>
-  )
 }
