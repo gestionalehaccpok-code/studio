@@ -81,12 +81,13 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { Contract, ContractLineItem, Service, Category, TraineeInfo } from "@/lib/types";
 import { useRouter } from "next/navigation";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 const PROVINCE_TO_REGION: Record<string, string> = {
   'CH': 'Abruzzo', 'AQ': 'Abruzzo', 'PE': 'Abruzzo', 'TE': 'Abruzzo',
@@ -127,7 +128,7 @@ interface PlannedItem {
   price: number;
   trainees?: TraineeInfo[];
   description?: string;
-  isReconciled?: boolean;
+  reconciled?: boolean;
 }
 
 export default function ScadenzarioPage() {
@@ -136,10 +137,8 @@ export default function ScadenzarioPage() {
   const { users } = useUsers();
   const { sendMessage } = useChat();
   const { services: catalogServices, categories, inspectionSettings } = useServices();
-  const { addNotification } = useNotifications();
   const { user: authUser } = useUser();
   const { toast } = useToast();
-  const router = useRouter();
   
   const [isMounted, setIsMounted] = useState(false);
 
@@ -174,6 +173,7 @@ export default function ScadenzarioPage() {
   const [selectedSubcategory, setSelectedSubcategory] = useState<string>("all");
   const [plannedItems, setPlannedItems] = useState<PlannedItem[]>([]);
   const [itemsToReconcile, setItemsToReconcile] = useState<any[]>([]);
+  const [serviceSearch, setServiceSearch] = useState("");
 
   // Sampling Choice State
   const [samplingType, setSamplingType] = useState<'tamponi' | 'acqua' | 'alimenti'>('tamponi');
@@ -210,7 +210,6 @@ export default function ScadenzarioPage() {
 
   useEffect(() => {
     setIsMounted(true);
-    const now = new Date();
     setStartDateRange();
   }, []);
 
@@ -1474,7 +1473,98 @@ export default function ScadenzarioPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modals for services and sampling remain unchanged... */}
+        {/* Modal Selezione Servizio Catalogo */}
+        <Dialog open={isServiceModalOpen} onOpenChange={setIsServiceModalOpen}>
+          <DialogContent className="sm:max-w-[800px] h-[80vh] flex flex-col p-0 overflow-hidden">
+            <DialogHeader className="p-6 border-b bg-slate-50/50">
+              <DialogTitle className="text-xl font-black uppercase">Aggiungi Servizio da Catalogo</DialogTitle>
+            </DialogHeader>
+            <div className="flex-1 overflow-hidden flex flex-col">
+              <div className="p-6 border-b space-y-4">
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input 
+                    placeholder="Cerca servizio..." 
+                    className="pl-9 h-11 rounded-xl"
+                    value={serviceSearch}
+                    onChange={(e) => setServiceSearch(e.target.value)}
+                  />
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant={selectedCategory === 'all' ? 'default' : 'outline'} size="sm" onClick={() => setSelectedCategory('all')} className="h-7 text-[9px] font-black uppercase rounded-full">Tutte</Button>
+                  {categories.map(c => (
+                    <Button key={c.id} variant={selectedCategory === c.name ? 'default' : 'outline'} size="sm" onClick={() => { setSelectedCategory(c.name); setSelectedSubcategory('all'); }} className="h-7 text-[9px] font-black uppercase rounded-full">{c.name}</Button>
+                  ))}
+                </div>
+              </div>
+              <ScrollArea className="flex-1 p-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {catalogServices.filter(s => 
+                    (selectedCategory === 'all' || s.category === selectedCategory) &&
+                    (s.name.toLowerCase().includes(serviceSearch.toLowerCase()))
+                  ).map(service => (
+                    <Card key={service.id} className="p-4 hover:ring-2 ring-primary/20 cursor-pointer transition-all bg-white shadow-sm border-none" onClick={() => { handleAddService(service); setIsServiceModalOpen(false); }}>
+                      <p className="font-black text-xs uppercase text-slate-800">{service.name}</p>
+                      <p className="text-[9px] font-bold text-muted-foreground uppercase">{service.category} • {service.subcategory}</p>
+                      <p className="text-xs font-black text-primary mt-2">€{service.price.toLocaleString('it-IT')}</p>
+                    </Card>
+                  ))}
+                </div>
+              </ScrollArea>
+            </div>
+            <DialogFooter className="p-4 border-t bg-slate-50/50">
+              <Button variant="ghost" onClick={() => setIsServiceModalOpen(false)}>Annulla</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Campionamento Tecnico */}
+        <Dialog open={isSamplingModalOpen} onOpenChange={setIsSamplingModalOpen}>
+          <DialogContent className="sm:max-w-[500px]">
+            <DialogHeader>
+              <DialogTitle className="text-xl font-black uppercase flex items-center gap-2">
+                <Beaker className="h-6 w-6 text-primary" /> Pianifica Campionamento
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-6 py-4">
+              <div className="space-y-3">
+                <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Tipologia Campionamento</Label>
+                <RadioGroup value={samplingType} onValueChange={(v: any) => { setSamplingType(v); setSamplingAnalysisId(""); }} className="grid grid-cols-3 gap-4">
+                  <div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center transition-all", samplingType === 'tamponi' ? "border-primary bg-primary/5 shadow-inner" : "border-slate-100 bg-slate-50")} onClick={() => setSamplingType('tamponi')}>
+                    <FlaskConical className="h-5 w-5 mx-auto mb-2" />
+                    <span className="text-[10px] font-black uppercase">Tamponi</span>
+                  </div>
+                  <div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center transition-all", samplingType === 'acqua' ? "border-blue-500 bg-blue-50 shadow-inner" : "border-slate-100 bg-slate-50")} onClick={() => setSamplingType('acqua')}>
+                    <Droplets className="h-5 w-5 mx-auto mb-2 text-blue-500" />
+                    <span className="text-[10px] font-black uppercase">Acqua</span>
+                  </div>
+                  <div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center transition-all", samplingType === 'alimenti' ? "border-orange-500 bg-orange-50 shadow-inner" : "border-slate-100 bg-slate-50")} onClick={() => setSamplingType('alimenti')}>
+                    <Pizza className="h-5 w-5 mx-auto mb-2 text-orange-500" />
+                    <span className="text-[10px] font-black uppercase">Alimenti</span>
+                  </div>
+                </RadioGroup>
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Analisi Specifica</Label>
+                <Select value={samplingAnalysisId} onValueChange={setSamplingAnalysisId}>
+                  <SelectTrigger className="h-12 rounded-xl">
+                    <SelectValue placeholder="Seleziona analisi..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(inspectionSettings[samplingType] || []).map(a => (
+                      <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setIsSamplingModalOpen(false)}>Annulla</Button>
+              <Button onClick={handleAddSampling} disabled={!samplingAnalysisId} className="px-8 font-black">Aggiungi alla Lista</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </DashboardLayout>
   );
