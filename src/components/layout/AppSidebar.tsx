@@ -15,6 +15,7 @@ import {
   Beaker,
   Library,
   MessageSquare,
+  Target,
 } from "lucide-react";
 import {
   Sidebar,
@@ -57,6 +58,7 @@ export function AppSidebar() {
     const items = [
       { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
       { name: "Messaggi", href: "/chat", icon: MessageSquare, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'], badge: unreadCount },
+      { name: "Analisi Team", href: "/team-analysis", icon: Target, roles: ['superadmin'] },
       { name: "Le mie Lavorazioni", href: "/office-tasks", icon: ClipboardList, roles: ['superadmin', 'ufficio'] },
       { name: "Clienti", href: "/clients", icon: Users, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
       { name: "Contratti", href: "/contracts", icon: FileText, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
