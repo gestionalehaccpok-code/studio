@@ -60,7 +60,8 @@ import {
   Clock,
   MessageSquare,
   Info,
-  Tag
+  Tag,
+  Layers
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -666,6 +667,9 @@ export default function ScadenzarioPage() {
     setIsManageModalOpen(true);
   };
 
+  const currentCategoryObj = useMemo(() => categories.find(c => c.name === selectedCategory), [categories, selectedCategory]);
+  const availableSubcategoriesInModal = useMemo(() => currentCategoryObj?.subcategories || [], [currentCategoryObj]);
+
   if (!isMounted) return null;
 
   return (
@@ -1196,7 +1200,7 @@ export default function ScadenzarioPage() {
                 disabled={!rectifyReason.trim() || isSendingRectify}
                 className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl shadow-lg gap-2"
               >
-                {isSendingRectify ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Invia Richiesta
+                {isSendingRectify ? <Loader2 className="h-4 w-4 animate-spin" /> : <Edit2 className="h-4 w-4" />} Invia Richiesta
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -1473,47 +1477,128 @@ export default function ScadenzarioPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Selezione Servizio Catalogo */}
+        {/* Modal Selezione Servizio Catalogo Perfezionata */}
         <Dialog open={isServiceModalOpen} onOpenChange={setIsServiceModalOpen}>
-          <DialogContent className="sm:max-w-[800px] h-[80vh] flex flex-col p-0 overflow-hidden">
+          <DialogContent className="sm:max-w-[1000px] h-[85vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-6 border-b bg-slate-50/50">
-              <DialogTitle className="text-xl font-black uppercase">Aggiungi Servizio da Catalogo</DialogTitle>
-            </DialogHeader>
-            <div className="flex-1 overflow-hidden flex flex-col">
-              <div className="p-6 border-b space-y-4">
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input 
-                    placeholder="Cerca servizio..." 
-                    className="pl-9 h-11 rounded-xl"
-                    value={serviceSearch}
-                    onChange={(e) => setServiceSearch(e.target.value)}
-                  />
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button variant={selectedCategory === 'all' ? 'default' : 'outline'} size="sm" onClick={() => setSelectedCategory('all')} className="h-7 text-[9px] font-black uppercase rounded-full">Tutte</Button>
-                  {categories.map(c => (
-                    <Button key={c.id} variant={selectedCategory === c.name ? 'default' : 'outline'} size="sm" onClick={() => { setSelectedCategory(c.name); setSelectedSubcategory('all'); }} className="h-7 text-[9px] font-black uppercase rounded-full">{c.name}</Button>
-                  ))}
-                </div>
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-primary text-white rounded-lg"><Layers className="h-6 w-6" /></div>
+                <DialogTitle className="text-2xl font-black uppercase tracking-tight">Catalogo Prestazioni</DialogTitle>
               </div>
-              <ScrollArea className="flex-1 p-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {catalogServices.filter(s => 
-                    (selectedCategory === 'all' || s.category === selectedCategory) &&
-                    (s.name.toLowerCase().includes(serviceSearch.toLowerCase()))
-                  ).map(service => (
-                    <Card key={service.id} className="p-4 hover:ring-2 ring-primary/20 cursor-pointer transition-all bg-white shadow-sm border-none" onClick={() => { handleAddService(service); setIsServiceModalOpen(false); }}>
-                      <p className="font-black text-xs uppercase text-slate-800">{service.name}</p>
-                      <p className="text-[9px] font-bold text-muted-foreground uppercase">{service.category} • {service.subcategory}</p>
-                      <p className="text-xs font-black text-primary mt-2">€{service.price.toLocaleString('it-IT')}</p>
-                    </Card>
-                  ))}
+            </DialogHeader>
+            
+            <div className="flex-1 flex overflow-hidden">
+              {/* Contenuto Principale: Ricerca, Sottocategorie e Grid */}
+              <div className="flex-1 flex flex-col overflow-hidden bg-white">
+                {/* Top Bar: Ricerca e Sottocategorie */}
+                <div className="p-6 border-b space-y-4">
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input 
+                      placeholder="Cerca servizio per nome..." 
+                      className="pl-9 h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold"
+                      value={serviceSearch}
+                      onChange={(e) => setServiceSearch(e.target.value)}
+                    />
+                  </div>
+                  
+                  {selectedCategory !== 'all' && availableSubcategoriesInModal.length > 0 && (
+                    <div className="flex flex-wrap gap-2 animate-in fade-in slide-in-from-top-1">
+                      <Button 
+                        variant={selectedSubcategory === 'all' ? 'default' : 'outline'} 
+                        size="sm" 
+                        onClick={() => setSelectedSubcategory('all')}
+                        className="h-7 text-[9px] font-black uppercase rounded-full"
+                      >
+                        Tutte le sottocategorie
+                      </Button>
+                      {availableSubcategoriesInModal.map((sub, idx) => (
+                        <Button 
+                          key={idx} 
+                          variant={selectedSubcategory === sub ? 'default' : 'outline'} 
+                          size="sm" 
+                          onClick={() => setSelectedSubcategory(sub)}
+                          className="h-7 text-[9px] font-black uppercase rounded-full"
+                        >
+                          {sub}
+                        </Button>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              </ScrollArea>
+
+                {/* Grid Servizi */}
+                <ScrollArea className="flex-1 p-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-10">
+                    {catalogServices.filter(s => 
+                      (selectedCategory === 'all' || s.category === selectedCategory) &&
+                      (selectedSubcategory === 'all' || s.subcategory === selectedSubcategory) &&
+                      (s.name.toLowerCase().includes(serviceSearch.toLowerCase()))
+                    ).map(service => (
+                      <Card 
+                        key={service.id} 
+                        className={cn(
+                          "p-5 border-none shadow-sm transition-all cursor-pointer hover:scale-[1.02] relative group",
+                          plannedItems.some(pi => pi.serviceId === service.id) ? "bg-primary text-white" : "bg-white border border-slate-100"
+                        )} 
+                        onClick={() => { handleAddService(service); setIsServiceModalOpen(false); }}
+                      >
+                        <div className="flex flex-col gap-1">
+                          <p className="font-black text-xs uppercase leading-tight">{service.name}</p>
+                          <div className="flex items-center gap-2">
+                            <span className={cn("text-[8px] font-black uppercase", plannedItems.some(pi => pi.serviceId === service.id) ? "text-white/70" : "text-primary")}>{service.category}</span>
+                            {service.subcategory && <span className="text-[8px] font-bold opacity-50">• {service.subcategory}</span>}
+                          </div>
+                          <p className={cn("text-xs font-black mt-2", plannedItems.some(pi => pi.serviceId === service.id) ? "text-white" : "text-slate-700")}>€{service.price.toLocaleString('it-IT')}</p>
+                        </div>
+                        {plannedItems.some(pi => pi.serviceId === service.id) && (
+                          <div className="absolute top-2 right-2 h-5 w-5 bg-white/20 rounded-full flex items-center justify-center">
+                            <Check className="h-3 w-3 text-white" />
+                          </div>
+                        )}
+                      </Card>
+                    ))}
+                  </div>
+                </ScrollArea>
+              </div>
+
+              {/* Sidebar Destra: Categorie */}
+              <div className="w-64 border-l bg-slate-50 flex flex-col overflow-hidden">
+                <div className="p-4 border-b bg-slate-100/50">
+                  <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Macro Categorie</Label>
+                </div>
+                <ScrollArea className="flex-1">
+                  <div className="p-3 space-y-1">
+                    <button 
+                      className={cn(
+                        "w-full text-left px-4 py-3 rounded-xl text-[10px] font-black uppercase transition-all duration-200 flex items-center justify-between group",
+                        selectedCategory === 'all' ? "bg-primary text-white shadow-md shadow-primary/20" : "hover:bg-white text-slate-600"
+                      )} 
+                      onClick={() => { setSelectedCategory('all'); setSelectedSubcategory('all'); }}
+                    >
+                      <span>Tutte le Prestazioni</span>
+                      <ChevronRight className={cn("h-3 w-3 transition-transform", selectedCategory === 'all' ? "translate-x-0" : "-translate-x-2 opacity-0 group-hover:opacity-100 group-hover:translate-x-0")} />
+                    </button>
+                    {categories.map(cat => (
+                      <button 
+                        key={cat.id} 
+                        className={cn(
+                          "w-full text-left px-4 py-3 rounded-xl text-[10px] font-black uppercase transition-all duration-200 flex items-center justify-between group",
+                          selectedCategory === cat.name ? "bg-primary text-white shadow-md shadow-primary/20" : "hover:bg-white text-slate-600"
+                        )} 
+                        onClick={() => { setSelectedCategory(cat.name); setSelectedSubcategory('all'); }}
+                      >
+                        <span className="truncate pr-2">{cat.name}</span>
+                        <ChevronRight className={cn("h-3 w-3 transition-transform", selectedCategory === cat.name ? "translate-x-0" : "-translate-x-2 opacity-0 group-hover:opacity-100 group-hover:translate-x-0")} />
+                      </button>
+                    ))}
+                  </div>
+                </ScrollArea>
+              </div>
             </div>
+
             <DialogFooter className="p-4 border-t bg-slate-50/50">
-              <Button variant="ghost" onClick={() => setIsServiceModalOpen(false)}>Annulla</Button>
+              <Button variant="ghost" onClick={() => setIsServiceModalOpen(false)} className="font-bold rounded-xl h-10">Annulla</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
