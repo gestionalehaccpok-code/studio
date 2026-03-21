@@ -588,6 +588,39 @@ export default function ScadenzarioPage() {
       currentItem.status = newStatus as any;
     }
 
+    // Auto-Rescheduling: If marked as completed, create the next one if it doesn't exist
+    if (newStatus === 'completed') {
+      const durationMonths = parseInt(editDuration) || 12;
+      
+      // Check if a future pending item for this service/trainee already exists
+      const futureExists = nextItems.some((item, idx) => {
+        if (idx === itemIdx) return false;
+        const isFuture = item.plannedDeadline && item.plannedDeadline > oldDeadline;
+        const isSameService = item.serviceId === currentServiceId;
+        const isSameTrainee = (!currentTraineeName && (!item.trainees || item.trainees.length === 0)) || 
+                              (item.trainees && item.trainees.length > 0 && item.trainees[0].name === currentTraineeName);
+        const isPending = item.status === 'pending';
+        return isFuture && isSameService && isSameTrainee && isPending;
+      });
+
+      if (!futureExists) {
+        const baseDate = parseISO(editDeadline || oldDeadline);
+        const nextDate = addMonths(baseDate, durationMonths);
+        
+        const nextOccurrence: ContractLineItem = {
+          ...currentItem,
+          status: 'pending',
+          plannedDeadline: format(nextDate, 'yyyy-MM-dd'),
+          completionNotes: undefined,
+          completionAttachments: undefined,
+          suspensionInfo: undefined
+        };
+        
+        nextItems.push(nextOccurrence);
+        toast({ title: "Nuova Scadenza Generata", description: `Pianificata prossima ricorrenza per il ${format(nextDate, 'dd/MM/yyyy')}` });
+      }
+    }
+
     if (isAdminOrOffice) {
       currentItem.plannedDeadline = editDeadline;
       currentItem.price = parseFloat(editPrice) || 0;
@@ -1066,34 +1099,34 @@ export default function ScadenzarioPage() {
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2 text-primary">
                         <RefreshCw className="h-4 w-4" />
-                        <Label className="text-[10px] font-black uppercase tracking-widest">Sincronizzazione Scadenze Future</Label>
+                        <Label className="text-[10px] font-black uppercase tracking-widest">Frequenza e Cadenza</Label>
                       </div>
                       <Switch checked={syncFuture} onCheckedChange={setSyncFuture} />
                     </div>
                     
-                    {syncFuture && (
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-in fade-in slide-in-from-top-2">
-                        <div className="space-y-2">
-                          <Label className="text-[10px] font-black uppercase text-slate-500">Cadenza Servizio (Frequenza Mesi)</Label>
-                          <Select value={editDuration} onValueChange={setEditDuration}>
-                            <SelectTrigger className="h-10 rounded-xl bg-white shadow-sm border-slate-200">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {Array.from({ length: 60 }, (_, i) => i + 1).map(m => (
-                                <SelectItem key={m} value={m.toString()}>{m} Mesi</SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-in fade-in slide-in-from-top-2">
+                      <div className="space-y-2">
+                        <Label className="text-[10px] font-black uppercase text-slate-500">Cadenza Servizio (Frequenza Mesi)</Label>
+                        <Select value={editDuration} onValueChange={setEditDuration}>
+                          <SelectTrigger className="h-10 rounded-xl bg-white shadow-sm border-slate-200 font-bold">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {Array.from({ length: 60 }, (_, i) => i + 1).map(m => (
+                              <SelectItem key={m} value={m.toString()}>{m} Mesi</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      {syncFuture && (
                         <Alert className="bg-white border-primary/20 py-2">
                           <Info className="h-3 w-3 text-primary" />
                           <AlertDescription className="text-[9px] text-slate-600 font-medium">
                             La data delle scadenze future verrà ricalcolata a cascata partendo dalla nuova data impostata ({editDeadline}).
                           </AlertDescription>
                         </Alert>
-                      </div>
-                    )}
+                      )}
+                    </div>
                   </div>
                 )}
 
@@ -1187,7 +1220,7 @@ export default function ScadenzarioPage() {
                 <Label className="text-[10px] font-black uppercase text-slate-500 ml-1">Motivazione della Rettifica *</Label>
                 <Textarea 
                   placeholder="Descrivi qui le variazioni necessarie..." 
-                  className="min-h-[150px] rounded-2xl bg-slate-50 border-none shadow-inner"
+                  className="min-h-[150px] rounded-2xl bg-slate-50 border-none shadow-none focus-visible:ring-0"
                   value={rectifyReason}
                   onChange={e => setRectifyReason(e.target.value)}
                 />
