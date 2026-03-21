@@ -852,38 +852,53 @@ export default function ScadenzarioPage() {
           <DialogContent className="sm:max-w-[1000px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl"><DialogHeader className="p-8 border-b bg-slate-50/50"><div className="flex items-center gap-4"><div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><CalendarRange className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">Pianificazione Scadenze</DialogTitle><DialogDescription className="font-bold text-[10px] uppercase text-primary tracking-widest mt-1">Configurazione ricorrenze e campionamenti</DialogDescription></div></div></DialogHeader><div className="flex-1 overflow-hidden flex flex-col bg-slate-50/30">{wizardStep === 1 && (<div className="flex-1 overflow-y-auto p-10 space-y-8"><div className="space-y-4"><Label className="text-[11px] uppercase font-black text-slate-500 ml-1">1. Seleziona Committente</Label><div className="relative"><Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" /><Input placeholder="Cerca cliente..." className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" value={clientSearch} onChange={e => setClientSearch(e.target.value)} /></div>{clientSearch.trim().length >= 2 ? (<div className="grid grid-cols-1 md:grid-cols-2 gap-4">{accessibleClients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).map(c => (<Card key={c.id} className={cn("p-6 border-2 cursor-pointer transition-all hover:shadow-md", selectedClientId === c.id ? "border-primary bg-primary/5 ring-2 ring-primary/5" : "border-transparent bg-white")} onClick={() => handleSelectClient(c.id)}><div className="flex items-center justify-between"><div className="flex items-center gap-4"><div className={cn("p-3 rounded-2xl", selectedClientId === c.id ? "bg-primary text-white" : "bg-slate-100")}><Building2 className="h-6 w-6" /></div><div><p className="font-black text-slate-800 uppercase tracking-tight">{c.name}</p><p className="text-[10px] font-bold text-muted-foreground uppercase">{c.address}, {c.city} ({c.province})</p></div></div>{selectedClientId === c.id && <div className="h-6 w-6 bg-primary rounded-full flex items-center justify-center text-white"><Check className="h-4 w-4" /></div>}</div></Card>))}</div>) : (<div className="flex flex-col items-center justify-center h-64 text-center space-y-4 bg-white/50 rounded-3xl border border-dashed"><div className="p-4 bg-slate-100 rounded-full text-slate-400"><Search className="h-10 w-10" /></div><div className="space-y-1"><p className="font-black text-slate-600 uppercase">Inizia a digitare...</p><p className="text-xs text-muted-foreground font-medium">Inserisci almeno 2 caratteri per visualizzare i clienti.</p></div></div>)}</div></div>)}{wizardStep === 2 && (<div className="flex-1 p-10 space-y-8 overflow-y-auto"><div className="space-y-6"><div className="flex items-center justify-between"><div className="space-y-1"><Label className="text-[11px] uppercase font-black text-slate-500 ml-1">2. Scegli Prestazioni da Pianificare</Label><p className="text-xs text-muted-foreground font-medium px-1">Seleziona dal catalogo o gestisci i movimenti esistenti.</p></div><div className="flex gap-3"><Button onClick={() => setIsServiceModalOpen(true)} className="rounded-xl font-bold gap-2"><Plus className="h-4 w-4" /> Servizio Catalogo</Button><Button onClick={() => setIsSamplingModalOpen(true)} variant="outline" className="rounded-xl font-bold gap-2 border-primary text-primary"><Beaker className="h-4 w-4" /> Campionamento Tecnico</Button></div></div><div className="space-y-4"><h4 className="text-[10px] font-black uppercase text-primary tracking-widest px-1">Nuove Pianificazioni</h4>{plannedItems.map((item) => (<Card key={item.id} className="p-5 border-none shadow-sm bg-white flex items-center justify-between group animate-in fade-in slide-in-from-top-2"><div className="flex items-center gap-4"><div className={cn("p-2.5 rounded-xl", item.type === 'service' ? "bg-primary/10 text-primary" : "bg-blue-100 text-blue-600")}>{item.type === 'service' ? <Briefcase className="h-5 w-5" /> : <FlaskConical className="h-5 w-5" />}</div><div><p className="font-black text-xs uppercase text-slate-800">{item.name}</p><Badge variant="outline" className="text-[8px] font-black uppercase bg-slate-50 mt-1">{item.category}</Badge></div></div><Button variant="ghost" size="icon" className="text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleRemovePlannedItem(item.id)}><Trash2 className="h-4 w-4" /></Button></Card>))}</div>{itemsToReconcile.length > 0 && (<div className="space-y-4"><div className="flex items-center gap-2 px-1"><h4 className="text-[10px] font-black uppercase text-amber-600 tracking-widest">Riconciliazione Movimenti Esistenti</h4><Badge className="bg-amber-100 text-amber-700 text-[8px] h-4 border-none font-black">{itemsToReconcile.length}</Badge></div><div className="space-y-3">{itemsToReconcile.map((item, idx) => (<Card key={idx} className="p-5 border-none shadow-sm bg-white border-l-4 border-amber-400"><div className="flex items-center justify-between"><div className="flex items-center gap-4"><div className={cn("p-2.5 bg-amber-50 text-amber-600 rounded-xl")}><RefreshCw className="h-5 w-5" /></div><div><p className="font-black text-xs uppercase text-slate-800">{item.name}</p><div className="flex items-center gap-2 mt-1"><Badge variant="outline" className="text-[8px] font-black uppercase bg-slate-50">{item.category}</Badge><span className="text-[9px] font-bold text-amber-600 flex items-center gap-1"><Link2 className="h-2.5 w-2.5" /> Già Pianificato</span></div></div></div><div className="flex items-center gap-3"><Checkbox id={`recon-${idx}`} checked={item.reconciled} onCheckedChange={(checked) => { const next = [...itemsToReconcile]; next[idx] = { ...next[idx], reconciled: !!checked }; setItemsToReconcile(next); }} /><Label htmlFor={`recon-${idx}`} className="text-[10px] font-black uppercase cursor-pointer">Riconcilia</Label></div></div></Card>))}</div></div>)}</div></div>)}{wizardStep === 3 && (<div className="flex-1 overflow-y-auto p-10 space-y-6"><div className="max-w-4xl mx-auto space-y-6">{plannedItems.map((item) => { const isFormazione = item.category?.toLowerCase().includes('formazione'); return (<Card key={item.id} className="p-8 rounded-[2rem] border-none shadow-lg bg-white space-y-6 relative overflow-hidden group"><div className="absolute top-0 left-0 w-1.5 h-full bg-primary" /><div className="flex items-start justify-between gap-6"><div className="flex-1 min-w-0"><div className="flex items-center gap-3 mb-1"><p className="text-[10px] font-black uppercase text-primary tracking-widest">{item.type === 'service' ? 'Catalogo' : 'Tecnico'}</p><Badge variant="outline" className="text-[8px] font-black uppercase bg-slate-50">{item.category}</Badge></div><h4 className="text-lg font-black uppercase text-slate-800 leading-tight">{item.name}</h4></div><Button variant="ghost" size="icon" className="h-9 w-9 text-destructive hover:bg-red-50 rounded-xl" onClick={() => handleRemovePlannedItem(item.id)}><Trash2 className="h-4.5 w-4.5" /></Button></div><div className="grid grid-cols-1 md:grid-cols-4 gap-6 pt-4 border-t border-dashed"><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Data Primo Inserimento</Label><Input type="date" className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={item.startDate} onChange={e => handleUpdatePlannedItem(item.id, { startDate: e.target.value })} /></div><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Frequenza (Mesi)</Label><Select value={item.duration.toString()} onValueChange={v => handleUpdatePlannedItem(item.id, { duration: parseInt(v) })}><SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold"><SelectValue /></SelectTrigger><SelectContent>{Array.from({ length: 60 }, (_, i) => i + 1).map(m => (<SelectItem key={m} value={m.toString()}>{m} Mesi</SelectItem>))}</SelectContent></Select></div><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">N. Ripetizioni</Label><Input type="number" min={1} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold text-center" value={item.repetitions} onChange={e => handleUpdatePlannedItem(item.id, { repetitions: parseInt(e.target.value) || 1 })} /></div><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Prezzo (€)</Label><div className="relative"><Euro className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" /><Input type="number" className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-black pl-9 text-primary" value={item.price} onChange={e => handleUpdatePlannedItem(item.id, { price: parseFloat(e.target.value) || 0 })} /></div></div></div>{isFormazione && (<div className="pt-6 border-t border-dashed space-y-4"><div className="flex items-center justify-between"><h5 className="text-[10px] font-black uppercase text-primary flex items-center gap-2"><Users className="h-4 w-4" /> Gestione Corsisti ({item.trainees?.length || 0})</h5></div><div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">{item.trainees?.map((t, idx) => (<div key={t.id || idx} className="p-3 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100"><div className="min-w-0"><p className="text-xs font-black uppercase truncate">{t.name}</p><p className="text-[9px] text-muted-foreground font-bold truncate">{t.jobRole} • {t.birthPlace} ({t.birthDate ? format(parseISO(t.birthDate), 'dd/MM/yy') : '-'})</p></div><Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleRemoveTrainee(item.id, t.id!)}><X className="h-3.5 w-3.5" /></Button></div>))}</div><div className="p-6 bg-slate-50/50 rounded-2xl border border-dashed space-y-4"><div className="grid grid-cols-1 md:grid-cols-3 gap-4"><div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Nominativo</Label><Input value={traineeForm.name} onChange={e=>setTraineeForm({...traineeForm, name:e.target.value})} className="h-9 text-xs" /></div><div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Luogo di Nascita</Label><Input value={traineeForm.birthPlace} onChange={e=>setTraineeForm({...traineeForm, birthPlace:e.target.value})} className="h-9 text-xs" /></div><div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Data di Nascita</Label><Input type="date" value={traineeForm.birthDate} onChange={e=>setTraineeForm({...traineeForm, birthDate:e.target.value})} className="h-9 text-xs" /></div><div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Mansione</Label><Input value={traineeForm.jobRole} onChange={e=>setTraineeForm({...traineeForm, jobRole:e.target.value})} className="h-9 text-xs" /></div><div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Telefono</Label><Input value={traineeForm.phone} onChange={e=>setTraineeForm({...traineeForm, phone:e.target.value})} className="h-9 text-xs" /></div><div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Email</Label><Input type="email" value={traineeForm.email} onChange={e=>setTraineeForm({...traineeForm, email:e.target.value})} className="h-9 text-xs" /></div></div><Button size="sm" variant="outline" className="w-full h-10 rounded-xl font-bold gap-2" onClick={() => handleAddTrainee(item.id)}><UserPlus className="h-4 w-4" /> Aggiungi Corsista</Button></div></div>)}</Card>); })}</div></div>)}</div><DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => wizardStep > 1 ? setStep(wizardStep - 1) : setIsNewDeadlineOpen(false)}>{wizardStep === 1 ? "Annulla" : "Indietro"}</Button><div className="flex gap-3">{wizardStep === 3 && (<Button onClick={handleFinalizeSchedule} className="font-black px-12 rounded-2xl h-14 shadow-lg shadow-primary/20 bg-primary text-white hover:bg-primary/90">Conferma Pianificazione</Button>)}{wizardStep < 3 && (<Button onClick={() => setStep(wizardStep + 1)} disabled={(wizardStep === 1 && !selectedClientId) || (wizardStep === 2 && plannedItems.length === 0 && itemsToReconcile.filter(i=>i.reconciled).length === 0)} className="font-black px-12 rounded-2xl h-14 gap-2">Prosegui <ArrowRight className="h-5 w-5" /></Button>)}</div></DialogFooter></DialogContent>
         </Dialog>
 
-        {/* Modal Selezione Servizio Catalogo */}
+        {/* Modal Selezione Servizio Catalogo - OTTIMIZZATO */}
         <Dialog open={isServiceModalOpen} onOpenChange={setIsServiceModalOpen}>
-          <DialogContent className="sm:max-w-[1000px] h-[85vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
-            <DialogHeader className="p-6 border-b bg-slate-50/50">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-primary text-white rounded-lg"><Layers className="h-6 w-6" /></div>
-                <DialogTitle className="text-2xl font-black uppercase tracking-tight">Catalogo Prestazioni</DialogTitle>
+          <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <div className="p-3 bg-primary text-white rounded-2xl shadow-lg">
+                    <Layers className="h-8 w-8" />
+                  </div>
+                  <div>
+                    <DialogTitle className="text-2xl font-black uppercase tracking-tight">Catalogo Prestazioni</DialogTitle>
+                    <DialogDescription className="font-bold text-[10px] uppercase text-primary tracking-widest mt-1">Seleziona i servizi da aggiungere alla pianificazione</DialogDescription>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge variant="outline" className="bg-white border-slate-200 px-4 h-8 rounded-full font-black uppercase text-[10px]">
+                    {catalogServices.length} Servizi Totali
+                  </Badge>
+                </div>
               </div>
             </DialogHeader>
             
             <div className="flex-1 flex overflow-hidden">
               {/* Area Centrale: Ricerca, Filtri e Griglia */}
               <div className="flex-1 flex flex-col overflow-hidden bg-white">
-                <div className="p-6 border-b space-y-4">
+                <div className="p-8 border-b space-y-6 bg-slate-50/20">
                   <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                     <Input 
-                      placeholder="Cerca servizio per nome..." 
-                      className="pl-9 h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold"
+                      placeholder="Cerca servizio per nome o parola chiave..." 
+                      className="pl-12 h-14 rounded-2xl bg-white border-none shadow-xl text-lg font-bold placeholder:text-slate-300"
                       value={serviceSearch}
                       onChange={(e) => setServiceSearch(e.target.value)}
                     />
                   </div>
                   
-                  {/* Filtri Sottocategorie Superiori */}
+                  {/* Filtri Sottocategorie Superiori (Pills) */}
                   {selectedCategory !== 'all' && availableSubcategoriesInModal.length > 0 && (
-                    <div className="flex flex-wrap gap-2 animate-in fade-in slide-in-from-top-1">
+                    <div className="flex flex-wrap gap-2 animate-in fade-in slide-in-from-top-2">
                       <Button 
                         variant={selectedSubcategory === 'all' ? 'default' : 'outline'} 
                         size="sm" 
                         onClick={() => setSelectedSubcategory('all')}
-                        className="h-7 text-[9px] font-black uppercase rounded-full"
+                        className={cn(
+                          "h-8 text-[10px] font-black uppercase rounded-full px-5 transition-all",
+                          selectedSubcategory === 'all' ? "shadow-md" : "border-slate-200"
+                        )}
                       >
                         Tutte le sottocategorie
                       </Button>
@@ -893,7 +908,10 @@ export default function ScadenzarioPage() {
                           variant={selectedSubcategory === sub ? 'default' : 'outline'} 
                           size="sm" 
                           onClick={() => setSelectedSubcategory(sub)}
-                          className="h-7 text-[9px] font-black uppercase rounded-full"
+                          className={cn(
+                            "h-8 text-[10px] font-black uppercase rounded-full px-5 transition-all",
+                            selectedSubcategory === sub ? "shadow-md" : "border-slate-200 hover:border-primary/30"
+                          )}
                         >
                           {sub}
                         </Button>
@@ -902,68 +920,125 @@ export default function ScadenzarioPage() {
                   )}
                 </div>
 
-                <ScrollArea className="flex-1 p-6">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-10">
+                <ScrollArea className="flex-1">
+                  <div className="p-8 pb-20">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      {catalogServices.filter(s => 
+                        (selectedCategory === 'all' || s.category === selectedCategory) &&
+                        (selectedSubcategory === 'all' || s.subcategory === selectedSubcategory) &&
+                        (s.name.toLowerCase().includes(serviceSearch.toLowerCase()))
+                      ).map(service => {
+                        const isSelected = plannedItems.some(pi => pi.serviceId === service.id);
+                        return (
+                          <Card 
+                            key={service.id} 
+                            className={cn(
+                              "p-6 border-2 transition-all cursor-pointer hover:scale-[1.02] relative group rounded-[2rem]",
+                              isSelected 
+                                ? "border-primary bg-primary/5 shadow-xl shadow-primary/5" 
+                                : "bg-white border-transparent shadow-sm hover:border-slate-200 hover:shadow-lg"
+                            )} 
+                            onClick={() => { handleAddService(service); setIsServiceModalOpen(false); }}
+                          >
+                            <div className="flex flex-col gap-2">
+                              <div className="flex items-center gap-2">
+                                <Badge variant="secondary" className={cn(
+                                  "text-[8px] font-black uppercase border-none px-2 h-4",
+                                  isSelected ? "bg-primary text-white" : "bg-slate-100 text-slate-500"
+                                )}>
+                                  {service.category}
+                                </Badge>
+                                {service.subcategory && (
+                                  <span className="text-[9px] font-bold text-slate-400 uppercase tracking-tighter">
+                                    • {service.subcategory}
+                                  </span>
+                                )}
+                              </div>
+                              <p className={cn(
+                                "font-black text-sm uppercase leading-snug transition-colors",
+                                isSelected ? "text-primary" : "text-slate-800"
+                              )}>
+                                {service.name}
+                              </p>
+                              <div className="flex items-center justify-between mt-4">
+                                <p className={cn(
+                                  "text-lg font-black",
+                                  isSelected ? "text-primary" : "text-slate-900"
+                                )}>
+                                  €{service.price.toLocaleString('it-IT')}
+                                </p>
+                                <div className={cn(
+                                  "p-2 rounded-xl transition-all",
+                                  isSelected ? "bg-primary text-white" : "bg-slate-50 text-slate-300 group-hover:bg-primary/10 group-hover:text-primary"
+                                )}>
+                                  {isSelected ? <Check className="h-5 w-5" /> : <Plus className="h-5 w-5" />}
+                                </div>
+                              </div>
+                            </div>
+                          </Card>
+                        );
+                      })}
+                    </div>
                     {catalogServices.filter(s => 
                       (selectedCategory === 'all' || s.category === selectedCategory) &&
                       (selectedSubcategory === 'all' || s.subcategory === selectedSubcategory) &&
                       (s.name.toLowerCase().includes(serviceSearch.toLowerCase()))
-                    ).map(service => (
-                      <Card 
-                        key={service.id} 
-                        className={cn(
-                          "p-5 border-none shadow-sm transition-all cursor-pointer hover:scale-[1.02] relative group",
-                          plannedItems.some(pi => pi.serviceId === service.id) ? "bg-primary text-white" : "bg-white border border-slate-100"
-                        )} 
-                        onClick={() => { handleAddService(service); setIsServiceModalOpen(false); }}
-                      >
-                        <div className="flex flex-col gap-1">
-                          <p className="font-black text-xs uppercase leading-tight">{service.name}</p>
-                          <div className="flex items-center gap-2">
-                            <span className={cn("text-[8px] font-black uppercase", plannedItems.some(pi => pi.serviceId === service.id) ? "text-white/70" : "text-primary")}>{service.category}</span>
-                            {service.subcategory && <span className="text-[8px] font-bold opacity-50">• {service.subcategory}</span>}
-                          </div>
-                          <p className={cn("text-xs font-black mt-2", plannedItems.some(pi => pi.serviceId === service.id) ? "text-white" : "text-slate-700")}>€{service.price.toLocaleString('it-IT')}</p>
+                    ).length === 0 && (
+                      <div className="flex flex-col items-center justify-center py-32 text-center">
+                        <div className="p-6 bg-slate-50 rounded-full mb-4">
+                          <Search className="h-12 w-12 text-slate-300 opacity-50" />
                         </div>
-                        {plannedItems.some(pi => pi.serviceId === service.id) && (
-                          <div className="absolute top-2 right-2 h-5 w-5 bg-white/20 rounded-full flex items-center justify-center">
-                            <Check className="h-3 w-3 text-white" />
-                          </div>
-                        )}
-                      </Card>
-                    ))}
+                        <p className="text-sm font-bold text-slate-400">Nessun servizio corrispondente ai filtri</p>
+                      </div>
+                    )}
                   </div>
                 </ScrollArea>
               </div>
 
-              {/* Barra Laterale Destra: Macro Categorie */}
-              <div className="w-64 border-l bg-slate-50 flex flex-col overflow-hidden">
-                <div className="p-4 border-b bg-slate-100/50">
-                  <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Macro Categorie</Label>
+              {/* Barra Laterale Destra: Macro Categorie - OTTIMIZZATA */}
+              <div className="w-72 border-l bg-slate-50 flex flex-col overflow-hidden">
+                <div className="p-6 border-b bg-white/50">
+                  <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-[0.2em]">Aree Tematiche</Label>
                 </div>
                 <ScrollArea className="flex-1">
-                  <div className="p-3 space-y-1">
+                  <div className="p-4 space-y-2">
                     <button 
                       className={cn(
-                        "w-full text-left px-4 py-3 rounded-xl text-[10px] font-black uppercase transition-all duration-200 flex items-center justify-between group",
-                        selectedCategory === 'all' ? "bg-primary text-white shadow-md shadow-primary/20" : "hover:bg-white text-slate-600"
+                        "w-full text-left px-5 py-4 rounded-2xl text-[11px] font-black uppercase transition-all duration-300 flex items-center justify-between group relative overflow-hidden",
+                        selectedCategory === 'all' 
+                          ? "bg-primary text-white shadow-xl shadow-primary/20" 
+                          : "hover:bg-white hover:shadow-md text-slate-600"
                       )} 
                       onClick={() => { setSelectedCategory('all'); setSelectedSubcategory('all'); }}
                     >
-                      <span>Tutte le Prestazioni</span>
-                      <ChevronRight className={cn("h-3 w-3 transition-transform", selectedCategory === 'all' ? "translate-x-0" : "-translate-x-2 opacity-0 group-hover:opacity-100 group-hover:translate-x-0")} />
+                      <div className="flex items-center gap-3">
+                        <LayoutGrid className={cn("h-4 w-4", selectedCategory === 'all' ? "text-white" : "text-slate-400")} />
+                        <span>Tutte le Prestazioni</span>
+                      </div>
+                      {selectedCategory === 'all' && <div className="absolute right-0 top-0 bottom-0 w-1 bg-white/20" />}
                     </button>
+                    
+                    <Separator className="my-4 bg-slate-200/50" />
+                    
                     {categories.map(cat => (
                       <button 
                         key={cat.id} 
                         className={cn(
-                          "w-full text-left px-4 py-3 rounded-xl text-[10px] font-black uppercase transition-all duration-200 flex items-center justify-between group",
-                          selectedCategory === cat.name ? "bg-primary text-white shadow-md shadow-primary/20" : "hover:bg-white text-slate-600"
+                          "w-full text-left px-5 py-4 rounded-2xl text-[11px] font-black uppercase transition-all duration-300 flex items-center justify-between group relative overflow-hidden",
+                          selectedCategory === cat.name 
+                            ? "bg-primary text-white shadow-xl shadow-primary/20" 
+                            : "hover:bg-white hover:shadow-md text-slate-600"
                         )} 
                         onClick={() => { setSelectedCategory(cat.name); setSelectedSubcategory('all'); }}
                       >
-                        <span className="truncate pr-2">{cat.name}</span>
-                        <ChevronRight className={cn("h-3 w-3 transition-transform", selectedCategory === cat.name ? "translate-x-0" : "-translate-x-2 opacity-0 group-hover:opacity-100 group-hover:translate-x-0")} />
+                        <div className="flex items-center gap-3">
+                          <Tag className={cn("h-4 w-4", selectedCategory === cat.name ? "text-white" : "text-slate-400")} />
+                          <span className="truncate pr-2">{cat.name}</span>
+                        </div>
+                        <ChevronRight className={cn(
+                          "h-4 w-4 transition-all",
+                          selectedCategory === cat.name ? "translate-x-0 opacity-100" : "-translate-x-2 opacity-0 group-hover:opacity-100 group-hover:translate-x-0"
+                        )} />
                       </button>
                     ))}
                   </div>
@@ -971,15 +1046,68 @@ export default function ScadenzarioPage() {
               </div>
             </div>
 
-            <DialogFooter className="p-4 border-t bg-slate-50/50">
-              <Button variant="ghost" onClick={() => setIsServiceModalOpen(false)} className="font-bold rounded-xl h-10">Annulla</Button>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex items-center justify-between">
+              <p className="text-[10px] font-bold text-muted-foreground uppercase italic px-2">
+                * Clicca su una card per aggiungere il servizio e tornare alla pianificazione
+              </p>
+              <Button variant="ghost" onClick={() => setIsServiceModalOpen(false)} className="font-black rounded-xl px-10 h-12">
+                Chiudi Catalogo
+              </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
 
         {/* Modal Campionamento Tecnico */}
         <Dialog open={isSamplingModalOpen} onOpenChange={setIsSamplingModalOpen}>
-          <DialogContent className="sm:max-w-[500px]"><DialogHeader><DialogTitle className="text-xl font-black uppercase flex items-center gap-2"><Beaker className="h-6 w-6 text-primary" /> Pianifica Campionamento</DialogTitle></DialogHeader><div className="space-y-6 py-4"><div className="space-y-3"><Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Tipologia Campionamento</Label><RadioGroup value={samplingType} onValueChange={(v: any) => { setSamplingType(v); setSamplingAnalysisId(""); }} className="grid grid-cols-3 gap-4"><div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center transition-all", samplingType === 'tamponi' ? "border-primary bg-primary/5 shadow-inner" : "border-slate-100 bg-slate-50")} onClick={() => setSamplingType('tamponi')}><FlaskConical className="h-5 w-5 mx-auto mb-2" /><span className="text-[10px] font-black uppercase">Tamponi</span></div><div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center transition-all", samplingType === 'acqua' ? "border-blue-500 bg-blue-50 shadow-inner" : "border-slate-100 bg-slate-50")} onClick={() => setSamplingType('acqua')}><Droplets className="h-5 w-5 mx-auto mb-2 text-blue-500" /><span className="text-[10px] font-black uppercase">Acqua</span></div><div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center transition-all", samplingType === 'alimenti' ? "border-orange-500 bg-orange-50 shadow-inner" : "border-slate-100 bg-slate-50")} onClick={() => setSamplingType('alimenti')}><Pizza className="h-5 w-5 mx-auto mb-2 text-orange-500" /><span className="text-[10px] font-black uppercase">Alimenti</span></div></RadioGroup></div><div className="space-y-2"><Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Analisi Specifica</Label><Select value={samplingAnalysisId} onValueChange={setSamplingAnalysisId}><SelectTrigger className="h-12 rounded-xl"><SelectValue placeholder="Seleziona analisi..." /></SelectTrigger><SelectContent>{(inspectionSettings[samplingType] || []).map(a => (<SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>))}</SelectContent></Select></div></div><DialogFooter><Button variant="ghost" onClick={() => setIsSamplingModalOpen(false)}>Annulla</Button><Button onClick={handleAddSampling} disabled={!samplingAnalysisId} className="px-8 font-black">Aggiungi alla Lista</Button></DialogFooter></DialogContent>
+          <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-blue-50/50">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-blue-600 text-white rounded-2xl shadow-lg">
+                  <Beaker className="h-8 w-8" />
+                </div>
+                <div>
+                  <DialogTitle className="text-xl font-black uppercase">Pianifica Campionamento</DialogTitle>
+                  <p className="text-[10px] font-black uppercase text-blue-700 tracking-widest mt-1">Intervento tecnico strumentale</p>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="space-y-8 p-8 bg-white">
+              <div className="space-y-4">
+                <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">1. Tipologia Campionamento</Label>
+                <RadioGroup value={samplingType} onValueChange={(v: any) => { setSamplingType(v); setSamplingAnalysisId(""); }} className="grid grid-cols-3 gap-4">
+                  <div className={cn("p-5 border-2 rounded-3xl cursor-pointer text-center transition-all flex flex-col items-center gap-3", samplingType === 'tamponi' ? "border-primary bg-primary/5 shadow-inner" : "border-slate-100 bg-slate-50 hover:border-slate-200")} onClick={() => setSamplingType('tamponi')}>
+                    <div className={cn("p-2 rounded-xl", samplingType === 'tamponi' ? "bg-primary text-white" : "bg-white text-slate-400 shadow-sm")}><FlaskConical className="h-6 w-6" /></div>
+                    <span className="text-[10px] font-black uppercase">Tamponi</span>
+                  </div>
+                  <div className={cn("p-5 border-2 rounded-3xl cursor-pointer text-center transition-all flex flex-col items-center gap-3", samplingType === 'acqua' ? "border-blue-500 bg-blue-50 shadow-inner" : "border-slate-100 bg-slate-50 hover:border-slate-200")} onClick={() => setSamplingType('acqua')}>
+                    <div className={cn("p-2 rounded-xl", samplingType === 'acqua' ? "bg-blue-500 text-white" : "bg-white text-slate-400 shadow-sm")}><Droplets className="h-6 w-6" /></div>
+                    <span className="text-[10px] font-black uppercase">Acqua</span>
+                  </div>
+                  <div className={cn("p-5 border-2 rounded-3xl cursor-pointer text-center transition-all flex flex-col items-center gap-3", samplingType === 'alimenti' ? "border-orange-500 bg-orange-50 shadow-inner" : "border-slate-100 bg-slate-50 hover:border-slate-200")} onClick={() => setSamplingType('alimenti')}>
+                    <div className={cn("p-2 rounded-xl", samplingType === 'alimenti' ? "bg-orange-500 text-white" : "bg-white text-slate-400 shadow-sm")}><Pizza className="h-6 w-6" /></div>
+                    <span className="text-[10px] font-black uppercase">Alimenti</span>
+                  </div>
+                </RadioGroup>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">2. Analisi Specifica</Label>
+                <Select value={samplingAnalysisId} onValueChange={setSamplingAnalysisId}>
+                  <SelectTrigger className="h-14 rounded-2xl bg-slate-50 border-none shadow-inner font-bold text-slate-700">
+                    <SelectValue placeholder="Seleziona parametro analitico..." />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-2xl shadow-2xl border-none">
+                    {(inspectionSettings[samplingType] || []).map(a => (
+                      <SelectItem key={a.id} value={a.id} className="rounded-xl focus:bg-primary/5">{a.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
+              <Button variant="ghost" onClick={() => setIsSamplingModalOpen(false)} className="font-bold rounded-xl h-12 px-8">Annulla</Button>
+              <Button onClick={handleAddSampling} disabled={!samplingAnalysisId} className="px-10 font-black rounded-xl h-12 shadow-lg">Aggiungi alla Lista</Button>
+            </DialogFooter>
+          </DialogContent>
         </Dialog>
       </div>
     </DashboardLayout>
