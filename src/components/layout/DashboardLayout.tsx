@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useRef, useCallback } from "react";
+import { useEffect, useRef, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useUser, useAuth } from "@/firebase";
 import { signOut } from "firebase/auth";
@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { useNotifications } from "@/lib/contexts/NotificationsContext";
+import { useUsers } from "@/lib/contexts/UsersContext";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -26,11 +27,18 @@ const INACTIVITY_TIMEOUT = 5 * 60 * 1000; // 5 minuti in millisecondi
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useUser();
   const auth = useAuth();
+  const { users, isLoading: isUsersLoading } = useUsers();
   const { notifications, unreadCount, markAsRead, markAllAsRead, clearAll } = useNotifications();
   const router = useRouter();
   const { toast } = useToast();
   
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Calcola il profilo corrente per verificare se è stato caricato
+  const currentUserProfile = useMemo(() => {
+    if (!user || !users) return null;
+    return users.find(u => u.id === user.uid) || users.find(u => u.email.toLowerCase() === user.email?.toLowerCase());
+  }, [user, users]);
 
   // Funzione per eseguire il logout
   const handleAutoLogout = useCallback(async () => {
@@ -55,28 +63,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   useEffect(() => {
     if (!user) return;
 
-    // Inizializza il timer
     resetInactivityTimer();
 
-    // Eventi da monitorare
-    const events = [
-      'mousedown',
-      'mousemove',
-      'keypress',
-      'scroll',
-      'touchstart'
-    ];
+    const events = ['mousedown', 'mousemove', 'keypress', 'scroll', 'touchstart'];
+    const handleUserActivity = () => resetInactivityTimer();
 
-    const handleUserActivity = () => {
-      resetInactivityTimer();
-    };
-
-    // Aggiunge i listener
     events.forEach(event => {
       window.addEventListener(event, handleUserActivity);
     });
 
-    // Cleanup al termine
     return () => {
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
       events.forEach(event => {
@@ -92,17 +87,33 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
   }, [user, isUserLoading, router]);
 
-  // Schermata di caricamento durante il check dell'auth
-  if (isUserLoading || !user) {
+  // Schermata di caricamento durante il check dell'auth E del caricamento del profilo Firestore
+  // Se l'utente è loggato (Auth), dobbiamo assicurarci che sia caricato anche il suo profilo (Role, Name, etc)
+  const isProfileWaiting = user && isUsersLoading && !currentUserProfile;
+
+  if (isUserLoading || isProfileWaiting || (!isUserLoading && user && !currentUserProfile && isUsersLoading)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <div className="flex flex-col items-center gap-4">
-          <Loader2 className="h-10 w-10 animate-spin text-primary" />
-          <p className="text-xs font-black uppercase tracking-widest text-muted-foreground animate-pulse">Verifica Identità...</p>
+          <div className="relative">
+            <Loader2 className="h-12 w-12 animate-spin text-primary" />
+            <div className="absolute inset-0 flex items-center justify-center">
+              <div className="h-2 w-2 bg-primary rounded-full animate-pulse" />
+            </div>
+          </div>
+          <div className="text-center space-y-1">
+            <p className="text-xs font-black uppercase tracking-widest text-primary animate-pulse">
+              {isUserLoading ? "Verifica Identità..." : "Sincronizzazione Profilo..."}
+            </p>
+            <p className="text-[10px] font-bold text-muted-foreground uppercase">Accesso Sicuro Vinsystem 2.0</p>
+          </div>
         </div>
       </div>
     );
   }
+
+  // Se l'auth è finito e non c'è user, il redirect in useEffect gestirà la cosa
+  if (!user) return null;
 
   return (
     <SidebarProvider>
