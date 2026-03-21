@@ -854,7 +854,7 @@ export default function ContrattiPage() {
                         </TableCell>
                         <TableCell>
                           <Badge variant="outline" className={cn(
-                            "text-[8px] font-black uppercase border-none px-2 h-5",
+                            "font-black uppercase border-none px-2 h-5",
                             job.globalStatus === 'completed' ? "bg-green-100 text-green-700" :
                             job.globalStatus === 'in_progress' ? "bg-blue-100 text-blue-700" :
                             "bg-slate-100 text-slate-600"
@@ -974,21 +974,37 @@ export default function ContrattiPage() {
                               onChange={e => setClientSearch(e.target.value)} 
                             />
                           </div>
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            {allClients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).map(c => (
-                              <Card key={c.id} className={cn("p-6 rounded-3xl border-2 cursor-pointer transition-all", newContractData.clientId === c.id ? "border-primary bg-primary/5 shadow-inner" : "border-transparent bg-white shadow-sm")} onClick={() => setNewContractData({...newContractData, clientId: c.id})}>
-                                <div className="flex items-center gap-4">
-                                  <div className={cn("p-3 rounded-2xl", newContractData.clientId === c.id ? "bg-primary text-white" : "bg-slate-100")}>
-                                    <Building2 className="h-6 w-6" />
+                          
+                          {clientSearch.trim().length >= 2 ? (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-in fade-in slide-in-from-top-2">
+                              {allClients.filter(c => 
+                                c.name.toLowerCase().includes(clientSearch.toLowerCase()) || 
+                                (c.vatNumber || "").includes(clientSearch)
+                              ).map(c => (
+                                <Card key={c.id} className={cn("p-6 rounded-3xl border-2 cursor-pointer transition-all", newContractData.clientId === c.id ? "border-primary bg-primary/5 shadow-inner" : "border-transparent bg-white shadow-sm")} onClick={() => setNewContractData({...newContractData, clientId: c.id})}>
+                                  <div className="flex items-center gap-4">
+                                    <div className={cn("p-3 rounded-2xl", newContractData.clientId === c.id ? "bg-primary text-white" : "bg-slate-100")}>
+                                      <Building2 className="h-6 w-6" />
+                                    </div>
+                                    <div>
+                                      <p className="font-black text-slate-800 uppercase tracking-tight">{c.name}</p>
+                                      <p className="text-[10px] font-bold text-muted-foreground uppercase">{c.address}, {c.city}</p>
+                                    </div>
                                   </div>
-                                  <div>
-                                    <p className="font-black text-slate-800 uppercase tracking-tight">{c.name}</p>
-                                    <p className="text-[10px] font-bold text-muted-foreground uppercase">{c.address}, {c.city}</p>
-                                  </div>
-                                </div>
-                              </Card>
-                            ))}
-                          </div>
+                                </Card>
+                              ))}
+                            </div>
+                          ) : (
+                            <div className="flex flex-col items-center justify-center h-48 text-center space-y-4 bg-white/50 rounded-[2rem] border border-dashed">
+                              <div className="p-4 bg-slate-100 rounded-full text-slate-400">
+                                <Search className="h-8 w-8" />
+                              </div>
+                              <div className="space-y-1">
+                                <p className="font-black text-slate-600 uppercase text-xs">Inizia a digitare il nome del cliente...</p>
+                                <p className="text-[10px] text-muted-foreground font-medium">Inserisci almeno 2 caratteri per la ricerca.</p>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       </>
                     ) : (
