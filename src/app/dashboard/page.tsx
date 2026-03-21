@@ -37,7 +37,7 @@ import { useUsers } from "@/lib/contexts/UsersContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useUser } from "@/firebase";
 import { useMemo, useState, useEffect } from "react";
-import { format, isWithinInterval, parseISO, startOfMonth, endOfMonth, differenceInDays } from "date-fns";
+import { format, isWithinInterval, parseISO, startOfMonth, endOfMonth, differenceInDays, endOfDay, startOfDay } from "date-fns";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -117,7 +117,10 @@ export default function DashboardPage() {
 
   const stats = useMemo(() => {
     if (!isMounted || !startDate || !endDate || (!isConsultant && !isSuperadmin)) return [];
-    const start = parseISO(startDate); const end = parseISO(endDate); const now = new Date();
+    
+    const start = startOfDay(parseISO(startDate)); 
+    const end = endOfDay(parseISO(endDate)); 
+    const now = new Date();
     
     const jobsInPeriod = accessibleData.jobs.filter(job => {
       const jobDate = parseISO(job.startDate);
@@ -125,7 +128,6 @@ export default function DashboardPage() {
     });
 
     const totalRevenue = jobsInPeriod.reduce((acc, job) => acc + (job.value || 0), 0);
-    const totalClientsCount = accessibleData.clients.length;
     
     let daIncassareTotal = 0; 
     let insolutiTotal = 0;
@@ -155,10 +157,15 @@ export default function DashboardPage() {
       }
 
       // Calcolo Scadenze (Solo per pianificazioni)
+      // Filtriamo per l'intervallo temporale impostato dall'utente
       if (job.status === 'scheduled') {
         job.items?.forEach(item => {
-          if (item.status === 'pending') pendingDeadlines++;
-          if (item.status === 'completed') completedDeadlines++;
+          if (!item.plannedDeadline) return;
+          const itemDate = parseISO(item.plannedDeadline);
+          if (isWithinInterval(itemDate, { start, end })) {
+            if (item.status === 'pending') pendingDeadlines++;
+            if (item.status === 'completed') completedDeadlines++;
+          }
         });
       }
     });
@@ -169,8 +176,8 @@ export default function DashboardPage() {
       { name: "Fatturato Periodo", value: `€${totalRevenue.toLocaleString('it-IT')}`, icon: Euro, color: "text-green-600", bg: "bg-green-100", description: "Valore acquisito nel periodo" },
       { name: "Da Incassare", value: `€${daIncassareTotal.toLocaleString('it-IT')}`, icon: Wallet, color: "text-blue-600", bg: "bg-blue-100", description: "Residui entro i 60gg" },
       { name: "Insoluti", value: `€${insolutiTotal.toLocaleString('it-IT')}`, icon: AlertTriangle, color: "text-red-600", bg: "bg-red-100", description: "Oltre 60gg dalla stipula" },
-      { name: "Scadenze in Attesa", value: pendingDeadlines.toString(), icon: Clock, color: "text-orange-600", bg: "bg-orange-100", description: "Pianificazioni da evadere" },
-      { name: "Scadenze Eseguite", value: completedDeadlines.toString(), icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-100", description: "Interventi chiusi" },
+      { name: "Scadenze in Attesa", value: pendingDeadlines.toString(), icon: Clock, color: "text-orange-600", bg: "bg-orange-100", description: "Pianificazioni nel periodo" },
+      { name: "Scadenze Eseguite", value: completedDeadlines.toString(), icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-100", description: "Interventi chiusi nel periodo" },
       { name: "Nuovi Clienti", value: newClients.toString(), icon: UserPlus, color: "text-purple-600", bg: "bg-purple-100", description: "Acquisiti nel periodo" },
     ];
   }, [accessibleData, startDate, endDate, isMounted, isConsultant, isSuperadmin]);
@@ -180,7 +187,6 @@ export default function DashboardPage() {
     
     // Per l'ufficio guardiamo la distribuzione globale dei servizi lavorati
     const activeJobs = jobs.filter(job => job.status !== 'draft' && job.status !== 'archived');
-    const serviceRevenue: Record<string, number> = {};
     const serviceCount: Record<string, number> = {};
     let totalItemsCount = 0;
 
@@ -200,8 +206,8 @@ export default function DashboardPage() {
     })).sort((a, b) => b.count - a.count).slice(0, 5).reverse();
 
     // Dati specifici per consulenti (Spender nel periodo)
-    const start = startDate ? parseISO(startDate) : new Date(0);
-    const end = endDate ? parseISO(endDate) : new Date();
+    const start = startDate ? startOfDay(parseISO(startDate)) : new Date(0);
+    const end = endDate ? endOfDay(parseISO(endDate)) : new Date();
     const periodJobs = accessibleData.jobs.filter(job => {
       const jobDate = parseISO(job.startDate);
       return (job.status !== 'draft' && job.status !== 'archived') && isWithinInterval(jobDate, { start, end });
