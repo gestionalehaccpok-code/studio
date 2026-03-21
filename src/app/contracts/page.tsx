@@ -109,6 +109,7 @@ export default function ContrattiPage() {
   const { jobs: allJobs, addJob, updateJob, deleteJob } = useJobs();
   const { clients: allClients, addClient } = useClients();
   const { users } = useUsers();
+  const { users: allUsers } = useUsers();
   const { services: catalogServices, categories } = useServices();
   const { addNotification } = useNotifications();
   const { user: authUser } = useUser();
@@ -133,7 +134,7 @@ export default function ContrattiPage() {
   const [viewingPaymentsId, setViewingPaymentsId] = useState<string | null>(null);
 
   // Wizard State
-  const [wizardStep, setWizardStep] = useState(1);
+  const [wizardStep, setStep] = useState(1);
   const [isCreatingNewClient, setIsCreatingNewClient] = useState(false);
   const [newClientData, setNewClientData] = useState<Partial<Client>>({ name: "", vatNumber: "", email: "", city: "", address: "", assignedUserIds: [] });
   const [newContractData, setNewContractData] = useState<Partial<Contract>>({
@@ -208,8 +209,8 @@ export default function ContrattiPage() {
 
   const currentUserProfile = useMemo(() => {
     if (!authUser) return null;
-    return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
-  }, [authUser, users]);
+    return allUsers.find(u => u.id === authUser.uid) || allUsers.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
+  }, [authUser, allUsers]);
 
   const isAdminOrOffice = useMemo(() => currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio', [currentUserProfile]);
 
@@ -368,19 +369,19 @@ export default function ContrattiPage() {
       toast({ title: "Attenzione", description: "Seleziona almeno un servizio.", variant: "destructive" });
       return;
     }
-    setWizardStep(prev => prev + 1);
+    setStep(prev => prev + 1);
   };
 
   const handleBackStep = () => {
     if (wizardStep === 1 && isCreatingNewClient) {
       setIsCreatingNewClient(false);
     } else {
-      setWizardStep(prev => Math.max(1, prev - 1));
+      setStep(prev => Math.max(1, prev - 1));
     }
   };
 
   const resetWizard = () => {
-    setWizardStep(1);
+    setStep(1);
     setClientSearch("");
     setIsCreatingNewClient(false);
     setEditingDraftId(null);
@@ -396,7 +397,7 @@ export default function ContrattiPage() {
   const handleEditDraft = (job: Contract) => {
     setEditingDraftId(job.id);
     setNewContractData({ ...job });
-    setWizardStep(1);
+    setStep(1);
     setIsNewJobOpen(true);
   };
 
@@ -473,13 +474,14 @@ export default function ContrattiPage() {
     setRandomOtp(code);
     setOtpSent(true);
 
+    const messageText = `gentile cliente il codice per la validazione della lavorazione contratto é: ${code} . lo comunichi al proprio consulente per validare l'accettazione.`;
+
     if (method === 'otp') {
       if (!client.phone) {
         toast({ title: "Errore", description: "Il cliente non ha un numero di telefono registrato.", variant: "destructive" });
         return;
       }
-      const message = `Il tuo codice di firma digitale Vinsystem è: ${code}`;
-      const url = `https://wa.me/${client.phone.replace(/\s+/g, '')}?text=${encodeURIComponent(message)}`;
+      const url = `https://wa.me/${client.phone.replace(/\s+/g, '')}?text=${encodeURIComponent(messageText)}`;
       window.open(url, '_blank');
       toast({ title: "Codice WhatsApp Generato" });
     } else {
@@ -487,9 +489,8 @@ export default function ContrattiPage() {
         toast({ title: "Errore", description: "Il cliente non ha un indirizzo email registrato.", variant: "destructive" });
         return;
       }
-      const subject = "Codice Firma Digitale - Vinsystem";
-      const body = `Il tuo codice per la sottoscrizione del verbale di ispezione è: ${code}`;
-      window.location.href = `mailto:${client.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      const subject = "Codice Validazione Contratto - Vinsystem";
+      window.location.href = `mailto:${client.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(messageText)}`;
       toast({ title: "Email Generata" });
     }
   };
@@ -814,7 +815,7 @@ export default function ContrattiPage() {
                 <TableBody>
                   {filteredJobs.map((job) => {
                     const client = allClients.find(c => c.id === job.clientId);
-                    const creator = users.find(u => u.id === job.createdBy);
+                    const creator = allUsers.find(u => u.id === job.createdBy);
                     
                     const totalCollected = (job.initialPayment || 0) + 
                                            (job.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
@@ -1294,7 +1295,7 @@ export default function ContrattiPage() {
                           <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><History className="h-3 w-3" /> Timeline Pratica</h4>
                           <div className="grid grid-cols-1 gap-4">
                             <div><p className="text-[9px] font-black text-slate-400 uppercase">Data di Stipula</p><p className="font-bold text-xs">{selectedViewContract?.startDate ? format(parseISO(selectedViewContract.startDate), 'dd/MM/yyyy') : 'N/D'}</p></div>
-                            <div><p className="text-[9px] font-black text-slate-400 uppercase">Creato Da</p><p className="font-bold text-xs uppercase text-primary">{users.find(u=>u.id===selectedViewContract?.createdBy)?.name}</p></div>
+                            <div><p className="text-[9px] font-black text-slate-400 uppercase">Creato Da</p><p className="font-bold text-xs uppercase text-primary">{allUsers.find(u=>u.id===selectedViewContract?.createdBy)?.name}</p></div>
                           </div>
                         </Card>
                       </div>
@@ -1399,7 +1400,7 @@ export default function ContrattiPage() {
                           </div>
                           <div className="space-y-3 text-right">
                             <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Incaricato</h3>
-                            <p className="text-sm font-black text-slate-800 uppercase">{users.find(u => u.id === selectedViewContract?.createdBy)?.name}</p>
+                            <p className="text-sm font-black text-slate-800 uppercase">{allUsers.find(u => u.id === selectedViewContract?.createdBy)?.name}</p>
                             <p className="text-[10px] font-medium text-slate-500">Chemichal S.p.A. - Divisione Vinsystem AI</p>
                           </div>
                         </div>
@@ -1500,7 +1501,7 @@ export default function ContrattiPage() {
                           </div>
                           <div className="flex-1 text-right">
                             <p className="text-[9px] font-black uppercase text-slate-400 mb-12">Per Accettazione Chemichal S.p.A.</p>
-                            <p className="text-sm font-black text-slate-800 uppercase">{users.find(u => u.id === selectedViewContract?.createdBy)?.name}</p>
+                            <p className="text-sm font-black text-slate-800 uppercase">{allUsers.find(u => u.id === selectedViewContract?.createdBy)?.name}</p>
                           </div>
                         </div>
 
@@ -1699,7 +1700,7 @@ export default function ContrattiPage() {
                     <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest flex items-center gap-2"><Users className="h-3 w-3" /> Responsabili Lavorazione</Label>
                     <ScrollArea className="h-[120px] pr-2">
                       <div className="grid grid-cols-1 gap-2">
-                        {users.filter(u => u.role === 'superadmin' || u.role === 'ufficio').map(u => {
+                        {allUsers.filter(u => u.role === 'superadmin' || u.role === 'ufficio').map(u => {
                           const isAssigned = (selectedWorkContract?.globalAssignedToIds || []).includes(u.id);
                           return (
                             <div key={u.id} className="flex items-center space-x-3 p-2 rounded-xl hover:bg-slate-50 transition-colors">

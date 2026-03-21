@@ -232,13 +232,14 @@ export default function InspectionsPage() {
     setOtpSent(true);
     setOtpTimestamp(new Date().toISOString());
 
+    const messageText = `gentile cliente il codice per la validazione della lavorazione verbale ispezione é: ${code} . lo comunichi al proprio consulente per validare l'accettazione.`;
+
     if (method === 'otp') {
       if (!client.phone) {
         toast({ title: "Errore", description: "Il cliente non ha un numero di telefono registrato.", variant: "destructive" });
         return;
       }
-      const message = `Il tuo codice di firma digitale per il verbale Vinsystem è: ${code}`;
-      const url = `https://wa.me/${client.phone.replace(/\s+/g, '')}?text=${encodeURIComponent(message)}`;
+      const url = `https://wa.me/${client.phone.replace(/\s+/g, '')}?text=${encodeURIComponent(messageText)}`;
       window.open(url, '_blank');
       toast({ title: "Codice WhatsApp Generato" });
     } else {
@@ -246,9 +247,8 @@ export default function InspectionsPage() {
         toast({ title: "Errore", description: "Il cliente non ha un indirizzo email registrato.", variant: "destructive" });
         return;
       }
-      const subject = "Codice Firma Digitale Verbale - Vinsystem";
-      const body = `Il tuo codice per la sottoscrizione del verbale di ispezione è: ${code}`;
-      window.location.href = `mailto:${client.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      const subject = "Codice Validazione Verbale - Vinsystem";
+      window.location.href = `mailto:${client.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(messageText)}`;
       toast({ title: "Email Generata" });
     }
   };
