@@ -19,7 +19,8 @@ import {
   X,
   ChevronUp,
   ChevronDown,
-  ArrowUpDown
+  ArrowUpDown,
+  Banknote
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -96,6 +97,14 @@ export default function TeamAnalysisPage() {
         });
 
         const fatturato = periodJobs.reduce((acc, j) => acc + (j.value || 0), 0);
+        
+        // Calcolo Incassato sui contratti del periodo
+        const incassato = periodJobs.reduce((acc, j) => {
+          const collected = (j.initialPayment || 0) + 
+                            (j.payments || []).reduce((pAcc, p) => pAcc + p.amount, 0) + 
+                            (j.installments || []).filter(i => i.paid).reduce((iAcc, i) => iAcc + i.amount, 0);
+          return acc + collected;
+        }, 0);
 
         let daIncassare = 0;
         let insoluti = 0;
@@ -141,6 +150,7 @@ export default function TeamAnalysisPage() {
           portafoglio: myClients.length,
           nuoviClienti: newClients,
           fatturato,
+          incassato,
           daIncassare,
           insoluti,
           scadenzeAttesa,
@@ -261,6 +271,15 @@ export default function TeamAnalysisPage() {
                     </TableHead>
                     <TableHead 
                       className="font-black uppercase text-[10px] text-right cursor-pointer hover:bg-slate-100 transition-colors"
+                      onClick={() => requestSort('incassato')}
+                    >
+                      <div className="flex flex-col items-end">
+                        <Banknote className="h-3.5 w-3.5 mb-1 text-emerald-600" />
+                        <div className="flex items-center">Incassato <SortIcon columnKey="incassato" /></div>
+                      </div>
+                    </TableHead>
+                    <TableHead 
+                      className="font-black uppercase text-[10px] text-right cursor-pointer hover:bg-slate-100 transition-colors"
                       onClick={() => requestSort('daIncassare')}
                     >
                       <div className="flex flex-col items-end">
@@ -312,7 +331,8 @@ export default function TeamAnalysisPage() {
                           <Badge className="bg-purple-100 text-purple-700 hover:bg-purple-100 border-none font-black text-[10px] px-2.5">+{item.nuoviClienti}</Badge>
                         ) : <span className="text-slate-300">—</span>}
                       </TableCell>
-                      <TableCell className="text-right font-black text-green-600">€{item.fatturato.toLocaleString('it-IT')}</TableCell>
+                      <TableCell className="text-right font-black text-slate-700">€{item.fatturato.toLocaleString('it-IT')}</TableCell>
+                      <TableCell className="text-right font-black text-emerald-600">€{item.incassato.toLocaleString('it-IT')}</TableCell>
                       <TableCell className="text-right font-black text-blue-600">€{item.daIncassare.toLocaleString('it-IT')}</TableCell>
                       <TableCell className="text-right font-black text-red-600">€{item.insoluti.toLocaleString('it-IT')}</TableCell>
                       <TableCell className="text-center font-black text-orange-600">{item.scadenzeAttesa}</TableCell>
