@@ -737,7 +737,7 @@ export default function ScadenzarioPage() {
                           return u.role !== 'ufficio';
                         }
                         if (currentUserProfile?.role === 'capo area') {
-                          return u.id === currentUserProfile.id || (currentUserProfile.managedConsultantIds || []).includes(cons.id);
+                          return u.id === currentUserProfile.id || (currentUserProfile.managedConsultantIds || []).includes(u.id);
                         }
                         return false;
                       })
@@ -1080,7 +1080,7 @@ export default function ScadenzarioPage() {
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                              {[1, 2, 3, 4, 6, 12, 24, 36, 48, 60].map(m => (
+                              {Array.from({ length: 60 }, (_, i) => i + 1).map(m => (
                                 <SelectItem key={m} value={m.toString()}>{m} Mesi</SelectItem>
                               ))}
                             </SelectContent>
@@ -1382,7 +1382,7 @@ export default function ScadenzarioPage() {
                                   <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  {[1, 2, 3, 4, 6, 12, 24, 36, 48, 60].map(m => (
+                                  {Array.from({ length: 60 }, (_, i) => i + 1).map(m => (
                                     <SelectItem key={m} value={m.toString()}>{m} Mesi</SelectItem>
                                   ))}
                                 </SelectContent>
