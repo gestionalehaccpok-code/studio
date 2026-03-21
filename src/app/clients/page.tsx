@@ -580,7 +580,7 @@ export default function ClientsPage() {
                     <TableHead className="font-bold uppercase text-[10px]">Sede</TableHead>
                     <TableHead className="font-bold uppercase text-[10px]">Contatti</TableHead>
                     <TableHead className="font-bold uppercase text-[10px]">Gestito Da</TableHead>
-                    <TableHead className="font-bold uppercase text-[10px] w-[250px]">Copertura Servizi</TableHead>
+                    <TableHead className="font-bold uppercase text-[10px] w-[280px]">Copertura Servizi</TableHead>
                     <TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -644,8 +644,8 @@ export default function ClientsPage() {
                             )}
                           </div>
                         </TableCell>
-                        <TableCell className="max-w-[250px]">
-                          <div className="flex flex-wrap gap-1.5">
+                        <TableCell className="py-4">
+                          <div className="flex flex-wrap gap-1.5 max-w-[280px]">
                             {categoryNames.length > 0 ? (
                               categoryNames.map((cat) => (
                                 <TooltipProvider key={cat} delayDuration={200}>
@@ -654,37 +654,37 @@ export default function ClientsPage() {
                                       <Badge 
                                         variant="secondary" 
                                         className={cn(
-                                          "text-[9px] font-black uppercase px-2 h-5 border-none cursor-help",
-                                          cat.toLowerCase().includes('sicurezza') ? "bg-orange-100 text-orange-700" :
-                                          cat.toLowerCase().includes('haccp') ? "bg-green-100 text-green-700" :
-                                          cat.toLowerCase().includes('formazione') ? "bg-blue-100 text-blue-700" :
-                                          "bg-slate-100 text-slate-600"
+                                          "text-[9px] font-black uppercase px-2 py-0.5 border-none cursor-help shadow-sm",
+                                          cat.toLowerCase().includes('sicurezza') ? "bg-orange-50 text-orange-700 ring-1 ring-orange-100" :
+                                          cat.toLowerCase().includes('haccp') ? "bg-green-50 text-green-700 ring-1 ring-green-100" :
+                                          cat.toLowerCase().includes('formazione') ? "bg-blue-50 text-blue-700 ring-1 ring-blue-100" :
+                                          "bg-slate-50 text-slate-600 ring-1 ring-slate-100"
                                         )}
                                       >
                                         {cat}
                                       </Badge>
                                     </TooltipTrigger>
-                                    <TooltipContent className="p-3 rounded-xl border-none shadow-2xl bg-white max-w-[250px]">
-                                      <div className="space-y-2">
-                                        <div className="flex items-center gap-2 border-b pb-1">
-                                          <Info className="h-3 w-3 text-primary" />
-                                          <p className="text-[10px] font-black uppercase text-primary">{cat}</p>
-                                        </div>
-                                        <ul className="space-y-1 pt-1">
+                                    <TooltipContent className="p-0 overflow-hidden rounded-xl border-none shadow-2xl bg-white max-w-[300px]">
+                                      <div className="bg-slate-50 px-3 py-2 border-b flex items-center gap-2">
+                                        <Info className="h-3 w-3 text-primary" />
+                                        <p className="text-[10px] font-black uppercase text-primary">{cat}</p>
+                                      </div>
+                                      <ScrollArea className="max-h-[200px]">
+                                        <ul className="p-3 space-y-1.5">
                                           {servicesByCategory[cat].map((srv, i) => (
-                                            <li key={i} className="text-[10px] font-bold text-slate-600 leading-tight flex items-start gap-1.5">
-                                              <span className="text-primary mt-0.5">•</span>
+                                            <li key={i} className="text-[10px] font-bold text-slate-600 leading-tight flex items-start gap-2">
+                                              <div className="h-1 w-1 rounded-full bg-primary mt-1.5 shrink-0" />
                                               <span>{srv}</span>
                                             </li>
                                           ))}
                                         </ul>
-                                      </div>
+                                      </ScrollArea>
                                     </TooltipContent>
                                   </Tooltip>
                                 </TooltipProvider>
                               ))
                             ) : (
-                              <span className="text-[10px] italic text-muted-foreground">—</span>
+                              <span className="text-[10px] italic text-muted-foreground opacity-50">— Nessun servizio</span>
                             )}
                           </div>
                         </TableCell>
