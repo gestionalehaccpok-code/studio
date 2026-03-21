@@ -1,9 +1,10 @@
 
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { useUser } from "@/firebase";
+import { useUser, useAuth } from "@/firebase";
+import { signOut } from "firebase/auth";
 import { SidebarProvider, SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "./AppSidebar";
 import { Separator } from "@/components/ui/separator";
@@ -18,11 +19,71 @@ import { useNotifications } from "@/lib/contexts/NotificationsContext";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { useToast } from "@/hooks/use-toast";
+
+const INACTIVITY_TIMEOUT = 5 * 60 * 1000; // 5 minuti in millisecondi
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useUser();
+  const auth = useAuth();
   const { notifications, unreadCount, markAsRead, markAllAsRead, clearAll } = useNotifications();
   const router = useRouter();
+  const { toast } = useToast();
+  
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Funzione per eseguire il logout
+  const handleAutoLogout = useCallback(async () => {
+    if (auth.currentUser) {
+      await signOut(auth);
+      toast({
+        title: "Sessione Scaduta",
+        description: "Sei stato disconnesso per inattività (5 minuti).",
+        variant: "destructive"
+      });
+      router.push("/login");
+    }
+  }, [auth, router, toast]);
+
+  // Reset del timer di inattività
+  const resetInactivityTimer = useCallback(() => {
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    timeoutRef.current = setTimeout(handleAutoLogout, INACTIVITY_TIMEOUT);
+  }, [handleAutoLogout]);
+
+  // Listener per l'attività dell'utente
+  useEffect(() => {
+    if (!user) return;
+
+    // Inizializza il timer
+    resetInactivityTimer();
+
+    // Eventi da monitorare
+    const events = [
+      'mousedown',
+      'mousemove',
+      'keypress',
+      'scroll',
+      'touchstart'
+    ];
+
+    const handleUserActivity = () => {
+      resetInactivityTimer();
+    };
+
+    // Aggiunge i listener
+    events.forEach(event => {
+      window.addEventListener(event, handleUserActivity);
+    });
+
+    // Cleanup al termine
+    return () => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      events.forEach(event => {
+        window.removeEventListener(event, handleUserActivity);
+      });
+    };
+  }, [user, resetInactivityTimer]);
 
   // Protezione rotte: se non loggato, vai al login
   useEffect(() => {
