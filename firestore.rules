@@ -11,8 +11,10 @@ service cloud.firestore {
     match /notifications/{notifId} {
       // Chiunque può creare notifiche (es. consulenti che chiedono rettifiche)
       allow create: if request.auth != null;
-      // Solo superadmin e ufficio possono leggere e gestire le notifiche
-      allow read, update, delete: if request.auth != null && 
+      // Tutti possono leggere le notifiche (il filtraggio avviene lato client per pertinenza)
+      allow read: if request.auth != null;
+      // Solo superadmin e ufficio possono gestire (aggiornare stato o eliminare)
+      allow update, delete: if request.auth != null && 
         (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'superadmin' || 
          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'ufficio');
     }

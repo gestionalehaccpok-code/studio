@@ -44,7 +44,7 @@ export function AppSidebar() {
   const pathname = usePathname();
   const { user } = useUser();
   const { users } = useUsers();
-  const { unreadCount } = useNotifications();
+  const { notifications } = useNotifications();
   const auth = useAuth();
   const router = useRouter();
 
@@ -55,6 +55,29 @@ export function AppSidebar() {
 
   const role = currentUserProfile?.role || 'consulente';
 
+  // Calcola il badge delle notifiche filtrato per pertinenza dell'utente corrente
+  const filteredUnreadCount = useMemo(() => {
+    if (!currentUserProfile) return 0;
+    const isAdminOrOffice = currentUserProfile.role === 'superadmin' || currentUserProfile.role === 'ufficio';
+    
+    if (isAdminOrOffice) {
+      return notifications.filter(n => !n.read && n.status === 'pending').length;
+    }
+    
+    const myId = currentUserProfile.id;
+    const myManagedIds = currentUserProfile.managedConsultantIds || [];
+    const myTeamIds = [myId, ...myManagedIds];
+
+    return notifications.filter(n => {
+      if (n.read || n.status !== 'pending') return false;
+      // Vedo le notifiche che ho inviato (rettifiche)
+      if (n.metadata?.authorId === myId) return true;
+      // Vedo le notifiche indirizzate a me (sospensioni)
+      if (n.type === 'suspension' && n.metadata?.consultantId && myTeamIds.includes(n.metadata.consultantId)) return true;
+      return false;
+    }).length;
+  }, [notifications, currentUserProfile]);
+
   const navItems = useMemo(() => {
     const items = [
       { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
@@ -62,8 +85,8 @@ export function AppSidebar() {
         name: "Notifiche", 
         href: "/notifications", 
         icon: Bell, 
-        roles: ['superadmin', 'ufficio'], 
-        badge: unreadCount 
+        roles: ['superadmin', 'ufficio', 'capo area', 'consulente'], 
+        badge: filteredUnreadCount 
       },
       { name: "Analisi Team", href: "/team-analysis", icon: Target, roles: ['superadmin'] },
       { name: "Le mie Lavorazioni", href: "/office-tasks", icon: ClipboardList, roles: ['superadmin', 'ufficio'] },
@@ -87,7 +110,7 @@ export function AppSidebar() {
       const meetsCondition = item.condition ? item.condition(currentUserProfile) : true;
       return hasRole && meetsCondition;
     });
-  }, [role, currentUserProfile, unreadCount]);
+  }, [role, currentUserProfile, filteredUnreadCount]);
 
   const handleLogout = async () => {
     await signOut(auth);

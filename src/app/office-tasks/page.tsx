@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -222,11 +223,17 @@ export default function OfficeTasksPage() {
 
     updateJob(targetContractId, { items: nextItems });
 
+    // Identifica il consulente a cui inviare la notifica
     const client = clients.find(c => c.id === job.clientId);
+    const consultantId = client?.assignedUserIds?.find(uid => {
+      const u = users.find(x => x.id === uid);
+      return u && (u.role === 'consulente' || u.role === 'capo area');
+    }) || job.createdBy;
+
     const msgText = `SEGNALAZIONE SOSPENSIONE:\nProtocollo: ${job.id}\nCliente: ${client?.name || 'N/D'}\nServizio: ${item.name}\n\nMotivazione: ${suspensionData.trim()}`;
 
     addNotification({
-      title: "Segnalazione Sospensione",
+      title: "Sospensione Lavorazione",
       message: msgText,
       type: 'suspension',
       metadata: {
@@ -236,7 +243,8 @@ export default function OfficeTasksPage() {
         serviceName: item.name,
         reason: suspensionData.trim(),
         authorId: currentUserProfile.id,
-        authorName: currentUserProfile.name
+        authorName: currentUserProfile.name,
+        consultantId: consultantId // Aggiunto per permettere al consulente di vedere la notifica
       }
     });
 
@@ -307,7 +315,7 @@ export default function OfficeTasksPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-black tracking-tighter mb-2">Le mie Lavorazioni</h1>
-            <p className="text-muted-foreground font-medium text-sm">Focalizza l'attenzione sulle attività in attesa e in corso per i contratti attivi.</p>
+            <p className="text-muted-foreground font-medium text-sm">Focalizza l'attention sulle attività in attesa e in corso per i contratti attivi.</p>
           </div>
           <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20 px-4 py-1.5 rounded-full font-bold">
             {filteredTasks.length} Commesse Operative
