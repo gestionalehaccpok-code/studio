@@ -173,9 +173,17 @@ export default function ContrattiPage() {
 
   // Payments registration states
   const [newPaymentAmount, setNewPaymentAmount] = useState<string>("");
+  const [newPaymentDate, setNewPaymentDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
   const [newPaymentMethod, setNewPaymentMethod] = useState<string>("bonifico");
   const [newPaymentNote, setNewPaymentNote] = useState<string>("");
+  
+  // Installment plan states
   const [postInstallmentsCount, setPostInstallmentsCount] = useState<string>("3");
+  const [newPlanStartDate, setNewPlanStartDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
+  
+  // Confirmation modal states
+  const [isConfirmingInstallmentOpen, setIsConfirmingInstallmentOpen] = useState(false);
+  const [targetInstallmentIdx, setTargetInstallmentIdx] = useState<number | null>(null);
   const [installmentCollectionDate, setInstallmentCollectionDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
 
   const [traineeForm, setTraineeForm] = useState<TraineeInfo>({
@@ -500,28 +508,35 @@ export default function ContrattiPage() {
     }, 500);
   };
 
-  const handleConfirmInstallment = (contractId: string, idx: number) => {
-    if (!selectedPaymentContract) return;
+  const handleConfirmInstallment = () => {
+    if (!selectedPaymentContract || targetInstallmentIdx === null) return;
+    
     const nextInstallments = [...(selectedPaymentContract.installments || [])];
-    nextInstallments[idx] = { 
-      ...nextInstallments[idx], 
+    nextInstallments[targetInstallmentIdx] = { 
+      ...nextInstallments[targetInstallmentIdx], 
       paid: true, 
       paidDate: format(parseISO(installmentCollectionDate), 'dd/MM/yyyy') 
     };
-    updateJob(contractId, { installments: nextInstallments });
-    toast({ title: "Rata Incassata" });
+    
+    updateJob(selectedPaymentContract.id, { installments: nextInstallments });
+    setIsConfirmingInstallmentOpen(false);
+    setTargetInstallmentIdx(null);
+    toast({ title: "Incasso Rata Registrato" });
   };
 
   const handleGeneratePostInstallments = () => {
-    if (!selectedPaymentContract) return;
-    const totalCollected = (selectedPaymentContract.initialPayment || 0) + (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0);
-    const residual = (selectedPaymentContract.value * 1.22) - totalCollected;
-    if (residual <= 0) return;
+    if (!selectedPaymentContract || !financialSummary) return;
+    const residual = financialSummary.residual;
+    if (residual <= 0.01) {
+      toast({ title: "Saldo Completo", description: "Il contratto risulta già interamente saldato.", variant: "destructive" });
+      return;
+    }
 
     const count = parseInt(postInstallmentsCount);
     const amountPerInst = parseFloat((residual / count).toFixed(2));
     const list: Installment[] = [];
-    let currentStartDate = new Date();
+    let currentStartDate = parseISO(newPlanStartDate);
+    
     for (let i = 0; i < count; i++) {
       list.push({
         date: format(currentStartDate, 'dd/MM/yyyy'),
@@ -530,8 +545,9 @@ export default function ContrattiPage() {
       });
       currentStartDate = addMonths(currentStartDate, 1);
     }
-    updateJob(selectedPaymentContract.id, { installments: list });
-    toast({ title: "Piano Rateale Generato" });
+    
+    updateJob(selectedPaymentContract.id, { installments: list, paymentStatus: 'pagamento_rateale' });
+    toast({ title: "Piano Rateale Generato", description: `Creato piano da ${count} rate sul residuo di €${residual.toLocaleString('it-IT')}.` });
   };
 
   const handleToggleGlobalCheck = (id: string) => {
@@ -1302,420 +1318,9 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Importazione Corsisti */}
-        <Dialog open={isImportTraineeModalOpen} onOpenChange={setIsImportTraineeModalOpen}>
-          <DialogContent className="sm:max-w-[600px] h-[70vh] flex flex-col p-0 overflow-hidden rounded-[2rem] border-none shadow-2xl">
-            <DialogHeader className="p-6 border-b bg-slate-50/50">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-primary text-white rounded-lg"><Import className="h-5 w-5" /></div>
-                <div>
-                  <DialogTitle className="text-xl font-black uppercase tracking-tight">Importa Corsisti</DialogTitle>
-                  <DialogDescription className="font-bold text-[10px] uppercase text-primary">Recupera anagrafiche già inserite</DialogDescription>
-                </div>
-              </div>
-            </DialogHeader>
-            <div className="flex-1 overflow-hidden">
-              <Tabs defaultValue="current" className="h-full flex flex-col">
-                <TabsList className="mx-6 mt-4 bg-slate-100 p-1 rounded-xl">
-                  <TabsTrigger value="current" className="flex-1 text-[10px] font-black uppercase">Dalla Lavorazione Corrente</TabsTrigger>
-                  <TabsTrigger value="history" className="flex-1 text-[10px] font-black uppercase">Dallo Storico Cliente</TabsTrigger>
-                </TabsList>
-                <div className="flex-1 overflow-hidden mt-4">
-                  <TabsContent value="current" className="h-full m-0 p-0">
-                    <ScrollArea className="h-full px-6">
-                      <div className="space-y-4 pb-6">
-                        {newContractData.items?.map((item, idx) => {
-                          if (idx === targetTraineeItemIdx || !item.trainees || item.trainees.length === 0) return null;
-                          return (
-                            <Card key={idx} className="p-4 border-none shadow-sm bg-slate-50 hover:bg-slate-100 transition-colors cursor-pointer group" onClick={() => {
-                              if (targetTraineeItemIdx === null) return;
-                              const nextItems = [...(newContractData.items || [])];
-                              const currentTrainees = nextItems[targetTraineeItemIdx].trainees || [];
-                              const sourceTrainees = item.trainees || [];
-                              const newTrainees = sourceTrainees.filter(st => !currentTrainees.some(ct => ct.name.toLowerCase() === st.name.toLowerCase()));
-                              nextItems[targetTraineeItemIdx].trainees = [...currentTrainees, ...newTrainees];
-                              nextItems[targetTraineeItemIdx].qty = nextItems[targetTraineeItemIdx].trainees.length;
-                              setNewContractData({ ...newContractData, items: nextItems });
-                              setIsImportTraineeModalOpen(false);
-                              toast({ title: "Importazione Completata", description: `Aggiunti ${newTrainees.length} corsisti.` });
-                            }}>
-                              <div className="flex items-center justify-between">
-                                <div><p className="text-xs font-black uppercase text-slate-700">{item.name}</p><p className="text-[9px] font-bold text-muted-foreground uppercase">{item.trainees.length} Corsisti presenti</p></div>
-                                <ChevronRight className="h-4 w-4 text-slate-400 group-hover:text-primary" />
-                              </div>
-                            </Card>
-                          );
-                        })}
-                        {(!newContractData.items || newContractData.items.filter((item, idx) => idx !== targetTraineeItemIdx && item.trainees && item.trainees.length > 0).length === 0) && (
-                          <p className="text-center py-10 text-xs italic text-muted-foreground">Nessun altro servizio con corsisti inseriti.</p>
-                        )}
-                      </div>
-                    </ScrollArea>
-                  </TabsContent>
-                  <TabsContent value="history" className="h-full m-0 p-0">
-                    <ScrollArea className="h-full px-6">
-                      <div className="space-y-4 pb-6">
-                        {(() => {
-                          const historicalTrainees: TraineeInfo[] = [];
-                          const seenNames = new Set();
-                          allJobs.filter(j => j.clientId === newContractData.clientId).forEach(job => {
-                            job.items?.forEach(item => {
-                              item.trainees?.forEach(t => {
-                                if (!seenNames.has(t.name.toLowerCase())) {
-                                  seenNames.add(t.name.toLowerCase());
-                                  historicalTrainees.push(t);
-                                }
-                              });
-                            });
-                          });
-                          if (historicalTrainees.length === 0) return <p className="text-center py-10 text-xs italic text-muted-foreground">Nessun corsista in archivio.</p>;
-                          return historicalTrainees.map((t, idx) => (
-                            <div key={idx} className="p-3 bg-slate-50 rounded-xl border flex items-center justify-between group hover:bg-white hover:border-primary/20">
-                              <div><p className="text-xs font-black uppercase text-slate-700">{t.name}</p><p className="text-[9px] font-bold text-muted-foreground uppercase">{t.jobRole}</p></div>
-                              <Button variant="ghost" size="sm" className="h-8 text-[9px] font-black uppercase text-primary" onClick={() => {
-                                if (targetTraineeItemIdx === null) return;
-                                const nextItems = [...(newContractData.items || [])];
-                                const currentTrainees = nextItems[targetTraineeItemIdx].trainees || [];
-                                if (currentTrainees.some(ct => ct.name.toLowerCase() === t.name.toLowerCase())) return;
-                                nextItems[targetTraineeItemIdx].trainees = [...currentTrainees, { ...t, id: `TRN-${Date.now()}` }];
-                                nextItems[targetTraineeItemIdx].qty = nextItems[targetTraineeItemIdx].trainees.length;
-                                setNewContractData({ ...newContractData, items: nextItems });
-                                toast({ title: "Corsista Importato" });
-                              }}>Importa</Button>
-                            </div>
-                          ));
-                        })()}
-                      </div>
-                    </ScrollArea>
-                  </TabsContent>
-                </div>
-              </Tabs>
-            </div>
-            <DialogFooter className="p-6 border-t bg-slate-50/50"><Button variant="ghost" onClick={() => setIsImportTraineeModalOpen(false)} className="font-bold">Chiudi</Button></DialogFooter>
-          </DialogContent>
-        </Dialog>
-
-        {/* Modal Dettaglio Contratto */}
-        <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
-          <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
-            <DialogHeader className="p-8 border-b bg-slate-50/50">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                  <div className="p-3 bg-primary/10 text-primary rounded-2xl"><Briefcase className="h-8 w-8" /></div>
-                  <div>
-                    <DialogTitle className="text-2xl font-black tracking-tight">{selectedViewContract?.id}</DialogTitle>
-                    <DialogDescription className="font-bold text-[10px] uppercase text-primary tracking-widest mt-1">Dettaglio Pratica Contrattuale</DialogDescription>
-                  </div>
-                </div>
-                <div className="flex gap-3">
-                  <Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10 px-5 shadow-sm bg-white" onClick={handlePrintContract}>
-                    <Printer className="h-4 w-4" /> Stampa Contratto
-                  </Button>
-                  <Badge className={cn("px-4 py-1.5 rounded-full font-black uppercase text-[10px] flex items-center", selectedViewContract?.status === 'active' ? "bg-green-600" : "bg-slate-400")}>{selectedViewContract?.status}</Badge>
-                </div>
-              </div>
-            </DialogHeader>
-            <div className="flex-1 overflow-hidden flex flex-col">
-              <div className="px-8 pt-4">
-                {financialSummary && <FinancialSummaryBar summary={financialSummary} />}
-              </div>
-              <Tabs defaultValue="info" className="flex-1 flex flex-col min-h-0">
-                <div className="px-8 border-b bg-white">
-                  <TabsList className="bg-transparent border-none p-0 h-14">
-                    <TabsTrigger value="info" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold uppercase text-[10px] tracking-widest">Informazioni Operative</TabsTrigger>
-                    <TabsTrigger value="preview" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold uppercase text-[10px] tracking-widest">Anteprima Documento</TabsTrigger>
-                  </TabsList>
-                </div>
-                
-                <TabsContent value="info" className="flex-1 overflow-hidden m-0 p-0 bg-slate-50/30 data-[state=active]:flex data-[state=active]:flex-col min-h-0">
-                  <ScrollArea className="flex-1">
-                    <div className="p-10 max-w-4xl mx-auto space-y-10 pb-20">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                        <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
-                          <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><Building2 className="h-3 w-3" /> Anagrafica Cliente</h4>
-                          {(() => {
-                            const client = allClients.find(c => c.id === selectedViewContract?.clientId);
-                            return (
-                              <div>
-                                <p className="font-black text-lg text-slate-800 uppercase">{client?.name}</p>
-                                <p className="text-[10px] font-bold text-slate-500 uppercase">{client?.address}, {client?.city}</p>
-                              </div>
-                            );
-                          })()}
-                        </Card>
-                        <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
-                          <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><History className="h-3 w-3" /> Timeline Pratica</h4>
-                          <div className="grid grid-cols-1 gap-4">
-                            <div><p className="text-[9px] font-black text-slate-400 uppercase">Data di Stipula</p><p className="font-bold text-xs">{selectedViewContract?.startDate ? format(parseISO(selectedViewContract.startDate), 'dd/MM/yyyy') : 'N/D'}</p></div>
-                            <div><p className="text-[9px] font-black text-slate-400 uppercase">Creato Da</p><p className="font-bold text-xs uppercase text-primary">{allUsers.find(u=>u.id===selectedViewContract?.createdBy)?.name}</p></div>
-                          </div>
-                        </Card>
-                      </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                        <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
-                          <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><MessageSquare className="h-3 w-3" /> Note Comunicazioni Ufficio</h4>
-                          <div className="p-4 bg-slate-50 rounded-2xl border border-dashed text-xs font-medium text-slate-600 italic whitespace-pre-wrap">
-                            {selectedViewContract?.officeNotes || "Nessuna nota aggiuntiva acquisita."}
-                          </div>
-                        </Card>
-                        <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
-                          <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><Paperclip className="h-3 w-3" /> Documenti Allegati</h4>
-                          <div className="space-y-2">
-                            {selectedViewContract?.attachments && selectedViewContract.attachments.length > 0 ? (
-                              selectedViewContract.attachments.map((file, i) => (
-                                <div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer group" onClick={() => file.url && window.open(file.url, '_blank')}>
-                                  <div className="flex items-center gap-3">
-                                    <div className="p-2 bg-white rounded-lg border text-primary">
-                                      <FileText className="h-4 w-4" />
-                                    </div>
-                                    <div className="flex flex-col">
-                                      <span className="text-xs font-bold text-slate-700 truncate max-w-[150px]">{file.name}</span>
-                                      <span className="text-[9px] font-black text-slate-400 uppercase">{file.size}</span>
-                                    </div>
-                                  </div>
-                                  <Download className="h-4 w-4 text-slate-400 group-hover:text-primary" />
-                                </div>
-                              ))
-                            ) : (
-                              <p className="text-[10px] italic text-muted-foreground text-center py-4">Nessun allegato presente.</p>
-                            )}
-                          </div>
-                        </Card>
-                      </div>
-
-                      <div className="space-y-6">
-                        <h4 className="text-sm font-black uppercase text-slate-800 flex items-center gap-2"><Layers className="h-4 w-4 text-primary" /> Prestazioni e Partecipanti</h4>
-                        {selectedViewContract?.items?.map((item, idx) => (
-                          <Card key={idx} className="bg-white border-none shadow-sm rounded-3xl overflow-hidden">
-                            <div className="p-6 bg-slate-50/50 flex items-center justify-between border-b">
-                              <div><p className="font-black text-sm text-slate-800 uppercase">{item.name}</p><p className="text-[9px] font-bold text-muted-foreground uppercase">Quantità: {item.qty} • Prezzo: €{item.price.toLocaleString('it-IT')}</p></div>
-                              <Badge variant="outline" className="font-black text-[9px] uppercase">{item.status}</Badge>
-                            </div>
-                            {item.trainees && item.trainees.length > 0 && (
-                              <div className="p-6 space-y-4"><p className="text-[10px] font-black uppercase text-primary tracking-widest flex items-center gap-2"><Users className="h-3.5 w-3.5" /> Elenco Corsisti ({item.trainees.length})</p>
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                  {item.trainees.map((t, tIdx) => (
-                                    <div key={tIdx} className="p-4 bg-slate-50 rounded-2xl flex flex-col gap-1 border border-slate-100">
-                                      <div className="flex items-center justify-between"><span className="font-black text-xs text-slate-700 uppercase">{t.name}</span>{t.isFree && <Badge className="bg-green-600 text-[8px] h-4">OMAGGIO</Badge>}</div>
-                                      <div className="grid grid-cols-2 gap-2 text-[9px] font-bold text-slate-500 uppercase"><span>Mansione: {t.jobRole || 'N/D'}</span><span className="text-right">{t.birthPlace}, {t.birthDate}</span></div>
-                                      <div className="pt-1 mt-1 border-t border-slate-200 flex items-center gap-3">{t.email && <span className="text-[9px] flex items-center gap-1"><Mail className="h-2.5 w-2.5" /> {t.email}</span>}{t.phone && <span className="text-[9px] flex items-center gap-1"><Phone className="h-2.5 w-2.5" /> {t.phone}</span>}</div>
-                                    </div>
-                                  ))}
-                                </div>
-                              </div>
-                            )}
-                          </Card>
-                        ))}
-                      </div>
-                    </div>
-                  </ScrollArea>
-                </TabsContent>
-
-                <TabsContent value="preview" className="flex-1 overflow-hidden m-0 p-0 bg-slate-200/50 data-[state=active]:flex data-[state=active]:flex-col min-h-0">
-                  <ScrollArea className="flex-1 w-full">
-                    <div className="p-10 flex flex-col items-center pb-20">
-                      <div id="contract-graphical-view" className="w-[210mm] bg-white shadow-2xl p-[20mm] min-h-[297mm] text-slate-800 flex flex-col font-serif relative">
-                        {/* Header Documento */}
-                        <div className="flex justify-between items-start border-b-2 border-primary pb-8 mb-10">
-                          <div className="space-y-2">
-                            {logo && <img src={logo.imageUrl} alt="Logo" width="160" className="mb-4 object-contain" />}
-                            <h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2>
-                            <div className="text-[9px] font-medium leading-relaxed text-slate-500 max-w-[300px]">
-                              Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
-                              P.IVA 01787260767 - Numero Verde 800980404<br />
-                              Email: info@chemichal.net - Web: www.chemichal.net
-                            </div>
-                          </div>
-                          <div className="text-right space-y-1">
-                            <h1 className="text-3xl font-black tracking-tighter uppercase text-slate-900">Contratto Servizi</h1>
-                            <p className="text-sm font-black text-primary">Protocollo: {selectedViewContract?.id}</p>
-                            <p className="text-[10px] font-bold text-slate-400">Data Sottoscrizione: {selectedViewContract?.startDate ? format(parseISO(selectedViewContract.startDate), 'dd/MM/yyyy') : 'N/D'}</p>
-                          </div>
-                        </div>
-
-                        {/* Dati Parti */}
-                        <div className="grid grid-cols-2 gap-12 mb-12">
-                          <div className="space-y-3">
-                            <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Committente</h3>
-                            {(() => {
-                              const client = allClients.find(c => c.id === selectedViewContract?.clientId);
-                              return (
-                                <div className="space-y-1">
-                                  <p className="text-lg font-black text-slate-800 uppercase">{client?.name}</p>
-                                  <p className="text-[10px] font-medium text-slate-600">Sede Operativa: {client?.address}, {client?.city} ({client?.province})</p>
-                                  <p className="text-[10px] font-medium text-slate-600">P.IVA / C.F.: {client?.vatNumber}</p>
-                                  <p className="text-[10px] font-medium text-slate-600">Email: {client?.email}</p>
-                                </div>
-                              );
-                            })()}
-                          </div>
-                          <div className="space-y-3 text-right">
-                            <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Incaricato</h3>
-                            <p className="text-sm font-black text-slate-800 uppercase">{allUsers.find(u => u.id === selectedViewContract?.createdBy)?.name}</p>
-                            <p className="text-[10px] font-medium text-slate-500">Chemichal S.p.A. - Divisione Vinsystem AI</p>
-                          </div>
-                        </div>
-
-                        {/* Elenco Prestazioni */}
-                        <div className="space-y-6 mb-12">
-                          <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Oggetto della Commissione</h3>
-                          <div className="border rounded-xl overflow-hidden shadow-sm">
-                            <Table>
-                              <TableHeader className="bg-slate-50">
-                                <TableRow>
-                                  <TableHead className="font-black text-[9px] uppercase">Descrizione Servizio / Area</TableHead>
-                                  <TableHead className="font-black text-[9px] uppercase text-center">Quantità</TableHead>
-                                  <TableHead className="font-black text-[9px] uppercase text-right">Prezzo Un.</TableHead>
-                                  <TableHead className="font-black text-[9px] uppercase text-right">Totale Riga</TableHead>
-                                </TableRow>
-                              </TableHeader>
-                              <TableBody>
-                                {selectedViewContract?.items?.map((item, idx) => {
-                                  const serviceInfo = catalogServices.find(s => s.id === item.serviceId);
-                                  const billableQty = item.trainees && item.trainees.length > 0 
-                                    ? item.trainees.filter(t => !t.isFree).length 
-                                    : item.qty;
-                                  return (
-                                    <TableRow key={idx} className="border-b border-slate-100">
-                                      <TableCell className="py-4">
-                                        <p className="font-black text-[11px] uppercase text-slate-800">{item.name}</p>
-                                        <p className="text-[8px] text-primary font-bold uppercase">{serviceInfo?.category} • {serviceInfo?.subcategory}</p>
-                                      </TableCell>
-                                      <TableCell className="text-center font-bold text-xs">{item.qty}</TableCell>
-                                      <TableCell className="text-right font-medium text-xs">€{item.price.toLocaleString('it-IT')}</TableCell>
-                                      <TableCell className="text-right font-black text-primary text-xs">€{(item.price * billableQty).toLocaleString('it-IT')}</TableCell>
-                                    </TableRow>
-                                  );
-                                })}
-                              </TableBody>
-                            </Table>
-                          </div>
-                        </div>
-
-                        {/* Riepilogo Economico e Pagamento */}
-                        <div className="grid grid-cols-2 gap-8 mb-16">
-                          <div className="space-y-4">
-                            <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Modalità di Pagamento</h3>
-                            <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
-                              <p className="text-[10px] font-black uppercase text-slate-700">{selectedViewContract?.paymentMethod?.replace('_', ' ')}</p>
-                              {selectedViewContract?.paymentMethod === 'bonifico' && (
-                                <div className="mt-2 space-y-1">
-                                  <p className="text-[9px] text-slate-500 font-bold uppercase">Coordinate Bancarie Chemichal S.p.A.</p>
-                                  <p className="text-xs font-mono font-bold text-primary">{IBAN_CHEMICHAL}</p>
-                                </div>
-                              )}
-                              {selectedViewContract?.installments && selectedViewContract.installments.length > 0 && (
-                                <div className="mt-4 pt-4 border-t border-dashed border-slate-300 space-y-2">
-                                  <p className="text-[9px] font-black uppercase text-slate-500">Piano di Ammortamento Rateale</p>
-                                  {selectedViewContract.installments.map((inst, i) => (
-                                    <div key={i} className="flex justify-between text-[10px] font-medium text-slate-600">
-                                      <span>Rata {i+1} ({inst.date})</span>
-                                      <span className="font-bold">€{inst.amount.toLocaleString('it-IT')}</span>
-                                    </div>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                          <div className="space-y-2 bg-slate-50 p-6 rounded-2xl border border-slate-200 shadow-inner h-fit self-end">
-                            <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase">
-                              <span>Totale Servizi (Imponibile)</span>
-                              <span>€{selectedViewContract?.value?.toLocaleString('it-IT')}</span>
-                            </div>
-                            <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase">
-                              <span>IVA (22%)</span>
-                              <span>€{(selectedViewContract?.value! * 0.22).toLocaleString('it-IT')}</span>
-                            </div>
-                            <div className="h-px bg-slate-200 my-2"></div>
-                            <div className="flex justify-between text-lg font-black text-primary">
-                              <span>TOTALE CONTRATTO</span>
-                              <span>€{(selectedViewContract?.value! * 1.22).toLocaleString('it-IT')}</span>
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Firme */}
-                        <div className="mt-auto pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-200">
-                          <div className="flex-1">
-                            <p className="text-[9px] font-black uppercase text-slate-400 mb-12">Il Committente (Sottoscrizione Digitale)</p>
-                            {selectedViewContract?.signature?.data && <img src={selectedViewContract.signature.data} alt="Firma" className="h-16 object-contain" />}
-                            {selectedViewContract?.signature?.method === 'otp' && (
-                              <div className="text-[9px] font-black text-green-600 italic p-3 bg-green-50 rounded-xl border border-green-100 flex items-center gap-2">
-                                <CheckCircle className="h-3 w-3" /> Validato tramite OTP WhatsApp il {selectedViewContract.signature.otpDetails?.timestamp && format(parseISO(selectedViewContract.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}
-                              </div>
-                            )}
-                            {selectedViewContract?.signature?.method === 'email_otp' && (
-                              <div className="text-[9px] font-black text-green-600 italic p-3 bg-green-50 rounded-xl border border-green-100 flex items-center gap-2">
-                                <CheckCircle className="h-3 w-3" /> Validato tramite OTP Email il {selectedViewContract.signature.otpDetails?.timestamp && format(parseISO(selectedViewContract.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}
-                              </div>
-                            )}
-                          </div>
-                          <div className="flex-1 text-right">
-                            <p className="text-[9px] font-black uppercase text-slate-400 mb-12">Per Accettazione Chemichal S.p.A.</p>
-                            <p className="text-sm font-black text-slate-800 uppercase">{allUsers.find(u => u.id === selectedViewContract?.createdBy)?.name}</p>
-                          </div>
-                        </div>
-
-                        {selectedViewContract?.items?.some(i => i.trainees && i.trainees.length > 0) && (
-                          <div className="mt-20 pt-20 border-t-2 border-slate-100 page-break-before">
-                            <div className="flex justify-between items-center mb-8">
-                              <h2 className="text-xl font-black uppercase text-slate-900 tracking-tight">Allegato A: Elenco Partecipanti</h2>
-                              <Badge variant="outline" className="font-bold">Contratto: {selectedViewContract.id}</Badge>
-                            </div>
-                            <p className="text-[10px] text-slate-500 mb-6 font-medium italic">Il presente allegato costituisce parte integrante della commissione di servizio sopra identificata.</p>
-                            
-                            {selectedViewContract.items.filter(i => i.trainees && i.trainees.length > 0).map((item, sIdx) => (
-                              <div key={sIdx} className="mb-10 space-y-4">
-                                <div className="p-3 bg-slate-50 border-l-4 border-primary">
-                                  <p className="text-[9px] font-black uppercase text-primary">Servizio Formativo</p>
-                                  <p className="text-sm font-black text-slate-800 uppercase">{item.name}</p>
-                                </div>
-                                <Table className="border rounded-xl">
-                                  <TableHeader className="bg-slate-100">
-                                    <TableRow>
-                                      <TableHead className="font-black text-[8px] uppercase">Nominativo</TableHead>
-                                      <TableHead className="font-black text-[8px] uppercase">Luogo e Data Nascita</TableHead>
-                                      <TableHead className="font-black text-[8px] uppercase">Mansione</TableHead>
-                                      <TableHead className="font-black text-[8px] uppercase">Contatti</TableHead>
-                                    </TableRow>
-                                  </TableHeader>
-                                  <TableBody>
-                                    {item.trainees?.map((t, tIdx) => (
-                                      <TableRow key={tIdx} className="border-b border-slate-100">
-                                        <TableCell className="font-black text-[10px] uppercase py-3">{t.name} {t.isFree && <span className="ml-2 text-[7px] text-green-600">(OMAGGIO)</span>}</TableCell>
-                                        <TableCell className="text-[9px] font-medium text-slate-600 uppercase">{t.birthPlace}, {t.birthDate}</TableCell>
-                                        <TableCell className="text-[9px] font-bold text-slate-700 uppercase">{t.jobRole}</TableCell>
-                                        <TableCell>
-                                          <div className="flex flex-col text-[8px] text-slate-500 gap-0.5">
-                                            <span className="flex items-center gap-1"><Mail className="h-2.5 w-2.5" /> {t.email}</span>
-                                            <span className="flex items-center gap-1"><Phone className="h-2.5 w-2.5" /> {t.phone}</span>
-                                          </div>
-                                        </TableCell>
-                                      </TableRow>
-                                    ))}
-                                  </TableBody>
-                                </Table>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                    <ScrollBar orientation="vertical" />
-                  </ScrollArea>
-                </TabsContent>
-              </Tabs>
-            </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-end">
-              <Button variant="outline" className="font-black rounded-2xl px-10 h-12" onClick={() => setViewingContractId(null)}>Chiudi</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-
         {/* Modal Gestione Pagamenti */}
         <Dialog open={!!viewingPaymentsId} onOpenChange={(open) => !open && setViewingPaymentsId(null)}>
-          <DialogContent className="sm:max-w-[700px] h-[85vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+          <DialogContent className="sm:max-w-[750px] h-[85vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-green-50/50">
               <div className="flex items-center gap-4">
                 <div className="p-3 bg-green-600 text-white rounded-2xl shadow-lg"><Banknote className="h-8 w-8" /></div>
@@ -1733,7 +1338,7 @@ export default function ContrattiPage() {
                 <div className="flex items-center justify-between border-b pb-2">
                   <h4 className="text-[11px] font-black uppercase text-primary tracking-widest flex items-center gap-2"><RefreshCw className="h-4 w-4" /> Piano Rateale</h4>
                   {selectedPaymentContract?.installments && selectedPaymentContract.installments.length > 0 && (
-                    <Button variant="ghost" size="sm" className="h-7 text-[9px] font-black uppercase text-destructive hover:bg-red-50" onClick={() => updateJob(selectedPaymentContract.id, { installments: [] })}>
+                    <Button variant="ghost" size="sm" className="h-7 text-[9px] font-black uppercase text-destructive hover:bg-red-50" onClick={() => updateJob(selectedPaymentContract.id, { installments: [], paymentStatus: 'da_incassare' })}>
                       <Trash2 className="h-3 w-3 mr-1" /> Elimina Piano
                     </Button>
                   )}
@@ -1741,13 +1346,6 @@ export default function ContrattiPage() {
 
                 {selectedPaymentContract?.installments && selectedPaymentContract.installments.length > 0 ? (
                   <div className="grid gap-3">
-                    <div className="p-3 bg-slate-50 rounded-xl border border-dashed flex items-center justify-between mb-2">
-                      <div className="flex items-center gap-3">
-                        <Label className="text-[10px] font-black uppercase text-slate-500">Data Incasso Effettivo</Label>
-                        <Input type="date" value={installmentCollectionDate} onChange={e=>setInstallmentCollectionDate(e.target.value)} className="h-8 w-40 bg-white text-xs font-bold" />
-                      </div>
-                      <p className="text-[9px] text-muted-foreground italic">Seleziona la data prima di cliccare sulla spunta</p>
-                    </div>
                     {selectedPaymentContract.installments.map((inst, i) => (
                       <div key={i} className={cn("p-4 rounded-2xl flex items-center justify-between border transition-all", inst.paid ? "bg-green-50/50 border-green-100" : "bg-white border-slate-100 hover:shadow-md")}>
                         <div className="flex items-center gap-4">
@@ -1755,14 +1353,14 @@ export default function ContrattiPage() {
                             {inst.paid ? <CheckCircle className="h-4 w-4" /> : <Clock className="h-4 w-4" />}
                           </div>
                           <div className="flex flex-col">
-                            <span className="text-xs font-black uppercase text-slate-700">Rata {i+1} • {inst.date}</span>
+                            <span className="text-xs font-black uppercase text-slate-700">Rata {i+1} • Scadenza: {inst.date}</span>
                             <span className="text-[10px] font-bold text-muted-foreground uppercase">{inst.paid ? `Incassata il ${inst.paidDate}` : 'In attesa'}</span>
                           </div>
                         </div>
                         <div className="flex items-center gap-6">
                           <span className="text-lg font-black text-slate-800">€{inst.amount.toLocaleString('it-IT')}</span>
                           {!inst.paid && (
-                            <Button variant="outline" size="icon" className="h-9 w-9 rounded-xl border-green-200 text-green-600 hover:bg-green-50 shadow-sm" onClick={() => handleConfirmInstallment(selectedPaymentContract.id, i)}>
+                            <Button variant="outline" size="icon" className="h-9 w-9 rounded-xl border-green-200 text-green-600 hover:bg-green-50 shadow-sm" onClick={() => { setTargetInstallmentIdx(i); setInstallmentCollectionDate(format(new Date(), 'yyyy-MM-dd')); setIsConfirmingInstallmentOpen(true); }}>
                               <Check className="h-5 w-5" />
                             </Button>
                           )}
@@ -1777,17 +1375,23 @@ export default function ContrattiPage() {
                       <p className="text-sm font-black text-slate-600 uppercase">Nessuna rateizzazione attiva</p>
                       <p className="text-xs text-muted-foreground">Genera un piano rateale per questo contratto sul residuo da incassare.</p>
                     </div>
-                    <div className="flex items-center justify-center gap-4 max-w-xs mx-auto pt-4">
-                      <div className="space-y-1 text-left flex-1">
-                        <Label className="text-[9px] font-black uppercase text-slate-400 ml-1">Numero Rate</Label>
-                        <Select value={postInstallmentsCount} onValueChange={setPostInstallmentsCount}>
-                          <SelectTrigger className="h-10 rounded-xl bg-white"><SelectValue /></SelectTrigger>
-                          <SelectContent>
-                            {[2,3,4,6,12].map(n => <SelectItem key={n} value={n.toString()}>{n} Rate</SelectItem>)}
-                          </SelectContent>
-                        </Select>
+                    <div className="flex flex-col gap-4 max-w-sm mx-auto pt-4">
+                      <div className="grid grid-cols-2 gap-4 text-left">
+                        <div className="space-y-1">
+                          <Label className="text-[9px] font-black uppercase text-slate-400 ml-1">Data Inizio Piano</Label>
+                          <Input type="date" value={newPlanStartDate} onChange={e=>setNewPlanStartDate(e.target.value)} className="h-10 rounded-xl bg-white shadow-sm" />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-[9px] font-black uppercase text-slate-400 ml-1">Numero Rate</Label>
+                          <Select value={postInstallmentsCount} onValueChange={setPostInstallmentsCount}>
+                            <SelectTrigger className="h-10 rounded-xl bg-white shadow-sm"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              {[2,3,4,6,12].map(n => <SelectItem key={n} value={n.toString()}>{n} Rate</SelectItem>)}
+                            </SelectContent>
+                          </Select>
+                        </div>
                       </div>
-                      <Button onClick={handleGeneratePostInstallments} className="h-10 rounded-xl font-black uppercase text-[10px] px-6 mt-5 bg-primary shadow-lg shadow-primary/20">Crea Piano</Button>
+                      <Button onClick={handleGeneratePostInstallments} className="h-11 rounded-xl font-black uppercase text-[10px] bg-primary shadow-lg shadow-primary/20">Genera Piano Rateale</Button>
                     </div>
                   </div>
                 )}
@@ -1796,24 +1400,91 @@ export default function ContrattiPage() {
               {/* Pagamenti Liberi */}
               <div className="space-y-6">
                 <h4 className="text-[11px] font-black uppercase text-slate-400 tracking-widest border-b pb-2">Registra Pagamento Libero</h4>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase text-slate-500">Importo (€)</Label><Input type="number" value={newPaymentAmount} onChange={e=>setNewPaymentAmount(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner" /></div>
-                  <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase text-slate-500">Metodo</Label>
-                    <Select value={newPaymentMethod} onValueChange={setNewPaymentMethod}><SelectTrigger className="h-11 rounded-xl"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="bonifico">Bonifico</SelectItem><SelectItem value="contanti">Contanti</SelectItem><SelectItem value="assegno">Assegno</SelectItem></SelectContent></Select>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase text-slate-500">Data Incasso</Label>
+                    <Input type="date" value={newPaymentDate} onChange={e=>setNewPaymentDate(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner" />
                   </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase text-slate-500">Importo (€)</Label>
+                    <Input type="number" value={newPaymentAmount} onChange={e=>setNewPaymentAmount(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase text-slate-500">Metodo</Label>
+                    <Select value={newPaymentMethod} onValueChange={setNewPaymentMethod}>
+                      <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="bonifico">Bonifico</SelectItem>
+                        <SelectItem value="contanti">Contanti</SelectItem>
+                        <SelectItem value="assegno">Assegno</SelectItem>
+                        <SelectItem value="carta_di_credito">Carta di Credito</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] font-black uppercase text-slate-500">Giustificativo / Note Internas</Label>
+                  <Textarea 
+                    placeholder="es. Bonifico n. 123456 del 10/10, Ricevuta n. 45..." 
+                    className="min-h-[80px] rounded-xl bg-slate-50 border-none shadow-inner text-sm"
+                    value={newPaymentNote}
+                    onChange={e=>setNewPaymentNote(e.target.value)}
+                  />
                 </div>
                 <Button className="w-full h-12 bg-green-600 hover:bg-green-700 text-white font-black rounded-xl shadow-lg shadow-green-100" onClick={() => {
                   if (!newPaymentAmount || !selectedPaymentContract) return;
-                  const payment: PaymentEntry = { id: `PAY-${Date.now()}`, date: format(new Date(), 'dd/MM/yyyy'), amount: parseFloat(newPaymentAmount), method: newPaymentMethod, note: newPaymentNote };
+                  const payment: PaymentEntry = { 
+                    id: `PAY-${Date.now()}`, 
+                    date: format(parseISO(newPaymentDate), 'dd/MM/yyyy'), 
+                    amount: parseFloat(newPaymentAmount), 
+                    method: newPaymentMethod, 
+                    note: newPaymentNote 
+                  };
                   const nextPayments = [...(selectedPaymentContract.payments || []), payment];
                   updateJob(selectedPaymentContract.id, { payments: nextPayments });
                   setNewPaymentAmount("");
+                  setNewPaymentNote("");
                   toast({ title: "Incasso Registrato" });
                 }}>Registra Incasso</Button>
               </div>
             </div>
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-end">
               <Button variant="ghost" className="font-bold rounded-xl px-10 h-12" onClick={()=>setViewingPaymentsId(null)}>Chiudi</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modale Conferma Incasso Rata */}
+        <Dialog open={isConfirmingInstallmentOpen} onOpenChange={setIsConfirmingInstallmentOpen}>
+          <DialogContent className="sm:max-w-[400px] rounded-3xl border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-6 bg-green-50 border-b border-green-100 text-center">
+              <div className="mx-auto p-3 bg-green-100 text-green-600 rounded-full w-fit mb-4">
+                <Banknote className="h-8 w-8" />
+              </div>
+              <DialogTitle className="text-2xl font-black text-green-900">Conferma Incasso</DialogTitle>
+              <DialogDescription className="text-green-700 font-bold uppercase text-[10px] tracking-widest mt-1">Registrazione contabile della rata</DialogDescription>
+            </DialogHeader>
+            <div className="p-8 space-y-6">
+              <div className="flex justify-between items-center bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                <span className="text-xs font-black uppercase text-slate-400">Somma da Incassare</span>
+                <span className="text-2xl font-black text-slate-800">€{targetInstallmentIdx !== null && selectedPaymentContract?.installments?.[targetInstallmentIdx].amount.toLocaleString('it-IT')}</span>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase text-slate-500 ml-1">Data Effettiva Incasso</Label>
+                <Input type="date" value={installmentCollectionDate} onChange={e=>setInstallmentCollectionDate(e.target.value)} className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold text-center text-lg" />
+              </div>
+              <Alert className="bg-blue-50 border-blue-100">
+                <Info className="h-4 w-4 text-blue-600" />
+                <AlertDescription className="text-[10px] font-bold text-blue-800 leading-tight">
+                  La rata verrà marcata come saldata e l'importo aggiunto al totale incassato del contratto.
+                </AlertDescription>
+              </Alert>
+            </div>
+            <DialogFooter className="p-6 bg-slate-50 border-t flex flex-row items-center justify-between">
+              <Button variant="ghost" onClick={()=>setIsConfirmingInstallmentOpen(false)} className="font-bold">Annulla</Button>
+              <Button onClick={handleConfirmInstallment} className="bg-green-600 hover:bg-green-700 text-white font-black px-10 rounded-xl h-12 shadow-lg shadow-green-100">Conferma Incasso</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
