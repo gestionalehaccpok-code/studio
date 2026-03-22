@@ -13,81 +13,55 @@ import { useServices } from "@/lib/contexts/ServicesContext";
 import { useNotifications } from "@/lib/contexts/NotificationsContext";
 import { useUser } from "@/firebase";
 import { useMemo, useState, useEffect } from "react";
-import { format, isWithinInterval, parseISO, addMonths, startOfDay, endOfDay, startOfMonth, endOfMonth, isValid, differenceInMonths } from "date-fns";
+import { format, isWithinInterval, parseISO, addMonths, startOfDay, endOfDay, startOfMonth, endOfMonth } from "date-fns";
 import { 
   Building2, 
   Search, 
   X, 
   PlusCircle, 
   ChevronRight, 
-  ChevronLeft,
-  ChevronsLeft,
-  ChevronsRight,
   Check, 
-  Calendar, 
   Briefcase, 
-  ListChecks, 
-  FileText, 
   Loader2, 
   ArrowRight,
-  ClipboardList,
   FlaskConical,
   Droplets,
   Pizza,
   Plus,
   Trash2,
   CalendarRange,
-  Zap,
-  GraduationCap,
   Users,
   UserPlus,
   Mail,
   Phone,
-  LayoutGrid,
   Beaker,
-  User as UserIcon,
   Settings2,
   AlertTriangle,
   FileEdit,
-  MapPin,
-  Map as MapIcon,
   Edit2,
-  Send,
   Euro,
   RefreshCw,
   Link2,
-  Clock,
-  MessageSquare,
   Info,
   Tag,
-  Layers
+  Layers,
+  ChevronDown,
+  ChevronUp,
+  ChevronsLeft,
+  ChevronsRight
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
-import { 
-  AlertDialog, 
-  AlertDialogAction, 
-  AlertDialogCancel, 
-  AlertDialogContent, 
-  AlertDialogDescription, 
-  AlertDialogFooter, 
-  AlertDialogHeader, 
-  AlertDialogTitle, 
-  AlertDialogTrigger 
-} from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { Contract, ContractLineItem, Service, Category, TraineeInfo } from "@/lib/types";
-import { useRouter } from "next/navigation";
+import { Contract, ContractLineItem, Service, TraineeInfo } from "@/lib/types";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
-import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Checkbox } from "@/components/ui/checkbox";
 
 const PROVINCE_TO_REGION: Record<string, string> = {
@@ -581,61 +555,59 @@ export default function ScadenzarioPage() {
     <DashboardLayout>
       <div className="space-y-8">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div><h1 className="text-3xl font-black tracking-tighter mb-2">Scadenzario Centrale</h1><p className="text-muted-foreground font-medium text-sm">Monitoraggio delle scadenze operative.</p></div>
+          <div><h1 className="text-3xl font-black tracking-tighter mb-2">Scadenzario Centrale</h1><p className="text-muted-foreground font-medium text-sm">Monitoraggio delle scadenze operative e dei cicli di campionamento.</p></div>
           {isAdminOrOffice && (
             <Button className="rounded-xl shadow-lg h-11 px-6 gap-2" onClick={() => setIsNewDeadlineOpen(true)}>
-              <PlusCircle className="h-5 w-5" /> Nuova Scadenza
+              <PlusCircle className="h-5 w-5" /> Nuova Pianificazione
             </Button>
           )}
         </div>
 
-        {/* Filtri */}
         <Card className="shadow-sm border-none bg-white p-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6 items-end">
-            <div className="space-y-1.5">
-              <Label className="text-[10px] uppercase font-black">Cliente</Label>
-              <Input placeholder="Cerca..." value={searchClient} onChange={e=>setSearchClient(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner" />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-[10px] uppercase font-black">Stato</Label>
+          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-7 gap-6 items-end">
+            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Cliente</Label><Input placeholder="Cerca..." value={searchClient} onChange={e=>setSearchClient(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" /></div>
+            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Stato</Label>
               <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none"><SelectValue placeholder="Tutti" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Tutti</SelectItem>
-                  <SelectItem value="pending">In Attesa</SelectItem>
-                  <SelectItem value="in_progress">In Lavorazione</SelectItem>
-                  <SelectItem value="completed">Completato</SelectItem>
-                </SelectContent>
+                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutti" /></SelectTrigger>
+                <SelectContent><SelectItem value="all">Tutti</SelectItem><SelectItem value="pending">In Attesa</SelectItem><SelectItem value="in_progress">In Lavorazione</SelectItem><SelectItem value="completed">Eseguito</SelectItem></SelectContent>
               </Select>
             </div>
-            <div className="space-y-1.5">
-              <Label className="text-[10px] uppercase font-black">Dal</Label>
-              <Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none" />
+            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Area / Categoria</Label>
+              <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
+                <SelectContent><SelectItem value="all">Tutte</SelectItem>{categories.map(c=>(<SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>))}</SelectContent>
+              </Select>
             </div>
-            <div className="space-y-1.5">
-              <Label className="text-[10px] uppercase font-black">Al</Label>
-              <Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none" />
-            </div>
-            <Button variant="ghost" onClick={() => { setSearchClient(""); setStatusFilter("all"); }} className="h-10 uppercase font-black text-[10px]">Reset</Button>
+            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Dal</Label><Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none text-xs" /></div>
+            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Al</Label><Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none text-xs" /></div>
+            {isAdminOrOffice && (
+              <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Consulente</Label>
+                <Select value={consultantFilter} onValueChange={setConsultantFilter}>
+                  <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutti" /></SelectTrigger>
+                  <SelectContent><SelectItem value="all">Tutti</SelectItem>{users.filter(u=>u.role!=='ufficio').map(u=>(<SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>))}</SelectContent>
+                </Select>
+              </div>
+            )}
+            <Button variant="ghost" onClick={() => { setSearchClient(""); setStatusFilter("all"); setCategoryFilter("all"); setConsultantFilter("all"); }} className="h-10 uppercase font-black text-[10px]">Reset</Button>
           </div>
         </Card>
 
-        {/* Tabella */}
         <Card className="shadow-sm border-none bg-white overflow-hidden">
           <CardContent className="p-0">
             <Table>
-              <TableHeader><TableRow className="bg-slate-50/50 h-12"><TableHead className="font-bold uppercase text-[10px] pl-6">Scadenza</TableHead><TableHead className="font-bold uppercase text-[10px]">Stato</TableHead><TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead><TableHead className="font-bold uppercase text-[10px]">Servizio</TableHead><TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead></TableRow></TableHeader>
+              <TableHeader><TableRow className="bg-slate-50/50 h-12"><TableHead className="font-bold uppercase text-[10px] pl-6">Scadenza</TableHead><TableHead className="font-bold uppercase text-[10px]">Stato</TableHead><TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead><TableHead className="font-bold uppercase text-[10px]">Prestazione / Servizio</TableHead><TableHead className="font-bold uppercase text-[10px]">Consulente</TableHead><TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead></TableRow></TableHeader>
               <TableBody>
                 {paginatedItems.map((item) => (
-                  <TableRow key={item.uniqueId} className="hover:bg-slate-50/50 transition-colors h-16">
-                    <TableCell className="pl-6"><span className="font-black text-primary">{format(parseISO(item.deadline), 'dd/MM/yyyy')}</span></TableCell>
+                  <TableRow key={item.uniqueId} className="hover:bg-slate-50/50 transition-colors h-16 group">
+                    <TableCell className="pl-6"><span className="font-black text-primary text-sm">{format(parseISO(item.deadline), 'dd/MM/yyyy')}</span></TableCell>
+                    <TableCell><Badge variant="outline" className="uppercase text-[9px] font-black">{item.status.replace('_', ' ')}</Badge></TableCell>
                     <TableCell>
-                      <Badge variant="outline" className="uppercase text-[9px] font-black">
-                        {item.status.replace('_', ' ')}
-                      </Badge>
+                      <div className="flex flex-col"><span className="font-bold text-slate-700 uppercase text-sm">{item.clientName}</span><span className="text-[10px] font-black text-muted-foreground uppercase">{item.clientCity} ({item.clientProvince})</span></div>
                     </TableCell>
-                    <TableCell><span className="font-bold text-slate-700 uppercase text-sm">{item.clientName}</span></TableCell>
-                    <TableCell><span className="text-xs font-medium uppercase">{item.serviceName}</span></TableCell>
+                    <TableCell>
+                      <div className="flex flex-col"><span className="text-xs font-bold uppercase text-slate-600">{item.serviceName}</span><Badge variant="secondary" className="w-fit text-[8px] font-black mt-1 bg-slate-100 text-slate-500 uppercase">{item.category}</Badge></div>
+                    </TableCell>
+                    <TableCell><span className="text-[10px] font-black uppercase text-slate-500">{item.consultantName}</span></TableCell>
                     <TableCell className="text-right pr-6">
                       <div className="flex justify-end gap-1">
                         <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => openManageModal(item)}><Settings2 className="h-4 w-4" /></Button>
@@ -646,18 +618,28 @@ export default function ScadenzarioPage() {
                 ))}
               </TableBody>
             </Table>
+            <div className="p-6 border-t bg-slate-50/30 flex items-center justify-between">
+              <div className="text-xs font-bold text-slate-500">Mostrati {paginatedItems.length} di {filteredItems.length} elementi</div>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(1)} disabled={currentPage === 1}><ChevronsLeft className="h-4 w-4" /></Button>
+                <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))} disabled={currentPage === 1}><ChevronLeft className="h-4 w-4" /></Button>
+                <div className="flex items-center gap-1 mx-2"><span className="text-xs font-black text-primary">{currentPage}</span><span className="text-xs font-bold text-slate-400">/</span><span className="text-xs font-bold text-slate-400">{totalPages || 1}</span></div>
+                <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))} disabled={currentPage === totalPages || totalPages === 0}><ChevronRight className="h-4 w-4" /></Button>
+                <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages || totalPages === 0}><ChevronsRight className="h-4 w-4" /></Button>
+              </div>
+            </div>
           </CardContent>
         </Card>
 
-        {/* Dialogs */}
+        {/* Modal Gestione Scadenza */}
         <Dialog open={isManageModalOpen} onOpenChange={setIsManageModalOpen}>
-          <DialogContent className="sm:max-w-[700px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
+          <DialogContent className="sm:max-w-[750px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
               <div className="flex items-center gap-4">
                 <div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><FileEdit className="h-8 w-8" /></div>
                 <div>
                   <DialogTitle className="text-2xl font-black">Gestione Scadenza</DialogTitle>
-                  <p className="text-[10px] font-black uppercase text-primary mt-1">{selectedManageItem?.jobId} • {selectedManageItem?.clientName}</p>
+                  <p className="text-[10px] font-black uppercase text-primary tracking-widest mt-1">{selectedManageItem?.jobId} • {selectedManageItem?.clientName}</p>
                 </div>
               </div>
             </DialogHeader>
@@ -665,7 +647,7 @@ export default function ScadenzarioPage() {
               <div className="p-8 space-y-8 bg-white">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                   <div className="space-y-6">
-                    <h4 className="text-[10px] font-black uppercase text-slate-400 border-b pb-2">Informazioni Base</h4>
+                    <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2">Informazioni Base</h4>
                     <div className="space-y-4">
                       <div className="space-y-1">
                         <Label className="text-[10px] font-black uppercase text-slate-400">Prestazione</Label>
@@ -674,146 +656,354 @@ export default function ScadenzarioPage() {
                       {isAdminOrOffice ? (
                         <>
                           <div className="space-y-2">
-                            <Label className="text-[10px] uppercase font-black">Data Scadenza</Label>
-                            <Input type="date" value={editDeadline} onChange={e=>setEditDeadline(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none" />
+                            <Label className="text-[10px] font-black uppercase text-slate-500">Data Scadenza</Label>
+                            <Input type="date" value={editDeadline} onChange={e=>setEditDeadline(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" />
                           </div>
                           <div className="space-y-2">
-                            <Label className="text-[10px] uppercase font-black">Prezzo (€)</Label>
-                            <Input type="number" value={editPrice} onChange={e=>setEditPrice(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none" />
+                            <Label className="text-[10px] font-black uppercase text-slate-500">Importo (€)</Label>
+                            <div className="relative">
+                              <Euro className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                              <Input type="number" value={editPrice} onChange={e=>setEditPrice(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-black pl-9 text-primary" />
+                            </div>
                           </div>
                         </>
                       ) : (
                         <div className="space-y-1">
-                          <Label className="text-[10px] uppercase font-black">Data Prevista</Label>
+                          <Label className="text-[10px] font-black uppercase text-slate-400">Data Prevista</Label>
                           <p className="font-black text-primary text-sm">{selectedManageItem?.deadline && format(parseISO(selectedManageItem.deadline), 'dd/MM/yyyy')}</p>
                         </div>
                       )}
                     </div>
                   </div>
                   <div className="space-y-6">
-                    <h4 className="text-[10px] font-black uppercase text-slate-400 border-b pb-2">Stato e Note</h4>
+                    <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2">Stato e Note</h4>
                     <div className="space-y-4">
                       <div className="space-y-2">
-                        <Label className="text-[10px] uppercase font-black">Stato Operativo</Label>
+                        <Label className="text-[10px] font-black uppercase text-slate-500">Stato Operativo</Label>
                         <Select value={newStatus} onValueChange={setNewStatus} disabled={!isAdminOrOffice}>
-                          <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none"><SelectValue /></SelectTrigger>
+                          <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold"><SelectValue /></SelectTrigger>
                           <SelectContent>
                             <SelectItem value="pending">In Attesa</SelectItem>
                             <SelectItem value="in_progress">In Lavorazione</SelectItem>
-                            <SelectItem value="completed">Eseguito</SelectItem>
-                            <SelectItem value="not_renewed">Non Rinnovato</SelectItem>
+                            <SelectItem value="completed">Eseguito / Completato</SelectItem>
+                            <SelectItem value="not_renewed" className="text-destructive font-bold">Non Rinnovato (Cancella future)</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
                       <div className="space-y-2">
-                        <Label className="text-[10px] uppercase font-black">Note / Istruzioni</Label>
-                        <Textarea value={editNotes} onChange={e=>setEditNotes(e.target.value)} className="min-h-[100px] rounded-xl bg-slate-50 border-none" />
+                        <Label className="text-[10px] font-black uppercase text-slate-500">Note Libere / Istruzioni</Label>
+                        <Textarea value={editNotes} onChange={e=>setEditNotes(e.target.value)} placeholder="Annotazioni interne o note per l'ufficio..." className="min-h-[100px] rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
                       </div>
                     </div>
                   </div>
                 </div>
+                
+                {isAdminOrOffice && newStatus !== 'not_renewed' && (
+                  <div className="p-6 bg-primary/5 rounded-[2rem] border border-primary/10 space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2 text-primary"><RefreshCw className="h-4 w-4" /><Label className="text-[10px] font-black uppercase tracking-widest">Frequenza e Cadenza</Label></div>
+                      <Switch checked={syncFuture} onCheckedChange={setSyncFuture} />
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-in fade-in slide-in-from-top-2">
+                      <div className="space-y-2">
+                        <Label className="text-[10px] font-black uppercase text-slate-500">Cadenza Servizio (Frequenza Mesi)</Label>
+                        <Select value={editDuration} onValueChange={setEditDuration}>
+                          <SelectTrigger className="h-10 rounded-xl bg-white shadow-sm border-slate-200 font-bold"><SelectValue /></SelectTrigger>
+                          <SelectContent>{Array.from({ length: 60 }, (_, i) => i + 1).map(m => (<SelectItem key={m} value={m.toString()}>{m} Mesi</SelectItem>))}</SelectContent>
+                        </Select>
+                      </div>
+                      {syncFuture && (
+                        <Alert className="bg-white border-primary/20 py-2"><Info className="h-3 w-3 text-primary" /><AlertDescription className="text-[9px] text-slate-600 font-medium">La data delle scadenze future verrà ricalcolata a cascata partendo dalla nuova data impostata ({editDeadline}).</AlertDescription></Alert>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {selectedManageItem?.traineeName && (
+                  <div className="space-y-4 p-6 bg-slate-50 rounded-3xl border border-slate-100 shadow-inner">
+                    <Label className="text-[10px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><Users className="h-4 w-4" /> Anagrafica Corsista</Label>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <div className="space-y-1"><p className="text-[9px] font-black text-slate-400 uppercase">Nominativo</p><p className="text-sm font-black uppercase text-slate-700">{selectedManageItem.traineeName}</p></div>
+                      <div className="space-y-1"><p className="text-[9px] font-black text-slate-400 uppercase">Mansione</p><p className="text-sm font-bold uppercase text-slate-600">{selectedManageItem.traineeDetails?.jobRole || 'N/D'}</p></div>
+                      <div className="space-y-1"><p className="text-[9px] font-black text-slate-400 uppercase">Luogo e Data di Nascita</p><p className="text-xs font-medium text-slate-600 uppercase">{selectedManageItem.traineeDetails?.birthPlace || 'N/D'} {selectedManageItem.traineeDetails?.birthDate ? ` • ${format(parseISO(selectedManageItem.traineeDetails.birthDate), 'dd/MM/yyyy')}` : ''}</p></div>
+                      <div className="space-y-1"><p className="text-[9px] font-black text-slate-400 uppercase">Contatti Diretti</p>
+                        <div className="flex flex-col gap-1">
+                          {selectedManageItem.traineeDetails?.email && (<span className="text-[10px] flex items-center gap-1.5 font-bold text-slate-500"><Mail className="h-3 w-3 text-primary" /> {selectedManageItem.traineeDetails.email}</span>)}
+                          {selectedManageItem.traineeDetails?.phone && (<span className="text-[10px] flex items-center gap-1.5 font-bold text-slate-500"><Phone className="h-3 w-3 text-primary" /> {selectedManageItem.traineeDetails.phone}</span>)}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 {newStatus === 'not_renewed' && isAdminOrOffice && (
-                  <div className="space-y-2 mt-4 animate-in fade-in">
-                    <Label className="text-[10px] uppercase font-black text-amber-600">Motivazione Non Rinnovo *</Label>
-                    <Textarea value={nonRenewalReason} onChange={e=>setNonRenewalReason(e.target.value)} placeholder="Indica il motivo..." />
+                  <div className="space-y-3 p-6 bg-amber-50 border border-amber-100 rounded-2xl animate-in zoom-in-95">
+                    <div className="flex items-center gap-2 text-amber-700 mb-2"><AlertTriangle className="h-4 w-4" /><p className="text-[10px] font-black uppercase">Attenzione: Procedura di disdetta</p></div>
+                    <Label className="text-[10px] font-black uppercase text-amber-600">Motivazione del non rinnovo *</Label>
+                    <Textarea placeholder="Indica il motivo della disdetta o interruzione del servizio..." className="min-h-[100px] bg-white border-amber-200" value={nonRenewalReason} onChange={e=>setNonRenewalReason(e.target.value)} />
                   </div>
                 )}
               </div>
             </ScrollArea>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-between">
-              <Button variant="ghost" onClick={()=>setIsManageModalOpen(false)}>Chiudi</Button>
-              {isAdminOrOffice && <Button onClick={handleSaveManagement} className="font-black px-10 rounded-xl bg-primary text-white">Salva</Button>}
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
+              <Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsManageModalOpen(false)}>Chiudi</Button>
+              {isAdminOrOffice && <Button onClick={handleSaveManagement} className="font-black px-12 rounded-2xl h-14 shadow-lg shadow-primary/20 bg-primary text-white hover:bg-primary/90">Salva Modifiche</Button>}
             </DialogFooter>
           </DialogContent>
         </Dialog>
 
-        <Dialog open={isNewDeadlineOpen} onOpenChange={setIsNewDeadlineOpen}>
+        {/* Modal Nuova Pianificazione (Wizard) */}
+        <Dialog open={isNewDeadlineOpen} onOpenChange={(o) => { setIsNewDeadlineOpen(o); if(!o) resetWizard(); }}>
           <DialogContent className="sm:max-w-[1000px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
-              <DialogTitle className="text-2xl font-black">Nuova Pianificazione</DialogTitle>
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><CalendarRange className="h-8 w-8" /></div>
+                <div>
+                  <DialogTitle className="text-2xl font-black">Pianificazione Scadenze</DialogTitle>
+                  <DialogDescription className="font-bold text-[10px] uppercase text-primary tracking-widest mt-1">Configurazione ricorrenze e campionamenti</DialogDescription>
+                </div>
+              </div>
             </DialogHeader>
-            <div className="flex-1 overflow-hidden bg-slate-50/30">
+            <div className="flex-1 overflow-hidden flex flex-col bg-slate-50/30">
               {wizardStep === 1 && (
-                <div className="p-10 space-y-6">
-                  <Label className="text-[11px] uppercase font-black">Seleziona Cliente</Label>
-                  <Input placeholder="Cerca cliente..." value={clientSearch} onChange={e=>setClientSearch(e.target.value)} className="h-14 rounded-2xl bg-white border-none shadow-lg text-lg font-bold" />
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {accessibleClients.filter(c=>c.name.toLowerCase().includes(clientSearch.toLowerCase())).map(c=>(
-                      <Card key={c.id} onClick={()=>handleSelectClient(c.id)} className={cn("p-6 cursor-pointer border-2 transition-all", selectedClientId === c.id ? "border-primary bg-primary/5" : "border-transparent bg-white")}>
-                        <p className="font-black uppercase">{c.name}</p>
-                      </Card>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {wizardStep === 2 && (
-                <div className="p-10 space-y-6 overflow-y-auto h-full">
-                  <div className="flex justify-between items-center">
-                    <h3 className="font-black uppercase">Servizi Selezionati</h3>
-                    <Button onClick={()=>setIsServiceModalOpen(true)} className="rounded-xl"><Plus className="h-4 w-4 mr-2" /> Catalogo</Button>
-                  </div>
+                <div className="flex-1 overflow-y-auto p-10 space-y-8">
                   <div className="space-y-4">
-                    {plannedItems.map(item=>(
-                      <Card key={item.id} className="p-4 flex justify-between items-center bg-white shadow-sm">
-                        <span className="font-bold uppercase text-xs">{item.name}</span>
-                        <Button variant="ghost" onClick={()=>handleRemovePlannedItem(item.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
-                      </Card>
-                    ))}
+                    <Label className="text-[11px] uppercase font-black text-slate-500 ml-1">1. Seleziona Committente</Label>
+                    <div className="relative">
+                      <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                      <Input placeholder="Cerca cliente..." className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" value={clientSearch} onChange={e => setClientSearch(e.target.value)} />
+                    </div>
+                    {clientSearch.trim().length >= 2 ? (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {accessibleClients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).map(c => (
+                          <Card key={c.id} className={cn("p-6 border-2 cursor-pointer transition-all hover:shadow-md", selectedClientId === c.id ? "border-primary bg-primary/5 ring-2 ring-primary/5" : "border-transparent bg-white")} onClick={() => handleSelectClient(c.id)}>
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-4">
+                                <div className={cn("p-3 rounded-2xl", selectedClientId === c.id ? "bg-primary text-white" : "bg-slate-100")}>
+                                  <Building2 className="h-6 w-6" />
+                                </div>
+                                <div>
+                                  <p className="font-black text-slate-800 uppercase tracking-tight">{c.name}</p>
+                                  <p className="text-[10px] font-bold text-muted-foreground uppercase">{c.address}, {c.city} ({c.province})</p>
+                                </div>
+                              </div>
+                              {selectedClientId === c.id && <div className="h-6 w-6 bg-primary rounded-full flex items-center justify-center text-white"><Check className="h-4 w-4" /></div>}
+                            </div>
+                          </Card>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="flex flex-col items-center justify-center h-64 text-center space-y-4 bg-white/50 rounded-3xl border border-dashed">
+                        <div className="p-4 bg-slate-100 rounded-full text-slate-400"><Search className="h-10 w-10" /></div>
+                        <div className="space-y-1"><p className="font-black text-slate-600 uppercase">Inizia a digitare...</p><p className="text-xs text-muted-foreground font-medium">Inserisci almeno 2 caratteri per visualizzare i clienti.</p></div>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
-              {wizardStep === 3 && (
-                <div className="p-10 space-y-6 overflow-y-auto h-full">
-                  {plannedItems.map(item=>(
-                    <Card key={item.id} className="p-6 space-y-4 bg-white rounded-2xl border-none shadow-lg">
-                      <h4 className="font-black uppercase text-primary">{item.name}</h4>
-                      <div className="grid grid-cols-3 gap-4">
-                        <div className="space-y-1"><Label className="text-[10px] font-black uppercase">Data Inizio</Label><Input type="date" value={item.startDate} onChange={e=>handleUpdatePlannedItem(item.id, {startDate: e.target.value})} /></div>
-                        <div className="space-y-1"><Label className="text-[10px] font-black uppercase">Frequenza (Mesi)</Label><Input type="number" value={item.duration} onChange={e=>handleUpdatePlannedItem(item.id, {duration: parseInt(e.target.value)})} /></div>
-                        <div className="space-y-1"><Label className="text-[10px] font-black uppercase">Ripetizioni</Label><Input type="number" value={item.repetitions} onChange={e=>handleUpdatePlannedItem(item.id, {repetitions: parseInt(e.target.value)})} /></div>
+
+              {wizardStep === 2 && (
+                <div className="flex-1 p-10 space-y-8 overflow-y-auto">
+                  <div className="space-y-6">
+                    <div className="flex items-center justify-between">
+                      <div className="space-y-1">
+                        <Label className="text-[11px] uppercase font-black text-slate-500 ml-1">2. Scegli Prestazioni da Pianificare</Label>
+                        <p className="text-xs text-muted-foreground font-medium px-1">Seleziona dal catalogo o gestisci i movimenti esistenti.</p>
                       </div>
-                    </Card>
-                  ))}
+                      <div className="flex gap-3">
+                        <Button onClick={() => setIsServiceModalOpen(true)} className="rounded-xl font-bold gap-2"><Plus className="h-4 w-4" /> Servizio Catalogo</Button>
+                        <Button onClick={() => setIsSamplingModalOpen(true)} variant="outline" className="rounded-xl font-bold gap-2 border-primary text-primary"><Beaker className="h-4 w-4" /> Campionamento Tecnico</Button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-4">
+                      <h4 className="text-[10px] font-black uppercase text-primary tracking-widest px-1">Nuove Pianificazioni</h4>
+                      {plannedItems.map((item) => (
+                        <Card key={item.id} className="p-5 border-none shadow-sm bg-white flex items-center justify-between group animate-in fade-in slide-in-from-top-2">
+                          <div className="flex items-center gap-4">
+                            <div className={cn("p-2.5 rounded-xl", item.type === 'service' ? "bg-primary/10 text-primary" : "bg-blue-100 text-blue-600")}>{item.type === 'service' ? <Briefcase className="h-5 w-5" /> : <FlaskConical className="h-5 w-5" />}</div>
+                            <div>
+                              <p className="font-black text-xs uppercase text-slate-800">{item.name}</p>
+                              <Badge variant="outline" className="text-[8px] font-black uppercase bg-slate-50 mt-1">{item.category}</Badge>
+                            </div>
+                          </div>
+                          <Button variant="ghost" size="icon" className="text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleRemovePlannedItem(item.id)}><Trash2 className="h-4 w-4" /></Button>
+                        </Card>
+                      ))}
+                    </div>
+
+                    {itemsToReconcile.length > 0 && (
+                      <div className="space-y-4">
+                        <div className="flex items-center gap-2 px-1"><h4 className="text-[10px] font-black uppercase text-amber-600 tracking-widest">Riconciliazione Movimenti Esistenti</h4><Badge className="bg-amber-100 text-amber-700 text-[8px] h-4 border-none font-black">{itemsToReconcile.length}</Badge></div>
+                        <div className="space-y-3">
+                          {itemsToReconcile.map((item, idx) => (
+                            <Card key={idx} className="p-5 border-none shadow-sm bg-white border-l-4 border-amber-400">
+                              <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-4">
+                                  <div className={cn("p-2.5 bg-amber-50 text-amber-600 rounded-xl")}><RefreshCw className="h-5 w-5" /></div>
+                                  <div>
+                                    <p className="font-black text-xs uppercase text-slate-800">{item.name}</p>
+                                    <div className="flex items-center gap-2 mt-1"><Badge variant="outline" className="text-[8px] font-black uppercase bg-slate-50">{item.category}</Badge><span className="text-[9px] font-bold text-amber-600 flex items-center gap-1"><Link2 className="h-2.5 w-2.5" /> Già Pianificato</span></div>
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-3">
+                                  <Checkbox id={`recon-${idx}`} checked={item.reconciled} onCheckedChange={(checked) => { const next = [...itemsToReconcile]; next[idx] = { ...next[idx], reconciled: !!checked }; setItemsToReconcile(next); }} />
+                                  <Label htmlFor={`recon-${idx}`} className="text-[10px] font-black uppercase cursor-pointer">Riconcilia</Label>
+                                </div>
+                              </div>
+                            </Card>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {wizardStep === 3 && (
+                <div className="flex-1 overflow-y-auto p-10 space-y-6">
+                  <div className="max-w-4xl mx-auto space-y-6">
+                    {plannedItems.map((item) => {
+                      const isFormazione = item.category?.toLowerCase().includes('formazione');
+                      return (
+                        <Card key={item.id} className="p-8 rounded-[2rem] border-none shadow-lg bg-white space-y-6 relative overflow-hidden group">
+                          <div className="absolute top-0 left-0 w-1.5 h-full bg-primary" />
+                          <div className="flex items-start justify-between gap-6">
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-3 mb-1"><p className="text-[10px] font-black uppercase text-primary tracking-widest">{item.type === 'service' ? 'Catalogo' : 'Tecnico'}</p><Badge variant="outline" className="text-[8px] font-black uppercase bg-slate-50">{item.category}</Badge></div>
+                              <h4 className="text-lg font-black uppercase text-slate-800 leading-tight">{item.name}</h4>
+                            </div>
+                            <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive hover:bg-red-50 rounded-xl" onClick={() => handleRemovePlannedItem(item.id)}><Trash2 className="h-4.5 w-4.5" /></Button>
+                          </div>
+                          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 pt-4 border-t border-dashed">
+                            <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Data Primo Inserimento</Label><Input type="date" className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={item.startDate} onChange={e => handleUpdatePlannedItem(item.id, { startDate: e.target.value })} /></div>
+                            <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Frequenza (Mesi)</Label>
+                              <Select value={item.duration.toString()} onValueChange={v => handleUpdatePlannedItem(item.id, { duration: parseInt(v) })}>
+                                <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold"><SelectValue /></SelectTrigger>
+                                <SelectContent>{Array.from({ length: 60 }, (_, i) => i + 1).map(m => (<SelectItem key={m} value={m.toString()}>{m} Mesi</SelectItem>))}</SelectContent>
+                              </Select>
+                            </div>
+                            <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">N. Ripetizioni</Label><Input type="number" min={1} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold text-center" value={item.repetitions} onChange={e => handleUpdatePlannedItem(item.id, { repetitions: parseInt(e.target.value) || 1 })} /></div>
+                            <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Prezzo (€)</Label>
+                              <div className="relative"><Euro className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" /><Input type="number" className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-black pl-9 text-primary" value={item.price} onChange={e => handleUpdatePlannedItem(item.id, { price: parseFloat(e.target.value) || 0 })} /></div>
+                            </div>
+                          </div>
+                          {isFormazione && (
+                            <div className="pt-6 border-t border-dashed space-y-4">
+                              <div className="flex items-center justify-between"><h5 className="text-[10px] font-black uppercase text-primary flex items-center gap-2"><Users className="h-4 w-4" /> Gestione Corsisti ({item.trainees?.length || 0})</h5></div>
+                              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">{item.trainees?.map((t, idx) => (
+                                <div key={t.id || idx} className="p-3 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100"><div className="min-w-0"><p className="text-xs font-black uppercase truncate">{t.name}</p><p className="text-[9px] text-muted-foreground font-bold truncate">{t.jobRole} • {t.birthPlace} ({t.birthDate ? format(parseISO(t.birthDate), 'dd/MM/yy') : '-'})</p></div><Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleRemoveTrainee(item.id, t.id!)}><X className="h-3.5 w-3.5" /></Button></div>))}
+                              </div>
+                              <div className="p-6 bg-slate-50/50 rounded-2xl border border-dashed space-y-4">
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Nominativo</Label><Input value={traineeForm.name} onChange={e=>setTraineeForm({...traineeForm, name:e.target.value})} className="h-9 text-xs" /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Luogo di Nascita</Label><Input value={traineeForm.birthPlace} onChange={e=>setTraineeForm({...traineeForm, birthPlace:e.target.value})} className="h-9 text-xs" /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Data di Nascita</Label><Input type="date" value={traineeForm.birthDate} onChange={e=>setTraineeForm({...traineeForm, birthDate:e.target.value})} className="h-9 text-xs" /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Mansione</Label><Input value={traineeForm.jobRole} onChange={e=>setTraineeForm({...traineeForm, jobRole:e.target.value})} className="h-9 text-xs" /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Telefono</Label><Input value={traineeForm.phone} onChange={e=>setTraineeForm({...traineeForm, phone:e.target.value})} className="h-9 text-xs" /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Email</Label><Input type="email" value={traineeForm.email} onChange={e=>setTraineeForm({...traineeForm, email:e.target.value})} className="h-9 text-xs" /></div>
+                                </div>
+                                <Button size="sm" variant="outline" className="w-full h-10 rounded-xl font-bold gap-2" onClick={() => handleAddTrainee(item.id)}><UserPlus className="h-4 w-4" /> Aggiungi Corsista</Button>
+                              </div>
+                            </div>
+                          )}
+                        </Card>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
             </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-between">
-              <Button variant="ghost" onClick={()=>wizardStep > 1 ? setStep(wizardStep-1) : setIsNewDeadlineOpen(false)}>Indietro</Button>
-              {wizardStep < 3 ? <Button onClick={()=>setStep(wizardStep+1)} disabled={!selectedClientId}>Prosegui</Button> : <Button onClick={handleFinalizeSchedule}>Salva</Button>}
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
+              <Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => wizardStep > 1 ? setStep(wizardStep - 1) : setIsNewDeadlineOpen(false)}>{wizardStep === 1 ? "Annulla" : "Indietro"}</Button>
+              <div className="flex gap-3">
+                {wizardStep === 3 && (<Button onClick={handleFinalizeSchedule} className="font-black px-12 rounded-2xl h-14 shadow-lg shadow-primary/20 bg-primary text-white hover:bg-primary/90">Conferma Pianificazione</Button>)}
+                {wizardStep < 3 && (<Button onClick={() => setStep(wizardStep + 1)} disabled={(wizardStep === 1 && !selectedClientId) || (wizardStep === 2 && plannedItems.length === 0 && itemsToReconcile.filter(i=>i.reconciled).length === 0)} className="font-black px-12 rounded-2xl h-14 gap-2">Prosegui <ArrowRight className="h-5 w-5" /></Button>)}
+              </div>
             </DialogFooter>
           </DialogContent>
         </Dialog>
 
+        {/* Modal Selezione Servizio Catalogo */}
         <Dialog open={isServiceModalOpen} onOpenChange={setIsServiceModalOpen}>
-          <DialogContent className="sm:max-w-[800px] h-[80vh] flex flex-col p-0">
-            <DialogHeader className="p-6 border-b"><DialogTitle className="font-black uppercase">Catalogo Servizi</DialogTitle></DialogHeader>
-            <ScrollArea className="flex-1 p-6">
-              <div className="grid grid-cols-2 gap-4">
-                {catalogServices.map(s=>(
-                  <Card key={s.id} onClick={()=>{handleAddService(s); setIsServiceModalOpen(false);}} className="p-4 cursor-pointer hover:bg-slate-50 transition-colors border-2 hover:border-primary/20 shadow-sm bg-white">
-                    <p className="font-bold uppercase text-xs">{s.name}</p>
-                    <p className="text-[10px] text-muted-foreground uppercase">{s.category}</p>
-                  </Card>
-                ))}
+          <DialogContent className="sm:max-w-[1000px] h-[85vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+            <DialogHeader className="p-8 border-b bg-slate-50/50 flex flex-row items-center justify-between">
+              <div className="flex items-center gap-4"><div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><Layers className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">Catalogo Servizi</DialogTitle><p className="text-[10px] font-black uppercase text-primary">Seleziona la prestazione da pianificare</p></div></div>
+              <div className="relative w-72"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Cerca nel catalogo..." className="pl-9 h-10 border-none bg-slate-100 shadow-inner rounded-xl" value={serviceSearch} onChange={e=>setServiceSearch(e.target.value)} /></div>
+            </DialogHeader>
+            <div className="flex-1 overflow-hidden flex">
+              <div className="w-64 border-r bg-slate-50/50 p-6 space-y-4">
+                <Label className="text-[10px] font-black uppercase text-slate-400 px-2 tracking-widest">Categorie</Label>
+                <div className="space-y-1">
+                  <Button variant={selectedCategory === 'all' ? 'default' : 'ghost'} className="w-full justify-start text-xs font-bold rounded-xl" onClick={()=>setSelectedCategory('all')}>Tutte le categorie</Button>
+                  {categories.map(cat => (<Button key={cat.id} variant={selectedCategory === cat.name ? 'default' : 'ghost'} className="w-full justify-start text-xs font-bold rounded-xl" onClick={()=>setSelectedCategory(cat.name)}>{cat.name}</Button>))}
+                </div>
               </div>
-            </ScrollArea>
+              <ScrollArea className="flex-1 p-8">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {catalogServices.filter(s => (selectedCategory === 'all' || s.category === selectedCategory) && s.name.toLowerCase().includes(serviceSearch.toLowerCase())).map(service => (
+                    <Card key={service.id} className="p-5 bg-white border-2 border-transparent hover:border-primary/20 hover:bg-primary/[0.02] cursor-pointer transition-all group" onClick={()=>{handleAddService(service); setIsServiceModalOpen(false);}}>
+                      <div className="flex justify-between items-center"><div className="space-y-1"><p className="font-black uppercase text-xs text-slate-800">{service.name}</p><p className="text-[10px] font-bold text-muted-foreground uppercase">{service.category} • {service.subcategory}</p></div><ChevronRight className="h-4 w-4 text-slate-300 group-hover:text-primary" /></div>
+                    </Card>))}
+                </div>
+              </ScrollArea>
+            </div>
           </DialogContent>
         </Dialog>
 
-        <Dialog open={isRectifyModalOpen} onOpenChange={setIsRectifyModalOpen}>
+        {/* Modal Campionamento Tecnico */}
+        <Dialog open={isSamplingModalOpen} onOpenChange={setIsSamplingModalOpen}>
           <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
-            <DialogHeader className="p-8 border-b bg-amber-50/50">
-              <DialogTitle className="text-2xl font-black">Richiedi Rettifica</DialogTitle>
+            <DialogHeader className="p-8 border-b bg-blue-50/50">
+              <div className="flex items-center gap-4"><div className="p-3 bg-blue-600 text-white rounded-2xl shadow-lg"><Beaker className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">Campionamento</DialogTitle><p className="text-[10px] font-black uppercase text-blue-600">Pianificazione prelievi tecnici</p></div></div>
             </DialogHeader>
             <div className="p-8 space-y-6 bg-white">
               <div className="space-y-3">
-                <Label className="text-[10px] font-black uppercase text-slate-500">Motivazione *</Label>
-                <Textarea placeholder="Descrivi qui le variazioni..." className="min-h-[150px] rounded-2xl bg-slate-50" value={rectifyReason} onChange={e=>setRectifyReason(e.target.value)} />
+                <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Tipologia Campionamento</Label>
+                <Tabs value={samplingType} onValueChange={(v:any)=>setSamplingType(v)}>
+                  <TabsList className="grid grid-cols-3 bg-slate-100 p-1 rounded-xl">
+                    <TabsTrigger value="tamponi" className="font-bold text-[10px] uppercase">Tamponi</TabsTrigger>
+                    <TabsTrigger value="acqua" className="font-bold text-[10px] uppercase">Acqua</TabsTrigger>
+                    <TabsTrigger value="alimenti" className="font-bold text-[10px] uppercase">Alimenti</TabsTrigger>
+                  </TabsList>
+                </Tabs>
+              </div>
+              <div className="space-y-3">
+                <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Analisi da Pianificare</Label>
+                <Select value={samplingAnalysisId} onValueChange={setSamplingAnalysisId}>
+                  <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold"><SelectValue placeholder="Seleziona analisi..." /></SelectTrigger>
+                  <SelectContent>{(inspectionSettings[samplingType] || []).map(a => (<SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>))}</SelectContent>
+                </Select>
               </div>
             </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-between">
-              <Button variant="ghost" onClick={()=>setIsRectifyModalOpen(false)}>Annulla</Button>
-              <Button onClick={handleSendRectification} disabled={!rectifyReason.trim()} className="bg-amber-600 text-white font-black px-10 rounded-xl">Invia</Button>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
+              <Button variant="ghost" className="font-bold rounded-2xl h-12" onClick={()=>setIsSamplingModalOpen(false)}>Annulla</Button>
+              <Button onClick={handleAddSampling} disabled={!samplingAnalysisId} className="bg-blue-600 hover:bg-blue-700 text-white font-black px-10 rounded-xl h-12 shadow-lg shadow-blue-100">Aggiungi</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Richiesta Rettifica */}
+        <Dialog open={isRectifyModalOpen} onOpenChange={setIsRectifyModalOpen}>
+          <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-amber-50/50">
+              <div className="flex items-center gap-4"><div className="p-3 bg-amber-500 text-white rounded-2xl shadow-lg"><AlertTriangle className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">Richiedi Rettifica</DialogTitle><p className="text-[10px] font-black uppercase text-amber-600">Segnalazione variazioni all'ufficio</p></div></div>
+            </DialogHeader>
+            <div className="p-8 space-y-6 bg-white">
+              <div className="p-4 bg-amber-50 rounded-2xl border border-amber-100 space-y-1">
+                <p className="text-[10px] font-black uppercase text-amber-700">Oggetto della richiesta</p>
+                <p className="text-sm font-bold text-slate-700">{targetRectifyItem?.serviceName} - {targetRectifyItem?.clientName}</p>
+              </div>
+              <div className="space-y-3">
+                <Label className="text-[10px] font-black uppercase text-slate-500">Motivazione della Rettifica *</Label>
+                <Textarea placeholder="Descrivi qui le variazioni necessarie (es. cambio data, disdetta corsista, etc...)" className="min-h-[150px] rounded-2xl border-none bg-slate-50 shadow-inner p-4 text-sm font-medium" value={rectifyReason} onChange={e=>setRectifyReason(e.target.value)} />
+              </div>
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
+              <Button variant="ghost" className="font-bold h-12 px-8" onClick={()=>setIsRectifyModalOpen(false)}>Annulla</Button>
+              <Button onClick={handleSendRectification} disabled={!rectifyReason.trim() || isSendingRectify} className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl h-12 shadow-lg shadow-amber-100 gap-2">
+                {isSendingRectify ? <Loader2 className="h-4 w-4 animate-spin" /> : <Edit2 className="h-4 w-4" />} Invia Richiesta
+              </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
