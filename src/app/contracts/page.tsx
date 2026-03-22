@@ -100,6 +100,7 @@ export default function ContrattiPage() {
   const { clients: allClients, addClient } = useClients();
   const { users: allUsers } = useUsers();
   const { services: catalogServices, categories } = useServices();
+  const { addNotification } = useNotifications();
   const { user: authUser } = useUser();
   const storage = useStorage();
   const { toast } = useToast();
@@ -816,14 +817,22 @@ export default function ContrattiPage() {
                       <Button onClick={() => setIsCreatingNewClient(true)} className="w-full h-14 rounded-2xl font-black gap-2"><UserPlus className="h-5 w-5" /> Nuovo Committente</Button>
                       <Separator />
                       <div className="relative"><Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" /><Input placeholder="Cerca cliente esistente..." value={clientSearch} onChange={e=>setClientSearch(e.target.value)} className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" /></div>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {allClients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).map(c => (
-                          <Card key={c.id} className={cn("p-6 border-2 cursor-pointer transition-all", newContractData.clientId === c.id ? "border-primary bg-primary/5" : "border-transparent bg-white shadow-sm")} onClick={() => setNewContractData({...newContractData, clientId: c.id})}>
-                            <p className="font-black uppercase text-slate-800">{c.name}</p>
-                            <p className="text-[10px] text-muted-foreground font-bold uppercase">{c.vatNumber} • {c.city}</p>
-                          </Card>
-                        ))}
-                      </div>
+                      
+                      {clientSearch.trim().length >= 2 ? (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          {allClients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).map(c => (
+                            <Card key={c.id} className={cn("p-6 border-2 cursor-pointer transition-all", newContractData.clientId === c.id ? "border-primary bg-primary/5" : "border-transparent bg-white shadow-sm")} onClick={() => setNewContractData({...newContractData, clientId: c.id})}>
+                              <p className="font-black uppercase text-slate-800">{c.name}</p>
+                              <p className="text-[10px] text-muted-foreground font-bold uppercase">{c.vatNumber} • {c.city}</p>
+                            </Card>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="flex flex-col items-center justify-center h-48 bg-white/50 rounded-3xl border border-dashed text-slate-400">
+                          <Search className="h-10 w-10 mb-2 opacity-20" />
+                          <p className="text-sm font-bold uppercase tracking-tight">Digita almeno 2 caratteri per la ricerca</p>
+                        </div>
+                      )}
                     </div>
                   ) : <ClientForm formData={newClientData} setFormData={setNewClientData} hideAssignment />}
                 </div></ScrollArea>
@@ -852,7 +861,7 @@ export default function ContrattiPage() {
                         }
                       }}>
                         <div className="flex justify-between items-center">
-                          <div className="space-y-1"><p className="font-black uppercase text-xs text-slate-800">{service.name}</p><p className="text-[9px] font-bold text-muted-foreground uppercase">{service.category} • €{service.price}</p></div>
+                          <div className="space-y-1"><p className="font-black uppercase text-xs text-slate-800">{service.name}</p><p className="text-[10px] font-bold text-muted-foreground uppercase">{service.category} • €{service.price}</p></div>
                           {newContractData.items?.some(i=>i.serviceId===service.id) && <CheckCircle2 className="h-5 w-5 text-primary" />}
                         </div>
                       </Card>
@@ -868,13 +877,39 @@ export default function ContrattiPage() {
                       <Card key={idx} className="p-8 space-y-6 bg-white border-none shadow-lg rounded-[2rem] relative overflow-hidden">
                         <div className="absolute top-0 left-0 w-1.5 h-full bg-primary" />
                         <div className="flex justify-between items-start">
-                          <div className="space-y-1"><h4 className="font-black text-xl uppercase text-slate-800">{item.name}</h4><Badge variant="outline" className="font-bold text-[9px] uppercase bg-slate-50">Configurazione Riga</Badge></div>
-                          <div className="text-right"><p className="text-[10px] font-black uppercase text-slate-400">Prezzo Un.</p><p className="font-black text-2xl text-primary">€{item.price}</p></div>
+                          <div className="space-y-1">
+                            <h4 className="font-black text-xl uppercase text-slate-800">{item.name}</h4>
+                            <Badge variant="outline" className="font-bold text-[9px] uppercase bg-slate-50">Configurazione Riga</Badge>
+                          </div>
+                          <div className="flex flex-col items-end gap-2">
+                            <div className="flex items-center gap-3">
+                              <Label className="text-[10px] font-black uppercase text-slate-400">Quantità</Label>
+                              <Input 
+                                type="number" 
+                                min={1} 
+                                className="w-20 h-9 text-center font-black rounded-lg" 
+                                value={item.qty} 
+                                readOnly={isFormazione}
+                                onChange={e => {
+                                  const next = [...(newContractData.items||[])];
+                                  next[idx].qty = parseInt(e.target.value) || 1;
+                                  setNewContractData({...newContractData, items: next});
+                                }}
+                              />
+                            </div>
+                            <div className="text-right">
+                              <p className="text-[10px] font-black uppercase text-slate-400">Prezzo Un.</p>
+                              <p className="font-black text-2xl text-primary">€{item.price}</p>
+                            </div>
+                          </div>
                         </div>
+
                         {isFormazione && (
                           <div className="space-y-6 pt-6 border-t">
                             <div className="flex justify-between items-center">
-                              <div className="flex items-center gap-2"><p className="text-[10px] font-black uppercase text-primary tracking-widest">Elenco Corsisti ({item.trainees?.length || 0})</p></div>
+                              <div className="flex items-center gap-2">
+                                <p className="text-[10px] font-black uppercase text-primary tracking-widest">Elenco Corsisti ({item.trainees?.length || 0})</p>
+                              </div>
                               <div className="flex gap-2">
                                 <Button variant="outline" size="sm" className="h-9 rounded-xl text-[10px] font-black uppercase gap-2 border-primary text-primary" onClick={() => { setTargetTraineeItemIdx(idx); setIsImportTraineeModalOpen(true); }}><Import className="h-4 w-4" /> Importa</Button>
                                 <Button variant="outline" size="sm" className="h-9 rounded-xl text-[10px] font-black uppercase gap-2 border-primary text-primary" onClick={() => traineeFileInputRef.current?.click()}><Scan className="h-4 w-4" /> AI Scan</Button>
@@ -884,10 +919,33 @@ export default function ContrattiPage() {
                               {item.trainees?.map((t, tIdx) => (
                                 <div key={tIdx} className="p-4 bg-slate-50 rounded-2xl flex items-center justify-between group hover:bg-white transition-all border border-transparent hover:border-primary/10">
                                   <div className="min-w-0">
-                                    <div className="flex items-center gap-2"><span className="text-[11px] font-black uppercase text-slate-700 truncate">{t.name}</span>{t.isFree && <Badge className="bg-green-600 text-[7px] h-4">OMAGGIO</Badge>}</div>
+                                    <div className="flex items-center gap-2">
+                                      <span className="text-[11px] font-black uppercase text-slate-700 truncate">{t.name}</span>
+                                      {t.isFree && <Badge className="bg-green-600 text-[7px] h-4">OMAGGIO</Badge>}
+                                    </div>
                                     <p className="text-[9px] text-muted-foreground font-bold uppercase truncate">{t.jobRole} • {t.birthPlace}</p>
+                                    <div className="flex items-center gap-2 mt-1">
+                                      <span className="text-[8px] font-medium text-slate-400">{t.email}</span>
+                                      <span className="text-[8px] font-medium text-slate-400">•</span>
+                                      <span className="text-[8px] font-medium text-slate-400">{t.phone}</span>
+                                    </div>
                                   </div>
-                                  <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100" onClick={() => { const next = [...(newContractData.items||[])]; next[idx].trainees = item.trainees?.filter((_, i) => i !== tIdx); next[idx].qty = next[idx].trainees.length; setNewContractData({...newContractData, items: next}); }}><Trash2 className="h-4 w-4" /></Button>
+                                  <div className="flex items-center gap-1">
+                                    <Button 
+                                      variant="ghost" 
+                                      size="icon" 
+                                      className={cn("h-8 w-8", t.isFree ? "text-green-600" : "text-slate-300")} 
+                                      onClick={() => {
+                                        const next = [...(newContractData.items||[])];
+                                        next[idx].trainees![tIdx].isFree = !t.isFree;
+                                        setNewContractData({...newContractData, items: next});
+                                      }}
+                                      title="Contrassegna come Omaggio"
+                                    >
+                                      <Tag className="h-4 w-4" />
+                                    </Button>
+                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => { const next = [...(newContractData.items||[])]; next[idx].trainees = item.trainees?.filter((_, i) => i !== tIdx); next[idx].qty = next[idx].trainees.length; setNewContractData({...newContractData, items: next}); }}><Trash2 className="h-4 w-4" /></Button>
+                                  </div>
                                 </div>
                               ))}
                             </div>
@@ -896,6 +954,13 @@ export default function ContrattiPage() {
                                 <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Nominativo</Label><Input value={traineeForm.name} onChange={e=>setTraineeForm({...traineeForm, name:e.target.value})} className="h-10 text-xs" /></div>
                                 <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Luogo di Nascita</Label><Input value={traineeForm.birthPlace} onChange={e=>setTraineeForm({...traineeForm, birthPlace:e.target.value})} className="h-10 text-xs" /></div>
                                 <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Data di Nascita</Label><Input type="date" value={traineeForm.birthDate} onChange={e=>setTraineeForm({...traineeForm, birthDate:e.target.value})} className="h-10 text-xs" /></div>
+                                <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Mansione</Label><Input value={traineeForm.jobRole} onChange={e=>setTraineeForm({...traineeForm, jobRole:e.target.value})} className="h-10 text-xs" /></div>
+                                <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Email</Label><Input type="email" value={traineeForm.email} onChange={e=>setTraineeForm({...traineeForm, email:e.target.value})} className="h-10 text-xs" /></div>
+                                <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Telefono</Label><Input value={traineeForm.phone} onChange={e=>setTraineeForm({...traineeForm, phone:e.target.value})} className="h-10 text-xs" /></div>
+                              </div>
+                              <div className="flex items-center space-x-2 pt-2">
+                                <Checkbox id="isFree" checked={traineeForm.isFree} onCheckedChange={(checked) => setTraineeForm({...traineeForm, isFree: !!checked})} />
+                                <Label htmlFor="isFree" className="text-xs font-bold text-green-600 cursor-pointer">Definisci questo corsista come OMAGGIO</Label>
                               </div>
                               <Button className="w-full h-11 font-black rounded-xl uppercase text-[10px]" variant="outline" onClick={()=>handleAddTrainee(idx)}>Aggiungi Corsista</Button>
                             </div>
@@ -1195,7 +1260,7 @@ export default function ContrattiPage() {
                                 </div>
                               ))}
                               {(item.operationalChecklist || []).length === 0 && (
-                                <p className="text-[10px] italic text-muted-foreground text-center py-4 bg-slate-50/50 rounded-xl border border-dashed">Nessuna attività specifica definita per questo servizio.</p>
+                                <p className="text-[10px] italic text-muted-foreground text-center py-4 bg-slate-50/50 rounded-xl border border-dashed">Nessuna voce dedicata.</p>
                               )}
                             </div>
 
@@ -1579,7 +1644,7 @@ export default function ContrattiPage() {
                         </div>
 
                         {selectedViewContract?.items?.some(i => i.trainees && i.trainees.length > 0) && (
-                          <div className="mt-20 pt-20 border-t-2 border-slate-100 page-break">
+                          <div className="mt-20 pt-20 border-t-2 border-slate-100 page-break-before">
                             <div className="flex justify-between items-center mb-8">
                               <h2 className="text-xl font-black uppercase text-slate-900 tracking-tight">Allegato A: Elenco Partecipanti</h2>
                               <Badge variant="outline" className="font-bold">Contratto: {selectedViewContract.id}</Badge>
@@ -1587,7 +1652,7 @@ export default function ContrattiPage() {
                             <p className="text-[10px] text-slate-500 mb-6 font-medium italic">Il presente allegato costituisce parte integrante della commissione di servizio sopra identificata.</p>
                             
                             {selectedViewContract.items.filter(i => i.trainees && i.trainees.length > 0).map((item, sIdx) => (
-                              <div key={sIdx} className="mb-10 space-y-4 card-no-break">
+                              <div key={sIdx} className="mb-10 space-y-4">
                                 <div className="p-3 bg-slate-50 border-l-4 border-primary">
                                   <p className="text-[9px] font-black uppercase text-primary">Servizio Formativo</p>
                                   <p className="text-sm font-black text-slate-800 uppercase">{item.name}</p>
