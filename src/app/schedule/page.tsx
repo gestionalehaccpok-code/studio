@@ -440,14 +440,6 @@ export default function ScadenzarioPage() {
     setPlannedItems(plannedItems.filter(item => item.id !== id));
   };
 
-  const handleDeleteMovement = (jobId: string, itemIndex: number) => {
-    const job = jobs.find(j => j.id === jobId);
-    if (!job || !job.items) return;
-    const nextItems = job.items.filter((_, idx) => idx !== itemIndex);
-    updateJob(jobId, { items: nextItems });
-    toast({ title: "Movimento Eliminato" });
-  };
-
   const handleAddTrainee = (itemId: string) => {
     if (!traineeForm.name) return;
     const item = plannedItems.find(i => i.id === itemId);
@@ -511,6 +503,18 @@ export default function ScadenzarioPage() {
 
     setIsNewDeadlineOpen(false);
     resetWizard();
+  };
+
+  const openManageModal = (item: any) => {
+    setSelectedManageItem(item);
+    setNewStatus(item.status);
+    setEditDeadline(item.deadline);
+    setEditPrice(item.price.toString());
+    const service = catalogServices.find(s => s.id === item.serviceId);
+    setEditDuration(service?.duration || "12");
+    setEditNotes(item.assignmentNotes || "");
+    setSyncFuture(true);
+    setIsManageModalOpen(true);
   };
 
   const handleSaveManagement = () => {
@@ -599,8 +603,8 @@ export default function ScadenzarioPage() {
                 <SelectContent>
                   <SelectItem value="all">Tutti</SelectItem>
                   <SelectItem value="pending">In Attesa</SelectItem>
-                  <SelectItem value="in_progress">In Corso</SelectItem>
-                  <SelectItem value="completed">Eseguito</SelectItem>
+                  <SelectItem value="in_progress">In Lavorazione</SelectItem>
+                  <SelectItem value="completed">Completato</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -649,46 +653,71 @@ export default function ScadenzarioPage() {
         <Dialog open={isManageModalOpen} onOpenChange={setIsManageModalOpen}>
           <DialogContent className="sm:max-w-[700px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
-              <DialogTitle className="text-2xl font-black">Gestione Scadenza</DialogTitle>
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><FileEdit className="h-8 w-8" /></div>
+                <div>
+                  <DialogTitle className="text-2xl font-black">Gestione Scadenza</DialogTitle>
+                  <p className="text-[10px] font-black uppercase text-primary mt-1">{selectedManageItem?.jobId} • {selectedManageItem?.clientName}</p>
+                </div>
+              </div>
             </DialogHeader>
             <ScrollArea className="max-h-[70vh]">
               <div className="p-8 space-y-8 bg-white">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                  <div className="space-y-4">
-                    <Label className="text-[10px] font-black uppercase text-slate-400">Prestazione</Label>
-                    <p className="font-bold uppercase text-sm">{selectedManageItem?.serviceName}</p>
-                    {isAdminOrOffice && (
-                      <>
-                        <div className="space-y-2">
-                          <Label className="text-[10px] uppercase font-black">Data Scadenza</Label>
-                          <Input type="date" value={editDeadline} onChange={e=>setEditDeadline(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none" />
-                        </div>
-                        <div className="space-y-2">
-                          <Label className="text-[10px] uppercase font-black">Prezzo (€)</Label>
-                          <Input type="number" value={editPrice} onChange={e=>setEditPrice(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none" />
-                        </div>
-                      </>
-                    )}
-                  </div>
-                  <div className="space-y-4">
-                    <Label className="text-[10px] uppercase font-black">Stato Operativo</Label>
-                    <Select value={newStatus} onValueChange={setNewStatus} disabled={!isAdminOrOffice}>
-                      <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="pending">In Attesa</SelectItem>
-                        <SelectItem value="in_progress">In Lavorazione</SelectItem>
-                        <SelectItem value="completed">Completato</SelectItem>
-                        <SelectItem value="not_renewed">Non Rinnovato</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    {newStatus === 'not_renewed' && (
-                      <div className="space-y-2 mt-4 animate-in fade-in">
-                        <Label className="text-[10px] uppercase font-black text-amber-600">Motivazione Non Rinnovo</Label>
-                        <Textarea value={nonRenewalReason} onChange={e=>setNonRenewalReason(e.target.value)} placeholder="Indica il motivo..." />
+                  <div className="space-y-6">
+                    <h4 className="text-[10px] font-black uppercase text-slate-400 border-b pb-2">Informazioni Base</h4>
+                    <div className="space-y-4">
+                      <div className="space-y-1">
+                        <Label className="text-[10px] font-black uppercase text-slate-400">Prestazione</Label>
+                        <p className="font-bold text-slate-800 uppercase text-sm">{selectedManageItem?.serviceName}</p>
                       </div>
-                    )}
+                      {isAdminOrOffice ? (
+                        <>
+                          <div className="space-y-2">
+                            <Label className="text-[10px] uppercase font-black">Data Scadenza</Label>
+                            <Input type="date" value={editDeadline} onChange={e=>setEditDeadline(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none" />
+                          </div>
+                          <div className="space-y-2">
+                            <Label className="text-[10px] uppercase font-black">Prezzo (€)</Label>
+                            <Input type="number" value={editPrice} onChange={e=>setEditPrice(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none" />
+                          </div>
+                        </>
+                      ) : (
+                        <div className="space-y-1">
+                          <Label className="text-[10px] uppercase font-black">Data Prevista</Label>
+                          <p className="font-black text-primary text-sm">{selectedManageItem?.deadline && format(parseISO(selectedManageItem.deadline), 'dd/MM/yyyy')}</p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <div className="space-y-6">
+                    <h4 className="text-[10px] font-black uppercase text-slate-400 border-b pb-2">Stato e Note</h4>
+                    <div className="space-y-4">
+                      <div className="space-y-2">
+                        <Label className="text-[10px] uppercase font-black">Stato Operativo</Label>
+                        <Select value={newStatus} onValueChange={setNewStatus} disabled={!isAdminOrOffice}>
+                          <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="pending">In Attesa</SelectItem>
+                            <SelectItem value="in_progress">In Lavorazione</SelectItem>
+                            <SelectItem value="completed">Eseguito</SelectItem>
+                            <SelectItem value="not_renewed">Non Rinnovato</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="text-[10px] uppercase font-black">Note / Istruzioni</Label>
+                        <Textarea value={editNotes} onChange={e=>setEditNotes(e.target.value)} className="min-h-[100px] rounded-xl bg-slate-50 border-none" />
+                      </div>
+                    </div>
                   </div>
                 </div>
+                {newStatus === 'not_renewed' && isAdminOrOffice && (
+                  <div className="space-y-2 mt-4 animate-in fade-in">
+                    <Label className="text-[10px] uppercase font-black text-amber-600">Motivazione Non Rinnovo *</Label>
+                    <Textarea value={nonRenewalReason} onChange={e=>setNonRenewalReason(e.target.value)} placeholder="Indica il motivo..." />
+                  </div>
+                )}
               </div>
             </ScrollArea>
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-between">

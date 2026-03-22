@@ -30,6 +30,7 @@ export interface Notification {
     traineeName?: string;
     authorId?: string;
     authorName?: string;
+    consultantId?: string;
   };
 }
 
