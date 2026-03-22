@@ -55,7 +55,8 @@ import {
   ChevronsRight,
   Info,
   Archive,
-  Pencil
+  Pencil,
+  Tag
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -899,7 +900,20 @@ export default function ContrattiPage() {
                             </div>
                             <div className="text-right">
                               <p className="text-[10px] font-black uppercase text-slate-400">Prezzo Un.</p>
-                              <p className="font-black text-2xl text-primary">€{item.price}</p>
+                              <div className="relative mt-1">
+                                <Euro className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+                                <Input 
+                                  type="number" 
+                                  step="0.01"
+                                  className="w-28 h-9 pl-7 font-black rounded-lg text-primary text-right" 
+                                  value={item.price} 
+                                  onChange={e => {
+                                    const next = [...(newContractData.items||[])];
+                                    next[idx].price = parseFloat(e.target.value) || 0;
+                                    setNewContractData({...newContractData, items: next});
+                                  }}
+                                />
+                              </div>
                             </div>
                           </div>
                         </div>
