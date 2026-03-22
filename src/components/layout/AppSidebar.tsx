@@ -6,7 +6,6 @@ import {
   FileText,
   Users,
   Settings,
-  ChevronRight,
   LogOut,
   FlaskConical,
   ClipboardCheck,
@@ -14,7 +13,6 @@ import {
   ClipboardList,
   Beaker,
   Library,
-  MessageSquare,
   Target,
   Bell,
 } from "lucide-react";
@@ -71,7 +69,7 @@ export function AppSidebar() {
     return notifications.filter(n => {
       if (n.read || n.status !== 'pending') return false;
       // Vedo le notifiche che ho inviato (rettifiche)
-      if (n.metadata?.authorId === myId) return true;
+      if (n.type === 'rectification' && n.metadata?.authorId === myId) return true;
       // Vedo le notifiche indirizzate a me (sospensioni)
       if (n.type === 'suspension' && n.metadata?.consultantId && myTeamIds.includes(n.metadata.consultantId)) return true;
       return false;
