@@ -54,7 +54,8 @@ import {
   ChevronsLeft,
   ChevronsRight,
   Info,
-  Archive
+  Archive,
+  Pencil
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -122,6 +123,8 @@ export default function ContrattiPage() {
 
   // States for operational management
   const [newGlobalCheckItem, setNewGlobalCheckItem] = useState("");
+  const [editingCheckId, setEditingCheckId] = useState<string | null>(null);
+  const [editingCheckValue, setEditingCheckValue] = useState("");
   const [newServiceCheckItem, setNewServiceCheckItem] = useState<Record<number, string>>({});
 
   // Wizard State
@@ -185,7 +188,6 @@ export default function ContrattiPage() {
 
   useEffect(() => {
     setIsMounted(true);
-    // Inizializziamo il filtro date per l'ultimo anno per default
     const lastYear = format(addMonths(new Date(), -12), 'yyyy-MM-dd');
     setDateFrom(lastYear);
     setDateTo(format(new Date(), 'yyyy-MM-dd'));
@@ -241,7 +243,6 @@ export default function ContrattiPage() {
     
     let baseJobs = allJobs;
     if (!isAdminOrOffice && currentUserProfile) {
-      // Ogni utente vede solo i propri contratti
       baseJobs = allJobs.filter(j => j.createdBy === currentUserProfile.id);
     }
 
@@ -440,6 +441,20 @@ export default function ContrattiPage() {
   const selectedPaymentContract = useMemo(() => allJobs.find(j => j.id === viewingPaymentsId), [allJobs, viewingPaymentsId]);
   const selectedOperationalContract = useMemo(() => allJobs.find(j => j.id === viewingOperationalId), [allJobs, viewingOperationalId]);
 
+  const financialSummary = useMemo(() => {
+    if (!selectedPaymentContract && !selectedOperationalContract) return null;
+    const contract = selectedPaymentContract || selectedOperationalContract;
+    if (!contract) return null;
+
+    const totalLordo = contract.value * 1.22;
+    const totalCollected = (contract.initialPayment || 0) + 
+                           (contract.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
+                           (contract.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+    const residual = Math.max(0, totalLordo - totalCollected);
+
+    return { totalLordo, totalCollected, residual };
+  }, [selectedPaymentContract, selectedOperationalContract]);
+
   const handlePrintContract = () => {
     const content = document.getElementById('contract-graphical-view');
     if (!content) return;
@@ -456,9 +471,21 @@ export default function ContrattiPage() {
           <title>Stampa Contratto</title>
           ${styles}
           <style>
-            body{background:white!important; padding: 0; margin: 0;} 
-            #contract-graphical-view{box-shadow:none!important;border:none!important;margin:0 auto!important; width: 100%!important;}
-            @page { size: A4; margin: 15mm; }
+            body { background: white !important; padding: 0 !important; margin: 0 !important; font-family: serif; } 
+            #contract-graphical-view { 
+              box-shadow: none !important; 
+              border: none !important; 
+              margin: 0 auto !important; 
+              width: 210mm !important; 
+              padding: 20mm !important;
+              box-sizing: border-box !important;
+            }
+            @page { size: A4; margin: 0; }
+            .page-break { page-break-before: always; }
+            * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+            table { page-break-inside: auto; width: 100%; border-collapse: collapse; }
+            tr { page-break-inside: avoid; page-break-after: auto; }
+            .card-no-break { page-break-inside: avoid; }
           </style>
         </head>
         <body>${content.outerHTML}</body>
@@ -534,6 +561,38 @@ export default function ContrattiPage() {
     setNewGlobalCheckItem("");
   };
 
+  const handleEditCheckItem = (id: string, newLabel: string, type: 'global' | 'service', itemIdx?: number) => {
+    if (!selectedOperationalContract || !newLabel.trim()) return;
+    
+    if (type === 'global') {
+      const nextList = (selectedOperationalContract.globalChecklist || []).map(chk => 
+        chk.id === id ? { ...chk, label: newLabel.trim() } : chk
+      );
+      updateJob(selectedOperationalContract.id, { globalChecklist: nextList });
+    } else if (itemIdx !== undefined) {
+      const nextItems = [...(selectedOperationalContract.items || [])];
+      nextItems[itemIdx].operationalChecklist = (nextItems[itemIdx].operationalChecklist || []).map(chk =>
+        chk.id === id ? { ...chk, label: newLabel.trim() } : chk
+      );
+      updateJob(selectedOperationalContract.id, { items: nextItems });
+    }
+    setEditingCheckId(null);
+  };
+
+  const handleDeleteCheckItem = (id: string, type: 'global' | 'service', itemIdx?: number) => {
+    if (!selectedOperationalContract) return;
+    
+    if (type === 'global') {
+      const nextList = (selectedOperationalContract.globalChecklist || []).filter(chk => chk.id !== id);
+      updateJob(selectedOperationalContract.id, { globalChecklist: nextList });
+    } else if (itemIdx !== undefined) {
+      const nextItems = [...(selectedOperationalContract.items || [])];
+      nextItems[itemIdx].operationalChecklist = (nextItems[itemIdx].operationalChecklist || []).filter(chk => chk.id !== id);
+      updateJob(selectedOperationalContract.id, { items: nextItems });
+    }
+    toast({ title: "Attività Rimossa" });
+  };
+
   const handleAddServiceCheck = (itemIdx: number) => {
     if (!newServiceCheckItem[itemIdx]?.trim() || !selectedOperationalContract) return;
     const nextItems = [...(selectedOperationalContract.items || [])];
@@ -592,6 +651,23 @@ export default function ContrattiPage() {
 
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
 
+  const FinancialSummaryBar = ({ summary }: { summary: any }) => (
+    <div className="grid grid-cols-3 gap-4 mb-6">
+      <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 shadow-inner">
+        <p className="text-[9px] font-black uppercase text-slate-400 tracking-widest mb-1">Totale Contrattualizzato</p>
+        <p className="text-xl font-black text-slate-800">€{summary.totalLordo.toLocaleString('it-IT')}</p>
+      </div>
+      <div className="p-4 bg-green-50 rounded-2xl border border-green-100 shadow-inner">
+        <p className="text-[9px] font-black uppercase text-green-600 tracking-widest mb-1">Incassato Reale</p>
+        <p className="text-xl font-black text-green-700">€{summary.totalCollected.toLocaleString('it-IT')}</p>
+      </div>
+      <div className="p-4 bg-primary/5 rounded-2xl border border-primary/10 shadow-inner">
+        <p className="text-[9px] font-black uppercase text-primary tracking-widest mb-1">Residuo a Saldo</p>
+        <p className="text-xl font-black text-primary">€{summary.residual.toLocaleString('it-IT')}</p>
+      </div>
+    </div>
+  );
+
   if (!isMounted) return null;
 
   return (
@@ -632,7 +708,7 @@ export default function ContrattiPage() {
                     <TableHead className="font-bold uppercase text-[10px]">Data</TableHead>
                     <TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead>
                     {isAdminOrOffice && <TableHead className="font-bold uppercase text-[10px]">Consulente</TableHead>}
-                    <TableHead className="font-bold uppercase text-[10px]">Valore</TableHead>
+                    <TableHead className="font-bold uppercase text-[10px]">Valore Lordo</TableHead>
                     <TableHead className="font-bold uppercase text-[10px]">Incassi</TableHead>
                     <TableHead className="text-right pr-6 uppercase text-[10px]">Azioni</TableHead>
                   </TableRow>
@@ -963,6 +1039,9 @@ export default function ContrattiPage() {
               </div>
             </DialogHeader>
             <div className="flex-1 overflow-hidden flex flex-col">
+              <div className="px-8 pt-4">
+                {financialSummary && <FinancialSummaryBar summary={financialSummary} />}
+              </div>
               <Tabs defaultValue="team" className="flex-1 flex flex-col min-h-0">
                 <div className="px-8 border-b bg-white">
                   <TabsList className="bg-transparent border-none p-0 h-14">
@@ -1017,11 +1096,28 @@ export default function ContrattiPage() {
                       
                       <div className="space-y-4">
                         {(selectedOperationalContract?.globalChecklist || DEFAULT_GLOBAL_CHECKLIST).map((chk) => (
-                          <div key={chk.id} className={cn("flex items-center gap-4 p-4 rounded-2xl border transition-all", chk.completed ? "bg-green-50/50 border-green-100" : "bg-slate-50/50 border-slate-100")}>
+                          <div key={chk.id} className={cn("flex items-center gap-4 p-4 rounded-2xl border transition-all group", chk.completed ? "bg-green-50/50 border-green-100" : "bg-slate-50/50 border-slate-100")}>
                             <Checkbox checked={chk.completed} onCheckedChange={() => handleToggleGlobalCheck(chk.id)} />
                             <div className="flex-1">
-                              <p className={cn("text-xs font-bold uppercase", chk.completed ? "text-green-700 line-through" : "text-slate-700")}>{chk.label}</p>
+                              {editingCheckId === chk.id ? (
+                                <div className="flex gap-2 items-center">
+                                  <Input 
+                                    className="h-8 text-xs font-bold uppercase" 
+                                    value={editingCheckValue} 
+                                    onChange={e=>setEditingCheckValue(e.target.value)} 
+                                    autoFocus
+                                    onKeyDown={e=>e.key === 'Enter' && handleEditCheckItem(chk.id, editingCheckValue, 'global')}
+                                  />
+                                  <Button size="icon" variant="ghost" className="h-8 w-8 text-green-600" onClick={()=>handleEditCheckItem(chk.id, editingCheckValue, 'global')}><Check className="h-4 w-4" /></Button>
+                                </div>
+                              ) : (
+                                <p className={cn("text-xs font-bold uppercase", chk.completed ? "text-green-700 line-through" : "text-slate-700")}>{chk.label}</p>
+                              )}
                               {chk.completedAt && <p className="text-[9px] font-black text-green-600 mt-1 flex items-center gap-1.5"><Clock className="h-2.5 w-2.5" /> Eseguito da {chk.completedBy} il {chk.completedAt}</p>}
+                            </div>
+                            <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" onClick={() => { setEditingCheckId(chk.id); setEditingCheckValue(chk.label); }}><Pencil className="h-3.5 w-3.5" /></Button>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDeleteCheckItem(chk.id, 'global')}><Trash2 className="h-3.5 w-3.5" /></Button>
                             </div>
                           </div>
                         ))}
@@ -1073,11 +1169,28 @@ export default function ContrattiPage() {
 
                             <div className="space-y-3">
                               {(item.operationalChecklist || []).map((chk) => (
-                                <div key={chk.id} className={cn("flex items-center gap-4 p-3 rounded-xl border transition-all", chk.completed ? "bg-green-50/30 border-green-100" : "bg-slate-50/30 border-slate-100")}>
+                                <div key={chk.id} className={cn("flex items-center gap-4 p-3 rounded-xl border transition-all group", chk.completed ? "bg-green-50/30 border-green-100" : "bg-slate-50/30 border-slate-100")}>
                                   <Checkbox checked={chk.completed} onCheckedChange={() => handleToggleServiceCheck(idx, chk.id)} />
                                   <div className="flex-1">
-                                    <p className={cn("text-[11px] font-bold uppercase", chk.completed ? "text-green-700 line-through" : "text-slate-600")}>{chk.label}</p>
+                                    {editingCheckId === chk.id ? (
+                                      <div className="flex gap-2 items-center">
+                                        <Input 
+                                          className="h-8 text-xs font-bold uppercase" 
+                                          value={editingCheckValue} 
+                                          onChange={e=>setEditingCheckValue(e.target.value)} 
+                                          autoFocus
+                                          onKeyDown={e=>e.key === 'Enter' && handleEditCheckItem(chk.id, editingCheckValue, 'service', idx)}
+                                        />
+                                        <Button size="icon" variant="ghost" className="h-8 w-8 text-green-600" onClick={()=>handleEditCheckItem(chk.id, editingCheckValue, 'service', idx)}><Check className="h-4 w-4" /></Button>
+                                      </div>
+                                    ) : (
+                                      <p className={cn("text-[11px] font-bold uppercase", chk.completed ? "text-green-700 line-through" : "text-slate-600")}>{chk.label}</p>
+                                    )}
                                     {chk.completedAt && <p className="text-[8px] font-black text-green-600 mt-0.5 uppercase">Completato il {chk.completedAt}</p>}
+                                  </div>
+                                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <Button variant="ghost" size="icon" className="h-7 w-7 text-blue-600" onClick={() => { setEditingCheckId(chk.id); setEditingCheckValue(chk.label); }}><Pencil className="h-3 w-3" /></Button>
+                                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleDeleteCheckItem(chk.id, 'service', idx)}><Trash2 className="h-3 w-3" /></Button>
                                   </div>
                                 </div>
                               ))}
@@ -1224,6 +1337,9 @@ export default function ContrattiPage() {
               </div>
             </DialogHeader>
             <div className="flex-1 overflow-hidden flex flex-col">
+              <div className="px-8 pt-4">
+                {financialSummary && <FinancialSummaryBar summary={financialSummary} />}
+              </div>
               <Tabs defaultValue="info" className="flex-1 flex flex-col min-h-0">
                 <div className="px-8 border-b bg-white">
                   <TabsList className="bg-transparent border-none p-0 h-14">
@@ -1259,44 +1375,11 @@ export default function ContrattiPage() {
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                         <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
-                          <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><UserCheck className="h-3 w-3" /> Team Operativo</h4>
-                          <div className="space-y-3">
-                            {selectedViewContract?.globalAssignedToIds && selectedViewContract.globalAssignedToIds.length > 0 ? (
-                              <div className="flex flex-wrap gap-2">
-                                {selectedViewContract.globalAssignedToIds.map(uid => {
-                                  const u = allUsers.find(x => x.id === uid);
-                                  return u ? (
-                                    <Badge key={uid} variant="secondary" className="bg-primary/5 text-primary border-primary/10 rounded-lg px-3 py-1 font-bold text-[10px] uppercase">
-                                      {u.name}
-                                    </Badge>
-                                  ) : null;
-                                })}
-                              </div>
-                            ) : (
-                              <p className="text-[10px] italic text-muted-foreground">Nessun utente assegnato alla lavorazione ufficio.</p>
-                            )}
-                            <div className="flex items-center gap-2 pt-2">
-                              <span className="text-[9px] font-black text-slate-400 uppercase">Stato Lavorazione:</span>
-                              <Badge variant="outline" className={cn(
-                                "text-[8px] font-black uppercase",
-                                selectedViewContract?.globalStatus === 'completed' ? "bg-green-50 text-green-700 border-green-200" :
-                                selectedViewContract?.globalStatus === 'in_progress' ? "bg-blue-50 text-blue-700 border-blue-200" :
-                                "bg-slate-50 text-slate-500 border-slate-200"
-                              )}>
-                                {selectedViewContract?.globalStatus || 'In attesa'}
-                              </Badge>
-                            </div>
-                          </div>
-                        </Card>
-                        <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
                           <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><MessageSquare className="h-3 w-3" /> Note Comunicazioni Ufficio</h4>
                           <div className="p-4 bg-slate-50 rounded-2xl border border-dashed text-xs font-medium text-slate-600 italic whitespace-pre-wrap">
                             {selectedViewContract?.officeNotes || "Nessuna nota aggiuntiva acquisita."}
                           </div>
                         </Card>
-                      </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                         <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
                           <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><Paperclip className="h-3 w-3" /> Documenti Allegati</h4>
                           <div className="space-y-2">
@@ -1318,21 +1401,6 @@ export default function ContrattiPage() {
                             ) : (
                               <p className="text-[10px] italic text-muted-foreground text-center py-4">Nessun allegato presente.</p>
                             )}
-                          </div>
-                        </Card>
-                        <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
-                          <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><ListTodo className="h-3 w-3" /> Avanzamento Checklist Ufficio</h4>
-                          <div className="space-y-2">
-                            {(selectedViewContract?.globalChecklist || DEFAULT_GLOBAL_CHECKLIST).map((chk, idx) => (
-                              <div key={idx} className="flex items-center gap-3">
-                                <div className={cn("h-4 w-4 rounded flex items-center justify-center border", chk.completed ? "bg-green-500 border-green-500 text-white" : "border-slate-300")}>
-                                  {chk.completed && <Check className="h-3 w-3" />}
-                                </div>
-                                <span className={cn("text-[10px] font-bold uppercase", chk.completed ? "text-green-600 line-through" : "text-slate-600")}>
-                                  {chk.label}
-                                </span>
-                              </div>
-                            ))}
                           </div>
                         </Card>
                       </div>
@@ -1368,7 +1436,7 @@ export default function ContrattiPage() {
                 <TabsContent value="preview" className="flex-1 overflow-hidden m-0 p-0 bg-slate-200/50 data-[state=active]:flex data-[state=active]:flex-col min-h-0">
                   <ScrollArea className="flex-1 w-full">
                     <div className="p-10 flex flex-col items-center pb-20">
-                      <div id="contract-graphical-view" className="w-full max-w-[210mm] bg-white shadow-2xl p-[20mm] min-h-[297mm] text-slate-800 flex flex-col font-serif relative">
+                      <div id="contract-graphical-view" className="w-[210mm] bg-white shadow-2xl p-[20mm] min-h-[297mm] text-slate-800 flex flex-col font-serif relative">
                         {/* Header Documento */}
                         <div className="flex justify-between items-start border-b-2 border-primary pb-8 mb-10">
                           <div className="space-y-2">
@@ -1511,7 +1579,7 @@ export default function ContrattiPage() {
                         </div>
 
                         {selectedViewContract?.items?.some(i => i.trainees && i.trainees.length > 0) && (
-                          <div className="mt-20 pt-20 border-t-2 border-slate-100 page-break-before">
+                          <div className="mt-20 pt-20 border-t-2 border-slate-100 page-break">
                             <div className="flex justify-between items-center mb-8">
                               <h2 className="text-xl font-black uppercase text-slate-900 tracking-tight">Allegato A: Elenco Partecipanti</h2>
                               <Badge variant="outline" className="font-bold">Contratto: {selectedViewContract.id}</Badge>
@@ -1519,7 +1587,7 @@ export default function ContrattiPage() {
                             <p className="text-[10px] text-slate-500 mb-6 font-medium italic">Il presente allegato costituisce parte integrante della commissione di servizio sopra identificata.</p>
                             
                             {selectedViewContract.items.filter(i => i.trainees && i.trainees.length > 0).map((item, sIdx) => (
-                              <div key={sIdx} className="mb-10 space-y-4">
+                              <div key={sIdx} className="mb-10 space-y-4 card-no-break">
                                 <div className="p-3 bg-slate-50 border-l-4 border-primary">
                                   <p className="text-[9px] font-black uppercase text-primary">Servizio Formativo</p>
                                   <p className="text-sm font-black text-slate-800 uppercase">{item.name}</p>
@@ -1579,16 +1647,7 @@ export default function ContrattiPage() {
               </div>
             </DialogHeader>
             <div className="flex-1 overflow-y-auto p-8 space-y-10 bg-white">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="p-5 bg-slate-50 rounded-2xl border border-slate-100 shadow-sm">
-                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Totale Contratto (Lordo)</p>
-                  <p className="text-2xl font-black text-slate-800">€{((selectedPaymentContract?.value || 0) * 1.22).toLocaleString('it-IT')}</p>
-                </div>
-                <div className="p-5 bg-green-50 rounded-2xl border border-green-100 shadow-sm">
-                  <p className="text-[10px] font-black text-green-600 uppercase tracking-widest">Incassato Totale</p>
-                  <p className="text-2xl font-black text-green-700">€{((selectedPaymentContract?.initialPayment || 0) + (selectedPaymentContract?.payments || []).reduce((acc, p) => acc + p.amount, 0) + (selectedPaymentContract?.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0)).toLocaleString('it-IT')}</p>
-                </div>
-              </div>
+              {financialSummary && <FinancialSummaryBar summary={financialSummary} />}
 
               {/* Sezione Rateizzazione */}
               <div className="space-y-6">
