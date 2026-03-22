@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -19,6 +20,7 @@ import {
   X, 
   PlusCircle, 
   ChevronRight, 
+  ChevronLeft,
   Check, 
   Briefcase, 
   Loader2, 
