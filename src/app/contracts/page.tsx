@@ -48,7 +48,8 @@ import {
   Copy,
   UserCheck,
   Layers,
-  CheckCircle
+  CheckCircle,
+  Clock
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -80,6 +81,14 @@ import ClientForm from "@/components/clients/ClientForm";
 
 const IBAN_CHEMICHAL = "IT26T0542441990000000155732";
 
+const DEFAULT_GLOBAL_CHECKLIST: OperationalChecklistItem[] = [
+  { id: 'chk-1', label: "Verifica coerenza dati anagrafici e fiscali", completed: false },
+  { id: 'chk-2', label: "Controllo allegati e documentazione tecnica", completed: false },
+  { id: 'chk-3', label: "Generazione e invio fattura acconto (se previsto)", completed: false },
+  { id: 'chk-4', label: "Pianificazione interventi nello scadenzario", completed: false },
+  { id: 'chk-5', label: "Consegna pratica al tecnico incaricato", completed: false },
+];
+
 export default function ContrattiPage() {
   const { jobs: allJobs, addJob, updateJob, deleteJob } = useJobs();
   const { clients: allClients, addClient } = useClients();
@@ -102,7 +111,7 @@ export default function ContrattiPage() {
   const [activeListTab, setActiveListTab] = useState<"active" | "drafts" | "archived">("active");
   const [isNewJobOpen, setIsNewJobOpen] = useState(false);
   const [viewingContractId, setViewingContractId] = useState<string | null>(null);
-  const [editingDraftId, setEditingDraftId] = useState<string | null>(editingDraftId);
+  const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
   const [viewingPaymentsId, setViewingPaymentsId] = useState<string | null>(null);
 
   // Wizard State
@@ -127,10 +136,6 @@ export default function ContrattiPage() {
     installmentsCount: 1,
     globalAssignedToIds: []
   });
-
-  // Insolvency Check States
-  const [insolventContracts, setInsolventContracts] = useState<Contract[]>([]);
-  const [showInsolvencyWarning, setShowInsolvencyWarning] = useState(false);
 
   // Signature States
   const [signatureMethod, setSignatureMethod] = useState<'grafica' | 'otp' | 'email_otp'>('grafica');
@@ -290,31 +295,6 @@ export default function ContrattiPage() {
     return list;
   }, [newContractData.installmentsCount, newContractData.initialPayment, grandTotal, newContractData.startDate]);
 
-  useEffect(() => {
-    if (newContractData.clientId && wizardStep === 1) {
-      const clientInsolvents = allJobs.filter(j => {
-        if (j.clientId !== newContractData.clientId) return false;
-        if (j.status === 'draft' || j.status === 'archived') return false;
-        
-        const totalCollected = (j.initialPayment || 0) + 
-                               (j.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
-                               (j.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
-        const residual = Math.max(0, (j.value || 0) - totalCollected);
-        const daysPassed = differenceInDays(new Date(), parseISO(j.startDate));
-        
-        return residual > 0.01 && daysPassed > 60;
-      });
-
-      if (clientInsolvents.length > 0) {
-        setInsolventContracts(clientInsolvents);
-        setShowInsolvencyWarning(true);
-      } else {
-        setInsolventContracts([]);
-        setShowInsolvencyWarning(false);
-      }
-    }
-  }, [newContractData.clientId, allJobs, wizardStep]);
-
   const handleNextStep = () => {
     if (wizardStep === 1) {
       if (isCreatingNewClient) {
@@ -362,8 +342,6 @@ export default function ContrattiPage() {
     setHasSignature(false);
     setOtpSent(false);
     setEnteredOtp("");
-    setInsolventContracts([]);
-    setShowInsolvencyWarning(false);
   };
 
   const handleEditDraft = (job: Contract) => {
@@ -382,22 +360,6 @@ export default function ContrattiPage() {
     nextItems[itemIdx] = { ...item, trainees: updatedTrainees, qty: updatedTrainees.length };
     setNewContractData({ ...newContractData, items: nextItems });
     setTraineeForm({ name: "", jobRole: "", birthPlace: "", birthDate: "", email: "", phone: "", isFree: false });
-  };
-
-  const handleUploadProof = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setIsUploadingProof(true);
-    try {
-      const path = `contracts/proofs/${Date.now()}_${file.name}`;
-      const url = await uploadFileToStorage(storage, file, path);
-      setNewContractData({ ...newContractData, paymentProofUrl: url, paymentProofName: file.name });
-      toast({ title: "Giustificativo Caricato" });
-    } catch (err) {
-      toast({ title: "Errore Caricamento", variant: "destructive" });
-    } finally {
-      setIsUploadingProof(false);
-    }
   };
 
   const handleSaveContract = (status: 'active' | 'draft') => {
@@ -421,7 +383,10 @@ export default function ContrattiPage() {
       installments: wizardInstallments,
       signature: finalSignature,
       globalStatus: newContractData.globalStatus || 'pending',
-      globalChecklist: newContractData.globalChecklist || []
+      globalChecklist: newContractData.globalChecklist && newContractData.globalChecklist.length > 0 
+        ? newContractData.globalChecklist 
+        : DEFAULT_GLOBAL_CHECKLIST,
+      globalAssignedToIds: newContractData.globalAssignedToIds || []
     } as Contract;
 
     if (editingDraftId) {
@@ -716,9 +681,10 @@ export default function ContrattiPage() {
                 <ScrollArea className="h-full p-10"><div className="max-w-4xl mx-auto space-y-10 pb-20">
                   <div className="space-y-4">
                     <Label className="text-[11px] font-black uppercase text-primary flex items-center gap-2"><UserCheck className="h-4 w-4" /> Assegnazione Lavorazione Ufficio</Label>
+                    <p className="text-[10px] text-muted-foreground font-medium mb-4 px-1">Seleziona i membri del team Ufficio che gestiranno la parte amministrativa e tecnica di questo contratto.</p>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-white p-6 rounded-[2rem] shadow-xl border-none">
                       {allUsers.filter(u => u.role === 'ufficio' || u.role === 'superadmin').map(user => (
-                        <div key={user.id} className="flex items-center space-x-3 p-3 rounded-2xl hover:bg-slate-50 transition-all border border-transparent hover:border-slate-100">
+                        <div key={user.id} className={cn("flex items-center space-x-3 p-4 rounded-2xl transition-all border", (newContractData.globalAssignedToIds || []).includes(user.id) ? "bg-primary/5 border-primary/20" : "bg-white border-transparent hover:bg-slate-50")}>
                           <Checkbox 
                             id={`assign-${user.id}`} 
                             checked={(newContractData.globalAssignedToIds || []).includes(user.id)}
@@ -728,7 +694,7 @@ export default function ContrattiPage() {
                               setNewContractData({...newContractData, globalAssignedToIds: next});
                             }}
                           />
-                          <Label htmlFor={`assign-${user.id}`} className="cursor-pointer flex flex-col">
+                          <Label htmlFor={`assign-${user.id}`} className="cursor-pointer flex flex-col flex-1">
                             <span className="font-black text-sm text-slate-700 uppercase">{user.name}</span>
                             <span className="text-[10px] font-bold text-muted-foreground uppercase">{user.role}</span>
                           </Label>
@@ -998,11 +964,44 @@ export default function ContrattiPage() {
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                         <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
+                          <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><UserCheck className="h-3 w-3" /> Team Operativo</h4>
+                          <div className="space-y-3">
+                            {selectedViewContract?.globalAssignedToIds && selectedViewContract.globalAssignedToIds.length > 0 ? (
+                              <div className="flex flex-wrap gap-2">
+                                {selectedViewContract.globalAssignedToIds.map(uid => {
+                                  const u = allUsers.find(x => x.id === uid);
+                                  return u ? (
+                                    <Badge key={uid} variant="secondary" className="bg-primary/5 text-primary border-primary/10 rounded-lg px-3 py-1 font-bold text-[10px] uppercase">
+                                      {u.name}
+                                    </Badge>
+                                  ) : null;
+                                })}
+                              </div>
+                            ) : (
+                              <p className="text-[10px] italic text-muted-foreground">Nessun utente assegnato alla lavorazione ufficio.</p>
+                            )}
+                            <div className="flex items-center gap-2 pt-2">
+                              <span className="text-[9px] font-black text-slate-400 uppercase">Stato Lavorazione:</span>
+                              <Badge variant="outline" className={cn(
+                                "text-[8px] font-black uppercase",
+                                selectedViewContract?.globalStatus === 'completed' ? "bg-green-50 text-green-700 border-green-200" :
+                                selectedViewContract?.globalStatus === 'in_progress' ? "bg-blue-50 text-blue-700 border-blue-200" :
+                                "bg-slate-50 text-slate-500 border-slate-200"
+                              )}>
+                                {selectedViewContract?.globalStatus || 'In attesa'}
+                              </Badge>
+                            </div>
+                          </div>
+                        </Card>
+                        <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
                           <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><MessageSquare className="h-3 w-3" /> Note Comunicazioni Ufficio</h4>
                           <div className="p-4 bg-slate-50 rounded-2xl border border-dashed text-xs font-medium text-slate-600 italic whitespace-pre-wrap">
                             {selectedViewContract?.officeNotes || "Nessuna nota aggiuntiva acquisita."}
                           </div>
                         </Card>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                         <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
                           <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><Paperclip className="h-3 w-3" /> Documenti Allegati</h4>
                           <div className="space-y-2">
@@ -1024,6 +1023,21 @@ export default function ContrattiPage() {
                             ) : (
                               <p className="text-[10px] italic text-muted-foreground text-center py-4">Nessun allegato presente.</p>
                             )}
+                          </div>
+                        </Card>
+                        <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
+                          <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><ListTodo className="h-3 w-3" /> Avanzamento Checklist Ufficio</h4>
+                          <div className="space-y-2">
+                            {(selectedViewContract?.globalChecklist || DEFAULT_GLOBAL_CHECKLIST).map((chk, idx) => (
+                              <div key={idx} className="flex items-center gap-3">
+                                <div className={cn("h-4 w-4 rounded flex items-center justify-center border", chk.completed ? "bg-green-500 border-green-500 text-white" : "border-slate-300")}>
+                                  {chk.completed && <Check className="h-3 w-3" />}
+                                </div>
+                                <span className={cn("text-[10px] font-bold uppercase", chk.completed ? "text-green-600 line-through" : "text-slate-600")}>
+                                  {chk.label}
+                                </span>
+                              </div>
+                            ))}
                           </div>
                         </Card>
                       </div>
@@ -1233,7 +1247,7 @@ export default function ContrattiPage() {
                 </div>
                 <div className="p-5 bg-green-50 rounded-2xl border border-green-100 shadow-sm">
                   <p className="text-[10px] font-black text-green-600 uppercase tracking-widest">Incassato Totale</p>
-                  <p className="text-2xl font-black text-green-700">€{((selectedPaymentContract?.initialPayment || 0) + (selectedPaymentContract?.payments || []).reduce((acc, p) => acc + p.amount, 0) + (selectedPaymentContract?.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0)).toLocaleString('it-IT')}</p>
+                  <p className="text-2xl font-black text-green-700">€{((selectedPaymentContract?.initialPayment || 0) + (selectedPaymentContract?.payments || []).reduce((acc, p) => acc + p.amount, 0) + (selectedPaymentContract?.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0)).toLocaleString('it-IT')}</p>
                 </div>
               </div>
 
