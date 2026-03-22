@@ -8,7 +8,7 @@ import { signOut } from "firebase/auth";
 import { SidebarProvider, SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "./AppSidebar";
 import { Separator } from "@/components/ui/separator";
-import { Bell, Check, Trash2, Info, AlertTriangle, Loader2 } from "lucide-react";
+import { Bell, Check, Trash2, Info, AlertTriangle, Loader2, ShieldCheck } from "lucide-react";
 import { 
   Popover, 
   PopoverContent, 
@@ -22,7 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 
-const INACTIVITY_TIMEOUT = 5 * 60 * 1000; // 5 minuti in millisecondi
+const INACTIVITY_TIMEOUT = 15 * 60 * 1000; // Aumentato a 15 minuti per migliorare l'esperienza d'uso
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useUser();
@@ -46,7 +46,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       await signOut(auth);
       toast({
         title: "Sessione Scaduta",
-        description: "Sei stato disconnesso per inattività (5 minuti).",
+        description: "Sei stato disconnesso per inattività.",
         variant: "destructive"
       });
       router.push("/login");
@@ -87,25 +87,39 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
   }, [user, isUserLoading, router]);
 
-  // Schermata di caricamento durante il check dell'auth E del caricamento del profilo Firestore
-  // Se l'utente è loggato (Auth), dobbiamo assicurarci che sia caricato anche il suo profilo (Role, Name, etc)
-  const isProfileWaiting = user && isUsersLoading && !currentUserProfile;
+  /**
+   * LOGICA DI CARICAMENTO CRITICA
+   * Dobbiamo aspettare sia che Firebase Auth abbia finito (isUserLoading)
+   * sia che il profilo Firestore sia stato trovato (currentUserProfile)
+   * se l'utente è effettivamente autenticato.
+   */
+  const shouldShowLoading = useMemo(() => {
+    // Caso 1: Firebase sta ancora verificando il token di accesso
+    if (isUserLoading) return true;
+    
+    // Caso 2: Utente loggato ma stiamo ancora caricando i dati del profilo da Firestore
+    if (user && isUsersLoading && !currentUserProfile) return true;
+    
+    return false;
+  }, [isUserLoading, user, isUsersLoading, currentUserProfile]);
 
-  if (isUserLoading || isProfileWaiting || (!isUserLoading && user && !currentUserProfile && isUsersLoading)) {
+  if (shouldShowLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <div className="flex flex-col items-center gap-4">
+      <div className="min-h-screen flex items-center justify-center bg-[#ECF0F8]">
+        <div className="flex flex-col items-center gap-6 p-10 bg-white rounded-[3rem] shadow-2xl animate-in fade-in zoom-in-95 duration-500">
           <div className="relative">
-            <Loader2 className="h-12 w-12 animate-spin text-primary" />
-            <div className="absolute inset-0 flex items-center justify-center">
-              <div className="h-2 w-2 bg-primary rounded-full animate-pulse" />
+            <div className="h-20 w-20 rounded-2xl bg-primary/10 flex items-center justify-center">
+              <ShieldCheck className="h-10 w-10 text-primary animate-pulse" />
+            </div>
+            <div className="absolute -bottom-2 -right-2">
+              <Loader2 className="h-8 w-8 animate-spin text-accent" />
             </div>
           </div>
-          <div className="text-center space-y-1">
-            <p className="text-xs font-black uppercase tracking-widest text-primary animate-pulse">
-              {isUserLoading ? "Verifica Identità..." : "Sincronizzazione Profilo..."}
+          <div className="text-center space-y-2">
+            <h2 className="text-xl font-black uppercase tracking-tighter text-slate-800">Sincronizzazione in corso</h2>
+            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest animate-pulse">
+              Accesso protetto Vinsystem 2.0 AI • Caricamento profilo...
             </p>
-            <p className="text-[10px] font-bold text-muted-foreground uppercase">Accesso Sicuro Vinsystem 2.0</p>
           </div>
         </div>
       </div>
@@ -113,7 +127,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }
 
   // Se l'auth è finito e non c'è user, il redirect in useEffect gestirà la cosa
-  if (!user) return null;
+  if (!user || !currentUserProfile) return null;
 
   return (
     <SidebarProvider>
@@ -124,7 +138,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <Separator orientation="vertical" className="mr-2 h-4" />
           <div className="flex flex-1 items-center justify-between">
             <div className="text-sm text-muted-foreground font-medium italic hidden md:block">
-              Benvenuto nel portale di gestione Vinsystem 2.0 AI - Chemichal SpA
+              Benvenuto, <span className="font-black text-primary uppercase not-italic">{currentUserProfile.name}</span>
             </div>
             
             <div className="flex items-center gap-4 ml-auto">
@@ -204,11 +218,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       </div>
                     )}
                   </ScrollArea>
-                  {notifications.length > 5 && (
-                    <div className="p-2 border-t bg-slate-50/50 text-center">
-                      <Button variant="link" className="text-[10px] uppercase font-black h-6">Vedi tutto lo storico</Button>
-                    </div>
-                  )}
                 </PopoverContent>
               </Popover>
             </div>
