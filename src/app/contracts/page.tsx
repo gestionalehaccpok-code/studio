@@ -840,7 +840,7 @@ export default function ContrattiPage() {
                           {allClients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).map(c => (
                             <Card key={c.id} className={cn("p-6 border-2 cursor-pointer transition-all", newContractData.clientId === c.id ? "border-primary bg-primary/5" : "border-transparent bg-white shadow-sm")} onClick={() => setNewContractData({...newContractData, clientId: c.id})}>
                               <p className="font-black uppercase text-slate-800">{c.name}</p>
-                              <p className="text-[10px] text-muted-foreground font-bold uppercase">{c.vatNumber} • {c.city}</p>
+                              <p className="text-[10px] text-muted-foreground font-bold uppercase">{c.address} • {c.city}</p>
                             </Card>
                           ))}
                         </div>
