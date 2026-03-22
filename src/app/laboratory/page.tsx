@@ -4,7 +4,7 @@
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Beaker, FlaskConical, Droplets, Pizza, Search, Plus, ListChecks, Save, Trash2, Eye, Calendar, MapPin, Clock, Thermometer, AlertCircle, FileText, Loader2, Share2, Archive, History, Filter, X, CheckCircle2, Send, FileDown, MessageSquare, ChevronRight, LayoutGrid, PackagePlus, User, Building2 } from "lucide-react";
+import { Beaker, FlaskConical, Droplets, Pizza, Search, Plus, ListChecks, Save, Trash2, Eye, Calendar, MapPin, Clock, Thermometer, AlertCircle, FileText, Loader2, Share2, Archive, History, Filter, X, CheckCircle2, Send, FileDown, MessageSquare, ChevronRight, LayoutGrid, PackagePlus, User, Building2, Printer } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
@@ -27,7 +27,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { LabSample, ShipmentList, AnalysisType, ListStatus, InspectionReport } from "@/lib/types";
 import Image from "next/image";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { downloadPdf } from "@/lib/pdf-export";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
@@ -185,12 +185,58 @@ export default function LaboratoryPage() {
   };
 
   const handleExportPdf = async (list: ShipmentList) => {
-    setSelectedList(list);
     setIsExporting(true);
-    setTimeout(async () => {
-      await downloadPdf('shipment-list-pdf', `Lista_Spedizione_${list.id}.pdf`);
+    try {
+      await downloadPdf('shipment-list-a4-preview', `Lista_Spedizione_${list.id}.pdf`);
+      toast({ title: "PDF Generato" });
+    } catch (error) {
+      toast({ title: "Errore Esportazione", variant: "destructive" });
+    } finally {
       setIsExporting(false);
-    }, 500);
+    }
+  };
+
+  const handlePrintList = () => {
+    const content = document.getElementById('shipment-list-a4-preview');
+    if (!content) return;
+
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) return;
+
+    const styles = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
+      .map(style => style.outerHTML)
+      .join('');
+
+    printWindow.document.write(`
+      <html>
+        <head>
+          <title>Stampa Lista Spedizione - ${selectedList?.id}</title>
+          ${styles}
+          <style>
+            body { background: white !important; padding: 0 !important; margin: 0 !important; }
+            #shipment-list-a4-preview { box-shadow: none !important; border: none !important; margin: 0 auto !important; width: 100% !important; max-width: none !important; }
+            @page { size: A4; margin: 15mm; }
+            @media print {
+              .no-print { display: none !important; }
+              body { -webkit-print-color-adjust: exact; }
+              tr { page-break-inside: avoid; }
+            }
+          </style>
+        </head>
+        <body>
+          ${content.outerHTML}
+          <script>
+            window.onload = () => {
+              setTimeout(() => {
+                window.print();
+                window.close();
+              }, 500);
+            };
+          </script>
+        </body>
+      </html>
+    `);
+    printWindow.document.close();
   };
 
   const handleShareWhatsApp = (list: ShipmentList) => {
@@ -447,10 +493,7 @@ export default function LaboratoryPage() {
                             <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => { setSelectedList(list); setIsDetailsOpen(true); }}>
                               <Eye className="h-4 w-4" />
                             </Button>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500" onClick={() => handleExportPdf(list)} disabled={isExporting}>
-                              {isExporting && selectedList?.id === list.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
-                            </Button>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => handleShareWhatsApp(list)}>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500" onClick={() => handleShareWhatsApp(list)}>
                               <MessageSquare className="h-4 w-4" />
                             </Button>
                           </div>
@@ -555,226 +598,227 @@ export default function LaboratoryPage() {
 
         {/* Modal Dettagli Lista */}
         <Dialog open={isDetailsOpen} onOpenChange={setIsDetailsOpen}>
-          <DialogContent className="sm:max-w-[800px] max-h-[85vh] flex flex-col p-0 overflow-hidden">
-            <DialogHeader className="p-6 border-b bg-slate-50/50">
+          <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
               <div className="flex items-center justify-between">
                 <div>
-                  <DialogTitle className="text-2xl font-black tracking-tight flex items-center gap-3">
-                    <History className="h-6 w-6 text-primary" />
-                    Lista {selectedList?.id}
+                  <DialogTitle className="text-2xl font-black tracking-tight flex items-center gap-3 uppercase">
+                    <History className="h-8 w-8 text-primary" />
+                    Lista Spedizione {selectedList?.id}
                   </DialogTitle>
-                  <DialogDescription className="font-bold text-[10px] uppercase text-primary mt-1">
-                    Creata il {selectedList?.date} • {selectedList?.samples.length} Campioni
+                  <DialogDescription className="font-bold text-[10px] uppercase text-primary mt-1 tracking-widest">
+                    Creata il {selectedList?.date} • {selectedList?.samples.length} Campioni di tipo {selectedList?.type.toUpperCase()}
                   </DialogDescription>
                 </div>
-                <div className="flex gap-2">
-                  <Button variant="outline" size="sm" className="h-9 gap-2 border-slate-200" onClick={() => selectedList && handleExportPdf(selectedList)} disabled={isExporting}>
-                    {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} PDF
+                <div className="flex gap-3">
+                  <Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10 px-5 shadow-sm bg-white" onClick={() => selectedList && handleExportPdf(selectedList)} disabled={isExporting}>
+                    {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} Esporta PDF
                   </Button>
-                  <Button variant="outline" size="sm" className="h-9 gap-2 border-green-200 text-green-600" onClick={() => selectedList && handleShareWhatsApp(selectedList)}>
-                    <MessageSquare className="h-4 w-4" /> WhatsApp
+                  <Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10 px-5 shadow-sm bg-white" onClick={handlePrintList}>
+                    <Printer className="h-4 w-4" /> Stampa
                   </Button>
+                  <Badge className="bg-primary text-white font-black uppercase text-[10px] px-4 py-1.5 rounded-full flex items-center">
+                    {selectedList?.status.replace('_', ' ')}
+                  </Badge>
                 </div>
               </div>
             </DialogHeader>
             <div className="flex-1 overflow-hidden flex flex-col">
-              <div className="p-6 bg-white border-b flex items-center justify-between">
-                <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Aggiorna Stato Spedizione</Label>
-                <div className="flex gap-2">
-                  {(['aperta', 'inviata', 'ricezione_verbali', 'completata'] as ListStatus[]).map((status) => (
-                    <Button 
-                      key={status} 
-                      variant={selectedList?.status === status ? 'default' : 'outline'} 
-                      size="sm" 
-                      className="text-[9px] uppercase font-black px-3 h-7 rounded-full"
-                      onClick={() => selectedList && updateShipmentList(selectedList.id, { status })}
-                    >
-                      {status.replace('_', ' ')}
-                    </Button>
-                  ))}
+              <Tabs defaultValue="management" className="flex-1 flex flex-col min-h-0">
+                <div className="px-8 border-b bg-white">
+                  <TabsList className="bg-transparent border-none p-0 h-14">
+                    <TabsTrigger value="management" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold uppercase text-[10px] tracking-widest">Gestione Operativa</TabsTrigger>
+                    <TabsTrigger value="preview" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold uppercase text-[10px] tracking-widest">Anteprima Documento</TabsTrigger>
+                  </TabsList>
                 </div>
-              </div>
-              <ScrollArea className="flex-1 p-6">
-                <div className="space-y-4">
-                  {selectedList?.samples.map((s, idx) => (
-                    <div key={idx} className="p-4 rounded-2xl border bg-slate-50/50 flex flex-col group hover:bg-white transition-all hover:ring-2 ring-primary/5">
-                      <div className="flex items-center justify-between mb-4">
-                        <div className="flex items-center gap-4">
-                          <div className="bg-white p-2.5 rounded-xl shadow-sm border group-hover:border-primary/20 transition-colors">
-                            {s.type === 'tampone' ? <FlaskConical className="h-5 w-5 text-primary" /> :
-                             s.type === 'acqua' ? <Droplets className="h-5 w-5 text-blue-500" /> :
-                             <Pizza className="h-5 w-5 text-orange-500" />}
+                
+                <TabsContent value="management" className="flex-1 overflow-hidden m-0 p-0 bg-slate-50/30 data-[state=active]:flex data-[state=active]:flex-col min-h-0">
+                  <div className="p-6 bg-white border-b flex items-center justify-between">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Aggiorna Stato Spedizione</Label>
+                    <div className="flex gap-2">
+                      {(['aperta', 'inviata', 'ricezione_verbali', 'completata'] as ListStatus[]).map((status) => (
+                        <Button 
+                          key={status} 
+                          variant={selectedList?.status === status ? 'default' : 'outline'} 
+                          size="sm" 
+                          className="text-[9px] uppercase font-black px-4 h-8 rounded-full"
+                          onClick={() => selectedList && updateShipmentList(selectedList.id, { status })}
+                        >
+                          {status.replace('_', ' ')}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                  <ScrollArea className="flex-1 p-8">
+                    <div className="max-w-4xl mx-auto space-y-4">
+                      {selectedList?.samples.map((s, idx) => (
+                        <Card key={idx} className="p-5 rounded-3xl border-none shadow-sm bg-white flex flex-col gap-4 group hover:ring-2 ring-primary/5 transition-all">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-4">
+                              <div className="bg-slate-50 p-3 rounded-2xl text-primary border group-hover:border-primary/20 transition-colors">
+                                {s.type === 'tampone' ? <FlaskConical className="h-6 w-6" /> :
+                                 s.type === 'acqua' ? <Droplets className="h-6 w-6 text-blue-500" /> :
+                                 <Pizza className="h-6 w-6 text-orange-500" />}
+                              </div>
+                              <div>
+                                <p className="font-black text-base text-slate-800 uppercase leading-tight">{s.clientName}</p>
+                                <div className="flex items-center gap-3 text-[10px] font-bold text-muted-foreground uppercase mt-1">
+                                  <Badge variant="outline" className="bg-primary/5 text-primary border-primary/10 font-black h-5">{s.analysis}</Badge>
+                                  <span>•</span>
+                                  <span className="flex items-center gap-1"><MapPin className="h-3 w-3" /> {s.point}</span>
+                                </div>
+                              </div>
+                            </div>
+                            <div className="text-right flex flex-col items-end gap-1">
+                              <span className="font-mono text-[10px] font-black text-slate-400 bg-slate-50 px-2 py-0.5 rounded border uppercase">{s.id}</span>
+                              <span className="text-[10px] font-bold text-muted-foreground flex items-center gap-1"><Calendar className="h-3 w-3" /> {s.date} • {s.time}</span>
+                            </div>
                           </div>
-                          <div className="space-y-0.5">
-                            <p className="font-bold text-sm text-slate-700">{s.clientName}</p>
-                            <div className="flex items-center gap-2 text-[10px] font-bold text-muted-foreground uppercase">
-                              <span className="text-primary">{s.analysis}</span>
-                              <span>•</span>
-                              <span>{s.point}</span>
+                          
+                          <Separator className="bg-slate-100" />
+                          
+                          <div className="flex flex-wrap gap-8 px-2">
+                            <div className="flex items-center space-x-2">
+                              <Checkbox id={`stuart-${s.id}`} checked={s.stuart || false} onCheckedChange={(checked) => handleToggleSampleFlag(s.id, 'stuart', !!checked)} />
+                              <Label htmlFor={`stuart-${s.id}`} className="text-[10px] font-black uppercase cursor-pointer text-slate-600">Stuart / Campione</Label>
+                            </div>
+                            <div className="flex items-center space-x-2">
+                              <Checkbox id={`referto-${s.id}`} checked={s.referto || false} onCheckedChange={(checked) => handleToggleSampleFlag(s.id, 'referto', !!checked)} />
+                              <Label htmlFor={`referto-${s.id}`} className="text-[10px] font-black uppercase cursor-pointer text-slate-600">Referto Ricevuto</Label>
+                            </div>
+                            <div className="flex items-center space-x-2">
+                              <Checkbox id={`haccpok-${s.id}`} checked={s.haccpok || false} onCheckedChange={(checked) => handleToggleSampleFlag(s.id, 'haccpok', !!checked)} />
+                              <Label htmlFor={`haccpok-${s.id}`} className="text-[10px] font-black uppercase cursor-pointer text-slate-600">Validazione OK</Label>
+                            </div>
+                            <div className="flex items-center space-x-2">
+                              <Checkbox id={`invio-${s.id}`} checked={s.invio || false} onCheckedChange={(checked) => handleToggleSampleFlag(s.id, 'invio', !!checked)} />
+                              <Label htmlFor={`invio-${s.id}`} className="text-[10px] font-black uppercase cursor-pointer text-slate-600">Inviato al Cliente</Label>
+                            </div>
+                          </div>
+                        </Card>
+                      ))}
+                    </div>
+                  </ScrollArea>
+                </TabsContent>
+
+                <TabsContent value="preview" className="flex-1 overflow-hidden m-0 p-0 bg-slate-200/50 data-[state=active]:flex data-[state=active]:flex-col min-h-0">
+                  <ScrollArea className="flex-1 w-full">
+                    <div className="p-10 flex flex-col items-center pb-20">
+                      <div id="shipment-list-a4-preview" className="w-full max-w-[210mm] bg-white shadow-2xl p-[20mm] min-h-[297mm] text-slate-800 flex flex-col font-serif relative">
+                        <div className="flex justify-between items-start border-b-2 border-primary pb-8 mb-10">
+                          <div className="space-y-2">
+                            {logo && <img src={logo.imageUrl} alt="Logo" width="160" className="mb-4 object-contain" />}
+                            <h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2>
+                            <div className="text-[9px] font-medium leading-relaxed text-slate-500 max-w-[300px]">
+                              Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
+                              P.IVA 01787260767 - Numero Verde 800980404<br />
+                              Email: info@chemichal.net - PEC: chemical@pec.it
+                            </div>
+                          </div>
+                          <div className="text-right space-y-1">
+                            <h1 className="text-3xl font-black tracking-tighter uppercase text-slate-900 leading-none">Lista di Spedizione</h1>
+                            <p className="text-sm font-black text-primary uppercase tracking-widest">Laboratorio Analisi</p>
+                            <div className="mt-6 space-y-0.5">
+                              <p className="text-[11px] font-black">ID Protocollo: {selectedList?.id}</p>
+                              <p className="text-[10px] font-bold text-slate-400">Data Emissione: {selectedList?.date}</p>
+                              <p className="text-[10px] font-black uppercase text-primary">Tipo: {selectedList?.type.toUpperCase()}</p>
                             </div>
                           </div>
                         </div>
-                        <div className="text-right space-y-1">
-                          <p className="text-[10px] font-black text-muted-foreground uppercase">{s.date}</p>
-                          <Badge variant="outline" className="font-mono text-[9px] bg-white border-slate-200">{s.id}</Badge>
+
+                        <div className="mb-8 p-6 bg-slate-50 border rounded-2xl flex items-center justify-between border-slate-200 shadow-inner">
+                          <div className="flex items-center gap-4">
+                            <div className="p-3 bg-white rounded-xl border shadow-sm text-primary">
+                              <CheckCircle2 className="h-6 w-6" />
+                            </div>
+                            <div>
+                              <p className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Oggetto del documento</p>
+                              <p className="text-sm font-black text-slate-700 uppercase">Accompagnamento campioni per analisi microbiologiche/chimiche</p>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-[10px] font-black uppercase text-muted-foreground">Totale Pezzi</p>
+                            <p className="text-3xl font-black text-primary">{selectedList?.samples.length}</p>
+                          </div>
                         </div>
-                      </div>
-                      
-                      {/* Flag Opzioni Analisi */}
-                      <div className="pt-3 border-t border-slate-100 flex flex-wrap gap-6">
-                        <div className="flex items-center space-x-2">
-                          <Checkbox 
-                            id={`stuart-${s.id}`} 
-                            checked={s.stuart || false} 
-                            onCheckedChange={(checked) => handleToggleSampleFlag(s.id, 'stuart', !!checked)}
-                          />
-                          <Label htmlFor={`stuart-${s.id}`} className="text-[10px] font-bold uppercase cursor-pointer text-slate-600">Stuart/Campione</Label>
+
+                        <div className="flex-1">
+                          <Table>
+                            <TableHeader className="bg-slate-100/50">
+                              <TableRow className="border-b-2 border-slate-300">
+                                <TableHead className="font-black text-[10px] uppercase text-slate-700 py-4">Identificativo</TableHead>
+                                <TableHead className="font-black text-[10px] uppercase text-slate-700">Cliente / Indirizzo</TableHead>
+                                <TableHead className="font-black text-[10px] uppercase text-slate-700">Analisi / Punto Prelievo</TableHead>
+                                <TableHead className="font-black text-[10px] uppercase text-slate-700 text-center">Data/Ora</TableHead>
+                                <TableHead className="font-black text-[10px] uppercase text-slate-700 text-right">Dettagli</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {selectedList?.samples.map((s, idx) => (
+                                <TableRow key={idx} className="border-b border-slate-100 hover:bg-slate-50/30 transition-colors" style={{ pageBreakInside: 'avoid' }}>
+                                  <TableCell className="font-mono text-[10px] font-bold py-5">{s.id}</TableCell>
+                                  <TableCell>
+                                    <p className="text-[11px] font-black leading-tight mb-1 uppercase">{s.clientName}</p>
+                                    <p className="text-[9px] text-muted-foreground leading-tight italic">{s.clientAddress}</p>
+                                  </TableCell>
+                                  <TableCell>
+                                    <p className="text-[10px] font-bold text-primary mb-1 uppercase">{s.analysis}</p>
+                                    <p className="text-[9px] text-slate-600 leading-tight uppercase">{s.point}</p>
+                                  </TableCell>
+                                  <TableCell className="text-center">
+                                    <p className="text-[10px] font-bold">{s.date}</p>
+                                    <p className="text-[9px] text-muted-foreground font-mono">{s.time}</p>
+                                  </TableCell>
+                                  <TableCell className="text-right">
+                                    {s.type === 'acqua' && s.temp && <p className="text-[10px] font-black text-blue-600">{s.temp}&deg;C</p>}
+                                    <Badge variant="outline" className="text-[8px] font-black uppercase mt-1 border-slate-200">{s.type}</Badge>
+                                  </TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
                         </div>
-                        <div className="flex items-center space-x-2">
-                          <Checkbox 
-                            id={`referto-${s.id}`} 
-                            checked={s.referto || false} 
-                            onCheckedChange={(checked) => handleToggleSampleFlag(s.id, 'referto', !!checked)}
-                          />
-                          <Label htmlFor={`referto-${s.id}`} className="text-[10px] font-bold uppercase cursor-pointer text-slate-600">Referto</Label>
+
+                        <div className="mt-16 grid grid-cols-2 gap-12 pt-12 border-t-2 border-dashed border-slate-200">
+                          <div className="space-y-10">
+                            <div>
+                              <p className="text-[10px] font-black uppercase text-slate-400 mb-2">Per Incaricato Chemichal S.p.A.</p>
+                              <div className="h-24 border rounded-2xl bg-slate-50/30 border-slate-200 flex items-center justify-center italic text-[10px] text-slate-300">Timbro e Firma</div>
+                            </div>
+                          </div>
+                          <div className="space-y-10">
+                            <div className="text-right">
+                              <p className="text-[10px] font-black uppercase text-slate-400 mb-2">Ricevuto da Laboratorio Esterno</p>
+                              <div className="h-24 border rounded-2xl bg-slate-50/30 border-slate-200 flex items-center justify-center italic text-[10px] text-slate-300">Data, Timbro e Firma per Ricevuta</div>
+                            </div>
+                          </div>
                         </div>
-                        <div className="flex items-center space-x-2">
-                          <Checkbox 
-                            id={`haccpok-${s.id}`} 
-                            checked={s.haccpok || false} 
-                            onCheckedChange={(checked) => handleToggleSampleFlag(s.id, 'haccpok', !!checked)}
-                          />
-                          <Label htmlFor={`haccpok-${s.id}`} className="text-[10px] font-bold uppercase cursor-pointer text-slate-600">Haccpok</Label>
-                        </div>
-                        <div className="flex items-center space-x-2">
-                          <Checkbox 
-                            id={`invio-${s.id}`} 
-                            checked={s.invio || false} 
-                            onCheckedChange={(checked) => handleToggleSampleFlag(s.id, 'invio', !!checked)}
-                          />
-                          <Label htmlFor={`invio-${s.id}`} className="text-[10px] font-bold uppercase cursor-pointer text-slate-600">Invio</Label>
+
+                        <div className="mt-auto pt-10 flex justify-between items-end border-t border-slate-100">
+                          <p className="text-[9px] text-slate-400 italic">Documento generato da Vinsystem 2.0 AI il {format(new Date(), 'dd/MM/yyyy HH:mm')}</p>
+                          <p className="text-[10px] font-black text-primary uppercase tracking-widest">Divisione Laboratorio S.p.A.</p>
                         </div>
                       </div>
                     </div>
-                  ))}
-                </div>
-              </ScrollArea>
+                    <ScrollBar orientation="vertical" />
+                  </ScrollArea>
+                </TabsContent>
+              </Tabs>
             </div>
-            <DialogFooter className="p-6 border-t bg-slate-50/50">
-              <Button variant="ghost" onClick={() => setIsDetailsOpen(false)}>Chiudi</Button>
-              <Button variant="destructive" size="sm" className="gap-2 font-bold" onClick={() => {
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
+              <Button variant="ghost" onClick={() => {
                 if (selectedList) {
                   deleteShipmentList(selectedList.id);
                   setIsDetailsOpen(false);
                   toast({ title: "Lista Eliminata", description: "I campioni sono tornati nello stato pendente." });
                 }
-              }}>
+              }} className="text-destructive font-bold rounded-xl gap-2 hover:bg-red-50">
                 <Trash2 className="h-4 w-4" /> Elimina Lista
               </Button>
+              <Button variant="outline" onClick={() => setIsDetailsOpen(false)} className="font-bold rounded-xl px-10 h-12">Chiudi Gestione</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
-
-        {/* Contenitore Nascosto per Generazione PDF */}
-        <div className="fixed -left-[2000px] top-0 pointer-events-none">
-          <div id="shipment-list-pdf" className="bg-white p-12 w-[800px] text-slate-800 flex flex-col min-h-[1100px]">
-            <div className="flex justify-between items-start border-b-2 border-primary pb-6 mb-10">
-              <div className="space-y-1">
-                {logo && <img src={logo.imageUrl} alt="Logo" width={140} className="mb-2 object-contain" />}
-                <h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2>
-                <p className="text-[9px] font-medium leading-relaxed">
-                  Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
-                  P.IVA 01787260767 - Numero Verde 800980404<br />
-                  Email: info@chemical.it - PEC: chemical@pec.it
-                </p>
-              </div>
-              <div className="text-right">
-                <h1 className="text-2xl font-black uppercase tracking-tighter mb-1">Lista di Spedizione</h1>
-                <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">Laboratorio Analisi</p>
-                <div className="mt-4 space-y-0.5">
-                  <p className="text-xs font-black">ID: {selectedList?.id}</p>
-                  <p className="text-[10px] font-bold">Data: {selectedList?.date}</p>
-                  <p className="text-[10px] font-bold uppercase text-primary">Tipo: {selectedList?.type}</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="mb-8 p-4 bg-slate-50 border rounded-xl flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-white rounded-lg border shadow-sm text-primary">
-                  <CheckCircle2 className="h-5 w-5" />
-                </div>
-                <div>
-                  <p className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Oggetto della Spedizione</p>
-                  <p className="text-sm font-bold text-slate-700">Accompagnamento campioni per analisi microbiologiche/chimiche</p>
-                </div>
-              </div>
-              <div className="text-right">
-                <p className="text-[10px] font-black uppercase text-muted-foreground">Totale Pezzi</p>
-                <p className="text-xl font-black text-primary">{selectedList?.samples.length}</p>
-              </div>
-            </div>
-
-            <div className="flex-1">
-              <Table>
-                <TableHeader>
-                  <TableRow className="border-b-2 border-slate-300 bg-slate-100/50">
-                    <TableHead className="font-black text-[10px] uppercase text-slate-700">Identificativo</TableHead>
-                    <TableHead className="font-black text-[10px] uppercase text-slate-700">Cliente / Indirizzo</TableHead>
-                    <TableHead className="font-black text-[10px] uppercase text-slate-700">Analisi / Punto Prelievo</TableHead>
-                    <TableHead className="font-black text-[10px] uppercase text-slate-700 text-center">Data/Ora</TableHead>
-                    <TableHead className="font-black text-[10px] uppercase text-slate-700 text-right">Dettagli</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {selectedList?.samples.map((s, idx) => (
-                    <TableRow key={idx} className="border-b border-slate-100">
-                      <TableCell className="font-mono text-[9px] font-bold py-4">{s.id}</TableCell>
-                      <TableCell>
-                        <p className="text-[10px] font-black leading-tight mb-0.5">{s.clientName}</p>
-                        <p className="text-[8px] text-muted-foreground leading-tight italic">{s.clientAddress}</p>
-                      </TableCell>
-                      <TableCell>
-                        <p className="text-[9px] font-bold text-primary mb-0.5">{s.analysis}</p>
-                        <p className="text-[8px] text-muted-foreground leading-tight">{s.point}</p>
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <p className="text-[9px] font-bold">{s.date}</p>
-                        <p className="text-[8px] text-muted-foreground">{s.time}</p>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {s.type === 'acqua' && <p className="text-[9px] font-black text-blue-600">{s.temp}&deg;C</p>}
-                        <div className="flex flex-col items-end gap-0.5 mt-1">
-                          <p className="text-[8px] font-bold text-muted-foreground uppercase">{s.type}</p>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-
-            <div className="mt-12 grid grid-cols-2 gap-12 pt-12 border-t-2 border-dashed border-slate-200">
-              <div className="space-y-8">
-                <div>
-                  <p className="text-[9px] font-black uppercase text-muted-foreground mb-1">Timbro e Firma Incaricato Chemichal</p>
-                  <div className="h-20 border rounded-xl bg-slate-50/30 border-slate-200"></div>
-                </div>
-              </div>
-              <div className="space-y-8">
-                <div>
-                  <p className="text-[9px] font-black uppercase text-muted-foreground mb-1 text-right">Timbro e Firma per Ricevuta Laboratorio</p>
-                  <div className="h-20 border rounded-xl bg-slate-50/30 border-slate-200"></div>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-auto pt-8 flex justify-between items-end border-t border-slate-100">
-              <p className="text-[8px] text-muted-foreground italic">Documento generato dal sistema Vinsystem 2.0 AI il {format(new Date(), 'dd/MM/yyyy HH:mm')}</p>
-              <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Pagina 1 di 1</p>
-            </div>
-          </div>
-        </div>
       </div>
     </DashboardLayout>
   );
