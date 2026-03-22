@@ -442,22 +442,35 @@ export default function InspectionsPage() {
                 <ScrollArea className="h-full p-10">
                   <div className="space-y-8 pb-12">
                     <div className="relative"><Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" /><Input placeholder="Cerca tra i tuoi clienti gestiti..." className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" value={clientSearch} onChange={e => setClientSearch(e.target.value)} /></div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {accessibleClients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).map(c => (
-                        <div key={c.id} className={cn("p-6 rounded-3xl border-2 transition-all flex items-center justify-between bg-white cursor-pointer shadow-sm hover:shadow-md", selectedClientId === c.id ? "border-primary ring-2 ring-primary/10" : "border-transparent")} onClick={() => setSelectedClientId(c.id)}>
-                          <div className="flex items-center gap-4">
-                            <div className={cn("p-3 rounded-2xl", selectedClientId === c.id ? "bg-primary text-white" : "bg-slate-100")}>
-                              <Building2 className="h-6 w-6" />
+                    
+                    {clientSearch.trim().length >= 2 ? (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {accessibleClients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).map(c => (
+                          <div key={c.id} className={cn("p-6 rounded-3xl border-2 transition-all flex items-center justify-between bg-white cursor-pointer shadow-sm hover:shadow-md", selectedClientId === c.id ? "border-primary ring-2 ring-primary/10" : "border-transparent")} onClick={() => setSelectedClientId(c.id)}>
+                            <div className="flex items-center gap-4">
+                              <div className={cn("p-3 rounded-2xl", selectedClientId === c.id ? "bg-primary text-white" : "bg-slate-100")}>
+                                <Building2 className="h-6 w-6" />
+                              </div>
+                              <div>
+                                <p className="font-black text-slate-800 uppercase tracking-tight">{c.name}</p>
+                                <p className="text-[10px] font-bold text-muted-foreground uppercase">{c.address}, {c.city} ({c.province})</p>
+                              </div>
                             </div>
-                            <div>
-                              <p className="font-black text-slate-800 uppercase tracking-tight">{c.name}</p>
-                              <p className="text-[10px] font-bold text-muted-foreground uppercase">{c.address}, {c.city} ({c.province})</p>
-                            </div>
+                            {selectedClientId === c.id && <Check className="h-5 w-5 text-primary" />}
                           </div>
-                          {selectedClientId === c.id && <Check className="h-5 w-5 text-primary" />}
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="flex flex-col items-center justify-center h-64 text-center space-y-4 bg-white/50 rounded-3xl border border-dashed">
+                        <div className="p-4 bg-slate-100 rounded-full text-slate-400">
+                          <Search className="h-10 w-10" />
                         </div>
-                      ))}
-                    </div>
+                        <div className="space-y-1">
+                          <p className="font-black text-slate-600 uppercase">Inizia a digitare...</p>
+                          <p className="text-xs text-muted-foreground font-medium">Inserisci almeno 2 caratteri per visualizzare i clienti.</p>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </ScrollArea>
               )}
