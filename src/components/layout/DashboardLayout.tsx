@@ -8,7 +8,7 @@ import { signOut } from "firebase/auth";
 import { SidebarProvider, SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "./AppSidebar";
 import { Separator } from "@/components/ui/separator";
-import { Bell, Check, Trash2, Info, AlertTriangle, Loader2, ShieldCheck } from "lucide-react";
+import { Bell, Check, Trash2, Info, AlertTriangle, Loader2, ShieldCheck, FlaskConical } from "lucide-react";
 import { 
   Popover, 
   PopoverContent, 
@@ -22,7 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 
-const INACTIVITY_TIMEOUT = 15 * 60 * 1000; // Aumentato a 15 minuti per migliorare l'esperienza d'uso
+const INACTIVITY_TIMEOUT = 15 * 60 * 1000; 
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useUser();
@@ -34,13 +34,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Calcola il profilo corrente per verificare se è stato caricato
   const currentUserProfile = useMemo(() => {
     if (!user || !users) return null;
     return users.find(u => u.id === user.uid) || users.find(u => u.email.toLowerCase() === user.email?.toLowerCase());
   }, [user, users]);
 
-  // Funzione per eseguire il logout
   const handleAutoLogout = useCallback(async () => {
     if (auth.currentUser) {
       await signOut(auth);
@@ -53,13 +51,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
   }, [auth, router, toast]);
 
-  // Reset del timer di inattività
   const resetInactivityTimer = useCallback(() => {
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
     timeoutRef.current = setTimeout(handleAutoLogout, INACTIVITY_TIMEOUT);
   }, [handleAutoLogout]);
 
-  // Listener per l'attività dell'utente
   useEffect(() => {
     if (!user) return;
 
@@ -80,53 +76,72 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     };
   }, [user, resetInactivityTimer]);
 
-  // Protezione rotte: se non loggato, vai al login
   useEffect(() => {
     if (!isUserLoading && !user) {
       router.push("/login");
     }
   }, [user, isUserLoading, router]);
 
-  /**
-   * LOGICA DI CARICAMENTO CRITICA
-   * Dobbiamo aspettare sia che Firebase Auth abbia finito (isUserLoading)
-   * sia che il profilo Firestore sia stato trovato (currentUserProfile)
-   * se l'utente è effettivamente autenticato.
-   */
   const shouldShowLoading = useMemo(() => {
-    // Caso 1: Firebase sta ancora verificando il token di accesso
     if (isUserLoading) return true;
-    
-    // Caso 2: Utente loggato ma stiamo ancora caricando i dati del profilo da Firestore
     if (user && isUsersLoading && !currentUserProfile) return true;
-    
     return false;
   }, [isUserLoading, user, isUsersLoading, currentUserProfile]);
 
   if (shouldShowLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#ECF0F8]">
-        <div className="flex flex-col items-center gap-6 p-10 bg-white rounded-[3rem] shadow-2xl animate-in fade-in zoom-in-95 duration-500">
+        <div className="flex flex-col items-center gap-8 p-12 bg-white rounded-[4rem] shadow-[0_32px_64px_-12px_rgba(0,0,0,0.14)] animate-in fade-in zoom-in-95 duration-700 relative overflow-hidden">
+          <div className="absolute top-0 left-0 w-full h-1.5 bg-slate-100">
+            <div className="h-full bg-primary animate-[loading_2s_infinite_ease-in-out]" style={{ width: '30%' }} />
+          </div>
+          
           <div className="relative">
-            <div className="h-20 w-20 rounded-2xl bg-primary/10 flex items-center justify-center">
-              <ShieldCheck className="h-10 w-10 text-primary animate-pulse" />
+            {/* Effetto Aloni Orbitali */}
+            <div className="absolute inset-0 rounded-full bg-primary/20 animate-ping duration-[3000ms]" />
+            <div className="absolute inset-0 rounded-full bg-primary/10 animate-pulse duration-[2000ms] scale-150" />
+            
+            <div className="relative h-24 w-24 rounded-[2rem] bg-gradient-to-br from-primary to-[#61B9ED] flex items-center justify-center shadow-2xl shadow-primary/30 transform rotate-12 animate-in slide-in-from-bottom-4">
+              <FlaskConical className="h-12 w-12 text-white animate-[wiggle_3s_infinite_ease-in-out]" />
             </div>
-            <div className="absolute -bottom-2 -right-2">
-              <Loader2 className="h-8 w-8 animate-spin text-accent" />
+            
+            <div className="absolute -bottom-2 -right-2 bg-white p-1.5 rounded-full shadow-lg border border-slate-50">
+              <Loader2 className="h-6 w-6 animate-spin text-primary" />
             </div>
           </div>
-          <div className="text-center space-y-2">
-            <h2 className="text-xl font-black uppercase tracking-tighter text-slate-800">Sincronizzazione in corso</h2>
-            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest animate-pulse">
-              Accesso protetto Vinsystem 2.0 AI • Caricamento profilo...
+
+          <div className="text-center space-y-3 relative z-10">
+            <div className="space-y-1">
+              <h2 className="text-2xl font-black uppercase tracking-tighter text-slate-900">Vinsystem 2.0 AI</h2>
+              <div className="flex items-center justify-center gap-2">
+                <ShieldCheck className="h-3 w-3 text-green-500" />
+                <span className="text-[10px] font-black uppercase text-slate-400 tracking-[0.2em]">Secure Authentication</span>
+              </div>
+            </div>
+            
+            <div className="h-px w-12 bg-slate-200 mx-auto" />
+            
+            <p className="text-[11px] font-bold text-primary uppercase tracking-widest animate-pulse">
+              Sincronizzazione profilo in corso...
             </p>
           </div>
+
+          <style jsx global>{`
+            @keyframes loading {
+              0% { transform: translateX(-100%); }
+              50% { transform: translateX(100%); }
+              100% { transform: translateX(-100%); }
+            }
+            @keyframes wiggle {
+              0%, 100% { transform: rotate(-5deg); }
+              50% { transform: rotate(5deg); }
+            }
+          `}</style>
         </div>
       </div>
     );
   }
 
-  // Se l'auth è finito e non c'è user, il redirect in useEffect gestirà la cosa
   if (!user || !currentUserProfile) return null;
 
   return (
