@@ -42,7 +42,10 @@ import {
   CheckCircle,
   CheckCircle2,
   ShieldCheck,
-  FileDown
+  FileDown,
+  MessageSquare,
+  Paperclip,
+  Users
 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -941,7 +944,7 @@ export default function ClientsPage() {
                     <ScrollArea className="h-full p-8 bg-slate-50/30">
                       <DocumentSection section="sicurezza" />
                     </ScrollArea>
-                  </TabsContent>
+                  </div>
                 </div>
               </Tabs>
             </div>
