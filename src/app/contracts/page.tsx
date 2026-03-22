@@ -50,7 +50,9 @@ import {
   Layers,
   CheckCircle,
   Clock,
-  ListTodo
+  ListTodo,
+  ChevronsLeft,
+  ChevronsRight
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -114,6 +116,11 @@ export default function ContrattiPage() {
   const [viewingContractId, setViewingContractId] = useState<string | null>(null);
   const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
   const [viewingPaymentsId, setViewingPaymentsId] = useState<string | null>(null);
+  const [viewingOperationalId, setViewingOperationalId] = useState<string | null>(null);
+
+  // States for operational management
+  const [newGlobalCheckItem, setNewGlobalCheckItem] = useState("");
+  const [newServiceCheckItem, setNewServiceCheckItem] = useState<Record<number, string>>({});
 
   // Wizard State
   const [wizardStep, setStep] = useState(1);
@@ -149,7 +156,6 @@ export default function ContrattiPage() {
 
   const [isScanningTrainees, setIsScanningTrainees] = useState<Record<number, boolean>>({});
   const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
-  const [isUploadingProof, setIsUploadingProof] = useState(false);
   const [clientSearch, setClientSearch] = useState("");
   const [selectedWizardCategory, setSelectedWizardCategory] = useState<string>("all");
 
@@ -158,7 +164,6 @@ export default function ContrattiPage() {
 
   const traineeFileInputRef = useRef<HTMLInputElement>(null);
   const attachmentInputRef = useRef<HTMLInputElement>(null);
-  const proofInputRef = useRef<HTMLInputElement>(null);
 
   // Payments registration states
   const [newPaymentAmount, setNewPaymentAmount] = useState<string>("");
@@ -262,7 +267,7 @@ export default function ContrattiPage() {
         const totalCollected = (j.initialPayment || 0) + 
                                (j.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
                                (j.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
-        const residual = Math.max(0, (j.value || 0) - totalCollected);
+        const residual = Math.max(0, (j.value * 1.22) - totalCollected);
         const daysPassed = differenceInDays(new Date(), parseISO(j.startDate));
         matchesPayment = residual > 0.01 && daysPassed > 60;
       }
@@ -434,6 +439,7 @@ export default function ContrattiPage() {
 
   const selectedViewContract = useMemo(() => allJobs.find(j => j.id === viewingContractId), [allJobs, viewingContractId]);
   const selectedPaymentContract = useMemo(() => allJobs.find(j => j.id === viewingPaymentsId), [allJobs, viewingPaymentsId]);
+  const selectedOperationalContract = useMemo(() => allJobs.find(j => j.id === viewingOperationalId), [allJobs, viewingOperationalId]);
 
   const handlePrintContract = () => {
     const content = document.getElementById('contract-graphical-view');
@@ -500,6 +506,67 @@ export default function ContrattiPage() {
     toast({ title: "Piano Rateale Generato" });
   };
 
+  const handleToggleGlobalCheck = (id: string) => {
+    if (!selectedOperationalContract || !currentUserProfile) return;
+    const nextList = (selectedOperationalContract.globalChecklist || DEFAULT_GLOBAL_CHECKLIST).map(chk => {
+      if (chk.id === id) {
+        const isDone = !chk.completed;
+        return { 
+          ...chk, 
+          completed: isDone,
+          completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : undefined,
+          completedBy: isDone ? currentUserProfile.name : undefined
+        };
+      }
+      return chk;
+    });
+    updateJob(selectedOperationalContract.id, { globalChecklist: nextList });
+  };
+
+  const handleAddGlobalCheck = () => {
+    if (!newGlobalCheckItem.trim() || !selectedOperationalContract) return;
+    const newItem: OperationalChecklistItem = {
+      id: `CHK-${Date.now()}`,
+      label: newGlobalCheckItem.trim(),
+      completed: false
+    };
+    const nextList = [...(selectedOperationalContract.globalChecklist || DEFAULT_GLOBAL_CHECKLIST), newItem];
+    updateJob(selectedOperationalContract.id, { globalChecklist: nextList });
+    setNewGlobalCheckItem("");
+  };
+
+  const handleAddServiceCheck = (itemIdx: number) => {
+    if (!newServiceCheckItem[itemIdx]?.trim() || !selectedOperationalContract) return;
+    const nextItems = [...(selectedOperationalContract.items || [])];
+    const newItem: OperationalChecklistItem = {
+      id: `S-CHK-${Date.now()}`,
+      label: newServiceCheckItem[itemIdx].trim(),
+      completed: false
+    };
+    nextItems[itemIdx].operationalChecklist = [...(nextItems[itemIdx].operationalChecklist || []), newItem];
+    updateJob(selectedOperationalContract.id, { items: nextItems });
+    setNewServiceCheckItem({ ...newServiceCheckItem, [itemIdx]: "" });
+  };
+
+  const handleToggleServiceCheck = (itemIdx: number, checkId: string) => {
+    if (!selectedOperationalContract || !currentUserProfile) return;
+    const nextItems = [...(selectedOperationalContract.items || [])];
+    const item = nextItems[itemIdx];
+    item.operationalChecklist = (item.operationalChecklist || []).map(chk => {
+      if (chk.id === checkId) {
+        const isDone = !chk.completed;
+        return {
+          ...chk,
+          completed: isDone,
+          completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : undefined,
+          completedBy: isDone ? currentUserProfile.name : undefined
+        };
+      }
+      return chk;
+    });
+    updateJob(selectedOperationalContract.id, { items: nextItems });
+  };
+
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
 
   if (!isMounted) return null;
@@ -544,7 +611,7 @@ export default function ContrattiPage() {
                         <TableCell className="pl-6 font-black text-primary uppercase text-sm">{job.id}</TableCell>
                         <TableCell className="text-xs font-medium">{format(parseISO(job.startDate), 'dd/MM/yyyy')}</TableCell>
                         <TableCell className="font-bold text-sm uppercase text-slate-700">{client?.name}</TableCell>
-                        <TableCell className="font-black text-slate-800">€{job.value?.toLocaleString('it-IT')}</TableCell>
+                        <TableCell className="font-black text-slate-800">€{(job.value * 1.22).toLocaleString('it-IT')}</TableCell>
                         <TableCell><Badge variant="outline" className="text-[8px] uppercase font-black">{job.paymentStatus?.replace('_', ' ')}</Badge></TableCell>
                         <TableCell className="text-right pr-6">
                           <div className="flex justify-end gap-1">
@@ -553,7 +620,16 @@ export default function ContrattiPage() {
                             ) : (
                               <>
                                 <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(job.id)} title="Vedi Dettagli"><Eye className="h-4 w-4" /></Button>
-                                <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => setViewingPaymentsId(job.id)} title="Gestisci Pagamenti"><Euro className="h-4 w-4" /></Button>
+                                {isAdminOrOffice && (
+                                  <>
+                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" onClick={() => setViewingOperationalId(job.id)} title="Gestione Lavorazione">
+                                      <ListTodo className="h-4 w-4" />
+                                    </Button>
+                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => setViewingPaymentsId(job.id)} title="Gestisci Pagamenti">
+                                      <Euro className="h-4 w-4" />
+                                    </Button>
+                                  </>
+                                )}
                               </>
                             )}
                             {isAdminOrOffice && <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => deleteJob(job.id)}><Trash2 className="h-4 w-4" /></Button>}
@@ -666,8 +742,8 @@ export default function ContrattiPage() {
                             <div className="p-6 bg-slate-50/50 rounded-3xl border border-dashed space-y-4">
                               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                 <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Nominativo</Label><Input value={traineeForm.name} onChange={e=>setTraineeForm({...traineeForm, name:e.target.value})} className="h-10 text-xs" /></div>
-                                <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Mansione</Label><Input value={traineeForm.jobRole} onChange={e=>setTraineeForm({...traineeForm, jobRole:e.target.value})} className="h-10 text-xs" /></div>
                                 <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Luogo di Nascita</Label><Input value={traineeForm.birthPlace} onChange={e=>setTraineeForm({...traineeForm, birthPlace:e.target.value})} className="h-10 text-xs" /></div>
+                                <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Data di Nascita</Label><Input type="date" value={traineeForm.birthDate} onChange={e=>setTraineeForm({...traineeForm, birthDate:e.target.value})} className="h-10 text-xs" /></div>
                               </div>
                               <Button className="w-full h-11 font-black rounded-xl uppercase text-[10px]" variant="outline" onClick={()=>handleAddTrainee(idx)}>Aggiungi Corsista</Button>
                             </div>
@@ -701,7 +777,7 @@ export default function ContrattiPage() {
                         <RadioGroup value={newContractData.adjustmentType} onValueChange={(v:any)=>setNewContractData({...newContractData, adjustmentType: v})} className="grid grid-cols-3 gap-4">
                           <div className={cn("p-4 border rounded-2xl cursor-pointer text-center", newContractData.adjustmentType === 'none' ? "bg-primary text-white border-primary" : "bg-slate-50")} onClick={()=>setNewContractData({...newContractData, adjustmentType:'none', adjustmentPercentage:0})}><Label className="text-[9px] font-black uppercase cursor-pointer">Nessuno</Label></div>
                           <div className={cn("p-4 border rounded-2xl cursor-pointer text-center", newContractData.adjustmentType === 'discount' ? "bg-green-600 text-white border-green-600" : "bg-slate-50")} onClick={()=>setNewContractData({...newContractData, adjustmentType:'discount'})}><Label className="text-[9px] font-black uppercase cursor-pointer">Sconto</Label></div>
-                          <div className={cn("p-4 border rounded-2xl cursor-pointer text-center", newContractData.adjustmentType === 'surcharge' ? "bg-orange-600 text-white border-orange-600" : "bg-slate-50")} onClick={()=>setNewContractData({...newContractType, adjustmentType:'surcharge'})}><Label className="text-[9px] font-black uppercase cursor-pointer">Maggior.</Label></div>
+                          <div className={cn("p-4 border rounded-2xl cursor-pointer text-center", newContractData.adjustmentType === 'surcharge' ? "bg-orange-600 text-white border-orange-600" : "bg-slate-50")} onClick={()=>setNewContractData({...newContractData, adjustmentType:'surcharge'})}><Label className="text-[9px] font-black uppercase cursor-pointer">Maggior.</Label></div>
                         </RadioGroup>
                         {newContractData.adjustmentType !== 'none' && (
                           <div className="space-y-2 animate-in slide-in-from-top-2"><Label className="text-[10px] font-black uppercase text-slate-400">Percentuale %</Label><Input type="number" value={newContractData.adjustmentPercentage} onChange={e=>setNewContractData({...newContractData, adjustmentPercentage: parseFloat(e.target.value)||0})} className="h-12 rounded-xl text-lg font-black text-center" /></div>
@@ -789,6 +865,171 @@ export default function ContrattiPage() {
                 {wizardStep < 6 && <Button onClick={handleNextStep} className="font-black h-12 px-12 rounded-xl gap-2 shadow-lg">Prosegui <ArrowRight className="h-4 w-4" /></Button>}
                 {wizardStep === 6 && <Button onClick={()=>handleSaveContract('active')} disabled={signatureMethod === 'grafica' ? !hasSignature : enteredOtp !== randomOtp} className="font-black h-12 px-12 rounded-xl bg-primary text-white shadow-xl shadow-primary/20 gap-2">Finalizza ed Acquisisci <CheckCircle2 className="h-4 w-4" /></Button>}
               </div>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Gestione Operativa / Lavorazione */}
+        <Dialog open={!!viewingOperationalId} onOpenChange={(open) => !open && setViewingOperationalId(null)}>
+          <DialogContent className="sm:max-w-[1000px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+            <DialogHeader className="p-8 border-b bg-blue-50/50">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <div className="p-3 bg-blue-600 text-white rounded-2xl shadow-lg"><ListTodo className="h-8 w-8" /></div>
+                  <div>
+                    <DialogTitle className="text-2xl font-black tracking-tight">Gestione Operativa Commessa</DialogTitle>
+                    <DialogDescription className="font-bold text-[10px] uppercase text-blue-700 tracking-widest mt-1">{selectedOperationalContract?.id} • {allClients.find(c=>c.id===selectedOperationalContract?.clientId)?.name}</DialogDescription>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <Badge className={cn("px-4 py-1.5 rounded-full font-black uppercase text-[10px]", selectedOperationalContract?.globalStatus === 'completed' ? "bg-green-600" : "bg-blue-600")}>{selectedOperationalContract?.globalStatus || 'In attesa'}</Badge>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="flex-1 overflow-hidden flex flex-col">
+              <Tabs defaultValue="team" className="flex-1 flex flex-col min-h-0">
+                <div className="px-8 border-b bg-white">
+                  <TabsList className="bg-transparent border-none p-0 h-14">
+                    <TabsTrigger value="team" className="data-[state=active]:border-b-2 border-blue-600 rounded-none h-14 px-6 font-bold uppercase text-[10px] tracking-widest">Assegnazione Team</TabsTrigger>
+                    <TabsTrigger value="global" className="data-[state=active]:border-b-2 border-blue-600 rounded-none h-14 px-6 font-bold uppercase text-[10px] tracking-widest">Checklist Globale</TabsTrigger>
+                    <TabsTrigger value="services" className="data-[state=active]:border-b-2 border-blue-600 rounded-none h-14 px-6 font-bold uppercase text-[10px] tracking-widest">Checklist Servizi</TabsTrigger>
+                  </TabsList>
+                </div>
+                
+                <div className="flex-1 overflow-hidden bg-slate-50/30">
+                  <TabsContent value="team" className="h-full m-0 p-8">
+                    <Card className="max-w-2xl mx-auto p-8 rounded-[2rem] border-none shadow-xl bg-white space-y-6">
+                      <div className="flex items-center gap-3 border-b pb-4">
+                        <div className="p-2 bg-blue-100 text-blue-600 rounded-lg"><UserCheck className="h-5 w-5" /></div>
+                        <h4 className="text-sm font-black uppercase text-slate-800">Seleziona Responsabili Lavorazione</h4>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-6 rounded-2xl border border-dashed">
+                        {allUsers.filter(u => u.role === 'ufficio' || u.role === 'superadmin').map(user => (
+                          <div key={user.id} className="flex items-center space-x-3 p-3 bg-white rounded-xl border shadow-sm transition-all hover:ring-2 ring-blue-500/10">
+                            <Checkbox 
+                              id={`assign-${user.id}`} 
+                              checked={(selectedOperationalContract?.globalAssignedToIds || []).includes(user.id)}
+                              onCheckedChange={(checked) => {
+                                const current = selectedOperationalContract?.globalAssignedToIds || [];
+                                const next = checked ? [...current, user.id] : current.filter(id => id !== user.id);
+                                if (selectedOperationalContract) updateJob(selectedOperationalContract.id, { globalAssignedToIds: next });
+                              }}
+                            />
+                            <Label htmlFor={`assign-${user.id}`} className="flex-1 cursor-pointer">
+                              <p className="font-bold text-xs uppercase text-slate-700">{user.name}</p>
+                              <p className="text-[9px] font-black text-blue-600 uppercase">{user.role}</p>
+                            </Label>
+                          </div>
+                        ))}
+                      </div>
+                      <Alert className="bg-blue-50 border-blue-100">
+                        <Info className="h-4 w-4 text-blue-600" />
+                        <AlertDescription className="text-[10px] font-bold text-blue-800 leading-relaxed uppercase">Gli utenti selezionati visualizzeranno questa pratica nella sezione "Le mie Lavorazioni".</AlertDescription>
+                      </Alert>
+                    </Card>
+                  </TabsContent>
+
+                  <TabsContent value="global" className="h-full m-0 p-8">
+                    <Card className="max-w-3xl mx-auto p-8 rounded-[2rem] border-none shadow-xl bg-white space-y-8">
+                      <div className="flex items-center justify-between border-b pb-4">
+                        <div className="flex items-center gap-3">
+                          <div className="p-2 bg-blue-100 text-blue-600 rounded-lg"><CheckCircle2 className="h-5 w-5" /></div>
+                          <h4 className="text-sm font-black uppercase text-slate-800">Checklist Operativa Globale</h4>
+                        </div>
+                        <Badge variant="secondary" className="bg-slate-100 text-slate-500 font-black text-[10px] uppercase">{(selectedOperationalContract?.globalChecklist || DEFAULT_GLOBAL_CHECKLIST).filter(c=>c.completed).length} / {(selectedOperationalContract?.globalChecklist || DEFAULT_GLOBAL_CHECKLIST).length} Completati</Badge>
+                      </div>
+                      
+                      <div className="space-y-4">
+                        {(selectedOperationalContract?.globalChecklist || DEFAULT_GLOBAL_CHECKLIST).map((chk) => (
+                          <div key={chk.id} className={cn("flex items-center gap-4 p-4 rounded-2xl border transition-all", chk.completed ? "bg-green-50/50 border-green-100" : "bg-slate-50/50 border-slate-100")}>
+                            <Checkbox checked={chk.completed} onCheckedChange={() => handleToggleGlobalCheck(chk.id)} />
+                            <div className="flex-1">
+                              <p className={cn("text-xs font-bold uppercase", chk.completed ? "text-green-700 line-through" : "text-slate-700")}>{chk.label}</p>
+                              {chk.completedAt && <p className="text-[9px] font-black text-green-600 mt-1 flex items-center gap-1.5"><Clock className="h-2.5 w-2.5" /> Eseguito da {chk.completedBy} il {chk.completedAt}</p>}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="pt-6 border-t border-dashed">
+                        <Label className="text-[10px] font-black uppercase text-slate-400 mb-2 block ml-1">Aggiungi compito personalizzato</Label>
+                        <div className="flex gap-2">
+                          <Input 
+                            placeholder="Descrivi l'attività..." 
+                            className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-sm font-bold"
+                            value={newGlobalCheckItem}
+                            onChange={e=>setNewGlobalCheckItem(e.target.value)}
+                            onKeyDown={e=>e.key === 'Enter' && handleAddGlobalCheck()}
+                          />
+                          <Button onClick={handleAddGlobalCheck} className="rounded-xl h-11 px-6 font-black uppercase text-[10px]">Aggiungi</Button>
+                        </div>
+                      </div>
+                    </Card>
+                  </TabsContent>
+
+                  <TabsContent value="services" className="h-full m-0">
+                    <ScrollArea className="h-full p-8">
+                      <div className="max-w-4xl mx-auto space-y-10 pb-20">
+                        {selectedOperationalContract?.items?.map((item, idx) => (
+                          <Card key={idx} className="p-8 rounded-[2rem] border-none shadow-lg bg-white space-y-6 relative overflow-hidden group">
+                            <div className="absolute top-0 left-0 w-1.5 h-full bg-blue-600" />
+                            <div className="flex items-start justify-between border-b pb-4">
+                              <div className="space-y-1">
+                                <h4 className="text-lg font-black uppercase text-slate-800 leading-tight">{item.name}</h4>
+                                <Badge variant="outline" className="bg-blue-50 text-blue-700 border-none text-[8px] font-black uppercase">Checklist Specifica Servizio</Badge>
+                              </div>
+                              <Select value={item.status} onValueChange={(v:any) => {
+                                const nextItems = [...(selectedOperationalContract.items || [])];
+                                nextItems[idx].status = v;
+                                updateJob(selectedOperationalContract.id, { items: nextItems });
+                              }}>
+                                <SelectTrigger className="h-9 w-36 rounded-xl font-black text-[10px] uppercase shadow-sm border-slate-200">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="pending">In attesa</SelectItem>
+                                  <SelectItem value="in_progress">In corso</SelectItem>
+                                  <SelectItem value="completed">Eseguito</SelectItem>
+                                  <SelectItem value="suspended">Sospeso</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+
+                            <div className="space-y-3">
+                              {(item.operationalChecklist || []).map((chk) => (
+                                <div key={chk.id} className={cn("flex items-center gap-4 p-3 rounded-xl border transition-all", chk.completed ? "bg-green-50/30 border-green-100" : "bg-slate-50/30 border-slate-100")}>
+                                  <Checkbox checked={chk.completed} onCheckedChange={() => handleToggleServiceCheck(idx, chk.id)} />
+                                  <div className="flex-1">
+                                    <p className={cn("text-[11px] font-bold uppercase", chk.completed ? "text-green-700 line-through" : "text-slate-600")}>{chk.label}</p>
+                                    {chk.completedAt && <p className="text-[8px] font-black text-green-600 mt-0.5 uppercase">Completato il {chk.completedAt}</p>}
+                                  </div>
+                                </div>
+                              ))}
+                              {(item.operationalChecklist || []).length === 0 && (
+                                <p className="text-[10px] italic text-muted-foreground text-center py-4 bg-slate-50/50 rounded-xl border border-dashed">Nessuna attività specifica definita per questo servizio.</p>
+                              )}
+                            </div>
+
+                            <div className="pt-4 flex gap-2">
+                              <Input 
+                                placeholder="Nuova attività per questo servizio..." 
+                                className="h-9 rounded-xl bg-slate-50 border-none shadow-inner text-[10px] font-bold uppercase"
+                                value={newServiceCheckItem[idx] || ""}
+                                onChange={e=>setNewServiceCheckItem({...newServiceCheckItem, [idx]: e.target.value})}
+                                onKeyDown={e=>e.key === 'Enter' && handleAddServiceCheck(idx)}
+                              />
+                              <Button size="sm" variant="outline" onClick={()=>handleAddServiceCheck(idx)} className="h-9 rounded-xl font-black text-[9px] uppercase border-blue-200 text-blue-600">Aggiungi</Button>
+                            </div>
+                          </Card>
+                        ))}
+                      </div>
+                    </ScrollArea>
+                  </TabsContent>
+                </div>
+              </Tabs>
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-end">
+              <Button variant="outline" className="font-black rounded-2xl px-10 h-12" onClick={() => setViewingOperationalId(null)}>Chiudi Gestione</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -1249,7 +1490,7 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Gestione Pagamenti Potenziata */}
+        {/* Modal Gestione Pagamenti */}
         <Dialog open={!!viewingPaymentsId} onOpenChange={(open) => !open && setViewingPaymentsId(null)}>
           <DialogContent className="sm:max-w-[700px] h-[85vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-green-50/50">
