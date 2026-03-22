@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -50,7 +49,6 @@ import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useNotifications } from "@/lib/contexts/NotificationsContext";
-import { useChat } from "@/lib/contexts/ChatContext";
 import { useUser } from "@/firebase";
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import { format, parseISO } from "date-fns";
@@ -76,7 +74,6 @@ export default function OfficeTasksPage() {
   const { users } = useUsers();
   const { services: catalogServices } = useServices();
   const { addNotification } = useNotifications();
-  const { sendMessage } = useChat();
   const { user: authUser } = useUser();
   const { toast } = useToast();
   
@@ -228,24 +225,26 @@ export default function OfficeTasksPage() {
     const client = clients.find(c => c.id === job.clientId);
     const msgText = `SEGNALAZIONE SOSPENSIONE:\nProtocollo: ${job.id}\nCliente: ${client?.name || 'N/D'}\nServizio: ${item.name}\n\nMotivazione: ${suspensionData.trim()}`;
 
-    // Invia messaggio diretto a tutti gli uffici e superadmin
-    const recipients = users.filter(u => u.role === 'ufficio' || u.role === 'superadmin');
-    recipients.forEach(r => {
-      if (r.id !== authUser?.uid) {
-        sendMessage(r.id, msgText, 'direct');
+    addNotification({
+      title: "Segnalazione Sospensione",
+      message: msgText,
+      type: 'suspension',
+      metadata: {
+        contractId: job.id,
+        clientId: job.clientId,
+        clientName: client?.name,
+        serviceName: item.name,
+        reason: suspensionData.trim(),
+        authorId: currentUserProfile.id,
+        authorName: currentUserProfile.name
       }
     });
-
-    // Invia al creatore del contratto se non è già tra i destinatari
-    if (job.createdBy && !recipients.some(r => r.id === job.createdBy) && job.createdBy !== authUser?.uid) {
-      sendMessage(job.createdBy, msgText, 'direct');
-    }
 
     setIsSuspensionModalOpen(false);
     setTargetContractId(null);
     setTargetItemIdx(null);
     setSuspensionReason("");
-    toast({ title: "Sospensione Segnalata via Chat" });
+    toast({ title: "Sospensione Segnalata al Centro Notifiche" });
   };
 
   const handlePrintContract = () => {

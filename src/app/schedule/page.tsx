@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -88,6 +87,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const PROVINCE_TO_REGION: Record<string, string> = {
   'CH': 'Abruzzo', 'AQ': 'Abruzzo', 'PE': 'Abruzzo', 'TE': 'Abruzzo',
@@ -1007,7 +1007,7 @@ export default function ScadenzarioPage() {
                 </ScrollArea>
               </div>
 
-              {/* Barra Laterale Destra: Macro Categorie - OTTIMIZZATA */}
+              {/* Barra Laterale Destra: Macro Categorie - OTTIMIZZATO */}
               <div className="w-72 border-l bg-slate-50 flex flex-col overflow-hidden">
                 <div className="p-6 border-b bg-white/50">
                   <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-[0.2em]">Aree Tematiche</Label>
