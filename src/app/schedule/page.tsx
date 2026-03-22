@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -97,7 +96,7 @@ interface PlannedItem {
   category?: string;
   subcategory?: string;
   analysisId?: string;
-  duration: number; // in months
+  duration: number;
   startDate: string;
   repetitions: number;
   price: number;
@@ -145,7 +144,6 @@ export default function ScadenzarioPage() {
 
   // Selection State
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
-  const [selectedSubcategory, setSelectedSubcategory] = useState<string>("all");
   const [plannedItems, setPlannedItems] = useState<PlannedItem[]>([]);
   const [itemsToReconcile, setItemsToReconcile] = useState<any[]>([]);
   const [serviceSearch, setServiceSearch] = useState("");
@@ -173,7 +171,6 @@ export default function ScadenzarioPage() {
   const [targetRectifyItem, setTargetRectifyItem] = useState<any>(null);
   const [isSendingRectify, setIsSendingRectify] = useState(false);
 
-  // Trainee Form State
   const [traineeForm, setTraineeForm] = useState<TraineeInfo>({
     name: "",
     birthPlace: "",
@@ -305,7 +302,6 @@ export default function ScadenzarioPage() {
     setPlannedItems([]);
     setItemsToReconcile([]);
     setSelectedCategory("all");
-    setSelectedSubcategory("all");
     setTraineeForm({ name: "", birthPlace: "", birthDate: "", jobRole: "", email: "", phone: "" });
     setSamplingType('tamponi');
     setSamplingAnalysisId("");
@@ -331,11 +327,7 @@ export default function ScadenzarioPage() {
       
       if (existingScheduledServiceIds.has(item.serviceId)) {
         const existingMovements = scheduledJobs.flatMap(j => (j.items || []).filter(mi => mi.serviceId === item.serviceId).map(mi => ({ ...mi, jobId: j.id })));
-        reconcilable.push({
-          ...item,
-          category: service?.category || 'Tecnico',
-          existingMovements
-        });
+        reconcilable.push({ ...item, category: service?.category || 'Tecnico', existingMovements });
       } else {
         newPlannedItems.push({
           id: `ITEM-IMPORT-${Date.now()}-${Math.random()}`,
@@ -545,9 +537,6 @@ export default function ScadenzarioPage() {
       setRectifyReason("");
     } finally { setIsSendingRectify(false); }
   };
-
-  const currentCategoryObj = useMemo(() => categories.find(c => c.name === selectedCategory), [categories, selectedCategory]);
-  const availableSubcategoriesInModal = useMemo(() => currentCategoryObj?.subcategories || [], [currentCategoryObj]);
 
   if (!isMounted) return null;
 

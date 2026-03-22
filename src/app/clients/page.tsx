@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -585,14 +584,14 @@ export default function ClientsPage() {
               <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Gruppo / Holding</Label>
               <div className="relative">
                 <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input placeholder="Filtra gruppo..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs" value={groupFilter} onChange={e=>setGroupFilter(e.target.value)} />
+                <Input placeholder="Filtra gruppo..." className="pl-9 h-10 border-none bg-slate-100/50 shadow-inner rounded-xl text-xs" value={groupFilter} onChange={e=>setGroupFilter(e.target.value)} />
               </div>
             </div>
             
             <div className="space-y-1.5">
               <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Regione</Label>
               <Select value={regionFilter} onValueChange={setRegionFilter}>
-                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
+                <SelectTrigger className="h-10 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Tutte le regioni</SelectItem>
                   {REGIONS.map(r => <SelectItem key={r} value={r}>{r}</SelectItem>)}
@@ -603,7 +602,7 @@ export default function ClientsPage() {
             <div className="space-y-1.5">
               <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Provincia</Label>
               <Select value={provinceFilter} onValueChange={setProvinceFilter}>
-                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
+                <SelectTrigger className="h-10 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Tutte le province</SelectItem>
                   {uniqueProvinces.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
@@ -615,7 +614,7 @@ export default function ClientsPage() {
               <div className="space-y-1.5">
                 <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Consulente</Label>
                 <Select value={userFilter} onValueChange={setUserFilter}>
-                  <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutti" /></SelectTrigger>
+                  <SelectTrigger className="h-10 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutti" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">Tutti i consulenti</SelectItem>
                     {users.filter(u => u.role !== 'ufficio').map(u => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}
@@ -627,7 +626,7 @@ export default function ClientsPage() {
             <div className="space-y-1.5">
               <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Categoria Servizio</Label>
               <Select value={serviceFilter} onValueChange={setServiceFilter}>
-                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
+                <SelectTrigger className="h-10 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Tutte le categorie</SelectItem>
                   {availableCategories.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
@@ -905,7 +904,7 @@ export default function ClientsPage() {
                   </div>
                 </div>
                 <div className="flex gap-2">
-                  <Button onClick={handleSaveClient} className="gap-2 rounded-xl h-10 font-black shadow-md"><SaveIcon className="h-4 w-4" /> Salva Modifiche</Button>
+                  <Button onClick={handleSaveClient} className="gap-2 rounded-xl h-10 font-black shadow-md"><Check className="h-4 w-4" /> Salva Modifiche</Button>
                 </div>
               </div>
             </DialogHeader>
@@ -1042,7 +1041,8 @@ export default function ClientsPage() {
                               <Badge variant="outline" className="font-black text-[9px] uppercase">{item.status}</Badge>
                             </div>
                             {item.trainees && item.trainees.length > 0 && (
-                              <div className="p-6 space-y-4"><p className="text-[10px] font-black uppercase text-primary tracking-widest flex items-center gap-2"><Users className="h-3.5 w-3.5" /> Elenco Corsisti ({item.trainees.length})</p>
+                              <div className="p-6 space-y-4">
+                                <p className="text-[10px] font-black uppercase text-primary tracking-widest flex items-center gap-2"><Users className="h-3.5 w-3.5" /> Elenco Corsisti ({item.trainees.length})</p>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                   {item.trainees.map((t, tIdx) => (
                                     <div key={tIdx} className="p-4 bg-slate-50 rounded-2xl flex flex-col gap-1 border border-slate-100">
@@ -1065,7 +1065,6 @@ export default function ClientsPage() {
                   <ScrollArea className="flex-1 w-full">
                     <div className="p-10 flex flex-col items-center pb-20">
                       <div id="contract-graphical-view" className="w-full max-w-[210mm] bg-white shadow-2xl p-[20mm] min-h-[297mm] text-slate-800 flex flex-col font-serif relative">
-                        {/* Header Documento */}
                         <div className="flex justify-between items-start border-b-2 border-primary pb-8 mb-10">
                           <div className="space-y-2">
                             {logo && <img src={logo.imageUrl} alt="Logo" width="160" className="mb-4 object-contain" />}
@@ -1083,7 +1082,6 @@ export default function ClientsPage() {
                           </div>
                         </div>
 
-                        {/* Dati Parti */}
                         <div className="grid grid-cols-2 gap-12 mb-12">
                           <div className="space-y-3">
                             <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Committente</h3>
@@ -1101,7 +1099,6 @@ export default function ClientsPage() {
                           </div>
                         </div>
 
-                        {/* Elenco Prestazioni */}
                         <div className="space-y-6 mb-12">
                           <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Oggetto della Commissione</h3>
                           <div className="border rounded-xl overflow-hidden shadow-sm">
@@ -1137,7 +1134,6 @@ export default function ClientsPage() {
                           </div>
                         </div>
 
-                        {/* Riepilogo Economico e Pagamento */}
                         <div className="grid grid-cols-2 gap-8 mb-16">
                           <div className="space-y-4">
                             <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Modalità di Pagamento</h3>
@@ -1179,7 +1175,6 @@ export default function ClientsPage() {
                           </div>
                         </div>
 
-                        {/* Firme */}
                         <div className="mt-auto pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-200">
                           <div className="flex-1">
                             <p className="text-[9px] font-black uppercase text-slate-400 mb-12">Il Committente (Sottoscrizione Digitale)</p>
@@ -1215,25 +1210,4 @@ export default function ClientsPage() {
       </div>
     </DashboardLayout>
   );
-}
-
-function SaveIcon(props: any) {
-  return (
-    <svg
-      {...props}
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
-      <polyline points="17 21 17 13 7 13 7 21" />
-      <polyline points="7 3 7 8 15 8" />
-    </svg>
-  )
 }
