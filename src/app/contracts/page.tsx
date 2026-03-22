@@ -52,7 +52,8 @@ import {
   Clock,
   ListTodo,
   ChevronsLeft,
-  ChevronsRight
+  ChevronsRight,
+  Info
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
