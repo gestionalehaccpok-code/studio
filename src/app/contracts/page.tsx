@@ -49,7 +49,8 @@ import {
   UserCheck,
   Layers,
   CheckCircle,
-  Clock
+  Clock,
+  ListTodo
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -680,29 +681,6 @@ export default function ContrattiPage() {
               {wizardStep === 4 && (
                 <ScrollArea className="h-full p-10"><div className="max-w-4xl mx-auto space-y-10 pb-20">
                   <div className="space-y-4">
-                    <Label className="text-[11px] font-black uppercase text-primary flex items-center gap-2"><UserCheck className="h-4 w-4" /> Assegnazione Lavorazione Ufficio</Label>
-                    <p className="text-[10px] text-muted-foreground font-medium mb-4 px-1">Seleziona i membri del team Ufficio che gestiranno la parte amministrativa e tecnica di questo contratto.</p>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-white p-6 rounded-[2rem] shadow-xl border-none">
-                      {allUsers.filter(u => u.role === 'ufficio' || u.role === 'superadmin').map(user => (
-                        <div key={user.id} className={cn("flex items-center space-x-3 p-4 rounded-2xl transition-all border", (newContractData.globalAssignedToIds || []).includes(user.id) ? "bg-primary/5 border-primary/20" : "bg-white border-transparent hover:bg-slate-50")}>
-                          <Checkbox 
-                            id={`assign-${user.id}`} 
-                            checked={(newContractData.globalAssignedToIds || []).includes(user.id)}
-                            onCheckedChange={(checked) => {
-                              const current = newContractData.globalAssignedToIds || [];
-                              const next = checked ? [...current, user.id] : current.filter(id => id !== user.id);
-                              setNewContractData({...newContractData, globalAssignedToIds: next});
-                            }}
-                          />
-                          <Label htmlFor={`assign-${user.id}`} className="cursor-pointer flex flex-col flex-1">
-                            <span className="font-black text-sm text-slate-700 uppercase">{user.name}</span>
-                            <span className="text-[10px] font-bold text-muted-foreground uppercase">{user.role}</span>
-                          </Label>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="space-y-4">
                     <Label className="text-[11px] font-black uppercase text-primary">Note Comunicazioni Ufficio</Label>
                     <Textarea placeholder="Indica dettagli per l'ufficio, scadenze specifiche o istruzioni per i tecnici..." className="min-h-[200px] rounded-[2rem] p-8 text-lg border-none shadow-xl" value={newContractData.officeNotes} onChange={e=>setNewContractData({...newContractData, officeNotes: e.target.value})} />
                   </div>
@@ -723,7 +701,7 @@ export default function ContrattiPage() {
                         <RadioGroup value={newContractData.adjustmentType} onValueChange={(v:any)=>setNewContractData({...newContractData, adjustmentType: v})} className="grid grid-cols-3 gap-4">
                           <div className={cn("p-4 border rounded-2xl cursor-pointer text-center", newContractData.adjustmentType === 'none' ? "bg-primary text-white border-primary" : "bg-slate-50")} onClick={()=>setNewContractData({...newContractData, adjustmentType:'none', adjustmentPercentage:0})}><Label className="text-[9px] font-black uppercase cursor-pointer">Nessuno</Label></div>
                           <div className={cn("p-4 border rounded-2xl cursor-pointer text-center", newContractData.adjustmentType === 'discount' ? "bg-green-600 text-white border-green-600" : "bg-slate-50")} onClick={()=>setNewContractData({...newContractData, adjustmentType:'discount'})}><Label className="text-[9px] font-black uppercase cursor-pointer">Sconto</Label></div>
-                          <div className={cn("p-4 border rounded-2xl cursor-pointer text-center", newContractData.adjustmentType === 'surcharge' ? "bg-orange-600 text-white border-orange-600" : "bg-slate-50")} onClick={()=>setNewContractData({...newContractData, adjustmentType:'surcharge'})}><Label className="text-[9px] font-black uppercase cursor-pointer">Maggior.</Label></div>
+                          <div className={cn("p-4 border rounded-2xl cursor-pointer text-center", newContractData.adjustmentType === 'surcharge' ? "bg-orange-600 text-white border-orange-600" : "bg-slate-50")} onClick={()=>setNewContractData({...newContractType, adjustmentType:'surcharge'})}><Label className="text-[9px] font-black uppercase cursor-pointer">Maggior.</Label></div>
                         </RadioGroup>
                         {newContractData.adjustmentType !== 'none' && (
                           <div className="space-y-2 animate-in slide-in-from-top-2"><Label className="text-[10px] font-black uppercase text-slate-400">Percentuale %</Label><Input type="number" value={newContractData.adjustmentPercentage} onChange={e=>setNewContractData({...newContractData, adjustmentPercentage: parseFloat(e.target.value)||0})} className="h-12 rounded-xl text-lg font-black text-center" /></div>
@@ -1214,6 +1192,50 @@ export default function ContrattiPage() {
                             <p className="text-sm font-black text-slate-800 uppercase">{allUsers.find(u => u.id === selectedViewContract?.createdBy)?.name}</p>
                           </div>
                         </div>
+
+                        {selectedViewContract?.items?.some(i => i.trainees && i.trainees.length > 0) && (
+                          <div className="mt-20 pt-20 border-t-2 border-slate-100 page-break-before">
+                            <div className="flex justify-between items-center mb-8">
+                              <h2 className="text-xl font-black uppercase text-slate-900 tracking-tight">Allegato A: Elenco Partecipanti</h2>
+                              <Badge variant="outline" className="font-bold">Contratto: {selectedViewContract.id}</Badge>
+                            </div>
+                            <p className="text-[10px] text-slate-500 mb-6 font-medium italic">Il presente allegato costituisce parte integrante della commissione di servizio sopra identificata.</p>
+                            
+                            {selectedViewContract.items.filter(i => i.trainees && i.trainees.length > 0).map((item, sIdx) => (
+                              <div key={sIdx} className="mb-10 space-y-4">
+                                <div className="p-3 bg-slate-50 border-l-4 border-primary">
+                                  <p className="text-[9px] font-black uppercase text-primary">Servizio Formativo</p>
+                                  <p className="text-sm font-black text-slate-800 uppercase">{item.name}</p>
+                                </div>
+                                <Table className="border rounded-xl">
+                                  <TableHeader className="bg-slate-100">
+                                    <TableRow>
+                                      <TableHead className="font-black text-[8px] uppercase">Nominativo</TableHead>
+                                      <TableHead className="font-black text-[8px] uppercase">Luogo e Data Nascita</TableHead>
+                                      <TableHead className="font-black text-[8px] uppercase">Mansione</TableHead>
+                                      <TableHead className="font-black text-[8px] uppercase">Contatti</TableHead>
+                                    </TableRow>
+                                  </TableHeader>
+                                  <TableBody>
+                                    {item.trainees?.map((t, tIdx) => (
+                                      <TableRow key={tIdx} className="border-b border-slate-100">
+                                        <TableCell className="font-black text-[10px] uppercase py-3">{t.name} {t.isFree && <span className="ml-2 text-[7px] text-green-600">(OMAGGIO)</span>}</TableCell>
+                                        <TableCell className="text-[9px] font-medium text-slate-600 uppercase">{t.birthPlace}, {t.birthDate}</TableCell>
+                                        <TableCell className="text-[9px] font-bold text-slate-700 uppercase">{t.jobRole}</TableCell>
+                                        <TableCell>
+                                          <div className="flex flex-col text-[8px] text-slate-500 gap-0.5">
+                                            <span className="flex items-center gap-1"><Mail className="h-2.5 w-2.5" /> {t.email}</span>
+                                            <span className="flex items-center gap-1"><Phone className="h-2.5 w-2.5" /> {t.phone}</span>
+                                          </div>
+                                        </TableCell>
+                                      </TableRow>
+                                    ))}
+                                  </TableBody>
+                                </Table>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     </div>
                     <ScrollBar orientation="vertical" />
@@ -1247,7 +1269,7 @@ export default function ContrattiPage() {
                 </div>
                 <div className="p-5 bg-green-50 rounded-2xl border border-green-100 shadow-sm">
                   <p className="text-[10px] font-black text-green-600 uppercase tracking-widest">Incassato Totale</p>
-                  <p className="text-2xl font-black text-green-700">€{((selectedPaymentContract?.initialPayment || 0) + (selectedPaymentContract?.payments || []).reduce((acc, p) => acc + p.amount, 0) + (selectedPaymentContract?.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0)).toLocaleString('it-IT')}</p>
+                  <p className="text-2xl font-black text-green-700">€{((selectedPaymentContract?.initialPayment || 0) + (selectedPaymentContract?.payments || []).reduce((acc, p) => acc + p.amount, 0) + (selectedPaymentContract?.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0)).toLocaleString('it-IT')}</p>
                 </div>
               </div>
 
