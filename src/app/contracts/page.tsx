@@ -59,7 +59,7 @@ import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import { format, parseISO, addMonths, addDays, differenceInDays, startOfMonth, endOfMonth, isWithinInterval, startOfDay, endOfDay, isValid } from "date-fns";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Contract, Client, TraineeInfo, ContractLineItem, Service, Installment, PaymentEntry, PaymentStatus, OperationalChecklistItem } from "@/lib/types";
+import { Contract, Client, TraineeInfo, ContractLineItem, Service, Installment, PaymentEntry, PaymentStatus, OperationalChecklistItem, User } from "@/lib/types";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
@@ -102,7 +102,7 @@ export default function ContrattiPage() {
   const [activeListTab, setActiveListTab] = useState<"active" | "drafts" | "archived">("active");
   const [isNewJobOpen, setIsNewJobOpen] = useState(false);
   const [viewingContractId, setViewingContractId] = useState<string | null>(null);
-  const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
+  const [editingDraftId, setEditingDraftId] = useState<string | null>(editingDraftId);
   const [viewingPaymentsId, setViewingPaymentsId] = useState<string | null>(null);
 
   // Wizard State
@@ -124,7 +124,8 @@ export default function ContrattiPage() {
     adjustmentPercentage: 0,
     paymentMethod: "bonifico",
     paymentProofName: "",
-    installmentsCount: 1
+    installmentsCount: 1,
+    globalAssignedToIds: []
   });
 
   // Insolvency Check States
@@ -157,6 +158,8 @@ export default function ContrattiPage() {
   const [newPaymentAmount, setNewPaymentAmount] = useState<string>("");
   const [newPaymentMethod, setNewPaymentMethod] = useState<string>("bonifico");
   const [newPaymentNote, setNewPaymentNote] = useState<string>("");
+  const [postInstallmentsCount, setPostInstallmentsCount] = useState<string>("3");
+  const [installmentCollectionDate, setInstallmentCollectionDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
 
   const [traineeForm, setTraineeForm] = useState<TraineeInfo>({
     name: "",
@@ -353,7 +356,7 @@ export default function ContrattiPage() {
     setNewContractData({ 
       clientId: "", title: "", type: "consulenza", startDate: format(new Date(), 'yyyy-MM-dd'), 
       items: [], attachments: [], adjustmentType: 'none', adjustmentPercentage: 0, paymentMethod: "bonifico", 
-      initialPayment: 0, installmentsCount: 1 
+      initialPayment: 0, installmentsCount: 1, globalAssignedToIds: []
     });
     setSignatureMethod('grafica');
     setHasSignature(false);
@@ -495,6 +498,40 @@ export default function ContrattiPage() {
       printWindow.print();
       printWindow.close();
     }, 500);
+  };
+
+  const handleConfirmInstallment = (contractId: string, idx: number) => {
+    if (!selectedPaymentContract) return;
+    const nextInstallments = [...(selectedPaymentContract.installments || [])];
+    nextInstallments[idx] = { 
+      ...nextInstallments[idx], 
+      paid: true, 
+      paidDate: format(parseISO(installmentCollectionDate), 'dd/MM/yyyy') 
+    };
+    updateJob(contractId, { installments: nextInstallments });
+    toast({ title: "Rata Incassata" });
+  };
+
+  const handleGeneratePostInstallments = () => {
+    if (!selectedPaymentContract) return;
+    const totalCollected = (selectedPaymentContract.initialPayment || 0) + (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0);
+    const residual = (selectedPaymentContract.value * 1.22) - totalCollected;
+    if (residual <= 0) return;
+
+    const count = parseInt(postInstallmentsCount);
+    const amountPerInst = parseFloat((residual / count).toFixed(2));
+    const list: Installment[] = [];
+    let currentStartDate = new Date();
+    for (let i = 0; i < count; i++) {
+      list.push({
+        date: format(currentStartDate, 'dd/MM/yyyy'),
+        amount: i === count - 1 ? residual - (amountPerInst * (count - 1)) : amountPerInst,
+        paid: false
+      });
+      currentStartDate = addMonths(currentStartDate, 1);
+    }
+    updateJob(selectedPaymentContract.id, { installments: list });
+    toast({ title: "Piano Rateale Generato" });
   };
 
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
@@ -676,7 +713,29 @@ export default function ContrattiPage() {
                 </div></ScrollArea>
               )}
               {wizardStep === 4 && (
-                <ScrollArea className="h-full p-10"><div className="max-w-3xl mx-auto space-y-8">
+                <ScrollArea className="h-full p-10"><div className="max-w-4xl mx-auto space-y-10 pb-20">
+                  <div className="space-y-4">
+                    <Label className="text-[11px] font-black uppercase text-primary flex items-center gap-2"><UserCheck className="h-4 w-4" /> Assegnazione Lavorazione Ufficio</Label>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-white p-6 rounded-[2rem] shadow-xl border-none">
+                      {allUsers.filter(u => u.role === 'ufficio' || u.role === 'superadmin').map(user => (
+                        <div key={user.id} className="flex items-center space-x-3 p-3 rounded-2xl hover:bg-slate-50 transition-all border border-transparent hover:border-slate-100">
+                          <Checkbox 
+                            id={`assign-${user.id}`} 
+                            checked={(newContractData.globalAssignedToIds || []).includes(user.id)}
+                            onCheckedChange={(checked) => {
+                              const current = newContractData.globalAssignedToIds || [];
+                              const next = checked ? [...current, user.id] : current.filter(id => id !== user.id);
+                              setNewContractData({...newContractData, globalAssignedToIds: next});
+                            }}
+                          />
+                          <Label htmlFor={`assign-${user.id}`} className="cursor-pointer flex flex-col">
+                            <span className="font-black text-sm text-slate-700 uppercase">{user.name}</span>
+                            <span className="text-[10px] font-bold text-muted-foreground uppercase">{user.role}</span>
+                          </Label>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                   <div className="space-y-4">
                     <Label className="text-[11px] font-black uppercase text-primary">Note Comunicazioni Ufficio</Label>
                     <Textarea placeholder="Indica dettagli per l'ufficio, scadenze specifiche o istruzioni per i tecnici..." className="min-h-[200px] rounded-[2rem] p-8 text-lg border-none shadow-xl" value={newContractData.officeNotes} onChange={e=>setNewContractData({...newContractData, officeNotes: e.target.value})} />
@@ -1154,42 +1213,117 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Gestione Pagamenti */}
+        {/* Modal Gestione Pagamenti Potenziata */}
         <Dialog open={!!viewingPaymentsId} onOpenChange={(open) => !open && setViewingPaymentsId(null)}>
-          <DialogContent className="sm:max-w-[600px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
+          <DialogContent className="sm:max-w-[700px] h-[85vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-green-50/50">
               <div className="flex items-center gap-4">
                 <div className="p-3 bg-green-600 text-white rounded-2xl shadow-lg"><Banknote className="h-8 w-8" /></div>
                 <div>
-                  <DialogTitle className="text-2xl font-black">Gestione Incassi</DialogTitle>
+                  <DialogTitle className="text-2xl font-black">Gestione Finanziaria</DialogTitle>
                   <p className="text-[10px] font-black uppercase text-green-700 tracking-widest mt-1">{selectedPaymentContract?.id} • {allClients.find(c=>c.id===selectedPaymentContract?.clientId)?.name}</p>
                 </div>
               </div>
             </DialogHeader>
-            <div className="p-8 space-y-8 bg-white">
+            <div className="flex-1 overflow-y-auto p-8 space-y-10 bg-white">
               <div className="grid grid-cols-2 gap-4">
-                <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100"><p className="text-[9px] font-black text-slate-400 uppercase">Totale Contratto</p><p className="text-xl font-black text-slate-800">€{(selectedPaymentContract?.value || 0).toLocaleString('it-IT')}</p></div>
-                <div className="p-4 bg-green-50 rounded-2xl border border-green-100"><p className="text-[9px] font-black text-green-600 uppercase">Totale Incassato</p><p className="text-xl font-black text-green-700">€{((selectedPaymentContract?.initialPayment || 0) + (selectedPaymentContract?.payments || []).reduce((acc, p) => acc + p.amount, 0) + (selectedPaymentContract?.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0)).toLocaleString('it-IT')}</p></div>
+                <div className="p-5 bg-slate-50 rounded-2xl border border-slate-100 shadow-sm">
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Totale Contratto (Lordo)</p>
+                  <p className="text-2xl font-black text-slate-800">€{((selectedPaymentContract?.value || 0) * 1.22).toLocaleString('it-IT')}</p>
+                </div>
+                <div className="p-5 bg-green-50 rounded-2xl border border-green-100 shadow-sm">
+                  <p className="text-[10px] font-black text-green-600 uppercase tracking-widest">Incassato Totale</p>
+                  <p className="text-2xl font-black text-green-700">€{((selectedPaymentContract?.initialPayment || 0) + (selectedPaymentContract?.payments || []).reduce((acc, p) => acc + p.amount, 0) + (selectedPaymentContract?.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0)).toLocaleString('it-IT')}</p>
+                </div>
               </div>
-              <div className="space-y-4">
-                <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2">Registra Nuovo Incasso</h4>
+
+              {/* Sezione Rateizzazione */}
+              <div className="space-y-6">
+                <div className="flex items-center justify-between border-b pb-2">
+                  <h4 className="text-[11px] font-black uppercase text-primary tracking-widest flex items-center gap-2"><RefreshCw className="h-4 w-4" /> Piano Rateale</h4>
+                  {selectedPaymentContract?.installments && selectedPaymentContract.installments.length > 0 && (
+                    <Button variant="ghost" size="sm" className="h-7 text-[9px] font-black uppercase text-destructive hover:bg-red-50" onClick={() => updateJob(selectedPaymentContract.id, { installments: [] })}>
+                      <Trash2 className="h-3 w-3 mr-1" /> Elimina Piano
+                    </Button>
+                  )}
+                </div>
+
+                {selectedPaymentContract?.installments && selectedPaymentContract.installments.length > 0 ? (
+                  <div className="grid gap-3">
+                    <div className="p-3 bg-slate-50 rounded-xl border border-dashed flex items-center justify-between mb-2">
+                      <div className="flex items-center gap-3">
+                        <Label className="text-[10px] font-black uppercase text-slate-500">Data Incasso Effettivo</Label>
+                        <Input type="date" value={installmentCollectionDate} onChange={e=>setInstallmentCollectionDate(e.target.value)} className="h-8 w-40 bg-white text-xs font-bold" />
+                      </div>
+                      <p className="text-[9px] text-muted-foreground italic">Seleziona la data prima di cliccare sulla spunta</p>
+                    </div>
+                    {selectedPaymentContract.installments.map((inst, i) => (
+                      <div key={i} className={cn("p-4 rounded-2xl flex items-center justify-between border transition-all", inst.paid ? "bg-green-50/50 border-green-100" : "bg-white border-slate-100 hover:shadow-md")}>
+                        <div className="flex items-center gap-4">
+                          <div className={cn("p-2 rounded-lg", inst.paid ? "bg-green-100 text-green-600" : "bg-slate-100 text-slate-400")}>
+                            {inst.paid ? <CheckCircle className="h-4 w-4" /> : <Clock className="h-4 w-4" />}
+                          </div>
+                          <div className="flex flex-col">
+                            <span className="text-xs font-black uppercase text-slate-700">Rata {i+1} • {inst.date}</span>
+                            <span className="text-[10px] font-bold text-muted-foreground uppercase">{inst.paid ? `Incassata il ${inst.paidDate}` : 'In attesa'}</span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-6">
+                          <span className="text-lg font-black text-slate-800">€{inst.amount.toLocaleString('it-IT')}</span>
+                          {!inst.paid && (
+                            <Button variant="outline" size="icon" className="h-9 w-9 rounded-xl border-green-200 text-green-600 hover:bg-green-50 shadow-sm" onClick={() => handleConfirmInstallment(selectedPaymentContract.id, i)}>
+                              <Check className="h-5 w-5" />
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="p-8 text-center bg-slate-50 rounded-3xl border border-dashed space-y-6">
+                    <div className="p-4 bg-white rounded-full w-fit mx-auto shadow-sm"><Euro className="h-8 w-8 text-slate-300" /></div>
+                    <div className="space-y-1">
+                      <p className="text-sm font-black text-slate-600 uppercase">Nessuna rateizzazione attiva</p>
+                      <p className="text-xs text-muted-foreground">Genera un piano rateale per questo contratto sul residuo da incassare.</p>
+                    </div>
+                    <div className="flex items-center justify-center gap-4 max-w-xs mx-auto pt-4">
+                      <div className="space-y-1 text-left flex-1">
+                        <Label className="text-[9px] font-black uppercase text-slate-400 ml-1">Numero Rate</Label>
+                        <Select value={postInstallmentsCount} onValueChange={setPostInstallmentsCount}>
+                          <SelectTrigger className="h-10 rounded-xl bg-white"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            {[2,3,4,6,12].map(n => <SelectItem key={n} value={n.toString()}>{n} Rate</SelectItem>)}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <Button onClick={handleGeneratePostInstallments} className="h-10 rounded-xl font-black uppercase text-[10px] px-6 mt-5 bg-primary shadow-lg shadow-primary/20">Crea Piano</Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Pagamenti Liberi */}
+              <div className="space-y-6">
+                <h4 className="text-[11px] font-black uppercase text-slate-400 tracking-widest border-b pb-2">Registra Pagamento Libero</h4>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase text-slate-500">Importo (€)</Label><Input type="number" value={newPaymentAmount} onChange={e=>setNewPaymentAmount(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner" /></div>
                   <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase text-slate-500">Metodo</Label>
                     <Select value={newPaymentMethod} onValueChange={setNewPaymentMethod}><SelectTrigger className="h-11 rounded-xl"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="bonifico">Bonifico</SelectItem><SelectItem value="contanti">Contanti</SelectItem><SelectItem value="assegno">Assegno</SelectItem></SelectContent></Select>
                   </div>
                 </div>
-                <Button className="w-full h-12 bg-green-600 hover:bg-green-700 text-white font-black rounded-xl" onClick={() => {
+                <Button className="w-full h-12 bg-green-600 hover:bg-green-700 text-white font-black rounded-xl shadow-lg shadow-green-100" onClick={() => {
                   if (!newPaymentAmount || !selectedPaymentContract) return;
                   const payment: PaymentEntry = { id: `PAY-${Date.now()}`, date: format(new Date(), 'dd/MM/yyyy'), amount: parseFloat(newPaymentAmount), method: newPaymentMethod, note: newPaymentNote };
                   const nextPayments = [...(selectedPaymentContract.payments || []), payment];
                   updateJob(selectedPaymentContract.id, { payments: nextPayments });
                   setNewPaymentAmount("");
                   toast({ title: "Incasso Registrato" });
-                }}>Registra Pagamento</Button>
+                }}>Registra Incasso</Button>
               </div>
             </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50"><Button variant="ghost" className="font-bold rounded-xl px-10 h-12" onClick={()=>setViewingPaymentsId(null)}>Chiudi</Button></DialogFooter>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-end">
+              <Button variant="ghost" className="font-bold rounded-xl px-10 h-12" onClick={()=>setViewingPaymentsId(null)}>Chiudi</Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
 
