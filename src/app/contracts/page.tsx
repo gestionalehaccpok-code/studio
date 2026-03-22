@@ -53,7 +53,8 @@ import {
   ListTodo,
   ChevronsLeft,
   ChevronsRight,
-  Info
+  Info,
+  Archive
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -155,7 +156,6 @@ export default function ContrattiPage() {
   const [enteredOtp, setEnteredOtp] = useState("");
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  const [isScanningTrainees, setIsScanningTrainees] = useState<Record<number, boolean>>({});
   const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
   const [clientSearch, setClientSearch] = useState("");
   const [selectedWizardCategory, setSelectedWizardCategory] = useState<string>("all");
@@ -185,8 +185,10 @@ export default function ContrattiPage() {
 
   useEffect(() => {
     setIsMounted(true);
-    setDateFrom(format(startOfMonth(new Date()), 'yyyy-MM-dd'));
-    setDateTo(format(endOfMonth(new Date()), 'yyyy-MM-dd'));
+    // Inizializziamo il filtro date per l'ultimo anno per default
+    const lastYear = format(addMonths(new Date(), -12), 'yyyy-MM-dd');
+    setDateFrom(lastYear);
+    setDateTo(format(new Date(), 'yyyy-MM-dd'));
   }, []);
 
   const currentUserProfile = useMemo(() => {
@@ -239,12 +241,8 @@ export default function ContrattiPage() {
     
     let baseJobs = allJobs;
     if (!isAdminOrOffice && currentUserProfile) {
-      if (currentUserProfile.role === 'capo area') {
-        const teamIds = [currentUserProfile.id, ...(currentUserProfile.managedConsultantIds || [])];
-        baseJobs = allJobs.filter(j => teamIds.includes(j.createdBy || ""));
-      } else {
-        baseJobs = allJobs.filter(j => j.createdBy === currentUserProfile.id);
-      }
+      // Ogni utente vede solo i propri contratti
+      baseJobs = allJobs.filter(j => j.createdBy === currentUserProfile.id);
     }
 
     baseJobs = baseJobs.filter(j => j.status !== 'scheduled');
@@ -568,6 +566,30 @@ export default function ContrattiPage() {
     updateJob(selectedOperationalContract.id, { items: nextItems });
   };
 
+  const handleArchiveContract = (id: string) => {
+    const job = allJobs.find(j => j.id === id);
+    if (!job) return;
+
+    const totalCollected = (job.initialPayment || 0) + 
+                           (job.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
+                           (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+    const residual = (job.value * 1.22) - totalCollected;
+    const isPaid = residual < 0.01;
+    const isCompleted = job.globalStatus === 'completed';
+
+    if (!isPaid || !isCompleted) {
+      toast({ 
+        title: "Archiviazione non permessa", 
+        description: "Un contratto può essere archiviato solo se saldato e con lavorazione ufficio completata.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    updateJob(id, { status: 'archived' });
+    toast({ title: "Contratto Archiviato", description: "Spostato nello storico." });
+  };
+
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
 
   if (!isMounted) return null;
@@ -581,7 +603,7 @@ export default function ContrattiPage() {
         </div>
 
         <Card className="shadow-sm border-none bg-white p-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-6 items-end">
+          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-6 items-end">
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Protocollo</Label><Input placeholder="PRT-..." value={protocolFilter} onChange={e=>setProtocolFilter(e.target.value)} /></div>
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Cliente</Label><Input placeholder="Filtra azienda..." value={clientFilter} onChange={e=>setClientFilter(e.target.value)} /></div>
             {isAdminOrOffice && (
@@ -589,7 +611,8 @@ export default function ContrattiPage() {
             )}
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Stato Incassi</Label><Select value={paymentStatusFilter} onValueChange={setPaymentStatusFilter}><SelectTrigger><SelectValue placeholder="Tutti" /></SelectTrigger><SelectContent><SelectItem value="all">Tutti</SelectItem><SelectItem value="saldato">Saldato</SelectItem><SelectItem value="da_incassare">Da Incassare</SelectItem><SelectItem value="insoluto">Insoluto</SelectItem></SelectContent></Select></div>
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Dal</Label><Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} /></div>
-            <Button variant="ghost" size="sm" onClick={() => { setProtocolFilter(""); setClientFilter(""); setCreatorFilter("all"); setPaymentStatusFilter("all"); setDateFrom(""); }} className="text-[10px] font-black uppercase">Reset</Button>
+            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Al</Label><Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} /></div>
+            <Button variant="ghost" size="sm" onClick={() => { setProtocolFilter(""); setClientFilter(""); setCreatorFilter("all"); setPaymentStatusFilter("all"); setDateFrom(""); setDateTo(""); }} className="text-[10px] font-black uppercase">Reset</Button>
           </div>
         </Card>
 
@@ -603,15 +626,37 @@ export default function ContrattiPage() {
           <Card className="shadow-sm border-none bg-white overflow-hidden">
             <CardContent className="p-0">
               <Table>
-                <TableHeader><TableRow className="bg-slate-50/50 h-12"><TableHead className="font-bold pl-6 uppercase text-[10px]">ID Contratto</TableHead><TableHead className="font-bold uppercase text-[10px]">Data</TableHead><TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead><TableHead className="font-bold uppercase text-[10px]">Valore</TableHead><TableHead className="font-bold uppercase text-[10px]">Incassi</TableHead><TableHead className="text-right pr-6 uppercase text-[10px]">Azioni</TableHead></TableRow></TableHeader>
+                <TableHeader>
+                  <TableRow className="bg-slate-50/50 h-12">
+                    <TableHead className="font-bold pl-6 uppercase text-[10px]">ID Contratto</TableHead>
+                    <TableHead className="font-bold uppercase text-[10px]">Data</TableHead>
+                    <TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead>
+                    {isAdminOrOffice && <TableHead className="font-bold uppercase text-[10px]">Consulente</TableHead>}
+                    <TableHead className="font-bold uppercase text-[10px]">Valore</TableHead>
+                    <TableHead className="font-bold uppercase text-[10px]">Incassi</TableHead>
+                    <TableHead className="text-right pr-6 uppercase text-[10px]">Azioni</TableHead>
+                  </TableRow>
+                </TableHeader>
                 <TableBody>
                   {filteredJobs.map((job) => {
                     const client = allClients.find(c => c.id === job.clientId);
+                    const creator = allUsers.find(u => u.id === job.createdBy);
+                    
+                    const totalCollected = (job.initialPayment || 0) + 
+                                           (job.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
+                                           (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+                    const residual = (job.value * 1.22) - totalCollected;
+                    const isPaid = residual < 0.01;
+                    const isCompleted = job.globalStatus === 'completed';
+
                     return (
                       <TableRow key={job.id} className="hover:bg-slate-50/50 transition-colors h-16 group">
                         <TableCell className="pl-6 font-black text-primary uppercase text-sm">{job.id}</TableCell>
                         <TableCell className="text-xs font-medium">{format(parseISO(job.startDate), 'dd/MM/yyyy')}</TableCell>
                         <TableCell className="font-bold text-sm uppercase text-slate-700">{client?.name}</TableCell>
+                        {isAdminOrOffice && (
+                          <TableCell className="text-[10px] font-black uppercase text-slate-500">{creator?.name || 'N/D'}</TableCell>
+                        )}
                         <TableCell className="font-black text-slate-800">€{(job.value * 1.22).toLocaleString('it-IT')}</TableCell>
                         <TableCell><Badge variant="outline" className="text-[8px] uppercase font-black">{job.paymentStatus?.replace('_', ' ')}</Badge></TableCell>
                         <TableCell className="text-right pr-6">
@@ -629,18 +674,48 @@ export default function ContrattiPage() {
                                     <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => setViewingPaymentsId(job.id)} title="Gestisci Pagamenti">
                                       <Euro className="h-4 w-4" />
                                     </Button>
+                                    {job.status !== 'archived' && (
+                                      <Button 
+                                        variant="ghost" 
+                                        size="icon" 
+                                        className={cn("h-8 w-8 text-slate-500", (!isPaid || !isCompleted) && "opacity-20 cursor-not-allowed")} 
+                                        onClick={() => handleArchiveContract(job.id)}
+                                        title={(!isPaid || !isCompleted) ? "Archiviazione disabilitata (necessario saldo e chiusura lavori)" : "Archivia Contratto"}
+                                      >
+                                        <Archive className="h-4 w-4" />
+                                      </Button>
+                                    )}
                                   </>
                                 )}
                               </>
                             )}
-                            {isAdminOrOffice && <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => deleteJob(job.id)}><Trash2 className="h-4 w-4" /></Button>}
+                            {isAdminOrOffice && (
+                              <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                  <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"><Trash2 className="h-4 w-4" /></Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                                  <AlertDialogHeader>
+                                    <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
+                                    <AlertDialogTitle className="text-2xl font-black">Elimina Contratto</AlertDialogTitle>
+                                    <AlertDialogDescription className="text-sm font-medium text-slate-600">
+                                      Sei sicuro di voler eliminare il contratto <strong>{job.id}</strong>? L'operazione è irreversibile e cancellerà tutte le scadenze e le lavorazioni collegate.
+                                    </AlertDialogDescription>
+                                  </AlertDialogHeader>
+                                  <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
+                                    <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
+                                    <AlertDialogAction onClick={() => deleteJob(job.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina Definitivamente</AlertDialogAction>
+                                  </AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
+                            )}
                           </div>
                         </TableCell>
                       </TableRow>
                     );
                   })}
                   {filteredJobs.length === 0 && (
-                    <TableRow><TableCell colSpan={6} className="h-48 text-center text-muted-foreground italic">Nessun contratto trovato.</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={isAdminOrOffice ? 7 : 6} className="h-48 text-center text-muted-foreground italic">Nessun contratto trovato.</TableCell></TableRow>
                   )}
                 </TableBody>
               </Table>
