@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -44,7 +45,8 @@ import {
   FileDown,
   MessageSquare,
   Paperclip,
-  Users
+  Users,
+  Check
 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -429,7 +431,7 @@ export default function ClientsPage() {
               return (
                 <div key={category} className="space-y-4">
                   <div className="flex items-center gap-3">
-                    <div className={cn("h-1.5 w-1.5 rounded-full", isHaccp ? "bg-primary" : "bg-orange-500")} />
+                    <div className={cn("h-1.5 w-1.5 rounded-full", isHaccp ? "bg-primary" : "bg-orange-50")} />
                     <h4 className="text-xs font-black uppercase text-slate-500 tracking-widest">{category}</h4>
                     <Badge variant="secondary" className="text-[9px] font-black bg-slate-100 text-slate-400 border-none">{categoryDocs.length}</Badge>
                   </div>

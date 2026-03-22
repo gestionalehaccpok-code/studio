@@ -46,7 +46,9 @@ import {
   ClipboardList,
   Banknote,
   Copy,
-  UserCheck
+  UserCheck,
+  Layers,
+  CheckCircle
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
