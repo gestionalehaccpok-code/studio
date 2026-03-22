@@ -46,7 +46,8 @@ import {
   MessageSquare,
   Paperclip,
   Users,
-  Check
+  Check,
+  MapPin
 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -145,6 +146,7 @@ export default function ClientsPage() {
   // Filters State
   const [searchQuery, setSearchQuery] = useState("");
   const [groupFilter, setGroupFilter] = useState("");
+  const [cityFilter, setCityFilter] = useState("");
   const [userFilter, setUserFilter] = useState("all");
   const [regionFilter, setRegionFilter] = useState("all");
   const [provinceFilter, setProvinceFilter] = useState("all");
@@ -189,6 +191,7 @@ export default function ClientsPage() {
     return listByTab.filter(c => {
       const matchesSearch = c.name.toLowerCase().includes(searchQuery.toLowerCase()) || (c.vatNumber || "").includes(searchQuery);
       const matchesGroup = !groupFilter || (c.groupName || "").toLowerCase().includes(groupFilter.toLowerCase());
+      const matchesCity = !cityFilter || (c.city || "").toLowerCase().includes(cityFilter.toLowerCase());
       const clientRegion = PROVINCE_TO_REGION[c.province?.toUpperCase()] || "";
       const matchesRegion = regionFilter === "all" || clientRegion === regionFilter;
       const matchesUser = userFilter === "all" || (c.assignedUserIds || []).includes(userFilter);
@@ -201,9 +204,9 @@ export default function ClientsPage() {
         matchesService = clientCategories.includes(serviceFilter);
       }
       
-      return matchesSearch && matchesGroup && matchesRegion && matchesUser && matchesProvince && matchesService;
+      return matchesSearch && matchesGroup && matchesCity && matchesRegion && matchesUser && matchesProvince && matchesService;
     }).sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
-  }, [baseAccessibleClients, activeTab, searchQuery, groupFilter, regionFilter, userFilter, provinceFilter, serviceFilter, jobs, catalogServices]);
+  }, [baseAccessibleClients, activeTab, searchQuery, groupFilter, cityFilter, regionFilter, userFilter, provinceFilter, serviceFilter, jobs, catalogServices]);
 
   const paginatedClients = useMemo(() => {
     const startIndex = (currentPage - 1) * pageSize;
@@ -214,7 +217,7 @@ export default function ClientsPage() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, groupFilter, userFilter, regionFilter, provinceFilter, serviceFilter, activeTab, pageSize]);
+  }, [searchQuery, groupFilter, cityFilter, userFilter, regionFilter, provinceFilter, serviceFilter, activeTab, pageSize]);
 
   const uniqueProvinces = useMemo(() => {
     return Array.from(new Set(baseAccessibleClients.map(c => c.province?.toUpperCase()).filter(Boolean))).sort();
@@ -355,7 +358,7 @@ export default function ClientsPage() {
     printWindow.document.write(`
       <html>
         <head>
-          <title>Stampa Contratto - ${selectedViewContract?.id}</title>
+          <title>Stampa Contratto - ${viewingContractId}</title>
           ${styles}
           <style>
             body { background: white !important; padding: 0 !important; margin: 0 !important; }
@@ -573,7 +576,7 @@ export default function ClientsPage() {
         </div>
 
         <Card className="shadow-sm border-none bg-white p-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-6 items-end">
+          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8 gap-6 items-end">
             <div className="space-y-1.5">
               <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Cerca Cliente</Label>
               <div className="relative">
@@ -587,6 +590,14 @@ export default function ClientsPage() {
               <div className="relative">
                 <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input placeholder="Filtra gruppo..." className="pl-9 h-10 border-none bg-slate-100/50 shadow-inner rounded-xl text-xs" value={groupFilter} onChange={e=>setGroupFilter(e.target.value)} />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Città</Label>
+              <div className="relative">
+                <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input placeholder="Filtra città..." className="pl-9 h-10 border-none bg-slate-100/50 shadow-inner rounded-xl text-xs" value={cityFilter} onChange={e=>setCityFilter(e.target.value)} />
               </div>
             </div>
             
@@ -637,7 +648,7 @@ export default function ClientsPage() {
             </div>
 
             <div className="flex items-center gap-2">
-              <Button variant="ghost" size="sm" onClick={() => { setSearchQuery(""); setGroupFilter(""); setUserFilter("all"); setRegionFilter("all"); setProvinceFilter("all"); setServiceFilter("all"); }} className="text-[10px] font-black uppercase gap-2 h-10 px-4">
+              <Button variant="ghost" size="sm" onClick={() => { setSearchQuery(""); setGroupFilter(""); setCityFilter(""); setUserFilter("all"); setRegionFilter("all"); setProvinceFilter("all"); setServiceFilter("all"); }} className="text-[10px] font-black uppercase gap-2 h-10 px-4">
                 <X className="h-3 w-3" /> Reset
               </Button>
             </div>
@@ -660,9 +671,7 @@ export default function ClientsPage() {
                 <TableHeader>
                   <TableRow className="bg-slate-50/50 h-12">
                     <TableHead className="font-bold uppercase text-[10px] pl-6">Ragione Sociale</TableHead>
-                    <TableHead className="font-bold uppercase text-[10px]">P.IVA / C.F.</TableHead>
                     <TableHead className="font-bold uppercase text-[10px]">Sede</TableHead>
-                    <TableHead className="font-bold uppercase text-[10px]">Contatti</TableHead>
                     <TableHead className="font-bold uppercase text-[10px]">Gestito Da</TableHead>
                     <TableHead className="font-bold uppercase text-[10px] w-[280px]">Copertura Servizi</TableHead>
                     <TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead>
@@ -694,17 +703,10 @@ export default function ClientsPage() {
                             <span className="text-[10px] text-muted-foreground font-bold uppercase">{client.groupName || "Cliente Standard"}</span>
                           </div>
                         </TableCell>
-                        <TableCell className="font-mono text-xs font-bold text-slate-500">{client.vatNumber}</TableCell>
                         <TableCell>
                           <div className="flex flex-col">
                             <span className="text-xs font-bold text-slate-700">{client.city}</span>
                             <span className="text-[10px] text-muted-foreground uppercase font-black">{PROVINCE_TO_REGION[client.province?.toUpperCase()] || client.province}</span>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex flex-col gap-0.5">
-                            <span className="text-[10px] flex items-center gap-1.5 font-medium text-slate-600"><Mail className="h-3 w-3 text-primary" /> {client.email}</span>
-                            <span className="text-[10px] flex items-center gap-1.5 font-medium text-slate-600"><Phone className="h-3 w-3 text-primary" /> {client.phone}</span>
                           </div>
                         </TableCell>
                         <TableCell>
@@ -841,7 +843,7 @@ export default function ClientsPage() {
                   })}
                   {filteredClientsList.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={7} className="h-64 text-center">
+                      <TableCell colSpan={5} className="h-64 text-center">
                         <div className="flex flex-col items-center justify-center gap-3 text-muted-foreground">
                           <Filter className="h-12 w-12 opacity-10 mb-2" />
                           <p className="text-sm font-bold">Nessun cliente trovato</p>
