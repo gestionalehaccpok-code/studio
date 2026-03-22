@@ -1,0 +1,241 @@
+
+"use client";
+
+import DashboardLayout from "@/components/layout/DashboardLayout";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { 
+  Bell, 
+  Check, 
+  Archive, 
+  Trash2, 
+  Calendar, 
+  User, 
+  Building2, 
+  AlertTriangle, 
+  Clock,
+  ExternalLink,
+  ChevronRight,
+  Info,
+  CheckCircle2,
+  X,
+  Search,
+  Filter,
+  Users,
+  Briefcase
+} from "lucide-react";
+import { useNotifications } from "@/lib/contexts/NotificationsContext";
+import { useUser } from "@/firebase";
+import { useUsers } from "@/lib/contexts/UsersContext";
+import { useMemo, useState } from "react";
+import { cn } from "@/lib/utils";
+import { Notification } from "@/lib/types";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+
+export default function NotificationsPage() {
+  const { notifications, updateStatus, deleteNotification, markAsRead } = useNotifications();
+  const { user: authUser } = useUser();
+  const { users } = useUsers();
+  
+  const [activeTab, setActiveTab] = useState<'pending' | 'completed' | 'archived'>('pending');
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const currentUserProfile = useMemo(() => {
+    if (!authUser) return null;
+    return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
+  }, [authUser, users]);
+
+  const isAdminOrOffice = currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio';
+
+  const filteredNotifications = useMemo(() => {
+    return notifications
+      .filter(n => n.status === activeTab)
+      .filter(n => {
+        const matchesSearch = n.message.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                             n.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                             (n.metadata?.clientName || "").toLowerCase().includes(searchQuery.toLowerCase());
+        return matchesSearch;
+      })
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }, [notifications, activeTab, searchQuery]);
+
+  if (!isAdminOrOffice) {
+    return (
+      <DashboardLayout>
+        <div className="flex flex-col items-center justify-center h-full text-center p-10">
+          <div className="p-6 bg-red-50 rounded-full mb-4">
+            <AlertTriangle className="h-12 w-12 text-red-600" />
+          </div>
+          <h2 className="text-2xl font-black uppercase tracking-tight">Accesso Negato</h2>
+          <p className="text-muted-foreground mt-2">Solo il personale amministrativo può gestire il Centro Notifiche.</p>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  const getIcon = (type: string) => {
+    switch (type) {
+      case 'rectification': return <AlertTriangle className="h-5 w-5 text-amber-600" />;
+      case 'suspension': return <X className="h-5 w-5 text-red-600" />;
+      case 'status_change': return <CheckCircle2 className="h-5 w-5 text-green-600" />;
+      default: return <Info className="h-5 w-5 text-blue-600" />;
+    }
+  };
+
+  return (
+    <DashboardLayout>
+      <div className="space-y-8">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-black tracking-tighter mb-2">Centro Notifiche</h1>
+            <p className="text-muted-foreground font-medium">Gestione delle richieste di rettifica e comunicazioni di sistema.</p>
+          </div>
+          <div className="flex bg-white p-1 rounded-xl shadow-sm border">
+            <Button 
+              variant={activeTab === 'pending' ? 'default' : 'ghost'} 
+              size="sm" 
+              className="rounded-lg font-black text-[10px] uppercase"
+              onClick={() => setActiveTab('pending')}
+            >
+              Pendenti ({notifications.filter(n => n.status === 'pending').length})
+            </Button>
+            <Button 
+              variant={activeTab === 'completed' ? 'default' : 'ghost'} 
+              size="sm" 
+              className="rounded-lg font-black text-[10px] uppercase"
+              onClick={() => setActiveTab('completed')}
+            >
+              Completate ({notifications.filter(n => n.status === 'completed').length})
+            </Button>
+            <Button 
+              variant={activeTab === 'archived' ? 'default' : 'ghost'} 
+              size="sm" 
+              className="rounded-lg font-black text-[10px] uppercase"
+              onClick={() => setActiveTab('archived')}
+            >
+              Archivio
+            </Button>
+          </div>
+        </div>
+
+        <Card className="shadow-sm border-none bg-white p-6">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input 
+              placeholder="Cerca per cliente, servizio o contenuto..." 
+              className="pl-9 h-12 border-none bg-slate-50 shadow-inner rounded-xl text-sm font-bold"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+        </Card>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          <div className="lg:col-span-12 space-y-4">
+            {filteredNotifications.map((n) => (
+              <Card 
+                key={n.id} 
+                className={cn(
+                  "border-none shadow-sm overflow-hidden transition-all hover:ring-2 ring-primary/5",
+                  !n.read && n.status === 'pending' ? "bg-blue-50/20" : "bg-white"
+                )}
+              >
+                <div className="p-6 flex flex-col md:flex-row items-start gap-6">
+                  <div className={cn(
+                    "p-3 rounded-2xl shrink-0",
+                    n.type === 'rectification' ? "bg-amber-100 text-amber-600" :
+                    n.type === 'suspension' ? "bg-red-100 text-red-600" :
+                    "bg-blue-100 text-blue-600"
+                  )}>
+                    {getIcon(n.type)}
+                  </div>
+                  
+                  <div className="flex-1 space-y-4">
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <Badge variant="outline" className="text-[8px] font-black uppercase bg-white border-slate-200">
+                            {n.type === 'rectification' ? 'Richiesta Rettifica' : n.type}
+                          </Badge>
+                          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{n.createdAt}</span>
+                        </div>
+                        <h3 className="text-lg font-black tracking-tight uppercase text-slate-800">{n.title}</h3>
+                      </div>
+                      
+                      <div className="flex gap-2">
+                        {n.status === 'pending' && (
+                          <Button 
+                            size="sm" 
+                            variant="outline" 
+                            className="h-8 rounded-lg font-black text-[9px] uppercase border-green-200 text-green-600 hover:bg-green-50"
+                            onClick={() => { updateStatus(n.id, 'completed'); markAsRead(n.id); }}
+                          >
+                            <Check className="h-3 w-3 mr-1" /> Completa
+                          </Button>
+                        )}
+                        {n.status !== 'archived' && (
+                          <Button 
+                            size="sm" 
+                            variant="outline" 
+                            className="h-8 rounded-lg font-black text-[9px] uppercase border-slate-200 text-slate-500 hover:bg-slate-50"
+                            onClick={() => { updateStatus(n.id, 'archived'); markAsRead(n.id); }}
+                          >
+                            <Archive className="h-3 w-3 mr-1" /> Archivia
+                          </Button>
+                        )}
+                        <Button 
+                          size="sm" 
+                          variant="ghost" 
+                          className="h-8 w-8 p-0 rounded-lg text-destructive hover:bg-red-50"
+                          onClick={() => deleteNotification(n.id)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 text-sm text-slate-600 font-medium leading-relaxed whitespace-pre-wrap">
+                      {n.message}
+                    </div>
+
+                    {n.metadata && (
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div className="flex items-center gap-2 text-[10px] font-black text-slate-500 uppercase">
+                          <Building2 className="h-3 w-3 text-primary" />
+                          <span>{n.metadata.clientName}</span>
+                        </div>
+                        <div className="flex items-center gap-2 text-[10px] font-black text-slate-500 uppercase">
+                          <Briefcase className="h-3 w-3 text-primary" />
+                          <span>{n.metadata.serviceName}</span>
+                        </div>
+                        <div className="flex items-center gap-2 text-[10px] font-black text-slate-500 uppercase">
+                          <User className="h-3.5 w-3.5 text-primary" />
+                          <span>Richiesta da: {n.metadata.authorName}</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </Card>
+            ))}
+
+            {filteredNotifications.length === 0 && (
+              <div className="flex flex-col items-center justify-center h-64 text-center bg-white rounded-[2.5rem] shadow-sm border border-dashed">
+                <div className="p-6 bg-slate-50 rounded-full mb-4">
+                  <CheckCircle2 className="h-12 w-12 opacity-10" />
+                </div>
+                <p className="text-sm font-bold text-slate-400 uppercase tracking-widest">Nessuna notifica presente</p>
+                <p className="text-xs text-muted-foreground italic">Le richieste gestite o archiviate sono disponibili negli altri tab.</p>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </DashboardLayout>
+  );
+}

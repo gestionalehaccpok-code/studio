@@ -11,7 +11,6 @@ import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useNotifications } from "@/lib/contexts/NotificationsContext";
-import { useChat } from "@/lib/contexts/ChatContext";
 import { useUser } from "@/firebase";
 import { useMemo, useState, useEffect } from "react";
 import { format, isWithinInterval, parseISO, addMonths, startOfDay, endOfDay, startOfMonth, endOfMonth, isValid, differenceInMonths } from "date-fns";
@@ -136,7 +135,7 @@ export default function ScadenzarioPage() {
   const { jobs, addJob, updateJob } = useJobs();
   const { clients } = useClients();
   const { users } = useUsers();
-  const { sendMessage } = useChat();
+  const { addNotification } = useNotifications();
   const { services: catalogServices, categories, inspectionSettings } = useServices();
   const { user: authUser } = useUser();
   const { toast } = useToast();
@@ -658,10 +657,23 @@ export default function ScadenzarioPage() {
     if (!targetRectifyItem || !rectifyReason.trim() || !currentUserProfile) return;
     setIsSendingRectify(true);
     try {
-      const msgText = `RICHIESTA RETTIFICA SCADENZA:\nCliente: ${targetRectifyItem.clientName}\nServizio: ${targetRectifyItem.serviceName}\nScadenza: ${format(parseISO(targetRectifyItem.deadline), 'dd/MM/yyyy')}\n\nMotivazione: ${rectifyReason.trim()}`;
-      const recipients = users.filter(u => u.role === 'ufficio' || u.role === 'superadmin');
-      recipients.forEach(r => { if (r.id !== authUser?.uid) sendMessage(r.id, msgText, 'direct'); });
-      toast({ title: "Richiesta Inviata in Chat" });
+      addNotification({
+        title: "Richiesta Rettifica Scadenza",
+        message: rectifyReason.trim(),
+        type: 'rectification',
+        metadata: {
+          contractId: targetRectifyItem.jobId,
+          clientId: targetRectifyItem.clientId,
+          clientName: targetRectifyItem.clientName,
+          serviceName: targetRectifyItem.serviceName,
+          deadline: targetRectifyItem.deadline,
+          reason: rectifyReason.trim(),
+          traineeName: targetRectifyItem.traineeName || undefined,
+          authorId: currentUserProfile.id,
+          authorName: currentUserProfile.name
+        }
+      });
+      toast({ title: "Richiesta Inviata al Centro Notifiche" });
       setIsRectifyModalOpen(false);
       setRectifyReason("");
       setTargetRectifyItem(null);
@@ -845,7 +857,7 @@ export default function ScadenzarioPage() {
         </Dialog>
 
         <Dialog open={isRectifyModalOpen} onOpenChange={setIsRectifyModalOpen}>
-          <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden"><DialogHeader className="p-8 border-b bg-amber-50/50"><div className="flex items-center gap-4"><div className="p-3 bg-amber-100 text-amber-600 rounded-2xl"><Edit2 className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">Richiedi Rettifica</DialogTitle><p className="text-[10px] font-black uppercase text-amber-700 tracking-widest mt-1">Invio segnalazione via Chat</p></div></div></DialogHeader><div className="p-8 space-y-6 bg-white"><div className="bg-slate-50 p-4 rounded-2xl border border-slate-100"><p className="text-[9px] font-black uppercase text-slate-400 mb-1">Riferimento Scadenza</p><p className="text-sm font-bold text-slate-700 uppercase">{targetRectifyItem?.clientName}</p><p className="text-xs font-medium text-slate-500">{targetRectifyItem?.serviceName} del {targetRectifyItem?.deadline && format(parseISO(targetRectifyItem.deadline), 'dd/MM/yyyy')}</p></div><div className="space-y-3"><Label className="text-[10px] font-black uppercase text-slate-500 ml-1">Motivazione della Rettifica *</Label><Textarea placeholder="Descrivi qui le variazioni necessarie..." className="min-h-[150px] rounded-2xl bg-slate-50 border-none shadow-none focus-visible:ring-0" value={rectifyReason} onChange={e => setRectifyReason(e.target.value)} /></div></div><DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between"><Button variant="ghost" className="font-bold rounded-2xl" onClick={() => setIsRectifyModalOpen(false)}>Annulla</Button><Button onClick={handleSendRectification} disabled={!rectifyReason.trim() || isSendingRectify} className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl shadow-lg gap-2">{isSendingRectify ? <Loader2 className="h-4 w-4 animate-spin" /> : <Edit2 className="h-4 w-4" />} Invia Richiesta</Button></DialogFooter></DialogContent>
+          <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden"><DialogHeader className="p-8 border-b bg-amber-50/50"><div className="flex items-center gap-4"><div className="p-3 bg-amber-100 text-amber-600 rounded-2xl"><Edit2 className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">Richiedi Rettifica</DialogTitle><p className="text-[10px] font-black uppercase text-amber-700 tracking-widest mt-1">Invio segnalazione amministrativa</p></div></div></DialogHeader><div className="p-8 space-y-6 bg-white"><div className="bg-slate-50 p-4 rounded-2xl border border-slate-100"><p className="text-[9px] font-black uppercase text-slate-400 mb-1">Riferimento Scadenza</p><p className="text-sm font-bold text-slate-700 uppercase">{targetRectifyItem?.clientName}</p><p className="text-xs font-medium text-slate-500">{targetRectifyItem?.serviceName} del {targetRectifyItem?.deadline && format(parseISO(targetRectifyItem.deadline), 'dd/MM/yyyy')}</p></div><div className="space-y-3"><Label className="text-[10px] font-black uppercase text-slate-500 ml-1">Motivazione della Rettifica *</Label><Textarea placeholder="Descrivi qui le variazioni necessarie..." className="min-h-[150px] rounded-2xl bg-slate-50 border-none shadow-none focus-visible:ring-0" value={rectifyReason} onChange={e => setRectifyReason(e.target.value)} /></div></div><DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between"><Button variant="ghost" className="font-bold rounded-2xl" onClick={() => setIsRectifyModalOpen(false)}>Annulla</Button><Button onClick={handleSendRectification} disabled={!rectifyReason.trim() || isSendingRectify} className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl shadow-lg gap-2">{isSendingRectify ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Invia Richiesta</Button></DialogFooter></DialogContent>
         </Dialog>
 
         <Dialog open={isNewDeadlineOpen} onOpenChange={(o) => { setIsNewDeadlineOpen(o); if(!o) resetWizard(); }}>

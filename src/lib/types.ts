@@ -14,30 +14,22 @@ export interface User {
 
 export interface Notification {
   id: string;
-  userId: string;
   title: string;
   message: string;
-  type: 'deadline' | 'status_change' | 'system' | 'suspension';
+  type: 'rectification' | 'deadline' | 'status_change' | 'system' | 'suspension';
+  status: 'pending' | 'completed' | 'archived';
   read: boolean;
   createdAt: string;
-  link?: string;
-}
-
-export interface ChatMessage {
-  id: string;
-  senderId: string;
-  senderName?: string;
-  receiverId: string; // User ID or 'office-group'
-  text: string;
-  createdAt: string;
-  isRead: boolean;
-  systemType: 'direct' | 'rectification' | 'suspension' | 'system';
-  metadata?: any;
-  attachment?: {
-    name: string;
-    url: string;
-    type: string;
-    size: string;
+  metadata?: {
+    contractId?: string;
+    clientId?: string;
+    clientName?: string;
+    serviceName?: string;
+    deadline?: string;
+    reason?: string;
+    traineeName?: string;
+    authorId?: string;
+    authorName?: string;
   };
 }
 
@@ -217,12 +209,6 @@ export interface Contract {
     number: string;
     date: string;
   };
-  internalMessages?: Array<{
-    id: string;
-    text: string;
-    date: string;
-    authorId: string;
-  }>;
   officeNotes?: string;
   attachments?: Array<{ name: string, size: string, url?: string }>;
   globalAssignedToIds?: string[];

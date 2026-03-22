@@ -1,9 +1,10 @@
+
 "use client";
 
 import React, { createContext, useContext, useMemo, useCallback } from 'react';
 import { Notification } from '@/lib/types';
 import { useFirestore, useCollection, useUser, useMemoFirebase } from '@/firebase';
-import { collection, doc, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
+import { collection, doc, setDoc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 import { format } from 'date-fns';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -12,9 +13,11 @@ interface NotificationsContextType {
   notifications: Notification[];
   unreadCount: number;
   isLoading: boolean;
-  addNotification: (notif: Omit<Notification, 'id' | 'createdAt' | 'read'>) => void;
+  addNotification: (notif: Omit<Notification, 'id' | 'createdAt' | 'read' | 'status'>) => void;
   markAsRead: (id: string) => void;
   markAllAsRead: () => void;
+  updateStatus: (id: string, status: Notification['status']) => void;
+  deleteNotification: (id: string) => void;
   clearAll: () => void;
 }
 
@@ -31,13 +34,14 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
 
   const { data: notifications, isLoading } = useCollection<Notification>(notificationsQuery);
 
-  const addNotification = useCallback((notif: Omit<Notification, 'id' | 'createdAt' | 'read'>) => {
+  const addNotification = useCallback((notif: Omit<Notification, 'id' | 'createdAt' | 'read' | 'status'>) => {
     if (!firestore) return;
     const id = `NTF-${Date.now()}`;
     const docRef = doc(firestore, 'notifications', id);
-    const data = {
+    const data: Notification = {
       ...notif,
       id,
+      status: 'pending',
       createdAt: format(new Date(), 'dd/MM/yyyy HH:mm'),
       read: false
     };
@@ -58,6 +62,29 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
         path: docRef.path,
         operation: 'update',
         requestResourceData: { read: true },
+      }));
+    });
+  };
+
+  const updateStatus = (id: string, status: Notification['status']) => {
+    if (!firestore) return;
+    const docRef = doc(firestore, 'notifications', id);
+    updateDoc(docRef, { status }).catch(async () => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: docRef.path,
+        operation: 'update',
+        requestResourceData: { status },
+      }));
+    });
+  };
+
+  const deleteNotification = (id: string) => {
+    if (!firestore) return;
+    const docRef = doc(firestore, 'notifications', id);
+    deleteDoc(docRef).catch(async () => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: docRef.path,
+        operation: 'delete',
       }));
     });
   };
@@ -92,10 +119,20 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
     });
   };
 
-  const unreadCount = useMemo(() => (notifications || []).filter(n => !n.read).length, [notifications]);
+  const unreadCount = useMemo(() => (notifications || []).filter(n => n.status === 'pending').length, [notifications]);
 
   return (
-    <NotificationsContext.Provider value={{ notifications: notifications || [], unreadCount, isLoading, addNotification, markAsRead, markAllAsRead, clearAll }}>
+    <NotificationsContext.Provider value={{ 
+      notifications: notifications || [], 
+      unreadCount, 
+      isLoading, 
+      addNotification, 
+      markAsRead, 
+      markAllAsRead, 
+      updateStatus,
+      deleteNotification,
+      clearAll 
+    }}>
       {children}
     </NotificationsContext.Provider>
   );
