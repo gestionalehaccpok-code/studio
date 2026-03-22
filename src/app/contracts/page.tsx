@@ -167,6 +167,7 @@ export default function ContrattiPage() {
 
   const [isImportTraineeModalOpen, setIsImportTraineeModalOpen] = useState(false);
   const [targetTraineeItemIdx, setTargetTraineeItemIdx] = useState<number | null>(null);
+  const [selectedImportTraineeIds, setSelectedImportTraineeIds] = useState<string[]>([]);
 
   const traineeFileInputRef = useRef<HTMLInputElement>(null);
   const attachmentInputRef = useRef<HTMLInputElement>(null);
@@ -311,6 +312,22 @@ export default function ContrattiPage() {
     return list;
   }, [newContractData.installmentsCount, newContractData.initialPayment, grandTotal, newContractData.startDate]);
 
+  const allAvailableTrainees = useMemo(() => {
+    const list: TraineeInfo[] = [];
+    const seenKeys = new Set<string>();
+    
+    newContractData.items?.forEach((item) => {
+      item.trainees?.forEach(t => {
+        const key = `${t.name}-${t.birthDate}`;
+        if (!seenKeys.has(key)) {
+          list.push(t);
+          seenKeys.add(key);
+        }
+      });
+    });
+    return list;
+  }, [newContractData.items]);
+
   const handleNextStep = () => {
     if (wizardStep === 1) {
       if (isCreatingNewClient) {
@@ -376,6 +393,30 @@ export default function ContrattiPage() {
     nextItems[itemIdx] = { ...item, trainees: updatedTrainees, qty: updatedTrainees.length };
     setNewContractData({ ...newContractData, items: nextItems });
     setTraineeForm({ name: "", jobRole: "", birthPlace: "", birthDate: "", email: "", phone: "", isFree: false });
+  };
+
+  const handleImportTrainees = () => {
+    if (targetTraineeItemIdx === null || selectedImportTraineeIds.length === 0) return;
+    
+    const nextItems = [...(newContractData.items || [])];
+    const targetItem = nextItems[targetTraineeItemIdx];
+    const existingTrainees = targetItem.trainees || [];
+    
+    const traineesToAdd = allAvailableTrainees.filter(t => 
+      selectedImportTraineeIds.includes(t.id!) && 
+      !existingTrainees.some(ext => ext.name === t.name && ext.birthDate === t.birthDate)
+    ).map(t => ({ ...t, id: `TRN-${Date.now()}-${Math.random()}` }));
+
+    nextItems[targetTraineeItemIdx] = {
+      ...targetItem,
+      trainees: [...existingTrainees, ...traineesToAdd],
+      qty: existingTrainees.length + traineesToAdd.length
+    };
+
+    setNewContractData({ ...newContractData, items: nextItems });
+    setIsImportTraineeModalOpen(false);
+    setSelectedImportTraineeIds([]);
+    toast({ title: "Corsisti Importati", description: `Aggiunti ${traineesToAdd.length} corsisti alla lavorazione.` });
   };
 
   const handleSaveContract = (status: 'active' | 'draft') => {
@@ -792,9 +833,11 @@ export default function ContrattiPage() {
                                   <AlertDialogHeader>
                                     <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
                                     <AlertDialogTitle className="text-2xl font-black">Elimina Contratto</AlertDialogTitle>
-                                    <AlertDialogDescription className="text-sm font-medium text-slate-600">
-                                      Sei sicuro di voler eliminare il contratto <strong>{job.id}</strong>? L'operazione è irreversibile e cancellerà tutte le scadenze e le lavorazioni collegate.
-                                    </AlertDialogDescription>
+                                    <AlertDialogHeader>
+                                      <DialogDescription className="text-sm font-medium text-slate-600">
+                                        Sei sicuro di voler eliminare il contratto <strong>{job.id}</strong>? L'operazione è irreversibile e cancellerà tutte le scadenze e le lavorazioni collegate.
+                                      </DialogDescription>
+                                    </AlertDialogHeader>
                                   </AlertDialogHeader>
                                   <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
                                     <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
@@ -941,7 +984,14 @@ export default function ContrattiPage() {
                                 <p className="text-[10px] font-black uppercase text-primary tracking-widest">Elenco Corsisti ({item.trainees?.length || 0})</p>
                               </div>
                               <div className="flex gap-2">
-                                <Button variant="outline" size="sm" className="h-9 rounded-xl text-[10px] font-black uppercase gap-2 border-primary text-primary" onClick={() => { setTargetTraineeItemIdx(idx); setIsImportTraineeModalOpen(true); }}><Import className="h-4 w-4" /> Importa</Button>
+                                <Button 
+                                  variant="outline" 
+                                  size="sm" 
+                                  className="h-9 rounded-xl text-[10px] font-black uppercase gap-2 border-primary text-primary" 
+                                  onClick={() => { setTargetTraineeItemIdx(idx); setSelectedImportTraineeIds([]); setIsImportTraineeModalOpen(true); }}
+                                >
+                                  <Import className="h-4 w-4" /> Importa
+                                </Button>
                                 <Button variant="outline" size="sm" className="h-9 rounded-xl text-[10px] font-black uppercase gap-2 border-primary text-primary" onClick={() => traineeFileInputRef.current?.click()}><Scan className="h-4 w-4" /> AI Scan</Button>
                               </div>
                             </div>
@@ -1112,6 +1162,66 @@ export default function ContrattiPage() {
                 {wizardStep < 6 && <Button onClick={handleNextStep} className="font-black h-12 px-12 rounded-xl gap-2 shadow-lg">Prosegui <ArrowRight className="h-4 w-4" /></Button>}
                 {wizardStep === 6 && <Button onClick={()=>handleSaveContract('active')} disabled={signatureMethod === 'grafica' ? !hasSignature : enteredOtp !== randomOtp} className="font-black h-12 px-12 rounded-xl bg-primary text-white shadow-xl shadow-primary/20 gap-2">Finalizza ed Acquisisci <CheckCircle2 className="h-4 w-4" /></Button>}
               </div>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Importazione Corsisti */}
+        <Dialog open={isImportTraineeModalOpen} onOpenChange={setIsImportTraineeModalOpen}>
+          <DialogContent className="sm:max-w-[600px] rounded-3xl border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-6 bg-slate-50 border-b">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-primary/10 text-primary rounded-xl"><Users className="h-6 w-6" /></div>
+                <div>
+                  <DialogTitle className="text-xl font-black">Importa Corsisti</DialogTitle>
+                  <p className="text-[10px] font-bold uppercase text-primary">Seleziona dai partecipanti già inseriti in questa lavorazione</p>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="p-6">
+              <ScrollArea className="h-[350px] pr-4">
+                <div className="space-y-3">
+                  {allAvailableTrainees.map((trainee) => {
+                    const isAlreadyInCurrent = targetTraineeItemIdx !== null && 
+                      newContractData.items?.[targetTraineeItemIdx]?.trainees?.some(t => t.name === trainee.name && t.birthDate === trainee.birthDate);
+                    
+                    return (
+                      <div 
+                        key={trainee.id} 
+                        className={cn(
+                          "p-4 rounded-2xl border flex items-center gap-4 transition-all",
+                          isAlreadyInCurrent ? "bg-slate-50 opacity-50 cursor-not-allowed" : "bg-white hover:border-primary/30 cursor-pointer"
+                        )}
+                        onClick={() => !isAlreadyInCurrent && setSelectedImportTraineeIds(prev => prev.includes(trainee.id!) ? prev.filter(id => id !== trainee.id) : [...prev, trainee.id!])}
+                      >
+                        <Checkbox 
+                          id={`import-${trainee.id}`} 
+                          checked={selectedImportTraineeIds.includes(trainee.id!)} 
+                          disabled={isAlreadyInCurrent}
+                          onCheckedChange={() => {}} // Gestito da onClick del container
+                        />
+                        <div className="flex-1 min-w-0">
+                          <p className="font-black text-xs uppercase text-slate-700 truncate">{trainee.name}</p>
+                          <p className="text-[9px] text-muted-foreground font-bold uppercase truncate">{trainee.jobRole} • {trainee.birthPlace}</p>
+                        </div>
+                        {isAlreadyInCurrent && <Badge variant="outline" className="text-[8px] font-black uppercase h-5 bg-white">GIA' PRESENTE</Badge>}
+                      </div>
+                    );
+                  })}
+                  {allAvailableTrainees.length === 0 && (
+                    <div className="h-40 flex flex-col items-center justify-center text-center p-8 bg-slate-50 rounded-2xl border border-dashed">
+                      <Users className="h-8 w-8 text-slate-300 mb-2" />
+                      <p className="text-xs font-bold text-slate-400">Nessun corsista inserito in altre righe.</p>
+                    </div>
+                  )}
+                </div>
+              </ScrollArea>
+            </div>
+            <DialogFooter className="p-6 bg-slate-50 border-t flex items-center justify-between">
+              <Button variant="ghost" onClick={() => setIsImportTraineeModalOpen(false)}>Annulla</Button>
+              <Button onClick={handleImportTrainees} disabled={selectedImportTraineeIds.length === 0} className="font-black rounded-xl px-10 h-11 shadow-lg shadow-primary/20">
+                Importa Selezionati ({selectedImportTraineeIds.length})
+              </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -1477,7 +1587,7 @@ export default function ContrattiPage() {
               </div>
               <Alert className="bg-blue-50 border-blue-100">
                 <Info className="h-4 w-4 text-blue-600" />
-                <AlertDescription className="text-[10px] font-bold text-blue-800 leading-tight">
+                <AlertDescription className="text-[11px] text-blue-800 leading-tight">
                   La rata verrà marcata come saldata e l'importo aggiunto al totale incassato del contratto.
                 </AlertDescription>
               </Alert>
