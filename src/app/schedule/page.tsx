@@ -51,7 +51,8 @@ import {
   ChevronsLeft,
   ChevronsRight,
   MapPin,
-  Globe
+  Globe,
+  Filter
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -925,7 +926,7 @@ export default function ScadenzarioPage() {
                           </div>
                           <div className="grid grid-cols-1 md:grid-cols-4 gap-6 pt-4 border-t border-dashed">
                             <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Data Primo Inserimento</Label><Input type="date" className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={item.startDate} onChange={e => handleUpdatePlannedItem(item.id, { startDate: e.target.value })} /></div>
-                            <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Frequenza (Mesi)</Label>
+                            <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-500">Frequenza (Mesi)</Label>
                               <Select value={item.duration.toString()} onValueChange={v => handleUpdatePlannedItem(item.id, { duration: parseInt(v) })}>
                                 <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold"><SelectValue /></SelectTrigger>
                                 <SelectContent>{Array.from({ length: 60 }, (_, i) => i + 1).map(m => (<SelectItem key={m} value={m.toString()}>{m} Mesi</SelectItem>))}</SelectContent>
