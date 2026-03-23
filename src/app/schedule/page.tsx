@@ -313,7 +313,7 @@ export default function ScadenzarioPage() {
       } catch (e) { matchesDate = true; }
       
       return matchesClient && matchesService && matchesTrainee && matchesCity && matchesStatus && matchesConsultant && matchesRegion && matchesProvince && matchesDate && matchesCategory && matchesSubcategory;
-    }).sort((a, b) => a.deadline.localeCompare(b.deadline));
+    }).sort((a, b) => b.deadline.localeCompare(a.deadline));
   }, [allPendingItems, searchClient, serviceIdFilter, searchTrainee, searchCity, statusFilter, consultantFilter, regionFilter, provinceFilter, dateFrom, dateTo, categoryFilter, subcategoryFilter]);
 
   const paginatedItems = useMemo(() => {
@@ -537,16 +537,38 @@ export default function ScadenzarioPage() {
     const itemIdx = selectedManageItem.itemIndex;
     const currentItem = { ...nextItems[itemIdx] };
     
+    // Apply status change
     if (newStatus === 'not_renewed') {
       if (!nonRenewalReason.trim()) return;
       currentItem.status = 'not_renewed';
       currentItem.nonRenewalReason = nonRenewalReason.trim();
     } else {
-      // Automazione: Replicazione occorrenza futura al completamento
-      if (newStatus === 'completed' && selectedManageItem.status !== 'completed') {
-        const duration = parseInt(editDuration) || 12;
-        const nextDate = addMonths(parseISO(currentItem.plannedDeadline!), duration);
-        
+      currentItem.status = newStatus as any;
+    }
+
+    // Update reference in nextItems before further logic
+    nextItems[itemIdx] = currentItem;
+
+    // Automazione: Replicazione occorrenza futura al completamento
+    if (newStatus === 'completed' && selectedManageItem.status !== 'completed') {
+      const duration = parseInt(editDuration) || 12;
+      const nextDate = addMonths(parseISO(currentItem.plannedDeadline!), duration);
+      const traineeId = currentItem.trainees?.[0]?.id;
+
+      // Se è già presente una scadenza in "pending" per questo servizio (e corsista), non replichiamo
+      const hasExistingPending = jobs
+        .filter(j => j.clientId === selectedManageItem.clientId && j.status === 'scheduled')
+        .some(j => {
+          const itemsToSearch = j.id === job.id ? nextItems : (j.items || []);
+          return itemsToSearch.some(it => 
+            it.status === 'pending' && 
+            it.serviceId === currentItem.serviceId &&
+            ((!traineeId && (!it.trainees || it.trainees.length === 0)) || 
+             (traineeId && it.trainees?.[0]?.id === traineeId))
+          );
+        });
+
+      if (!hasExistingPending) {
         const replicatedItem: ContractLineItem = {
           ...currentItem,
           status: 'pending',
@@ -554,11 +576,10 @@ export default function ScadenzarioPage() {
           completionNotes: undefined,
           completionAttachments: undefined,
           suspensionInfo: undefined,
-          assignmentNotes: undefined // Reset note per la nuova occorrenza
+          assignmentNotes: undefined
         };
         nextItems.push(replicatedItem);
       }
-      currentItem.status = newStatus as any;
     }
 
     if (isAdminOrOffice) {
@@ -587,7 +608,9 @@ export default function ScadenzarioPage() {
       }
     }
 
+    // Ensure the latest version of currentItem is in nextItems
     nextItems[itemIdx] = currentItem;
+    
     updateJob(job.id, { items: nextItems });
     setIsManageModalOpen(false);
     toast({ title: "Scadenza Aggiornata" });
@@ -1138,7 +1161,7 @@ export default function ScadenzarioPage() {
                             <div className="pt-6 border-t border-dashed space-y-4">
                               <div className="flex items-center justify-between"><h5 className="text-[10px] font-black uppercase text-primary flex items-center gap-2"><Users className="h-4 w-4" /> Gestione Corsisti ({item.trainees?.length || 0})</h5></div>
                               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">{item.trainees?.map((t, idx) => (
-                                <div key={t.id || idx} className="p-3 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100"><div className="min-w-0"><p className="text-xs font-black uppercase truncate">{t.name}</p><p className="text-[9px] text-muted-foreground font-bold truncate">{t.jobRole} • {t.birthPlace} ({t.birthDate ? format(parseISO(t.birthDate), 'dd/MM/yy') : '-'})</p></div><Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleRemoveTrainee(item.id, t.id!)}><X className="h-3.5 w-3.5" /></Button></div>))}
+                                <div key={t.id || idx} className="p-3 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100"><div className="min-w-0"><p className="text-xs font-black uppercase truncate"></p><p className="text-[9px] text-muted-foreground font-bold truncate">{t.jobRole} • {t.birthPlace} ({t.birthDate ? format(parseISO(t.birthDate), 'dd/MM/yy') : '-'})</p></div><Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleRemoveTrainee(item.id, t.id!)}><X className="h-3.5 w-3.5" /></Button></div>))}
                               </div>
                               <div className="p-6 bg-slate-50/50 rounded-2xl border border-dashed space-y-4">
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
