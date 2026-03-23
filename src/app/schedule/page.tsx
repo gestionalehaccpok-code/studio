@@ -542,6 +542,22 @@ export default function ScadenzarioPage() {
       currentItem.status = 'not_renewed';
       currentItem.nonRenewalReason = nonRenewalReason.trim();
     } else {
+      // Automazione: Replicazione occorrenza futura al completamento
+      if (newStatus === 'completed' && selectedManageItem.status !== 'completed') {
+        const duration = parseInt(editDuration) || 12;
+        const nextDate = addMonths(parseISO(currentItem.plannedDeadline!), duration);
+        
+        const replicatedItem: ContractLineItem = {
+          ...currentItem,
+          status: 'pending',
+          plannedDeadline: format(nextDate, 'yyyy-MM-dd'),
+          completionNotes: undefined,
+          completionAttachments: undefined,
+          suspensionInfo: undefined,
+          assignmentNotes: undefined // Reset note per la nuova occorrenza
+        };
+        nextItems.push(replicatedItem);
+      }
       currentItem.status = newStatus as any;
     }
 
