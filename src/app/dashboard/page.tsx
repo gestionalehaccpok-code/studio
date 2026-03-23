@@ -81,6 +81,7 @@ export default function DashboardPage() {
   const isSuperadmin = currentUserProfile?.role === 'superadmin';
   const isOffice = currentUserProfile?.role === 'ufficio';
   const isConsultant = currentUserProfile?.role === 'consulente' || currentUserProfile?.role === 'capo area';
+  const isAdminOrOffice = isSuperadmin || isOffice;
 
   const accessibleData = useMemo(() => {
     if (!currentUserProfile || !isMounted) return { jobs: [], clients: [] };
@@ -188,7 +189,6 @@ export default function DashboardPage() {
   const analyticalData = useMemo(() => {
     if (!isMounted) return null;
     
-    // Utilizziamo accessibleData.jobs per garantire che ogni utente veda solo i propri dati (o globali per superadmin/ufficio)
     const activeJobs = accessibleData.jobs.filter(job => job.status === 'active');
     const serviceCount: Record<string, number> = {};
     let totalItemsCount = 0;
