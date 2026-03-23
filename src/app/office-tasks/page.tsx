@@ -43,7 +43,8 @@ import {
   MessageSquare,
   History,
   CheckCircle,
-  Download
+  Download,
+  UserCheck
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -81,6 +82,7 @@ export default function OfficeTasksPage() {
   const [isMounted, setIsMounted] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [consultantFilter, setConsultantFilter] = useState("all");
   const [expandedTasks, setExpandedTasks] = useState<string[]>([]);
   const [viewingContractId, setViewingContractId] = useState<string | null>(null);
 
@@ -97,6 +99,8 @@ export default function OfficeTasksPage() {
     if (!authUser) return null;
     return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
   }, [authUser, users]);
+
+  const isAdminOrOffice = useMemo(() => currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio', [currentUserProfile]);
 
   const formatDisplayDate = (dateStr?: string) => {
     if (!dateStr || dateStr.trim() === '') return '—';
@@ -117,6 +121,7 @@ export default function OfficeTasksPage() {
       .filter(job => job.globalAssignedToIds?.includes(profileId))
       .map(job => {
         const client = clients.find(c => c.id === job.clientId);
+        const creator = users.find(u => u.id === job.createdBy);
         return {
           id: job.id,
           name: client?.name || job.id,
@@ -126,19 +131,25 @@ export default function OfficeTasksPage() {
           globalChecklist: job.globalChecklist || [],
           items: job.items || [],
           createdBy: job.createdBy,
+          creatorName: creator?.name || 'Sistema',
           clientId: job.clientId
         };
       })
       .sort((a, b) => a.deadline.localeCompare(b.deadline));
-  }, [jobs, currentUserProfile, clients, isMounted]);
+  }, [jobs, currentUserProfile, clients, isMounted, users]);
 
   const filteredTasks = useMemo(() => {
     return globalTasks.filter(t => {
       const matchesSearch = t.clientName.toLowerCase().includes(searchQuery.toLowerCase()) || t.id.toLowerCase().includes(searchQuery.toLowerCase());
       const matchesStatus = statusFilter === "all" || t.status === statusFilter;
-      return matchesSearch && matchesStatus;
+      const matchesConsultant = consultantFilter === "all" || t.createdBy === consultantFilter;
+      return matchesSearch && matchesStatus && matchesConsultant;
     });
-  }, [globalTasks, searchQuery, statusFilter]);
+  }, [globalTasks, searchQuery, statusFilter, consultantFilter]);
+
+  const availableConsultantsForFilter = useMemo(() => {
+    return users.filter(u => u.role === 'consulente' || u.role === 'capo area');
+  }, [users]);
 
   const selectedViewContract = useMemo(() => jobs.find(j => j.id === viewingContractId), [jobs, viewingContractId]);
 
@@ -149,7 +160,6 @@ export default function OfficeTasksPage() {
     let updatedItems = job.items ? [...job.items] : [];
     let updatedGlobalChecklist = job.globalChecklist ? [...job.globalChecklist] : [];
 
-    // Aggiornamento della voce specifica
     if (itemIdx === 'global') {
       updatedGlobalChecklist = updatedGlobalChecklist.map(chk => {
         if (chk.id === checklistId) {
@@ -180,7 +190,6 @@ export default function OfficeTasksPage() {
       }
     }
 
-    // Calcolo automatico dello stato globale basato su TUTTE le checklist
     const allServiceItems = updatedItems.flatMap(i => i.operationalChecklist || []);
     const allChecklistItems = [...allServiceItems, ...updatedGlobalChecklist];
     
@@ -199,7 +208,6 @@ export default function OfficeTasksPage() {
       }
     }
 
-    // Aggiornamento unico in Firestore
     updateJob(contractId, { 
       items: updatedItems, 
       globalChecklist: updatedGlobalChecklist,
@@ -324,7 +332,7 @@ export default function OfficeTasksPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-black tracking-tighter mb-2">Le mie Lavorazioni</h1>
-            <p className="text-muted-foreground font-medium text-sm">Focalizza l'attention sulle attività in attesa e in corso per i contratti attivi.</p>
+            <p className="text-muted-foreground font-medium text-sm">Focalizza l'attenzione sulle attività in attesa e in corso per i contratti attivi.</p>
           </div>
           <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20 px-4 py-1.5 rounded-full font-bold">
             {filteredTasks.length} Commesse Operative
@@ -334,7 +342,7 @@ export default function OfficeTasksPage() {
         <Card className="shadow-sm border-none bg-white">
           <CardHeader className="pb-4 border-b bg-slate-50/30">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="flex flex-1 max-w-2xl gap-4">
+              <div className="flex flex-1 max-w-4xl gap-4">
                 <div className="relative flex-1">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input 
@@ -344,17 +352,34 @@ export default function OfficeTasksPage() {
                     onChange={(e) => setSearchQuery(e.target.value)}
                   />
                 </div>
-                <Select value={statusFilter} onValueChange={setStatusFilter}>
-                  <SelectTrigger className="w-[180px] h-10 rounded-xl bg-slate-100/50 border-none shadow-inner text-sm font-bold">
-                    <SelectValue placeholder="Tutti gli stati" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Tutti gli stati</SelectItem>
-                    <SelectItem value="pending">In attesa</SelectItem>
-                    <SelectItem value="in_progress">In corso</SelectItem>
-                    <SelectItem value="completed">Completati</SelectItem>
-                  </SelectContent>
-                </Select>
+                <div className="w-[180px]">
+                  <Select value={statusFilter} onValueChange={setStatusFilter}>
+                    <SelectTrigger className="h-10 rounded-xl bg-slate-100/50 border-none shadow-inner text-sm font-bold">
+                      <SelectValue placeholder="Tutti gli stati" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Tutti gli stati</SelectItem>
+                      <SelectItem value="pending">In attesa</SelectItem>
+                      <SelectItem value="in_progress">In corso</SelectItem>
+                      <SelectItem value="completed">Completati</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                {isAdminOrOffice && (
+                  <div className="w-[200px]">
+                    <Select value={consultantFilter} onValueChange={setConsultantFilter}>
+                      <SelectTrigger className="h-10 rounded-xl bg-slate-100/50 border-none shadow-inner text-sm font-bold">
+                        <SelectValue placeholder="Filtra Consulente" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">Tutti i consulenti</SelectItem>
+                        {availableConsultantsForFilter.map(u => (
+                          <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
               </div>
             </div>
           </CardHeader>
@@ -365,6 +390,7 @@ export default function OfficeTasksPage() {
                   <TableHead className="font-black uppercase text-[10px] pl-6">Stato</TableHead>
                   <TableHead className="font-black uppercase text-[10px]">Protocollo / Attività</TableHead>
                   <TableHead className="font-black uppercase text-[10px]">Cliente</TableHead>
+                  {isAdminOrOffice && <TableHead className="font-black uppercase text-[10px]">Inviato Da</TableHead>}
                   <TableHead className="font-black uppercase text-[10px]">Scadenza Consegna</TableHead>
                   <TableHead className="text-right font-black uppercase text-[10px] pr-6">Azioni</TableHead>
                 </TableRow>
@@ -385,6 +411,14 @@ export default function OfficeTasksPage() {
                         </div>
                       </TableCell>
                       <TableCell className="text-sm font-medium text-slate-600">{task.clientName}</TableCell>
+                      {isAdminOrOffice && (
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <div className="p-1 bg-primary/5 text-primary rounded-md"><UserCheck className="h-3 w-3" /></div>
+                            <span className="text-[10px] font-black uppercase text-slate-500">{task.creatorName}</span>
+                          </div>
+                        </TableCell>
+                      )}
                       <TableCell className="text-xs font-bold text-slate-600">{formatDisplayDate(task.deadline)}</TableCell>
                       <TableCell className="text-right pr-6">
                         <div className="flex justify-end gap-2">
@@ -398,7 +432,7 @@ export default function OfficeTasksPage() {
                     </TableRow>
                     {expandedTasks.includes(task.id) && (
                       <TableRow className="bg-primary/[0.03]">
-                        <TableCell colSpan={5} className="p-0">
+                        <TableCell colSpan={isAdminOrOffice ? 6 : 5} className="p-0">
                           <div className="p-8 border-b border-primary/10 grid grid-cols-1 md:grid-cols-2 gap-10">
                             <div className="space-y-4">
                               <h4 className="text-[10px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><ShieldCheck className="h-3.5 w-3.5" /> Checklist Generale</h4>
@@ -492,7 +526,7 @@ export default function OfficeTasksPage() {
                 ))}
                 {filteredTasks.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={5} className="h-64 text-center">
+                    <TableCell colSpan={isAdminOrOffice ? 6 : 5} className="h-64 text-center">
                       <div className="flex flex-col items-center justify-center gap-3 text-muted-foreground">
                         <div className="bg-slate-50 p-6 rounded-full mb-2">
                           <CheckCircle2 className="h-12 w-12 opacity-10" />
