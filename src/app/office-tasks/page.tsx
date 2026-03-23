@@ -73,7 +73,7 @@ export default function OfficeTasksPage() {
   const { jobs, updateJob } = useJobs();
   const { clients } = useClients();
   const { users } = useUsers();
-  const { services: catalogServices } = useServices();
+  const { catalogServices } = useServices();
   const { addNotification } = useNotifications();
   const { user: authUser } = useUser();
   const { toast } = useToast();
@@ -142,59 +142,69 @@ export default function OfficeTasksPage() {
 
   const selectedViewContract = useMemo(() => jobs.find(j => j.id === viewingContractId), [jobs, viewingContractId]);
 
-  const handleUpdateGlobalStatusFromChecklist = (contractId: string, items: ContractLineItem[], globalChecklist: OperationalChecklistItem[]) => {
-    const allServiceItems = items.flatMap(i => i.operationalChecklist || []);
-    const allChecklistItems = [...allServiceItems, ...globalChecklist];
-    
-    if (allChecklistItems.length === 0) return;
-
-    const completedCount = allChecklistItems.filter(c => c.completed).length;
-    let newStatus: 'pending' | 'in_progress' | 'completed' = 'pending';
-
-    if (completedCount === allChecklistItems.length) {
-      newStatus = 'completed';
-    } else if (completedCount > 0) {
-      newStatus = 'in_progress';
-    }
-
-    updateJob(contractId, { globalStatus: newStatus });
-  };
-
   const handleToggleChecklistItem = (contractId: string, itemIdx: number | 'global', checklistId: string) => {
     const job = jobs.find(j => j.id === contractId);
     if (!job || !currentUserProfile) return;
 
+    let updatedItems = job.items ? [...job.items] : [];
+    let updatedGlobalChecklist = job.globalChecklist ? [...job.globalChecklist] : [];
+
+    // Aggiornamento della voce specifica
     if (itemIdx === 'global') {
-      const checklist = [...(job.globalChecklist || [])];
-      const idx = checklist.findIndex(i => i.id === checklistId);
-      if (idx !== -1) {
-        const isDone = !checklist[idx].completed;
-        checklist[idx] = { 
-          ...checklist[idx], 
-          completed: isDone,
-          completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : null,
-          completedBy: isDone ? currentUserProfile.name : null
-        };
-        updateJob(contractId, { globalChecklist: checklist });
-        handleUpdateGlobalStatusFromChecklist(contractId, job.items || [], checklist);
-      }
+      updatedGlobalChecklist = updatedGlobalChecklist.map(chk => {
+        if (chk.id === checklistId) {
+          const isDone = !chk.completed;
+          return { 
+            ...chk, 
+            completed: isDone,
+            completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : undefined,
+            completedBy: isDone ? currentUserProfile.name : undefined
+          };
+        }
+        return chk;
+      });
     } else {
-      const items = [...(job.items || [])];
-      const subList = [...(items[itemIdx].operationalChecklist || [])];
+      const item = { ...updatedItems[itemIdx] };
+      const subList = item.operationalChecklist ? [...item.operationalChecklist] : [];
       const cIdx = subList.findIndex(c => c.id === checklistId);
       if (cIdx !== -1) {
         const isDone = !subList[cIdx].completed;
         subList[cIdx] = { 
           ...subList[cIdx], 
           completed: isDone,
-          completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : null,
-          completedBy: isDone ? currentUserProfile.name : null
+          completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : undefined,
+          completedBy: isDone ? currentUserProfile.name : undefined
         };
-        items[itemIdx].operationalChecklist = subList;
-        updateJob(contractId, { items });
-        handleUpdateGlobalStatusFromChecklist(contractId, items, job.globalChecklist || []);
+        item.operationalChecklist = subList;
+        updatedItems[itemIdx] = item;
       }
     }
+
+    // Calcolo automatico dello stato globale basato su TUTTE le checklist
+    const allServiceItems = updatedItems.flatMap(i => i.operationalChecklist || []);
+    const allChecklistItems = [...allServiceItems, ...updatedGlobalChecklist];
+    
+    let newGlobalStatus: 'pending' | 'in_progress' | 'completed' = job.globalStatus || 'pending';
+    
+    if (allChecklistItems.length > 0) {
+      const completedCount = allChecklistItems.filter(c => c.completed).length;
+      const totalCount = allChecklistItems.length;
+
+      if (completedCount === totalCount) {
+        newGlobalStatus = 'completed';
+      } else if (completedCount > 0) {
+        newGlobalStatus = 'in_progress';
+      } else {
+        newGlobalStatus = 'pending';
+      }
+    }
+
+    // Aggiornamento unico in Firestore
+    updateJob(contractId, { 
+      items: updatedItems, 
+      globalChecklist: updatedGlobalChecklist,
+      globalStatus: newGlobalStatus 
+    });
   };
 
   const handleUpdateGlobalStatus = (contractId: string, newStatus: string) => {
@@ -223,7 +233,6 @@ export default function OfficeTasksPage() {
 
     updateJob(targetContractId, { items: nextItems });
 
-    // Identifica il consulente a cui inviare la notifica
     const client = clients.find(c => c.id === job.clientId);
     const consultantId = client?.assignedUserIds?.find(uid => {
       const u = users.find(x => x.id === uid);
@@ -244,7 +253,7 @@ export default function OfficeTasksPage() {
         reason: suspensionData.trim(),
         authorId: currentUserProfile.id,
         authorName: currentUserProfile.name,
-        consultantId: consultantId // Aggiunto per permettere al consulente di vedere la notifica
+        consultantId: consultantId
       }
     });
 
@@ -399,7 +408,7 @@ export default function OfficeTasksPage() {
                                     <Checkbox id={item.id} checked={item.completed} onCheckedChange={() => handleToggleChecklistItem(task.id, 'global', item.id)} />
                                     <div className="flex-1">
                                       <Label htmlFor={item.id} className={cn("text-xs font-bold cursor-pointer", item.completed && "line-through text-muted-foreground")}>{item.label}</Label>
-                                      {item.completedAt && <p className="text-[9px] text-green-600 font-medium mt-0.5">Completato il {item.completedAt}</p>}
+                                      {item.completedAt && <p className="text-[9px] text-green-600 font-medium mt-0.5">Completato il {item.completedAt} da {item.completedBy}</p>}
                                     </div>
                                   </div>
                                 ))}
@@ -462,7 +471,10 @@ export default function OfficeTasksPage() {
                                         {(item.operationalChecklist || []).map((chk: any) => (
                                           <div key={chk.id} className="flex items-center gap-2">
                                             <Checkbox checked={chk.completed} onCheckedChange={() => handleToggleChecklistItem(task.id, idx, chk.id)} />
-                                            <span className={cn("text-[10px] font-bold text-slate-500", chk.completed && "line-through text-muted-foreground")}>{chk.label}</span>
+                                            <div className="flex flex-col">
+                                              <span className={cn("text-[10px] font-bold text-slate-500", chk.completed && "line-through text-muted-foreground")}>{chk.label}</span>
+                                              {chk.completedAt && <p className="text-[8px] text-green-600 font-black uppercase mt-0.5">OK: {chk.completedAt}</p>}
+                                            </div>
                                           </div>
                                         ))}
                                         {(!item.operationalChecklist || item.operationalChecklist.length === 0) && <p className="text-[9px] italic text-muted-foreground text-center">Nessuna voce dedicata.</p>}
@@ -642,7 +654,6 @@ export default function OfficeTasksPage() {
                   <ScrollArea className="flex-1 w-full">
                     <div className="p-10 flex flex-col items-center pb-20">
                       <div id="contract-graphical-view" className="w-full max-w-[210mm] bg-white shadow-2xl p-[20mm] min-h-[297mm] text-slate-800 flex flex-col font-serif relative">
-                        {/* Header Documento */}
                         <div className="flex justify-between items-start border-b-2 border-primary pb-8 mb-10">
                           <div className="space-y-2">
                             {logo && <img src={logo.imageUrl} alt="Logo" width="160" className="mb-4 object-contain" />}
@@ -660,7 +671,6 @@ export default function OfficeTasksPage() {
                           </div>
                         </div>
 
-                        {/* Dati Parti */}
                         <div className="grid grid-cols-2 gap-12 mb-12">
                           <div className="space-y-3">
                             <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Committente</h3>
@@ -683,7 +693,6 @@ export default function OfficeTasksPage() {
                           </div>
                         </div>
 
-                        {/* Elenco Prestazioni */}
                         <div className="space-y-6 mb-12">
                           <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Oggetto della Commissione</h3>
                           <div className="border rounded-xl overflow-hidden shadow-sm">
@@ -719,7 +728,6 @@ export default function OfficeTasksPage() {
                           </div>
                         </div>
 
-                        {/* Riepilogo Economico e Pagamento */}
                         <div className="grid grid-cols-2 gap-8 mb-16">
                           <div className="space-y-4">
                             <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Modalità di Pagamento</h3>
@@ -761,7 +769,6 @@ export default function OfficeTasksPage() {
                           </div>
                         </div>
 
-                        {/* Firme */}
                         <div className="mt-auto pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-200">
                           <div className="flex-1">
                             <p className="text-[9px] font-black uppercase text-slate-400 mb-12">Il Committente (Sottoscrizione Digitale)</p>
