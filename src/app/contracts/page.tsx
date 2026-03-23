@@ -1288,91 +1288,95 @@ export default function ContrattiPage() {
                 </div>
                 
                 <div className="flex-1 overflow-hidden bg-slate-50/30">
-                  <TabsContent value="team" className="h-full m-0 p-8">
-                    <Card className="max-w-2xl mx-auto p-8 rounded-[2rem] border-none shadow-xl bg-white space-y-6">
-                      <div className="flex items-center gap-3 border-b pb-4">
-                        <div className="p-2 bg-blue-100 text-blue-600 rounded-lg"><UserCheck className="h-5 w-5" /></div>
-                        <h4 className="text-sm font-black uppercase text-slate-800">Seleziona Responsabili Lavorazione</h4>
-                      </div>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-6 rounded-2xl border border-dashed">
-                        {allUsers.filter(u => u.role === 'ufficio' || u.role === 'superadmin').map(user => (
-                          <div key={user.id} className="flex items-center space-x-3 p-3 bg-white rounded-xl border shadow-sm transition-all hover:ring-2 ring-blue-500/10">
-                            <Checkbox 
-                              id={`assign-${user.id}`} 
-                              checked={(selectedOperationalContract?.globalAssignedToIds || []).includes(user.id)}
-                              onCheckedChange={(checked) => {
-                                const current = selectedOperationalContract?.globalAssignedToIds || [];
-                                const next = checked ? [...current, user.id] : current.filter(id => id !== user.id);
-                                if (selectedOperationalContract) updateJob(selectedOperationalContract.id, { globalAssignedToIds: next });
-                              }}
-                            />
-                            <Label htmlFor={`assign-${user.id}`} className="flex-1 cursor-pointer">
-                              <p className="font-bold text-xs uppercase text-slate-700">{user.name}</p>
-                              <p className="text-[9px] font-black text-blue-600 uppercase">{user.role}</p>
-                            </Label>
-                          </div>
-                        ))}
-                      </div>
-                      <Alert className="bg-blue-50 border-blue-100">
-                        <Info className="h-4 w-4 text-blue-600" />
-                        <AlertDescription className="text-[10px] font-bold text-blue-800 leading-relaxed uppercase">Gli utenti selezionati visualizzeranno questa pratica nella sezione "Le mie Lavorazioni".</AlertDescription>
-                      </Alert>
-                    </Card>
+                  <TabsContent value="team" className="h-full m-0">
+                    <ScrollArea className="h-full p-8">
+                      <Card className="max-w-2xl mx-auto p-8 rounded-[2rem] border-none shadow-xl bg-white space-y-6">
+                        <div className="flex items-center gap-3 border-b pb-4">
+                          <div className="p-2 bg-blue-100 text-blue-600 rounded-lg"><UserCheck className="h-5 w-5" /></div>
+                          <h4 className="text-sm font-black uppercase text-slate-800">Seleziona Responsabili Lavorazione</h4>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-6 rounded-2xl border border-dashed">
+                          {allUsers.filter(u => u.role === 'ufficio' || u.role === 'superadmin').map(user => (
+                            <div key={user.id} className="flex items-center space-x-3 p-3 bg-white rounded-xl border shadow-sm transition-all hover:ring-2 ring-blue-500/10">
+                              <Checkbox 
+                                id={`assign-${user.id}`} 
+                                checked={(selectedOperationalContract?.globalAssignedToIds || []).includes(user.id)}
+                                onCheckedChange={(checked) => {
+                                  const current = selectedOperationalContract?.globalAssignedToIds || [];
+                                  const next = checked ? [...current, user.id] : current.filter(id => id !== user.id);
+                                  if (selectedOperationalContract) updateJob(selectedOperationalContract.id, { globalAssignedToIds: next });
+                                }}
+                              />
+                              <Label htmlFor={`assign-${user.id}`} className="flex-1 cursor-pointer">
+                                <p className="font-bold text-xs uppercase text-slate-700">{user.name}</p>
+                                <p className="text-[9px] font-black text-blue-600 uppercase">{user.role}</p>
+                              </Label>
+                            </div>
+                          ))}
+                        </div>
+                        <Alert className="bg-blue-50 border-blue-100">
+                          <Info className="h-4 w-4 text-blue-600" />
+                          <AlertDescription className="text-[10px] font-bold text-blue-800 leading-relaxed uppercase">Gli utenti selezionati visualizzeranno questa pratica nella sezione "Le mie Lavorazioni".</AlertDescription>
+                        </Alert>
+                      </Card>
+                    </ScrollArea>
                   </TabsContent>
 
-                  <TabsContent value="global" className="h-full m-0 p-8">
-                    <Card className="max-w-3xl mx-auto p-8 rounded-[2rem] border-none shadow-xl bg-white space-y-8">
-                      <div className="flex items-center justify-between border-b pb-4">
-                        <div className="flex items-center gap-3">
-                          <div className="p-2 bg-blue-100 text-blue-600 rounded-lg"><CheckCircle2 className="h-5 w-5" /></div>
-                          <h4 className="text-sm font-black uppercase text-slate-800">Checklist Operativa Globale</h4>
-                        </div>
-                        <Badge variant="secondary" className="bg-slate-100 text-slate-500 font-black text-[10px] uppercase">{(selectedOperationalContract?.globalChecklist || DEFAULT_GLOBAL_CHECKLIST).filter(c=>c.completed).length} / {(selectedOperationalContract?.globalChecklist || DEFAULT_GLOBAL_CHECKLIST).length} Completati</Badge>
-                      </div>
-                      
-                      <div className="space-y-4">
-                        {(selectedOperationalContract?.globalChecklist || DEFAULT_GLOBAL_CHECKLIST).map((chk) => (
-                          <div key={chk.id} className={cn("flex items-center gap-4 p-4 rounded-2xl border transition-all group", chk.completed ? "bg-green-50/50 border-green-100" : "bg-slate-50/50 border-slate-100")}>
-                            <Checkbox checked={chk.completed} onCheckedChange={() => handleToggleGlobalCheck(chk.id)} />
-                            <div className="flex-1">
-                              {editingCheckId === chk.id ? (
-                                <div className="flex gap-2 items-center">
-                                  <Input 
-                                    className="h-8 text-xs font-bold uppercase" 
-                                    value={editingCheckValue} 
-                                    onChange={e=>setEditingCheckValue(e.target.value)} 
-                                    autoFocus
-                                    onKeyDown={e=>e.key === 'Enter' && handleEditCheckItem(chk.id, editingCheckValue, 'global')}
-                                  />
-                                  <Button size="icon" variant="ghost" className="h-8 w-8 text-green-600" onClick={()=>handleEditCheckItem(chk.id, editingCheckValue, 'global')}><Check className="h-4 w-4" /></Button>
-                                </div>
-                              ) : (
-                                <p className={cn("text-xs font-bold uppercase", chk.completed ? "text-green-700 line-through" : "text-slate-700")}>{chk.label}</p>
-                              )}
-                              {chk.completedAt && <p className="text-[9px] font-black text-green-600 mt-1 flex items-center gap-1.5"><Clock className="h-2.5 w-2.5" /> Eseguito da {chk.completedBy} il {chk.completedAt}</p>}
-                            </div>
-                            <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                              <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" onClick={() => { setEditingCheckId(chk.id); setEditingCheckValue(chk.label); }}><Pencil className="h-3.5 w-3.5" /></Button>
-                              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDeleteCheckItem(chk.id, 'global')}><Trash2 className="h-3.5 w-3.5" /></Button>
-                            </div>
+                  <TabsContent value="global" className="h-full m-0">
+                    <ScrollArea className="h-full p-8">
+                      <Card className="max-w-3xl mx-auto p-8 rounded-[2rem] border-none shadow-xl bg-white space-y-8">
+                        <div className="flex items-center justify-between border-b pb-4">
+                          <div className="flex items-center gap-3">
+                            <div className="p-2 bg-blue-100 text-blue-600 rounded-lg"><CheckCircle2 className="h-5 w-5" /></div>
+                            <h4 className="text-sm font-black uppercase text-slate-800">Checklist Operativa Globale</h4>
                           </div>
-                        ))}
-                      </div>
-
-                      <div className="pt-6 border-t border-dashed">
-                        <Label className="text-[10px] font-black uppercase text-slate-400 mb-2 block ml-1">Aggiungi compito personalizzato</Label>
-                        <div className="flex gap-2">
-                          <Input 
-                            placeholder="Descrivi l'attività..." 
-                            className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-sm font-bold"
-                            value={newGlobalCheckItem}
-                            onChange={e=>setNewGlobalCheckItem(e.target.value)}
-                            onKeyDown={e=>e.key === 'Enter' && handleAddGlobalCheck()}
-                          />
-                          <Button onClick={handleAddGlobalCheck} className="rounded-xl h-11 px-6 font-black uppercase text-[10px]">Aggiungi</Button>
+                          <Badge variant="secondary" className="bg-slate-100 text-slate-500 font-black text-[10px] uppercase">{(selectedOperationalContract?.globalChecklist || DEFAULT_GLOBAL_CHECKLIST).filter(c=>c.completed).length} / {(selectedOperationalContract?.globalChecklist || DEFAULT_GLOBAL_CHECKLIST).length} Completati</Badge>
                         </div>
-                      </div>
-                    </Card>
+                        
+                        <div className="space-y-4">
+                          {(selectedOperationalContract?.globalChecklist || DEFAULT_GLOBAL_CHECKLIST).map((chk) => (
+                            <div key={chk.id} className={cn("flex items-center gap-4 p-4 rounded-2xl border transition-all group", chk.completed ? "bg-green-50/50 border-green-100" : "bg-slate-50/50 border-slate-100")}>
+                              <Checkbox checked={chk.completed} onCheckedChange={() => handleToggleGlobalCheck(chk.id)} />
+                              <div className="flex-1">
+                                {editingCheckId === chk.id ? (
+                                  <div className="flex gap-2 items-center">
+                                    <Input 
+                                      className="h-8 text-xs font-bold uppercase" 
+                                      value={editingCheckValue} 
+                                      onChange={e=>setEditingCheckValue(e.target.value)} 
+                                      autoFocus
+                                      onKeyDown={e=>e.key === 'Enter' && handleEditCheckItem(chk.id, editingCheckValue, 'global')}
+                                    />
+                                    <Button size="icon" variant="ghost" className="h-8 w-8 text-green-600" onClick={()=>handleEditCheckItem(chk.id, editingCheckValue, 'global')}><Check className="h-4 w-4" /></Button>
+                                  </div>
+                                ) : (
+                                  <p className={cn("text-xs font-bold uppercase", chk.completed ? "text-green-700 line-through" : "text-slate-700")}>{chk.label}</p>
+                                )}
+                                {chk.completedAt && <p className="text-[9px] font-black text-green-600 mt-1 flex items-center gap-1.5"><Clock className="h-2.5 w-2.5" /> Eseguito da {chk.completedBy} il {chk.completedAt}</p>}
+                              </div>
+                              <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" onClick={() => { setEditingCheckId(chk.id); setEditingCheckValue(chk.label); }}><Pencil className="h-3.5 w-3.5" /></Button>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDeleteCheckItem(chk.id, 'global')}><Trash2 className="h-3.5 w-3.5" /></Button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+
+                        <div className="pt-6 border-t border-dashed">
+                          <Label className="text-[10px] font-black uppercase text-slate-400 mb-2 block ml-1">Aggiungi compito personalizzato</Label>
+                          <div className="flex gap-2">
+                            <Input 
+                              placeholder="Descrivi l'attività..." 
+                              className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-sm font-bold"
+                              value={newGlobalCheckItem}
+                              onChange={e=>setNewGlobalCheckItem(e.target.value)}
+                              onKeyDown={e=>e.key === 'Enter' && handleAddGlobalCheck()}
+                            />
+                            <Button onClick={handleAddGlobalCheck} className="rounded-xl h-11 px-6 font-black uppercase text-[10px]">Aggiungi</Button>
+                          </div>
+                        </div>
+                      </Card>
+                    </ScrollArea>
                   </TabsContent>
 
                   <TabsContent value="services" className="h-full m-0">
