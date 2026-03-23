@@ -47,7 +47,8 @@ import {
   Paperclip,
   Users,
   Check,
-  MapPin
+  MapPin,
+  Copy
 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -253,6 +254,25 @@ export default function ClientsPage() {
       setIsAddModalOpen(false);
     }
     setSelectedClient(null);
+  };
+
+  const handleDuplicateClient = (client: Client) => {
+    const newId = `CLI-${Date.now()}`;
+    const duplicatedClient: Client = {
+      ...client,
+      id: newId,
+      name: `${client.name} (COPIA)`,
+      createdAt: new Date().toISOString(),
+      contractIds: [], // Non duplichiamo i contratti
+      documents: [], // Non duplichiamo i documenti caricati su storage
+      isArchived: false
+    };
+
+    addClient(JSON.parse(JSON.stringify(duplicatedClient)));
+    toast({ 
+      title: "Cliente Duplicato", 
+      description: `Creata una copia anagrafica di ${client.name}.` 
+    });
   };
 
   const handleArchiveClient = (id: string, archive: boolean) => {
@@ -581,7 +601,7 @@ export default function ClientsPage() {
               <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Cerca Cliente</Label>
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input placeholder="Ragione sociale o P.IVA..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs" value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} />
+                <Input placeholder="Ragione sociale..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs" value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} />
               </div>
             </div>
 
@@ -779,6 +799,25 @@ export default function ClientsPage() {
                             <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => { setSelectedClient(client); setFormData({ ...client }); setIsManageModalOpen(true); }} title="Vedi Dettagli">
                               <Eye className="h-4 w-4" />
                             </Button>
+
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" title="Duplica Anagrafica"><Copy className="h-4 w-4" /></Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                                <AlertDialogHeader>
+                                  <div className="p-4 bg-blue-50 text-blue-600 rounded-2xl w-fit mb-4"><Copy className="h-8 w-8" /></div>
+                                  <AlertDialogTitle className="text-2xl font-black">Duplica Cliente</AlertDialogTitle>
+                                  <AlertDialogDescription className="text-sm font-medium text-slate-600">
+                                    Stai per creare una copia dell'anagrafica di <strong>{client.name}</strong>. Verranno copiati tutti i dati fiscali e di sede, ma non i documenti allegati o i contratti attivi. Confermi?
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
+                                  <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
+                                  <AlertDialogAction onClick={() => handleDuplicateClient(client)} className="bg-blue-600 hover:bg-blue-700 rounded-xl font-black px-8">Duplica Ora</AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
                             
                             {isAdminOrOffice && (
                               <>
