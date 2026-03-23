@@ -63,12 +63,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Progress } from "@/components/ui/progress";
 import { ContractLineItem, OperationalChecklistItem, Contract } from "@/lib/types";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
-
-const IBAN_CHEMICHAL = "IT26T0542441990000000155732";
 
 export default function OfficeTasksPage() {
   const { jobs, updateJob } = useJobs();
@@ -122,6 +121,14 @@ export default function OfficeTasksPage() {
       .map(job => {
         const client = clients.find(c => c.id === job.clientId);
         const creator = users.find(u => u.id === job.createdBy);
+        
+        // Calcolo progresso
+        const totalChecks = (job.globalChecklist?.length || 0) + 
+                           (job.items?.flatMap(i => i.operationalChecklist || []).length || 0);
+        const completedChecks = (job.globalChecklist?.filter(c => c.completed).length || 0) + 
+                               (job.items?.flatMap(i => i.operationalChecklist || []).filter(c => c.completed).length || 0);
+        const progress = totalChecks > 0 ? Math.round((completedChecks / totalChecks) * 100) : 0;
+
         return {
           id: job.id,
           name: client?.name || job.id,
@@ -132,7 +139,10 @@ export default function OfficeTasksPage() {
           items: job.items || [],
           createdBy: job.createdBy,
           creatorName: creator?.name || 'Sistema',
-          clientId: job.clientId
+          clientId: job.clientId,
+          progress,
+          totalChecks,
+          completedChecks
         };
       })
       .sort((a, b) => a.deadline.localeCompare(b.deadline));
@@ -190,8 +200,10 @@ export default function OfficeTasksPage() {
       }
     }
 
-    const allServiceItems = updatedItems.flatMap(i => i.operationalChecklist || []);
-    const allChecklistItems = [...allServiceItems, ...updatedGlobalChecklist];
+    const allChecklistItems = [
+      ...updatedGlobalChecklist,
+      ...updatedItems.flatMap(i => i.operationalChecklist || [])
+    ];
     
     let newGlobalStatus: 'pending' | 'in_progress' | 'completed' = job.globalStatus || 'pending';
     
@@ -390,7 +402,7 @@ export default function OfficeTasksPage() {
                   <TableHead className="font-black uppercase text-[10px] pl-6">Stato</TableHead>
                   <TableHead className="font-black uppercase text-[10px]">Protocollo / Attività</TableHead>
                   <TableHead className="font-black uppercase text-[10px]">Cliente</TableHead>
-                  {isAdminOrOffice && <TableHead className="font-black uppercase text-[10px]">Inviato Da</TableHead>}
+                  <TableHead className="font-black uppercase text-[10px]">Progresso</TableHead>
                   <TableHead className="font-black uppercase text-[10px]">Scadenza Consegna</TableHead>
                   <TableHead className="text-right font-black uppercase text-[10px] pr-6">Azioni</TableHead>
                 </TableRow>
@@ -398,7 +410,7 @@ export default function OfficeTasksPage() {
               <TableBody>
                 {filteredTasks.map((task) => (
                   <React.Fragment key={task.id}>
-                    <TableRow className={cn("hover:bg-slate-50/50 transition-colors", expandedTasks.includes(task.id) && "bg-primary/5")}>
+                    <TableRow className={cn("hover:bg-slate-50/50 transition-colors h-20", expandedTasks.includes(task.id) && "bg-primary/5")}>
                       <TableCell className="pl-6">{getStatusBadge(task.status)}</TableCell>
                       <TableCell>
                         <div className="flex flex-col">
@@ -406,58 +418,65 @@ export default function OfficeTasksPage() {
                           <span className="text-[10px] font-black text-muted-foreground uppercase">{task.name}</span>
                           <button onClick={() => setExpandedTasks(prev => prev.includes(task.id) ? prev.filter(id => id !== task.id) : [...prev, task.id])} className="text-[10px] font-black text-primary uppercase flex items-center gap-1 mt-1 hover:underline">
                             {expandedTasks.includes(task.id) ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-                            Checklist & Servizi
+                            Vedi Checklist ({task.completedChecks}/{task.totalChecks})
                           </button>
                         </div>
                       </TableCell>
                       <TableCell className="text-sm font-medium text-slate-600">{task.clientName}</TableCell>
-                      {isAdminOrOffice && (
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <div className="p-1 bg-primary/5 text-primary rounded-md"><UserCheck className="h-3 w-3" /></div>
-                            <span className="text-[10px] font-black uppercase text-slate-500">{task.creatorName}</span>
+                      <TableCell>
+                        <div className="w-[120px] space-y-1.5">
+                          <div className="flex justify-between items-center text-[9px] font-black uppercase">
+                            <span className="text-slate-400">Avanzamento</span>
+                            <span className="text-primary">{task.progress}%</span>
                           </div>
-                        </TableCell>
-                      )}
+                          <Progress value={task.progress} className="h-1.5" />
+                        </div>
+                      </TableCell>
                       <TableCell className="text-xs font-bold text-slate-600">{formatDisplayDate(task.deadline)}</TableCell>
                       <TableCell className="text-right pr-6">
                         <div className="flex justify-end gap-2">
                           <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(task.id)} title="Dettaglio Pratica">
                             <Eye className="h-4 w-4" />
                           </Button>
-                          {task.status === 'pending' && <Button size="sm" className="h-8 gap-2 bg-blue-600 font-bold text-[10px] uppercase" onClick={() => handleUpdateGlobalStatus(task.id, 'in_progress')}><PlayCircle className="h-3 w-3" /> Inizia</Button>}
-                          {task.status === 'in_progress' && <Button size="sm" className="h-8 gap-2 bg-green-600 font-bold text-[10px] uppercase" onClick={() => handleUpdateGlobalStatus(task.id, 'completed')}><CheckCircle2 className="h-3 w-3" /> Chiudi</Button>}
+                          {task.status === 'pending' && <Button size="sm" className="h-8 gap-2 bg-blue-600 font-bold text-[10px] uppercase shadow-sm" onClick={() => handleUpdateGlobalStatus(task.id, 'in_progress')}><PlayCircle className="h-3 w-3" /> Inizia</Button>}
+                          {task.status === 'in_progress' && <Button size="sm" className="h-8 gap-2 bg-green-600 font-bold text-[10px] uppercase shadow-sm" onClick={() => handleUpdateGlobalStatus(task.id, 'completed')}><CheckCircle2 className="h-3 w-3" /> Chiudi</Button>}
                         </div>
                       </TableCell>
                     </TableRow>
                     {expandedTasks.includes(task.id) && (
                       <TableRow className="bg-primary/[0.03]">
-                        <TableCell colSpan={isAdminOrOffice ? 6 : 5} className="p-0">
-                          <div className="p-8 border-b border-primary/10 grid grid-cols-1 md:grid-cols-2 gap-10">
-                            <div className="space-y-4">
-                              <h4 className="text-[10px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><ShieldCheck className="h-3.5 w-3.5" /> Checklist Generale</h4>
-                              <div className="bg-white p-5 rounded-2xl border shadow-sm space-y-3">
+                        <TableCell colSpan={6} className="p-0">
+                          <div className="p-10 border-b border-primary/10 grid grid-cols-1 md:grid-cols-2 gap-12 animate-in slide-in-from-top-2 duration-300">
+                            <div className="space-y-6">
+                              <div className="flex items-center justify-between border-b border-primary/10 pb-3">
+                                <h4 className="text-[11px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><ShieldCheck className="h-4 w-4" /> Checklist Globale</h4>
+                                <Badge variant="secondary" className="bg-white text-primary text-[9px] font-black border border-primary/10">{task.globalChecklist.filter(c => c.completed).length} / {task.globalChecklist.length} OK</Badge>
+                              </div>
+                              <div className="bg-white p-6 rounded-[2rem] border shadow-sm space-y-4">
                                 {task.globalChecklist.map((item: any) => (
-                                  <div key={item.id} className="flex items-center gap-4">
+                                  <div key={item.id} className={cn("flex items-center gap-4 p-3 rounded-xl transition-all", item.completed ? "bg-green-50/50" : "hover:bg-slate-50")}>
                                     <Checkbox id={item.id} checked={item.completed} onCheckedChange={() => handleToggleChecklistItem(task.id, 'global', item.id)} />
                                     <div className="flex-1">
-                                      <Label htmlFor={item.id} className={cn("text-xs font-bold cursor-pointer", item.completed && "line-through text-muted-foreground")}>{item.label}</Label>
-                                      {item.completedAt && <p className="text-[9px] text-green-600 font-medium mt-0.5">Completato il {item.completedAt} da {item.completedBy}</p>}
+                                      <Label htmlFor={item.id} className={cn("text-xs font-bold cursor-pointer uppercase tracking-tight", item.completed ? "line-through text-green-700/50" : "text-slate-700")}>{item.label}</Label>
+                                      {item.completedAt && <p className="text-[9px] text-green-600 font-black uppercase mt-1 flex items-center gap-1.5"><Clock className="h-2.5 w-2.5" /> {item.completedBy} • {item.completedAt}</p>}
                                     </div>
                                   </div>
                                 ))}
-                                {task.globalChecklist.length === 0 && <p className="text-[10px] italic text-muted-foreground text-center py-4">Nessun compito generale definito.</p>}
+                                {task.globalChecklist.length === 0 && <p className="text-[10px] italic text-muted-foreground text-center py-6 border border-dashed rounded-2xl">Nessuna attività globale definita per questa commessa.</p>}
                               </div>
                             </div>
-                            <div className="space-y-4">
-                              <h4 className="text-[10px] font-black uppercase text-slate-500 flex items-center gap-2 tracking-widest"><Package className="h-3.5 w-3.5" /> Checklist per Servizio</h4>
-                              <div className="space-y-4">
+                            <div className="space-y-6">
+                              <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                                <h4 className="text-[11px] font-black uppercase text-slate-500 flex items-center gap-2 tracking-widest"><Package className="h-4 w-4" /> Checklist per Servizio</h4>
+                                <Badge variant="outline" className="text-slate-400 text-[9px] font-black border-slate-200">{task.items.flatMap(i => i.operationalChecklist || []).filter(c => c.completed).length} / {task.items.flatMap(i => i.operationalChecklist || []).length} OK</Badge>
+                              </div>
+                              <div className="space-y-5">
                                 {task.items.map((item: any, idx: number) => (
-                                  <Card key={idx} className="border-none shadow-sm overflow-hidden bg-white">
-                                    <div className="p-3 bg-slate-50/50 flex items-center justify-between border-b">
+                                  <Card key={idx} className="border-none shadow-sm overflow-hidden bg-white group/item rounded-3xl">
+                                    <div className="p-4 bg-slate-50/50 flex items-center justify-between border-b">
                                       <div className="flex flex-col min-w-0">
-                                        <span className="text-[10px] font-black uppercase text-slate-700 truncate max-w-[150px]">{item.name}</span>
-                                        <span className="text-[8px] font-bold text-muted-foreground uppercase">Qty: {item.qty} • €{item.price.toLocaleString('it-IT')}</span>
+                                        <span className="text-[11px] font-black uppercase text-slate-800 truncate">{item.name}</span>
+                                        <span className="text-[9px] font-bold text-primary uppercase">Codice Servizio: {item.serviceId}</span>
                                       </div>
                                       <Select value={item.status} onValueChange={(v) => {
                                         if (v === 'suspended') {
@@ -471,7 +490,7 @@ export default function OfficeTasksPage() {
                                         }
                                       }}>
                                         <SelectTrigger className={cn(
-                                          "h-7 w-28 text-[9px] font-black uppercase rounded-md border-none shadow-sm",
+                                          "h-8 w-32 text-[10px] font-black uppercase rounded-xl border-none shadow-sm",
                                           item.status === 'pending' && "bg-slate-100 text-slate-600",
                                           item.status === 'in_progress' && "bg-blue-100 text-blue-700",
                                           item.status === 'completed' && "bg-green-100 text-green-700",
@@ -487,31 +506,31 @@ export default function OfficeTasksPage() {
                                         </SelectContent>
                                       </Select>
                                     </div>
-                                    <div className="p-3 space-y-3">
+                                    <div className="p-5 space-y-4">
                                       {item.trainees && item.trainees.length > 0 && (
-                                        <div className="pb-2 border-b border-dashed">
-                                          <p className="text-[8px] font-black text-primary uppercase mb-1">Corsisti ({item.trainees.length})</p>
-                                          <div className="grid gap-1">
+                                        <div className="pb-3 border-b border-dashed">
+                                          <p className="text-[9px] font-black text-primary uppercase mb-2 tracking-widest flex items-center gap-1.5"><Users className="h-3 w-3" /> Corsisti Associati ({item.trainees.length})</p>
+                                          <div className="grid gap-2">
                                             {item.trainees.map((t: any, tIdx: number) => (
-                                              <div key={tIdx} className="flex flex-col text-[8px] text-slate-500 font-medium">
-                                                <span className="font-bold text-slate-700 uppercase">{t.name}</span>
-                                                <span className="flex items-center gap-1"><Mail className="h-2.5 w-2.5" /> {t.email} • <Phone className="h-2.5 w-2.5" /> {t.phone}</span>
+                                              <div key={tIdx} className="flex flex-col text-[10px] text-slate-500 font-medium p-2 bg-slate-50/50 rounded-xl">
+                                                <span className="font-black text-slate-700 uppercase">{t.name}</span>
+                                                <span className="flex items-center gap-2 opacity-70"><Mail className="h-2.5 w-2.5" /> {t.email} • <Phone className="h-2.5 w-2.5" /> {t.phone}</span>
                                               </div>
                                             ))}
                                           </div>
                                         </div>
                                       )}
-                                      <div className="space-y-2">
+                                      <div className="space-y-2.5">
                                         {(item.operationalChecklist || []).map((chk: any) => (
-                                          <div key={chk.id} className="flex items-center gap-2">
+                                          <div key={chk.id} className={cn("flex items-center gap-3 p-2 rounded-lg transition-colors", chk.completed ? "bg-green-50/30" : "hover:bg-slate-50")}>
                                             <Checkbox checked={chk.completed} onCheckedChange={() => handleToggleChecklistItem(task.id, idx, chk.id)} />
                                             <div className="flex flex-col">
-                                              <span className={cn("text-[10px] font-bold text-slate-500", chk.completed && "line-through text-muted-foreground")}>{chk.label}</span>
-                                              {chk.completedAt && <p className="text-[8px] text-green-600 font-black uppercase mt-0.5">OK: {chk.completedAt}</p>}
+                                              <span className={cn("text-[11px] font-bold uppercase", chk.completed ? "line-through text-slate-400" : "text-slate-600")}>{chk.label}</span>
+                                              {chk.completedAt && <p className="text-[8px] text-green-600 font-black uppercase mt-0.5">Completato il {chk.completedAt}</p>}
                                             </div>
                                           </div>
                                         ))}
-                                        {(!item.operationalChecklist || item.operationalChecklist.length === 0) && <p className="text-[9px] italic text-muted-foreground text-center">Nessuna voce dedicata.</p>}
+                                        {(!item.operationalChecklist || item.operationalChecklist.length === 0) && <p className="text-[10px] italic text-muted-foreground text-center py-4 bg-slate-50/30 rounded-2xl border border-dashed">Nessuna checklist specifica.</p>}
                                       </div>
                                     </div>
                                   </Card>
@@ -526,13 +545,13 @@ export default function OfficeTasksPage() {
                 ))}
                 {filteredTasks.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={isAdminOrOffice ? 6 : 5} className="h-64 text-center">
+                    <TableCell colSpan={6} className="h-64 text-center">
                       <div className="flex flex-col items-center justify-center gap-3 text-muted-foreground">
                         <div className="bg-slate-50 p-6 rounded-full mb-2">
                           <CheckCircle2 className="h-12 w-12 opacity-10" />
                         </div>
-                        <p className="text-sm font-bold">Nessuna lavorazione operativa</p>
-                        <p className="text-xs italic">Ottimo lavoro! Tutte le pratiche assegnate sono state evase o archiviate.</p>
+                        <p className="text-sm font-bold uppercase tracking-widest">Nessuna lavorazione operativa</p>
+                        <p className="text-xs italic">Tutte le commesse assegnate sono state evase o archiviate.</p>
                       </div>
                     </TableCell>
                   </TableRow>
