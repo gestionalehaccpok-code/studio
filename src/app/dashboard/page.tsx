@@ -188,7 +188,8 @@ export default function DashboardPage() {
   const analyticalData = useMemo(() => {
     if (!isMounted) return null;
     
-    const activeJobs = jobs.filter(job => job.status === 'active');
+    // Utilizziamo accessibleData.jobs per garantire che ogni utente veda solo i propri dati (o globali per superadmin/ufficio)
+    const activeJobs = accessibleData.jobs.filter(job => job.status === 'active');
     const serviceCount: Record<string, number> = {};
     let totalItemsCount = 0;
 
@@ -228,7 +229,7 @@ export default function DashboardPage() {
       topSpenders: sortedClients.slice(0, 5), 
       topServices 
     };
-  }, [accessibleData, clients, jobs, catalogServices, isMounted, startDate, endDate]);
+  }, [accessibleData, clients, catalogServices, isMounted, startDate, endDate]);
 
   return (
     <DashboardLayout>
@@ -302,7 +303,7 @@ export default function DashboardPage() {
                 <CardTitle className="text-lg font-black flex items-center gap-2">
                   <Layers className="h-5 w-5 text-primary" /> Distribuzione Servizi Contrattualizzati
                 </CardTitle>
-                <CardDescription className="text-[10px] uppercase font-bold">Incidenza dei servizi presenti nei contratti attivi</CardDescription>
+                <CardDescription className="text-[10px] uppercase font-bold">Incidenza dei servizi presenti nei contratti attivi ({isAdminOrOffice ? 'Dato Globale' : 'Tuoi Dati'})</CardDescription>
               </CardHeader>
               <CardContent className="pt-6">
                 <div className="h-[350px] w-full">
