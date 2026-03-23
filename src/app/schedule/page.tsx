@@ -52,7 +52,8 @@ import {
   ChevronsRight,
   MapPin,
   Globe,
-  ListFilter
+  ListFilter,
+  CalendarDays
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -545,16 +546,14 @@ export default function ScadenzarioPage() {
     }
 
     if (isAdminOrOffice) {
-      const oldDeadlineStr = currentItem.plannedDeadline;
       currentItem.plannedDeadline = editDeadline;
       currentItem.price = parseFloat(editPrice) || 0;
       currentItem.assignmentNotes = editNotes;
 
-      // Se syncFuture è attivo e siamo in un contratto scheduled, ricalcoliamo le scadenze successive
       if (syncFuture && job.status === 'scheduled') {
         const duration = parseInt(editDuration);
         const newBaseDate = parseISO(editDeadline);
-        const traineeId = currentItem.trainees?.[0]?.id; // Identifichiamo il corsista se presente
+        const traineeId = currentItem.trainees?.[0]?.id; 
         
         let occurrenceCount = 1;
         for (let i = itemIdx + 1; i < nextItems.length; i++) {
@@ -987,7 +986,7 @@ export default function ScadenzarioPage() {
 
                     <div className="space-y-4">
                       <h4 className="text-[10px] font-black uppercase text-primary tracking-widest px-1">Nuove Pianificazioni</h4>
-                      {plannedItems.map((item) => (
+                      {plannedItems.filter(pi => !pi.reconciled).map((item) => (
                         <Card key={item.id} className="p-5 border-none shadow-sm bg-white flex items-center justify-between group animate-in fade-in slide-in-from-top-2">
                           <div className="flex items-center gap-4">
                             <div className={cn("p-2.5 rounded-xl", item.type === 'service' ? "bg-primary/10 text-primary" : "bg-blue-100 text-blue-600")}>{item.type === 'service' ? <Briefcase className="h-5 w-5" /> : <FlaskConical className="h-5 w-5" />}</div>
@@ -1044,6 +1043,20 @@ export default function ScadenzarioPage() {
                                   <Label htmlFor={`recon-${idx}`} className="text-[10px] font-black uppercase cursor-pointer">Riconcilia</Label>
                                 </div>
                               </div>
+                              {item.existingMovements && item.existingMovements.length > 0 && (
+                                <div className="mt-4 pt-4 border-t border-dashed border-amber-100">
+                                  <p className="text-[9px] font-black uppercase text-amber-600 mb-2 flex items-center gap-1.5">
+                                    <CalendarDays className="h-3 w-3" /> Scadenze attive in archivio:
+                                  </p>
+                                  <div className="flex flex-wrap gap-2">
+                                    {item.existingMovements.sort((a: any, b: any) => a.plannedDeadline.localeCompare(b.plannedDeadline)).map((m: any, mIdx: number) => (
+                                      <Badge key={mIdx} variant="secondary" className="bg-amber-50 text-amber-700 border-amber-100 text-[9px] font-bold">
+                                        {format(parseISO(m.plannedDeadline), 'dd/MM/yyyy')}
+                                      </Badge>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
                             </Card>
                           ))}
                         </div>
@@ -1075,7 +1088,7 @@ export default function ScadenzarioPage() {
                           </div>
                           <div className="grid grid-cols-1 md:grid-cols-4 gap-6 pt-4 border-t border-dashed">
                             <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Data Primo Inserimento</Label><Input type="date" className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={item.startDate} onChange={e => handleUpdatePlannedItem(item.id, { startDate: e.target.value })} /></div>
-                            <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-50">Frequenza (Mesi)</Label>
+                            <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-500">Frequenza (Mesi)</Label>
                               <Select value={item.duration.toString()} onValueChange={v => handleUpdatePlannedItem(item.id, { duration: parseInt(v) })}>
                                 <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold"><SelectValue /></SelectTrigger>
                                 <SelectContent>{Array.from({ length: 60 }, (_, i) => i + 1).map(m => (<SelectItem key={m} value={m.toString()}>{m} Mesi</SelectItem>))}</SelectContent>
@@ -1116,7 +1129,7 @@ export default function ScadenzarioPage() {
               <Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => wizardStep > 1 ? setStep(wizardStep - 1) : setIsNewDeadlineOpen(false)}>{wizardStep === 1 ? "Annulla" : "Indietro"}</Button>
               <div className="flex gap-3">
                 {wizardStep === 3 && (<Button onClick={handleFinalizeSchedule} className="font-black px-12 rounded-2xl h-14 shadow-lg shadow-primary/20 bg-primary text-white hover:bg-primary/90">Conferma Pianificazione</Button>)}
-                {wizardStep < 3 && (<Button onClick={() => setStep(wizardStep + 1)} disabled={(wizardStep === 1 && !selectedClientId) || (wizardStep === 2 && plannedItems.length === 0 && itemsToReconcile.filter(i=>i.reconciled).length === 0)} className="font-black px-12 rounded-2xl h-14 gap-2">Prosegui <ArrowRight className="h-5 w-5" /></Button>)}
+                {wizardStep < 3 && (<Button onClick={() => setStep(wizardStep + 1)} disabled={(wizardStep === 1 && !selectedClientId) || (wizardStep === 2 && plannedItems.length === 0)} className="font-black px-12 rounded-2xl h-14 gap-2">Prosegui <ArrowRight className="h-5 w-5" /></Button>)}
               </div>
             </DialogFooter>
           </DialogContent>
@@ -1249,7 +1262,7 @@ export default function ScadenzarioPage() {
                 <Textarea placeholder="Descrivi qui le variazioni necessarie (es. cambio data, disdetta corsista, etc...)" className="min-h-[150px] rounded-2xl border-none bg-slate-50 shadow-inner p-4 text-sm font-medium" value={rectifyReason} onChange={e=>setRectifyReason(e.target.value)} />
               </div>
             </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
+            <DialogFooter className="p-8 border-t bg-amber-50/50 flex flex-row items-center justify-between">
               <Button variant="ghost" className="font-bold h-12 px-8" onClick={()=>setIsRectifyModalOpen(false)}>Annulla</Button>
               <Button onClick={handleSendRectification} disabled={!rectifyReason.trim() || isSendingRectify} className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl h-12 shadow-lg shadow-amber-100 gap-2">
                 {isSendingRectify ? <Loader2 className="h-4 w-4 animate-spin" /> : <Edit2 className="h-4 w-4" />} Invia Richiesta
