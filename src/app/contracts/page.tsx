@@ -100,7 +100,7 @@ export default function ContrattiPage() {
   const { jobs: allJobs, addJob, updateJob, deleteJob } = useJobs();
   const { clients: allClients, addClient } = useClients();
   const { users: allUsers } = useUsers();
-  const { services: catalogServices, categories } = useServices();
+  const { catalogServices, categories } = useServices();
   const { addNotification } = useNotifications();
   const { user: authUser } = useUser();
   const storage = useStorage();
@@ -210,6 +210,7 @@ export default function ContrattiPage() {
   }, [authUser, allUsers]);
 
   const isAdminOrOffice = useMemo(() => currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio', [currentUserProfile]);
+  const isCapoArea = useMemo(() => currentUserProfile?.role === 'capo area', [currentUserProfile]);
 
   const calculateBusinessDeadline = (startDateStr?: string) => {
     if (!startDateStr) return format(addDays(new Date(), 15), 'yyyy-MM-dd');
@@ -250,15 +251,25 @@ export default function ContrattiPage() {
   const grandTotal = useMemo(() => adjustedTotal + vatAmount, [adjustedTotal, vatAmount]);
 
   const filteredJobs = useMemo(() => {
-    if (!isMounted) return [];
+    if (!isMounted || !currentUserProfile) return [];
     
     let baseJobs = allJobs;
-    if (!isAdminOrOffice && currentUserProfile) {
-      baseJobs = allJobs.filter(j => j.createdBy === currentUserProfile.id);
+    const role = currentUserProfile.role;
+    const myId = currentUserProfile.id;
+    const managedIds = currentUserProfile.managedConsultantIds || [];
+
+    // Filter base visibility by role
+    if (role === 'superadmin' || role === 'ufficio') {
+      baseJobs = allJobs;
+    } else if (role === 'capo area') {
+      const teamIds = [myId, ...managedIds];
+      baseJobs = allJobs.filter(j => teamIds.includes(j.createdBy || ""));
+    } else {
+      baseJobs = allJobs.filter(j => j.createdBy === myId);
     }
 
+    // Apply List Tabs (Active, Drafts, Archived)
     baseJobs = baseJobs.filter(j => j.status !== 'scheduled');
-
     if (activeListTab === 'active') {
       baseJobs = baseJobs.filter(j => j.status === 'active');
     } else if (activeListTab === 'drafts') {
@@ -267,6 +278,7 @@ export default function ContrattiPage() {
       baseJobs = baseJobs.filter(j => j.status === 'archived');
     }
 
+    // Apply Search and Meta Filters
     return baseJobs.filter(j => {
       const client = allClients.find(c => c.id === j.clientId);
       const matchesProtocol = !protocolFilter || j.id.toLowerCase().includes(protocolFilter.toLowerCase());
@@ -293,7 +305,18 @@ export default function ContrattiPage() {
 
       return matchesProtocol && matchesClient && matchesCreator && matchesPayment && matchesDate;
     }).sort((a, b) => b.id.localeCompare(a.id));
-  }, [allJobs, allClients, isMounted, protocolFilter, clientFilter, creatorFilter, paymentStatusFilter, dateFrom, dateTo, activeListTab, currentUserProfile, isAdminOrOffice]);
+  }, [allJobs, allClients, isMounted, protocolFilter, clientFilter, creatorFilter, paymentStatusFilter, dateFrom, dateTo, activeListTab, currentUserProfile]);
+
+  // Filtro consulenti disponibile per il select
+  const availableConsultantsForFilter = useMemo(() => {
+    if (!currentUserProfile) return [];
+    if (isAdminOrOffice) return allUsers.filter(u => u.role !== 'ufficio');
+    if (isCapoArea) {
+      const teamIds = [currentUserProfile.id, ...(currentUserProfile.managedConsultantIds || [])];
+      return allUsers.filter(u => teamIds.includes(u.id));
+    }
+    return [];
+  }, [allUsers, currentUserProfile, isAdminOrOffice, isCapoArea]);
 
   const wizardInstallments = useMemo(() => {
     if (!newContractData.installmentsCount || newContractData.installmentsCount <= 1) return [];
@@ -741,8 +764,16 @@ export default function ContrattiPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-6 items-end">
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Protocollo</Label><Input placeholder="PRT-..." value={protocolFilter} onChange={e=>setProtocolFilter(e.target.value)} /></div>
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Cliente</Label><Input placeholder="Filtra azienda..." value={clientFilter} onChange={e=>setClientFilter(e.target.value)} /></div>
-            {isAdminOrOffice && (
-              <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Consulente</Label><Select value={creatorFilter} onValueChange={setCreatorFilter}><SelectTrigger><SelectValue placeholder="Tutti" /></SelectTrigger><SelectContent><SelectItem value="all">Tutti</SelectItem>{allUsers.map(u=>(<SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>))}</SelectContent></Select></div>
+            {(isAdminOrOffice || isCapoArea) && (
+              <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Consulente</Label>
+                <Select value={creatorFilter} onValueChange={setCreatorFilter}>
+                  <SelectTrigger><SelectValue placeholder="Tutti" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tutti i consulenti</SelectItem>
+                    {availableConsultantsForFilter.map(u=>(<SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>))}
+                  </SelectContent>
+                </Select>
+              </div>
             )}
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Stato Incassi</Label><Select value={paymentStatusFilter} onValueChange={setPaymentStatusFilter}><SelectTrigger><SelectValue placeholder="Tutti" /></SelectTrigger><SelectContent><SelectItem value="all">Tutti</SelectItem><SelectItem value="saldato">Saldato</SelectItem><SelectItem value="da_incassare">Da Incassare</SelectItem><SelectItem value="insoluto">Insoluto</SelectItem></SelectContent></Select></div>
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Dal</Label><Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} /></div>
@@ -766,7 +797,7 @@ export default function ContrattiPage() {
                     <TableHead className="font-bold pl-6 uppercase text-[10px]">ID Contratto</TableHead>
                     <TableHead className="font-bold uppercase text-[10px]">Data</TableHead>
                     <TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead>
-                    {isAdminOrOffice && <TableHead className="font-bold uppercase text-[10px]">Consulente</TableHead>}
+                    {(isAdminOrOffice || isCapoArea) && <TableHead className="font-bold uppercase text-[10px]">Consulente</TableHead>}
                     <TableHead className="font-bold uppercase text-[10px]">Valore Lordo</TableHead>
                     <TableHead className="font-bold uppercase text-[10px]">Incassi</TableHead>
                     <TableHead className="text-right pr-6 uppercase text-[10px]">Azioni</TableHead>
@@ -789,7 +820,7 @@ export default function ContrattiPage() {
                         <TableCell className="pl-6 font-black text-primary uppercase text-sm">{job.id}</TableCell>
                         <TableCell className="text-xs font-medium">{format(parseISO(job.startDate), 'dd/MM/yyyy')}</TableCell>
                         <TableCell className="font-bold text-sm uppercase text-slate-700">{client?.name}</TableCell>
-                        {isAdminOrOffice && (
+                        {(isAdminOrOffice || isCapoArea) && (
                           <TableCell className="text-[10px] font-black uppercase text-slate-500">{creator?.name || 'N/D'}</TableCell>
                         )}
                         <TableCell className="font-black text-slate-800">€{(job.value * 1.22).toLocaleString('it-IT')}</TableCell>
@@ -852,7 +883,7 @@ export default function ContrattiPage() {
                     );
                   })}
                   {filteredJobs.length === 0 && (
-                    <TableRow><TableCell colSpan={isAdminOrOffice ? 7 : 6} className="h-48 text-center text-muted-foreground italic">Nessun contratto trovato.</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={isAdminOrOffice || isCapoArea ? 7 : 6} className="h-48 text-center text-muted-foreground italic">Nessun contratto trovato.</TableCell></TableRow>
                   )}
                 </TableBody>
               </Table>
