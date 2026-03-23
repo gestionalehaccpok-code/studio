@@ -690,7 +690,8 @@ export default function ClientsPage() {
               <Table>
                 <TableHeader>
                   <TableRow className="bg-slate-50/50 h-12">
-                    <TableHead className="font-bold uppercase text-[10px] pl-6">Ragione Sociale</TableHead>
+                    <TableHead className="font-bold uppercase text-[10px] pl-6">Data Ins.</TableHead>
+                    <TableHead className="font-bold uppercase text-[10px]">Ragione Sociale</TableHead>
                     <TableHead className="font-bold uppercase text-[10px]">Sede</TableHead>
                     <TableHead className="font-bold uppercase text-[10px]">Gestito Da</TableHead>
                     <TableHead className="font-bold uppercase text-[10px] w-[280px]">Copertura Servizi</TableHead>
@@ -718,6 +719,11 @@ export default function ClientsPage() {
                     return (
                       <TableRow key={client.id} className="hover:bg-slate-50/50 transition-colors group">
                         <TableCell className="pl-6">
+                          <span className="text-xs font-bold text-slate-600">
+                            {client.createdAt ? format(parseISO(client.createdAt), 'dd/MM/yyyy') : '—'}
+                          </span>
+                        </TableCell>
+                        <TableCell>
                           <div className="flex flex-col">
                             <span className="font-black text-sm text-slate-800 uppercase tracking-tight">{client.name}</span>
                             <span className="text-[10px] text-muted-foreground font-bold uppercase">{client.groupName || "Cliente Standard"}</span>
@@ -882,7 +888,7 @@ export default function ClientsPage() {
                   })}
                   {filteredClientsList.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={5} className="h-64 text-center">
+                      <TableCell colSpan={6} className="h-64 text-center">
                         <div className="flex flex-col items-center justify-center gap-3 text-muted-foreground">
                           <Filter className="h-12 w-12 opacity-10 mb-2" />
                           <p className="text-sm font-bold">Nessun cliente trovato</p>
