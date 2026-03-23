@@ -73,7 +73,7 @@ export default function OfficeTasksPage() {
   const { jobs, updateJob } = useJobs();
   const { clients } = useClients();
   const { users } = useUsers();
-  const { catalogServices } = useServices();
+  const { services: catalogServices } = useServices();
   const { addNotification } = useNotifications();
   const { user: authUser } = useUser();
   const { toast } = useToast();
