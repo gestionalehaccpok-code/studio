@@ -52,7 +52,7 @@ import {
   ChevronsRight,
   MapPin,
   Globe,
-  Filter
+  ListFilter
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -281,7 +281,6 @@ export default function ScadenzarioPage() {
     return filtered.sort((a, b) => a.name.localeCompare(b.name));
   }, [catalogServices, categoryFilter, subcategoryFilter]);
 
-  // Effect to reset service filter if it's no longer available in the current category/subcategory
   useEffect(() => {
     if (serviceIdFilter !== 'all') {
       const isAvailable = availableServicesForFilter.some(s => s.id === serviceIdFilter);
@@ -546,9 +545,31 @@ export default function ScadenzarioPage() {
     }
 
     if (isAdminOrOffice) {
+      const oldDeadlineStr = currentItem.plannedDeadline;
       currentItem.plannedDeadline = editDeadline;
       currentItem.price = parseFloat(editPrice) || 0;
       currentItem.assignmentNotes = editNotes;
+
+      // Se syncFuture è attivo e siamo in un contratto scheduled, ricalcoliamo le scadenze successive
+      if (syncFuture && job.status === 'scheduled') {
+        const duration = parseInt(editDuration);
+        const newBaseDate = parseISO(editDeadline);
+        const traineeId = currentItem.trainees?.[0]?.id; // Identifichiamo il corsista se presente
+        
+        let occurrenceCount = 1;
+        for (let i = itemIdx + 1; i < nextItems.length; i++) {
+          const isSameService = nextItems[i].serviceId === currentItem.serviceId;
+          const isSameTrainee = !traineeId || nextItems[i].trainees?.[0]?.id === traineeId;
+
+          if (isSameService && isSameTrainee) {
+            nextItems[i] = {
+              ...nextItems[i],
+              plannedDeadline: format(addMonths(newBaseDate, duration * occurrenceCount), 'yyyy-MM-dd')
+            };
+            occurrenceCount++;
+          }
+        }
+      }
     }
 
     nextItems[itemIdx] = currentItem;
@@ -562,15 +583,7 @@ export default function ScadenzarioPage() {
     if (!job || !job.items) return;
 
     const nextItems = job.items.filter((_, idx) => idx !== item.itemIndex);
-    
-    if (nextItems.length === 0) {
-      // Se non ci sono più scadenze, potremmo voler eliminare l'intero contratto scheduled
-      // o semplicemente lasciarlo vuoto. In questo caso aggiorniamo con array vuoto.
-      updateJob(job.id, { items: [] });
-    } else {
-      updateJob(job.id, { items: nextItems });
-    }
-    
+    updateJob(job.id, { items: nextItems });
     toast({ title: "Scadenza Rimossa" });
   };
 
@@ -765,7 +778,7 @@ export default function ScadenzarioPage() {
                   <TableRow>
                     <TableCell colSpan={7} className="h-64 text-center">
                       <div className="flex flex-col items-center justify-center gap-3 text-muted-foreground">
-                        <Filter className="h-12 w-12 opacity-10 mb-2" />
+                        <ListFilter className="h-12 w-12 opacity-10 mb-2" />
                         <p className="text-sm font-bold uppercase">Nessuna scadenza trovata</p>
                         <p className="text-xs italic">Modifica i criteri di ricerca o resetta i filtri.</p>
                       </div>
@@ -1062,7 +1075,7 @@ export default function ScadenzarioPage() {
                           </div>
                           <div className="grid grid-cols-1 md:grid-cols-4 gap-6 pt-4 border-t border-dashed">
                             <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Data Primo Inserimento</Label><Input type="date" className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={item.startDate} onChange={e => handleUpdatePlannedItem(item.id, { startDate: e.target.value })} /></div>
-                            <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-500">Frequenza (Mesi)</Label>
+                            <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-50">Frequenza (Mesi)</Label>
                               <Select value={item.duration.toString()} onValueChange={v => handleUpdatePlannedItem(item.id, { duration: parseInt(v) })}>
                                 <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold"><SelectValue /></SelectTrigger>
                                 <SelectContent>{Array.from({ length: 60 }, (_, i) => i + 1).map(m => (<SelectItem key={m} value={m.toString()}>{m} Mesi</SelectItem>))}</SelectContent>
