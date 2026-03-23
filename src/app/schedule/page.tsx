@@ -152,6 +152,7 @@ export default function ScadenzarioPage() {
 
   // Selection State
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const [selectedWizardSubcategory, setSelectedWizardSubcategory] = useState<string>("all");
   const [plannedItems, setPlannedItems] = useState<PlannedItem[]>([]);
   const [itemsToReconcile, setItemsToReconcile] = useState<any[]>([]);
   const [serviceSearch, setServiceSearch] = useState("");
@@ -339,6 +340,7 @@ export default function ScadenzarioPage() {
     setPlannedItems([]);
     setItemsToReconcile([]);
     setSelectedCategory("all");
+    setSelectedWizardSubcategory("all");
     setTraineeForm({ name: "", birthPlace: "", birthDate: "", jobRole: "", email: "", phone: "" });
     setSamplingType('tamponi');
     setSamplingAnalysisId("");
@@ -1109,27 +1111,76 @@ export default function ScadenzarioPage() {
 
         {/* Modal Selezione Servizio Catalogo */}
         <Dialog open={isServiceModalOpen} onOpenChange={setIsServiceModalOpen}>
-          <DialogContent className="sm:max-w-[1000px] h-[85vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+          <DialogContent className="sm:max-w-[1100px] h-[85vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50 flex flex-row items-center justify-between">
               <div className="flex items-center gap-4"><div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><Layers className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">Catalogo Servizi</DialogTitle><p className="text-[10px] font-black uppercase text-primary">Seleziona la prestazione da pianificare</p></div></div>
               <div className="relative w-72"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Cerca nel catalogo..." className="pl-9 h-10 border-none bg-slate-100 shadow-inner rounded-xl" value={serviceSearch} onChange={e=>setServiceSearch(e.target.value)} /></div>
             </DialogHeader>
             <div className="flex-1 overflow-hidden flex">
-              <div className="w-64 border-r bg-slate-50/50 p-6 space-y-4">
+              <div className="w-72 border-r bg-slate-50/50 p-6 flex flex-col gap-4">
                 <Label className="text-[10px] font-black uppercase text-slate-400 px-2 tracking-widest">Categorie</Label>
-                <div className="space-y-1">
-                  <Button variant={selectedCategory === 'all' ? 'default' : 'ghost'} className="w-full justify-start text-xs font-bold rounded-xl" onClick={()=>setSelectedCategory('all')}>Tutte le categorie</Button>
-                  {categories.map(cat => (<Button key={cat.id} variant={selectedCategory === cat.name ? 'default' : 'ghost'} className="w-full justify-start text-xs font-bold rounded-xl" onClick={()=>setSelectedCategory(cat.name)}>{cat.name}</Button>))}
-                </div>
+                <ScrollArea className="flex-1">
+                  <div className="space-y-1 pr-4">
+                    <Button 
+                      variant={selectedCategory === 'all' ? 'default' : 'ghost'} 
+                      className="w-full justify-start text-xs font-bold rounded-xl h-auto py-3 text-left whitespace-normal leading-tight" 
+                      onClick={()=>{setSelectedCategory('all'); setSelectedWizardSubcategory('all');}}
+                    >
+                      Tutte le categorie
+                    </Button>
+                    {categories.map(cat => (
+                      <Button 
+                        key={cat.id} 
+                        variant={selectedCategory === cat.name ? 'default' : 'ghost'} 
+                        className="w-full justify-start text-xs font-bold rounded-xl h-auto py-3 text-left whitespace-normal leading-tight" 
+                        onClick={()=>{setSelectedCategory(cat.name); setSelectedWizardSubcategory('all');}}
+                      >
+                        {cat.name}
+                      </Button>
+                    ))}
+                  </div>
+                </ScrollArea>
               </div>
-              <ScrollArea className="flex-1 p-8">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {catalogServices.filter(s => (selectedCategory === 'all' || s.category === selectedCategory) && s.name.toLowerCase().includes(serviceSearch.toLowerCase())).map(service => (
-                    <Card key={service.id} className="p-5 bg-white border-2 border-transparent hover:border-primary/20 hover:bg-primary/[0.02] cursor-pointer transition-all group" onClick={()=>{handleAddService(service); setIsServiceModalOpen(false);}}>
-                      <div className="flex justify-between items-center"><div className="space-y-1"><p className="font-black uppercase text-xs text-slate-800">{service.name}</p><p className="text-[10px] font-bold text-muted-foreground uppercase">{service.category} • {service.subcategory}</p></div><ChevronRight className="h-4 w-4 text-slate-300 group-hover:text-primary" /></div>
-                    </Card>))}
-                </div>
-              </ScrollArea>
+              
+              <div className="flex-1 flex flex-col min-h-0 bg-white">
+                {selectedCategory !== 'all' && (
+                  <div className="px-8 py-4 border-b bg-white flex flex-wrap gap-2">
+                    <Button 
+                      variant={selectedWizardSubcategory === 'all' ? 'default' : 'outline'} 
+                      size="sm" 
+                      onClick={() => setSelectedWizardSubcategory('all')}
+                      className="h-7 text-[9px] font-black uppercase rounded-full"
+                    >
+                      Tutte
+                    </Button>
+                    {categories.find(c => c.name === selectedCategory)?.subcategories.map((sub, idx) => (
+                      <Button 
+                        key={idx} 
+                        variant={selectedWizardSubcategory === sub ? 'default' : 'outline'} 
+                        size="sm" 
+                        onClick={() => setSelectedWizardSubcategory(sub)}
+                        className="h-7 text-[9px] font-black uppercase rounded-full"
+                      >
+                        {sub}
+                      </Button>
+                    ))}
+                  </div>
+                )}
+
+                <ScrollArea className="flex-1 p-8">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {catalogServices
+                      .filter(s => (selectedCategory === 'all' || s.category === selectedCategory) && 
+                                   (selectedWizardSubcategory === 'all' || s.subcategory === selectedWizardSubcategory) &&
+                                   s.name.toLowerCase().includes(serviceSearch.toLowerCase()))
+                      .map(service => (
+                        <Card key={service.id} className="p-5 bg-white border-2 border-transparent hover:border-primary/20 hover:bg-primary/[0.02] cursor-pointer transition-all group" onClick={()=>{handleAddService(service); setIsServiceModalOpen(false);}}>
+                          <div className="flex justify-between items-center"><div className="space-y-1"><p className="font-black uppercase text-xs text-slate-800">{service.name}</p><p className="text-[10px] font-bold text-muted-foreground uppercase">{service.category} • {service.subcategory}</p></div><ChevronRight className="h-4 w-4 text-slate-300 group-hover:text-primary" /></div>
+                        </Card>
+                      ))}
+                  </div>
+                </ScrollArea>
+              </div>
             </div>
           </DialogContent>
         </Dialog>
