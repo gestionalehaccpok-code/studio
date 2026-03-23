@@ -355,7 +355,7 @@ export default function ScadenzarioPage() {
           name: item.name,
           serviceId: item.serviceId,
           type: 'service',
-          category: service?.category || 'Tecnico',
+          category: service?.category || 'Tecnico', 
           subcategory: service?.subcategory || 'Altra',
           duration: duration,
           startDate: format(new Date(), 'yyyy-MM-dd'),
@@ -542,7 +542,7 @@ export default function ScadenzarioPage() {
     
     let descriptiveMessage = "";
     if (isFormazione) {
-      descriptiveMessage = `RICHIESTA RETTIFICA FORMAZIONE\n` +
+      descriptiveMessage = `RICHIESTA RETTIFICA FORMAZIONE\n` + 
         `Corsista: ${targetRectifyItem.traineeName || 'N/D'}\n` +
         `Corso: ${targetRectifyItem.serviceName}\n` +
         `Data prevista: ${formattedDate}\n\n` +
@@ -654,7 +654,7 @@ export default function ScadenzarioPage() {
         <Card className="shadow-sm border-none bg-white overflow-hidden">
           <CardContent className="p-0">
             <Table>
-              <TableHeader><TableRow className="bg-slate-50/50 h-12"><TableHead className="font-bold uppercase text-[10px] pl-6">Scadenza</TableHead><TableHead className="font-bold uppercase text-[10px]">Stato</TableHead><TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead><TableHead className="font-bold uppercase text-[10px]">Prestazione / Servizio</TableHead><TableHead className="font-bold uppercase text-[10px]">Consulente</TableHead><TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead></TableRow></TableHeader>
+              <TableHeader><TableRow className="bg-slate-50/50 h-12"><TableHead className="font-bold uppercase text-[10px] pl-6">Scadenza</TableHead><TableHead className="font-bold uppercase text-[10px]">Stato</TableHead><TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead><TableHead className="font-bold uppercase text-[10px]">Prestazione / Servizio</TableHead><TableHead className="font-bold uppercase text-[10px]">Consulente</TableHead><TableHead className="font-bold uppercase text-[10px]">Costo</TableHead><TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead></TableRow></TableHeader>
               <TableBody>
                 {paginatedItems.map((item) => (
                   <TableRow key={item.uniqueId} className="hover:bg-slate-50/50 transition-colors h-16 group">
@@ -677,6 +677,7 @@ export default function ScadenzarioPage() {
                       </div>
                     </TableCell>
                     <TableCell><span className="text-[10px] font-black uppercase text-slate-500">{item.consultantName}</span></TableCell>
+                    <TableCell><span className="text-xs font-black text-slate-700">€{item.price.toLocaleString('it-IT')}</span></TableCell>
                     <TableCell className="text-right pr-6">
                       <div className="flex justify-end gap-1">
                         <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => openManageModal(item)}><Settings2 className="h-4 w-4" /></Button>
@@ -687,7 +688,7 @@ export default function ScadenzarioPage() {
                 ))}
                 {filteredItems.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={6} className="h-64 text-center">
+                    <TableCell colSpan={7} className="h-64 text-center">
                       <div className="flex flex-col items-center justify-center gap-3 text-muted-foreground">
                         <Filter className="h-12 w-12 opacity-10 mb-2" />
                         <p className="text-sm font-bold uppercase">Nessuna scadenza trovata</p>
