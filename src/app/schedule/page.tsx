@@ -530,10 +530,28 @@ export default function ScadenzarioPage() {
   const handleSendRectification = () => {
     if (!targetRectifyItem || !rectifyReason.trim() || !currentUserProfile) return;
     setIsSendingRectify(true);
+    
+    const isFormazione = targetRectifyItem.category?.toLowerCase().includes('formazione') || !!targetRectifyItem.traineeName;
+    const formattedDate = format(parseISO(targetRectifyItem.deadline), 'dd/MM/yyyy');
+    
+    let descriptiveMessage = "";
+    if (isFormazione) {
+      descriptiveMessage = `RICHIESTA RETTIFICA FORMAZIONE\n` +
+        `Corsista: ${targetRectifyItem.traineeName || 'N/D'}\n` +
+        `Corso: ${targetRectifyItem.serviceName}\n` +
+        `Data prevista: ${formattedDate}\n\n` +
+        `Motivazione consulente: ${rectifyReason.trim()}`;
+    } else {
+      descriptiveMessage = `RICHIESTA RETTIFICA SERVIZIO STANDARD\n` +
+        `Servizio: ${targetRectifyItem.serviceName}\n` +
+        `Data prevista: ${formattedDate}\n\n` +
+        `Motivazione consulente: ${rectifyReason.trim()}`;
+    }
+
     try {
       addNotification({
-        title: "Richiesta Rettifica Scadenza",
-        message: rectifyReason.trim(),
+        title: isFormazione ? "Rettifica Formazione" : "Rettifica Servizio",
+        message: descriptiveMessage,
         type: 'rectification',
         metadata: {
           contractId: targetRectifyItem.jobId,
@@ -542,12 +560,13 @@ export default function ScadenzarioPage() {
           serviceName: targetRectifyItem.serviceName,
           deadline: targetRectifyItem.deadline,
           reason: rectifyReason.trim(),
+          traineeName: targetRectifyItem.traineeName,
           authorId: currentUserProfile.id,
           authorName: currentUserProfile.name,
           consultantId: currentUserProfile.id
         }
       });
-      toast({ title: "Richiesta Inviata" });
+      toast({ title: "Richiesta Rettifica Inviata" });
       setIsRectifyModalOpen(false);
       setRectifyReason("");
     } finally { setIsSendingRectify(false); }
@@ -643,7 +662,13 @@ export default function ScadenzarioPage() {
                       <div className="flex flex-col"><span className="font-bold text-slate-700 uppercase text-sm">{item.clientName}</span><span className="text-[10px] font-black text-muted-foreground uppercase">{item.clientCity} ({item.clientProvince})</span></div>
                     </TableCell>
                     <TableCell>
-                      <div className="flex flex-col"><span className="text-xs font-bold uppercase text-slate-600">{item.serviceName}</span><Badge variant="secondary" className="w-fit text-[8px] font-black mt-1 bg-slate-100 text-slate-500 uppercase">{item.category}</Badge></div>
+                      <div className="flex flex-col">
+                        <span className="text-xs font-bold uppercase text-slate-600">{item.serviceName}</span>
+                        {item.traineeName && (
+                          <span className="text-[10px] font-black text-primary uppercase mt-0.5">Corsista: {item.traineeName}</span>
+                        )}
+                        <Badge variant="secondary" className="w-fit text-[8px] font-black mt-1 bg-slate-100 text-slate-500 uppercase">{item.category}</Badge>
+                      </div>
                     </TableCell>
                     <TableCell><span className="text-[10px] font-black uppercase text-slate-500">{item.consultantName}</span></TableCell>
                     <TableCell className="text-right pr-6">
@@ -1042,6 +1067,9 @@ export default function ScadenzarioPage() {
               <div className="p-4 bg-amber-50 rounded-2xl border border-amber-100 space-y-1">
                 <p className="text-[10px] font-black uppercase text-amber-700">Oggetto della richiesta</p>
                 <p className="text-sm font-bold text-slate-700">{targetRectifyItem?.serviceName} - {targetRectifyItem?.clientName}</p>
+                {targetRectifyItem?.traineeName && (
+                  <p className="text-[10px] font-black uppercase text-primary">Corsista: {targetRectifyItem.traineeName}</p>
+                )}
               </div>
               <div className="space-y-3">
                 <Label className="text-[10px] font-black uppercase text-slate-500">Motivazione della Rettifica *</Label>
