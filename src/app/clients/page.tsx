@@ -69,7 +69,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
-import { format, parseISO } from "date-fns";
+import { format, parseISO, isWithinInterval, startOfDay, endOfDay } from "date-fns";
 import { cn } from "@/lib/utils";
 import { uploadFileToStorage, deleteFileFromStorage } from "@/lib/storage-utils";
 import {
@@ -152,6 +152,8 @@ export default function ClientsPage() {
   const [regionFilter, setRegionFilter] = useState("all");
   const [provinceFilter, setProvinceFilter] = useState("all");
   const [serviceFilter, setServiceFilter] = useState("all");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
 
   const [formData, setFormData] = useState<Partial<Client>>({
     name: "", vatNumber: "", email: "", assignedUserIds: [], orgChart: [], documents: [],
@@ -204,10 +206,22 @@ export default function ClientsPage() {
         const clientCategories = clientJobs.flatMap(j => (j.items || []).map(item => catalogServices.find(s => s.id === item.serviceId)?.category)).filter(Boolean);
         matchesService = clientCategories.includes(serviceFilter);
       }
+
+      let matchesDate = true;
+      if (dateFrom || dateTo) {
+        const clientDate = c.createdAt ? parseISO(c.createdAt) : null;
+        if (clientDate) {
+          const start = dateFrom ? startOfDay(parseISO(dateFrom)) : new Date(0);
+          const end = dateTo ? endOfDay(parseISO(dateTo)) : new Date(8640000000000000);
+          matchesDate = isWithinInterval(clientDate, { start, end });
+        } else {
+          matchesDate = false;
+        }
+      }
       
-      return matchesSearch && matchesGroup && matchesCity && matchesRegion && matchesUser && matchesProvince && matchesService;
+      return matchesSearch && matchesGroup && matchesCity && matchesRegion && matchesUser && matchesProvince && matchesService && matchesDate;
     }).sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
-  }, [baseAccessibleClients, activeTab, searchQuery, groupFilter, cityFilter, regionFilter, userFilter, provinceFilter, serviceFilter, jobs, catalogServices]);
+  }, [baseAccessibleClients, activeTab, searchQuery, groupFilter, cityFilter, regionFilter, userFilter, provinceFilter, serviceFilter, dateFrom, dateTo, jobs, catalogServices]);
 
   const paginatedClients = useMemo(() => {
     const startIndex = (currentPage - 1) * pageSize;
@@ -218,7 +232,7 @@ export default function ClientsPage() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, groupFilter, cityFilter, userFilter, regionFilter, provinceFilter, serviceFilter, activeTab, pageSize]);
+  }, [searchQuery, groupFilter, cityFilter, userFilter, regionFilter, provinceFilter, serviceFilter, dateFrom, dateTo, activeTab, pageSize]);
 
   const uniqueProvinces = useMemo(() => {
     return Array.from(new Set(baseAccessibleClients.map(c => c.province?.toUpperCase()).filter(Boolean))).sort();
@@ -596,12 +610,12 @@ export default function ClientsPage() {
         </div>
 
         <Card className="shadow-sm border-none bg-white p-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8 gap-6 items-end">
+          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6 items-end">
             <div className="space-y-1.5">
               <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Cerca Cliente</Label>
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input placeholder="Ragione sociale..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs" value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} />
+                <Input placeholder="Ragione sociale o P.IVA..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs" value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} />
               </div>
             </div>
 
@@ -667,8 +681,18 @@ export default function ClientsPage() {
               </Select>
             </div>
 
-            <div className="flex items-center gap-2">
-              <Button variant="ghost" size="sm" onClick={() => { setSearchQuery(""); setGroupFilter(""); setCityFilter(""); setUserFilter("all"); setRegionFilter("all"); setProvinceFilter("all"); setServiceFilter("all"); }} className="text-[10px] font-black uppercase gap-2 h-10 px-4">
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Inserimento Dal</Label>
+              <Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs" />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Al</Label>
+              <Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs" />
+            </div>
+
+            <div className="flex items-center gap-2 h-10">
+              <Button variant="ghost" size="sm" onClick={() => { setSearchQuery(""); setGroupFilter(""); setCityFilter(""); setUserFilter("all"); setRegionFilter("all"); setProvinceFilter("all"); setServiceFilter("all"); setDateFrom(""); setDateTo(""); }} className="text-[10px] font-black uppercase gap-2 h-10 px-4">
                 <X className="h-3 w-3" /> Reset
               </Button>
             </div>
