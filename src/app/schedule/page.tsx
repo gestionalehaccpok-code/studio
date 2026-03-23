@@ -58,6 +58,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { Contract, ContractLineItem, Service, TraineeInfo } from "@/lib/types";
@@ -554,6 +555,23 @@ export default function ScadenzarioPage() {
     toast({ title: "Scadenza Aggiornata" });
   };
 
+  const handleDeleteScheduleItem = (item: any) => {
+    const job = jobs.find(j => j.id === item.jobId);
+    if (!job || !job.items) return;
+
+    const nextItems = job.items.filter((_, idx) => idx !== item.itemIndex);
+    
+    if (nextItems.length === 0) {
+      // Se non ci sono più scadenze, potremmo voler eliminare l'intero contratto scheduled
+      // o semplicemente lasciarlo vuoto. In questo caso aggiorniamo con array vuoto.
+      updateJob(job.id, { items: [] });
+    } else {
+      updateJob(job.id, { items: nextItems });
+    }
+    
+    toast({ title: "Scadenza Rimossa" });
+  };
+
   const handleSendRectification = () => {
     if (!targetRectifyItem || !rectifyReason.trim() || !currentUserProfile) return;
     setIsSendingRectify(true);
@@ -715,8 +733,28 @@ export default function ScadenzarioPage() {
                     <TableCell><span className="text-xs font-black text-slate-700">€{item.price.toLocaleString('it-IT')}</span></TableCell>
                     <TableCell className="text-right pr-6">
                       <div className="flex justify-end gap-1">
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => openManageModal(item)}><Settings2 className="h-4 w-4" /></Button>
-                        {isConsultantOrCapo && <Button variant="ghost" size="icon" className="h-8 w-8 text-amber-600" onClick={() => { setTargetRectifyItem(item); setIsRectifyModalOpen(true); }}><Edit2 className="h-4 w-4" /></Button>}
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => openManageModal(item)} title="Gestisci Scadenza"><Settings2 className="h-4 w-4" /></Button>
+                        {isConsultantOrCapo && <Button variant="ghost" size="icon" className="h-8 w-8 text-amber-600" onClick={() => { setTargetRectifyItem(item); setIsRectifyModalOpen(true); }} title="Richiedi Rettifica"><Edit2 className="h-4 w-4" /></Button>}
+                        {isAdminOrOffice && (
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" title="Elimina Scadenza"><Trash2 className="h-4 w-4" /></Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                              <AlertDialogHeader>
+                                <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
+                                <AlertDialogTitle className="text-2xl font-black">Elimina Scadenza</AlertDialogTitle>
+                                <AlertDialogDescription className="text-sm font-medium text-slate-600">
+                                  Sei sicuro di voler eliminare definitivamente la scadenza del <strong>{format(parseISO(item.deadline), 'dd/MM/yyyy')}</strong> per il servizio <strong>{item.serviceName}</strong>? L'operazione non può essere annullata.
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
+                                <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
+                                <AlertDialogAction onClick={() => handleDeleteScheduleItem(item)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Conferma Eliminazione</AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>
