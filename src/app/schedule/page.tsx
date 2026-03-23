@@ -342,7 +342,13 @@ export default function ScadenzarioPage() {
       
       if (existingScheduledServiceIds.has(item.serviceId)) {
         const existingMovements = scheduledJobs.flatMap(j => (j.items || []).filter(mi => mi.serviceId === item.serviceId).map(mi => ({ ...mi, jobId: j.id })));
-        reconcilable.push({ ...item, category: service?.category || 'Tecnico', existingMovements });
+        reconcilable.push({ 
+          ...item, 
+          category: service?.category || 'Tecnico', 
+          subcategory: service?.subcategory || 'Altra',
+          duration,
+          existingMovements 
+        });
       } else {
         newPlannedItems.push({
           id: `ITEM-IMPORT-${Date.now()}-${Math.random()}`,
@@ -921,7 +927,31 @@ export default function ScadenzarioPage() {
                                   </div>
                                 </div>
                                 <div className="flex items-center gap-3">
-                                  <Checkbox id={`recon-${idx}`} checked={item.reconciled} onCheckedChange={(checked) => { const next = [...itemsToReconcile]; next[idx] = { ...next[idx], reconciled: !!checked }; setItemsToReconcile(next); }} />
+                                  <Checkbox 
+                                    id={`recon-${idx}`} 
+                                    checked={plannedItems.some(pi => pi.serviceId === item.serviceId && pi.reconciled)} 
+                                    onCheckedChange={(checked) => {
+                                      if (checked) {
+                                        const pi: PlannedItem = {
+                                          id: `RECON-${Date.now()}-${Math.random()}`,
+                                          name: item.name,
+                                          serviceId: item.serviceId,
+                                          type: 'service',
+                                          category: item.category,
+                                          subcategory: item.subcategory,
+                                          duration: item.duration,
+                                          startDate: format(new Date(), 'yyyy-MM-dd'),
+                                          repetitions: 2,
+                                          price: item.price,
+                                          trainees: item.trainees || [],
+                                          reconciled: true
+                                        };
+                                        setPlannedItems([...plannedItems, pi]);
+                                      } else {
+                                        setPlannedItems(plannedItems.filter(pi => !(pi.serviceId === item.serviceId && pi.reconciled)));
+                                      }
+                                    }} 
+                                  />
                                   <Label htmlFor={`recon-${idx}`} className="text-[10px] font-black uppercase cursor-pointer">Riconcilia</Label>
                                 </div>
                               </div>
@@ -944,7 +974,12 @@ export default function ScadenzarioPage() {
                           <div className="absolute top-0 left-0 w-1.5 h-full bg-primary" />
                           <div className="flex items-start justify-between gap-6">
                             <div className="flex-1 min-w-0">
-                              <div className="flex items-center gap-3 mb-1"><p className="text-[10px] font-black uppercase text-primary tracking-widest">{item.type === 'service' ? 'Catalogo' : 'Tecnico'}</p><Badge variant="outline" className="text-[8px] font-black uppercase bg-slate-50">{item.category}</Badge></div>
+                              <div className="flex items-center gap-3 mb-1">
+                                <p className="text-[10px] font-black uppercase text-primary tracking-widest">
+                                  {item.reconciled ? 'Riconciliazione' : (item.type === 'service' ? 'Catalogo' : 'Tecnico')}
+                                </p>
+                                <Badge variant="outline" className="text-[8px] font-black uppercase bg-slate-50">{item.category}</Badge>
+                              </div>
                               <h4 className="text-lg font-black uppercase text-slate-800 leading-tight">{item.name}</h4>
                             </div>
                             <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive hover:bg-red-50 rounded-xl" onClick={() => handleRemovePlannedItem(item.id)}><Trash2 className="h-4.5 w-4.5" /></Button>
