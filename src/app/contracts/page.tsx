@@ -258,7 +258,6 @@ export default function ContrattiPage() {
     const myId = currentUserProfile.id;
     const managedIds = currentUserProfile.managedConsultantIds || [];
 
-    // Filter base visibility by role
     if (role === 'superadmin' || role === 'ufficio') {
       baseJobs = allJobs;
     } else if (role === 'capo area') {
@@ -268,7 +267,6 @@ export default function ContrattiPage() {
       baseJobs = allJobs.filter(j => j.createdBy === myId);
     }
 
-    // Apply List Tabs (Active, Drafts, Archived)
     baseJobs = baseJobs.filter(j => j.status !== 'scheduled');
     if (activeListTab === 'active') {
       baseJobs = baseJobs.filter(j => j.status === 'active');
@@ -278,7 +276,6 @@ export default function ContrattiPage() {
       baseJobs = baseJobs.filter(j => j.status === 'archived');
     }
 
-    // Apply Search and Meta Filters
     return baseJobs.filter(j => {
       const client = allClients.find(c => c.id === j.clientId);
       const matchesProtocol = !protocolFilter || j.id.toLowerCase().includes(protocolFilter.toLowerCase());
@@ -307,7 +304,6 @@ export default function ContrattiPage() {
     }).sort((a, b) => b.id.localeCompare(a.id));
   }, [allJobs, allClients, isMounted, protocolFilter, clientFilter, creatorFilter, paymentStatusFilter, dateFrom, dateTo, activeListTab, currentUserProfile]);
 
-  // Filtro consulenti disponibile per il select
   const availableConsultantsForFilter = useMemo(() => {
     if (!currentUserProfile) return [];
     if (isAdminOrOffice) return allUsers.filter(u => u.role !== 'ufficio');
@@ -622,8 +618,8 @@ export default function ContrattiPage() {
         return { 
           ...chk, 
           completed: isDone,
-          completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : undefined,
-          completedBy: isDone ? currentUserProfile.name : undefined
+          completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : null,
+          completedBy: isDone ? currentUserProfile.name : null
         };
       }
       return chk;
@@ -698,8 +694,8 @@ export default function ContrattiPage() {
         return {
           ...chk,
           completed: isDone,
-          completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : undefined,
-          completedBy: isDone ? currentUserProfile.name : undefined
+          completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : null,
+          completedBy: isDone ? currentUserProfile.name : null
         };
       }
       return chk;
@@ -1195,7 +1191,6 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Importazione Corsisti */}
         <Dialog open={isImportTraineeModalOpen} onOpenChange={setIsImportTraineeModalOpen}>
           <DialogContent className="sm:max-w-[600px] rounded-3xl border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-6 bg-slate-50 border-b">
@@ -1227,7 +1222,7 @@ export default function ContrattiPage() {
                           id={`import-${trainee.id}`} 
                           checked={selectedImportTraineeIds.includes(trainee.id!)} 
                           disabled={isAlreadyInCurrent}
-                          onCheckedChange={() => {}} // Gestito da onClick del container
+                          onCheckedChange={() => {}} 
                         />
                         <div className="flex-1 min-w-0">
                           <p className="font-black text-xs uppercase text-slate-700 truncate">{trainee.name}</p>
@@ -1722,8 +1717,7 @@ export default function ContrattiPage() {
                               <Badge variant="outline" className="font-black text-[9px] uppercase">{item.status}</Badge>
                             </div>
                             {item.trainees && item.trainees.length > 0 && (
-                              <div className="p-6 space-y-4">
-                                <p className="text-[10px] font-black uppercase text-primary tracking-widest flex items-center gap-2"><Users className="h-3.5 w-3.5" /> Elenco Corsisti ({item.trainees.length})</p>
+                              <div className="p-6 space-y-4"><p className="text-[10px] font-black uppercase text-primary tracking-widest flex items-center gap-2"><Users className="h-3.5 w-3.5" /> Elenco Corsisti ({item.trainees.length})</p>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                   {item.trainees.map((t, tIdx) => (
                                     <div key={tIdx} className="p-4 bg-slate-50 rounded-2xl flex flex-col gap-1 border border-slate-100">
@@ -1828,7 +1822,7 @@ export default function ContrattiPage() {
                               {selectedViewContract?.paymentMethod === 'bonifico' && (
                                 <div className="mt-2 space-y-1">
                                   <p className="text-[9px] text-slate-500 font-bold uppercase">Coordinate Bancarie Chemichal S.p.A.</p>
-                                  <p className="text-xs font-mono font-bold text-primary">{IBAN_CHEMICHAL}</p>
+                                  <p className="text-xs font-mono font-bold text-primary">IT26T0542441990000000155732</p>
                                 </div>
                               )}
                               {selectedViewContract?.installments && selectedViewContract.installments.length > 0 && (

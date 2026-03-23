@@ -533,11 +533,10 @@ export default function ScadenzarioPage() {
     const job = jobs.find(j => j.id === selectedManageItem.jobId);
     if (!job || !job.items) return;
 
-    let nextItems = [...job.items];
+    let nextItems = JSON.parse(JSON.stringify(job.items));
     const itemIdx = selectedManageItem.itemIndex;
-    const currentItem = { ...nextItems[itemIdx] };
+    const currentItem = nextItems[itemIdx];
     
-    // Apply status change
     if (newStatus === 'not_renewed') {
       if (!nonRenewalReason.trim()) return;
       currentItem.status = 'not_renewed';
@@ -546,16 +545,11 @@ export default function ScadenzarioPage() {
       currentItem.status = newStatus as any;
     }
 
-    // Update reference in nextItems before further logic
-    nextItems[itemIdx] = currentItem;
-
-    // Automazione: Replicazione occorrenza futura al completamento
     if (newStatus === 'completed' && selectedManageItem.status !== 'completed') {
       const duration = parseInt(editDuration) || 12;
       const nextDate = addMonths(parseISO(currentItem.plannedDeadline!), duration);
       const traineeId = currentItem.trainees?.[0]?.id;
 
-      // Se è già presente una scadenza in "pending" per questo servizio (e corsista), non replichiamo
       const hasExistingPending = jobs
         .filter(j => j.clientId === selectedManageItem.clientId && j.status === 'scheduled')
         .some(j => {
@@ -573,10 +567,10 @@ export default function ScadenzarioPage() {
           ...currentItem,
           status: 'pending',
           plannedDeadline: format(nextDate, 'yyyy-MM-dd'),
-          completionNotes: undefined,
-          completionAttachments: undefined,
-          suspensionInfo: undefined,
-          assignmentNotes: undefined
+          completionNotes: null as any,
+          completionAttachments: null as any,
+          suspensionInfo: null as any,
+          assignmentNotes: null as any
         };
         nextItems.push(replicatedItem);
       }
@@ -607,9 +601,6 @@ export default function ScadenzarioPage() {
         }
       }
     }
-
-    // Ensure the latest version of currentItem is in nextItems
-    nextItems[itemIdx] = currentItem;
     
     updateJob(job.id, { items: nextItems });
     setIsManageModalOpen(false);
@@ -696,7 +687,6 @@ export default function ScadenzarioPage() {
 
         <Card className="shadow-sm border-none bg-white p-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
-            {/* Row 1 */}
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Building2 className="h-3 w-3" /> Cliente</Label><Input placeholder="Cerca..." value={searchClient} onChange={e=>setSearchClient(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" /></div>
             
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Users className="h-3 w-3" /> Corsista</Label><Input placeholder="Nome corsista..." value={searchTrainee} onChange={e=>setSearchTrainee(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" /></div>
@@ -708,7 +698,6 @@ export default function ScadenzarioPage() {
               </Select>
             </div>
 
-            {/* Row 2 */}
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Settings2 className="h-3 w-3" /> Sottocategoria</Label>
               <Select value={subcategoryFilter} onValueChange={setSubcategoryFilter} disabled={categoryFilter === 'all'}>
                 <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
@@ -735,7 +724,6 @@ export default function ScadenzarioPage() {
               </Select>
             </div>
             
-            {/* Row 3 */}
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Globe className="h-3 w-3" /> Regione</Label>
               <Select value={regionFilter} onValueChange={setRegionFilter}>
                 <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
@@ -750,7 +738,6 @@ export default function ScadenzarioPage() {
               </Select>
             </div>
 
-            {/* Row 4 */}
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground">Dal</Label><Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none text-xs" /></div>
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground">Al</Label><Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none text-xs" /></div>
             
@@ -767,7 +754,6 @@ export default function ScadenzarioPage() {
               </div>
             )}
 
-            {/* Row 5 - Reset button for admin */}
             {isAdminOrOffice && (
               <div className="md:col-start-3 flex justify-end">
                 <Button variant="ghost" onClick={() => { setSearchClient(""); setServiceIdFilter("all"); setSearchCity(""); setSearchTrainee(""); setStatusFilter("all"); setCategoryFilter("all"); setSubcategoryFilter("all"); setConsultantFilter("all"); setRegionFilter("all"); setProvinceFilter("all"); }} className="h-10 uppercase font-black text-[10px] gap-2"><X className="h-3 w-3" /> Reset Filtri</Button>

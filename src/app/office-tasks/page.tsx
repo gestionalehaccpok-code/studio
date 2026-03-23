@@ -122,7 +122,6 @@ export default function OfficeTasksPage() {
         const client = clients.find(c => c.id === job.clientId);
         const creator = users.find(u => u.id === job.createdBy);
         
-        // Calcolo progresso
         const totalChecks = (job.globalChecklist?.length || 0) + 
                            (job.items?.flatMap(i => i.operationalChecklist || []).length || 0);
         const completedChecks = (job.globalChecklist?.filter(c => c.completed).length || 0) + 
@@ -167,24 +166,24 @@ export default function OfficeTasksPage() {
     const job = jobs.find(j => j.id === contractId);
     if (!job || !currentUserProfile) return;
 
-    let updatedItems = job.items ? [...job.items] : [];
-    let updatedGlobalChecklist = job.globalChecklist ? [...job.globalChecklist] : [];
+    let updatedItems = job.items ? JSON.parse(JSON.stringify(job.items)) : [];
+    let updatedGlobalChecklist = job.globalChecklist ? JSON.parse(JSON.stringify(job.globalChecklist)) : [];
 
     if (itemIdx === 'global') {
-      updatedGlobalChecklist = updatedGlobalChecklist.map(chk => {
+      updatedGlobalChecklist = updatedGlobalChecklist.map((chk: any) => {
         if (chk.id === checklistId) {
           const isDone = !chk.completed;
           return { 
             ...chk, 
             completed: isDone,
-            completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : undefined,
-            completedBy: isDone ? currentUserProfile.name : undefined
+            completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : null,
+            completedBy: isDone ? currentUserProfile.name : null
           };
         }
         return chk;
       });
     } else {
-      const item = { ...updatedItems[itemIdx] };
+      const item = updatedItems[itemIdx];
       const subList = item.operationalChecklist ? [...item.operationalChecklist] : [];
       const cIdx = subList.findIndex(c => c.id === checklistId);
       if (cIdx !== -1) {
@@ -192,23 +191,22 @@ export default function OfficeTasksPage() {
         subList[cIdx] = { 
           ...subList[cIdx], 
           completed: isDone,
-          completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : undefined,
-          completedBy: isDone ? currentUserProfile.name : undefined
+          completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : null,
+          completedBy: isDone ? currentUserProfile.name : null
         };
         item.operationalChecklist = subList;
-        updatedItems[itemIdx] = item;
       }
     }
 
     const allChecklistItems = [
       ...updatedGlobalChecklist,
-      ...updatedItems.flatMap(i => i.operationalChecklist || [])
+      ...updatedItems.flatMap((i: any) => i.operationalChecklist || [])
     ];
     
     let newGlobalStatus: 'pending' | 'in_progress' | 'completed' = job.globalStatus || 'pending';
     
     if (allChecklistItems.length > 0) {
-      const completedCount = allChecklistItems.filter(c => c.completed).length;
+      const completedCount = allChecklistItems.filter((c: any) => c.completed).length;
       const totalCount = allChecklistItems.length;
 
       if (completedCount === totalCount) {
@@ -238,7 +236,7 @@ export default function OfficeTasksPage() {
     const job = jobs.find(j => j.id === targetContractId);
     if (!job || !job.items) return;
 
-    const nextItems = [...job.items];
+    const nextItems = JSON.parse(JSON.stringify(job.items));
     const item = nextItems[targetItemIdx];
     
     nextItems[targetItemIdx] = {
@@ -403,6 +401,7 @@ export default function OfficeTasksPage() {
                   <TableHead className="font-black uppercase text-[10px]">Protocollo / Attività</TableHead>
                   <TableHead className="font-black uppercase text-[10px]">Cliente</TableHead>
                   <TableHead className="font-black uppercase text-[10px]">Progresso</TableHead>
+                  <TableHead className="font-black uppercase text-[10px]">Inviato Da</TableHead>
                   <TableHead className="font-black uppercase text-[10px]">Scadenza Consegna</TableHead>
                   <TableHead className="text-right font-black uppercase text-[10px] pr-6">Azioni</TableHead>
                 </TableRow>
@@ -432,6 +431,7 @@ export default function OfficeTasksPage() {
                           <Progress value={task.progress} className="h-1.5" />
                         </div>
                       </TableCell>
+                      <TableCell className="text-[10px] font-black uppercase text-slate-500">{task.creatorName}</TableCell>
                       <TableCell className="text-xs font-bold text-slate-600">{formatDisplayDate(task.deadline)}</TableCell>
                       <TableCell className="text-right pr-6">
                         <div className="flex justify-end gap-2">
@@ -445,12 +445,12 @@ export default function OfficeTasksPage() {
                     </TableRow>
                     {expandedTasks.includes(task.id) && (
                       <TableRow className="bg-primary/[0.03]">
-                        <TableCell colSpan={6} className="p-0">
+                        <TableCell colSpan={7} className="p-0">
                           <div className="p-10 border-b border-primary/10 grid grid-cols-1 md:grid-cols-2 gap-12 animate-in slide-in-from-top-2 duration-300">
                             <div className="space-y-6">
                               <div className="flex items-center justify-between border-b border-primary/10 pb-3">
                                 <h4 className="text-[11px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><ShieldCheck className="h-4 w-4" /> Checklist Globale</h4>
-                                <Badge variant="secondary" className="bg-white text-primary text-[9px] font-black border border-primary/10">{task.globalChecklist.filter(c => c.completed).length} / {task.globalChecklist.length} OK</Badge>
+                                <Badge variant="secondary" className="bg-white text-primary text-[9px] font-black border border-primary/10">{task.globalChecklist.filter((c: any) => c.completed).length} / {task.globalChecklist.length} OK</Badge>
                               </div>
                               <div className="bg-white p-6 rounded-[2rem] border shadow-sm space-y-4">
                                 {task.globalChecklist.map((item: any) => (
@@ -468,7 +468,7 @@ export default function OfficeTasksPage() {
                             <div className="space-y-6">
                               <div className="flex items-center justify-between border-b border-slate-200 pb-3">
                                 <h4 className="text-[11px] font-black uppercase text-slate-500 flex items-center gap-2 tracking-widest"><Package className="h-4 w-4" /> Checklist per Servizio</h4>
-                                <Badge variant="outline" className="text-slate-400 text-[9px] font-black border-slate-200">{task.items.flatMap(i => i.operationalChecklist || []).filter(c => c.completed).length} / {task.items.flatMap(i => i.operationalChecklist || []).length} OK</Badge>
+                                <Badge variant="outline" className="text-slate-400 text-[9px] font-black border-slate-200">{task.items.flatMap((i: any) => i.operationalChecklist || []).filter((c: any) => c.completed).length} / {task.items.flatMap((i: any) => i.operationalChecklist || []).length} OK</Badge>
                               </div>
                               <div className="space-y-5">
                                 {task.items.map((item: any, idx: number) => (
@@ -484,7 +484,7 @@ export default function OfficeTasksPage() {
                                           setTargetItemIdx(idx);
                                           setIsSuspensionModalOpen(true);
                                         } else {
-                                          const nextItems = [...task.items];
+                                          const nextItems = JSON.parse(JSON.stringify(task.items));
                                           nextItems[idx] = { ...nextItems[idx], status: v };
                                           updateJob(task.id, { items: nextItems });
                                         }
@@ -545,7 +545,7 @@ export default function OfficeTasksPage() {
                 ))}
                 {filteredTasks.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={6} className="h-64 text-center">
+                    <TableCell colSpan={7} className="h-64 text-center">
                       <div className="flex flex-col items-center justify-center gap-3 text-muted-foreground">
                         <div className="bg-slate-50 p-6 rounded-full mb-2">
                           <CheckCircle2 className="h-12 w-12 opacity-10" />
@@ -574,7 +574,7 @@ export default function OfficeTasksPage() {
               <div className="space-y-2">
                 <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Descrivi la causa dell'interruzione *</Label>
                 <Textarea 
-                  placeholder="Inserisci qui i dettagli..." 
+                  placeholder="Descrivi qui i dettagli..." 
                   className="min-h-[120px] rounded-2xl border-slate-200 bg-slate-50 font-medium"
                   value={suspensionData}
                   onChange={e=>setSuspensionReason(e.target.value)}
@@ -789,7 +789,7 @@ export default function OfficeTasksPage() {
                               {selectedViewContract?.paymentMethod === 'bonifico' && (
                                 <div className="mt-2 space-y-1">
                                   <p className="text-[9px] text-slate-500 font-bold uppercase">Coordinate Bancarie Chemichal S.p.A.</p>
-                                  <p className="text-xs font-mono font-bold text-primary">{IBAN_CHEMICHAL}</p>
+                                  <p className="text-xs font-mono font-bold text-primary">IT26T0542441990000000155732</p>
                                 </div>
                               )}
                               {selectedViewContract?.installments && selectedViewContract.installments.length > 0 && (
