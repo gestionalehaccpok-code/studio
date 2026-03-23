@@ -123,7 +123,7 @@ export default function ScadenzarioPage() {
 
   // Filter States
   const [searchClient, setSearchClient] = useState("");
-  const [searchService, setSearchService] = useState("");
+  const [serviceIdFilter, setServiceIdFilter] = useState("all");
   const [searchTrainee, setSearchTrainee] = useState("");
   const [searchCity, setSearchCity] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -268,10 +268,31 @@ export default function ScadenzarioPage() {
     return items;
   }, [jobs, clients, currentUserProfile, isMounted, users, catalogServices, accessibleClients]);
 
+  const availableServicesForFilter = useMemo(() => {
+    let filtered = catalogServices;
+    if (categoryFilter !== 'all') {
+      filtered = filtered.filter(s => s.category === categoryFilter);
+    }
+    if (subcategoryFilter !== 'all') {
+      filtered = filtered.filter(s => s.subcategory === subcategoryFilter);
+    }
+    return filtered.sort((a, b) => a.name.localeCompare(b.name));
+  }, [catalogServices, categoryFilter, subcategoryFilter]);
+
+  // Effect to reset service filter if it's no longer available in the current category/subcategory
+  useEffect(() => {
+    if (serviceIdFilter !== 'all') {
+      const isAvailable = availableServicesForFilter.some(s => s.id === serviceIdFilter);
+      if (!isAvailable) {
+        setServiceIdFilter('all');
+      }
+    }
+  }, [availableServicesForFilter, serviceIdFilter]);
+
   const filteredItems = useMemo(() => {
     return allPendingItems.filter(item => {
       const matchesClient = item.clientName.toLowerCase().includes(searchClient.toLowerCase());
-      const matchesService = item.serviceName.toLowerCase().includes(searchService.toLowerCase());
+      const matchesService = serviceIdFilter === "all" || item.serviceId === serviceIdFilter;
       const matchesTrainee = !searchTrainee || (item.traineeName || "").toLowerCase().includes(searchTrainee.toLowerCase());
       const matchesCity = !searchCity || item.clientCity.toLowerCase().includes(searchCity.toLowerCase());
       const matchesStatus = statusFilter === "all" || item.status === statusFilter;
@@ -291,7 +312,7 @@ export default function ScadenzarioPage() {
       
       return matchesClient && matchesService && matchesTrainee && matchesCity && matchesStatus && matchesConsultant && matchesRegion && matchesProvince && matchesDate && matchesCategory && matchesSubcategory;
     }).sort((a, b) => a.deadline.localeCompare(b.deadline));
-  }, [allPendingItems, searchClient, searchService, searchTrainee, searchCity, statusFilter, consultantFilter, regionFilter, provinceFilter, dateFrom, dateTo, categoryFilter, subcategoryFilter]);
+  }, [allPendingItems, searchClient, serviceIdFilter, searchTrainee, searchCity, statusFilter, consultantFilter, regionFilter, provinceFilter, dateFrom, dateTo, categoryFilter, subcategoryFilter]);
 
   const paginatedItems = useMemo(() => {
     const startIndex = (currentPage - 1) * pageSize;
@@ -605,13 +626,7 @@ export default function ScadenzarioPage() {
         <Card className="shadow-sm border-none bg-white p-6">
           <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-6 items-end">
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Building2 className="h-3 w-3" /> Cliente</Label><Input placeholder="Cerca..." value={searchClient} onChange={e=>setSearchClient(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" /></div>
-            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Briefcase className="h-3 w-3" /> Servizio</Label><Input placeholder="Nome prestazione..." value={searchService} onChange={e=>setSearchService(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" /></div>
-            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Tag className="h-3 w-3" /> Stato</Label>
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutti" /></SelectTrigger>
-                <SelectContent><SelectItem value="all">Tutti gli stati</SelectItem><SelectItem value="pending">In Attesa</SelectItem><SelectItem value="in_progress">In Lavorazione</SelectItem><SelectItem value="completed">Eseguito</SelectItem><SelectItem value="not_renewed">Non Rinnovato</SelectItem></SelectContent>
-              </Select>
-            </div>
+            
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Layers className="h-3 w-3" /> Area / Categoria</Label>
               <Select value={categoryFilter} onValueChange={(v) => { setCategoryFilter(v); setSubcategoryFilter("all"); }}>
                 <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
@@ -624,6 +639,26 @@ export default function ScadenzarioPage() {
                 <SelectContent><SelectItem value="all">Tutte</SelectItem>{availableSubcategories.map((s, idx)=>(<SelectItem key={idx} value={s}>{s}</SelectItem>))}</SelectContent>
               </Select>
             </div>
+
+            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Briefcase className="h-3 w-3" /> Servizio</Label>
+              <Select value={serviceIdFilter} onValueChange={setServiceIdFilter}>
+                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Seleziona..." /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tutti i servizi</SelectItem>
+                  {availableServicesForFilter.map(s => (
+                    <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Tag className="h-3 w-3" /> Stato</Label>
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutti" /></SelectTrigger>
+                <SelectContent><SelectItem value="all">Tutti gli stati</SelectItem><SelectItem value="pending">In Attesa</SelectItem><SelectItem value="in_progress">In Lavorazione</SelectItem><SelectItem value="completed">Eseguito</SelectItem><SelectItem value="not_renewed">Non Rinnovato</SelectItem></SelectContent>
+              </Select>
+            </div>
+            
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Globe className="h-3 w-3" /> Regione</Label>
               <Select value={regionFilter} onValueChange={setRegionFilter}>
                 <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
@@ -647,7 +682,7 @@ export default function ScadenzarioPage() {
                 </Select>
               </div>
             )}
-            <Button variant="ghost" onClick={() => { setSearchClient(""); setSearchService(""); setSearchCity(""); setSearchTrainee(""); setStatusFilter("all"); setCategoryFilter("all"); setSubcategoryFilter("all"); setConsultantFilter("all"); setRegionFilter("all"); setProvinceFilter("all"); }} className="h-10 uppercase font-black text-[10px] gap-2"><X className="h-3 w-3" /> Reset</Button>
+            <Button variant="ghost" onClick={() => { setSearchClient(""); setServiceIdFilter("all"); setSearchCity(""); setSearchTrainee(""); setStatusFilter("all"); setCategoryFilter("all"); setSubcategoryFilter("all"); setConsultantFilter("all"); setRegionFilter("all"); setProvinceFilter("all"); }} className="h-10 uppercase font-black text-[10px] gap-2"><X className="h-3 w-3" /> Reset</Button>
           </div>
         </Card>
 
