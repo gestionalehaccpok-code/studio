@@ -223,6 +223,7 @@ export default function ContrattiPage() {
       let count = 0;
       while (count < 15) {
         date = addDays(date, 1);
+        // Salta Sabato (6) e Domenica (0)
         if (date.getDay() !== 0 && date.getDay() !== 6) {
           count++;
         }
@@ -1346,7 +1347,20 @@ export default function ContrattiPage() {
                     <DialogDescription className="font-bold text-[10px] uppercase text-blue-700 tracking-widest mt-1">{selectedOperationalContract?.id} • {allClients.find(c=>c.id===selectedOperationalContract?.clientId)?.name}</DialogDescription>
                   </div>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex gap-4 items-center">
+                  <div className="space-y-1 text-right">
+                    <Label className="text-[10px] font-black uppercase text-blue-700/60 tracking-widest block">Scadenza Pratica</Label>
+                    <Input 
+                      type="date" 
+                      className="h-8 w-36 bg-white border-blue-200 text-xs font-bold rounded-lg shadow-sm" 
+                      value={selectedOperationalContract?.technicalDeadline || ""}
+                      onChange={(e) => {
+                        if (selectedOperationalContract) {
+                          updateJob(selectedOperationalContract.id, { technicalDeadline: e.target.value });
+                        }
+                      }}
+                    />
+                  </div>
                   <Badge className={cn("px-4 py-1.5 rounded-full font-black uppercase text-[10px]", selectedOperationalContract?.globalStatus === 'completed' ? "bg-green-600" : "bg-blue-600")}>{selectedOperationalContract?.globalStatus || 'In attesa'}</Badge>
                 </div>
               </div>
