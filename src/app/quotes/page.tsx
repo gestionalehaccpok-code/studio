@@ -41,6 +41,17 @@ import { useToast } from "@/hooks/use-toast";
 import { format, addDays, parseISO } from "date-fns";
 import { Quote, ContractLineItem, Service, Client } from "@/lib/types";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { 
+  AlertDialog, 
+  AlertDialogAction, 
+  AlertDialogCancel, 
+  AlertDialogContent, 
+  AlertDialogDescription, 
+  AlertDialogFooter, 
+  AlertDialogHeader, 
+  AlertDialogTitle, 
+  AlertDialogTrigger 
+} from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
@@ -68,7 +79,6 @@ export default function QuotesPage() {
   const [clientType, setClientCreationMode] = useState<"existing" | "manual">("existing");
   const [clientSearch, setClientSearch] = useState("");
   const [selectedWizardCategory, setSelectedWizardCategory] = useState<string>("all");
-  const [selectedWizardSubcategory, setSelectedWizardSubcategory] = useState<string>("all");
   const [serviceSearch, setServiceSearch] = useState("");
 
   const [formData, setFormData] = useState<Partial<Quote>>({
