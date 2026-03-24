@@ -313,7 +313,7 @@ export default function ScadenzarioPage() {
       } catch (e) { matchesDate = true; }
       
       return matchesClient && matchesService && matchesTrainee && matchesCity && matchesStatus && matchesConsultant && matchesRegion && matchesProvince && matchesDate && matchesCategory && matchesSubcategory;
-    }).sort((a, b) => b.deadline.localeCompare(a.deadline));
+    }).sort((a, b) => a.deadline.localeCompare(b.deadline));
   }, [allPendingItems, searchClient, serviceIdFilter, searchTrainee, searchCity, statusFilter, consultantFilter, regionFilter, provinceFilter, dateFrom, dateTo, categoryFilter, subcategoryFilter]);
 
   const paginatedItems = useMemo(() => {
