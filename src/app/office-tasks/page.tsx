@@ -44,7 +44,9 @@ import {
   History,
   CheckCircle,
   Download,
-  UserCheck
+  UserCheck,
+  LayoutDashboard,
+  Target
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -73,7 +75,7 @@ export default function OfficeTasksPage() {
   const { jobs, updateJob } = useJobs();
   const { clients } = useClients();
   const { users } = useUsers();
-  const { services: catalogServices } = useServices();
+  const { services: catalogServices, categories } = useServices();
   const { addNotification } = useNotifications();
   const { user: authUser } = useUser();
   const { toast } = useToast();
@@ -117,7 +119,7 @@ export default function OfficeTasksPage() {
     
     return jobs
       .filter(job => (job.status === 'active' || job.status === 'scheduled') && job.status !== 'archived')
-      .filter(job => job.globalAssignedToIds?.includes(profileId))
+      .filter(job => isAdminOrOffice ? (job.globalAssignedToIds || []).length > 0 : job.globalAssignedToIds?.includes(profileId))
       .map(job => {
         const client = clients.find(c => c.id === job.clientId);
         const creator = users.find(u => u.id === job.createdBy);
@@ -139,13 +141,14 @@ export default function OfficeTasksPage() {
           createdBy: job.createdBy,
           creatorName: creator?.name || 'Sistema',
           clientId: job.clientId,
+          officeNotes: job.officeNotes || "",
           progress,
           totalChecks,
           completedChecks
         };
       })
       .sort((a, b) => a.deadline.localeCompare(b.deadline));
-  }, [jobs, currentUserProfile, clients, isMounted, users]);
+  }, [jobs, currentUserProfile, clients, isMounted, users, isAdminOrOffice]);
 
   const filteredTasks = useMemo(() => {
     return globalTasks.filter(t => {
@@ -155,6 +158,14 @@ export default function OfficeTasksPage() {
       return matchesSearch && matchesStatus && matchesConsultant;
     });
   }, [globalTasks, searchQuery, statusFilter, consultantFilter]);
+
+  const stats = useMemo(() => {
+    return {
+      pending: filteredTasks.filter(t => t.status === 'pending').length,
+      inProgress: filteredTasks.filter(t => t.status === 'in_progress').length,
+      completed: filteredTasks.filter(t => t.status === 'completed').length,
+    };
+  }, [filteredTasks]);
 
   const availableConsultantsForFilter = useMemo(() => {
     return users.filter(u => u.role === 'consulente' || u.role === 'capo area');
@@ -326,9 +337,9 @@ export default function OfficeTasksPage() {
 
   const getStatusBadge = (status: string) => {
     switch (status) {
-      case 'completed': return <Badge className="bg-green-600 uppercase text-[9px] font-black">Completato</Badge>;
-      case 'in_progress': return <Badge variant="outline" className="text-blue-600 border-blue-200 bg-blue-50 uppercase text-[9px] font-black">In Corso</Badge>;
-      default: return <Badge variant="outline" className="text-slate-500 uppercase text-[9px] font-black">In Attesa</Badge>;
+      case 'completed': return <Badge className="bg-green-600 uppercase text-[9px] font-black tracking-widest px-3 h-6">Completato</Badge>;
+      case 'in_progress': return <Badge variant="outline" className="text-blue-600 border-blue-200 bg-blue-50 uppercase text-[9px] font-black tracking-widest px-3 h-6">In Lavorazione</Badge>;
+      default: return <Badge variant="outline" className="text-slate-500 border-slate-200 bg-slate-50 uppercase text-[9px] font-black tracking-widest px-3 h-6">In Attesa</Badge>;
     }
   };
 
@@ -339,46 +350,61 @@ export default function OfficeTasksPage() {
   return (
     <DashboardLayout>
       <div className="space-y-8">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-black tracking-tighter mb-2">Le mie Lavorazioni</h1>
-            <p className="text-muted-foreground font-medium text-sm">Focalizza l'attenzione sulle attività in attesa e in corso per i contratti attivi.</p>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="space-y-1">
+            <h1 className="text-3xl font-black tracking-tighter">Le mie Lavorazioni</h1>
+            <p className="text-muted-foreground font-medium text-sm flex items-center gap-2">
+              <ClipboardList className="h-4 w-4 text-primary" />
+              Monitoraggio operativo delle commesse assegnate all'ufficio.
+            </p>
           </div>
-          <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20 px-4 py-1.5 rounded-full font-bold">
-            {filteredTasks.length} Commesse Operative
-          </Badge>
+          
+          <div className="grid grid-cols-3 gap-4">
+            <Card className="bg-white border-none shadow-sm px-6 py-3 flex flex-col items-center justify-center">
+              <span className="text-[10px] font-black uppercase text-slate-400 tracking-widest">In Attesa</span>
+              <span className="text-2xl font-black text-slate-700">{stats.pending}</span>
+            </Card>
+            <Card className="bg-white border-none shadow-sm px-6 py-3 flex flex-col items-center justify-center">
+              <span className="text-[10px] font-black uppercase text-blue-400 tracking-widest">In Corso</span>
+              <span className="text-2xl font-black text-blue-600">{stats.inProgress}</span>
+            </Card>
+            <Card className="bg-white border-none shadow-sm px-6 py-3 flex flex-col items-center justify-center">
+              <span className="text-[10px] font-black uppercase text-green-400 tracking-widest">Ecluse</span>
+              <span className="text-2xl font-black text-green-600">{stats.completed}</span>
+            </Card>
+          </div>
         </div>
 
         <Card className="shadow-sm border-none bg-white">
           <CardHeader className="pb-4 border-b bg-slate-50/30">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="flex flex-1 max-w-4xl gap-4">
+              <div className="flex flex-1 max-w-5xl gap-4">
                 <div className="relative flex-1">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input 
-                    placeholder="Cerca cliente o protocollo..." 
-                    className="pl-9 h-10 border-none bg-slate-100/50 shadow-inner rounded-xl text-sm"
+                    placeholder="Cerca per cliente o protocollo pratica..." 
+                    className="pl-9 h-11 border-none bg-white shadow-inner rounded-xl text-sm font-bold"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                   />
                 </div>
-                <div className="w-[180px]">
+                <div className="w-[200px]">
                   <Select value={statusFilter} onValueChange={setStatusFilter}>
-                    <SelectTrigger className="h-10 rounded-xl bg-slate-100/50 border-none shadow-inner text-sm font-bold">
-                      <SelectValue placeholder="Tutti gli stati" />
+                    <SelectTrigger className="h-11 rounded-xl bg-white border-none shadow-inner text-sm font-bold">
+                      <SelectValue placeholder="Filtra Stato" />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">Tutti gli stati</SelectItem>
                       <SelectItem value="pending">In attesa</SelectItem>
-                      <SelectItem value="in_progress">In corso</SelectItem>
+                      <SelectItem value="in_progress">In lavorazione</SelectItem>
                       <SelectItem value="completed">Completati</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 {isAdminOrOffice && (
-                  <div className="w-[200px]">
+                  <div className="w-[220px]">
                     <Select value={consultantFilter} onValueChange={setConsultantFilter}>
-                      <SelectTrigger className="h-10 rounded-xl bg-slate-100/50 border-none shadow-inner text-sm font-bold">
+                      <SelectTrigger className="h-11 rounded-xl bg-white border-none shadow-inner text-sm font-bold">
                         <SelectValue placeholder="Filtra Consulente" />
                       </SelectTrigger>
                       <SelectContent>
@@ -396,87 +422,142 @@ export default function OfficeTasksPage() {
           <CardContent className="p-0">
             <Table>
               <TableHeader>
-                <TableRow className="bg-slate-50/50">
-                  <TableHead className="font-black uppercase text-[10px] pl-6">Stato</TableHead>
-                  <TableHead className="font-black uppercase text-[10px]">Protocollo / Attività</TableHead>
-                  <TableHead className="font-black uppercase text-[10px]">Cliente</TableHead>
-                  <TableHead className="font-black uppercase text-[10px]">Progresso</TableHead>
-                  <TableHead className="font-black uppercase text-[10px]">Inviato Da</TableHead>
-                  <TableHead className="font-black uppercase text-[10px]">Scadenza Consegna</TableHead>
+                <TableRow className="bg-slate-50/50 h-14">
+                  <TableHead className="font-black uppercase text-[10px] pl-6 w-[180px]">Stato Operativo</TableHead>
+                  <TableHead className="font-black uppercase text-[10px]">Protocollo / Azienda</TableHead>
+                  <TableHead className="font-black uppercase text-[10px] w-[150px]">Avanzamento</TableHead>
+                  <TableHead className="font-black uppercase text-[10px]">Mittente</TableHead>
+                  <TableHead className="font-black uppercase text-[10px]">Scadenza Tecnica</TableHead>
                   <TableHead className="text-right font-black uppercase text-[10px] pr-6">Azioni</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filteredTasks.map((task) => (
                   <React.Fragment key={task.id}>
-                    <TableRow className={cn("hover:bg-slate-50/50 transition-colors h-20", expandedTasks.includes(task.id) && "bg-primary/5")}>
+                    <TableRow className={cn(
+                      "hover:bg-slate-50/50 transition-colors h-24 border-b group",
+                      expandedTasks.includes(task.id) && "bg-primary/[0.02]"
+                    )}>
                       <TableCell className="pl-6">{getStatusBadge(task.status)}</TableCell>
                       <TableCell>
                         <div className="flex flex-col">
-                          <span className="font-black text-sm text-slate-800 flex items-center gap-2"><Trophy className="h-3.5 w-3.5 text-primary" /> {task.id}</span>
-                          <span className="text-[10px] font-black text-muted-foreground uppercase">{task.name}</span>
-                          <button onClick={() => setExpandedTasks(prev => prev.includes(task.id) ? prev.filter(id => id !== task.id) : [...prev, task.id])} className="text-[10px] font-black text-primary uppercase flex items-center gap-1 mt-1 hover:underline">
+                          <div className="flex items-center gap-2">
+                            <span className="font-black text-sm text-primary uppercase">{task.id}</span>
+                            {task.officeNotes && (
+                              <TooltipProvider>
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <MessageSquare className="h-3.5 w-3.5 text-amber-500 animate-pulse cursor-help" />
+                                  </TooltipTrigger>
+                                  <TooltipContent className="bg-white border-amber-100 p-4 rounded-xl shadow-xl max-w-sm">
+                                    <p className="text-[10px] font-black uppercase text-amber-600 mb-1 tracking-widest">Note del Consulente:</p>
+                                    <p className="text-xs font-medium text-slate-600 italic leading-relaxed">{task.officeNotes}</p>
+                                  </TooltipContent>
+                                </Tooltip>
+                              </TooltipProvider>
+                            )}
+                          </div>
+                          <span className="font-black text-xs text-slate-800 uppercase tracking-tight">{task.clientName}</span>
+                          <button 
+                            onClick={() => setExpandedTasks(prev => prev.includes(task.id) ? prev.filter(id => id !== task.id) : [...prev, task.id])} 
+                            className="text-[9px] font-black text-primary uppercase flex items-center gap-1.5 mt-2 hover:bg-primary/5 w-fit px-2 py-1 rounded-md transition-all border border-primary/10"
+                          >
                             {expandedTasks.includes(task.id) ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-                            Vedi Checklist ({task.completedChecks}/{task.totalChecks})
+                            GESTISCI COMPITI ({task.completedChecks}/{task.totalChecks})
                           </button>
                         </div>
                       </TableCell>
-                      <TableCell className="text-sm font-medium text-slate-600">{task.clientName}</TableCell>
                       <TableCell>
-                        <div className="w-[120px] space-y-1.5">
-                          <div className="flex justify-between items-center text-[9px] font-black uppercase">
-                            <span className="text-slate-400">Avanzamento</span>
-                            <span className="text-primary">{task.progress}%</span>
+                        <div className="space-y-2">
+                          <div className="flex justify-between items-center text-[9px] font-black uppercase text-slate-400">
+                            <span>Completamento</span>
+                            <span className="text-primary font-bold">{task.progress}%</span>
                           </div>
-                          <Progress value={task.progress} className="h-1.5" />
+                          <Progress value={task.progress} className="h-1.5 shadow-inner" />
                         </div>
                       </TableCell>
-                      <TableCell className="text-[10px] font-black uppercase text-slate-500">{task.creatorName}</TableCell>
-                      <TableCell className="text-xs font-bold text-slate-600">{formatDisplayDate(task.deadline)}</TableCell>
+                      <TableCell>
+                        <div className="flex flex-col">
+                          <span className="text-[10px] font-black uppercase text-slate-500 tracking-widest">{task.creatorName}</span>
+                          <span className="text-[9px] text-muted-foreground font-bold">Consulente</span>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <Calendar className="h-3.5 w-3.5 text-slate-400" />
+                          <span className="text-xs font-black text-slate-700">{formatDisplayDate(task.deadline)}</span>
+                        </div>
+                      </TableCell>
                       <TableCell className="text-right pr-6">
                         <div className="flex justify-end gap-2">
-                          <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(task.id)} title="Dettaglio Pratica">
-                            <Eye className="h-4 w-4" />
+                          <Button variant="ghost" size="icon" className="h-10 w-10 text-primary hover:bg-primary/5 rounded-xl" onClick={() => setViewingContractId(task.id)} title="Dettaglio Pratica">
+                            <Eye className="h-5 w-5" />
                           </Button>
-                          {task.status === 'pending' && <Button size="sm" className="h-8 gap-2 bg-blue-600 font-bold text-[10px] uppercase shadow-sm" onClick={() => handleUpdateGlobalStatus(task.id, 'in_progress')}><PlayCircle className="h-3 w-3" /> Inizia</Button>}
-                          {task.status === 'in_progress' && <Button size="sm" className="h-8 gap-2 bg-green-600 font-bold text-[10px] uppercase shadow-sm" onClick={() => handleUpdateGlobalStatus(task.id, 'completed')}><CheckCircle2 className="h-3 w-3" /> Chiudi</Button>}
+                          {task.status === 'pending' && (
+                            <Button size="sm" className="h-10 gap-2 bg-blue-600 hover:bg-blue-700 font-black text-[10px] uppercase shadow-lg shadow-blue-100 rounded-xl px-5" onClick={() => handleUpdateGlobalStatus(task.id, 'in_progress')}>
+                              <PlayCircle className="h-4 w-4" /> Avvia Pratica
+                            </Button>
+                          )}
+                          {task.status === 'in_progress' && (
+                            <Button size="sm" className="h-10 gap-2 bg-green-600 hover:bg-green-700 font-black text-[10px] uppercase shadow-lg shadow-green-100 rounded-xl px-5" onClick={() => handleUpdateGlobalStatus(task.id, 'completed')}>
+                              <CheckCircle2 className="h-4 w-4" /> Chiudi Lavori
+                            </Button>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>
+                    
                     {expandedTasks.includes(task.id) && (
-                      <TableRow className="bg-primary/[0.03]">
-                        <TableCell colSpan={7} className="p-0">
-                          <div className="p-10 border-b border-primary/10 grid grid-cols-1 md:grid-cols-2 gap-12 animate-in slide-in-from-top-2 duration-300">
-                            <div className="space-y-6">
-                              <div className="flex items-center justify-between border-b border-primary/10 pb-3">
-                                <h4 className="text-[11px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><ShieldCheck className="h-4 w-4" /> Checklist Globale</h4>
-                                <Badge variant="secondary" className="bg-white text-primary text-[9px] font-black border border-primary/10">{task.globalChecklist.filter((c: any) => c.completed).length} / {task.globalChecklist.length} OK</Badge>
+                      <TableRow className="bg-slate-50/50">
+                        <TableCell colSpan={6} className="p-0">
+                          <div className="p-10 border-b border-primary/10 grid grid-cols-1 lg:grid-cols-3 gap-10 animate-in slide-in-from-top-4 duration-500">
+                            
+                            <div className="lg:col-span-1 space-y-6">
+                              <div className="flex items-center justify-between border-b pb-3">
+                                <h4 className="text-[11px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><ShieldCheck className="h-4 w-4" /> Checklist Operativa</h4>
+                                <Badge variant="secondary" className="bg-primary/10 text-primary text-[9px] font-black border-none">{task.globalChecklist.filter((c: any) => c.completed).length} / {task.globalChecklist.length} OK</Badge>
                               </div>
-                              <div className="bg-white p-6 rounded-[2rem] border shadow-sm space-y-4">
+                              <div className="space-y-3">
                                 {task.globalChecklist.map((item: any) => (
-                                  <div key={item.id} className={cn("flex items-center gap-4 p-3 rounded-xl transition-all", item.completed ? "bg-green-50/50" : "hover:bg-slate-50")}>
+                                  <div key={item.id} className={cn(
+                                    "flex items-center gap-4 p-4 rounded-2xl border transition-all shadow-sm",
+                                    item.completed ? "bg-green-50/50 border-green-100" : "bg-white border-slate-100 hover:border-primary/20"
+                                  )}>
                                     <Checkbox id={item.id} checked={item.completed} onCheckedChange={() => handleToggleChecklistItem(task.id, 'global', item.id)} />
                                     <div className="flex-1">
-                                      <Label htmlFor={item.id} className={cn("text-xs font-bold cursor-pointer uppercase tracking-tight", item.completed ? "line-through text-green-700/50" : "text-slate-700")}>{item.label}</Label>
-                                      {item.completedAt && <p className="text-[9px] text-green-600 font-black uppercase mt-1 flex items-center gap-1.5"><Clock className="h-2.5 w-2.5" /> {item.completedBy} • {item.completedAt}</p>}
+                                      <Label htmlFor={item.id} className={cn(
+                                        "text-xs font-bold cursor-pointer uppercase tracking-tight",
+                                        item.completed ? "line-through text-green-700/50" : "text-slate-700"
+                                      )}>{item.label}</Label>
+                                      {item.completedAt && (
+                                        <p className="text-[9px] text-green-600 font-black uppercase mt-1 flex items-center gap-1.5">
+                                          <Clock className="h-2.5 w-2.5" /> {item.completedBy} • {item.completedAt}
+                                        </p>
+                                      )}
                                     </div>
                                   </div>
                                 ))}
-                                {task.globalChecklist.length === 0 && <p className="text-[10px] italic text-muted-foreground text-center py-6 border border-dashed rounded-2xl">Nessuna attività globale definita per questa commessa.</p>}
+                                {task.globalChecklist.length === 0 && (
+                                  <div className="text-center py-10 px-6 border-2 border-dashed rounded-[2rem] bg-white">
+                                    <Info className="h-8 w-8 text-slate-200 mx-auto mb-2" />
+                                    <p className="text-[10px] font-bold text-slate-400 uppercase">Nessuna checklist definita</p>
+                                  </div>
+                                )}
                               </div>
                             </div>
-                            <div className="space-y-6">
-                              <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-                                <h4 className="text-[11px] font-black uppercase text-slate-500 flex items-center gap-2 tracking-widest"><Package className="h-4 w-4" /> Checklist per Servizio</h4>
-                                <Badge variant="outline" className="text-slate-400 text-[9px] font-black border-slate-200">{task.items.flatMap((i: any) => i.operationalChecklist || []).filter((c: any) => c.completed).length} / {task.items.flatMap((i: any) => i.operationalChecklist || []).length} OK</Badge>
+
+                            <div className="lg:col-span-2 space-y-6">
+                              <div className="flex items-center justify-between border-b pb-3">
+                                <h4 className="text-[11px] font-black uppercase text-slate-500 flex items-center gap-2 tracking-widest"><Layers className="h-4 w-4" /> Checklist per Prestazione</h4>
+                                <Badge variant="outline" className="text-slate-400 text-[9px] font-black border-slate-200">Specifiche per Servizio</Badge>
                               </div>
-                              <div className="space-y-5">
+                              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 {task.items.map((item: any, idx: number) => (
-                                  <Card key={idx} className="border-none shadow-sm overflow-hidden bg-white group/item rounded-3xl">
-                                    <div className="p-4 bg-slate-50/50 flex items-center justify-between border-b">
-                                      <div className="flex flex-col min-w-0">
-                                        <span className="text-[11px] font-black uppercase text-slate-800 truncate">{item.name}</span>
-                                        <span className="text-[9px] font-bold text-primary uppercase">Codice Servizio: {item.serviceId}</span>
+                                  <Card key={idx} className="border-none shadow-md overflow-hidden bg-white group/item rounded-[2rem] relative">
+                                    <div className="p-5 bg-slate-50 border-b flex items-center justify-between">
+                                      <div className="flex flex-col min-w-0 pr-4">
+                                        <span className="text-[11px] font-black uppercase text-slate-800 truncate leading-none mb-1">{item.name}</span>
+                                        <span className="text-[9px] font-black text-primary uppercase opacity-70">ID: {item.serviceId}</span>
                                       </div>
                                       <Select value={item.status} onValueChange={(v) => {
                                         if (v === 'suspended') {
@@ -490,8 +571,8 @@ export default function OfficeTasksPage() {
                                         }
                                       }}>
                                         <SelectTrigger className={cn(
-                                          "h-8 w-32 text-[10px] font-black uppercase rounded-xl border-none shadow-sm",
-                                          item.status === 'pending' && "bg-slate-100 text-slate-600",
+                                          "h-8 w-32 text-[9px] font-black uppercase rounded-lg border-none shadow-sm",
+                                          item.status === 'pending' && "bg-slate-200 text-slate-600",
                                           item.status === 'in_progress' && "bg-blue-100 text-blue-700",
                                           item.status === 'completed' && "bg-green-100 text-green-700",
                                           item.status === 'suspended' && "bg-amber-100 text-amber-700",
@@ -499,38 +580,53 @@ export default function OfficeTasksPage() {
                                           <SelectValue />
                                         </SelectTrigger>
                                         <SelectContent>
-                                          <SelectItem value="pending">In attesa</SelectItem>
-                                          <SelectItem value="in_progress">In corso</SelectItem>
-                                          <SelectItem value="completed">Eseguito</SelectItem>
-                                          <SelectItem value="suspended">Sospeso</SelectItem>
+                                          <SelectItem value="pending" className="text-[10px] font-bold">In attesa</SelectItem>
+                                          <SelectItem value="in_progress" className="text-[10px] font-bold">In corso</SelectItem>
+                                          <SelectItem value="completed" className="text-[10px] font-bold">Eseguito</SelectItem>
+                                          <SelectItem value="suspended" className="text-[10px] font-bold text-amber-600">Sospeso</SelectItem>
                                         </SelectContent>
                                       </Select>
                                     </div>
-                                    <div className="p-5 space-y-4">
+                                    <div className="p-6 space-y-5">
                                       {item.trainees && item.trainees.length > 0 && (
-                                        <div className="pb-3 border-b border-dashed">
-                                          <p className="text-[9px] font-black text-primary uppercase mb-2 tracking-widest flex items-center gap-1.5"><Users className="h-3 w-3" /> Corsisti Associati ({item.trainees.length})</p>
+                                        <div className="pb-4 border-b border-dashed">
+                                          <p className="text-[9px] font-black text-primary uppercase mb-3 tracking-widest flex items-center gap-1.5">
+                                            <Users className="h-3 w-3" /> Corsisti Associati ({item.trainees.length})
+                                          </p>
                                           <div className="grid gap-2">
                                             {item.trainees.map((t: any, tIdx: number) => (
-                                              <div key={tIdx} className="flex flex-col text-[10px] text-slate-500 font-medium p-2 bg-slate-50/50 rounded-xl">
-                                                <span className="font-black text-slate-700 uppercase">{t.name}</span>
-                                                <span className="flex items-center gap-2 opacity-70"><Mail className="h-2.5 w-2.5" /> {t.email} • <Phone className="h-2.5 w-2.5" /> {t.phone}</span>
+                                              <div key={tIdx} className="flex flex-col p-2.5 bg-slate-50/50 rounded-xl border border-slate-100">
+                                                <span className="text-[10px] font-black text-slate-700 uppercase">{t.name}</span>
+                                                <div className="flex items-center gap-3 mt-1">
+                                                  <span className="text-[9px] flex items-center gap-1 text-slate-400 font-medium"><Mail className="h-2.5 w-2.5" /> {t.email}</span>
+                                                  <span className="text-[9px] flex items-center gap-1 text-slate-400 font-medium"><Phone className="h-2.5 w-2.5" /> {t.phone}</span>
+                                                </div>
                                               </div>
                                             ))}
                                           </div>
                                         </div>
                                       )}
-                                      <div className="space-y-2.5">
+                                      <div className="space-y-3">
                                         {(item.operationalChecklist || []).map((chk: any) => (
-                                          <div key={chk.id} className={cn("flex items-center gap-3 p-2 rounded-lg transition-colors", chk.completed ? "bg-green-50/30" : "hover:bg-slate-50")}>
+                                          <div key={chk.id} className={cn(
+                                            "flex items-center gap-3 p-3 rounded-xl transition-all",
+                                            chk.completed ? "bg-green-50/30 border border-green-100" : "bg-white border border-slate-100"
+                                          )}>
                                             <Checkbox checked={chk.completed} onCheckedChange={() => handleToggleChecklistItem(task.id, idx, chk.id)} />
                                             <div className="flex flex-col">
-                                              <span className={cn("text-[11px] font-bold uppercase", chk.completed ? "line-through text-slate-400" : "text-slate-600")}>{chk.label}</span>
-                                              {chk.completedAt && <p className="text-[8px] text-green-600 font-black uppercase mt-0.5">Completato il {chk.completedAt}</p>}
+                                              <span className={cn(
+                                                "text-[10px] font-black uppercase leading-tight",
+                                                chk.completed ? "line-through text-slate-400" : "text-slate-600"
+                                              )}>{chk.label}</span>
+                                              {chk.completedAt && (
+                                                <p className="text-[8px] text-green-600 font-black uppercase mt-0.5">OK il {chk.completedAt}</p>
+                                              )}
                                             </div>
                                           </div>
                                         ))}
-                                        {(!item.operationalChecklist || item.operationalChecklist.length === 0) && <p className="text-[10px] italic text-muted-foreground text-center py-4 bg-slate-50/30 rounded-2xl border border-dashed">Nessuna checklist specifica.</p>}
+                                        {(!item.operationalChecklist || item.operationalChecklist.length === 0) && (
+                                          <p className="text-[9px] italic text-muted-foreground text-center py-6 bg-slate-50/30 rounded-2xl border border-dashed">Nessuna checklist tecnica specifica.</p>
+                                        )}
                                       </div>
                                     </div>
                                   </Card>
@@ -545,13 +641,15 @@ export default function OfficeTasksPage() {
                 ))}
                 {filteredTasks.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={7} className="h-64 text-center">
-                      <div className="flex flex-col items-center justify-center gap-3 text-muted-foreground">
-                        <div className="bg-slate-50 p-6 rounded-full mb-2">
-                          <CheckCircle2 className="h-12 w-12 opacity-10" />
+                    <TableCell colSpan={6} className="h-80 text-center">
+                      <div className="flex flex-col items-center justify-center gap-4 text-muted-foreground">
+                        <div className="bg-slate-50 p-8 rounded-full mb-2">
+                          <LayoutDashboard className="h-16 w-16 opacity-5" />
                         </div>
-                        <p className="text-sm font-bold uppercase tracking-widest">Nessuna lavorazione operativa</p>
-                        <p className="text-xs italic">Tutte le commesse assegnate sono state evase o archiviate.</p>
+                        <div className="space-y-1">
+                          <p className="text-lg font-black uppercase tracking-tighter text-slate-400">Nessuna lavorazione operativa</p>
+                          <p className="text-sm font-medium italic">Tutte le commesse assegnate sono state evase o non sono stati ancora definiti i team.</p>
+                        </div>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -563,32 +661,39 @@ export default function OfficeTasksPage() {
 
         {/* Modal Motivazione Sospensione */}
         <Dialog open={isSuspensionModalOpen} onOpenChange={setIsSuspensionModalOpen}>
-          <DialogContent className="sm:max-w-[450px] rounded-3xl border-none shadow-2xl p-0 overflow-hidden">
-            <DialogHeader className="p-6 bg-amber-50 border-b border-amber-100">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-amber-100 text-amber-600 rounded-xl"><AlertTriangle className="h-6 w-6" /></div>
-                <DialogTitle className="text-xl font-black text-amber-900">Motivazione Sospensione</DialogTitle>
+          <DialogContent className="sm:max-w-[450px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 bg-amber-50 border-b border-amber-100">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-amber-100 text-amber-600 rounded-2xl shadow-sm"><AlertTriangle className="h-8 w-8" /></div>
+                <div>
+                  <DialogTitle className="text-xl font-black text-amber-900">Blocco Lavorazione</DialogTitle>
+                  <p className="text-[10px] font-black uppercase text-amber-600 tracking-widest mt-1">Richiesta di Intervento</p>
+                </div>
               </div>
             </DialogHeader>
-            <div className="p-6 space-y-4">
-              <div className="space-y-2">
-                <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Descrivi la causa dell'interruzione *</Label>
+            <div className="p-8 space-y-6 bg-white">
+              <div className="space-y-3">
+                <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Descrivi l'impedimento tecnico o burocratico *</Label>
                 <Textarea 
-                  placeholder="Descrivi qui i dettagli..." 
-                  className="min-h-[120px] rounded-2xl border-slate-200 bg-slate-50 font-medium"
+                  placeholder="es. Mancano i recapiti del corsista, sede inaccessibile, dati fiscali errati..." 
+                  className="min-h-[150px] rounded-2xl border-slate-200 bg-slate-50 font-medium text-sm p-4 focus-visible:ring-amber-500"
                   value={suspensionData}
                   onChange={e=>setSuspensionReason(e.target.value)}
                 />
               </div>
+              <Alert className="bg-amber-50 border-amber-100 rounded-xl">
+                <Info className="h-4 w-4 text-amber-600" />
+                <AlertDescription className="text-[10px] font-bold text-amber-800 uppercase leading-relaxed">Questa segnalazione verrà inviata istantaneamente al Centro Notifiche e sarà visibile al consulente referente.</AlertDescription>
+              </Alert>
             </div>
-            <DialogFooter className="p-6 bg-slate-50 border-t flex flex-row items-center justify-between">
-              <Button variant="ghost" onClick={()=>{setIsSuspensionModalOpen(false); setTargetContractId(null);}} className="font-bold">Annulla</Button>
+            <DialogFooter className="p-8 bg-slate-50 border-t flex flex-row items-center justify-between">
+              <Button variant="ghost" onClick={()=>{setIsSuspensionModalOpen(false); setTargetContractId(null);}} className="font-bold rounded-xl px-6 h-12">Annulla</Button>
               <Button 
                 onClick={handleConfirmSuspension} 
                 disabled={!suspensionData.trim()}
-                className="bg-amber-600 hover:bg-amber-700 text-white font-black px-8 rounded-xl shadow-lg"
+                className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl shadow-lg h-12 gap-2"
               >
-                Invia Sospensione
+                Invia Segnalazione <Send className="h-4 w-4" />
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -600,7 +705,7 @@ export default function OfficeTasksPage() {
             <DialogHeader className="p-8 border-b bg-slate-50/50">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
-                  <div className="p-3 bg-primary/10 text-primary rounded-2xl"><Briefcase className="h-8 w-8" /></div>
+                  <div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><Briefcase className="h-8 w-8" /></div>
                   <div>
                     <DialogTitle className="text-2xl font-black tracking-tight">{selectedViewContract?.id}</DialogTitle>
                     <DialogDescription className="font-bold text-[10px] uppercase text-primary tracking-widest mt-1">Dettaglio Pratica Contrattuale</DialogDescription>
@@ -646,8 +751,8 @@ export default function OfficeTasksPage() {
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                         <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
                           <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><MessageSquare className="h-3 w-3" /> Note Comunicazioni Ufficio</h4>
-                          <div className="p-4 bg-slate-50 rounded-2xl border border-dashed text-xs font-medium text-slate-600 italic whitespace-pre-wrap">
-                            {selectedViewContract?.officeNotes || "Nessuna nota aggiuntiva acquisita."}
+                          <div className="p-4 bg-slate-50 rounded-2xl border border-dashed text-xs font-medium text-slate-600 italic whitespace-pre-wrap leading-relaxed">
+                            {selectedViewContract?.officeNotes || "Nessuna nota aggiuntiva acquisita dal consulente."}
                           </div>
                         </Card>
                         <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
@@ -657,7 +762,7 @@ export default function OfficeTasksPage() {
                               selectedViewContract.attachments.map((file, i) => (
                                 <div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer group" onClick={() => file.url && window.open(file.url, '_blank')}>
                                   <div className="flex items-center gap-3">
-                                    <div className="p-2 bg-white rounded-lg border text-primary">
+                                    <div className="p-2 bg-white rounded-lg border text-primary shadow-sm">
                                       <FileText className="h-4 w-4" />
                                     </div>
                                     <div className="flex flex-col">
@@ -665,11 +770,11 @@ export default function OfficeTasksPage() {
                                       <span className="text-[9px] font-black text-slate-400 uppercase">{file.size}</span>
                                     </div>
                                   </div>
-                                  <Download className="h-4 w-4 text-slate-400 group-hover:text-primary" />
+                                  <Download className="h-4 w-4 text-slate-400 group-hover:text-primary transition-colors" />
                                 </div>
                               ))
                             ) : (
-                              <p className="text-[10px] italic text-muted-foreground text-center py-4">Nessun allegato presente.</p>
+                              <p className="text-[10px] italic text-muted-foreground text-center py-6 border border-dashed rounded-2xl">Nessun allegato presente.</p>
                             )}
                           </div>
                         </Card>
@@ -678,19 +783,20 @@ export default function OfficeTasksPage() {
                       <div className="space-y-6">
                         <h4 className="text-sm font-black uppercase text-slate-800 flex items-center gap-2"><Layers className="h-4 w-4 text-primary" /> Prestazioni e Partecipanti</h4>
                         {selectedViewContract?.items?.map((item, idx) => (
-                          <Card key={idx} className="bg-white border-none shadow-sm rounded-3xl overflow-hidden">
+                          <Card key={idx} className="bg-white border-none shadow-sm rounded-3xl overflow-hidden group">
                             <div className="p-6 bg-slate-50/50 flex items-center justify-between border-b">
-                              <div><p className="font-black text-sm text-slate-800 uppercase">{item.name}</p><p className="text-[9px] font-bold text-muted-foreground uppercase">Quantità: {item.qty} • Prezzo: €{item.price.toLocaleString('it-IT')}</p></div>
-                              <Badge variant="outline" className="font-black text-[9px] uppercase">{item.status}</Badge>
+                              <div><p className="font-black text-sm text-slate-800 uppercase">{item.name}</p><p className="text-[9px] font-bold text-muted-foreground uppercase mt-0.5">Quantità: {item.qty} • Prezzo: €{item.price.toLocaleString('it-IT')}</p></div>
+                              <Badge variant="outline" className="font-black text-[9px] uppercase bg-white border-slate-200">{item.status}</Badge>
                             </div>
                             {item.trainees && item.trainees.length > 0 && (
-                              <div className="p-6 space-y-4"><p className="text-[10px] font-black uppercase text-primary tracking-widest flex items-center gap-2"><Users className="h-3.5 w-3.5" /> Elenco Corsisti ({item.trainees.length})</p>
+                              <div className="p-6 space-y-4">
+                                <p className="text-[10px] font-black uppercase text-primary tracking-widest flex items-center gap-2"><Users className="h-3.5 w-3.5" /> Elenco Corsisti ({item.trainees.length})</p>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                   {item.trainees.map((t, tIdx) => (
-                                    <div key={tIdx} className="p-4 bg-slate-50 rounded-2xl flex flex-col gap-1 border border-slate-100">
+                                    <div key={tIdx} className="p-4 bg-slate-50 rounded-2xl flex flex-col gap-1 border border-slate-100 hover:bg-white transition-colors">
                                       <div className="flex items-center justify-between"><span className="font-black text-xs text-slate-700 uppercase">{t.name}</span>{t.isFree && <Badge className="bg-green-600 text-[8px] h-4">OMAGGIO</Badge>}</div>
                                       <div className="grid grid-cols-2 gap-2 text-[9px] font-bold text-slate-500 uppercase"><span>Mansione: {t.jobRole || 'N/D'}</span><span className="text-right">{t.birthPlace}, {t.birthDate}</span></div>
-                                      <div className="pt-1 mt-1 border-t border-slate-200 flex items-center gap-3">{t.email && <span className="text-[9px] flex items-center gap-1"><Mail className="h-2.5 w-2.5" /> {t.email}</span>}{t.phone && <span className="text-[9px] flex items-center gap-1"><Phone className="h-2.5 w-2.5" /> {t.phone}</span>}</div>
+                                      <div className="pt-1 mt-1 border-t border-slate-200 flex items-center gap-3">{t.email && <span className="text-[9px] flex items-center gap-1.5"><Mail className="h-2.5 w-2.5 text-primary" /> {t.email}</span>}{t.phone && <span className="text-[9px] flex items-center gap-1.5"><Phone className="h-2.5 w-2.5 text-primary" /> {t.phone}</span>}</div>
                                     </div>
                                   ))}
                                 </div>
@@ -718,8 +824,8 @@ export default function OfficeTasksPage() {
                             </div>
                           </div>
                           <div className="text-right space-y-1">
-                            <h1 className="text-3xl font-black tracking-tighter uppercase text-slate-900">Contratto Servizi</h1>
-                            <p className="text-sm font-black text-primary">Protocollo: {selectedViewContract?.id}</p>
+                            <h1 className="text-3xl font-black tracking-tighter uppercase text-slate-900 leading-none mb-2">Contratto Servizi</h1>
+                            <p className="text-sm font-black text-primary uppercase">Protocollo: {selectedViewContract?.id}</p>
                             <p className="text-[10px] font-bold text-slate-400">Data Sottoscrizione: {selectedViewContract?.startDate ? format(parseISO(selectedViewContract.startDate), 'dd/MM/yyyy') : 'N/D'}</p>
                           </div>
                         </div>
@@ -740,7 +846,7 @@ export default function OfficeTasksPage() {
                             })()}
                           </div>
                           <div className="space-y-3 text-right">
-                            <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Incaricato</h3>
+                            <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Incaricato Tecnico</h3>
                             <p className="text-sm font-black text-slate-800 uppercase">{users.find(u => u.id === selectedViewContract?.createdBy)?.name}</p>
                             <p className="text-[10px] font-medium text-slate-500">Chemichal S.p.A. - Divisione Vinsystem AI</p>
                           </div>
@@ -752,10 +858,10 @@ export default function OfficeTasksPage() {
                             <Table>
                               <TableHeader className="bg-slate-50">
                                 <TableRow>
-                                  <TableHead className="font-black text-[9px] uppercase">Descrizione Servizio / Area</TableHead>
-                                  <TableHead className="font-black text-[9px] uppercase text-center">Quantità</TableHead>
-                                  <TableHead className="font-black text-[9px] uppercase text-right">Prezzo Un.</TableHead>
-                                  <TableHead className="font-black text-[9px] uppercase text-right">Totale Riga</TableHead>
+                                  <TableHead className="font-black text-[9px] uppercase text-slate-700 py-4">Descrizione Servizio / Area</TableHead>
+                                  <TableHead className="font-black text-[9px] uppercase text-center text-slate-700">Quantità</TableHead>
+                                  <TableHead className="font-black text-[9px] uppercase text-right text-slate-700">Prezzo Un.</TableHead>
+                                  <TableHead className="font-black text-[9px] uppercase text-right text-slate-700 pr-6">Totale Riga</TableHead>
                                 </TableRow>
                               </TableHeader>
                               <TableBody>
@@ -765,14 +871,14 @@ export default function OfficeTasksPage() {
                                     ? item.trainees.filter(t => !t.isFree).length 
                                     : item.qty;
                                   return (
-                                    <TableRow key={idx} className="border-b border-slate-100">
+                                    <TableRow key={idx} className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
                                       <TableCell className="py-4">
-                                        <p className="font-black text-[11px] uppercase text-slate-800">{item.name}</p>
+                                        <p className="font-black text-[11px] uppercase text-slate-800 leading-tight mb-1">{item.name}</p>
                                         <p className="text-[8px] text-primary font-bold uppercase">{serviceInfo?.category} • {serviceInfo?.subcategory}</p>
                                       </TableCell>
                                       <TableCell className="text-center font-bold text-xs">{item.qty}</TableCell>
                                       <TableCell className="text-right font-medium text-xs">€{item.price.toLocaleString('it-IT')}</TableCell>
-                                      <TableCell className="text-right font-black text-primary text-xs">€{(item.price * billableQty).toLocaleString('it-IT')}</TableCell>
+                                      <TableCell className="text-right font-black text-primary text-xs pr-6">€{(item.price * billableQty).toLocaleString('it-IT')}</TableCell>
                                     </TableRow>
                                   );
                                 })}
@@ -781,20 +887,20 @@ export default function OfficeTasksPage() {
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-8 mb-16">
+                        <div className="grid grid-cols-2 gap-12 mb-16">
                           <div className="space-y-4">
                             <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Modalità di Pagamento</h3>
-                            <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
+                            <div className="p-5 bg-slate-50 rounded-2xl border border-slate-200">
                               <p className="text-[10px] font-black uppercase text-slate-700">{selectedViewContract?.paymentMethod?.replace('_', ' ')}</p>
                               {selectedViewContract?.paymentMethod === 'bonifico' && (
-                                <div className="mt-2 space-y-1">
+                                <div className="mt-3 space-y-1">
                                   <p className="text-[9px] text-slate-500 font-bold uppercase">Coordinate Bancarie Chemichal S.p.A.</p>
-                                  <p className="text-xs font-mono font-bold text-primary">IT26T0542441990000000155732</p>
+                                  <p className="text-xs font-mono font-bold text-primary tracking-tighter">IT26T0542441990000000155732</p>
                                 </div>
                               )}
                               {selectedViewContract?.installments && selectedViewContract.installments.length > 0 && (
-                                <div className="mt-4 pt-4 border-t border-dashed border-slate-300 space-y-2">
-                                  <p className="text-[9px] font-black uppercase text-slate-500">Piano di Ammortamento Rateale</p>
+                                <div className="mt-5 pt-5 border-t border-dashed border-slate-300 space-y-2">
+                                  <p className="text-[9px] font-black uppercase text-slate-500 tracking-widest">Piano Rateale</p>
                                   {selectedViewContract.installments.map((inst, i) => (
                                     <div key={i} className="flex justify-between text-[10px] font-medium text-slate-600">
                                       <span>Rata {i+1} ({inst.date})</span>
@@ -805,18 +911,18 @@ export default function OfficeTasksPage() {
                               )}
                             </div>
                           </div>
-                          <div className="space-y-2 bg-slate-50 p-6 rounded-2xl border border-slate-200 shadow-inner h-fit self-end">
-                            <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase">
-                              <span>Totale Servizi (Imponibile)</span>
+                          <div className="space-y-3 bg-slate-50 p-8 rounded-[2.5rem] border border-slate-200 shadow-inner h-fit self-end">
+                            <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+                              <span>Imponibile</span>
                               <span>€{selectedViewContract?.value?.toLocaleString('it-IT')}</span>
                             </div>
-                            <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase">
-                              <span>IVA (22%)</span>
+                            <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+                              <span>IVA 22%</span>
                               <span>€{(selectedViewContract?.value! * 0.22).toLocaleString('it-IT')}</span>
                             </div>
-                            <div className="h-px bg-slate-200 my-2"></div>
-                            <div className="flex justify-between text-lg font-black text-primary">
-                              <span>TOTALE CONTRATTO</span>
+                            <div className="h-px bg-slate-300 my-2"></div>
+                            <div className="flex justify-between text-xl font-black text-primary">
+                              <span>TOTALE</span>
                               <span>€{(selectedViewContract?.value! * 1.22).toLocaleString('it-IT')}</span>
                             </div>
                           </div>
@@ -824,68 +930,24 @@ export default function OfficeTasksPage() {
 
                         <div className="mt-auto pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-200">
                           <div className="flex-1">
-                            <p className="text-[9px] font-black uppercase text-slate-400 mb-12">Il Committente (Sottoscrizione Digitale)</p>
+                            <p className="text-[9px] font-black uppercase text-slate-400 mb-12 tracking-widest">Il Committente (Sottoscrizione Digitale)</p>
                             {selectedViewContract?.signature?.data && <img src={selectedViewContract.signature.data} alt="Firma" className="h-16 object-contain" />}
                             {selectedViewContract?.signature?.method === 'otp' && (
-                              <div className="text-[9px] font-black text-green-600 italic p-3 bg-green-50 rounded-xl border border-green-100 flex items-center gap-2">
-                                <CheckCircle className="h-3 w-3" /> Validato tramite OTP WhatsApp il {selectedViewContract.signature.otpDetails?.timestamp && format(parseISO(selectedViewContract.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}
+                              <div className="text-[10px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100 flex items-center gap-2">
+                                <CheckCircle className="h-4 w-4" /> Validato tramite OTP WhatsApp il {selectedViewContract.signature.otpDetails?.timestamp && format(parseISO(selectedViewContract.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}
                               </div>
                             )}
                             {selectedViewContract?.signature?.method === 'email_otp' && (
-                              <div className="text-[9px] font-black text-green-600 italic p-3 bg-green-50 rounded-xl border border-green-100 flex items-center gap-2">
-                                <CheckCircle className="h-3 w-3" /> Validato tramite OTP Email il {selectedViewContract.signature.otpDetails?.timestamp && format(parseISO(selectedViewContract.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}
+                              <div className="text-[10px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100 flex items-center gap-2">
+                                <CheckCircle className="h-4 w-4" /> Validato tramite OTP Email il {selectedViewContract.signature.otpDetails?.timestamp && format(parseISO(selectedViewContract.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}
                               </div>
                             )}
                           </div>
                           <div className="flex-1 text-right">
-                            <p className="text-[9px] font-black uppercase text-slate-400 mb-12">Per Accettazione Chemichal S.p.A.</p>
+                            <p className="text-[9px] font-black uppercase text-slate-400 mb-12 tracking-widest">Per Accettazione Chemichal S.p.A.</p>
                             <p className="text-sm font-black text-slate-800 uppercase">{users.find(u => u.id === selectedViewContract?.createdBy)?.name}</p>
                           </div>
                         </div>
-
-                        {selectedViewContract?.items?.some(i => i.trainees && i.trainees.length > 0) && (
-                          <div className="mt-20 pt-20 border-t-2 border-slate-100 page-break-before">
-                            <div className="flex justify-between items-center mb-8">
-                              <h2 className="text-xl font-black uppercase text-slate-900 tracking-tight">Allegato A: Elenco Partecipanti</h2>
-                              <Badge variant="outline" className="font-bold">Contratto: {selectedViewContract.id}</Badge>
-                            </div>
-                            <p className="text-[10px] text-slate-500 mb-6 font-medium italic">Il presente allegato costituisce parte integrante della commissione di servizio sopra identificata.</p>
-                            
-                            {selectedViewContract.items.filter(i => i.trainees && i.trainees.length > 0).map((item, sIdx) => (
-                              <div key={sIdx} className="mb-10 space-y-4">
-                                <div className="p-3 bg-slate-50 border-l-4 border-primary">
-                                  <p className="text-[9px] font-black uppercase text-primary">Servizio Formativo</p>
-                                  <p className="text-sm font-black text-slate-800 uppercase">{item.name}</p>
-                                </div>
-                                <Table className="border rounded-xl">
-                                  <TableHeader className="bg-slate-100">
-                                    <TableRow>
-                                      <TableHead className="font-black text-[8px] uppercase">Nominativo</TableHead>
-                                      <TableHead className="font-black text-[8px] uppercase">Luogo e Data Nascita</TableHead>
-                                      <TableHead className="font-black text-[8px] uppercase">Mansione</TableHead>
-                                      <TableHead className="font-black text-[8px] uppercase">Contatti</TableHead>
-                                    </TableRow>
-                                  </TableHeader>
-                                  <TableBody>
-                                    {item.trainees?.map((t, tIdx) => (
-                                      <TableRow key={tIdx} className="border-b border-slate-100">
-                                        <TableCell className="font-black text-[10px] uppercase py-3">{t.name} {t.isFree && <span className="ml-2 text-[7px] text-green-600">(OMAGGIO)</span>}</TableCell>
-                                        <TableCell className="text-[9px] font-medium text-slate-600 uppercase">{t.birthPlace}, {t.birthDate}</TableCell>
-                                        <TableCell className="text-[9px] font-bold text-slate-700 uppercase">{t.jobRole}</TableCell>
-                                        <TableCell>
-                                          <div className="flex flex-col text-[8px] text-slate-500 gap-0.5">
-                                            <span className="flex items-center gap-1"><Mail className="h-2.5 w-2.5" /> {t.email}</span>
-                                            <span className="flex items-center gap-1"><Phone className="h-2.5 w-2.5" /> {t.phone}</span>
-                                          </div>
-                                        </TableCell>
-                                      </TableRow>
-                                    ))}
-                                  </TableBody>
-                                </Table>
-                              </div>
-                            ))}
-                          </div>
-                        )}
                       </div>
                     </div>
                     <ScrollBar orientation="vertical" />
@@ -894,7 +956,7 @@ export default function OfficeTasksPage() {
               </Tabs>
             </div>
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-end">
-              <Button variant="outline" className="font-black rounded-2xl px-10 h-12" onClick={() => setViewingContractId(null)}>Chiudi</Button>
+              <Button variant="outline" className="font-black rounded-2xl px-10 h-12 uppercase text-[10px] tracking-widest" onClick={() => setViewingContractId(null)}>Chiudi Dettaglio</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
