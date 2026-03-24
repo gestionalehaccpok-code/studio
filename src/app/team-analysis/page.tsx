@@ -96,9 +96,14 @@ export default function TeamAnalysisPage() {
           return isWithinInterval(parseISO(j.startDate), { start, end });
         });
 
-        const fatturato = periodJobs.reduce((acc, j) => acc + (j.value || 0), 0);
+        // Fatturato Periodo: Imponibile + IVA 22%
+        const fatturato = periodJobs.reduce((acc, j) => {
+          const taxable = j.value || 0;
+          const lordo = taxable + (taxable * 0.22);
+          return acc + lordo;
+        }, 0);
         
-        // Calcolo Incassato sui contratti del periodo
+        // Calcolo Incassato sui contratti del periodo (già include IVA nei pagamenti registrati)
         const incassato = periodJobs.reduce((acc, j) => {
           const collected = (j.initialPayment || 0) + 
                             (j.payments || []).reduce((pAcc, p) => pAcc + p.amount, 0) + 
@@ -228,7 +233,7 @@ export default function TeamAnalysisPage() {
               <CardTitle className="text-xl font-black flex items-center gap-2 uppercase tracking-tighter">
                 <Target className="h-6 w-6 text-primary" /> Performance Consulenti
               </CardTitle>
-              <CardDescription className="text-[10px] font-bold uppercase">Dati basati sul periodo selezionato • Clicca sulle colonne per ordinare</CardDescription>
+              <CardDescription className="text-[10px] font-bold uppercase">Dati calcolati al lordo IVA (Imponibile + 22%) • Clicca sulle colonne per ordinare</CardDescription>
             </div>
             <Badge className="bg-primary text-white font-black px-3 h-6 uppercase text-[10px]">Superuser Analysis</Badge>
           </CardHeader>
