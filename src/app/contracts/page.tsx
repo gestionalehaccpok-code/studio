@@ -103,7 +103,7 @@ export default function ContrattiPage() {
   const { jobs: allJobs, addJob, updateJob, deleteJob } = useJobs();
   const { clients: allClients, addClient } = useClients();
   const { users: allUsers } = useUsers();
-  const { catalogServices, categories } = useServices();
+  const { services: catalogServices, categories } = useServices();
   const { addNotification } = useNotifications();
   const { user: authUser } = useUser();
   const storage = useStorage();
@@ -1993,8 +1993,15 @@ export default function ContrattiPage() {
                           </div>
                           <div className="space-y-3 text-right">
                             <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Incaricato Tecnico</h3>
-                            <p className="text-sm font-black text-slate-800 uppercase">{allUsers.find(u => u.id === selectedViewContract?.createdBy)?.name}</p>
-                            <p className="text-[10px] font-medium text-slate-500">Chemichal S.p.A. - Divisione Vinsystem AI</p>
+                            {(() => {
+                              const creator = allUsers.find(u => u.id === selectedViewContract?.createdBy);
+                              return (
+                                <>
+                                  <p className="text-sm font-black text-slate-800 uppercase">{creator?.name}</p>
+                                  <p className="text-[10px] font-medium text-slate-500">Chemichal S.p.A. - Divisione Vinsystem AI</p>
+                                </>
+                              );
+                            })()}
                           </div>
                         </div>
 
@@ -2069,7 +2076,7 @@ export default function ContrattiPage() {
                             <div className="h-px bg-slate-300 my-2"></div>
                             <div className="flex justify-between text-xl font-black text-primary">
                               <span>TOTALE</span>
-                              <span>€{(selectedViewContract?.value! + (selectedViewContract?.value! * 0.22)).toLocaleString('it-IT')}</span>
+                              <span>€{(selectedViewContract?.value! * 1.22).toLocaleString('it-IT')}</span>
                             </div>
                           </div>
                         </div>
@@ -2091,7 +2098,12 @@ export default function ContrattiPage() {
                           </div>
                           <div className="flex-1 text-right">
                             <p className="text-[9px] font-black uppercase text-slate-400 mb-12 tracking-widest">Per Accettazione Chemichal S.p.A.</p>
-                            <p className="text-sm font-black text-slate-800 uppercase">{allUsers.find(u => u.id === selectedViewContract?.createdBy)?.name}</p>
+                            {(() => {
+                              const creator = allUsers.find(u => u.id === selectedViewContract?.createdBy);
+                              return (
+                                <p className="text-sm font-black text-slate-800 uppercase">{creator?.name}</p>
+                              );
+                            })()}
                           </div>
                         </div>
 
