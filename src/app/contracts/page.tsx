@@ -485,13 +485,15 @@ export default function ContrattiPage() {
         };
       }
     } else if (signatureMethod === 'otp' || signatureMethod === 'email_otp') {
-      finalSignature = { 
-        method: signatureMethod, 
-        otpDetails: { 
-          code: randomOtp, 
-          timestamp: new Date().toISOString() 
-        } 
-      };
+      if (enteredOtp === randomOtp) {
+        finalSignature = { 
+          method: signatureMethod, 
+          otpDetails: { 
+            code: randomOtp, 
+            timestamp: new Date().toISOString() 
+          } 
+        };
+      }
     }
 
     const finalContract: Contract = {
@@ -1334,6 +1336,11 @@ export default function ContrattiPage() {
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-between">
               <Button variant="ghost" onClick={handleBackStep} className="font-bold h-12 px-8 rounded-xl">{wizardStep === 1 ? "Annulla" : "Indietro"}</Button>
               <div className="flex gap-3">
+                {wizardStep > 1 && wizardStep < 6 && (
+                  <Button variant="outline" onClick={() => handleSaveContract('draft')} className="font-bold h-12 px-8 rounded-xl border-amber-200 text-amber-700 hover:bg-amber-50 gap-2">
+                    <Save className="h-4 w-4" /> Salva Bozza
+                  </Button>
+                )}
                 {wizardStep < 6 && <Button onClick={handleNextStep} className="font-black h-12 px-12 rounded-xl gap-2 shadow-lg">Prosegui <ArrowRight className="h-4 w-4" /></Button>}
                 {wizardStep === 6 && <Button onClick={()=>handleSaveContract('active')} disabled={signatureMethod === 'grafica' ? !hasSignature : (enteredOtp !== randomOtp && signatureMethod !== 'grafica' && !editingJobId)} className="font-black h-12 px-12 rounded-xl bg-primary text-white shadow-xl shadow-primary/20 gap-2">
                   {editingJobId ? 'Salva Modifiche' : 'Finalizza ed Acquisisci'} <CheckCircle2 className="h-4 w-4" />
