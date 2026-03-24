@@ -1027,7 +1027,7 @@ export default function ClientsPage() {
             <DialogHeader className="p-8 border-b bg-slate-50/50">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
-                  <div className="p-3 bg-primary/10 text-primary rounded-2xl"><Briefcase className="h-8 w-8" /></div>
+                  <div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><Briefcase className="h-8 w-8" /></div>
                   <div>
                     <DialogTitle className="text-2xl font-black tracking-tight">{selectedViewContract?.id}</DialogTitle>
                     <DialogDescription className="font-bold text-[10px] uppercase text-primary tracking-widest mt-1">Dettaglio Pratica Contrattuale</DialogDescription>
@@ -1163,7 +1163,7 @@ export default function ClientsPage() {
                             </div>
                           </div>
                           <div className="space-y-3 text-right">
-                            <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Incaricato Tecnico</h3>
+                            <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Incaricato</h3>
                             {(() => {
                               const creator = users.find(u => u.id === selectedViewContract?.createdBy);
                               return (
@@ -1171,7 +1171,7 @@ export default function ClientsPage() {
                                   <p className="text-sm font-black text-slate-800 uppercase">{creator?.name}</p>
                                   <p className="text-[9px] font-medium text-slate-400 lowercase">{creator?.email}</p>
                                   {creator?.phone && <p className="text-[9px] font-medium text-slate-400">{creator?.phone}</p>}
-                                  <p className="text-[10px] font-medium text-slate-500 mt-1">Chemichal S.p.A. - Divisione Vinsystem AI</p>
+                                  <p className="text-[10px] font-medium text-slate-500 mt-1">Chemichal S.p.A.</p>
                                 </>
                               );
                             })()}

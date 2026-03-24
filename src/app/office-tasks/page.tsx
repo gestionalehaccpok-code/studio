@@ -866,7 +866,7 @@ export default function OfficeTasksPage() {
 
                         <div className="grid grid-cols-2 gap-12 mb-12">
                           <div className="space-y-3">
-                            <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Committente</h3>
+                            <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Spett.le Committente</h3>
                             {(() => {
                               const client = clients.find(c => c.id === selectedViewContract?.clientId);
                               return (
@@ -880,7 +880,7 @@ export default function OfficeTasksPage() {
                             })()}
                           </div>
                           <div className="space-y-3 text-right">
-                            <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Incaricato Tecnico</h3>
+                            <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Incaricato</h3>
                             {(() => {
                               const creator = users.find(u => u.id === selectedViewContract?.createdBy);
                               return (
@@ -888,7 +888,7 @@ export default function OfficeTasksPage() {
                                   <p className="text-sm font-black text-slate-800 uppercase">{creator?.name}</p>
                                   <p className="text-[9px] font-medium text-slate-400 lowercase">{creator?.email}</p>
                                   {creator?.phone && <p className="text-[9px] font-medium text-slate-400">{creator?.phone}</p>}
-                                  <p className="text-[10px] font-medium text-slate-500 mt-1">Chemichal S.p.A. - Divisione Vinsystem AI</p>
+                                  <p className="text-[10px] font-medium text-slate-500 mt-1">Chemichal S.p.A.</p>
                                 </>
                               );
                             })()}
