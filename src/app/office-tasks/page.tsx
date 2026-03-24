@@ -214,8 +214,6 @@ export default function OfficeTasksPage() {
         };
         item.operationalChecklist = subList;
 
-        // AUTOMAZIONE STATO SINGOLO SERVIZIO
-        // Se non è sospeso, lo stato dipende dalla checklist
         if (item.status !== 'suspended') {
           const completedCount = subList.filter((c: any) => c.completed).length;
           const totalCount = subList.length;
@@ -231,7 +229,6 @@ export default function OfficeTasksPage() {
       }
     }
 
-    // Ricalcolo dello stato globale della pratica
     const allChecklistItems = [
       ...updatedGlobalChecklist,
       ...updatedItems.flatMap((i: any) => i.operationalChecklist || [])
@@ -257,11 +254,6 @@ export default function OfficeTasksPage() {
       globalChecklist: updatedGlobalChecklist,
       globalStatus: newGlobalStatus 
     });
-  };
-
-  const handleUpdateGlobalStatus = (contractId: string, newStatus: string) => {
-    updateJob(contractId, { globalStatus: newStatus as any });
-    toast({ title: "Stato Commessa Aggiornato" });
   };
 
   const handleConfirmSuspension = () => {
@@ -516,21 +508,6 @@ export default function OfficeTasksPage() {
                           <Button variant="ghost" size="icon" className="h-10 w-10 text-primary hover:bg-primary/5 rounded-xl" onClick={() => setViewingContractId(task.id)} title="Dettaglio Pratica">
                             <Eye className="h-5 w-5" />
                           </Button>
-                          {task.status === 'pending' && (
-                            <Button size="sm" className="h-10 gap-2 bg-blue-600 hover:bg-blue-700 font-black text-[10px] uppercase shadow-lg shadow-blue-100 rounded-xl px-5" onClick={() => handleUpdateGlobalStatus(task.id, 'in_progress')}>
-                              <PlayCircle className="h-4 w-4" /> Avvia Pratica
-                            </Button>
-                          )}
-                          {task.status === 'in_progress' && (
-                            <Button size="sm" className="h-10 gap-2 bg-green-600 hover:bg-green-700 font-black text-[10px] uppercase shadow-lg shadow-green-100 rounded-xl px-5" onClick={() => handleUpdateGlobalStatus(task.id, 'completed')}>
-                              <CheckCircle2 className="h-4 w-4" /> Chiudi Lavori
-                            </Button>
-                          )}
-                          {task.status === 'completed' && (
-                            <Button size="sm" variant="outline" className="h-10 gap-2 border-amber-200 text-amber-600 hover:bg-amber-50 font-black text-[10px] uppercase rounded-xl px-5" onClick={() => handleUpdateGlobalStatus(task.id, 'in_progress')}>
-                              <RefreshCw className="h-4 w-4" /> Riapri Pratica
-                            </Button>
-                          )}
                         </div>
                       </TableCell>
                     </TableRow>
@@ -595,9 +572,6 @@ export default function OfficeTasksPage() {
                                         } else {
                                           const nextItems = JSON.parse(JSON.stringify(task.items));
                                           nextItems[idx] = { ...nextItems[idx], status: v };
-                                          
-                                          // Se riportiamo lo stato a un valore non sospeso, la checklist automatica riprenderà
-                                          // il controllo al prossimo toggle, ma forziamo l'aggiornamento ora se necessario.
                                           updateJob(task.id, { items: nextItems });
                                         }
                                       }}>
