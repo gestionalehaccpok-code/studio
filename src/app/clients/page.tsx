@@ -535,7 +535,7 @@ export default function ClientsPage() {
                   <div className="flex items-center gap-6">
                     <div className="text-right">
                       <p className="text-[10px] font-black text-muted-foreground uppercase mb-1">Valore Totale</p>
-                      <p className="text-lg font-black text-slate-800">€{job.value?.toLocaleString('it-IT')}</p>
+                      <p className="text-lg font-black text-slate-800">€{(job.value + (job.value * 0.22)).toLocaleString('it-IT')}</p>
                       <Badge variant="secondary" className="text-[8px] font-black uppercase bg-slate-100 text-slate-500 mt-1">{job.paymentStatus?.replace('_', ' ')}</Badge>
                     </div>
                     <Button variant="ghost" size="icon" className="h-10 w-10 text-primary opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => setViewingContractId(job.id)} title="Dettaglio Pratica">
@@ -1246,7 +1246,7 @@ export default function ClientsPage() {
                             <div className="h-px bg-slate-200 my-2"></div>
                             <div className="flex justify-between text-lg font-black text-primary">
                               <span>TOTALE CONTRATTO</span>
-                              <span>€{(selectedViewContract?.value! * 1.22).toLocaleString('it-IT')}</span>
+                              <span>€{(selectedViewContract?.value! + (selectedViewContract?.value! * 0.22)).toLocaleString('it-IT')}</span>
                             </div>
                           </div>
                         </div>

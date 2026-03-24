@@ -145,11 +145,12 @@ export default function DashboardPage() {
       if (job.status === 'archived' || job.status === 'draft') return;
       
       if (job.status === 'active') {
-        const total = job.value || 0;
+        const taxable = job.value || 0;
+        const totalLordo = taxable + (taxable * 0.22);
         const initial = job.initialPayment || 0;
         const extraPayments = (job.payments || []).reduce((acc, p) => acc + p.amount, 0);
         const paidInstallments = (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
-        const residual = Math.max(0, total - (initial + extraPayments + paidInstallments));
+        const residual = Math.max(0, totalLordo - (initial + extraPayments + paidInstallments));
 
         if (residual > 0.01) {
           const jobDate = parseISO(job.startDate);

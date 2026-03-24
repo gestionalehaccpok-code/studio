@@ -222,9 +222,6 @@ export default function ContrattiPage() {
 
   useEffect(() => {
     setIsMounted(true);
-    const lastYear = format(addMonths(new Date(), -12), 'yyyy-MM-dd');
-    setDateFrom(lastYear);
-    setDateTo(format(new Date(), 'yyyy-MM-dd'));
   }, []);
 
   const currentUserProfile = useMemo(() => {
@@ -292,7 +289,8 @@ export default function ContrattiPage() {
         const totalCollected = (j.initialPayment || 0) + 
                                (j.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
                                (j.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
-        const residual = Math.max(0, (j.value * 1.22) - totalCollected);
+        const totalDue = j.value + (j.value * 0.22);
+        const residual = Math.max(0, totalDue - totalCollected);
         const daysPassed = differenceInDays(new Date(), parseISO(j.startDate));
         matchesPayment = residual > 0.01 && daysPassed > 60;
       }
@@ -540,7 +538,7 @@ export default function ContrattiPage() {
     const contract = selectedPaymentContract || selectedOperationalContract;
     if (!contract) return null;
 
-    const totalLordo = contract.value * 1.22;
+    const totalLordo = contract.value + (contract.value * 0.22);
     const totalCollected = (contract.initialPayment || 0) + 
                            (contract.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
                            (contract.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
@@ -734,7 +732,8 @@ export default function ContrattiPage() {
     const totalCollected = (job.initialPayment || 0) + 
                            (job.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
                            (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
-    const residual = (job.value * 1.22) - totalCollected;
+    const totalDue = job.value + (job.value * 0.22);
+    const residual = totalDue - totalCollected;
     const isPaid = residual < 0.01;
     const isCompleted = job.globalStatus === 'completed';
 
@@ -832,7 +831,8 @@ export default function ContrattiPage() {
                     const totalCollected = (job.initialPayment || 0) + 
                                            (job.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
                                            (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
-                    const residual = (job.value * 1.22) - totalCollected;
+                    const totalDue = job.value + (job.value * 0.22);
+                    const residual = totalDue - totalCollected;
                     
                     // Calcolo progresso lavori
                     const totalChecks = (job.globalChecklist?.length || 0) + (job.items?.reduce((acc, item) => acc + (item.operationalChecklist?.length || 0), 0) || 0);
@@ -847,7 +847,7 @@ export default function ContrattiPage() {
                         {(isAdminOrOffice || isCapoArea) && (
                           <TableCell className="text-[10px] font-black uppercase text-slate-500">{creator?.name || 'N/D'}</TableCell>
                         )}
-                        <TableCell className="font-black text-slate-800">€{(job.value * 1.22).toLocaleString('it-IT')}</TableCell>
+                        <TableCell className="font-black text-slate-800">€{(job.value + (job.value * 0.22)).toLocaleString('it-IT')}</TableCell>
                         <TableCell><Badge variant="outline" className="text-[8px] uppercase font-black">{job.paymentStatus?.replace('_', ' ')}</Badge></TableCell>
                         <TableCell>
                           <div className="flex flex-col gap-1.5 w-[100px]">
@@ -1814,7 +1814,7 @@ export default function ContrattiPage() {
                             <div className="h-px bg-slate-300 my-2"></div>
                             <div className="flex justify-between text-xl font-black text-primary">
                               <span>TOTALE</span>
-                              <span>€{(selectedViewContract?.value! * 1.22).toLocaleString('it-IT')}</span>
+                              <span>€{(selectedViewContract?.value! + (selectedViewContract?.value! * 0.22)).toLocaleString('it-IT')}</span>
                             </div>
                           </div>
                         </div>

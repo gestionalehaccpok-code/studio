@@ -111,11 +111,12 @@ export default function TeamAnalysisPage() {
 
         myJobs.forEach(j => {
           if (j.status !== 'active') return;
-          const total = j.value || 0;
+          const taxable = j.value || 0;
+          const totalLordo = taxable + (taxable * 0.22);
           const collected = (j.initialPayment || 0) + 
                             (j.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
                             (j.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
-          const residual = Math.max(0, total - collected);
+          const residual = Math.max(0, totalLordo - collected);
 
           if (residual > 0.01) {
             const jobDate = parseISO(j.startDate);
