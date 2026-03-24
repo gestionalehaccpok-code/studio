@@ -58,7 +58,8 @@ import {
   Archive,
   Pencil,
   Tag,
-  Wallet
+  Wallet,
+  FileBadge
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -69,12 +70,13 @@ import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import { format, parseISO, addMonths, addDays, differenceInDays, startOfMonth, endOfMonth, isWithinInterval, startOfDay, endOfDay, isValid } from "date-fns";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Contract, Client, TraineeInfo, ContractLineItem, Service, Installment, PaymentEntry, PaymentStatus, OperationalChecklistItem, User } from "@/lib/types";
+import { Contract, Client, TraineeInfo, ContractLineItem, Service, Installment, PaymentEntry, PaymentStatus, OperationalChecklistItem, User, Quote } from "@/lib/types";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useNotifications } from "@/lib/contexts/NotificationsContext";
+import { useQuotes } from "@/lib/contexts/QuotesContext";
 import { useUser, useStorage } from "@/firebase";
 import { cn } from "@/lib/utils";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
@@ -105,6 +107,7 @@ export default function ContrattiPage() {
   const { users: allUsers } = useUsers();
   const { services: catalogServices, categories } = useServices();
   const { addNotification } = useNotifications();
+  const { quotes, updateQuote } = useQuotes();
   const { user: authUser } = useUser();
   const storage = useStorage();
   const { toast } = useToast();
@@ -153,6 +156,8 @@ export default function ContrattiPage() {
   // Wizard State
   const [wizardStep, setStep] = useState(1);
   const [isCreatingNewClient, setIsCreatingNewClient] = useState(false);
+  const [showQuoteSearch, setShowQuoteSearch] = useState(false);
+  const [quoteSearch, setQuoteSearch] = useState("");
   const [newClientData, setNewClientData] = useState<Partial<Client>>({ name: "", vatNumber: "", email: "", city: "", address: "", assignedUserIds: [] });
   const [newContractData, setNewContractData] = useState<Partial<Contract>>({
     clientId: "",
@@ -245,6 +250,13 @@ export default function ContrattiPage() {
       return allClients.filter(c => (c.assignedUserIds || []).includes(myId));
     }
   }, [allClients, currentUserProfile]);
+
+  // Quotes accessible for search
+  const accessibleQuotes = useMemo(() => {
+    if (!currentUserProfile || !isMounted) return [];
+    if (isAdminOrOffice) return quotes;
+    return quotes.filter(q => q.createdBy === currentUserProfile.id);
+  }, [quotes, currentUserProfile, isMounted, isAdminOrOffice]);
 
   const calculateContractValue = (items: ContractLineItem[]) => {
     return items.reduce((acc, item) => {
@@ -383,7 +395,7 @@ export default function ContrattiPage() {
         setNewContractData({ ...newContractData, clientId: cId });
         setIsCreatingNewClient(false);
       } else if (!newContractData.clientId) {
-        toast({ title: "Attenzione", description: "Seleziona un cliente.", variant: "destructive" });
+        toast({ title: "Attenzione", description: "Seleziona un cliente o importa da un preventivo.", variant: "destructive" });
         return;
       }
     }
@@ -405,7 +417,9 @@ export default function ContrattiPage() {
   const resetWizard = () => {
     setStep(1);
     setClientSearch("");
+    setQuoteSearch("");
     setIsCreatingNewClient(false);
+    setShowQuoteSearch(false);
     setEditingJobId(null);
     const nowStr = format(new Date(), 'yyyy-MM-dd');
     setNewContractData({ 
@@ -421,6 +435,66 @@ export default function ContrattiPage() {
     setEnteredOtp("");
     setSelectedWizardCategory("all");
     setSelectedWizardSubcategory("all");
+  };
+
+  const handleImportQuote = (quote: Quote) => {
+    let finalClientId = quote.clientId;
+    
+    // 1. Verifica se il cliente esiste già
+    const existingClient = allClients.find(c => c.id === quote.clientId || (c.vatNumber === quote.vatNumber && quote.vatNumber));
+    
+    if (existingClient) {
+      finalClientId = existingClient.id;
+    } else {
+      // 2. Crea nuovo cliente se non esiste
+      const newId = `CLI-${Date.now()}`;
+      const newClient: Client = {
+        id: newId,
+        name: quote.clientName,
+        vatNumber: quote.vatNumber || "",
+        email: quote.email || "",
+        phone: quote.phone || "",
+        address: quote.address || "",
+        city: quote.city || "",
+        province: (quote.province || "").toUpperCase().substring(0, 2),
+        isLegalSameAsOperating: true,
+        assignedUserIds: [currentUserProfile!.id],
+        contractIds: [],
+        documents: [],
+        isArchived: false,
+        createdAt: new Date().toISOString()
+      } as Client;
+      addClient(JSON.parse(JSON.stringify(newClient)));
+      finalClientId = newId;
+      toast({ title: "Nuovo Cliente Creato", description: `Anagrafica ${quote.clientName} generata dal preventivo.` });
+    }
+
+    // 3. Prepara dati contratto
+    const nowStr = format(new Date(), 'yyyy-MM-dd');
+    setNewContractData({
+      ...newContractData,
+      clientId: finalClientId,
+      startDate: nowStr,
+      technicalDeadline: calculateBusinessDeadline(nowStr),
+      items: quote.items.map(item => ({
+        ...item,
+        status: 'pending',
+        trainees: item.trainees || [],
+        operationalChecklist: item.operationalChecklist || []
+      })),
+      adjustmentType: quote.adjustmentType || 'none',
+      adjustmentPercentage: quote.adjustmentPercentage || 0,
+      officeNotes: `Importato da preventivo ${quote.id}. ${quote.notes || ""}`,
+      value: quote.value
+    });
+
+    // 4. Marca preventivo come convertito
+    updateQuote(quote.id, { status: 'converted' });
+
+    // 5. Salta allo step 3 per la configurazione finale (visto che i servizi sono già stati scelti)
+    setStep(3);
+    setShowQuoteSearch(false);
+    toast({ title: "Preventivo Importato", description: `Caricate ${quote.items.length} prestazioni.` });
   };
 
   const handleEditDraft = (job: Contract) => {
@@ -1004,26 +1078,84 @@ export default function ContrattiPage() {
             </DialogHeader>
             <div className="flex-1 overflow-hidden bg-slate-50/30">
               {wizardStep === 1 && (
-                <ScrollArea className="h-full p-10"><div className="space-y-8 pb-12">
+                <ScrollArea className="h-full p-10"><div className="max-w-4xl mx-auto space-y-8 pb-12">
                   {!isCreatingNewClient ? (
                     <div className="space-y-6">
-                      {!editingJobId && <Button onClick={() => setIsCreatingNewClient(true)} className="w-full h-14 rounded-2xl font-black gap-2"><UserPlus className="h-5 w-5" /> Nuovo Committente</Button>}
-                      <Separator />
-                      <div className="relative"><Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" /><Input placeholder="Cerca cliente esistente..." value={clientSearch} onChange={e=>setClientSearch(e.target.value)} className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" /></div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {!editingJobId && <Button onClick={() => setIsCreatingNewClient(true)} className="h-14 rounded-2xl font-black gap-2"><UserPlus className="h-5 w-5" /> Nuovo Committente</Button>}
+                        {!editingJobId && (
+                          <div className="relative group">
+                            <div className="absolute -inset-0.5 bg-gradient-to-r from-primary to-accent rounded-2xl blur opacity-30 group-hover:opacity-100 transition duration-1000 group-hover:duration-200"></div>
+                            <Button 
+                              variant="outline" 
+                              className="relative w-full h-14 rounded-2xl font-black gap-2 bg-white border-none shadow-xl" 
+                              onClick={() => setShowQuoteSearch(!showQuoteSearch)}
+                            >
+                              <FileBadge className={cn("h-5 w-5", showQuoteSearch ? "text-primary" : "text-slate-400")} /> 
+                              {showQuoteSearch ? "Torna a Ricerca Cliente" : "Importa da Preventivo"}
+                            </Button>
+                          </div>
+                        )}
+                      </div>
                       
-                      {(clientSearch.trim().length >= 2 || (newContractData.clientId && editingJobId)) ? (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          {accessibleClientsForSearch.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase()) || c.id === newContractData.clientId).map(c => (
-                            <Card key={c.id} className={cn("p-6 border-2 cursor-pointer transition-all", newContractData.clientId === c.id ? "border-primary bg-primary/5" : "border-transparent bg-white shadow-sm")} onClick={() => handleSelectClient(c.id)}>
-                              <p className="font-black uppercase text-slate-800">{c.name}</p>
-                              <p className="text-[10px] text-muted-foreground font-bold uppercase">{c.address} • {c.city}</p>
-                            </Card>
-                          ))}
+                      <Separator />
+
+                      {showQuoteSearch ? (
+                        <div className="space-y-6 animate-in slide-in-from-right-4 duration-500">
+                          <div className="relative">
+                            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                            <Input 
+                              placeholder="Cerca preventivo per ID o Cliente..." 
+                              className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" 
+                              value={quoteSearch}
+                              onChange={e=>setQuoteSearch(e.target.value)}
+                            />
+                          </div>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {accessibleQuotes.filter(q => 
+                              (q.status === 'pending' || q.status === 'accepted') && 
+                              (q.id.toLowerCase().includes(quoteSearch.toLowerCase()) || q.clientName.toLowerCase().includes(quoteSearch.toLowerCase()))
+                            ).slice(0, 6).map(q => (
+                              <Card 
+                                key={q.id} 
+                                className="p-6 border-2 border-transparent bg-white shadow-sm hover:border-primary/30 cursor-pointer transition-all flex items-center justify-between group" 
+                                onClick={() => handleImportQuote(q)}
+                              >
+                                <div className="min-w-0 pr-4">
+                                  <p className="text-[10px] font-black text-primary uppercase tracking-widest mb-1">{q.id}</p>
+                                  <p className="font-black text-xs uppercase truncate text-slate-800">{q.clientName}</p>
+                                  <p className="text-[10px] font-bold text-muted-foreground uppercase">€{(q.value * 1.22).toLocaleString('it-IT')} • {q.items.length} Servizi</p>
+                                </div>
+                                <ArrowRight className="h-5 w-5 text-slate-300 group-hover:text-primary transition-colors" />
+                              </Card>
+                            ))}
+                            {accessibleQuotes.filter(q => (q.status === 'pending' || q.status === 'accepted')).length === 0 && (
+                              <div className="col-span-2 text-center py-10 text-muted-foreground italic bg-white/50 rounded-2xl border border-dashed">Nessun preventivo attivo disponibile.</div>
+                            )}
+                          </div>
                         </div>
                       ) : (
-                        <div className="flex flex-col items-center justify-center h-48 bg-white/50 rounded-3xl border border-dashed text-slate-400">
-                          <Search className="h-10 w-10 mb-2 opacity-20" />
-                          <p className="text-sm font-bold uppercase tracking-tight">Digita almeno 2 caratteri per la ricerca</p>
+                        <div className="space-y-6 animate-in slide-in-from-left-4 duration-500">
+                          <div className="relative">
+                            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                            <Input placeholder="Cerca cliente esistente..." value={clientSearch} onChange={e=>setClientSearch(e.target.value)} className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" />
+                          </div>
+                          
+                          {(clientSearch.trim().length >= 2 || (newContractData.clientId && editingJobId)) ? (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                              {accessibleClientsForSearch.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase()) || c.id === newContractData.clientId).map(c => (
+                                <Card key={c.id} className={cn("p-6 border-2 cursor-pointer transition-all", newContractData.clientId === c.id ? "border-primary bg-primary/5" : "border-transparent bg-white shadow-sm")} onClick={() => handleSelectClient(c.id)}>
+                                  <p className="font-black uppercase text-slate-800">{c.name}</p>
+                                  <p className="text-[10px] text-muted-foreground font-bold uppercase">{c.address} • {c.city}</p>
+                                </Card>
+                              ))}
+                            </div>
+                          ) : (
+                            <div className="flex flex-col items-center justify-center h-48 bg-white/50 rounded-3xl border border-dashed text-slate-400">
+                              <Search className="h-10 w-10 mb-2 opacity-20" />
+                              <p className="text-sm font-bold uppercase tracking-tight">Digita almeno 2 caratteri per la ricerca</p>
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
@@ -1177,7 +1309,7 @@ export default function ContrattiPage() {
                                   <div className="min-w-0">
                                     <div className="flex items-center gap-2">
                                       <span className="text-[11px] font-black uppercase text-slate-700 truncate">{t.name}</span>
-                                      {t.isFree && <Badge className="bg-green-600 text-[7px] h-4">OMAGGIO</Badge>}
+                                      {t.isFree && <Badge className="bg-green-600 text-[8px] h-4">OMAGGIO</Badge>}
                                     </div>
                                     <p className="text-[9px] text-muted-foreground font-bold uppercase truncate">{t.jobRole} • {t.birthPlace}</p>
                                     <div className="flex items-center gap-2 mt-1">
@@ -1515,7 +1647,7 @@ export default function ContrattiPage() {
                           <div className="space-y-2">
                             <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Importo Ricevuto (€)</Label>
                             <div className="relative">
-                              <Euro className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
+                              <Euro className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                               <Input 
                                 type="number" 
                                 placeholder="0.00" 
@@ -1997,7 +2129,7 @@ export default function ContrattiPage() {
 
                         <div className="grid grid-cols-2 gap-12 mb-12">
                           <div className="space-y-3">
-                            <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Committente</h3>
+                            <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Spett.le Committente</h3>
                             {(() => {
                               const client = allClients.find(c => c.id === selectedViewContract?.clientId);
                               return (
