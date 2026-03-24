@@ -82,6 +82,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { extractTraineeData } from "@/ai/flows/ai-trainee-data-extractor";
 import { uploadFileToStorage } from "@/lib/storage-utils";
 import ClientForm from "@/components/clients/ClientForm";
@@ -443,9 +444,21 @@ export default function ContrattiPage() {
     
     let finalSignature: any = null;
     if (signatureMethod === 'grafica') {
-      finalSignature = hasSignature ? { method: 'grafica', data: canvasRef.current?.toDataURL() } : null;
+      const canvas = canvasRef.current;
+      if (canvas && hasSignature) {
+        finalSignature = { 
+          method: 'grafica', 
+          data: canvas.toDataURL('image/png') 
+        };
+      }
     } else if (signatureMethod === 'otp' || signatureMethod === 'email_otp') {
-      finalSignature = { method: signatureMethod, otpDetails: { code: randomOtp, timestamp: new Date().toISOString() } };
+      finalSignature = { 
+        method: signatureMethod, 
+        otpDetails: { 
+          code: randomOtp, 
+          timestamp: new Date().toISOString() 
+        } 
+      };
     }
 
     const finalContract: Contract = {
@@ -455,9 +468,9 @@ export default function ContrattiPage() {
       value: adjustedTotal,
       technicalDeadline: calculateBusinessDeadline(newContractData.startDate),
       createdBy: newContractData.createdBy || currentUserProfile.id,
-      paymentStatus: status === 'draft' ? 'non_saldato' : (newContractData.initialPayment! >= grandTotal ? 'saldato' : (wizardInstallments.length > 0 ? 'pagamento_rateale' : 'da_incassare')),
+      paymentStatus: status === 'draft' ? 'non_saldato' : ((newContractData.initialPayment || 0) >= grandTotal ? 'saldato' : (wizardInstallments.length > 0 ? 'pagamento_rateale' : 'da_incassare')),
       installments: wizardInstallments,
-      signature: finalSignature,
+      signature: finalSignature || null,
       globalStatus: newContractData.globalStatus || 'pending',
       globalChecklist: newContractData.globalChecklist && newContractData.globalChecklist.length > 0 
         ? newContractData.globalChecklist 
@@ -465,10 +478,12 @@ export default function ContrattiPage() {
       globalAssignedToIds: newContractData.globalAssignedToIds || []
     } as Contract;
 
+    const dataToSave = JSON.parse(JSON.stringify(finalContract));
+
     if (editingDraftId) {
-      updateJob(editingDraftId, JSON.parse(JSON.stringify(finalContract)));
+      updateJob(editingDraftId, dataToSave);
     } else {
-      addJob(JSON.parse(JSON.stringify(finalContract)));
+      addJob(dataToSave);
     }
 
     setIsNewJobOpen(false);
@@ -1153,15 +1168,18 @@ export default function ContrattiPage() {
                         <TabsTrigger value="email_otp" className="font-black text-[10px] uppercase h-10 data-[state=active]:bg-primary data-[state=active]:text-white">OTP Email</TabsTrigger>
                       </TabsList>
                     </Tabs>
-                    {signatureMethod === 'grafica' ? (
-                      <div className="space-y-4 flex flex-col items-center">
-                        <div className="bg-white border-2 border-dashed rounded-[3rem] w-full h-[350px] overflow-hidden shadow-2xl relative">
-                          <canvas ref={canvasRef} width={600} height={350} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={()=>setIsDrawing(false)} className="w-full h-full cursor-crosshair touch-none" />
-                          {!hasSignature && <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-20"><PenTool className="h-20 w-20" /></div>}
-                        </div>
-                        <Button variant="ghost" onClick={() => { const ctx = canvasRef.current?.getContext('2d'); ctx?.clearRect(0,0,600,350); setHasSignature(false); }} className="text-destructive font-black uppercase text-[10px] tracking-widest">Pulisci Area Firma</Button>
+                    
+                    {/* Area Firma Grafica - mostrata/nascosta per preservare il ref canvas */}
+                    <div className={cn("space-y-4 flex flex-col items-center", signatureMethod !== 'grafica' && "hidden")}>
+                      <div className="bg-white border-2 border-dashed rounded-[3rem] w-full h-[350px] overflow-hidden shadow-2xl relative">
+                        <canvas ref={canvasRef} width={600} height={350} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={()=>setIsDrawing(false)} className="w-full h-full cursor-crosshair touch-none" />
+                        {!hasSignature && <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-20"><PenTool className="h-20 w-20" /></div>}
                       </div>
-                    ) : (
+                      <Button variant="ghost" onClick={() => { const ctx = canvasRef.current?.getContext('2d'); ctx?.clearRect(0,0,600,350); setHasSignature(false); }} className="text-destructive font-black uppercase text-[10px] tracking-widest">Pulisci Area Firma</Button>
+                    </div>
+
+                    {/* Area OTP */}
+                    {(signatureMethod === 'otp' || signatureMethod === 'email_otp') && (
                       <Card className="p-10 rounded-[3rem] bg-white shadow-2xl border-none space-y-8 animate-in zoom-in-95">
                         {!otpSent ? (
                           <div className="text-center space-y-6">
@@ -1462,7 +1480,7 @@ export default function ContrattiPage() {
             <DialogHeader className="p-8 border-b bg-slate-50/50">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
-                  <div className="p-3 bg-primary/10 text-primary rounded-2xl"><Briefcase className="h-8 w-8" /></div>
+                  <div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><Briefcase className="h-8 w-8" /></div>
                   <div>
                     <DialogTitle className="text-2xl font-black tracking-tight">{selectedViewContract?.id}</DialogTitle>
                     <DialogDescription className="font-bold text-[10px] uppercase text-primary tracking-widest mt-1">Dettaglio Pratica Contrattuale</DialogDescription>
