@@ -122,7 +122,7 @@ export default function ContrattiPage() {
   const [activeListTab, setActiveListTab] = useState<"active" | "drafts" | "archived">("active");
   const [isNewJobOpen, setIsNewJobOpen] = useState(false);
   const [viewingContractId, setViewingContractId] = useState<string | null>(null);
-  const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
+  const [editingJobId, setEditingJobId] = useState<string | null>(null);
   const [viewingPaymentsId, setViewingPaymentsId] = useState<string | null>(null);
   const [viewingOperationalId, setViewingOperationalId] = useState<string | null>(null);
 
@@ -406,7 +406,7 @@ export default function ContrattiPage() {
     setStep(1);
     setClientSearch("");
     setIsCreatingNewClient(false);
-    setEditingDraftId(null);
+    setEditingJobId(null);
     const nowStr = format(new Date(), 'yyyy-MM-dd');
     setNewContractData({ 
       clientId: "", title: "", type: "consulenza", 
@@ -424,7 +424,14 @@ export default function ContrattiPage() {
   };
 
   const handleEditDraft = (job: Contract) => {
-    setEditingDraftId(job.id);
+    setEditingJobId(job.id);
+    setNewContractData({ ...job });
+    setStep(1);
+    setIsNewJobOpen(true);
+  };
+
+  const handleEditContract = (job: Contract) => {
+    setEditingJobId(job.id);
     setNewContractData({ ...job });
     setStep(1);
     setIsNewJobOpen(true);
@@ -489,14 +496,14 @@ export default function ContrattiPage() {
 
     const finalContract: Contract = {
       ...newContractData,
-      id: editingDraftId || `PRT-${format(new Date(), 'yyyy')}-${(allJobs.length + 1).toString().padStart(4, '0')}`,
+      id: editingJobId || `PRT-${format(new Date(), 'yyyy')}-${(allJobs.length + 1).toString().padStart(4, '0')}`,
       status: status,
       value: adjustedTotal,
       technicalDeadline: newContractData.technicalDeadline || calculateBusinessDeadline(newContractData.startDate),
       createdBy: newContractData.createdBy || currentUserProfile.id,
       paymentStatus: status === 'draft' ? 'non_saldato' : ((newContractData.initialPayment || 0) >= grandTotal ? 'saldato' : (wizardInstallments.length > 0 ? 'pagamento_rateale' : 'da_incassare')),
       installments: wizardInstallments,
-      signature: finalSignature || null,
+      signature: finalSignature || newContractData.signature || null,
       globalStatus: newContractData.globalStatus || 'pending',
       globalChecklist: newContractData.globalChecklist && newContractData.globalChecklist.length > 0 
         ? newContractData.globalChecklist 
@@ -506,8 +513,8 @@ export default function ContrattiPage() {
 
     const dataToSave = JSON.parse(JSON.stringify(finalContract));
 
-    if (editingDraftId) {
-      updateJob(editingDraftId, dataToSave);
+    if (editingJobId) {
+      updateJob(editingJobId, dataToSave);
     } else {
       addJob(dataToSave);
     }
@@ -927,6 +934,9 @@ export default function ContrattiPage() {
                                 <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(job.id)} title="Vedi Dettagli"><Eye className="h-4 w-4" /></Button>
                                 {isAdminOrOffice && (
                                   <>
+                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-600" onClick={() => handleEditContract(job)} title="Modifica Pratica">
+                                      <Pencil className="h-4 w-4" />
+                                    </Button>
                                     <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" onClick={() => setViewingOperationalId(job.id)} title="Gestione Lavorazione">
                                       <ListTodo className="h-4 w-4" />
                                     </Button>
@@ -986,7 +996,7 @@ export default function ContrattiPage() {
           <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-4"><div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><PlusCircle className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">Nuova Pratica</DialogTitle><p className="text-xs text-primary font-bold uppercase">Step {wizardStep} di 6</p></div></div>
+                <div className="flex items-center gap-4"><div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><PlusCircle className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">{editingJobId ? 'Modifica Pratica' : 'Nuova Pratica'}</DialogTitle><p className="text-xs text-primary font-bold uppercase">Step {wizardStep} di 6</p></div></div>
                 <div className="flex gap-1.5">{[1,2,3,4,5,6].map(s => (<div key={s} className={cn("h-2 w-10 rounded-full transition-all", s <= wizardStep ? "bg-primary" : "bg-slate-200")} />))}</div>
               </div>
             </DialogHeader>
@@ -995,13 +1005,13 @@ export default function ContrattiPage() {
                 <ScrollArea className="h-full p-10"><div className="space-y-8 pb-12">
                   {!isCreatingNewClient ? (
                     <div className="space-y-6">
-                      <Button onClick={() => setIsCreatingNewClient(true)} className="w-full h-14 rounded-2xl font-black gap-2"><UserPlus className="h-5 w-5" /> Nuovo Committente</Button>
+                      {!editingJobId && <Button onClick={() => setIsCreatingNewClient(true)} className="w-full h-14 rounded-2xl font-black gap-2"><UserPlus className="h-5 w-5" /> Nuovo Committente</Button>}
                       <Separator />
                       <div className="relative"><Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" /><Input placeholder="Cerca cliente esistente..." value={clientSearch} onChange={e=>setClientSearch(e.target.value)} className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" /></div>
                       
-                      {clientSearch.trim().length >= 2 ? (
+                      {(clientSearch.trim().length >= 2 || (newContractData.clientId && editingJobId)) ? (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          {accessibleClientsForSearch.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).map(c => (
+                          {accessibleClientsForSearch.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase()) || c.id === newContractData.clientId).map(c => (
                             <Card key={c.id} className={cn("p-6 border-2 cursor-pointer transition-all", newContractData.clientId === c.id ? "border-primary bg-primary/5" : "border-transparent bg-white shadow-sm")} onClick={() => handleSelectClient(c.id)}>
                               <p className="font-black uppercase text-slate-800">{c.name}</p>
                               <p className="text-[10px] text-muted-foreground font-bold uppercase">{c.address} • {c.city}</p>
@@ -1325,7 +1335,9 @@ export default function ContrattiPage() {
               <Button variant="ghost" onClick={handleBackStep} className="font-bold h-12 px-8 rounded-xl">{wizardStep === 1 ? "Annulla" : "Indietro"}</Button>
               <div className="flex gap-3">
                 {wizardStep < 6 && <Button onClick={handleNextStep} className="font-black h-12 px-12 rounded-xl gap-2 shadow-lg">Prosegui <ArrowRight className="h-4 w-4" /></Button>}
-                {wizardStep === 6 && <Button onClick={()=>handleSaveContract('active')} disabled={signatureMethod === 'grafica' ? !hasSignature : (enteredOtp !== randomOtp && signatureMethod !== 'grafica')} className="font-black h-12 px-12 rounded-xl bg-primary text-white shadow-xl shadow-primary/20 gap-2">Finalizza ed Acquisisci <CheckCircle2 className="h-4 w-4" /></Button>}
+                {wizardStep === 6 && <Button onClick={()=>handleSaveContract('active')} disabled={signatureMethod === 'grafica' ? !hasSignature : (enteredOtp !== randomOtp && signatureMethod !== 'grafica' && !editingJobId)} className="font-black h-12 px-12 rounded-xl bg-primary text-white shadow-xl shadow-primary/20 gap-2">
+                  {editingJobId ? 'Salva Modifiche' : 'Finalizza ed Acquisisci'} <CheckCircle2 className="h-4 w-4" />
+                </Button>}
               </div>
             </DialogFooter>
           </DialogContent>
