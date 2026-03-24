@@ -213,9 +213,25 @@ export default function OfficeTasksPage() {
           completedBy: isDone ? currentUserProfile.name : null
         };
         item.operationalChecklist = subList;
+
+        // AUTOMAZIONE STATO SINGOLO SERVIZIO
+        // Se non è sospeso, lo stato dipende dalla checklist
+        if (item.status !== 'suspended') {
+          const completedCount = subList.filter((c: any) => c.completed).length;
+          const totalCount = subList.length;
+
+          if (completedCount === totalCount && totalCount > 0) {
+            item.status = 'completed';
+          } else if (completedCount > 0) {
+            item.status = 'in_progress';
+          } else {
+            item.status = 'pending';
+          }
+        }
       }
     }
 
+    // Ricalcolo dello stato globale della pratica
     const allChecklistItems = [
       ...updatedGlobalChecklist,
       ...updatedItems.flatMap((i: any) => i.operationalChecklist || [])
@@ -579,6 +595,9 @@ export default function OfficeTasksPage() {
                                         } else {
                                           const nextItems = JSON.parse(JSON.stringify(task.items));
                                           nextItems[idx] = { ...nextItems[idx], status: v };
+                                          
+                                          // Se riportiamo lo stato a un valore non sospeso, la checklist automatica riprenderà
+                                          // il controllo al prossimo toggle, ma forziamo l'aggiornamento ora se necessario.
                                           updateJob(task.id, { items: nextItems });
                                         }
                                       }}>
