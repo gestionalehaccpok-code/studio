@@ -715,8 +715,8 @@ export default function ClientsPage() {
                 <TableHeader>
                   <TableRow className="bg-slate-50/50 h-12">
                     <TableHead className="font-bold uppercase text-[10px] pl-6">Data Ins.</TableHead>
-                    <TableHead className="font-bold uppercase text-[10px]">Ragione Sociale</TableHead>
-                    <TableHead className="font-bold uppercase text-[10px]">Sede</TableHead>
+                    <TableHead className="font-bold uppercase text-[10px]">Ragione Sociale / Sede</TableHead>
+                    <TableHead className="font-bold uppercase text-[10px]">Regione</TableHead>
                     <TableHead className="font-bold uppercase text-[10px]">Gestito Da</TableHead>
                     <TableHead className="font-bold uppercase text-[10px] w-[280px]">Copertura Servizi</TableHead>
                     <TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead>
@@ -748,14 +748,17 @@ export default function ClientsPage() {
                           </span>
                         </TableCell>
                         <TableCell>
-                          <div className="flex flex-col">
+                          <div className="flex flex-col py-2">
                             <span className="font-black text-sm text-slate-800 uppercase tracking-tight">{client.name}</span>
                             <span className="text-[10px] text-muted-foreground font-bold uppercase">{client.groupName || "Cliente Standard"}</span>
+                            <div className="flex items-center gap-1.5 mt-1">
+                              <MapPin className="h-3 w-3 text-slate-400" />
+                              <span className="text-[10px] font-bold text-slate-500 uppercase">{client.address}, {client.city} ({client.province})</span>
+                            </div>
                           </div>
                         </TableCell>
                         <TableCell>
                           <div className="flex flex-col">
-                            <span className="text-xs font-bold text-slate-700">{client.city}</span>
                             <span className="text-[10px] text-muted-foreground uppercase font-black">{PROVINCE_TO_REGION[client.province?.toUpperCase()] || client.province}</span>
                           </div>
                         </TableCell>
@@ -790,7 +793,7 @@ export default function ClientsPage() {
                                       <Badge 
                                         variant="secondary" 
                                         className={cn(
-                                          "text-[9px] font-black uppercase px-2 py-0.5 border-none cursor-help shadow-sm",
+                                          "text-[9px] font-black uppercase px-2 py-0.5 border-none shadow-sm",
                                           cat.toLowerCase().includes('sicurezza') ? "bg-orange-50 text-orange-700 ring-1 ring-orange-100" :
                                           cat.toLowerCase().includes('haccp') ? "bg-green-50 text-green-700 ring-1 ring-green-100" :
                                           cat.toLowerCase().includes('formazione') ? "bg-blue-50 text-blue-700 ring-1 ring-blue-100" :
