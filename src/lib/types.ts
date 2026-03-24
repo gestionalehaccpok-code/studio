@@ -1,4 +1,3 @@
-
 export type UserRole = 'superadmin' | 'capo area' | 'consulente' | 'ufficio';
 
 export interface User {
@@ -215,6 +214,26 @@ export interface Contract {
   globalAssignedToIds?: string[];
   globalChecklist?: OperationalChecklistItem[];
   globalStatus?: 'pending' | 'in_progress' | 'completed';
+}
+
+export interface Quote {
+  id: string;
+  clientName: string;
+  clientId?: string;
+  vatNumber?: string;
+  email?: string;
+  phone?: string;
+  address?: string;
+  city?: string;
+  items: ContractLineItem[];
+  value: number;
+  adjustmentType?: 'none' | 'discount' | 'surcharge';
+  adjustmentPercentage?: number;
+  status: 'pending' | 'accepted' | 'rejected' | 'expired' | 'converted';
+  createdAt: string;
+  expiryDate: string;
+  notes?: string;
+  createdBy: string;
 }
 
 export interface WorkOrder {

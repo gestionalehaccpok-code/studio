@@ -1,4 +1,3 @@
-
 "use client";
 
 import {
@@ -15,6 +14,7 @@ import {
   Library,
   Target,
   Bell,
+  FileBadge
 } from "lucide-react";
 import {
   Sidebar,
@@ -89,6 +89,7 @@ export function AppSidebar() {
       { name: "Analisi Team", href: "/team-analysis", icon: Target, roles: ['superadmin'] },
       { name: "Le mie Lavorazioni", href: "/office-tasks", icon: ClipboardList, roles: ['superadmin', 'ufficio'] },
       { name: "Clienti", href: "/clients", icon: Users, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
+      { name: "Preventivi", href: "/quotes", icon: FileBadge, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
       { name: "Contratti", href: "/contracts", icon: FileText, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
       { 
         name: "Scadenzario", 
@@ -140,7 +141,7 @@ export function AppSidebar() {
                   <SidebarMenuItem key={item.name}>
                     <SidebarMenuButton asChild isActive={isActive} tooltip={item.name} className="h-10 px-3">
                       <Link href={item.href} className="flex items-center gap-3">
-                        <item.icon className={cn("h-5 w-5 transition-colors", isActive ? "text-primary" : "text-slate-500")} />
+                        <item.icon className={cn("h-5 w-5 transition-colors", isActive ? "text-primary" : "text-slate-50")} />
                         <span className={cn("font-bold text-sm", isActive ? "text-primary" : "text-slate-700")}>{item.name}</span>
                         {item.badge && item.badge > 0 ? (
                           <div className="ml-auto bg-red-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full min-w-[18px] text-center shadow-md animate-bounce">

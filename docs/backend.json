@@ -1,4 +1,3 @@
-
 {
   "entities": {
     "User": {
@@ -33,6 +32,20 @@
         "clientId": { "type": "string" },
         "status": { "type": "string" },
         "items": { "type": "array" }
+      }
+    },
+    "Quote": {
+      "title": "Quote",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "clientName": { "type": "string" },
+        "clientId": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected", "expired", "converted"] },
+        "items": { "type": "array" },
+        "value": { "type": "number" },
+        "createdAt": { "type": "string" },
+        "expiryDate": { "type": "string" }
       }
     },
     "InspectionReport": {
@@ -75,6 +88,7 @@
       { "path": "/users/{userId}", "definition": { "entityName": "User", "description": "System users and roles" } },
       { "path": "/clients/{clientId}", "definition": { "entityName": "Client", "description": "Client master data" } },
       { "path": "/contracts/{contractId}", "definition": { "entityName": "Contract", "description": "Contracts and jobs" } },
+      { "path": "/quotes/{quoteId}", "definition": { "entityName": "Quote", "description": "Sales quotes and potential business" } },
       { "path": "/reports/{reportId}", "definition": { "entityName": "InspectionReport", "description": "Technical inspection reports and samples" } },
       { "path": "/shipment_lists/{listId}", "definition": { "entityName": "ShipmentList", "description": "Lab shipment lists" } },
       { "path": "/notifications/{notifId}", "definition": { "entityName": "Notification", "description": "System notifications" } }
