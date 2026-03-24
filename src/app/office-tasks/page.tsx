@@ -70,12 +70,18 @@ import { ContractLineItem, OperationalChecklistItem, Contract } from "@/lib/type
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 export default function OfficeTasksPage() {
   const { jobs, updateJob } = useJobs();
   const { clients } = useClients();
   const { users } = useUsers();
-  const { services: catalogServices, categories } = useServices();
+  const { services: catalogServices } = useServices();
   const { addNotification } = useNotifications();
   const { user: authUser } = useUser();
   const { toast } = useToast();
@@ -369,7 +375,7 @@ export default function OfficeTasksPage() {
               <span className="text-2xl font-black text-blue-600">{stats.inProgress}</span>
             </Card>
             <Card className="bg-white border-none shadow-sm px-6 py-3 flex flex-col items-center justify-center">
-              <span className="text-[10px] font-black uppercase text-green-400 tracking-widest">Ecluse</span>
+              <span className="text-[10px] font-black uppercase text-green-400 tracking-widest">Escluse</span>
               <span className="text-2xl font-black text-green-600">{stats.completed}</span>
             </Card>
           </div>
