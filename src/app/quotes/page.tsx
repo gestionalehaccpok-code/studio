@@ -29,7 +29,8 @@ import {
   History,
   Info,
   Check,
-  PlusCircle
+  PlusCircle,
+  ArrowLeft
 } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { useQuotes } from "@/lib/contexts/QuotesContext";
@@ -61,10 +62,11 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { cn } from "@/lib/utils";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { downloadPdf } from "@/lib/pdf-export";
+import ClientForm from "@/components/clients/ClientForm";
 
 export default function QuotesPage() {
   const { quotes, addQuote, updateQuote, deleteQuote } = useQuotes();
-  const { clients } = useClients();
+  const { clients, addClient } = useClients();
   const { services: catalogServices, categories } = useServices();
   const { users } = useUsers();
   const { user: authUser } = useUser();
@@ -73,6 +75,7 @@ export default function QuotesPage() {
   const [isMounted, setIsMounted] = useState(false);
   const [isNewQuoteOpen, setIsNewQuoteOpen] = useState(false);
   const [viewingQuote, setViewingQuote] = useState<Quote | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
   
   // Wizard State
   const [wizardStep, setStep] = useState(1);
@@ -87,11 +90,16 @@ export default function QuotesPage() {
     phone: "",
     address: "",
     city: "",
+    province: "",
     vatNumber: "",
     items: [],
     adjustmentType: 'none',
     adjustmentPercentage: 0,
     notes: ""
+  });
+
+  const [newClientData, setNewClientData] = useState<Partial<Client>>({
+    name: "", vatNumber: "", email: "", city: "", address: "", province: "", assignedUserIds: []
   });
 
   useEffect(() => {
@@ -123,13 +131,27 @@ export default function QuotesPage() {
 
   const handleNextStep = () => {
     if (wizardStep === 1) {
-      if (clientType === 'existing' && !formData.clientId) {
-        toast({ title: "Attenzione", description: "Seleziona un cliente esistente.", variant: "destructive" });
-        return;
-      }
-      if (clientType === 'manual' && !formData.clientName) {
-        toast({ title: "Attenzione", description: "Inserisci il nome del potenziale cliente.", variant: "destructive" });
-        return;
+      if (clientType === 'existing') {
+        if (!formData.clientId) {
+          toast({ title: "Attenzione", description: "Seleziona un cliente esistente.", variant: "destructive" });
+          return;
+        }
+      } else {
+        if (!newClientData.name || !newClientData.email || !newClientData.vatNumber) {
+          toast({ title: "Attenzione", description: "Compila i dati obbligatori del potenziale cliente.", variant: "destructive" });
+          return;
+        }
+        // Preparo i dati dal modulo nuovo cliente per il preventivo
+        setFormData({
+          ...formData,
+          clientName: newClientData.name,
+          vatNumber: newClientData.vatNumber,
+          email: newClientData.email,
+          phone: newClientData.phone,
+          address: newClientData.address,
+          city: newClientData.city,
+          province: newClientData.province
+        });
       }
     }
     if (wizardStep === 2 && (!formData.items || formData.items.length === 0)) {
@@ -142,6 +164,8 @@ export default function QuotesPage() {
   const handleSaveQuote = () => {
     if (!currentUserProfile) return;
 
+    // Se è un manuale e vogliamo anche salvarlo in anagrafica (opzionale, ma utile)
+    // In questo caso lo salviamo solo nel preventivo per ora
     const newQuote: Quote = {
       ...formData,
       id: `PRV-${Date.now()}`,
@@ -156,7 +180,7 @@ export default function QuotesPage() {
     addQuote(JSON.parse(JSON.stringify(newQuote)));
     setIsNewQuoteOpen(false);
     resetWizard();
-    toast({ title: "Preventivo Emesso", description: "Il documento è stato registrato nel sistema." });
+    toast({ title: "Preventivo Emesso", description: "La proposta è stata salvata correttamente." });
   };
 
   const resetWizard = () => {
@@ -167,12 +191,14 @@ export default function QuotesPage() {
       phone: "",
       address: "",
       city: "",
+      province: "",
       vatNumber: "",
       items: [],
       adjustmentType: 'none',
       adjustmentPercentage: 0,
       notes: ""
     });
+    setNewClientData({ name: "", vatNumber: "", email: "", city: "", address: "", province: "", assignedUserIds: [] });
     setClientSearch("");
     setClientCreationMode("existing");
   };
@@ -197,7 +223,7 @@ export default function QuotesPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-black tracking-tighter mb-2">Preventivi</h1>
-            <p className="text-muted-foreground font-medium">Gestione offerte commerciali e potenziali clienti.</p>
+            <p className="text-muted-foreground font-medium text-sm">Gestione commerciale e acquisizione nuovi clienti.</p>
           </div>
           <Button onClick={() => setIsNewQuoteOpen(true)} className="gap-2 rounded-xl shadow-lg h-11 px-6">
             <Plus className="h-4 w-4" /> Nuovo Preventivo
@@ -254,7 +280,12 @@ export default function QuotesPage() {
                 ))}
                 {accessibleQuotes.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={6} className="h-48 text-center text-muted-foreground italic">Nessun preventivo emesso.</TableCell>
+                    <TableCell colSpan={6} className="h-48 text-center">
+                      <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground opacity-50">
+                        <FileText className="h-10 w-10" />
+                        <p className="text-sm font-bold uppercase">Nessun preventivo emesso</p>
+                      </div>
+                    </TableCell>
                   </TableRow>
                 )}
               </TableBody>
@@ -264,79 +295,77 @@ export default function QuotesPage() {
 
         {/* Wizard Nuovo Preventivo */}
         <Dialog open={isNewQuoteOpen} onOpenChange={(open) => { setIsNewQuoteOpen(open); if(!open) resetWizard(); }}>
-          <DialogContent className="sm:max-w-[1000px] h-[85vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+          <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
                   <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><PlusCircle className="h-8 w-8" /></div>
                   <div>
-                    <DialogTitle className="text-2xl font-black">Nuovo Preventivo</DialogTitle>
+                    <DialogTitle className="text-2xl font-black">Emissione Proposta Commerciale</DialogTitle>
                     <p className="text-xs text-primary font-bold uppercase">Step {wizardStep} di 4</p>
                   </div>
                 </div>
-                <div className="flex gap-1.5">{[1,2,3,4].map(s => (<div key={s} className={cn("h-2 w-10 rounded-full transition-all", s <= wizardStep ? "bg-primary" : "bg-slate-200")} />))}</div>
+                <div className="flex gap-1.5">{[1,2,3,4].map(s => (<div key={s} className={cn("h-2 w-10 rounded-full transition-all duration-500", s <= wizardStep ? "bg-primary" : "bg-slate-200")} />))}</div>
               </div>
             </DialogHeader>
 
             <div className="flex-1 overflow-hidden bg-slate-50/30">
               {wizardStep === 1 && (
                 <ScrollArea className="h-full p-10">
-                  <div className="max-w-3xl mx-auto space-y-8">
-                    <RadioGroup value={clientType} onValueChange={(v:any)=>setClientCreationMode(v)} className="grid grid-cols-2 gap-4">
-                      <Card className={cn("p-6 cursor-pointer border-2 transition-all", clientType === 'existing' ? "border-primary bg-primary/5" : "bg-white border-transparent")} onClick={()=>setClientCreationMode('existing')}>
-                        <div className="flex items-center gap-3">
-                          <Building2 className="h-5 w-5 text-primary" />
-                          <Label className="font-black uppercase text-xs cursor-pointer">Cliente Esistente</Label>
+                  <div className="max-w-4xl mx-auto space-y-10 pb-12">
+                    <RadioGroup value={clientType} onValueChange={(v:any)=>setClientCreationMode(v)} className="grid grid-cols-2 gap-6">
+                      <Card className={cn("p-8 cursor-pointer border-2 transition-all shadow-sm hover:shadow-md", clientType === 'existing' ? "border-primary bg-primary/5" : "bg-white border-transparent")} onClick={()=>setClientCreationMode('existing')}>
+                        <div className="flex flex-col items-center text-center gap-4">
+                          <div className={cn("p-4 rounded-2xl", clientType === 'existing' ? "bg-primary text-white" : "bg-slate-100 text-slate-400")}><Building2 className="h-8 w-8" /></div>
+                          <div className="space-y-1">
+                            <Label className="font-black uppercase text-sm cursor-pointer">Cliente Esistente</Label>
+                            <p className="text-[10px] text-muted-foreground font-medium uppercase">Seleziona dall'anagrafica aziendale</p>
+                          </div>
                         </div>
                       </Card>
-                      <Card className={cn("p-6 cursor-pointer border-2 transition-all", clientType === 'manual' ? "border-primary bg-primary/5" : "bg-white border-transparent")} onClick={()=>setClientCreationMode('manual')}>
-                        <div className="flex items-center gap-3">
-                          <UserPlus className="h-5 w-5 text-primary" />
-                          <Label className="font-black uppercase text-xs cursor-pointer">Potenziale Cliente</Label>
+                      <Card className={cn("p-8 cursor-pointer border-2 transition-all shadow-sm hover:shadow-md", clientType === 'manual' ? "border-primary bg-primary/5" : "bg-white border-transparent")} onClick={()=>setClientCreationMode('manual')}>
+                        <div className="flex flex-col items-center text-center gap-4">
+                          <div className={cn("p-4 rounded-2xl", clientType === 'manual' ? "bg-primary text-white" : "bg-slate-100 text-slate-400")}><UserPlus className="h-8 w-8" /></div>
+                          <div className="space-y-1">
+                            <Label className="font-black uppercase text-sm cursor-pointer">Potenziale Cliente</Label>
+                            <p className="text-[10px] text-muted-foreground font-medium uppercase">Inserimento dati prospect</p>
+                          </div>
                         </div>
                       </Card>
                     </RadioGroup>
 
+                    <Separator />
+
                     {clientType === 'existing' ? (
-                      <div className="space-y-4">
+                      <div className="space-y-6">
                         <div className="relative">
                           <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                           <Input 
-                            placeholder="Cerca cliente..." 
-                            className="h-12 pl-12 rounded-xl bg-white border-none shadow-md font-bold" 
+                            placeholder="Cerca cliente per ragione sociale o P.IVA..." 
+                            className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" 
                             value={clientSearch}
                             onChange={e=>setClientSearch(e.target.value)}
                           />
                         </div>
-                        <div className="grid gap-3">
-                          {clients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).slice(0, 5).map(c => (
-                            <Card key={c.id} className={cn("p-4 border-2 cursor-pointer transition-all", formData.clientId === c.id ? "border-primary bg-primary/5" : "border-transparent bg-white")} onClick={() => setFormData({...formData, clientId: c.id, clientName: c.name, vatNumber: c.vatNumber, email: c.email, phone: c.phone, address: c.address, city: c.city})}>
-                              <div className="flex items-center justify-between">
-                                <p className="font-black text-xs uppercase">{c.name}</p>
-                                {formData.clientId === c.id && <CheckCircle2 className="h-4 w-4 text-primary" />}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          {clients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase()) || c.vatNumber.includes(clientSearch)).slice(0, 6).map(c => (
+                            <Card key={c.id} className={cn("p-6 border-2 cursor-pointer transition-all flex items-center justify-between", formData.clientId === c.id ? "border-primary bg-primary/5 ring-2 ring-primary/10" : "border-transparent bg-white shadow-sm")} onClick={() => setFormData({...formData, clientId: c.id, clientName: c.name, vatNumber: c.vatNumber, email: c.email, phone: c.phone, address: c.address, city: c.city, province: c.province})}>
+                              <div className="min-w-0 pr-4">
+                                <p className="font-black text-xs uppercase truncate">{c.name}</p>
+                                <p className="text-[10px] font-bold text-muted-foreground uppercase">{c.city} ({c.province})</p>
                               </div>
+                              {formData.clientId === c.id && <CheckCircle2 className="h-5 w-5 text-primary" />}
                             </Card>
                           ))}
                         </div>
                       </div>
                     ) : (
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-white p-8 rounded-3xl shadow-sm">
-                        <div className="space-y-2">
-                          <Label className="text-[10px] font-black uppercase text-slate-400">Ragione Sociale *</Label>
-                          <Input value={formData.clientName} onChange={e=>setFormData({...formData, clientName: e.target.value})} className="h-11 rounded-xl" />
+                      <div className="bg-white p-10 rounded-[2.5rem] shadow-xl space-y-8">
+                        <div className="flex items-center gap-3 border-b pb-4">
+                          <div className="p-2 bg-primary/10 text-primary rounded-lg"><UserPlus className="h-5 w-5" /></div>
+                          <h4 className="text-sm font-black uppercase text-slate-800">Dati Potenziale Cliente</h4>
                         </div>
-                        <div className="space-y-2">
-                          <Label className="text-[10px] font-black uppercase text-slate-400">P.IVA / C.F.</Label>
-                          <Input value={formData.vatNumber} onChange={e=>setFormData({...formData, vatNumber: e.target.value})} className="h-11 rounded-xl font-mono" />
-                        </div>
-                        <div className="space-y-2">
-                          <Label className="text-[10px] font-black uppercase text-slate-400">Email</Label>
-                          <Input type="email" value={formData.email} onChange={e=>setFormData({...formData, email: e.target.value})} className="h-11 rounded-xl" />
-                        </div>
-                        <div className="space-y-2">
-                          <Label className="text-[10px] font-black uppercase text-slate-400">Telefono</Label>
-                          <Input value={formData.phone} onChange={e=>setFormData({...formData, phone: e.target.value})} className="h-11 rounded-xl" />
-                        </div>
+                        <ClientForm formData={newClientData} setFormData={setNewClientData} hideAssignment />
                       </div>
                     )}
                   </div>
@@ -346,7 +375,7 @@ export default function QuotesPage() {
               {wizardStep === 2 && (
                 <div className="flex h-full overflow-hidden">
                   <div className="w-72 border-r bg-white p-6 space-y-4">
-                    <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">Categorie</Label>
+                    <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">Categorie Catalogo</Label>
                     <ScrollArea className="h-full">
                       <div className="space-y-1 pr-4">
                         <Button 
@@ -369,11 +398,11 @@ export default function QuotesPage() {
                       </div>
                     </ScrollArea>
                   </div>
-                  <div className="flex-1 flex flex-col min-h-0 bg-slate-50/30">
+                  <div className="flex-1 flex flex-col min-h-0">
                     <div className="p-6 border-b bg-white">
                       <div className="relative">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input placeholder="Cerca servizio nel catalogo..." className="pl-9 rounded-xl border-none bg-slate-50" value={serviceSearch} onChange={e=>setServiceSearch(e.target.value)} />
+                        <Input placeholder="Cerca prestazione o servizio..." className="pl-9 h-11 rounded-xl border-none bg-slate-50 shadow-inner font-medium" value={serviceSearch} onChange={e=>setServiceSearch(e.target.value)} />
                       </div>
                     </div>
                     <ScrollArea className="flex-1 p-8">
@@ -382,17 +411,17 @@ export default function QuotesPage() {
                           (selectedWizardCategory === 'all' || s.category === selectedWizardCategory) &&
                           s.name.toLowerCase().includes(serviceSearch.toLowerCase())
                         ).map(service => (
-                          <Card key={service.id} className={cn("p-5 cursor-pointer border-2 transition-all", formData.items?.some(i=>i.serviceId===service.id) ? "border-primary bg-primary/5" : "border-transparent bg-white shadow-sm")} onClick={() => {
+                          <Card key={service.id} className={cn("p-5 cursor-pointer border-2 transition-all hover:shadow-md", formData.items?.some(i=>i.serviceId===service.id) ? "border-primary bg-primary/5" : "border-transparent bg-white shadow-sm")} onClick={() => {
                             const items = formData.items || [];
                             if (items.some(i=>i.serviceId===service.id)) {
                               setFormData({...formData, items: items.filter(i=>i.serviceId!==service.id)});
                             } else {
-                              setFormData({...formData, items: [...items, { serviceId: service.id, name: service.name, qty: 1, price: service.price, taxRate: 22, status: 'pending' }]});
+                              setFormData({...formData, items: [...items, { serviceId: service.id, name: service.name, description: service.description, qty: 1, price: service.price, taxRate: 22, status: 'pending' }]});
                             }
                           }}>
                             <div className="flex justify-between items-center">
-                              <div className="space-y-1"><p className="font-black uppercase text-xs text-slate-800">{service.name}</p><p className="text-[10px] font-bold text-muted-foreground uppercase">{service.category} • €{service.price}</p></div>
-                              {formData.items?.some(i=>i.serviceId===service.id) && <CheckCircle2 className="h-5 w-5 text-primary" />}
+                              <div className="space-y-1"><p className="font-black uppercase text-xs text-slate-800 leading-tight">{service.name}</p><p className="text-[10px] font-bold text-muted-foreground uppercase">{service.category} • €{service.price.toLocaleString('it-IT')}</p></div>
+                              {formData.items?.some(i=>i.serviceId===service.id) ? <CheckCircle2 className="h-5 w-5 text-primary" /> : <ChevronRight className="h-4 w-4 text-slate-300" />}
                             </div>
                           </Card>
                         ))}
@@ -404,20 +433,27 @@ export default function QuotesPage() {
 
               {wizardStep === 3 && (
                 <ScrollArea className="h-full p-10">
-                  <div className="max-w-4xl mx-auto space-y-6">
+                  <div className="max-w-4xl mx-auto space-y-6 pb-12">
+                    <h3 className="text-xl font-black uppercase tracking-tight px-2 flex items-center gap-2">
+                      <Layers className="h-5 w-5 text-primary" /> Configurazione Righe Preventivo
+                    </h3>
                     {formData.items?.map((item, idx) => (
-                      <Card key={idx} className="p-6 bg-white border-none shadow-md rounded-3xl flex items-center justify-between gap-6">
-                        <div className="flex-1">
-                          <p className="font-black uppercase text-sm text-slate-800">{item.name}</p>
-                          <p className="text-[10px] font-bold text-muted-foreground uppercase">{item.serviceId}</p>
+                      <Card key={idx} className="p-8 bg-white border-none shadow-lg rounded-[2rem] flex flex-col md:flex-row items-start md:items-center justify-between gap-8 relative overflow-hidden group">
+                        <div className="absolute top-0 left-0 w-1.5 h-full bg-primary" />
+                        <div className="flex-1 min-w-0">
+                          <p className="font-black uppercase text-base text-slate-800 leading-tight mb-1">{item.name}</p>
+                          <p className="text-[10px] font-bold text-primary uppercase opacity-70 tracking-widest">{item.serviceId}</p>
+                          {item.description && (
+                            <p className="text-[11px] text-muted-foreground mt-2 line-clamp-2 italic">{item.description}</p>
+                          )}
                         </div>
-                        <div className="flex items-center gap-6">
-                          <div className="space-y-1 text-center">
-                            <Label className="text-[9px] font-black uppercase text-slate-400">Quantità</Label>
+                        <div className="flex items-center gap-8 shrink-0">
+                          <div className="space-y-2 text-center">
+                            <Label className="text-[10px] font-black uppercase text-slate-400">Quantità</Label>
                             <Input 
                               type="number" 
                               min={1} 
-                              className="w-20 h-9 text-center font-bold" 
+                              className="w-20 h-11 text-center font-black rounded-xl bg-slate-50 border-none shadow-inner" 
                               value={item.qty} 
                               onChange={e => {
                                 const next = [...(formData.items||[])];
@@ -426,21 +462,25 @@ export default function QuotesPage() {
                               }}
                             />
                           </div>
-                          <div className="space-y-1 text-right">
-                            <Label className="text-[9px] font-black uppercase text-slate-400">Prezzo Un.</Label>
-                            <Input 
-                              type="number" 
-                              className="w-28 h-9 text-right font-black text-primary" 
-                              value={item.price} 
-                              onChange={e => {
-                                const next = [...(formData.items||[])];
-                                next[idx].price = parseFloat(e.target.value) || 0;
-                                setFormData({...formData, items: next});
-                              }}
-                            />
+                          <div className="space-y-2 text-right">
+                            <Label className="text-[10px] font-black uppercase text-slate-400">Prezzo Un. (€)</Label>
+                            <div className="relative">
+                              <Euro className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                              <Input 
+                                type="number" 
+                                step="0.01"
+                                className="w-32 h-11 text-right font-black text-primary rounded-xl bg-slate-50 border-none shadow-inner pl-9" 
+                                value={item.price} 
+                                onChange={e => {
+                                  const next = [...(formData.items||[])];
+                                  next[idx].price = parseFloat(e.target.value) || 0;
+                                  setFormData({...formData, items: next});
+                                }}
+                              />
+                            </div>
                           </div>
-                          <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive" onClick={() => setFormData({...formData, items: formData.items?.filter((_, i)=>i!==idx)})}>
-                            <Trash2 className="h-4 w-4" />
+                          <Button variant="ghost" size="icon" className="h-11 w-11 text-destructive hover:bg-red-50 rounded-xl" onClick={() => setFormData({...formData, items: formData.items?.filter((_, i)=>i!==idx)})}>
+                            <Trash2 className="h-5 w-5" />
                           </Button>
                         </div>
                       </Card>
@@ -451,49 +491,65 @@ export default function QuotesPage() {
 
               {wizardStep === 4 && (
                 <ScrollArea className="h-full p-10">
-                  <div className="max-w-4xl mx-auto space-y-10">
+                  <div className="max-w-4xl mx-auto space-y-10 pb-20">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
-                      <Card className="p-8 rounded-[2.5rem] bg-white border-none shadow-xl space-y-6">
-                        <h4 className="text-[11px] font-black uppercase text-primary flex items-center gap-2 tracking-widest border-b pb-2"><Percent className="h-4 w-4" /> Rettifiche Economiche</h4>
-                        <div className="space-y-6">
+                      <Card className="p-8 rounded-[2.5rem] bg-white border-none shadow-xl space-y-8">
+                        <div className="space-y-2">
+                          <h4 className="text-[11px] font-black uppercase text-primary flex items-center gap-2 tracking-widest border-b pb-2"><Percent className="h-4 w-4" /> Rettifiche Economiche</h4>
+                          <p className="text-[10px] text-muted-foreground font-medium uppercase px-1">Applica sconti o maggiorazioni globali</p>
+                        </div>
+                        <div className="space-y-8">
                           <RadioGroup value={formData.adjustmentType} onValueChange={(v:any)=>setFormData({...formData, adjustmentType: v})} className="grid grid-cols-3 gap-4">
-                            <div className={cn("p-4 border rounded-2xl cursor-pointer text-center", formData.adjustmentType === 'none' ? "bg-primary text-white border-primary" : "bg-slate-50")} onClick={()=>setFormData({...formData, adjustmentType:'none', adjustmentPercentage:0})}><Label className="text-[9px] font-black uppercase cursor-pointer">Nessuno</Label></div>
-                            <div className={cn("p-4 border rounded-2xl cursor-pointer text-center", formData.adjustmentType === 'discount' ? "bg-green-600 text-white border-green-600" : "bg-slate-50")} onClick={()=>setFormData({...formData, adjustmentType:'discount'})}><Label className="text-[9px] font-black uppercase cursor-pointer">Sconto</Label></div>
-                            <div className={cn("p-4 border rounded-2xl cursor-pointer text-center", formData.adjustmentType === 'surcharge' ? "bg-orange-600 text-white border-orange-600" : "bg-slate-50")} onClick={()=>setFormData({...formData, adjustmentType:'surcharge'})}><Label className="text-[9px] font-black uppercase cursor-pointer">Maggior.</Label></div>
+                            <div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center transition-all", formData.adjustmentType === 'none' ? "bg-primary text-white border-primary shadow-lg" : "bg-slate-50 border-transparent")} onClick={()=>setFormData({...formData, adjustmentType:'none', adjustmentPercentage:0})}><Label className="text-[9px] font-black uppercase cursor-pointer">Nessuna</Label></div>
+                            <div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center transition-all", formData.adjustmentType === 'discount' ? "bg-green-600 text-white border-green-600 shadow-lg" : "bg-slate-50 border-transparent")} onClick={()=>setFormData({...formData, adjustmentType:'discount'})}><Label className="text-[9px] font-black uppercase cursor-pointer">Sconto</Label></div>
+                            <div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center transition-all", formData.adjustmentType === 'surcharge' ? "bg-orange-600 text-white border-orange-600 shadow-lg" : "bg-slate-50 border-transparent")} onClick={()=>setFormData({...formData, adjustmentType:'surcharge'})}><Label className="text-[9px] font-black uppercase cursor-pointer">Maggior.</Label></div>
                           </RadioGroup>
                           {formData.adjustmentType !== 'none' && (
-                            <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Percentuale %</Label><Input type="number" value={formData.adjustmentPercentage} onChange={e=>setFormData({...formData, adjustmentPercentage: parseFloat(e.target.value)||0})} className="h-12 rounded-xl text-lg font-black text-center" /></div>
+                            <div className="space-y-3 animate-in slide-in-from-top-2">
+                              <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Percentuale Rettifica (%)</Label>
+                              <Input type="number" value={formData.adjustmentPercentage} onChange={e=>setFormData({...formData, adjustmentPercentage: parseFloat(e.target.value)||0})} className="h-14 rounded-2xl text-2xl font-black text-center border-none bg-slate-50 shadow-inner" />
+                            </div>
                           )}
                         </div>
                       </Card>
-                      <div className="p-8 rounded-[2.5rem] bg-primary text-white shadow-2xl space-y-6">
-                        <p className="text-[10px] font-black uppercase opacity-70 tracking-widest">Riepilogo Offerta</p>
-                        <div className="space-y-4">
+                      <div className="p-10 rounded-[2.5rem] bg-primary text-white shadow-2xl space-y-8 flex flex-col justify-center">
+                        <p className="text-[10px] font-black uppercase opacity-70 tracking-widest text-center">Riepilogo Finale Offerta</p>
+                        <div className="space-y-6">
                           <div className="flex justify-between items-end border-b border-white/20 pb-4">
-                            <div><p className="text-[9px] font-bold uppercase opacity-60">Imponibile</p><p className="text-xl font-bold">€{adjustedTotal.toLocaleString('it-IT')}</p></div>
-                            <div className="text-right"><p className="text-[9px] font-bold uppercase opacity-60">IVA 22%</p><p className="text-xl font-bold">€{(adjustedTotal * 0.22).toLocaleString('it-IT')}</p></div>
+                            <div><p className="text-[9px] font-bold uppercase opacity-60">Tot. Imponibile</p><p className="text-2xl font-bold">€{adjustedTotal.toLocaleString('it-IT')}</p></div>
+                            <div className="text-right"><p className="text-[9px] font-bold uppercase opacity-60">IVA 22%</p><p className="text-2xl font-bold">€{(adjustedTotal * 0.22).toLocaleString('it-IT')}</p></div>
                           </div>
-                          <div className="flex justify-between items-center pt-2"><p className="text-xs font-black uppercase tracking-widest">Totale Lordo</p><p className="text-4xl font-black">€{(adjustedTotal * 1.22).toLocaleString('it-IT')}</p></div>
+                          <div className="flex justify-between items-center pt-2">
+                            <p className="text-xs font-black uppercase tracking-widest">Totale Lordo</p>
+                            <p className="text-5xl font-black tracking-tighter">€{(adjustedTotal * 1.22).toLocaleString('it-IT')}</p>
+                          </div>
                         </div>
                       </div>
                     </div>
-                    <Card className="p-8 bg-white rounded-3xl border-none shadow-md">
-                      <Label className="text-[10px] font-black uppercase text-slate-400 mb-2 block">Note aggiuntive per il preventivo</Label>
-                      <Input value={formData.notes} onChange={e=>setFormData({...formData, notes: e.target.value})} placeholder="Specifiche su validità, tempi di erogazione o esclusioni..." className="h-14 rounded-xl border-none bg-slate-50" />
+                    <Card className="p-8 bg-white rounded-[2.5rem] border-none shadow-xl space-y-4">
+                      <div className="flex items-center gap-2 text-primary">
+                        <MessageSquare className="h-4 w-4" />
+                        <Label className="text-[11px] font-black uppercase tracking-widest">Note e Condizioni Particolari</Label>
+                      </div>
+                      <Textarea value={formData.notes} onChange={e=>setFormData({...formData, notes: e.target.value})} placeholder="Specifica validità temporale, tempi di erogazione o esclusioni..." className="min-h-[120px] rounded-[1.5rem] border-none bg-slate-50 shadow-inner p-6 text-base font-medium" />
                     </Card>
                   </div>
                 </ScrollArea>
               )}
             </div>
 
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-between">
-              <Button variant="ghost" onClick={() => wizardStep > 1 ? setStep(wizardStep - 1) : setIsNewQuoteOpen(false)} className="font-bold h-12 px-8 rounded-xl">{wizardStep === 1 ? "Annulla" : "Indietro"}</Button>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
+              <Button variant="ghost" onClick={() => wizardStep > 1 ? setStep(wizardStep - 1) : setIsNewQuoteOpen(false)} className="font-bold h-12 px-8 rounded-xl">
+                {wizardStep === 1 ? "Annulla" : "Indietro"}
+              </Button>
               <div className="flex gap-3">
                 {wizardStep < 4 ? (
-                  <Button onClick={handleNextStep} className="font-black h-12 px-12 rounded-xl gap-2 shadow-lg">Prosegui <ArrowRight className="h-4 w-4" /></Button>
+                  <Button onClick={handleNextStep} className="font-black h-12 px-12 rounded-xl gap-2 shadow-lg">
+                    Prosegui <ArrowRight className="h-4 w-4" />
+                  </Button>
                 ) : (
-                  <Button onClick={handleSaveQuote} className="font-black h-12 px-12 rounded-xl bg-primary text-white shadow-xl shadow-primary/20 gap-2">
-                    Emetti Preventivo <CheckCircle2 className="h-4 w-4" />
+                  <Button onClick={handleSaveQuote} className="font-black h-12 px-12 rounded-xl bg-primary text-white shadow-xl shadow-primary/20 gap-2 hover:scale-105 transition-transform">
+                    Emetti Proposta <CheckCircle2 className="h-4 w-4" />
                   </Button>
                 )}
               </div>
@@ -503,21 +559,21 @@ export default function QuotesPage() {
 
         {/* Modal Visualizzazione Preventivo */}
         <Dialog open={!!viewingQuote} onOpenChange={(open) => !open && setViewingQuote(null)}>
-          <DialogContent className="sm:max-w-[1000px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+          <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
-                  <div className="p-3 bg-primary/10 text-primary rounded-2xl"><FileText className="h-8 w-8" /></div>
+                  <div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><FileText className="h-8 w-8" /></div>
                   <div>
-                    <DialogTitle className="text-2xl font-black tracking-tight">{viewingQuote?.id}</DialogTitle>
-                    <DialogDescription className="font-bold text-[10px] uppercase text-primary tracking-widest mt-1">Preventivo Prestazione Servizi</DialogDescription>
+                    <DialogTitle className="text-2xl font-black tracking-tight uppercase">{viewingQuote?.id}</DialogTitle>
+                    <DialogDescription className="font-bold text-[10px] uppercase text-primary tracking-widest mt-1">Proposta Commerciale Prestazione Servizi</DialogDescription>
                   </div>
                 </div>
                 <div className="flex gap-3">
                   <Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10 px-5 shadow-sm bg-white" onClick={() => viewingQuote && downloadPdf('quote-preview-pdf', `Preventivo_${viewingQuote.id}.pdf`)}>
                     <Printer className="h-4 w-4" /> Stampa PDF
                   </Button>
-                  <Badge className="bg-orange-600 text-white font-black uppercase text-[10px] px-4 py-1.5 rounded-full">{viewingQuote?.status}</Badge>
+                  <Badge className="bg-orange-600 text-white font-black uppercase text-[10px] px-4 py-1.5 rounded-full flex items-center shadow-sm">{viewingQuote?.status}</Badge>
                 </div>
               </div>
             </DialogHeader>
@@ -547,7 +603,7 @@ export default function QuotesPage() {
                       <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Spett.le Committente</h3>
                       <div className="space-y-1">
                         <p className="text-lg font-black text-slate-800 uppercase">{viewingQuote?.clientName}</p>
-                        <p className="text-[10px] font-medium text-slate-600">{viewingQuote?.address}, {viewingQuote?.city}</p>
+                        <p className="text-[10px] font-medium text-slate-600">{viewingQuote?.address}, {viewingQuote?.city} ({viewingQuote?.province})</p>
                         <p className="text-[10px] font-medium text-slate-600">P.IVA / C.F.: {viewingQuote?.vatNumber}</p>
                         <p className="text-[10px] font-medium text-slate-600">Email: {viewingQuote?.email}</p>
                       </div>
@@ -565,17 +621,20 @@ export default function QuotesPage() {
                       <Table>
                         <TableHeader className="bg-slate-50">
                           <TableRow>
-                            <TableHead className="font-black text-[9px] uppercase text-slate-700 py-4">Descrizione Servizio</TableHead>
+                            <TableHead className="font-black text-[9px] uppercase text-slate-700 py-4">Descrizione Servizio / Prestazione</TableHead>
                             <TableHead className="font-black text-[9px] uppercase text-center text-slate-700">Quantità</TableHead>
                             <TableHead className="font-black text-[9px] uppercase text-right text-slate-700">Prezzo Un.</TableHead>
-                            <TableHead className="font-black text-[9px] uppercase text-right text-slate-700 pr-6">Totale</TableHead>
+                            <TableHead className="font-black text-[9px] uppercase text-right text-slate-700 pr-6">Totale Riga</TableHead>
                           </TableRow>
                         </TableHeader>
                         <TableBody>
                           {viewingQuote?.items?.map((item, idx) => (
-                            <TableRow key={idx} className="border-b border-slate-100">
+                            <TableRow key={idx} className="border-b border-slate-100" style={{ pageBreakInside: 'avoid' }}>
                               <TableCell className="py-4">
-                                <p className="font-black text-[11px] uppercase text-slate-800 leading-tight">{item.name}</p>
+                                <p className="font-black text-[11px] uppercase text-slate-800 leading-tight mb-1">{item.name}</p>
+                                {item.description && (
+                                  <p className="text-[9px] text-slate-500 italic leading-relaxed">{item.description}</p>
+                                )}
                               </TableCell>
                               <TableCell className="text-center font-bold text-xs">{item.qty}</TableCell>
                               <TableCell className="text-right font-medium text-xs">€{item.price.toLocaleString('it-IT')}</TableCell>
@@ -587,24 +646,25 @@ export default function QuotesPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-12 mb-16">
+                  <div className="grid grid-cols-2 gap-12 mb-16" style={{ pageBreakInside: 'avoid' }}>
                     <div className="space-y-4">
                       <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Condizioni di Fornitura</h3>
                       <div className="p-5 bg-slate-50 rounded-2xl border border-slate-200 text-[10px] leading-relaxed text-slate-600">
                         <p>• La presente offerta ha validità di 30 giorni dalla data di emissione.</p>
                         <p>• I prezzi indicati sono al netto di IVA 22%.</p>
-                        <p>• Tempi di erogazione: da concordare post accettazione.</p>
+                        <p>• Tempi di erogazione: da concordare post accettazione della proposta.</p>
+                        <p>• Modalità di pagamento: Bonifico Bancario / Assegno circolare.</p>
                         {viewingQuote?.notes && (
-                          <div className="mt-4 pt-4 border-t border-dashed">
+                          <div className="mt-4 pt-4 border-t border-dashed border-slate-300">
                             <p className="font-black text-slate-800 mb-1 uppercase text-[9px]">Note Specifiche:</p>
-                            <p className="italic">{viewingQuote.notes}</p>
+                            <p className="italic leading-relaxed">{viewingQuote.notes}</p>
                           </div>
                         )}
                       </div>
                     </div>
                     <div className="space-y-3 bg-slate-50 p-8 rounded-[2.5rem] border border-slate-200 shadow-inner h-fit self-end">
                       <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-                        <span>Imponibile</span>
+                        <span>Totale Imponibile</span>
                         <span>€{viewingQuote?.value?.toLocaleString('it-IT')}</span>
                       </div>
                       <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase tracking-widest">
@@ -619,9 +679,9 @@ export default function QuotesPage() {
                     </div>
                   </div>
 
-                  <div className="mt-auto pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-200">
+                  <div className="mt-auto pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-200" style={{ pageBreakInside: 'avoid' }}>
                     <div className="flex-1">
-                      <p className="text-[9px] font-black uppercase text-slate-400 mb-16 tracking-widest">Il Cliente (Per Accettazione)</p>
+                      <p className="text-[9px] font-black uppercase text-slate-400 mb-16 tracking-widest text-center">Il Cliente (Per Accettazione)</p>
                       <div className="h-px w-full bg-slate-200" />
                     </div>
                     <div className="flex-1 text-right">
@@ -634,7 +694,7 @@ export default function QuotesPage() {
               <ScrollBar orientation="vertical" />
             </ScrollArea>
             <DialogFooter className="p-8 border-t bg-slate-50/50">
-              <Button variant="outline" className="font-black rounded-2xl px-10 h-12 uppercase text-[10px]" onClick={() => setViewingQuote(null)}>Chiudi</Button>
+              <Button variant="outline" className="font-black rounded-2xl px-10 h-12 uppercase text-[10px] tracking-widest" onClick={() => setViewingQuote(null)}>Chiudi Anteprima</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
