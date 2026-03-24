@@ -131,6 +131,25 @@ export default function ContrattiPage() {
   const [editingCheckValue, setEditingCheckValue] = useState("");
   const [newServiceCheckItem, setNewServiceCheckItem] = useState<Record<number, string>>({});
 
+  const calculateBusinessDeadline = (startDateStr?: string) => {
+    if (!startDateStr) return format(addDays(new Date(), 15), 'yyyy-MM-dd');
+    try {
+      let date = parseISO(startDateStr);
+      if (!isValid(date)) return format(addDays(new Date(), 15), 'yyyy-MM-dd');
+      let count = 0;
+      while (count < 15) {
+        date = addDays(date, 1);
+        // Salta Sabato (6) e Domenica (0)
+        if (date.getDay() !== 0 && date.getDay() !== 6) {
+          count++;
+        }
+      }
+      return format(date, 'yyyy-MM-dd');
+    } catch (e) {
+      return format(addDays(new Date(), 15), 'yyyy-MM-dd');
+    }
+  };
+
   // Wizard State
   const [wizardStep, setStep] = useState(1);
   const [isCreatingNewClient, setIsCreatingNewClient] = useState(false);
@@ -140,6 +159,7 @@ export default function ContrattiPage() {
     title: "",
     type: "consulenza",
     startDate: format(new Date(), 'yyyy-MM-dd'),
+    technicalDeadline: calculateBusinessDeadline(format(new Date(), 'yyyy-MM-dd')),
     items: [],
     clauses: [],
     value: 0,
@@ -214,25 +234,6 @@ export default function ContrattiPage() {
 
   const isAdminOrOffice = useMemo(() => currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio', [currentUserProfile]);
   const isCapoArea = useMemo(() => currentUserProfile?.role === 'capo area', [currentUserProfile]);
-
-  const calculateBusinessDeadline = (startDateStr?: string) => {
-    if (!startDateStr) return format(addDays(new Date(), 15), 'yyyy-MM-dd');
-    try {
-      let date = parseISO(startDateStr);
-      if (!isValid(date)) return format(addDays(new Date(), 15), 'yyyy-MM-dd');
-      let count = 0;
-      while (count < 15) {
-        date = addDays(date, 1);
-        // Salta Sabato (6) e Domenica (0)
-        if (date.getDay() !== 0 && date.getDay() !== 6) {
-          count++;
-        }
-      }
-      return format(date, 'yyyy-MM-dd');
-    } catch (e) {
-      return format(addDays(new Date(), 15), 'yyyy-MM-dd');
-    }
-  };
 
   const calculateContractValue = (items: ContractLineItem[]) => {
     return items.reduce((acc, item) => {
@@ -389,8 +390,11 @@ export default function ContrattiPage() {
     setClientSearch("");
     setIsCreatingNewClient(false);
     setEditingDraftId(null);
+    const nowStr = format(new Date(), 'yyyy-MM-dd');
     setNewContractData({ 
-      clientId: "", title: "", type: "consulenza", startDate: format(new Date(), 'yyyy-MM-dd'), 
+      clientId: "", title: "", type: "consulenza", 
+      startDate: nowStr, 
+      technicalDeadline: calculateBusinessDeadline(nowStr),
       items: [], attachments: [], adjustmentType: 'none', adjustmentPercentage: 0, paymentMethod: "bonifico", 
       initialPayment: 0, installmentsCount: 1, globalAssignedToIds: []
     });
@@ -471,7 +475,7 @@ export default function ContrattiPage() {
       id: editingDraftId || `PRT-${format(new Date(), 'yyyy')}-${(allJobs.length + 1).toString().padStart(4, '0')}`,
       status: status,
       value: adjustedTotal,
-      technicalDeadline: calculateBusinessDeadline(newContractData.startDate),
+      technicalDeadline: newContractData.technicalDeadline || calculateBusinessDeadline(newContractData.startDate),
       createdBy: newContractData.createdBy || currentUserProfile.id,
       paymentStatus: status === 'draft' ? 'non_saldato' : ((newContractData.initialPayment || 0) >= grandTotal ? 'saldato' : (wizardInstallments.length > 0 ? 'pagamento_rateale' : 'da_incassare')),
       installments: wizardInstallments,
@@ -945,7 +949,7 @@ export default function ContrattiPage() {
                       {clientSearch.trim().length >= 2 ? (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           {allClients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).map(c => (
-                            <Card key={c.id} className={cn("p-6 border-2 cursor-pointer transition-all", newContractData.clientId === c.id ? "border-primary bg-primary/5" : "border-transparent bg-white shadow-sm")} onClick={() => setNewContractData({...newContractData, clientId: c.id})}>
+                            <Card key={c.id} className={cn("p-6 border-2 cursor-pointer transition-all", newContractData.clientId === c.id ? "border-primary bg-primary/5" : "border-transparent bg-white shadow-sm")} onClick={() => handleSelectClient(c.id)}>
                               <p className="font-black uppercase text-slate-800">{c.name}</p>
                               <p className="text-[10px] text-muted-foreground font-bold uppercase">{c.address} • {c.city}</p>
                             </Card>
@@ -955,6 +959,39 @@ export default function ContrattiPage() {
                         <div className="flex flex-col items-center justify-center h-48 bg-white/50 rounded-3xl border border-dashed text-slate-400">
                           <Search className="h-10 w-10 mb-2 opacity-20" />
                           <p className="text-sm font-bold uppercase tracking-tight">Digita almeno 2 caratteri per la ricerca</p>
+                        </div>
+                      )}
+
+                      {newContractData.clientId && (
+                        <div className="p-8 bg-white rounded-[2rem] shadow-xl border-none space-y-6 animate-in zoom-in-95">
+                          <h4 className="text-sm font-black uppercase text-primary tracking-widest border-b pb-2 flex items-center gap-2"><Calendar className="h-4 w-4" /> Informazioni Pratica</h4>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                            <div className="space-y-2">
+                              <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Data Stipula Contratto</Label>
+                              <Input 
+                                type="date" 
+                                className="h-12 rounded-xl font-bold bg-slate-50 border-none shadow-inner" 
+                                value={newContractData.startDate} 
+                                onChange={(e) => {
+                                  const newDate = e.target.value;
+                                  setNewContractData({
+                                    ...newContractData, 
+                                    startDate: newDate, 
+                                    technicalDeadline: calculateBusinessDeadline(newDate)
+                                  });
+                                }} 
+                              />
+                            </div>
+                            <div className="space-y-2">
+                              <Label className="text-[10px] font-black uppercase text-primary ml-1">Scadenza Lavorazione (Default 15gg lavorativi)</Label>
+                              <Input 
+                                type="date" 
+                                className="h-12 rounded-xl font-black bg-primary/5 border-primary/20 shadow-inner text-primary" 
+                                value={newContractData.technicalDeadline} 
+                                onChange={(e) => setNewContractData({...newContractData, technicalDeadline: e.target.value})} 
+                              />
+                            </div>
+                          </div>
                         </div>
                       )}
                     </div>
@@ -1353,7 +1390,7 @@ export default function ContrattiPage() {
                     <Input 
                       type="date" 
                       className="h-8 w-36 bg-white border-blue-200 text-xs font-bold rounded-lg shadow-sm" 
-                      value={selectedOperationalContract?.technicalDeadline || ""}
+                      value={selectedOperationalContract?.technicalDeadline || calculateBusinessDeadline(selectedOperationalContract?.startDate)}
                       onChange={(e) => {
                         if (selectedOperationalContract) {
                           updateJob(selectedOperationalContract.id, { technicalDeadline: e.target.value });
@@ -1908,4 +1945,14 @@ export default function ContrattiPage() {
       </div>
     </DashboardLayout>
   );
+
+  function handleSelectClient(clientId: string) {
+    const nowStr = format(new Date(), 'yyyy-MM-dd');
+    setNewContractData({
+      ...newContractData, 
+      clientId,
+      startDate: nowStr,
+      technicalDeadline: calculateBusinessDeadline(nowStr)
+    });
+  }
 }
