@@ -71,6 +71,7 @@ import { ContractLineItem, OperationalChecklistItem, Contract } from "@/lib/type
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
+import { Switch } from "@/components/ui/switch";
 import {
   Tooltip,
   TooltipContent,
@@ -93,6 +94,9 @@ export default function OfficeTasksPage() {
   const [consultantFilter, setConsultantFilter] = useState("all");
   const [expandedTasks, setExpandedTasks] = useState<string[]>([]);
   const [viewingContractId, setViewingContractId] = useState<string | null>(null);
+  
+  // Toggle per visualizzare tutto il carico ufficio (solo admin/ufficio)
+  const [showAllOfficeTasks, setShowAllOfficeTasks] = useState(false);
 
   const [isSuspensionModalOpen, setIsSuspensionModalOpen] = useState(false);
   const [suspensionData, setSuspensionReason] = useState("");
@@ -126,7 +130,18 @@ export default function OfficeTasksPage() {
     
     return jobs
       .filter(job => (job.status === 'active' || job.status === 'scheduled') && job.status !== 'archived')
-      .filter(job => isAdminOrOffice ? (job.globalAssignedToIds || []).length > 0 : job.globalAssignedToIds?.includes(profileId))
+      .filter(job => {
+        const isAssignedToMe = (job.globalAssignedToIds || []).includes(profileId);
+        const hasAnyAssignment = (job.globalAssignedToIds || []).length > 0;
+
+        // Se sono admin/ufficio e ho attivato il toggle "Tutti", vedo tutto quello che ha almeno un'assegnazione
+        if (isAdminOrOffice && showAllOfficeTasks) {
+          return hasAnyAssignment;
+        }
+        
+        // Altrimenti (utente standard o admin con toggle off) vedo solo le MIE assegnazioni
+        return isAssignedToMe;
+      })
       .map(job => {
         const client = clients.find(c => c.id === job.clientId);
         const creator = users.find(u => u.id === job.createdBy);
@@ -151,11 +166,12 @@ export default function OfficeTasksPage() {
           officeNotes: job.officeNotes || "",
           progress,
           totalChecks,
-          completedChecks
+          completedChecks,
+          globalAssignedToIds: job.globalAssignedToIds || []
         };
       })
       .sort((a, b) => a.deadline.localeCompare(b.deadline));
-  }, [jobs, currentUserProfile, clients, isMounted, users, isAdminOrOffice]);
+  }, [jobs, currentUserProfile, clients, isMounted, users, isAdminOrOffice, showAllOfficeTasks]);
 
   const filteredTasks = useMemo(() => {
     return globalTasks.filter(t => {
@@ -393,8 +409,8 @@ export default function OfficeTasksPage() {
         <Card className="shadow-sm border-none bg-white">
           <CardHeader className="pb-4 border-b bg-slate-50/30">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="flex flex-1 max-w-5xl gap-4">
-                <div className="relative flex-1">
+              <div className="flex flex-1 flex-wrap items-center gap-6">
+                <div className="relative flex-1 min-w-[250px]">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input 
                     placeholder="Cerca per cliente o protocollo pratica..." 
@@ -403,7 +419,20 @@ export default function OfficeTasksPage() {
                     onChange={(e) => setSearchQuery(e.target.value)}
                   />
                 </div>
-                <div className="w-[200px]">
+                
+                <div className="flex items-center gap-4 border-l pl-6">
+                  <div className="flex items-center space-x-2">
+                    <Label htmlFor="toggle-all" className="text-[10px] font-black uppercase text-slate-500 tracking-widest cursor-pointer">Visualizza Carico Totale Ufficio</Label>
+                    <Switch 
+                      id="toggle-all" 
+                      disabled={!isAdminOrOffice}
+                      checked={showAllOfficeTasks} 
+                      onCheckedChange={setShowAllOfficeTasks}
+                    />
+                  </div>
+                </div>
+
+                <div className="w-[180px]">
                   <Select value={statusFilter} onValueChange={setStatusFilter}>
                     <SelectTrigger className="h-11 rounded-xl bg-white border-none shadow-inner text-sm font-bold">
                       <SelectValue placeholder="Filtra Stato" />
@@ -417,7 +446,7 @@ export default function OfficeTasksPage() {
                   </Select>
                 </div>
                 {isAdminOrOffice && (
-                  <div className="w-[220px]">
+                  <div className="w-[200px]">
                     <Select value={consultantFilter} onValueChange={setConsultantFilter}>
                       <SelectTrigger className="h-11 rounded-xl bg-white border-none shadow-inner text-sm font-bold">
                         <SelectValue placeholder="Filtra Consulente" />
@@ -652,8 +681,8 @@ export default function OfficeTasksPage() {
                           <LayoutDashboard className="h-16 w-16 opacity-5" />
                         </div>
                         <div className="space-y-1">
-                          <p className="text-lg font-black uppercase tracking-tighter text-slate-400">Nessuna lavorazione operativa</p>
-                          <p className="text-sm font-medium italic">Tutte le commesse assegnate sono state evase o non sono stati ancora definiti i team.</p>
+                          <p className="text-lg font-black uppercase tracking-tighter text-slate-400">Nessuna lavorazione assegnata</p>
+                          <p className="text-sm font-medium italic">Seleziona "Visualizza Carico Totale Ufficio" se sei un amministratore o verifica le assegnazioni.</p>
                         </div>
                       </div>
                     </TableCell>
