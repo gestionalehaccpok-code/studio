@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -102,7 +103,7 @@ export default function ContrattiPage() {
   const { jobs: allJobs, addJob, updateJob, deleteJob } = useJobs();
   const { clients: allClients, addClient } = useClients();
   const { users: allUsers } = useUsers();
-  const { services: catalogServices, categories } = useServices();
+  const { catalogServices, categories } = useServices();
   const { addNotification } = useNotifications();
   const { user: authUser } = useUser();
   const storage = useStorage();
@@ -227,6 +228,23 @@ export default function ContrattiPage() {
 
   const isAdminOrOffice = useMemo(() => currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio', [currentUserProfile]);
   const isCapoArea = useMemo(() => currentUserProfile?.role === 'capo area', [currentUserProfile]);
+
+  // Clients accessible for search in Step 1
+  const accessibleClientsForSearch = useMemo(() => {
+    if (!currentUserProfile) return [];
+    const role = currentUserProfile.role;
+    const myId = currentUserProfile.id;
+    const managedIds = currentUserProfile.managedConsultantIds || [];
+
+    if (role === 'superadmin' || role === 'ufficio') {
+      return allClients;
+    } else if (role === 'capo area') {
+      const myTeamIds = [myId, ...managedIds];
+      return allClients.filter(c => (c.assignedUserIds || []).some(id => myTeamIds.includes(id)));
+    } else {
+      return allClients.filter(c => (c.assignedUserIds || []).includes(myId));
+    }
+  }, [allClients, currentUserProfile]);
 
   const calculateContractValue = (items: ContractLineItem[]) => {
     return items.reduce((acc, item) => {
@@ -983,7 +1001,7 @@ export default function ContrattiPage() {
                       
                       {clientSearch.trim().length >= 2 ? (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          {allClients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).map(c => (
+                          {accessibleClientsForSearch.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).map(c => (
                             <Card key={c.id} className={cn("p-6 border-2 cursor-pointer transition-all", newContractData.clientId === c.id ? "border-primary bg-primary/5" : "border-transparent bg-white shadow-sm")} onClick={() => handleSelectClient(c.id)}>
                               <p className="font-black uppercase text-slate-800">{c.name}</p>
                               <p className="text-[10px] text-muted-foreground font-bold uppercase">{c.address} • {c.city}</p>
@@ -994,39 +1012,6 @@ export default function ContrattiPage() {
                         <div className="flex flex-col items-center justify-center h-48 bg-white/50 rounded-3xl border border-dashed text-slate-400">
                           <Search className="h-10 w-10 mb-2 opacity-20" />
                           <p className="text-sm font-bold uppercase tracking-tight">Digita almeno 2 caratteri per la ricerca</p>
-                        </div>
-                      )}
-
-                      {newContractData.clientId && (
-                        <div className="p-8 bg-white rounded-[2rem] shadow-xl border-none space-y-6 animate-in zoom-in-95">
-                          <h4 className="text-sm font-black uppercase text-primary tracking-widest border-b pb-2 flex items-center gap-2"><Calendar className="h-4 w-4" /> Informazioni Pratica</h4>
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                            <div className="space-y-2">
-                              <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Data Stipula Contratto</Label>
-                              <Input 
-                                type="date" 
-                                className="h-12 rounded-xl font-bold bg-slate-50 border-none shadow-inner" 
-                                value={newContractData.startDate} 
-                                onChange={(e) => {
-                                  const newDate = e.target.value;
-                                  setNewContractData({
-                                    ...newContractData, 
-                                    startDate: newDate, 
-                                    technicalDeadline: calculateBusinessDeadline(newDate)
-                                  });
-                                }} 
-                              />
-                            </div>
-                            <div className="space-y-2">
-                              <Label className="text-[10px] font-black uppercase text-primary ml-1">Scadenza Lavorazione (Default 15gg lavorativi)</Label>
-                              <Input 
-                                type="date" 
-                                className="h-12 rounded-xl font-black bg-primary/5 border-primary/20 shadow-inner text-primary" 
-                                value={newContractData.technicalDeadline} 
-                                onChange={(e) => setNewContractData({...newContractData, technicalDeadline: e.target.value})} 
-                              />
-                            </div>
-                          </div>
                         </div>
                       )}
                     </div>
@@ -2161,7 +2146,7 @@ export default function ContrattiPage() {
               </Tabs>
             </div>
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-end">
-              <Button variant="outline" className="font-black rounded-2xl px-10 h-12" onClick={() => setViewingContractId(null)}>Chiudi</Button>
+              <Button variant="outline" className="font-black rounded-2xl px-10 h-12 uppercase text-[10px] tracking-widest" onClick={() => setViewingContractId(null)}>Chiudi Dettaglio</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
