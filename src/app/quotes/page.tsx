@@ -31,7 +31,8 @@ import {
   Info,
   Check,
   PlusCircle,
-  ArrowLeft
+  ArrowLeft,
+  MessageSquare
 } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { useQuotes } from "@/lib/contexts/QuotesContext";
@@ -56,6 +57,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
@@ -165,8 +167,6 @@ export default function QuotesPage() {
   const handleSaveQuote = () => {
     if (!currentUserProfile) return;
 
-    // Se è un manuale e vogliamo anche salvarlo in anagrafica (opzionale, ma utile)
-    // In questo caso lo salviamo solo nel preventivo per ora
     const newQuote: Quote = {
       ...formData,
       id: `PRV-${Date.now()}`,
@@ -699,7 +699,9 @@ export default function QuotesPage() {
                       {(() => {
                         const creator = users.find(u => u.id === viewingQuote?.createdBy);
                         return (
-                          <p className="text-sm font-black text-slate-800 uppercase">{creator?.name}</p>
+                          <>
+                            <p className="text-sm font-black text-slate-800 uppercase">{creator?.name}</p>
+                          </>
                         );
                       })()}
                     </div>
