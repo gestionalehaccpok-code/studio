@@ -32,7 +32,9 @@ import {
   Check,
   PlusCircle,
   ArrowLeft,
-  MessageSquare
+  MessageSquare,
+  ListFilter,
+  ChevronDown
 } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { useQuotes } from "@/lib/contexts/QuotesContext";
@@ -41,7 +43,7 @@ import { useServices } from "@/lib/contexts/ServicesContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useUser } from "@/firebase";
 import { useToast } from "@/hooks/use-toast";
-import { format, addDays, parseISO } from "date-fns";
+import { format, addDays, parseISO, startOfDay, endOfDay, isWithinInterval } from "date-fns";
 import { Quote, ContractLineItem, Service, Client } from "@/lib/types";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { 
@@ -66,6 +68,13 @@ import { cn } from "@/lib/utils";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { downloadPdf } from "@/lib/pdf-export";
 import ClientForm from "@/components/clients/ClientForm";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export default function QuotesPage() {
   const { quotes, addQuote, updateQuote, deleteQuote } = useQuotes();
@@ -80,6 +89,14 @@ export default function QuotesPage() {
   const [viewingQuote, setViewingQuote] = useState<Quote | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   
+  // Filters State
+  const [searchId, setSearchId] = useState("");
+  const [searchClient, setSearchClient] = useState("");
+  const [filterStatus, setFilterStatus] = useState("all");
+  const [filterConsultant, setFilterConsultant] = useState("all");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+
   // Wizard State
   const [wizardStep, setStep] = useState(1);
   const [clientType, setClientCreationMode] = useState<"existing" | "manual">("existing");
@@ -114,11 +131,38 @@ export default function QuotesPage() {
     return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
   }, [authUser, users]);
 
+  const isAdminOrOffice = useMemo(() => {
+    return currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio';
+  }, [currentUserProfile]);
+
   const accessibleQuotes = useMemo(() => {
     if (!currentUserProfile || !isMounted) return [];
-    if (currentUserProfile.role === 'superadmin' || currentUserProfile.role === 'ufficio') return quotes;
+    if (isAdminOrOffice) return quotes;
     return quotes.filter(q => q.createdBy === currentUserProfile.id);
-  }, [quotes, currentUserProfile, isMounted]);
+  }, [quotes, currentUserProfile, isMounted, isAdminOrOffice]);
+
+  const filteredQuotes = useMemo(() => {
+    return accessibleQuotes.filter(q => {
+      const matchesId = !searchId || q.id.toLowerCase().includes(searchId.toLowerCase());
+      const matchesClient = !searchClient || (q.clientName || "").toLowerCase().includes(searchClient.toLowerCase());
+      const matchesStatus = filterStatus === 'all' || q.status === filterStatus;
+      const matchesConsultant = filterConsultant === 'all' || q.createdBy === filterConsultant;
+      
+      let matchesDate = true;
+      if (dateFrom || dateTo) {
+        try {
+          const qDate = parseISO(q.createdAt);
+          const start = dateFrom ? startOfDay(parseISO(dateFrom)) : new Date(0);
+          const end = dateTo ? endOfDay(parseISO(dateTo)) : new Date(8640000000000000);
+          matchesDate = isWithinInterval(qDate, { start, end });
+        } catch (e) {
+          matchesDate = true;
+        }
+      }
+      
+      return matchesId && matchesClient && matchesStatus && matchesConsultant && matchesDate;
+    }).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }, [accessibleQuotes, searchId, searchClient, filterStatus, filterConsultant, dateFrom, dateTo]);
 
   const calculateTotal = (items: ContractLineItem[]) => {
     return items.reduce((acc, item) => acc + (item.price * item.qty), 0);
@@ -144,7 +188,6 @@ export default function QuotesPage() {
           toast({ title: "Attenzione", description: "Compila i dati obbligatori del potenziale cliente.", variant: "destructive" });
           return;
         }
-        // Preparo i dati dal modulo nuovo cliente per il preventivo
         setFormData({
           ...formData,
           clientName: newClientData.name,
@@ -182,6 +225,11 @@ export default function QuotesPage() {
     setIsNewQuoteOpen(false);
     resetWizard();
     toast({ title: "Preventivo Emesso", description: "La proposta è stata salvata correttamente." });
+  };
+
+  const handleUpdateStatus = (id: string, status: Quote['status']) => {
+    updateQuote(id, { status });
+    toast({ title: "Stato Aggiornato", description: `Il preventivo è ora ${status.replace('_', ' ')}.` });
   };
 
   const resetWizard = () => {
@@ -223,68 +271,143 @@ export default function QuotesPage() {
       <div className="space-y-8">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-black tracking-tighter mb-2">Preventivi</h1>
-            <p className="text-muted-foreground font-medium text-sm">Gestione commerciale e acquisizione nuovi clienti.</p>
+            <h1 className="text-3xl font-black tracking-tighter mb-2">Gestione Preventivi</h1>
+            <p className="text-muted-foreground font-medium text-sm">Monitoraggio commerciale e proposte di servizio.</p>
           </div>
           <Button onClick={() => setIsNewQuoteOpen(true)} className="gap-2 rounded-xl shadow-lg h-11 px-6">
             <Plus className="h-4 w-4" /> Nuovo Preventivo
           </Button>
         </div>
 
+        {isAdminOrOffice && (
+          <Card className="shadow-sm border-none bg-white p-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-6 items-end">
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Search className="h-3 w-3" /> Cerca ID</Label>
+                <Input placeholder="PRV-..." value={searchId} onChange={e=>setSearchId(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Building2 className="h-3 w-3" /> Cliente</Label>
+                <Input placeholder="Ragione sociale..." value={searchClient} onChange={e=>setSearchClient(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><History className="h-3 w-3" /> Stato</Label>
+                <Select value={filterStatus} onValueChange={setFilterStatus}>
+                  <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutti" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tutti gli stati</SelectItem>
+                    <SelectItem value="pending">In attesa</SelectItem>
+                    <SelectItem value="accepted">Accettati</SelectItem>
+                    <SelectItem value="rejected">Rifiutati</SelectItem>
+                    <SelectItem value="converted">Convertiti</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Clock className="h-3 w-3" /> Dal</Label>
+                <Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none text-xs" />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Clock className="h-3 w-3" /> Al</Label>
+                <Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none text-xs" />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Briefcase className="h-3 w-3" /> Consulente</Label>
+                <Select value={filterConsultant} onValueChange={setFilterConsultant}>
+                  <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutti" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tutti i consulenti</SelectItem>
+                    {users.filter(u => u.role !== 'ufficio').map(u => (
+                      <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="flex justify-end mt-4">
+              <Button variant="ghost" size="sm" onClick={() => { setSearchId(""); setSearchClient(""); setFilterStatus("all"); setFilterConsultant("all"); setDateFrom(""); setDateTo(""); }} className="text-[10px] font-black uppercase gap-2"><X className="h-3 w-3" /> Resetta Filtri</Button>
+            </div>
+          </Card>
+        )}
+
         <Card className="shadow-sm border-none bg-white overflow-hidden">
           <CardContent className="p-0">
             <Table>
               <TableHeader>
                 <TableRow className="bg-slate-50/50 h-12">
-                  <TableHead className="font-bold pl-6 uppercase text-[10px]">ID Preventivo</TableHead>
-                  <TableHead className="font-bold uppercase text-[10px]">Data</TableHead>
-                  <TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead>
+                  <TableHead className="font-bold pl-6 uppercase text-[10px]">Protocollo</TableHead>
+                  <TableHead className="font-bold uppercase text-[10px]">Data Emissione</TableHead>
+                  <TableHead className="font-bold uppercase text-[10px]">Committente</TableHead>
+                  <TableHead className="font-bold uppercase text-[10px]">Consulente</TableHead>
                   <TableHead className="font-bold uppercase text-[10px]">Valore Lordo</TableHead>
                   <TableHead className="font-bold uppercase text-[10px]">Stato</TableHead>
                   <TableHead className="text-right pr-6 uppercase text-[10px]">Azioni</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {accessibleQuotes.map((q) => (
-                  <TableRow key={q.id} className="hover:bg-slate-50/50 transition-colors h-16 group">
-                    <TableCell className="pl-6 font-black text-primary uppercase text-sm">{q.id}</TableCell>
-                    <TableCell className="text-xs font-medium">{format(parseISO(q.createdAt), 'dd/MM/yyyy')}</TableCell>
-                    <TableCell className="font-bold text-sm uppercase text-slate-700">{q.clientName}</TableCell>
-                    <TableCell className="font-black text-slate-800">€{(q.value * 1.22).toLocaleString('it-IT')}</TableCell>
-                    <TableCell>{getStatusBadge(q.status)}</TableCell>
-                    <TableCell className="text-right pr-6">
-                      <div className="flex justify-end gap-1">
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingQuote(q)}>
-                          <Eye className="h-4 w-4" />
-                        </Button>
-                        <AlertDialog>
-                          <AlertDialogTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"><Trash2 className="h-4 w-4" /></Button>
-                          </AlertDialogTrigger>
-                          <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
-                            <AlertDialogHeader>
-                              <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
-                              <AlertDialogTitle className="text-2xl font-black">Elimina Preventivo</AlertDialogTitle>
-                              <AlertDialogDescription className="text-sm font-medium text-slate-600">
-                                Sei sicuro di voler eliminare il preventivo <strong>{q.id}</strong>? L'operazione è irreversibile.
-                              </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
-                              <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
-                              <AlertDialogAction onClick={() => deleteQuote(q.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina</AlertDialogAction>
-                            </AlertDialogFooter>
-                          </AlertDialogContent>
-                        </AlertDialog>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-                {accessibleQuotes.length === 0 && (
+                {filteredQuotes.map((q) => {
+                  const creator = users.find(u => u.id === q.createdBy);
+                  const isOwner = currentUserProfile?.id === q.createdBy;
+                  
+                  return (
+                    <TableRow key={q.id} className="hover:bg-slate-50/50 transition-colors h-16 group">
+                      <TableCell className="pl-6 font-black text-primary uppercase text-sm">{q.id}</TableCell>
+                      <TableCell className="text-xs font-medium">{format(parseISO(q.createdAt), 'dd/MM/yyyy')}</TableCell>
+                      <TableCell className="font-bold text-sm uppercase text-slate-700">{q.clientName}</TableCell>
+                      <TableCell className="text-[10px] font-black uppercase text-slate-500">{creator?.name || 'N/D'}</TableCell>
+                      <TableCell className="font-black text-slate-800">€{(q.value * 1.22).toLocaleString('it-IT')}</TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          {getStatusBadge(q.status)}
+                          {isOwner && q.status === 'pending' && (
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="icon" className="h-6 w-6"><ChevronDown className="h-3 w-3" /></Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuItem className="text-xs font-bold uppercase text-green-600" onClick={() => handleUpdateStatus(q.id, 'accepted')}><Check className="h-3 w-3 mr-2" /> Segna come Accettato</DropdownMenuItem>
+                                <DropdownMenuItem className="text-xs font-bold uppercase text-red-600" onClick={() => handleUpdateStatus(q.id, 'rejected')}><X className="h-3 w-3 mr-2" /> Segna come Rifiutato</DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right pr-6">
+                        <div className="flex justify-end gap-1">
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingQuote(q)}>
+                            <Eye className="h-4 w-4" />
+                          </Button>
+                          {(isAdminOrOffice || isOwner) && (
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"><Trash2 className="h-4 w-4" /></Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                                <AlertDialogHeader>
+                                  <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
+                                  <AlertDialogTitle className="text-2xl font-black">Elimina Preventivo</AlertDialogTitle>
+                                  <AlertDialogDescription className="text-sm font-medium text-slate-600">
+                                    Sei sicuro di voler eliminare definitivamente la proposta <strong>{q.id}</strong>?
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
+                                  <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
+                                  <AlertDialogAction onClick={() => deleteQuote(q.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina</AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+                {filteredQuotes.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={6} className="h-48 text-center">
+                    <TableCell colSpan={7} className="h-48 text-center">
                       <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground opacity-50">
                         <FileText className="h-10 w-10" />
-                        <p className="text-sm font-bold uppercase">Nessun preventivo emesso</p>
+                        <p className="text-sm font-bold uppercase">Nessun preventivo trovato</p>
                       </div>
                     </TableCell>
                   </TableRow>
