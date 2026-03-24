@@ -4,6 +4,7 @@ export interface User {
   id: string;
   name: string;
   email: string;
+  phone?: string;
   password?: string;
   role: UserRole;
   avatar?: string;
@@ -225,6 +226,7 @@ export interface Quote {
   phone?: string;
   address?: string;
   city?: string;
+  province?: string;
   items: ContractLineItem[];
   value: number;
   adjustmentType?: 'none' | 'discount' | 'surcharge';

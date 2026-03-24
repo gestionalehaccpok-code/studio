@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -1162,9 +1163,18 @@ export default function ClientsPage() {
                             </div>
                           </div>
                           <div className="space-y-3 text-right">
-                            <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Incaricato</h3>
-                            <p className="text-sm font-black text-slate-800 uppercase">{users.find(u => u.id === selectedViewContract?.createdBy)?.name}</p>
-                            <p className="text-[10px] font-medium text-slate-500">Chemichal S.p.A. - Divisione Vinsystem AI</p>
+                            <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Incaricato Tecnico</h3>
+                            {(() => {
+                              const creator = users.find(u => u.id === selectedViewContract?.createdBy);
+                              return (
+                                <>
+                                  <p className="text-sm font-black text-slate-800 uppercase">{creator?.name}</p>
+                                  <p className="text-[9px] font-medium text-slate-400 lowercase">{creator?.email}</p>
+                                  {creator?.phone && <p className="text-[9px] font-medium text-slate-400">{creator?.phone}</p>}
+                                  <p className="text-[10px] font-medium text-slate-500 mt-1">Chemichal S.p.A. - Divisione Vinsystem AI</p>
+                                </>
+                              );
+                            })()}
                           </div>
                         </div>
 

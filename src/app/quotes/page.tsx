@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -610,8 +611,17 @@ export default function QuotesPage() {
                     </div>
                     <div className="space-y-3 text-right">
                       <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Riferimento Vinsystem</h3>
-                      <p className="text-sm font-black text-slate-800 uppercase">{users.find(u=>u.id===viewingQuote?.createdBy)?.name}</p>
-                      <p className="text-[10px] font-medium text-slate-500">Chemichal S.p.A. - Divisione Commerciale</p>
+                      {(() => {
+                        const creator = users.find(u => u.id === viewingQuote?.createdBy);
+                        return (
+                          <>
+                            <p className="text-sm font-black text-slate-800 uppercase">{creator?.name}</p>
+                            <p className="text-[9px] font-medium text-slate-400 lowercase">{creator?.email}</p>
+                            {creator?.phone && <p className="text-[9px] font-medium text-slate-400">{creator?.phone}</p>}
+                            <p className="text-[10px] font-medium text-slate-500 mt-1">Chemichal S.p.A. - Divisione Commerciale</p>
+                          </>
+                        );
+                      })()}
                     </div>
                   </div>
 
@@ -686,7 +696,12 @@ export default function QuotesPage() {
                     </div>
                     <div className="flex-1 text-right">
                       <p className="text-[9px] font-black uppercase text-slate-400 mb-16 tracking-widest">Per Chemichal S.p.A.</p>
-                      <p className="text-sm font-black text-slate-800 uppercase">{users.find(u=>u.id===viewingQuote?.createdBy)?.name}</p>
+                      {(() => {
+                        const creator = users.find(u => u.id === viewingQuote?.createdBy);
+                        return (
+                          <p className="text-sm font-black text-slate-800 uppercase">{creator?.name}</p>
+                        );
+                      })()}
                     </div>
                   </div>
                 </div>

@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -40,7 +41,8 @@ import {
   Send, 
   CheckCircle2, 
   Mail,
-  CheckCircle
+  CheckCircle,
+  Phone
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useState, useMemo, useEffect, useRef } from "react";
@@ -750,7 +752,16 @@ export default function InspectionsPage() {
                     </div>
                     <div className="space-y-3 text-right">
                       <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Incaricato Tecnico</h3>
-                      <p className="text-sm font-black text-slate-800">{users.find(u=>u.id===viewingReport?.inspectorId)?.name}</p>
+                      {(() => {
+                        const inspector = users.find(u => u.id === viewingReport?.inspectorId);
+                        return (
+                          <>
+                            <p className="text-sm font-black text-slate-800">{inspector?.name}</p>
+                            <p className="text-[9px] font-medium text-slate-400 lowercase">{inspector?.email}</p>
+                            {inspector?.phone && <p className="text-[9px] font-medium text-slate-400">{inspector?.phone}</p>}
+                          </>
+                        );
+                      })()}
                     </div>
                   </div>
 

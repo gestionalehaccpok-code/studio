@@ -2017,7 +2017,9 @@ export default function ContrattiPage() {
                               return (
                                 <>
                                   <p className="text-sm font-black text-slate-800 uppercase">{creator?.name}</p>
-                                  <p className="text-[10px] font-medium text-slate-500">Chemichal S.p.A. - Divisione Vinsystem AI</p>
+                                  <p className="text-[9px] font-medium text-slate-400 lowercase">{creator?.email}</p>
+                                  {creator?.phone && <p className="text-[9px] font-medium text-slate-400">{creator?.phone}</p>}
+                                  <p className="text-[10px] font-medium text-slate-500 mt-1">Chemichal S.p.A. - Divisione Vinsystem AI</p>
                                 </>
                               );
                             })()}

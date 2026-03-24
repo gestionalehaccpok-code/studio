@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Settings2, BookOpen, Trash2, Edit2, Tag, FolderPlus, X, ChevronRight, ClipboardCheck, FlaskConical, Droplets, Pizza, Users, ShieldCheck, Mail, UserPlus, Check, Info, MoreVertical, Layers, Clock, Infinity as InfinityIcon, CalendarDays, KeyRound, AlertTriangle, Eye, EyeOff, Search, LayoutGrid, CreditCard, Link2, ExternalLink } from "lucide-react";
+import { Plus, Settings2, BookOpen, Trash2, Edit2, Tag, FolderPlus, X, ChevronRight, ClipboardCheck, FlaskConical, Droplets, Pizza, Users, ShieldCheck, Mail, UserPlus, Check, Info, MoreVertical, Layers, Clock, Infinity as InfinityIcon, CalendarDays, KeyRound, AlertTriangle, Eye, EyeOff, Search, LayoutGrid, CreditCard, Link2, ExternalLink, Phone } from "lucide-react";
 import { useState, useEffect, useMemo } from "react";
 import { Service, ServiceType, PredefinedAnalysis, InspectionSettings, User, UserRole, Category, PaymentSettings } from "@/lib/types";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -101,6 +101,7 @@ export default function SettingsPage() {
   const [userForm, setUserForm] = useState<Partial<User>>({
     name: "",
     email: "",
+    phone: "",
     password: "",
     role: "consulente",
     managedConsultantIds: [],
@@ -154,7 +155,7 @@ export default function SettingsPage() {
     setIsUserModalOpen(false);
     setEditingUser(null);
     setShowPassword(false);
-    setUserForm({ name: "", email: "", password: "", role: "consulente", managedConsultantIds: [], canViewSchedule: false });
+    setUserForm({ name: "", email: "", phone: "", password: "", role: "consulente", managedConsultantIds: [], canViewSchedule: false });
   };
 
   const handleSaveStripe = () => {
@@ -713,15 +714,33 @@ export default function SettingsPage() {
                     className="h-12 rounded-xl bg-slate-50 border-none shadow-inner"
                   />
                 </div>
-                <div className="space-y-2">
-                  <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Email Aziendale (Identificativo Login)</Label>
-                  <Input 
-                    type="email" 
-                    value={userForm.email || ""} 
-                    onChange={(e) => setUserForm({...userForm, email: e.target.value})} 
-                    placeholder="nome@chemichal.net" 
-                    className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-mono"
-                  />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Email Aziendale (Identificativo Login)</Label>
+                    <div className="relative">
+                      <Mail className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                      <Input 
+                        type="email" 
+                        value={userForm.email || ""} 
+                        onChange={(e) => setUserForm({...userForm, email: e.target.value})} 
+                        placeholder="nome@chemichal.net" 
+                        className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-mono pl-12"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Recapito Telefonico</Label>
+                    <div className="relative">
+                      <Phone className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                      <Input 
+                        type="tel" 
+                        value={userForm.phone || ""} 
+                        onChange={(e) => setUserForm({...userForm, phone: e.target.value})} 
+                        placeholder="+39 000..." 
+                        className="h-12 rounded-xl bg-slate-50 border-none shadow-inner pl-12"
+                      />
+                    </div>
+                  </div>
                 </div>
 
                 <div className="space-y-2">
