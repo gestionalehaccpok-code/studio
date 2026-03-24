@@ -53,7 +53,8 @@ import {
   MapPin,
   Globe,
   ListFilter,
-  CalendarDays
+  CalendarDays,
+  FileDown
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -69,6 +70,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
+import * as XLSX from 'xlsx';
 
 const PROVINCE_TO_REGION: Record<string, string> = {
   'CH': 'Abruzzo', 'AQ': 'Abruzzo', 'PE': 'Abruzzo', 'TE': 'Abruzzo',
@@ -661,6 +663,36 @@ export default function ScadenzarioPage() {
     } finally { setIsSendingRectify(false); }
   };
 
+  const handleExportExcel = () => {
+    if (filteredItems.length === 0) {
+      toast({ title: "Nessun dato", description: "Non ci sono movimenti da esportare con i filtri attuali.", variant: "destructive" });
+      return;
+    }
+
+    const dataToExport = filteredItems.map(item => ({
+      'Data Scadenza': format(parseISO(item.deadline), 'dd/MM/yyyy'),
+      'Stato': item.status.replace('_', ' ').toUpperCase(),
+      'Cliente': item.clientName,
+      'Città': item.clientCity,
+      'Provincia': item.clientProvince,
+      'Regione': PROVINCE_TO_REGION[item.clientProvince?.toUpperCase() || ""] || "",
+      'Categoria': item.category,
+      'Servizio': item.serviceName,
+      'Corsista': item.traineeName || 'N/D',
+      'Consulente': item.consultantName,
+      'Importo (€)': item.price
+    }));
+
+    const worksheet = XLSX.utils.json_to_sheet(dataToExport);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Scadenze");
+
+    const fileName = `Scadenzario_${format(new Date(), 'dd-MM-yyyy_HHmm')}.xlsx`;
+    XLSX.writeFile(workbook, fileName);
+    
+    toast({ title: "Excel Generato", description: `File ${fileName} scaricato con successo.` });
+  };
+
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'completed': return "bg-green-50 text-green-700 border-green-200 shadow-sm ring-1 ring-green-100";
@@ -678,11 +710,16 @@ export default function ScadenzarioPage() {
       <div className="space-y-8">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div><h1 className="text-3xl font-black tracking-tighter mb-2">Scadenzario Centrale</h1><p className="text-muted-foreground font-medium text-sm">Monitoraggio delle scadenze operative e dei cicli di campionamento.</p></div>
-          {isAdminOrOffice && (
-            <Button className="rounded-xl shadow-lg h-11 px-6 gap-2" onClick={() => setIsNewDeadlineOpen(true)}>
-              <PlusCircle className="h-5 w-5" /> Nuova Pianificazione
+          <div className="flex gap-2">
+            <Button variant="outline" className="rounded-xl h-11 px-6 gap-2 border-primary text-primary hover:bg-primary/5" onClick={handleExportExcel}>
+              <FileDown className="h-5 w-5" /> Esporta Excel
             </Button>
-          )}
+            {isAdminOrOffice && (
+              <Button className="rounded-xl shadow-lg h-11 px-6 gap-2" onClick={() => setIsNewDeadlineOpen(true)}>
+                <PlusCircle className="h-5 w-5" /> Nuova Pianificazione
+              </Button>
+            )}
+          </div>
         </div>
 
         <Card className="shadow-sm border-none bg-white p-6">
