@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -123,7 +122,6 @@ export default function ClientsPage() {
   const haccpDocInputRef = useRef<HTMLInputElement>(null);
   const safetyDocInputRef = useRef<HTMLInputElement>(null);
   
-  // States
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isManageModalOpen, setIsManageModalOpen] = useState(false);
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
@@ -131,20 +129,16 @@ export default function ClientsPage() {
   const [activeTab, setActiveTab] = useState<"active" | "archived">("active");
   const [isUploading, setIsUploading] = useState(false);
 
-  // States per dettagli esterni
   const [viewingContractId, setViewingContractId] = useState<string | null>(null);
   const [viewingReport, setViewingReport] = useState<InspectionReport | null>(null);
   const [isExporting, setIsExporting] = useState(false);
 
-  // Categories states
   const [newHaccpCategory, setNewHaccpCategory] = useState(HACCP_CATEGORIES[0]);
   const [newSafetyCategory, setNewSafetyCategory] = useState(SAFETY_CATEGORIES[0]);
 
-  // Pagination States
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
-  // Filters State
   const [searchQuery, setSearchQuery] = useState("");
   const [groupFilter, setGroupFilter] = useState("");
   const [cityFilter, setCityFilter] = useState("");
@@ -277,8 +271,8 @@ export default function ClientsPage() {
       id: newId,
       name: `${client.name} (COPIA)`,
       createdAt: new Date().toISOString(),
-      contractIds: [], // Non duplichiamo i contratti
-      documents: [], // Non duplichiamo i documenti caricati su storage
+      contractIds: [], 
+      documents: [], 
       isArchived: false
     };
 
@@ -1027,7 +1021,6 @@ export default function ClientsPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Dettaglio Contratto */}
         <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
           <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
@@ -1271,6 +1264,50 @@ export default function ClientsPage() {
                             <p className="text-sm font-black text-slate-800 uppercase">{users.find(u => u.id === selectedViewContract?.createdBy)?.name}</p>
                           </div>
                         </div>
+
+                        {selectedViewContract?.items?.some(i => i.trainees && i.trainees.length > 0) && (
+                          <div className="mt-20 pt-20 border-t-2 border-slate-100 page-break-before">
+                            <div className="flex justify-between items-center mb-8">
+                              <h2 className="text-xl font-black uppercase text-slate-900 tracking-tight">Allegato A: Elenco Partecipanti</h2>
+                              <Badge variant="outline" className="font-bold">Contratto: {selectedViewContract.id}</Badge>
+                            </div>
+                            <p className="text-[10px] text-slate-500 mb-6 font-medium italic">Il presente allegato costituisce parte integrante della commissione di servizio sopra identificata.</p>
+                            
+                            {selectedViewContract.items.filter(i => i.trainees && i.trainees.length > 0).map((item, sIdx) => (
+                              <div key={sIdx} className="mb-10 space-y-4">
+                                <div className="p-3 bg-slate-50 border-l-4 border-primary">
+                                  <p className="text-[9px] font-black uppercase text-primary">Servizio Formativo</p>
+                                  <p className="text-sm font-black text-slate-800 uppercase">{item.name}</p>
+                                </div>
+                                <Table className="border rounded-xl">
+                                  <TableHeader className="bg-slate-100">
+                                    <TableRow>
+                                      <TableHead className="font-black text-[8px] uppercase">Nominativo</TableHead>
+                                      <TableHead className="font-black text-[8px] uppercase">Luogo e Data Nascita</TableHead>
+                                      <TableHead className="font-black text-[8px] uppercase">Mansione</TableHead>
+                                      <TableHead className="font-black text-[8px] uppercase">Contatti</TableHead>
+                                    </TableRow>
+                                  </TableHeader>
+                                  <TableBody>
+                                    {item.trainees?.map((t, tIdx) => (
+                                      <TableRow key={tIdx} className="border-b border-slate-100">
+                                        <TableCell className="font-black text-[10px] uppercase py-3">{t.name} {t.isFree && <span className="ml-2 text-[7px] text-green-600">(OMAGGIO)</span>}</TableCell>
+                                        <TableCell className="text-[9px] font-medium text-slate-600 uppercase">{t.birthPlace}, {t.birthDate}</TableCell>
+                                        <TableCell className="text-[9px] font-bold text-slate-700 uppercase">{t.jobRole}</TableCell>
+                                        <TableCell>
+                                          <div className="flex flex-col text-[8px] text-slate-500 gap-0.5">
+                                            <span className="flex items-center gap-1"><Mail className="h-2.5 w-2.5" /> {t.email}</span>
+                                            <span className="flex items-center gap-1"><Phone className="h-2.5 w-2.5" /> {t.phone}</span>
+                                          </div>
+                                        </TableCell>
+                                      </TableRow>
+                                    ))}
+                                  </TableBody>
+                                </Table>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     </div>
                     <ScrollBar orientation="vertical" />

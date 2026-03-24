@@ -139,7 +139,6 @@ export default function ContrattiPage() {
       let count = 0;
       while (count < 15) {
         date = addDays(date, 1);
-        // Salta Sabato (6) e Domenica (0)
         if (date.getDay() !== 0 && date.getDay() !== 6) {
           count++;
         }
@@ -195,17 +194,14 @@ export default function ContrattiPage() {
   const traineeFileInputRef = useRef<HTMLInputElement>(null);
   const attachmentInputRef = useRef<HTMLInputElement>(null);
 
-  // Payments registration states
   const [newPaymentAmount, setNewPaymentAmount] = useState<string>("");
   const [newPaymentDate, setNewPaymentDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
   const [newPaymentMethod, setNewPaymentMethod] = useState<string>("bonifico");
   const [newPaymentNote, setNewPaymentNote] = useState<string>("");
   
-  // Installment plan states
   const [postInstallmentsCount, setPostInstallmentsCount] = useState<string>("3");
   const [newPlanStartDate, setNewPlanStartDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
   
-  // Confirmation modal states
   const [isConfirmingInstallmentOpen, setIsConfirmingInstallmentOpen] = useState(false);
   const [targetInstallmentIdx, setTargetInstallmentIdx] = useState<number | null>(null);
   const [installmentCollectionDate, setInstallmentCollectionDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
@@ -609,7 +605,6 @@ export default function ContrattiPage() {
 
     const nextPayments = [...(selectedPaymentContract.payments || []), payment];
     
-    // Update payment status automatically
     const totalCollected = (selectedPaymentContract.initialPayment || 0) + 
                            nextPayments.reduce((acc, p) => acc + p.amount, 0) + 
                            (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
@@ -876,7 +871,6 @@ export default function ContrattiPage() {
                     const totalDue = job.value + (job.value * 0.22);
                     const residual = totalDue - totalCollected;
                     
-                    // Calcolo progresso lavori
                     const totalChecks = (job.globalChecklist?.length || 0) + (job.items?.reduce((acc, item) => acc + (item.operationalChecklist?.length || 0), 0) || 0);
                     const completedChecks = (job.globalChecklist?.filter(c => c.completed).length || 0) + (job.items?.reduce((acc, item) => acc + (item.operationalChecklist?.filter(c => c.completed).length || 0), 0) || 0);
                     const progress = totalChecks > 0 ? Math.round((completedChecks / totalChecks) * 100) : 0;
@@ -970,7 +964,6 @@ export default function ContrattiPage() {
           </Card>
         </Tabs>
 
-        {/* Wizard Dialog */}
         <Dialog open={isNewJobOpen} onOpenChange={setIsNewJobOpen}>
           <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
@@ -1315,7 +1308,6 @@ export default function ContrattiPage() {
                       </TabsList>
                     </Tabs>
                     
-                    {/* Area Firma Grafica - mostrata/nascosta per preservare il ref canvas */}
                     <div className={cn("space-y-4 flex flex-col items-center", signatureMethod !== 'grafica' && "hidden")}>
                       <div className="bg-white border-2 border-dashed rounded-[3rem] w-full h-[350px] overflow-hidden shadow-2xl relative">
                         <canvas ref={canvasRef} width={600} height={350} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={()=>setIsDrawing(false)} className="w-full h-full cursor-crosshair touch-none" />
@@ -1324,7 +1316,6 @@ export default function ContrattiPage() {
                       <Button variant="ghost" onClick={() => { const ctx = canvasRef.current?.getContext('2d'); ctx?.clearRect(0,0,600,350); setHasSignature(false); }} className="text-destructive font-black uppercase text-[10px] tracking-widest">Pulisci Area Firma</Button>
                     </div>
 
-                    {/* Area OTP */}
                     {(signatureMethod === 'otp' || signatureMethod === 'email_otp') && (
                       <Card className="p-10 rounded-[3rem] bg-white shadow-2xl border-none space-y-8 animate-in zoom-in-95">
                         {!otpSent ? (
@@ -1414,7 +1405,6 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Gestione Finanziaria */}
         <Dialog open={!!viewingPaymentsId} onOpenChange={(open) => !open && setViewingPaymentsId(null)}>
           <DialogContent className="sm:max-w-[1000px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-green-50/50">
@@ -1627,7 +1617,6 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Conferma Incasso Rata */}
         <Dialog open={isConfirmingInstallmentOpen} onOpenChange={setIsConfirmingInstallmentOpen}>
           <DialogContent className="sm:max-w-[400px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-8 bg-green-50 border-b border-green-100 text-center">
@@ -1654,7 +1643,6 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Gestione Operativa / Lavorazione */}
         <Dialog open={!!viewingOperationalId} onOpenChange={(open) => !open && setViewingOperationalId(null)}>
           <DialogContent className="sm:max-w-[1000px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-blue-50/50">
@@ -1873,7 +1861,6 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Dettaglio Pratica (Visualizzazione) */}
         <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
           <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
@@ -1925,7 +1912,7 @@ export default function ContrattiPage() {
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                         <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
                           <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><MessageSquare className="h-3 w-3" /> Note Comunicazioni Ufficio</h4>
-                          <div className="p-4 bg-slate-50 rounded-2xl border border-dashed text-xs font-medium text-slate-600 italic whitespace-pre-wrap">
+                          <div className="p-4 bg-slate-50 rounded-2xl border border-dashed text-xs font-medium text-slate-600 italic whitespace-pre-wrap leading-relaxed">
                             {selectedViewContract?.officeNotes || "Nessuna nota aggiuntiva acquisita."}
                           </div>
                         </Card>
@@ -1936,7 +1923,7 @@ export default function ContrattiPage() {
                               selectedViewContract.attachments.map((file, i) => (
                                 <div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer group" onClick={() => file.url && window.open(file.url, '_blank')}>
                                   <div className="flex items-center gap-3">
-                                    <div className="p-2 bg-white rounded-lg border text-primary">
+                                    <div className="p-2 bg-white rounded-lg border text-primary shadow-sm">
                                       <FileText className="h-4 w-4" />
                                     </div>
                                     <div className="flex flex-col">
@@ -1944,11 +1931,11 @@ export default function ContrattiPage() {
                                       <span className="text-[9px] font-black text-slate-400 uppercase">{file.size}</span>
                                     </div>
                                   </div>
-                                  <Download className="h-4 w-4 text-slate-400 group-hover:text-primary" />
+                                  <Download className="h-4 w-4 text-slate-400 group-hover:text-primary transition-colors" />
                                 </div>
                               ))
                             ) : (
-                              <p className="text-[10px] italic text-muted-foreground text-center py-4">Nessun allegato presente.</p>
+                              <p className="text-[10px] italic text-muted-foreground text-center py-6 border border-dashed rounded-2xl">Nessun allegato presente.</p>
                             )}
                           </div>
                         </Card>
@@ -1957,16 +1944,17 @@ export default function ContrattiPage() {
                       <div className="space-y-6">
                         <h4 className="text-sm font-black uppercase text-slate-800 flex items-center gap-2"><Layers className="h-4 w-4 text-primary" /> Prestazioni e Partecipanti</h4>
                         {selectedViewContract?.items?.map((item, idx) => (
-                          <Card key={idx} className="bg-white border-none shadow-sm rounded-3xl overflow-hidden">
+                          <Card key={idx} className="bg-white border-none shadow-sm rounded-3xl overflow-hidden group">
                             <div className="p-6 bg-slate-50/50 flex items-center justify-between border-b">
-                              <div><p className="font-black text-sm text-slate-800 uppercase">{item.name}</p><p className="text-[9px] font-bold text-muted-foreground uppercase">Quantità: {item.qty} • Prezzo: €{item.price.toLocaleString('it-IT')}</p></div>
-                              <Badge variant="outline" className="font-black text-[9px] uppercase">{item.status}</Badge>
+                              <div><p className="font-black text-sm text-slate-800 uppercase">{item.name}</p><p className="text-[9px] font-bold text-muted-foreground uppercase mt-0.5">Quantità: {item.qty} • Prezzo: €{item.price.toLocaleString('it-IT')}</p></div>
+                              <Badge variant="outline" className="font-black text-[9px] uppercase bg-white border-slate-200">{item.status}</Badge>
                             </div>
                             {item.trainees && item.trainees.length > 0 && (
-                              <div className="p-6 space-y-4"><p className="text-[10px] font-black uppercase text-primary tracking-widest flex items-center gap-2"><Users className="h-3.5 w-3.5" /> Elenco Corsisti ({item.trainees.length})</p>
+                              <div className="p-6 space-y-4">
+                                <p className="text-[10px] font-black uppercase text-primary tracking-widest flex items-center gap-2"><Users className="h-3.5 w-3.5" /> Elenco Corsisti ({item.trainees.length})</p>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                   {item.trainees.map((t, tIdx) => (
-                                    <div key={tIdx} className="p-4 bg-slate-50 rounded-2xl flex flex-col gap-1 border border-slate-100">
+                                    <div key={tIdx} className="p-4 bg-slate-50 rounded-2xl flex flex-col gap-1 border border-slate-100 hover:bg-white transition-colors">
                                       <div className="flex items-center justify-between"><span className="font-black text-xs text-slate-700 uppercase">{t.name}</span>{t.isFree && <Badge className="bg-green-600 text-[8px] h-4">OMAGGIO</Badge>}</div>
                                       <div className="grid grid-cols-2 gap-2 text-[9px] font-bold text-slate-500 uppercase"><span>Mansione: {t.jobRole || 'N/D'}</span><span className="text-right">{t.birthPlace}, {t.birthDate}</span></div>
                                       <div className="pt-1 mt-1 border-t border-slate-200 flex items-center gap-3">{t.email && <span className="text-[9px] flex items-center gap-1.5"><Mail className="h-2.5 w-2.5 text-primary" /> {t.email}</span>}{t.phone && <span className="text-[9px] flex items-center gap-1.5"><Phone className="h-2.5 w-2.5 text-primary" /> {t.phone}</span>}</div>
@@ -2068,7 +2056,7 @@ export default function ContrattiPage() {
                               {selectedViewContract?.paymentMethod === 'bonifico' && (
                                 <div className="mt-3 space-y-1">
                                   <p className="text-[9px] text-slate-500 font-bold uppercase">Coordinate Bancarie Chemichal S.p.A.</p>
-                                  <p className="text-xs font-mono font-bold text-primary tracking-tighter">{IBAN_CHEMICHAL}</p>
+                                  <p className="text-xs font-mono font-bold text-primary tracking-tighter">IT26T0542441990000000155732</p>
                                 </div>
                               )}
                               {selectedViewContract?.installments && selectedViewContract.installments.length > 0 && (
