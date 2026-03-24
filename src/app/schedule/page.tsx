@@ -726,7 +726,7 @@ export default function ScadenzarioPage() {
             
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Globe className="h-3 w-3" /> Regione</Label>
               <Select value={regionFilter} onValueChange={setRegionFilter}>
-                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
+                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutte le regioni" /></SelectTrigger>
                 <SelectContent><SelectItem value="all">Tutte le regioni</SelectItem>{REGIONS.map(r=>(<SelectItem key={r} value={r}>{r}</SelectItem>))}</SelectContent>
               </Select>
             </div>
@@ -1146,8 +1146,20 @@ export default function ScadenzarioPage() {
                           {isFormazione && (
                             <div className="pt-6 border-t border-dashed space-y-4">
                               <div className="flex items-center justify-between"><h5 className="text-[10px] font-black uppercase text-primary flex items-center gap-2"><Users className="h-4 w-4" /> Gestione Corsisti ({item.trainees?.length || 0})</h5></div>
-                              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">{item.trainees?.map((t, idx) => (
-                                <div key={t.id || idx} className="p-3 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100"><div className="min-w-0"><p className="text-xs font-black uppercase truncate"></p><p className="text-[9px] text-muted-foreground font-bold truncate">{t.jobRole} • {t.birthPlace} ({t.birthDate ? format(parseISO(t.birthDate), 'dd/MM/yy') : '-'})</p></div><Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleRemoveTrainee(item.id, t.id!)}><X className="h-3.5 w-3.5" /></Button></div>))}
+                              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                                {item.trainees?.map((t, idx) => (
+                                  <div key={t.id || idx} className="p-3 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
+                                    <div className="min-w-0">
+                                      <p className="text-xs font-black uppercase truncate">{t.name}</p>
+                                      <p className="text-[9px] text-muted-foreground font-bold truncate">
+                                        {t.jobRole} • {t.birthPlace} ({t.birthDate ? format(parseISO(t.birthDate), 'dd/MM/yy') : '-'})
+                                      </p>
+                                    </div>
+                                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleRemoveTrainee(item.id, t.id!)}>
+                                      <X className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </div>
+                                ))}
                               </div>
                               <div className="p-6 bg-slate-50/50 rounded-2xl border border-dashed space-y-4">
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
