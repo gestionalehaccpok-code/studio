@@ -390,12 +390,22 @@ export default function ClientsPage() {
           <title>Stampa Contratto - ${viewingContractId}</title>
           ${styles}
           <style>
-            body { background: white !important; padding: 0 !important; margin: 0 !important; }
-            #contract-graphical-view { box-shadow: none !important; border: none !important; margin: 0 auto !important; width: 100% !important; max-width: none !important; }
-            @page { size: A4; margin: 15mm; }
+            body { background: white !important; padding: 0 !important; margin: 0 !important; font-family: serif; }
+            #contract-graphical-view { 
+              box-shadow: none !important; 
+              border: none !important; 
+              margin: 0 auto !important; 
+              width: 210mm !important; 
+              padding: 10mm !important; 
+              box-sizing: border-box !important; 
+              min-height: 297mm !important;
+            }
+            @page { size: A4; margin: 0; }
             @media print {
               .no-print { display: none !important; }
               body { -webkit-print-color-adjust: exact; }
+              tr { page-break-inside: avoid; }
+              .card-no-break { page-break-inside: avoid; }
             }
           </style>
         </head>
@@ -836,8 +846,10 @@ export default function ClientsPage() {
                                 <AlertDialogHeader>
                                   <div className="p-4 bg-blue-50 text-blue-600 rounded-2xl w-fit mb-4"><Copy className="h-8 w-8" /></div>
                                   <AlertDialogTitle className="text-2xl font-black">Duplica Cliente</AlertDialogTitle>
-                                  <AlertDialogDescription className="text-sm font-medium text-slate-600">
-                                    Stai per creare una copia dell'anagrafica di <strong>{client.name}</strong>. Verranno copiati tutti i dati fiscali e di sede, ma non i documenti allegati o i contratti attivi. Confermi?
+                                  <AlertDialogDescription asChild>
+                                    <div className="text-sm font-medium text-slate-600">
+                                      Stai per creare una copia dell'anagrafica di <strong>{client.name}</strong>. Verranno copiati tutti i dati fiscali e di sede, ma non i documenti allegati o i contratti attivi. Confermi?
+                                    </div>
                                   </AlertDialogDescription>
                                 </AlertDialogHeader>
                                 <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
@@ -858,8 +870,10 @@ export default function ClientsPage() {
                                       <AlertDialogHeader>
                                         <div className="p-4 bg-slate-100 text-slate-600 rounded-2xl w-fit mb-4"><Archive className="h-8 w-8" /></div>
                                         <AlertDialogTitle className="text-2xl font-black">Archivia Cliente</AlertDialogTitle>
-                                        <AlertDialogDescription className="text-sm font-medium text-slate-600">
-                                          Spostando <strong>{client.name}</strong> nell'archivio storico, il cliente non apparirà più nelle liste attive. Potrai ripristinarlo in qualsiasi momento.
+                                        <AlertDialogDescription asChild>
+                                          <div className="text-sm font-medium text-slate-600">
+                                            Spostando <strong>{client.name}</strong> nell'archivio storico, il cliente non apparirà più nelle liste attive. Potrai ripristinarlo in qualsiasi momento.
+                                          </div>
                                         </AlertDialogDescription>
                                       </AlertDialogHeader>
                                       <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
@@ -880,17 +894,19 @@ export default function ClientsPage() {
                                         <AlertDialogHeader>
                                           <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
                                           <AlertDialogTitle className="text-2xl font-black">Eliminazione Definitiva</AlertDialogTitle>
-                                          <AlertDialogDescription className="space-y-4">
-                                            <p className="text-sm font-bold text-red-600">ATTENZIONE: Questa azione è irreversibile.</p>
-                                            <p className="text-sm font-medium text-slate-600 leading-relaxed">
-                                              Stai per eliminare definitivamente <strong>{client.name}</strong>. Il sistema rimuoverà automaticamente:
-                                            </p>
-                                            <ul className="list-disc pl-5 text-xs font-bold text-slate-500 space-y-1">
-                                              <li>Tutti i Contratti associati (attivi e scaduti)</li>
-                                              <li>Tutte le Lavorazioni pendenti e in corso</li>
-                                              <li>Tutti i Verbali d'Ispezione emessi</li>
-                                              <li>Tutta la documentazione caricata (Storage)</li>
-                                            </ul>
+                                          <AlertDialogDescription asChild>
+                                            <div className="space-y-4">
+                                              <p className="text-sm font-bold text-red-600">ATTENZIONE: Questa azione è irreversibile.</p>
+                                              <p className="text-sm font-medium text-slate-600 leading-relaxed">
+                                                Stai per eliminare definitivamente <strong>{client.name}</strong>. Il sistema rimuoverà automaticamente:
+                                              </p>
+                                              <ul className="list-disc pl-5 text-xs font-bold text-slate-500 space-y-1">
+                                                <li>Tutti i Contratti associati (attivi e scaduti)</li>
+                                                <li>Tutte le Lavorazioni pendenti e in corso</li>
+                                                <li>Tutti i Verbali d'Ispezione emessi</li>
+                                                <li>Tutta la documentazione caricata (Storage)</li>
+                                              </ul>
+                                            </div>
                                           </AlertDialogDescription>
                                         </AlertDialogHeader>
                                         <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
@@ -1134,7 +1150,7 @@ export default function ClientsPage() {
                 <TabsContent value="preview" className="flex-1 overflow-hidden m-0 p-0 bg-slate-200/50 data-[state=active]:flex data-[state=active]:flex-col min-h-0">
                   <ScrollArea className="flex-1 w-full">
                     <div className="p-10 flex flex-col items-center pb-20">
-                      <div id="contract-graphical-view" className="w-full max-w-[210mm] bg-white shadow-2xl p-[20mm] min-h-[297mm] text-slate-800 flex flex-col font-serif relative">
+                      <div id="contract-graphical-view" className="w-full max-w-[210mm] bg-white shadow-2xl p-[10mm] min-h-[297mm] text-slate-800 flex flex-col font-serif relative box-border">
                         <div className="flex justify-between items-start border-b-2 border-primary pb-8 mb-10">
                           <div className="space-y-2">
                             {logo && <img src={logo.imageUrl} alt="Logo" width="160" className="mb-4 object-contain" />}

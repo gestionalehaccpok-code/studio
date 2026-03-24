@@ -671,8 +671,9 @@ export default function ContrattiPage() {
               border: none !important; 
               margin: 0 auto !important; 
               width: 210mm !important; 
-              padding: 20mm !important;
+              padding: 10mm !important;
               box-sizing: border-box !important;
+              min-height: 297mm !important;
             }
             @page { size: A4; margin: 0; }
             .page-break { page-break-before: always; }
@@ -1043,8 +1044,10 @@ export default function ContrattiPage() {
                                   <AlertDialogHeader>
                                     <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
                                     <AlertDialogTitle className="text-2xl font-black">Elimina Contratto</AlertDialogTitle>
-                                    <AlertDialogDescription className="text-sm font-medium text-slate-600">
-                                      Sei sicuro di voler eliminare il contratto <strong>{job.id}</strong>? L'operazione è irreversibile e cancellerà tutte le scadenze e le lavorazioni collegate.
+                                    <AlertDialogDescription asChild>
+                                      <div className="text-sm font-medium text-slate-600">
+                                        Sei sicuro di voler eliminare il contratto <strong>{job.id}</strong>? L'operazione è irreversibile e cancellerà tutte le scadenze e le lavorazioni collegate.
+                                      </div>
                                     </AlertDialogDescription>
                                   </AlertDialogHeader>
                                   <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
@@ -1786,7 +1789,7 @@ export default function ContrattiPage() {
                 <div className="flex items-center gap-4">
                   <div className="p-3 bg-blue-600 text-white rounded-2xl shadow-lg"><ListTodo className="h-8 w-8" /></div>
                   <div>
-                    <DialogTitle className="text-2xl font-black tracking-tight">Gestione Operativa Commessa</DialogTitle>
+                    <DialogTitle className="text-2xl font-black">Gestione Operativa Commessa</DialogTitle>
                     <DialogDescription className="font-bold text-[10px] uppercase text-blue-700 tracking-widest mt-1">{selectedOperationalContract?.id} • {allClients.find(c=>c.id===selectedOperationalContract?.clientId)?.name}</DialogDescription>
                   </div>
                 </div>
@@ -2109,7 +2112,7 @@ export default function ContrattiPage() {
                 <TabsContent value="preview" className="flex-1 overflow-hidden m-0 p-0 bg-slate-200/50 data-[state=active]:flex data-[state=active]:flex-col min-h-0">
                   <ScrollArea className="flex-1 w-full">
                     <div className="p-10 flex flex-col items-center pb-20">
-                      <div id="contract-graphical-view" className="w-full max-w-[210mm] bg-white shadow-2xl p-[20mm] min-h-[297mm] text-slate-800 flex flex-col font-serif relative">
+                      <div id="contract-graphical-view" className="w-full max-w-[210mm] bg-white shadow-2xl p-[10mm] min-h-[297mm] text-slate-800 flex flex-col font-serif relative box-border">
                         <div className="flex justify-between items-start border-b-2 border-primary pb-8 mb-10">
                           <div className="space-y-2">
                             {logo && <img src={logo.imageUrl} alt="Logo" width="160" className="mb-4 object-contain" />}

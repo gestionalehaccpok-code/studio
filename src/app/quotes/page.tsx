@@ -386,8 +386,10 @@ export default function QuotesPage() {
                                 <AlertDialogHeader>
                                   <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
                                   <AlertDialogTitle className="text-2xl font-black">Elimina Preventivo</AlertDialogTitle>
-                                  <AlertDialogDescription className="text-sm font-medium text-slate-600">
-                                    Sei sicuro di voler eliminare definitivamente la proposta <strong>{q.id}</strong>?
+                                  <AlertDialogDescription asChild>
+                                    <div className="text-sm font-medium text-slate-600">
+                                      Sei sicuro di voler eliminare definitivamente la proposta <strong>{q.id}</strong>?
+                                    </div>
                                   </AlertDialogDescription>
                                 </AlertDialogHeader>
                                 <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
@@ -703,7 +705,7 @@ export default function QuotesPage() {
             </DialogHeader>
             <ScrollArea className="flex-1 bg-slate-200/50">
               <div className="p-10 flex flex-col items-center pb-20">
-                <div id="quote-preview-pdf" className="w-full max-w-[210mm] bg-white shadow-2xl p-[20mm] min-h-[297mm] text-slate-800 flex flex-col font-serif relative">
+                <div id="quote-preview-pdf" className="w-full max-w-[210mm] bg-white shadow-2xl p-[10mm] min-h-[297mm] text-slate-800 flex flex-col font-serif relative box-border">
                   <div className="flex justify-between items-start border-b-2 border-primary pb-8 mb-10">
                     <div className="space-y-2">
                       {logo && <img src={logo.imageUrl} alt="Logo" width="160" className="mb-4 object-contain" />}

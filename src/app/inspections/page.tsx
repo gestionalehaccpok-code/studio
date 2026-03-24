@@ -42,7 +42,8 @@ import {
   CheckCircle2, 
   Mail,
   CheckCircle,
-  Phone
+  Phone,
+  Printer
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useState, useMemo, useEffect, useRef } from "react";
@@ -321,6 +322,58 @@ export default function InspectionsPage() {
     ctx.lineTo(x, y); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x, y); setHasSignature(true);
   };
 
+  const handlePrintReport = () => {
+    const content = document.getElementById('inspection-report-pdf');
+    if (!content) return;
+
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) return;
+
+    const styles = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
+      .map(style => style.outerHTML)
+      .join('');
+
+    printWindow.document.write(`
+      <html>
+        <head>
+          <title>Stampa Verbale - ${viewingReport?.id}</title>
+          ${styles}
+          <style>
+            body { background: white !important; padding: 0 !important; margin: 0 !important; font-family: serif; }
+            #inspection-report-pdf { 
+              box-shadow: none !important; 
+              border: none !important; 
+              margin: 0 auto !important; 
+              width: 210mm !important; 
+              padding: 10mm !important; 
+              box-sizing: border-box !important; 
+              min-height: 297mm !important;
+            }
+            @page { size: A4; margin: 0; }
+            @media print {
+              .no-print { display: none !important; }
+              body { -webkit-print-color-adjust: exact; }
+              tr { page-break-inside: avoid; }
+              .card-no-break { page-break-inside: avoid; }
+            }
+          </style>
+        </head>
+        <body>
+          ${content.outerHTML}
+          <script>
+            window.onload = () => {
+              setTimeout(() => {
+                window.print();
+                window.close();
+              }, 500);
+            };
+          </script>
+        </body>
+      </html>
+    `);
+    printWindow.document.close();
+  };
+
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
 
   return (
@@ -402,8 +455,10 @@ export default function InspectionsPage() {
                               <AlertDialogHeader>
                                 <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
                                 <AlertDialogTitle className="text-2xl font-black">Elimina Verbale</AlertDialogTitle>
-                                <AlertDialogDescription className="text-sm font-medium text-slate-600">
-                                  Sei sicuro di voler eliminare definitivamente il verbale <strong className="text-slate-900">{r.id}</strong>? Questa operazione non può essere annullata.
+                                <AlertDialogDescription asChild>
+                                  <div className="text-sm font-medium text-slate-600">
+                                    Sei sicuro di voler eliminare definitivamente il verbale <strong className="text-slate-900">{r.id}</strong>? Questa operazione non può essere annullata.
+                                  </div>
                                 </AlertDialogDescription>
                               </AlertDialogHeader>
                               <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
@@ -712,7 +767,7 @@ export default function InspectionsPage() {
 
         {/* Modal Visualizzazione Verbale */}
         <Dialog open={!!viewingReport} onOpenChange={(open) => !open && setViewingReport(null)}>
-          <DialogContent className="sm:max-w-[1000px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+          <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
@@ -723,13 +778,16 @@ export default function InspectionsPage() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Button variant="outline" size="sm" className="gap-2 font-black text-[10px] uppercase rounded-xl h-10 px-5 shadow-sm bg-white" onClick={() => viewingReport && downloadPdf('inspection-report-pdf', `Verbale_${viewingReport.id}.pdf`)} disabled={isExporting}>{isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} PDF</Button>
+                  <Button variant="outline" size="sm" className="gap-2 font-black text-[10px] uppercase rounded-xl h-10 px-5 shadow-sm bg-white" onClick={() => viewingReport && downloadPdf('inspection-report-pdf', `Verbale_${viewingReport.id}.pdf`)} disabled={isExporting}>{isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} Esporta PDF</Button>
+                  <Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10 px-5 shadow-sm bg-white" onClick={handlePrintReport}>
+                    <Printer className="h-4 w-4" /> Stampa
+                  </Button>
                 </div>
               </div>
             </DialogHeader>
             <ScrollArea className="flex-1 bg-slate-100/50">
               <div className="p-10 flex flex-col items-center pb-20">
-                <div id="inspection-report-pdf" className="w-full max-w-4xl bg-white shadow-xl p-16 min-h-[1100px] border border-slate-200 relative rounded-lg text-slate-800">
+                <div id="inspection-report-pdf" className="w-full max-w-[210mm] bg-white shadow-xl p-[10mm] min-h-[297mm] border border-slate-200 relative rounded-lg text-slate-800 box-border font-serif">
                   <div className="absolute top-0 left-0 w-full h-2 bg-primary" />
                   <div className="flex justify-between items-start border-b-2 border-slate-100 pb-10 mb-12">
                     <div className="space-y-2">

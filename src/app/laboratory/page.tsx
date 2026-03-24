@@ -213,9 +213,17 @@ export default function LaboratoryPage() {
           <title>Stampa Lista Spedizione - ${selectedList?.id}</title>
           ${styles}
           <style>
-            body { background: white !important; padding: 0 !important; margin: 0 !important; }
-            #shipment-list-a4-preview { box-shadow: none !important; border: none !important; margin: 0 auto !important; width: 100% !important; max-width: none !important; }
-            @page { size: A4; margin: 15mm; }
+            body { background: white !important; padding: 0 !important; margin: 0 !important; font-family: serif; }
+            #shipment-list-a4-preview { 
+              box-shadow: none !important; 
+              border: none !important; 
+              margin: 0 auto !important; 
+              width: 210mm !important; 
+              padding: 10mm !important; 
+              box-sizing: border-box !important; 
+              min-height: 297mm !important;
+            }
+            @page { size: A4; margin: 0; }
             @media print {
               .no-print { display: none !important; }
               body { -webkit-print-color-adjust: exact; }
@@ -704,7 +712,7 @@ export default function LaboratoryPage() {
                 <TabsContent value="preview" className="flex-1 overflow-hidden m-0 p-0 bg-slate-200/50 data-[state=active]:flex data-[state=active]:flex-col min-h-0">
                   <ScrollArea className="flex-1 w-full">
                     <div className="p-10 flex flex-col items-center pb-20">
-                      <div id="shipment-list-a4-preview" className="w-full max-w-[210mm] bg-white shadow-2xl p-[20mm] min-h-[297mm] text-slate-800 flex flex-col font-serif relative">
+                      <div id="shipment-list-a4-preview" className="w-full max-w-[210mm] bg-white shadow-2xl p-[10mm] min-h-[297mm] text-slate-800 flex flex-col font-serif relative box-border">
                         <div className="flex justify-between items-start border-b-2 border-primary pb-8 mb-10">
                           <div className="space-y-2">
                             {logo && <img src={logo.imageUrl} alt="Logo" width="160" className="mb-4 object-contain" />}
