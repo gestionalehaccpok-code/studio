@@ -28,7 +28,8 @@ import {
   Percent,
   History,
   Info,
-  Check
+  Check,
+  PlusCircle
 } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { useQuotes } from "@/lib/contexts/QuotesContext";
