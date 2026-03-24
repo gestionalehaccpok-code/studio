@@ -510,6 +510,11 @@ export default function OfficeTasksPage() {
                               <CheckCircle2 className="h-4 w-4" /> Chiudi Lavori
                             </Button>
                           )}
+                          {task.status === 'completed' && (
+                            <Button size="sm" variant="outline" className="h-10 gap-2 border-amber-200 text-amber-600 hover:bg-amber-50 font-black text-[10px] uppercase rounded-xl px-5" onClick={() => handleUpdateGlobalStatus(task.id, 'in_progress')}>
+                              <RefreshCw className="h-4 w-4" /> Riapri Pratica
+                            </Button>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>
