@@ -46,7 +46,8 @@ import {
   Download,
   UserCheck,
   LayoutDashboard,
-  Target
+  Target,
+  Calendar
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
