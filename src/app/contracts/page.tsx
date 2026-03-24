@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
 import { 
   Plus, 
   Search, 
@@ -811,6 +812,7 @@ export default function ContrattiPage() {
                     {(isAdminOrOffice || isCapoArea) && <TableHead className="font-bold uppercase text-[10px]">Consulente</TableHead>}
                     <TableHead className="font-bold uppercase text-[10px]">Valore Lordo</TableHead>
                     <TableHead className="font-bold uppercase text-[10px]">Incassi</TableHead>
+                    <TableHead className="font-bold uppercase text-[10px] w-[120px]">Avanzamento Lavori</TableHead>
                     <TableHead className="text-right pr-6 uppercase text-[10px]">Azioni</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -823,8 +825,11 @@ export default function ContrattiPage() {
                                            (job.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
                                            (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
                     const residual = (job.value * 1.22) - totalCollected;
-                    const isPaid = residual < 0.01;
-                    const isCompleted = job.globalStatus === 'completed';
+                    
+                    // Calcolo progresso lavori
+                    const totalChecks = (job.globalChecklist?.length || 0) + (job.items?.reduce((acc, item) => acc + (item.operationalChecklist?.length || 0), 0) || 0);
+                    const completedChecks = (job.globalChecklist?.filter(c => c.completed).length || 0) + (job.items?.reduce((acc, item) => acc + (item.operationalChecklist?.filter(c => c.completed).length || 0), 0) || 0);
+                    const progress = totalChecks > 0 ? Math.round((completedChecks / totalChecks) * 100) : 0;
 
                     return (
                       <TableRow key={job.id} className="hover:bg-slate-50/50 transition-colors h-16 group">
@@ -836,6 +841,21 @@ export default function ContrattiPage() {
                         )}
                         <TableCell className="font-black text-slate-800">€{(job.value * 1.22).toLocaleString('it-IT')}</TableCell>
                         <TableCell><Badge variant="outline" className="text-[8px] uppercase font-black">{job.paymentStatus?.replace('_', ' ')}</Badge></TableCell>
+                        <TableCell>
+                          <div className="flex flex-col gap-1.5 w-[100px]">
+                            <div className="flex justify-between items-center text-[8px] font-black uppercase tracking-tighter">
+                              <span className={cn(
+                                job.globalStatus === 'completed' ? "text-green-600" : 
+                                job.globalStatus === 'in_progress' ? "text-blue-600" : 
+                                "text-slate-400"
+                              )}>
+                                {job.globalStatus?.replace('_', ' ') || 'pending'}
+                              </span>
+                              <span>{progress}%</span>
+                            </div>
+                            <Progress value={progress} className="h-1 shadow-inner" />
+                          </div>
+                        </TableCell>
                         <TableCell className="text-right pr-6">
                           <div className="flex justify-end gap-1">
                             {job.status === 'draft' ? (
@@ -855,9 +875,9 @@ export default function ContrattiPage() {
                                       <Button 
                                         variant="ghost" 
                                         size="icon" 
-                                        className={cn("h-8 w-8 text-slate-500", (!isPaid || !isCompleted) && "opacity-20 cursor-not-allowed")} 
+                                        className={cn("h-8 w-8 text-slate-500", (residual >= 0.01 || job.globalStatus !== 'completed') && "opacity-20 cursor-not-allowed")} 
                                         onClick={() => handleArchiveContract(job.id)}
-                                        title={(!isPaid || !isCompleted) ? "Archiviazione disabilitata (necessario saldo e chiusura lavori)" : "Archivia Contratto"}
+                                        title={(residual >= 0.01 || job.globalStatus !== 'completed') ? "Archiviazione disabilitata (necessario saldo e chiusura lavori)" : "Archivia Contratto"}
                                       >
                                         <Archive className="h-4 w-4" />
                                       </Button>
@@ -892,7 +912,7 @@ export default function ContrattiPage() {
                     );
                   })}
                   {filteredJobs.length === 0 && (
-                    <TableRow><TableCell colSpan={isAdminOrOffice || isCapoArea ? 7 : 6} className="h-48 text-center text-muted-foreground italic">Nessun contratto trovato.</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={isAdminOrOffice || isCapoArea ? 8 : 7} className="h-48 text-center text-muted-foreground italic">Nessun contratto trovato.</TableCell></TableRow>
                   )}
                 </TableBody>
               </Table>
@@ -1598,8 +1618,8 @@ export default function ContrattiPage() {
                             </div>
                           </div>
                           <div className="text-right space-y-1">
-                            <h1 className="text-3xl font-black tracking-tighter uppercase text-slate-900">Contratto Servizi</h1>
-                            <p className="text-sm font-black text-primary">Protocollo: {selectedViewContract?.id}</p>
+                            <h1 className="text-3xl font-black tracking-tighter uppercase text-slate-900 leading-none mb-2">Contratto Servizi</h1>
+                            <p className="text-sm font-black text-primary uppercase">Protocollo: {selectedViewContract?.id}</p>
                             <p className="text-[10px] font-bold text-slate-400">Data Sottoscrizione: {selectedViewContract?.startDate ? format(parseISO(selectedViewContract.startDate), 'dd/MM/yyyy') : 'N/D'}</p>
                           </div>
                         </div>
@@ -1620,7 +1640,7 @@ export default function ContrattiPage() {
                             })()}
                           </div>
                           <div className="space-y-3 text-right">
-                            <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Incaricato</h3>
+                            <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Incaricato Tecnico</h3>
                             <p className="text-sm font-black text-slate-800 uppercase">{allUsers.find(u => u.id === selectedViewContract?.createdBy)?.name}</p>
                             <p className="text-[10px] font-medium text-slate-500">Chemichal S.p.A. - Divisione Vinsystem AI</p>
                           </div>
@@ -1632,10 +1652,10 @@ export default function ContrattiPage() {
                             <Table>
                               <TableHeader className="bg-slate-50">
                                 <TableRow>
-                                  <TableHead className="font-black text-[9px] uppercase">Descrizione Servizio / Area</TableHead>
-                                  <TableHead className="font-black text-[9px] uppercase text-center">Quantità</TableHead>
-                                  <TableHead className="font-black text-[9px] uppercase text-right">Prezzo Un.</TableHead>
-                                  <TableHead className="font-black text-[9px] uppercase text-right">Totale Riga</TableHead>
+                                  <TableHead className="font-black text-[9px] uppercase text-slate-700 py-4">Descrizione Servizio / Area</TableHead>
+                                  <TableHead className="font-black text-[9px] uppercase text-center text-slate-700">Quantità</TableHead>
+                                  <TableHead className="font-black text-[9px] uppercase text-right text-slate-700">Prezzo Un.</TableHead>
+                                  <TableHead className="font-black text-[9px] uppercase text-right text-slate-700 pr-6">Totale Riga</TableHead>
                                 </TableRow>
                               </TableHeader>
                               <TableBody>
@@ -1645,14 +1665,14 @@ export default function ContrattiPage() {
                                     ? item.trainees.filter(t => !t.isFree).length 
                                     : item.qty;
                                   return (
-                                    <TableRow key={idx} className="border-b border-slate-100">
+                                    <TableRow key={idx} className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
                                       <TableCell className="py-4">
-                                        <p className="font-black text-[11px] uppercase text-slate-800">{item.name}</p>
+                                        <p className="font-black text-[11px] uppercase text-slate-800 leading-tight mb-1">{item.name}</p>
                                         <p className="text-[8px] text-primary font-bold uppercase">{serviceInfo?.category} • {serviceInfo?.subcategory}</p>
                                       </TableCell>
                                       <TableCell className="text-center font-bold text-xs">{item.qty}</TableCell>
                                       <TableCell className="text-right font-medium text-xs">€{item.price.toLocaleString('it-IT')}</TableCell>
-                                      <TableCell className="text-right font-black text-primary text-xs">€{(item.price * billableQty).toLocaleString('it-IT')}</TableCell>
+                                      <TableCell className="text-right font-black text-primary text-xs pr-6">€{(item.price * billableQty).toLocaleString('it-IT')}</TableCell>
                                     </TableRow>
                                   );
                                 })}
@@ -1661,20 +1681,20 @@ export default function ContrattiPage() {
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-8 mb-16">
+                        <div className="grid grid-cols-2 gap-12 mb-16">
                           <div className="space-y-4">
                             <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Modalità di Pagamento</h3>
-                            <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
+                            <div className="p-5 bg-slate-50 rounded-2xl border border-slate-200">
                               <p className="text-[10px] font-black uppercase text-slate-700">{selectedViewContract?.paymentMethod?.replace('_', ' ')}</p>
                               {selectedViewContract?.paymentMethod === 'bonifico' && (
-                                <div className="mt-2 space-y-1">
+                                <div className="mt-3 space-y-1">
                                   <p className="text-[9px] text-slate-500 font-bold uppercase">Coordinate Bancarie Chemichal S.p.A.</p>
-                                  <p className="text-xs font-mono font-bold text-primary">IT26T0542441990000000155732</p>
+                                  <p className="text-xs font-mono font-bold text-primary tracking-tighter">IT26T0542441990000000155732</p>
                                 </div>
                               )}
                               {selectedViewContract?.installments && selectedViewContract.installments.length > 0 && (
-                                <div className="mt-4 pt-4 border-t border-dashed border-slate-300 space-y-2">
-                                  <p className="text-[9px] font-black uppercase text-slate-500">Piano di Ammortamento Rateale</p>
+                                <div className="mt-5 pt-5 border-t border-dashed border-slate-300 space-y-2">
+                                  <p className="text-[9px] font-black uppercase text-slate-500 tracking-widest">Piano Rateale</p>
                                   {selectedViewContract.installments.map((inst, i) => (
                                     <div key={i} className="flex justify-between text-[10px] font-medium text-slate-600">
                                       <span>Rata {i+1} ({inst.date})</span>
@@ -1685,18 +1705,18 @@ export default function ContrattiPage() {
                               )}
                             </div>
                           </div>
-                          <div className="space-y-2 bg-slate-50 p-6 rounded-2xl border border-slate-200 shadow-inner h-fit self-end">
-                            <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase">
-                              <span>Totale Servizi (Imponibile)</span>
+                          <div className="space-y-3 bg-slate-50 p-8 rounded-[2.5rem] border border-slate-200 shadow-inner h-fit self-end">
+                            <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+                              <span>Imponibile</span>
                               <span>€{selectedViewContract?.value?.toLocaleString('it-IT')}</span>
                             </div>
-                            <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase">
-                              <span>IVA (22%)</span>
+                            <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+                              <span>IVA 22%</span>
                               <span>€{(selectedViewContract?.value! * 0.22).toLocaleString('it-IT')}</span>
                             </div>
-                            <div className="h-px bg-slate-200 my-2"></div>
-                            <div className="flex justify-between text-lg font-black text-primary">
-                              <span>TOTALE CONTRATTO</span>
+                            <div className="h-px bg-slate-300 my-2"></div>
+                            <div className="flex justify-between text-xl font-black text-primary">
+                              <span>TOTALE</span>
                               <span>€{(selectedViewContract?.value! * 1.22).toLocaleString('it-IT')}</span>
                             </div>
                           </div>
@@ -1704,21 +1724,21 @@ export default function ContrattiPage() {
 
                         <div className="mt-auto pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-200">
                           <div className="flex-1">
-                            <p className="text-[9px] font-black uppercase text-slate-400 mb-12">Il Committente (Sottoscrizione Digitale)</p>
+                            <p className="text-[9px] font-black uppercase text-slate-400 mb-12 tracking-widest">Il Committente (Sottoscrizione Digitale)</p>
                             {selectedViewContract?.signature?.data && <img src={selectedViewContract.signature.data} alt="Firma" className="h-16 object-contain" />}
                             {selectedViewContract?.signature?.method === 'otp' && (
-                              <div className="text-[9px] font-black text-green-600 italic p-3 bg-green-50 rounded-xl border border-green-100 flex items-center gap-2">
-                                <CheckCircle className="h-3 w-3" /> Validato tramite OTP WhatsApp il {selectedViewContract.signature.otpDetails?.timestamp && format(parseISO(selectedViewContract.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}
+                              <div className="text-[10px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100 flex items-center gap-2">
+                                <CheckCircle className="h-4 w-4" /> Validato tramite OTP WhatsApp il {selectedViewContract.signature.otpDetails?.timestamp && format(parseISO(selectedViewContract.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}
                               </div>
                             )}
                             {selectedViewContract?.signature?.method === 'email_otp' && (
-                              <div className="text-[9px] font-black text-green-600 italic p-3 bg-green-50 rounded-xl border border-green-100 flex items-center gap-2">
-                                <CheckCircle className="h-3 w-3" /> Validato tramite OTP Email il {selectedViewContract.signature.otpDetails?.timestamp && format(parseISO(selectedViewContract.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}
+                              <div className="text-[10px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100 flex items-center gap-2">
+                                <CheckCircle className="h-4 w-4" /> Validato tramite OTP Email il {selectedViewContract.signature.otpDetails?.timestamp && format(parseISO(selectedViewContract.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}
                               </div>
                             )}
                           </div>
                           <div className="flex-1 text-right">
-                            <p className="text-[9px] font-black uppercase text-slate-400 mb-12">Per Accettazione Chemichal S.p.A.</p>
+                            <p className="text-[9px] font-black uppercase text-slate-400 mb-12 tracking-widest">Per Accettazione Chemichal S.p.A.</p>
                             <p className="text-sm font-black text-slate-800 uppercase">{allUsers.find(u => u.id === selectedViewContract?.createdBy)?.name}</p>
                           </div>
                         </div>
