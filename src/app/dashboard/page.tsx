@@ -134,7 +134,8 @@ export default function DashboardPage() {
       return (job.status !== 'draft' && job.status !== 'archived' && job.status !== 'scheduled') && isWithinInterval(jobDate, { start, end });
     });
 
-    const totalRevenue = jobsInPeriod.reduce((acc, job) => acc + (job.value || 0), 0);
+    // Fatturato Periodo: Imponibile + IVA 22%
+    const totalRevenue = jobsInPeriod.reduce((acc, job) => acc + (job.value + (job.value * 0.22)), 0);
     
     let daIncassareTotal = 0; 
     let insolutiTotal = 0;
@@ -155,9 +156,14 @@ export default function DashboardPage() {
         if (residual > 0.01) {
           const jobDate = parseISO(job.startDate);
           const daysPassed = differenceInDays(now, jobDate);
+          
+          // Insoluti Globali: a prescindere dal periodo impostato, se stipulati > 60gg fa
           if (daysPassed > 60) {
             insolutiTotal += residual;
-          } else if (isWithinInterval(jobDate, { start, end })) {
+          } 
+          
+          // Da Incassare: solo per i contratti stipulati nel periodo di filtro corrente
+          if (isWithinInterval(jobDate, { start, end })) {
             daIncassareTotal += residual;
           }
         }
@@ -178,9 +184,9 @@ export default function DashboardPage() {
     const newClients = accessibleData.clients.filter(client => client.createdAt && isWithinInterval(parseISO(client.createdAt), { start, end })).length;
 
     return [
-      { name: "Fatturato Periodo", value: `€${totalRevenue.toLocaleString('it-IT')}`, icon: Euro, color: "text-green-600", bg: "bg-green-100", description: "Valore acquisito nel periodo" },
-      { name: "Da Incassare", value: `€${daIncassareTotal.toLocaleString('it-IT')}`, icon: Wallet, color: "text-blue-600", bg: "bg-blue-100", description: "Residui contratti periodo" },
-      { name: "Insoluti Globali", value: `€${insolutiTotal.toLocaleString('it-IT')}`, icon: AlertTriangle, color: "text-red-600", bg: "bg-red-100", description: "Oltre 60gg dalla stipula" },
+      { name: "Fatturato Periodo", value: `€${totalRevenue.toLocaleString('it-IT')}`, icon: Euro, color: "text-green-600", bg: "bg-green-100", description: "Imponibile + IVA nel periodo" },
+      { name: "Da Incassare (Periodo)", value: `€${daIncassareTotal.toLocaleString('it-IT')}`, icon: Wallet, color: "text-blue-600", bg: "bg-blue-100", description: "Residui contratti periodo" },
+      { name: "Insoluti Globali", value: `€${insolutiTotal.toLocaleString('it-IT')}`, icon: AlertTriangle, color: "text-red-600", bg: "bg-red-100", description: "Oltre 60gg dalla stipula (Totale)" },
       { name: "Scadenze in Attesa", value: pendingDeadlines.toString(), icon: Clock, color: "text-orange-600", bg: "bg-orange-100", description: "Pianificazioni nel periodo" },
       { name: "Scadenze Eseguite", value: completedDeadlines.toString(), icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-100", description: "Interventi chiusi nel periodo" },
       { name: "Nuovi Clienti", value: newClients.toString(), icon: UserPlus, color: "text-purple-600", bg: "bg-purple-100", description: "Acquisiti nel periodo" },
@@ -219,7 +225,7 @@ export default function DashboardPage() {
 
     const clientRevenue: Record<string, number> = {};
     periodJobs.forEach(job => {
-      if (job.clientId) clientRevenue[job.clientId] = (clientRevenue[job.clientId] || 0) + (job.value || 0);
+      if (job.clientId) clientRevenue[job.clientId] = (clientRevenue[job.clientId] || 0) + (job.value + (job.value * 0.22));
     });
 
     const sortedClients = Object.entries(clientRevenue)
