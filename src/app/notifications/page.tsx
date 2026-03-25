@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -24,7 +23,10 @@ import {
   Search,
   Filter,
   Users,
-  Briefcase
+  Briefcase,
+  Send,
+  MessageCircle,
+  CornerDownRight
 } from "lucide-react";
 import { useNotifications } from "@/lib/contexts/NotificationsContext";
 import { useUser } from "@/firebase";
@@ -34,14 +36,19 @@ import { cn } from "@/lib/utils";
 import { Notification } from "@/lib/types";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
+import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/hooks/use-toast";
 
 export default function NotificationsPage() {
-  const { notifications, updateStatus, deleteNotification, markAsRead } = useNotifications();
+  const { notifications, updateStatus, deleteNotification, markAsRead, addReply } = useNotifications();
   const { user: authUser } = useUser();
   const { users } = useUsers();
+  const { toast } = useToast();
   
   const [activeTab, setActiveTab] = useState<'pending' | 'completed' | 'archived'>('pending');
   const [searchQuery, setSearchQuery] = useState("");
+  const [replyingTo, setReplyingTo] = useState<string | null>(null);
+  const [replyText, setReplyText] = useState("");
 
   const currentUserProfile = useMemo(() => {
     if (!authUser) return null;
@@ -86,6 +93,15 @@ export default function NotificationsPage() {
       case 'status_change': return <CheckCircle2 className="h-5 w-5 text-green-600" />;
       default: return <Info className="h-5 w-5 text-blue-600" />;
     }
+  };
+
+  const handleSendReply = (notifId: string) => {
+    if (!replyText.trim() || !currentUserProfile) return;
+    
+    addReply(notifId, replyText.trim(), currentUserProfile.id, currentUserProfile.name);
+    setReplyText("");
+    setReplyingTo(null);
+    toast({ title: "Risposta Inviata", description: "La comunicazione è stata aggiornata." });
   };
 
   return (
@@ -171,46 +187,95 @@ export default function NotificationsPage() {
                       <h3 className="text-lg font-black tracking-tight uppercase text-slate-800">{n.title}</h3>
                     </div>
                     
-                    {isAdminOrOffice && (
-                      <div className="flex gap-2">
-                        {n.status === 'pending' && (
-                          <Button 
-                            size="sm" 
-                            variant="outline" 
-                            className="h-8 rounded-lg font-black text-[9px] uppercase border-green-200 text-green-600 hover:bg-green-50"
-                            onClick={() => { updateStatus(n.id, 'completed'); markAsRead(n.id); }}
-                          >
-                            <Check className="h-3 w-3 mr-1" /> Completa
-                          </Button>
-                        )}
-                        {n.status !== 'archived' && (
-                          <Button 
-                            size="sm" 
-                            variant="outline" 
-                            className="h-8 rounded-lg font-black text-[9px] uppercase border-slate-200 text-slate-500 hover:bg-slate-50"
-                            onClick={() => { updateStatus(n.id, 'archived'); markAsRead(n.id); }}
-                          >
-                            <Archive className="h-3 w-3 mr-1" /> Archivia
-                          </Button>
-                        )}
+                    <div className="flex gap-2">
+                      {n.type === 'suspension' && !n.metadata?.reply && !isAdminOrOffice && n.status === 'pending' && (
                         <Button 
                           size="sm" 
-                          variant="ghost" 
-                          className="h-8 w-8 p-0 rounded-lg text-destructive hover:bg-red-50"
-                          onClick={() => deleteNotification(n.id)}
+                          variant="outline" 
+                          className="h-8 rounded-lg font-black text-[9px] uppercase border-primary text-primary hover:bg-primary/5"
+                          onClick={() => setReplyingTo(replyingTo === n.id ? null : n.id)}
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <MessageCircle className="h-3 w-3 mr-1" /> {replyingTo === n.id ? 'Annulla' : 'Rispondi all\'Ufficio'}
                         </Button>
-                      </div>
-                    )}
+                      )}
+
+                      {isAdminOrOffice && (
+                        <>
+                          {n.status === 'pending' && (
+                            <Button 
+                              size="sm" 
+                              variant="outline" 
+                              className="h-8 rounded-lg font-black text-[9px] uppercase border-green-200 text-green-600 hover:bg-green-50"
+                              onClick={() => { updateStatus(n.id, 'completed'); markAsRead(n.id); }}
+                            >
+                              <Check className="h-3 w-3 mr-1" /> Completa
+                            </Button>
+                          )}
+                          {n.status !== 'archived' && (
+                            <Button 
+                              size="sm" 
+                              variant="outline" 
+                              className="h-8 rounded-lg font-black text-[9px] uppercase border-slate-200 text-slate-500 hover:bg-slate-50"
+                              onClick={() => { updateStatus(n.id, 'archived'); markAsRead(n.id); }}
+                            >
+                              <Archive className="h-3 w-3 mr-1" /> Archivia
+                            </Button>
+                          )}
+                          <Button 
+                            size="sm" 
+                            variant="ghost" 
+                            className="h-8 w-8 p-0 rounded-lg text-destructive hover:bg-red-50"
+                            onClick={() => deleteNotification(n.id)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </>
+                      )}
+                    </div>
                   </div>
 
                   <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 text-sm text-slate-600 font-medium leading-relaxed whitespace-pre-wrap">
                     {n.message}
                   </div>
 
+                  {n.metadata?.reply && (
+                    <div className="mt-4 p-4 bg-primary/[0.03] border border-primary/10 rounded-2xl relative animate-in slide-in-from-top-2">
+                      <div className="absolute -top-3 left-6 px-2 bg-white text-[9px] font-black uppercase text-primary border rounded-full flex items-center gap-1.5 shadow-sm">
+                        <CornerDownRight className="h-2.5 w-2.5" /> Risposta del Consulente
+                      </div>
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-black uppercase text-slate-500">{n.metadata.reply.authorName}</span>
+                          <span className="text-[9px] font-bold text-slate-400">{n.metadata.reply.createdAt}</span>
+                        </div>
+                        <p className="text-sm font-medium text-slate-700 italic">"{n.metadata.reply.message}"</p>
+                      </div>
+                    </div>
+                  )}
+
+                  {replyingTo === n.id && (
+                    <div className="mt-4 space-y-3 animate-in slide-in-from-top-4 duration-300">
+                      <Label className="text-[10px] font-black uppercase text-primary ml-1">Tua Risposta / Chiarimento</Label>
+                      <Textarea 
+                        placeholder="Inserisci qui i chiarimenti richiesti o conferma l'integrazione dei dati..."
+                        className="min-h-[100px] rounded-2xl border-primary/20 bg-slate-50 shadow-inner"
+                        value={replyText}
+                        onChange={(e) => setReplyText(e.target.value)}
+                      />
+                      <div className="flex justify-end">
+                        <Button 
+                          className="rounded-xl font-black text-xs uppercase h-10 gap-2 shadow-lg shadow-primary/20"
+                          onClick={() => handleSendReply(n.id)}
+                          disabled={!replyText.trim()}
+                        >
+                          Invia Risposta <Send className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+
                   {n.metadata && (
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
                       <div className="flex items-center gap-2 text-[10px] font-black text-slate-500 uppercase">
                         <Building2 className="h-3 w-3 text-primary" />
                         <span>{n.metadata.clientName}</span>

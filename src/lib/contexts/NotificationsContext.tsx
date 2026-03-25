@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { createContext, useContext, useMemo, useCallback } from 'react';
@@ -18,6 +17,7 @@ interface NotificationsContextType {
   markAllAsRead: () => void;
   updateStatus: (id: string, status: Notification['status']) => void;
   deleteNotification: (id: string) => void;
+  addReply: (id: string, replyMessage: string, authorId: string, authorName: string) => void;
   clearAll: () => void;
 }
 
@@ -78,6 +78,28 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
     });
   };
 
+  const addReply = (id: string, replyMessage: string, authorId: string, authorName: string) => {
+    if (!firestore) return;
+    const docRef = doc(firestore, 'notifications', id);
+    const reply = {
+      message: replyMessage,
+      authorId,
+      authorName,
+      createdAt: format(new Date(), 'dd/MM/yyyy HH:mm')
+    };
+    updateDoc(docRef, { 
+      'metadata.reply': reply,
+      status: 'completed',
+      read: false // Mark as unread so the original author sees the reply
+    }).catch(async () => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: docRef.path,
+        operation: 'update',
+        requestResourceData: { reply },
+      }));
+    });
+  };
+
   const deleteNotification = (id: string) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'notifications', id);
@@ -129,8 +151,9 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
       addNotification, 
       markAsRead, 
       markAllAsRead, 
-      updateStatus,
+      updateStatus, 
       deleteNotification,
+      addReply,
       clearAll 
     }}>
       {children}

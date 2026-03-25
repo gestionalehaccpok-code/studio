@@ -31,6 +31,12 @@ export interface Notification {
     authorId?: string;
     authorName?: string;
     consultantId?: string;
+    reply?: {
+      message: string;
+      authorId: string;
+      authorName: string;
+      createdAt: string;
+    };
   };
 }
 
