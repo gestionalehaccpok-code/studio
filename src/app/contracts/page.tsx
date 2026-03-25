@@ -196,6 +196,7 @@ export default function ContrattiPage() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
+  const [isScanningTrainees, setIsScanningTrainees] = useState(false);
   const [clientSearch, setClientSearch] = useState("");
   const [selectedWizardCategory, setSelectedWizardCategory] = useState<string>("all");
   const [selectedWizardSubcategory, setSelectedWizardSubcategory] = useState<string>("all");
@@ -262,6 +263,25 @@ export default function ContrattiPage() {
       return allClients.filter(c => (c.assignedUserIds || []).includes(myId));
     }
   }, [allClients, currentUserProfile]);
+
+  const previousTraineesOfClient = useMemo(() => {
+    if (!newContractData.clientId) return [];
+    const clientJobs = allJobs.filter(j => j.clientId === newContractData.clientId);
+    const trainees: TraineeInfo[] = [];
+    const seenNames = new Set<string>();
+
+    clientJobs.forEach(j => {
+      j.items?.forEach(item => {
+        item.trainees?.forEach(t => {
+          if (!seenNames.has(t.name.toLowerCase())) {
+            trainees.push(t);
+            seenNames.add(t.name.toLowerCase());
+          }
+        });
+      });
+    });
+    return trainees;
+  }, [allJobs, newContractData.clientId]);
 
   const accessibleQuotes = useMemo(() => {
     if (!currentUserProfile || !isMounted) return [];
@@ -642,98 +662,46 @@ export default function ContrattiPage() {
     }
   };
 
-  const handleAddGlobalCheck = (contractId: string) => {
-    if (!newGlobalCheckLabel.trim()) return;
-    const job = allJobs.find(j => j.id === contractId);
-    if (!job) return;
-    const newItem: OperationalChecklistItem = { 
-      id: `chk-custom-${Date.now()}`, 
-      label: newGlobalCheckLabel.trim(), 
-      completed: false 
-    };
-    const next = [...(job.globalChecklist || []), newItem];
-    updateJob(contractId, { globalChecklist: next });
-    setNewGlobalCheckLabel("");
-  };
+  const handleTraineeAiScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || targetTraineeItemIdx === null) return;
 
-  const handleRemoveGlobalCheck = (contractId: string, checkId: string) => {
-    const job = allJobs.find(j => j.id === contractId);
-    if (!job) return;
-    const next = (job.globalChecklist || []).filter(c => c.id !== checkId);
-    updateJob(contractId, { globalChecklist: next });
-  };
-
-  const handleAddItemCheck = (contractId: string, itemIdx: number) => {
-    const label = newItemCheckLabels[itemIdx];
-    if (!label?.trim()) return;
-    const job = allJobs.find(j => j.id === contractId);
-    if (!job || !job.items) return;
-    const nextItems = JSON.parse(JSON.stringify(job.items));
-    const newItem: OperationalChecklistItem = { 
-      id: `chk-item-custom-${Date.now()}`, 
-      label: label.trim(), 
-      completed: false 
-    };
-    nextItems[itemIdx].operationalChecklist = [...(nextItems[itemIdx].operationalChecklist || []), newItem];
-    updateJob(contractId, { items: nextItems });
-    setNewItemCheckLabels({ ...newItemCheckLabels, [itemIdx]: "" });
-  };
-
-  const handleRemoveItemCheck = (contractId: string, itemIdx: number, checkId: string) => {
-    const job = allJobs.find(j => j.id === contractId);
-    if (!job || !job.items) return;
-    const nextItems = JSON.parse(JSON.stringify(job.items));
-    nextItems[itemIdx].operationalChecklist = (nextItems[itemIdx].operationalChecklist || []).filter((c: any) => c.id !== checkId);
-    updateJob(contractId, { items: nextItems });
-  };
-
-  const handleConfirmSuspension = () => {
-    if (viewingOperationalId === null || targetSuspensionIdx === null || !suspensionReason.trim() || !currentUserProfile) return;
-    
-    const job = allJobs.find(j => j.id === viewingOperationalId);
-    if (!job || !job.items) return;
-
-    const nextItems = JSON.parse(JSON.stringify(job.items));
-    const item = nextItems[targetSuspensionIdx];
-    
-    nextItems[targetSuspensionIdx] = {
-      ...item,
-      status: 'suspended',
-      suspensionInfo: {
-        reason: suspensionReason.trim(),
-        date: format(new Date(), 'dd/MM/yyyy HH:mm'),
-        authorId: currentUserProfile.id
+    setIsScanningTrainees(true);
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      const base64 = event.target?.result as string;
+      try {
+        const result = await extractTraineeData({ imageDataUri: base64 });
+        if (result.trainees && result.trainees.length > 0) {
+          const nextItems = [...(newContractData.items || [])];
+          const item = nextItems[targetTraineeItemIdx];
+          const newTrainees = result.trainees.map(t => ({ ...t, id: `TRN-${Date.now()}-${Math.random()}`, isFree: false }));
+          item.trainees = [...(item.trainees || []), ...newTrainees];
+          item.qty = item.trainees.length;
+          setNewContractData({ ...newContractData, items: nextItems });
+          toast({ title: "Scansione Completata", description: `Estratti ${newTrainees.length} corsisti.` });
+        }
+      } catch (err) {
+        toast({ title: "Errore Scansione", variant: "destructive" });
+      } finally {
+        setIsScanningTrainees(false);
+        if (traineeFileInputRef.current) traineeFileInputRef.current.value = "";
       }
     };
+    reader.readAsDataURL(file);
+  };
 
-    updateJob(viewingOperationalId, { items: nextItems });
-
-    const client = allClients.find(c => c.id === job.clientId);
-    const consultantId = client?.assignedUserIds?.find(uid => {
-      const u = allUsers.find(x => x.id === uid);
-      return u && (u.role === 'consulente' || u.role === 'capo area');
-    }) || job.createdBy;
-
-    addNotification({
-      title: "Sospensione Lavorazione",
-      message: `Sospeso servizio ${item.name} per la pratica ${job.id}. Motivo: ${suspensionReason.trim()}`,
-      type: 'suspension',
-      metadata: {
-        contractId: job.id,
-        clientId: job.clientId,
-        clientName: client?.name,
-        serviceName: item.name,
-        reason: suspensionReason.trim(),
-        authorId: currentUserProfile.id,
-        authorName: currentUserProfile.name,
-        consultantId: consultantId
-      }
-    });
-
-    setIsSuspensionModalOpen(false);
-    setTargetSuspensionIdx(null);
-    setSuspensionReason("");
-    toast({ title: "Sospensione Segnalata" });
+  const handleImportSelectedTrainees = () => {
+    if (targetTraineeItemIdx === null || selectedImportTraineeIds.length === 0) return;
+    const nextItems = [...(newContractData.items || [])];
+    const item = nextItems[targetTraineeItemIdx];
+    const toAdd = previousTraineesOfClient.filter(t => selectedImportTraineeIds.includes(t.id!)).map(t => ({ ...t, id: `TRN-IMP-${Date.now()}-${Math.random()}`, isFree: false }));
+    item.trainees = [...(item.trainees || []), ...toAdd];
+    item.qty = item.trainees.length;
+    setNewContractData({ ...newContractData, items: nextItems });
+    setIsImportTraineeModalOpen(false);
+    setSelectedImportTraineeIds([]);
+    toast({ title: "Corsisti Importati" });
   };
 
   const selectedViewContract = useMemo(() => allJobs.find(j => j.id === viewingContractId), [allJobs, viewingContractId]);
@@ -801,7 +769,7 @@ export default function ContrattiPage() {
     if (editingPaymentId) nextPayments = nextPayments.map(p => p.id === editingPaymentId ? payment : p);
     else nextPayments.push(payment);
     
-    const totalCollected = (selectedPaymentContract.initialPayment || 0) + nextPayments.reduce((acc, p) => acc + p.amount, 0) + (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+    const totalCollected = (selectedPaymentContract.initialPayment || 0) + nextPayments.reduce((acc, p) => acc + p.amount, 0) + (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
     const totalDue = selectedPaymentContract.value + (selectedPaymentContract.value * 0.22);
     let status: PaymentStatus = totalCollected >= totalDue - 0.01 ? 'saldato' : (selectedPaymentContract.installments && selectedPaymentContract.installments.length > 0 ? 'pagamento_rateale' : 'parziale');
     
@@ -1197,23 +1165,59 @@ export default function ContrattiPage() {
                           </div>
                           {isFormazione && (
                             <div className="pt-6 border-t border-dashed space-y-6">
-                              <h5 className="text-[10px] font-black uppercase text-primary flex items-center gap-2"><Users className="h-4 w-4" /> Gestione Partecipanti ({item.trainees?.length || 0})</h5>
+                              <div className="flex items-center justify-between">
+                                <h5 className="text-[10px] font-black uppercase text-primary flex items-center gap-2"><Users className="h-4 w-4" /> Gestione Partecipanti ({item.trainees?.length || 0})</h5>
+                                <div className="flex gap-2">
+                                  <Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2" onClick={() => { setTargetTraineeItemIdx(idx); setIsImportTraineeModalOpen(true); }}>
+                                    <Import className="h-3 w-3" /> Importa Corsisti
+                                  </Button>
+                                  <Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-primary text-primary" onClick={() => { setTargetTraineeItemIdx(idx); traineeFileInputRef.current?.click(); }}>
+                                    <Scan className="h-3 w-3" /> Scan AI Lista
+                                  </Button>
+                                </div>
+                              </div>
                               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                 {item.trainees?.map((t, tIdx) => (
                                   <div key={tIdx} className="p-4 bg-slate-50 rounded-2xl flex items-center justify-between border group/t">
-                                    <div className="min-w-0 pr-2"><p className="text-xs font-black uppercase truncate">{t.name}</p><p className="text-[9px] font-bold text-muted-foreground uppercase">{t.jobRole} • {t.birthPlace}</p></div>
-                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover/t:opacity-100 transition-opacity" onClick={() => { const next = [...(newContractData.items||[])]; next[idx].trainees = next[idx].trainees?.filter((_, ti)=>ti!==tIdx); setNewContractData({...newContractData, items: next}); }}><X className="h-4 w-4" /></Button>
+                                    <div className="min-w-0 pr-2">
+                                      <div className="flex items-center gap-2">
+                                        <p className="text-xs font-black uppercase truncate">{t.name}</p>
+                                        {t.isFree && <Badge className="bg-green-600 text-[7px] h-3.5 px-1 uppercase font-black">Omaggio</Badge>}
+                                      </div>
+                                      <p className="text-[9px] font-bold text-muted-foreground uppercase">{t.jobRole} • {t.birthPlace} ({t.birthDate})</p>
+                                    </div>
+                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover/t:opacity-100 transition-opacity" onClick={() => { 
+                                      const next = [...(newContractData.items||[])]; 
+                                      next[idx].trainees = next[idx].trainees?.filter((_, ti)=>ti!==tIdx); 
+                                      next[idx].qty = next[idx].trainees?.length || 1;
+                                      setNewContractData({...newContractData, items: next}); 
+                                    }}><X className="h-4 w-4" /></Button>
                                   </div>
                                 ))}
                               </div>
                               <div className="p-6 bg-slate-50/50 rounded-3xl border border-dashed space-y-4">
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                   <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Nominativo</Label><Input className="h-9 text-xs" value={traineeForm.name} onChange={e=>setTraineeForm({...traineeForm, name:e.target.value})} /></div>
                                   <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Mansione</Label><Input className="h-9 text-xs" value={traineeForm.jobRole} onChange={e=>setTraineeForm({...traineeForm, jobRole:e.target.value})} /></div>
                                   <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Luogo Nascita</Label><Input className="h-9 text-xs" value={traineeForm.birthPlace} onChange={e=>setTraineeForm({...traineeForm, birthPlace:e.target.value})} /></div>
                                   <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Data Nascita</Label><Input type="date" className="h-9 text-xs" value={traineeForm.birthDate} onChange={e=>setTraineeForm({...traineeForm, birthDate:e.target.value})} /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Email</Label><Input type="email" className="h-9 text-xs" value={traineeForm.email} onChange={e=>setTraineeForm({...traineeForm, email:e.target.value})} /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Telefono</Label><Input className="h-9 text-xs" value={traineeForm.phone} onChange={e=>setTraineeForm({...traineeForm, phone:e.target.value})} /></div>
                                 </div>
-                                <Button variant="outline" className="w-full h-10 font-bold gap-2" onClick={()=>{ if(!traineeForm.name) return; const next = [...(newContractData.items||[])]; next[idx].trainees = [...(next[idx].trainees||[]), {...traineeForm, id:`T-${Date.now()}`}]; setNewContractData({...newContractData, items: next}); setTraineeForm({name:"", birthPlace:"", birthDate:"", jobRole:"", email:"", phone:"", isFree:false}); }}><Plus className="h-4 w-4" /> Aggiungi Corsista</Button>
+                                <div className="flex items-center gap-4">
+                                  <div className="flex items-center space-x-2">
+                                    <Checkbox id="isFree" checked={traineeForm.isFree} onCheckedChange={(v) => setTraineeForm({...traineeForm, isFree: !!v})} />
+                                    <Label htmlFor="isFree" className="text-[10px] font-black uppercase text-green-600 cursor-pointer">Segna come Omaggio</Label>
+                                  </div>
+                                  <Button variant="outline" className="flex-1 h-10 font-bold gap-2" onClick={()=>{ 
+                                    if(!traineeForm.name) return; 
+                                    const next = [...(newContractData.items||[])]; 
+                                    next[idx].trainees = [...(next[idx].trainees||[]), {...traineeForm, id:`T-${Date.now()}`}]; 
+                                    next[idx].qty = next[idx].trainees.length;
+                                    setNewContractData({...newContractData, items: next}); 
+                                    setTraineeForm({name:"", birthPlace:"", birthDate:"", jobRole:"", email:"", phone:"", isFree:false}); 
+                                  }}><Plus className="h-4 w-4" /> Aggiungi Corsista</Button>
+                                </div>
                               </div>
                             </div>
                           )}
@@ -1350,6 +1354,41 @@ export default function ContrattiPage() {
                 {wizardStep < 6 && <Button onClick={handleNextStep} className="font-black h-12 px-12 rounded-xl gap-2 shadow-lg">Prosegui <ArrowRight className="h-4 w-4" /></Button>}
                 {wizardStep === 6 && <Button onClick={()=>handleSaveContract('active')} disabled={signatureMethod==='grafica' ? !hasSignature : enteredOtp!==randomOtp} className="font-black h-12 px-12 rounded-xl bg-primary text-white shadow-xl gap-2">Finalizza ed Acquisisci</Button>}
               </div>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Importa Corsisti */}
+        <Dialog open={isImportTraineeModalOpen} onOpenChange={setIsImportTraineeModalOpen}>
+          <DialogContent className="sm:max-w-[600px] max-h-[80vh] flex flex-col p-0">
+            <DialogHeader className="p-6 border-b bg-slate-50/50">
+              <DialogTitle className="text-xl font-black flex items-center gap-2 uppercase tracking-tight">
+                <Users className="h-6 w-6 text-primary" /> Seleziona Corsisti da Importare
+              </DialogTitle>
+              <DialogDescription className="text-[10px] font-bold uppercase text-primary">Dati storici del committente</DialogDescription>
+            </DialogHeader>
+            <ScrollArea className="flex-1 p-6">
+              <div className="grid gap-3">
+                {previousTraineesOfClient.map((t) => (
+                  <div key={t.id} className={cn("p-4 rounded-xl border transition-all flex items-center gap-4 cursor-pointer", selectedImportTraineeIds.includes(t.id!) ? "bg-primary/5 border-primary ring-1 ring-primary/10" : "bg-white border-slate-100 hover:border-primary/20")} onClick={() => {
+                    if (selectedImportTraineeIds.includes(t.id!)) setSelectedImportTraineeIds(selectedImportTraineeIds.filter(id => id !== t.id));
+                    else setSelectedImportTraineeIds([...selectedImportTraineeIds, t.id!]);
+                  }}>
+                    <Checkbox checked={selectedImportTraineeIds.includes(t.id!)} onCheckedChange={() => {}} />
+                    <div className="flex-1">
+                      <p className="text-sm font-black uppercase text-slate-800">{t.name}</p>
+                      <p className="text-[10px] font-bold text-muted-foreground uppercase">{t.jobRole} • {t.birthPlace} ({t.birthDate})</p>
+                    </div>
+                  </div>
+                ))}
+                {previousTraineesOfClient.length === 0 && (
+                  <div className="text-center py-12 opacity-30 italic text-sm">Nessun corsista trovato nello storico di questo cliente.</div>
+                )}
+              </div>
+            </ScrollArea>
+            <DialogFooter className="p-6 border-t bg-slate-50/50 flex justify-between">
+              <Button variant="ghost" className="font-bold rounded-xl" onClick={() => setIsImportTraineeModalOpen(false)}>Annulla</Button>
+              <Button onClick={handleImportSelectedTrainees} disabled={selectedImportTraineeIds.length === 0} className="font-black rounded-xl px-10 gap-2">Importa Selezionati ({selectedImportTraineeIds.length})</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -1632,7 +1671,7 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Dettaglio Pratica */}
+        {/* Modal Visualizzazione Dettaglio */}
         <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
           <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
@@ -1759,7 +1798,7 @@ export default function ContrattiPage() {
                         <div className="grid grid-cols-2 gap-12 mb-16" style={{ pageBreakInside: 'avoid' }}>
                           <div className="space-y-4"><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Modalità di Pagamento</h3>
                             <div className="p-5 bg-slate-50 rounded-2xl border border-slate-200"><p className="text-[10px] font-black uppercase text-slate-700">{selectedViewContract?.paymentMethod?.replace('_', ' ')}</p>
-                              {selectedViewContract?.paymentMethod === 'bonifico' && ( <div className="mt-3 space-y-1"><p className="text-[9px] text-slate-500 font-bold uppercase">Coordinate Bancarie Chemichal S.p.A.</p><p className="text-xs font-mono font-bold text-primary tracking-tighter">{IBAN_CHEMICHAL}</p></div> )}
+                              {selectedViewContract?.paymentMethod === 'bonifico' && ( <div className="mt-3 space-y-1"><p className="text-[9px] text-slate-500 font-bold uppercase">Coordinate Bancarie Chemichal S.p.A.</p><p className="text-xs font-mono font-bold text-primary tracking-tighter">IT26T0542441990000000155732</p></div> )}
                               {selectedViewContract?.installments && selectedViewContract.installments.length > 0 && ( <div className="mt-5 pt-5 border-t border-dashed border-slate-300 space-y-2"><p className="text-[9px] font-black uppercase text-slate-500 tracking-widest">Piano Rateale</p>{selectedViewContract.installments.map((inst, i) => ( <div key={i} className="flex justify-between text-[10px] font-medium text-slate-600"><span>Rata {i+1} ({inst.date})</span><span className="font-bold">€{inst.amount.toLocaleString('it-IT')}</span></div> ))}</div> )}
                             </div>
                           </div>
@@ -1802,7 +1841,7 @@ export default function ContrattiPage() {
         </Dialog>
 
         {/* Input File Hidden */}
-        <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*" />
+        <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*" onChange={handleTraineeAiScan} />
         <input type="file" className="hidden" ref={attachmentInputRef} multiple onChange={async (e)=>{
           const files = e.target.files; if(!files || !currentUserProfile) return; setIsUploadingAttachment(true);
           const newAttachments = [...(newContractData.attachments || [])];
