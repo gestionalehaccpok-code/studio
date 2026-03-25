@@ -168,6 +168,14 @@ export interface ContractLineItem {
   operationalChecklist?: OperationalChecklistItem[];
 }
 
+export interface TaxDocument {
+  id: string;
+  name: string;
+  type: 'pro-forma' | 'fattura';
+  url: string;
+  uploadedAt: string;
+}
+
 export interface Contract {
   id: string;
   clientId: string;
@@ -212,6 +220,7 @@ export interface Contract {
   };
   officeNotes?: string;
   attachments?: Array<{ name: string, size: string, url?: string }>;
+  taxDocuments?: TaxDocument[];
   globalAssignedToIds?: string[];
   globalChecklist?: OperationalChecklistItem[];
   globalStatus?: 'pending' | 'in_progress' | 'completed';
