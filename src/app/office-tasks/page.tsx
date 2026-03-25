@@ -251,6 +251,7 @@ export default function OfficeTasksPage() {
     ];
     
     let newGlobalStatus: 'pending' | 'in_progress' | 'completed' = job.globalStatus || 'pending';
+    const oldStatus = job.globalStatus || 'pending';
     
     if (allChecklistItems.length > 0) {
       const completedCount = allChecklistItems.filter((c: any) => c.completed).length;
@@ -270,6 +271,31 @@ export default function OfficeTasksPage() {
       globalChecklist: updatedGlobalChecklist,
       globalStatus: newGlobalStatus 
     });
+
+    // Notifiche di stato per il consulente
+    if (newGlobalStatus === 'in_progress' && oldStatus === 'pending') {
+      addNotification({
+        title: "Pratica in Lavorazione",
+        message: `L'ufficio ha preso in carico la lavorazione della tua pratica ${job.id} (${clients.find(c=>c.id===job.clientId)?.name}).`,
+        type: 'status_change',
+        metadata: {
+          contractId: job.id,
+          consultantId: job.createdBy
+        }
+      });
+    }
+
+    if (newGlobalStatus === 'completed' && oldStatus !== 'completed') {
+      addNotification({
+        title: "Lavorazione Completata",
+        message: `La lavorazione della pratica ${job.id} (${clients.find(c=>c.id===job.clientId)?.name}) è stata ultimata dall'ufficio.`,
+        type: 'status_change',
+        metadata: {
+          contractId: job.id,
+          consultantId: job.createdBy
+        }
+      });
+    }
   };
 
   const handleConfirmSuspension = () => {

@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -67,11 +68,11 @@ export default function NotificationsPage() {
       const myTeamIds = [myId, ...myManagedIds];
 
       base = base.filter(n => {
-        // Rettifiche inviate dall'utente stesso
-        if (n.type === 'rectification' && n.metadata?.authorId === myId) return true;
+        // Notifiche inviate dall'utente stesso (es. rettifiche)
+        if (n.metadata?.authorId === myId) return true;
         
-        // Sospensioni indirizzate all'utente (consulente assegnato o capo area del team)
-        if (n.type === 'suspension' && n.metadata?.consultantId && myTeamIds.includes(n.metadata.consultantId)) return true;
+        // Notifiche indirizzate all'utente (consulente assegnato o capo area del team)
+        if (n.metadata?.consultantId && myTeamIds.includes(n.metadata.consultantId)) return true;
         
         return false;
       });
@@ -113,7 +114,7 @@ export default function NotificationsPage() {
             <p className="text-muted-foreground font-medium">
               {isAdminOrOffice 
                 ? "Gestione centrale delle richieste e comunicazioni operative." 
-                : "Monitoraggio delle tue segnalazioni e sospensioni lavorazioni."}
+                : "Monitoraggio delle tue segnalazioni e aggiornamenti sulle lavorazioni."}
             </p>
           </div>
           <div className="flex bg-white p-1 rounded-xl shadow-sm border">
@@ -170,6 +171,7 @@ export default function NotificationsPage() {
                   "p-3 rounded-2xl shrink-0",
                   n.type === 'rectification' ? "bg-amber-100 text-amber-600" :
                   n.type === 'suspension' ? "bg-red-100 text-red-600" :
+                  n.type === 'status_change' ? "bg-green-100 text-green-600" :
                   "bg-blue-100 text-blue-600"
                 )}>
                   {getIcon(n.type)}
@@ -180,7 +182,10 @@ export default function NotificationsPage() {
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
                         <Badge variant="outline" className="text-[8px] font-black uppercase bg-white border-slate-200">
-                          {n.type === 'rectification' ? 'Richiesta Rettifica' : n.type === 'suspension' ? 'Sospensione Lavorazione' : n.type}
+                          {n.type === 'rectification' ? 'Richiesta Rettifica' : 
+                           n.type === 'suspension' ? 'Sospensione Lavorazione' : 
+                           n.type === 'status_change' ? 'Aggiornamento Stato' : 
+                           'Notifica Sistema'}
                         </Badge>
                         <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{n.createdAt}</span>
                       </div>
@@ -276,17 +281,21 @@ export default function NotificationsPage() {
 
                   {n.metadata && (
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-                      <div className="flex items-center gap-2 text-[10px] font-black text-slate-500 uppercase">
-                        <Building2 className="h-3 w-3 text-primary" />
-                        <span>{n.metadata.clientName}</span>
-                      </div>
-                      <div className="flex items-center gap-2 text-[10px] font-black text-slate-500 uppercase">
-                        <Briefcase className="h-3 w-3 text-primary" />
-                        <span>{n.metadata.serviceName}</span>
-                      </div>
+                      {n.metadata.clientName && (
+                        <div className="flex items-center gap-2 text-[10px] font-black text-slate-500 uppercase">
+                          <Building2 className="h-3 w-3 text-primary" />
+                          <span>{n.metadata.clientName}</span>
+                        </div>
+                      )}
+                      {n.metadata.serviceName && (
+                        <div className="flex items-center gap-2 text-[10px] font-black text-slate-500 uppercase">
+                          <Briefcase className="h-3 w-3 text-primary" />
+                          <span>{n.metadata.serviceName}</span>
+                        </div>
+                      )}
                       <div className="flex items-center gap-2 text-[10px] font-black text-slate-500 uppercase">
                         <User className="h-3.5 w-3.5 text-primary" />
-                        <span>{n.type === 'rectification' ? `Inviata da: ${n.metadata.authorName}` : `Segnalata da: ${n.metadata.authorName}`}</span>
+                        <span>{n.metadata.authorName ? `Segnalata da: ${n.metadata.authorName}` : 'Sistema'}</span>
                       </div>
                     </div>
                   )}
@@ -298,10 +307,10 @@ export default function NotificationsPage() {
           {filteredNotifications.length === 0 && (
             <div className="flex flex-col items-center justify-center h-64 text-center bg-white rounded-[2.5rem] shadow-sm border border-dashed">
               <div className="p-6 bg-slate-50 rounded-full mb-4">
-                <CheckCircle2 className="h-12 w-12 opacity-10" />
+                <Bell className="h-12 w-12 opacity-10" />
               </div>
               <p className="text-sm font-bold text-slate-400 uppercase tracking-widest">Nessuna notifica presente</p>
-              <p className="text-xs text-muted-foreground italic">Non ci sono comunicazioni pendenti per il tuo profilo.</p>
+              <p className="text-xs text-muted-foreground italic">Non ci sono aggiornamenti pendenti per il tuo profilo.</p>
             </div>
           )}
         </div>

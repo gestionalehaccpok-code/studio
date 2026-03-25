@@ -41,6 +41,7 @@ import { useQuotes } from "@/lib/contexts/QuotesContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
+import { useNotifications } from "@/lib/contexts/NotificationsContext";
 import { useUser } from "@/firebase";
 import { useToast } from "@/hooks/use-toast";
 import { format, addDays, parseISO, startOfDay, endOfDay, isWithinInterval } from "date-fns";
@@ -81,6 +82,7 @@ export default function QuotesPage() {
   const { clients, addClient } = useClients();
   const { services: catalogServices, categories } = useServices();
   const { users } = useUsers();
+  const { addNotification } = useNotifications();
   const { user: authUser } = useUser();
   const { toast } = useToast();
 
@@ -222,6 +224,18 @@ export default function QuotesPage() {
     } as Quote;
 
     addQuote(JSON.parse(JSON.stringify(newQuote)));
+
+    addNotification({
+      title: "Nuovo Preventivo Emesso",
+      message: `Emessa nuova proposta commerciale ${newQuote.id} per il cliente ${newQuote.clientName}.`,
+      type: 'system',
+      metadata: {
+        authorId: currentUserProfile.id,
+        authorName: currentUserProfile.name,
+        clientName: newQuote.clientName
+      }
+    });
+
     setIsNewQuoteOpen(false);
     resetWizard();
     toast({ title: "Preventivo Emesso", description: "La proposta è stata salvata correttamente." });

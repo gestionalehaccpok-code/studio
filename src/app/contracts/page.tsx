@@ -542,6 +542,22 @@ export default function ContrattiPage() {
     if (editingJobId) updateJob(editingJobId, dataToSave);
     else addJob(dataToSave);
 
+    if (status === 'active') {
+      const client = allClients.find(c => c.id === finalContract.clientId);
+      addNotification({
+        title: "Nuovo Contratto Ricevuto",
+        message: `Acquisita nuova pratica ${finalContract.id} per il cliente ${client?.name || 'N/D'}. In attesa di lavorazione ufficio.`,
+        type: 'status_change',
+        metadata: {
+          contractId: finalContract.id,
+          clientId: finalContract.clientId,
+          clientName: client?.name,
+          authorId: currentUserProfile.id,
+          authorName: currentUserProfile.name
+        }
+      });
+    }
+
     setIsNewJobOpen(false);
     resetWizard();
     toast({ title: status === 'active' ? "Contratto Acquisito" : "Bozza Salvata" });
@@ -584,7 +600,22 @@ export default function ContrattiPage() {
     const totalCollected = (selectedPaymentContract.initialPayment || 0) + nextPayments.reduce((acc, p) => acc + p.amount, 0) + (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
     const totalDue = selectedPaymentContract.value + (selectedPaymentContract.value * 0.22);
     let status: PaymentStatus = totalCollected >= totalDue - 0.01 ? 'saldato' : (selectedPaymentContract.installments && selectedPaymentContract.installments.length > 0 ? 'pagamento_rateale' : 'parziale');
+    
     updateJob(selectedPaymentContract.id, { payments: nextPayments, paymentStatus: status });
+
+    if (status === 'saldato' && selectedPaymentContract.paymentStatus !== 'saldato') {
+      addNotification({
+        title: "Contratto Saldato",
+        message: `Il contratto ${selectedPaymentContract.id} per il cliente ${allClients.find(c=>c.id===selectedPaymentContract.clientId)?.name} è stato saldato completamente.`,
+        type: 'status_change',
+        metadata: {
+          contractId: selectedPaymentContract.id,
+          clientId: selectedPaymentContract.clientId,
+          consultantId: selectedPaymentContract.createdBy
+        }
+      });
+    }
+
     setNewPaymentAmount(""); setNewPaymentNote(""); setEditingPaymentId(null);
     toast({ title: editingPaymentId ? "Pagamento Aggiornato" : "Pagamento Registrato" });
   };
@@ -608,7 +639,29 @@ export default function ContrattiPage() {
     if (!selectedPaymentContract || targetInstallmentIdx === null) return;
     const nextInstallments = [...(selectedPaymentContract.installments || [])];
     nextInstallments[targetInstallmentIdx] = { ...nextInstallments[targetInstallmentIdx], paid: true, paidDate: format(parseISO(installmentCollectionDate), 'dd/MM/yyyy') };
-    updateJob(selectedPaymentContract.id, { installments: nextInstallments });
+    
+    const totalCollected = (selectedPaymentContract.initialPayment || 0) + (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0) + nextInstallments.filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+    const totalDue = selectedPaymentContract.value + (selectedPaymentContract.value * 0.22);
+    const isNowSaldato = totalCollected >= totalDue - 0.01;
+
+    updateJob(selectedPaymentContract.id, { 
+      installments: nextInstallments,
+      paymentStatus: isNowSaldato ? 'saldato' : selectedPaymentContract.paymentStatus
+    });
+
+    if (isNowSaldato && selectedPaymentContract.paymentStatus !== 'saldato') {
+      addNotification({
+        title: "Contratto Saldato",
+        message: `Il contratto ${selectedPaymentContract.id} per il cliente ${allClients.find(c=>c.id===selectedPaymentContract.clientId)?.name} è stato saldato completamente con l'incasso dell'ultima rata.`,
+        type: 'status_change',
+        metadata: {
+          contractId: selectedPaymentContract.id,
+          clientId: selectedPaymentContract.clientId,
+          consultantId: selectedPaymentContract.createdBy
+        }
+      });
+    }
+
     setIsConfirmingInstallmentOpen(false); setTargetInstallmentIdx(null);
     toast({ title: "Incasso Rata Registrato" });
   };
@@ -673,6 +726,13 @@ export default function ContrattiPage() {
       toast({ title: "Documento Caricato" });
     } catch (err) { toast({ title: "Errore caricamento", variant: "destructive" }); }
     finally { setIsUploadingFiscal(false); setTargetFiscalType(null); if (fiscalDocInputRef.current) fiscalDocInputRef.current.value = ""; }
+  };
+
+  const handleRemoveFiscalDoc = (docId: string) => {
+    if (!selectedPaymentContract) return;
+    const nextDocs = selectedPaymentContract.taxDocuments?.filter(d => d.id !== docId) || [];
+    updateJob(selectedPaymentContract.id, { taxDocuments: nextDocs });
+    toast({ title: "Documento Rimosso" });
   };
 
   const handleArchiveContract = (id: string) => {

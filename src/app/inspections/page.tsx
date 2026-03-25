@@ -53,6 +53,7 @@ import { useServices } from "@/lib/contexts/ServicesContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useLab } from "@/lib/contexts/LabContext";
 import { useInspections } from "@/lib/contexts/InspectionsContext";
+import { useNotifications } from "@/lib/contexts/NotificationsContext";
 import { useUser } from "@/firebase";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -88,6 +89,7 @@ export default function InspectionsPage() {
   const { user: authUser } = useUser();
   const { shipmentLists, updateShipmentList } = useLab();
   const { reports, addReport, deleteReport } = useInspections();
+  const { addNotification } = useNotifications();
   const { inspectionSettings } = useServices();
   const { toast } = useToast();
   
@@ -291,6 +293,20 @@ export default function InspectionsPage() {
     const cleanReport = JSON.parse(JSON.stringify(newReport));
 
     addReport(cleanReport as InspectionReport);
+
+    addNotification({
+      title: "Nuovo Verbale Ispezione",
+      message: `Finalizzato nuovo verbale d'ispezione ${newReport.id} per il cliente ${client?.name || 'N/D'}.`,
+      type: 'system',
+      metadata: {
+        contractId: newReport.id,
+        clientId: newReport.clientId,
+        clientName: client?.name,
+        authorId: currentUserProfile.id,
+        authorName: currentUserProfile.name
+      }
+    });
+
     setIsNewReportOpen(false);
     resetForm();
     toast({ title: "Verbale Finalizzato" });
