@@ -91,8 +91,10 @@ export default function TeamAnalysisPage() {
         }).length;
 
         const myJobs = jobs.filter(j => j.createdBy === user.id || myClients.some(c => c.id === j.clientId));
+        
+        // Include contratti attivi e archiviati nel calcolo delle performance
         const periodJobs = myJobs.filter(j => {
-          if (j.status === 'draft' || j.status === 'archived' || j.status === 'scheduled') return false;
+          if (j.status === 'draft' || j.status === 'scheduled') return false;
           return isWithinInterval(parseISO(j.startDate), { start, end });
         });
 
@@ -103,7 +105,7 @@ export default function TeamAnalysisPage() {
           return acc + lordo;
         }, 0);
         
-        // Calcolo Incassato sui contratti del periodo (già include IVA nei pagamenti registrati)
+        // Calcolo Incassato reale sui contratti del periodo
         const incassato = periodJobs.reduce((acc, j) => {
           const collected = (j.initialPayment || 0) + 
                             (j.payments || []).reduce((pAcc, p) => pAcc + p.amount, 0) + 
@@ -115,7 +117,8 @@ export default function TeamAnalysisPage() {
         let insoluti = 0;
 
         myJobs.forEach(j => {
-          if (j.status !== 'active') return;
+          // Monitora incassi sia su contratti attivi che archiviati
+          if (j.status !== 'active' && j.status !== 'archived') return;
           const taxable = j.value || 0;
           const totalLordo = taxable + (taxable * 0.22);
           const collected = (j.initialPayment || 0) + 
@@ -233,7 +236,7 @@ export default function TeamAnalysisPage() {
               <CardTitle className="text-xl font-black flex items-center gap-2 uppercase tracking-tighter">
                 <Target className="h-6 w-6 text-primary" /> Performance Consulenti
               </CardTitle>
-              <CardDescription className="text-[10px] font-bold uppercase">Dati calcolati al lordo IVA (Imponibile + 22%) • Clicca sulle colonne per ordinare</CardDescription>
+              <CardDescription className="text-[10px] font-bold uppercase">Dati comprensivi di contratti attivi e archiviati • Al lordo IVA (22%)</CardDescription>
             </div>
             <Badge className="bg-primary text-white font-black px-3 h-6 uppercase text-[10px]">Superuser Analysis</Badge>
           </CardHeader>

@@ -129,9 +129,10 @@ export default function DashboardPage() {
     const end = endOfDay(parseISO(endDate)); 
     const now = new Date();
     
+    // Filtro contratti per Fatturato: include attivi e archiviati, esclude bozze e movimenti tecnici puri
     const jobsInPeriod = accessibleData.jobs.filter(job => {
       const jobDate = parseISO(job.startDate);
-      return (job.status !== 'draft' && job.status !== 'archived' && job.status !== 'scheduled') && isWithinInterval(jobDate, { start, end });
+      return (job.status !== 'draft' && job.status !== 'scheduled') && isWithinInterval(jobDate, { start, end });
     });
 
     // Fatturato Periodo: Imponibile + IVA 22%
@@ -143,9 +144,10 @@ export default function DashboardPage() {
     let completedDeadlines = 0;
 
     accessibleData.jobs.forEach(job => {
-      if (job.status === 'archived' || job.status === 'draft') return;
+      if (job.status === 'draft') return;
       
-      if (job.status === 'active') {
+      // Calcolo residui incassi: include sia i contratti attivi che quelli archiviati
+      if (job.status === 'active' || job.status === 'archived') {
         const taxable = job.value || 0;
         const totalLordo = taxable + (taxable * 0.22);
         const initial = job.initialPayment || 0;
@@ -184,7 +186,7 @@ export default function DashboardPage() {
     const newClients = accessibleData.clients.filter(client => client.createdAt && isWithinInterval(parseISO(client.createdAt), { start, end })).length;
 
     return [
-      { name: "Fatturato Periodo", value: `€${totalRevenue.toLocaleString('it-IT')}`, icon: Euro, color: "text-green-600", bg: "bg-green-100", description: "Imponibile + IVA nel periodo" },
+      { name: "Fatturato Periodo", value: `€${totalRevenue.toLocaleString('it-IT')}`, icon: Euro, color: "text-green-600", bg: "bg-green-100", description: "Imponibile + IVA (Attivi + Archiviati)" },
       { name: "Da Incassare (Periodo)", value: `€${daIncassareTotal.toLocaleString('it-IT')}`, icon: Wallet, color: "text-blue-600", bg: "bg-blue-100", description: "Residui contratti periodo" },
       { name: "Insoluti Globali", value: `€${insolutiTotal.toLocaleString('it-IT')}`, icon: AlertTriangle, color: "text-red-600", bg: "bg-red-100", description: "Oltre 60gg dalla stipula (Totale)" },
       { name: "Scadenze in Attesa", value: pendingDeadlines.toString(), icon: Clock, color: "text-orange-600", bg: "bg-orange-100", description: "Pianificazioni nel periodo" },
@@ -196,11 +198,12 @@ export default function DashboardPage() {
   const analyticalData = useMemo(() => {
     if (!isMounted) return null;
     
-    const activeJobs = accessibleData.jobs.filter(job => job.status === 'active');
+    // Include anche archiviati nell'analisi statistica dei servizi
+    const activeAndArchived = accessibleData.jobs.filter(job => job.status === 'active' || job.status === 'archived');
     const serviceCount: Record<string, number> = {};
     let totalItemsCount = 0;
 
-    activeJobs.forEach(job => {
+    activeAndArchived.forEach(job => {
       job.items?.forEach(item => {
         const service = catalogServices.find(s => s.id === item.serviceId);
         const catName = service?.category || "Altro";
@@ -218,7 +221,7 @@ export default function DashboardPage() {
     const start = startDate ? startOfDay(parseISO(startDate)) : new Date(0);
     const end = endDate ? endOfDay(parseISO(endDate)) : new Date();
     const periodJobs = accessibleData.jobs.filter(job => {
-      if (job.status === 'draft' || job.status === 'archived' || job.status === 'scheduled') return false;
+      if (job.status === 'draft' || job.status === 'scheduled') return false;
       const jobDate = parseISO(job.startDate);
       return isWithinInterval(jobDate, { start, end });
     });
@@ -310,7 +313,7 @@ export default function DashboardPage() {
                 <CardTitle className="text-lg font-black flex items-center gap-2">
                   <Layers className="h-5 w-5 text-primary" /> Distribuzione Servizi Contrattualizzati
                 </CardTitle>
-                <CardDescription className="text-[10px] uppercase font-bold">Incidenza dei servizi presenti nei contratti attivi ({isAdminOrOffice ? 'Dato Globale' : 'Tuoi Dati'})</CardDescription>
+                <CardDescription className="text-[10px] uppercase font-bold">Incidenza dei servizi presenti nei contratti attivi e archiviati ({isAdminOrOffice ? 'Dato Globale' : 'Tuoi Dati'})</CardDescription>
               </CardHeader>
               <CardContent className="pt-6">
                 <div className="h-[350px] w-full">
