@@ -822,7 +822,7 @@ export default function ContrattiPage() {
     const totalLordo = contract.value + (contract.value * 0.22);
     const totalCollected = (contract.initialPayment || 0) + 
                            (contract.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
-                           (contract.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
+                           (contract.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
     const residual = Math.max(0, totalLordo - totalCollected);
     return { totalLordo, totalCollected, residual };
   }, [selectedPaymentContract, selectedOperationalContract]);
@@ -875,7 +875,7 @@ export default function ContrattiPage() {
     if (editingPaymentId) nextPayments = nextPayments.map(p => p.id === editingPaymentId ? payment : p);
     else nextPayments.push(payment);
     
-    const totalCollected = (selectedPaymentContract.initialPayment || 0) + nextPayments.reduce((acc, p) => acc + p.amount, 0) + (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
+    const totalCollected = (selectedPaymentContract.initialPayment || 0) + nextPayments.reduce((acc, p) => acc + p.amount, 0) + (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
     const totalDue = selectedPaymentContract.value + (selectedPaymentContract.value * 0.22);
     let status: PaymentStatus = totalCollected >= totalDue - 0.01 ? 'saldato' : (selectedPaymentContract.installments && selectedPaymentContract.installments.length > 0 ? 'pagamento_rateale' : 'parziale');
     
@@ -914,7 +914,7 @@ export default function ContrattiPage() {
     const nextInstallments = [...(selectedPaymentContract.installments || [])];
     nextInstallments[targetInstallmentIdx] = { ...nextInstallments[targetInstallmentIdx], paid: true, paidDate: format(parseISO(installmentCollectionDate), 'dd/MM/yyyy') };
     
-    const totalCollected = (selectedPaymentContract.initialPayment || 0) + (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0) + nextInstallments.filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
+    const totalCollected = (selectedPaymentContract.initialPayment || 0) + (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0) + nextInstallments.filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
     const totalDue = selectedPaymentContract.value + (selectedPaymentContract.value * 0.22);
     const isNowSaldato = totalCollected >= totalDue - 0.01;
 
@@ -1114,7 +1114,7 @@ export default function ContrattiPage() {
                                   </>
                                 ) : (<Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => setViewingPaymentsId(job.id)} title="Visualizza Pagamenti"><Wallet className="h-4 w-4" /></Button>)}
                                 {isAdminOrOffice && job.status !== 'archived' && (
-                                  <Button variant="ghost" size="icon" className={cn("h-8 w-8 text-slate-500", (residual >= 0.01 || job.globalStatus !== 'completed') && "opacity-20 cursor-not-allowed")} onClick={() => handleArchiveContract(job.id)} title="Archivia Contratto"><Archive className="h-4 w-4" /></Button>
+                                  <Button variant="ghost" size="icon" className={cn("h-8 w-8 text-slate-500", (residual >= 0.01 || job.globalStatus !== 'completed') && "opacity-20 cursor-not-allowed")} onClick={() => handleArchiveContract(job.id)} title="Archivia Contratto"><Archive className="h-4 w-4" /></Archive>
                                 )}
                               </>
                             )}
