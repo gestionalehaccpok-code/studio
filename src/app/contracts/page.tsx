@@ -1114,7 +1114,7 @@ export default function ContrattiPage() {
                                   </>
                                 ) : (<Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => setViewingPaymentsId(job.id)} title="Visualizza Pagamenti"><Wallet className="h-4 w-4" /></Button>)}
                                 {isAdminOrOffice && job.status !== 'archived' && (
-                                  <Button variant="ghost" size="icon" className={cn("h-8 w-8 text-slate-500", (residual >= 0.01 || job.globalStatus !== 'completed') && "opacity-20 cursor-not-allowed")} onClick={() => handleArchiveContract(job.id)} title="Archivia Contratto"><Archive className="h-4 w-4" /></Archive>
+                                  <Button variant="ghost" size="icon" className={cn("h-8 w-8 text-slate-500", (residual >= 0.01 || job.globalStatus !== 'completed') && "opacity-20 cursor-not-allowed")} onClick={() => handleArchiveContract(job.id)} title="Archivia Contratto"><Archive className="h-4 w-4" /></Button>
                                 )}
                               </>
                             )}
@@ -1172,7 +1172,7 @@ export default function ContrattiPage() {
                         <Separator />
                         {showQuoteSearch ? (
                           <div className="space-y-6 animate-in slide-in-from-right-4 duration-500">
-                            <div className="relative"><Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" /><Input placeholder="Cerca preventivo..." className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" value={quoteSearch} onChange={e=>setQuoteSearch(e.target.value)}/></div>
+                            <div className="relative"><Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" /><Input placeholder="Cerca preventivo..." className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" value={quoteSearch} onChange={e=>setQuoteSearch(e.target.value)}/></div >
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                               {accessibleQuotes.filter(q => (q.status === 'pending' || q.status === 'accepted') && (q.id.toLowerCase().includes(quoteSearch.toLowerCase()) || q.clientName.toLowerCase().includes(quoteSearch.toLowerCase()))).slice(0, 6).map(q => (
                                 <Card key={q.id} className="p-6 border-2 border-transparent bg-white shadow-sm hover:border-primary/30 cursor-pointer transition-all flex items-center justify-between group" onClick={() => handleImportQuote(q)}>
@@ -1559,7 +1559,7 @@ export default function ContrattiPage() {
                         <Card className="max-w-2xl mx-auto p-8 rounded-[2rem] border-none shadow-xl bg-white space-y-8">
                           <div className="flex items-center gap-3 border-b pb-4"><div className="p-2 bg-green-100 text-green-600 rounded-lg">{editingPaymentId ? <Edit2 className="h-5 w-5" /> : <PlusCircle className="h-5 w-5" />}</div><h4 className="text-sm font-black uppercase text-slate-800">{editingPaymentId ? 'Modifica Incasso' : 'Registra Nuovo Incasso'}</h4></div>
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                            <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Importo (€)</Label><div className="relative"><Euro className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" /><Input type="number" placeholder="0.00" className="h-14 rounded-2xl bg-slate-50 border-none shadow-inner text-xl font-black pl-12 text-green-600" value={newPaymentAmount} onChange={e=>setNewPaymentAmount(e.target.value)}/></div></div>
+                            <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Importo (€)</Label><div className="relative"><Euro className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input type="number" placeholder="0.00" className="h-14 rounded-2xl bg-slate-50 border-none shadow-inner text-xl font-black pl-12 text-green-600" value={newPaymentAmount} onChange={e=>setNewPaymentAmount(e.target.value)}/></div></div>
                             <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Data Ricezione</Label><Input type="date" className="h-14 rounded-2xl bg-slate-50 border-none shadow-inner font-bold" value={newPaymentDate} onChange={e=>setNewPaymentDate(e.target.value)} /></div>
                             <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Metodo</Label><Select value={newPaymentMethod} onValueChange={setNewPaymentMethod}>
                               <SelectTrigger className="h-14 rounded-xl bg-slate-50 border-none shadow-inner font-bold"><SelectValue /></SelectTrigger>
@@ -1663,7 +1663,7 @@ export default function ContrattiPage() {
             </DialogHeader>
             <div className="p-8 space-y-6">
               <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Data Scadenza</Label><Input type="date" value={editInstallmentDate} onChange={e=>setEditInstallmentDate(e.target.value)} className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold" /></div>
-              <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Importo Rata (€)</Label><div className="relative"><Euro className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" /><Input type="number" value={editInstallmentAmount} onChange={e=>setEditInstallmentAmount(e.target.value)} className="h-14 rounded-2xl bg-slate-50 border-none shadow-inner text-xl font-black pl-12 text-primary" /></div></div>
+              <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Importo Rata (€)</Label><div className="relative"><Euro className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input type="number" value={editInstallmentAmount} onChange={e=>setEditInstallmentAmount(e.target.value)} className="h-14 rounded-2xl bg-slate-50 border-none shadow-inner text-xl font-black pl-12 text-primary" /></div></div>
             </div>
             <DialogFooter className="p-8 bg-slate-50 border-t flex flex-row items-center justify-between"><Button variant="ghost" onClick={()=>setIsEditingInstallmentOpen(false)} className="font-bold rounded-xl px-6 h-12">Annulla</Button><Button onClick={handleUpdateInstallment} className="bg-primary text-white font-black px-10 rounded-xl h-12">Salva Rata</Button></DialogFooter>
           </DialogContent>
