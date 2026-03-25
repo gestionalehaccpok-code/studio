@@ -97,13 +97,7 @@ import ClientForm from "@/components/clients/ClientForm";
 
 const IBAN_CHEMICHAL = "IT26T0542441990000000155732";
 
-const DEFAULT_GLOBAL_CHECKLIST: OperationalChecklistItem[] = [
-  { id: 'chk-1', label: "Verifica coerenza dati anagrafici e fiscali", completed: false },
-  { id: 'chk-2', label: "Controllo allegati e documentazione tecnica", completed: false },
-  { id: 'chk-3', label: "Generazione e invio fattura acconto (se previsto)", completed: false },
-  { id: 'chk-4', label: "Pianificazione interventi nello scadenzario", completed: false },
-  { id: 'chk-5', label: "Consegna pratica al tecnico incaricato", completed: false },
-];
+const DEFAULT_GLOBAL_CHECKLIST: OperationalChecklistItem[] = [];
 
 export default function ContrattiPage() {
   const { jobs: allJobs, addJob, updateJob, deleteJob } = useJobs();
@@ -522,7 +516,7 @@ export default function ContrattiPage() {
       installments: wizardInstallments,
       signature: finalSignature || newContractData.signature || null,
       globalStatus: newContractData.globalStatus || 'pending',
-      globalChecklist: newContractData.globalChecklist && newContractData.globalChecklist.length > 0 ? newContractData.globalChecklist : DEFAULT_GLOBAL_CHECKLIST,
+      globalChecklist: newContractData.globalChecklist || DEFAULT_GLOBAL_CHECKLIST,
       globalAssignedToIds: newContractData.globalAssignedToIds || []
     } as Contract;
 
