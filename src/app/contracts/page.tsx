@@ -61,7 +61,9 @@ import {
   Wallet,
   FileBadge,
   ShieldCheck,
-  FileUp
+  FileUp,
+  Send,
+  LayoutDashboard
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -130,6 +132,11 @@ export default function ContrattiPage() {
   const [editingJobId, setEditingJobId] = useState<string | null>(null);
   const [viewingPaymentsId, setViewingPaymentsId] = useState<string | null>(null);
   const [viewingOperationalId, setViewingOperationalId] = useState<string | null>(null);
+
+  // Suspension states
+  const [isSuspensionModalOpen, setIsSuspensionModalOpen] = useState(false);
+  const [suspensionReason, setSuspensionReason] = useState("");
+  const [targetSuspensionIdx, setTargetSuspensionIdx] = useState<number | null>(null);
 
   // Installment Editing State
   const [isEditingInstallmentOpen, setIsEditingInstallmentOpen] = useState(false);
@@ -370,22 +377,6 @@ export default function ContrattiPage() {
     return list;
   }, [newContractData.installmentsCount, newContractData.initialPayment, grandTotal, newContractData.startDate]);
 
-  const allAvailableTrainees = useMemo(() => {
-    const list: TraineeInfo[] = [];
-    const seenKeys = new Set<string>();
-    
-    newContractData.items?.forEach((item) => {
-      item.trainees?.forEach(t => {
-        const key = `${t.name}-${t.birthDate}`;
-        if (!seenKeys.has(key)) {
-          list.push(t);
-          seenKeys.add(key);
-        }
-      });
-    });
-    return list;
-  }, [newContractData.items]);
-
   const handleNextStep = () => {
     if (wizardStep === 1) {
       if (isCreatingNewClient) {
@@ -494,13 +485,6 @@ export default function ContrattiPage() {
     toast({ title: "Preventivo Importato" });
   };
 
-  const handleEditDraft = (job: Contract) => {
-    setEditingJobId(job.id);
-    setNewContractData({ ...job });
-    setStep(1);
-    setIsNewJobOpen(true);
-  };
-
   const handleEditContract = (job: Contract) => {
     setEditingJobId(job.id);
     setNewContractData({ ...job });
@@ -563,6 +547,151 @@ export default function ContrattiPage() {
     toast({ title: status === 'active' ? "Contratto Acquisito" : "Bozza Salvata" });
   };
 
+  const handleToggleChecklistItem = (contractId: string, itemIdx: number | 'global', checklistId: string) => {
+    const job = allJobs.find(j => j.id === contractId);
+    if (!job || !currentUserProfile) return;
+
+    let updatedItems = job.items ? JSON.parse(JSON.stringify(job.items)) : [];
+    let updatedGlobalChecklist = job.globalChecklist ? JSON.parse(JSON.stringify(job.globalChecklist)) : [];
+
+    if (itemIdx === 'global') {
+      updatedGlobalChecklist = updatedGlobalChecklist.map((chk: any) => {
+        if (chk.id === checklistId) {
+          const isDone = !chk.completed;
+          return { 
+            ...chk, 
+            completed: isDone,
+            completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : null,
+            completedBy: isDone ? currentUserProfile.name : null
+          };
+        }
+        return chk;
+      });
+    } else {
+      const item = updatedItems[itemIdx];
+      const subList = item.operationalChecklist ? [...item.operationalChecklist] : [];
+      const cIdx = subList.findIndex(c => c.id === checklistId);
+      if (cIdx !== -1) {
+        const isDone = !subList[cIdx].completed;
+        subList[cIdx] = { 
+          ...subList[cIdx], 
+          completed: isDone,
+          completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : null,
+          completedBy: isDone ? currentUserProfile.name : null
+        };
+        item.operationalChecklist = subList;
+
+        if (item.status !== 'suspended') {
+          const completedCount = subList.filter((c: any) => c.completed).length;
+          const totalCount = subList.length;
+
+          if (completedCount === totalCount && totalCount > 0) {
+            item.status = 'completed';
+          } else if (completedCount > 0) {
+            item.status = 'in_progress';
+          } else {
+            item.status = 'pending';
+          }
+        }
+      }
+    }
+
+    const allChecklistItems = [
+      ...updatedGlobalChecklist,
+      ...updatedItems.flatMap((i: any) => i.operationalChecklist || [])
+    ];
+    
+    let newGlobalStatus: 'pending' | 'in_progress' | 'completed' = job.globalStatus || 'pending';
+    const oldStatus = job.globalStatus || 'pending';
+    
+    if (allChecklistItems.length > 0) {
+      const completedCount = allChecklistItems.filter((c: any) => c.completed).length;
+      const totalCount = allChecklistItems.length;
+
+      if (completedCount === totalCount) {
+        newGlobalStatus = 'completed';
+      } else if (completedCount > 0) {
+        newGlobalStatus = 'in_progress';
+      } else {
+        newGlobalStatus = 'pending';
+      }
+    }
+
+    updateJob(contractId, { 
+      items: updatedItems, 
+      globalChecklist: updatedGlobalChecklist,
+      globalStatus: newGlobalStatus 
+    });
+
+    // Notifiche
+    if (newGlobalStatus === 'in_progress' && oldStatus === 'pending') {
+      addNotification({
+        title: "Pratica in Lavorazione",
+        message: `L'ufficio ha preso in carico la lavorazione della tua pratica ${job.id}.`,
+        type: 'status_change',
+        metadata: { contractId: job.id, consultantId: job.createdBy }
+      });
+    }
+
+    if (newGlobalStatus === 'completed' && oldStatus !== 'completed') {
+      addNotification({
+        title: "Lavorazione Completata",
+        message: `La lavorazione della pratica ${job.id} è stata ultimata dall'ufficio.`,
+        type: 'status_change',
+        metadata: { contractId: job.id, consultantId: job.createdBy }
+      });
+    }
+  };
+
+  const handleConfirmSuspension = () => {
+    if (viewingOperationalId === null || targetSuspensionIdx === null || !suspensionReason.trim() || !currentUserProfile) return;
+    
+    const job = allJobs.find(j => j.id === viewingOperationalId);
+    if (!job || !job.items) return;
+
+    const nextItems = JSON.parse(JSON.stringify(job.items));
+    const item = nextItems[targetSuspensionIdx];
+    
+    nextItems[targetSuspensionIdx] = {
+      ...item,
+      status: 'suspended',
+      suspensionInfo: {
+        reason: suspensionReason.trim(),
+        date: format(new Date(), 'dd/MM/yyyy HH:mm'),
+        authorId: currentUserProfile.id
+      }
+    };
+
+    updateJob(viewingOperationalId, { items: nextItems });
+
+    const client = allClients.find(c => c.id === job.clientId);
+    const consultantId = client?.assignedUserIds?.find(uid => {
+      const u = allUsers.find(x => x.id === uid);
+      return u && (u.role === 'consulente' || u.role === 'capo area');
+    }) || job.createdBy;
+
+    addNotification({
+      title: "Sospensione Lavorazione",
+      message: `Sospeso servizio ${item.name} per la pratica ${job.id}. Motivo: ${suspensionReason.trim()}`,
+      type: 'suspension',
+      metadata: {
+        contractId: job.id,
+        clientId: job.clientId,
+        clientName: client?.name,
+        serviceName: item.name,
+        reason: suspensionReason.trim(),
+        authorId: currentUserProfile.id,
+        authorName: currentUserProfile.name,
+        consultantId: consultantId
+      }
+    });
+
+    setIsSuspensionModalOpen(false);
+    setTargetSuspensionIdx(null);
+    setSuspensionReason("");
+    toast({ title: "Sospensione Segnalata" });
+  };
+
   const selectedViewContract = useMemo(() => allJobs.find(j => j.id === viewingContractId), [allJobs, viewingContractId]);
   const selectedPaymentContract = useMemo(() => allJobs.find(j => j.id === viewingPaymentsId), [allJobs, viewingPaymentsId]);
   const selectedOperationalContract = useMemo(() => allJobs.find(j => j.id === viewingOperationalId), [allJobs, viewingOperationalId]);
@@ -584,9 +713,38 @@ export default function ContrattiPage() {
     const printWindow = window.open('', '_blank');
     if (!printWindow) return;
     const styles = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]')).map(s => s.outerHTML).join('');
-    printWindow.document.write(`<html><head><title>Stampa Contratto</title>${styles}<style>body{background:white!important;padding:0!important;margin:0!important;font-family:serif;}#contract-graphical-view{box-shadow:none!important;border:none!important;margin:0 auto!important;width:210mm!important;padding:10mm!important;box-sizing:border-box!important;min-height:297mm!important;}@page{size:A4;margin:0;}.page-break{page-break-before:always;}*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}table{page-break-inside:auto;width:100%;border-collapse:collapse;}tr{page-break-inside:avoid;page-break-after:auto;}</style></head><body>${content.outerHTML}</body></html>`);
+    printWindow.document.write(`
+      <html>
+        <head>
+          <title>Stampa Contratto</title>
+          ${styles}
+          <style>
+            body { background: white !important; padding: 0 !important; margin: 0 !important; font-family: serif; }
+            #contract-graphical-view { 
+              box-shadow: none !important; 
+              border: none !important; 
+              margin: 0 auto !important; 
+              width: 210mm !important; 
+              padding: 10mm !important; 
+              box-sizing: border-box !important; 
+              min-height: 297mm !important;
+            }
+            @page { size: A4; margin: 0; }
+            @media print {
+              .no-print { display: none !important; }
+              body { -webkit-print-color-adjust: exact; }
+              tr { page-break-inside: avoid; }
+              .card-no-break { page-break-inside: avoid; }
+            }
+          </style>
+        </head>
+        <body>
+          ${content.outerHTML}
+          <script>window.onload=()=>{setTimeout(()=>{window.print();window.close();},500);};</script>
+        </body>
+      </html>
+    `);
     printWindow.document.close();
-    setTimeout(() => { printWindow.print(); printWindow.close(); }, 500);
   };
 
   const handleRegisterPayment = () => {
@@ -606,13 +764,9 @@ export default function ContrattiPage() {
     if (status === 'saldato' && selectedPaymentContract.paymentStatus !== 'saldato') {
       addNotification({
         title: "Contratto Saldato",
-        message: `Il contratto ${selectedPaymentContract.id} per il cliente ${allClients.find(c=>c.id===selectedPaymentContract.clientId)?.name} è stato saldato completamente.`,
+        message: `Il contratto ${selectedPaymentContract.id} è stato saldato completamente.`,
         type: 'status_change',
-        metadata: {
-          contractId: selectedPaymentContract.id,
-          clientId: selectedPaymentContract.clientId,
-          consultantId: selectedPaymentContract.createdBy
-        }
+        metadata: { contractId: selectedPaymentContract.id, consultantId: selectedPaymentContract.createdBy }
       });
     }
 
@@ -652,13 +806,9 @@ export default function ContrattiPage() {
     if (isNowSaldato && selectedPaymentContract.paymentStatus !== 'saldato') {
       addNotification({
         title: "Contratto Saldato",
-        message: `Il contratto ${selectedPaymentContract.id} per il cliente ${allClients.find(c=>c.id===selectedPaymentContract.clientId)?.name} è stato saldato completamente con l'incasso dell'ultima rata.`,
+        message: `Il contratto ${selectedPaymentContract.id} è stato saldato completamente.`,
         type: 'status_change',
-        metadata: {
-          contractId: selectedPaymentContract.id,
-          clientId: selectedPaymentContract.clientId,
-          consultantId: selectedPaymentContract.createdBy
-        }
+        metadata: { contractId: selectedPaymentContract.id, consultantId: selectedPaymentContract.createdBy }
       });
     }
 
@@ -773,7 +923,7 @@ export default function ContrattiPage() {
               <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Consulente</Label>
                 <Select value={creatorFilter} onValueChange={setCreatorFilter}>
                   <SelectTrigger><SelectValue placeholder="Tutti" /></SelectTrigger>
-                  <SelectContent><SelectItem value="all">Tutti i consulenti</SelectItem>{availableConsultantsForFilter.map(u=>(<SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>))}</SelectContent>
+                  <SelectContent><SelectItem value="all">Tutti gli ispettori</SelectItem>{availableConsultantsForFilter.map(u=>(<SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>))}</SelectContent>
                 </Select>
               </div>
             )}
@@ -833,7 +983,7 @@ export default function ContrattiPage() {
                         </TableCell>
                         <TableCell className="text-right pr-6">
                           <div className="flex justify-end gap-1">
-                            {job.status === 'draft' ? (<Button variant="ghost" size="icon" className="h-8 w-8 text-amber-600" onClick={() => handleEditDraft(job)}><Edit2 className="h-4 w-4" /></Button>) : (
+                            {job.status === 'draft' ? (<Button variant="ghost" size="icon" className="h-8 w-8 text-amber-600" onClick={() => handleEditContract(job)}><Edit2 className="h-4 w-4" /></Button>) : (
                               <>
                                 <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(job.id)} title="Vedi Dettagli"><Eye className="h-4 w-4" /></Button>
                                 {isAdminOrOffice ? (
@@ -852,7 +1002,7 @@ export default function ContrattiPage() {
                               <AlertDialog>
                                 <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger>
                                 <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
-                                  <AlertDialogHeader><div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div><AlertDialogTitle className="text-2xl font-black">Elimina Contratto</AlertDialogTitle><AlertDialogDescription className="text-sm font-medium text-slate-600">Sei sicuro di voler eliminare il contratto <strong>{job.id}</strong>?</AlertDialogDescription></AlertDialogHeader>
+                                  <AlertDialogHeader><div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div><AlertDialogTitle className="text-2xl font-black">Elimina Contratto</AlertDialogTitle><AlertDialogDescription asChild><div className="text-sm font-medium text-slate-600">Sei sicuro di voler eliminare il contratto <strong>{job.id}</strong>?</div></AlertDialogDescription></AlertDialogHeader>
                                   <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2"><AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel><AlertDialogAction onClick={() => deleteJob(job.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina Definitivamente</AlertDialogAction></AlertDialogFooter>
                                 </AlertDialogContent>
                               </AlertDialog>
@@ -1050,7 +1200,7 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Wizard Nuova Pratica (Step base) */}
+        {/* Modal Wizard Nuova Pratica */}
         <Dialog open={isNewJobOpen} onOpenChange={setIsNewJobOpen}>
           <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
@@ -1104,7 +1254,7 @@ export default function ContrattiPage() {
                   ) : <ClientForm formData={newClientData} setFormData={setNewClientData} hideAssignment />}
                 </div></ScrollArea>
               )}
-              {wizardStep >= 2 && <ScrollArea className="h-full p-10"><div className="text-center py-20 text-muted-foreground">Configurazione Step {wizardStep}...</div></ScrollArea>}
+              {wizardStep >= 2 && <ScrollArea className="h-full p-10"><div className="text-center py-20 text-muted-foreground uppercase font-black tracking-widest opacity-20">Configurazione Step {wizardStep} in corso...</div></ScrollArea>}
             </div>
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-between">
               <Button variant="ghost" onClick={handleBackStep} className="font-bold h-12 px-8 rounded-xl">{wizardStep === 1 ? "Annulla" : "Indietro"}</Button>
@@ -1119,12 +1269,398 @@ export default function ContrattiPage() {
 
         {/* Modal Gestione Operativa */}
         <Dialog open={!!viewingOperationalId} onOpenChange={(open) => !open && setViewingOperationalId(null)}>
-          {/* Modal content for operational management - simplified for focus */}
+          <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><ListTodo className="h-8 w-8" /></div>
+                <div>
+                  <DialogTitle className="text-2xl font-black">Gestione Lavorazione Ufficio</DialogTitle>
+                  <p className="text-[10px] font-black uppercase text-primary tracking-widest mt-1">{selectedOperationalContract?.id} • {allClients.find(c=>c.id===selectedOperationalContract?.clientId)?.name}</p>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="flex-1 overflow-hidden flex flex-col bg-slate-50/30">
+              <ScrollArea className="flex-1 p-10">
+                <div className="max-w-5xl mx-auto space-y-10 pb-20">
+                  {/* Checklist Globale */}
+                  <div className="space-y-6">
+                    <div className="flex items-center justify-between border-b pb-3">
+                      <h4 className="text-[11px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><ShieldCheck className="h-4 w-4" /> Checklist Attivazione Pratica</h4>
+                      <Badge variant="secondary" className="bg-primary/10 text-primary text-[9px] font-black">
+                        {selectedOperationalContract?.globalChecklist?.filter(c => c.completed).length || 0} / {selectedOperationalContract?.globalChecklist?.length || 0} OK
+                      </Badge>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {selectedOperationalContract?.globalChecklist?.map((item) => (
+                        <div key={item.id} className={cn(
+                          "flex items-center gap-4 p-4 rounded-2xl border transition-all shadow-sm",
+                          item.completed ? "bg-green-50 border-green-100" : "bg-white border-slate-100 hover:border-primary/20"
+                        )}>
+                          <Checkbox id={item.id} checked={item.completed} onCheckedChange={() => handleToggleChecklistItem(selectedOperationalContract.id, 'global', item.id)} />
+                          <div className="flex-1">
+                            <Label htmlFor={item.id} className={cn("text-xs font-bold cursor-pointer uppercase", item.completed ? "line-through text-slate-400" : "text-slate-700")}>{item.label}</Label>
+                            {item.completedAt && <p className="text-[8px] text-green-600 font-black uppercase mt-1">OK il {item.completedAt} da {item.completedBy}</p>}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Checklist per Prestazione */}
+                  <div className="space-y-6">
+                    <div className="flex items-center gap-2 border-b pb-3"><h4 className="text-[11px] font-black uppercase text-slate-500 flex items-center gap-2 tracking-widest"><Layers className="h-4 w-4" /> Compiti Specifici per Prestazione</h4></div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      {selectedOperationalContract?.items?.map((item, idx) => (
+                        <Card key={idx} className="border-none shadow-md overflow-hidden bg-white rounded-[2rem]">
+                          <div className="p-5 bg-slate-50 border-b flex items-center justify-between">
+                            <div className="flex flex-col min-w-0 pr-4">
+                              <span className="text-[11px] font-black uppercase text-slate-800 truncate leading-none mb-1">{item.name}</span>
+                              <span className="text-[9px] font-black text-primary uppercase opacity-70">ID: {item.serviceId}</span>
+                            </div>
+                            <Select value={item.status} onValueChange={(v) => {
+                              if (v === 'suspended') {
+                                setTargetSuspensionIdx(idx);
+                                setIsSuspensionModalOpen(true);
+                              } else {
+                                const nextItems = JSON.parse(JSON.stringify(selectedOperationalContract.items));
+                                nextItems[idx] = { ...nextItems[idx], status: v };
+                                updateJob(selectedOperationalContract.id, { items: nextItems });
+                              }
+                            }}>
+                              <SelectTrigger className={cn("h-8 w-32 text-[9px] font-black uppercase rounded-lg border-none shadow-sm", item.status === 'pending' && "bg-slate-200 text-slate-600", item.status === 'in_progress' && "bg-blue-100 text-blue-700", item.status === 'completed' && "bg-green-100 text-green-700", item.status === 'suspended' && "bg-amber-100 text-amber-700")}>
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="pending">In attesa</SelectItem>
+                                <SelectItem value="in_progress">In corso</SelectItem>
+                                <SelectItem value="completed">Eseguito</SelectItem>
+                                <SelectItem value="suspended">Sospeso</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="p-6 space-y-4">
+                            {(item.operationalChecklist || []).map((chk) => (
+                              <div key={chk.id} className={cn("flex items-center gap-3 p-3 rounded-xl transition-all", chk.completed ? "bg-green-50/30 border border-green-100" : "bg-white border border-slate-100")}>
+                                <Checkbox checked={chk.completed} onCheckedChange={() => handleToggleChecklistItem(selectedOperationalContract.id, idx, chk.id)} />
+                                <div className="flex flex-col">
+                                  <span className={cn("text-[10px] font-black uppercase leading-tight", chk.completed ? "line-through text-slate-400" : "text-slate-600")}>{chk.label}</span>
+                                  {chk.completedAt && <p className="text-[8px] text-green-600 font-black uppercase mt-0.5">OK il {chk.completedAt}</p>}
+                                </div>
+                              </div>
+                            ))}
+                            {(!item.operationalChecklist || item.operationalChecklist.length === 0) && (
+                              <p className="text-[9px] italic text-muted-foreground text-center py-6 bg-slate-50/30 rounded-2xl border border-dashed">Nessuna checklist specifica.</p>
+                            )}
+                          </div>
+                        </Card>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </ScrollArea>
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-end">
+              <Button variant="outline" className="font-black rounded-2xl px-10 h-12 uppercase text-[10px] tracking-widest" onClick={() => setViewingOperationalId(null)}>Chiudi Gestione</Button>
+            </DialogFooter>
+          </DialogContent>
         </Dialog>
 
         {/* Modal Dettaglio Pratica */}
         <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
-          {/* Modal content for practice detail - simplified for focus */}
+          <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><Briefcase className="h-8 w-8" /></div>
+                  <div>
+                    <DialogTitle className="text-2xl font-black tracking-tight">{selectedViewContract?.id}</DialogTitle>
+                    <DialogDescription className="font-bold text-[10px] uppercase text-primary tracking-widest mt-1">Dettaglio Pratica Contrattuale</DialogDescription>
+                  </div>
+                </div>
+                <div className="flex gap-3">
+                  <Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10 px-5 shadow-sm bg-white" onClick={handlePrintContract}>
+                    <Printer className="h-4 w-4" /> Stampa Contratto
+                  </Button>
+                  <Badge className={cn("px-4 py-1.5 rounded-full font-black uppercase text-[10px] flex items-center", selectedViewContract?.status === 'active' ? "bg-green-600" : "bg-slate-400")}>{selectedViewContract?.status}</Badge>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="flex-1 overflow-hidden flex flex-col">
+              <Tabs defaultValue="info" className="flex-1 flex flex-col min-h-0">
+                <div className="px-8 border-b bg-white">
+                  <TabsList className="bg-transparent border-none p-0 h-14">
+                    <TabsTrigger value="info" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold uppercase text-[10px] tracking-widest">Informazioni Operative</TabsTrigger>
+                    <TabsTrigger value="preview" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold uppercase text-[10px] tracking-widest">Anteprima Documento</TabsTrigger>
+                  </TabsList>
+                </div>
+                
+                <TabsContent value="info" className="flex-1 overflow-hidden m-0 p-0 bg-slate-50/30 data-[state=active]:flex data-[state=active]:flex-col min-h-0">
+                  <ScrollArea className="flex-1">
+                    <div className="p-10 max-w-4xl mx-auto space-y-10 pb-20">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
+                          <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><Building2 className="h-3 w-3" /> Anagrafica Cliente</h4>
+                          <div>
+                            <p className="font-black text-lg text-slate-800 uppercase">{allClients.find(c=>c.id===selectedViewContract?.clientId)?.name}</p>
+                            <p className="text-[10px] font-bold text-slate-500 uppercase">{allClients.find(c=>c.id===selectedViewContract?.clientId)?.address}, {allClients.find(c=>c.id===selectedViewContract?.clientId)?.city}</p>
+                          </div>
+                        </Card>
+                        <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
+                          <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><History className="h-3 w-3" /> Timeline Pratica</h4>
+                          <div className="grid grid-cols-1 gap-4">
+                            <div><p className="text-[9px] font-black text-slate-400 uppercase">Data di Stipula</p><p className="font-bold text-xs">{selectedViewContract?.startDate ? format(parseISO(selectedViewContract.startDate), 'dd/MM/yyyy') : 'N/D'}</p></div>
+                            <div><p className="text-[9px] font-black text-slate-400 uppercase">Incaricato</p><p className="font-bold text-xs uppercase text-primary">{allUsers.find(u=>u.id===selectedViewContract?.createdBy)?.name}</p></div>
+                          </div>
+                        </Card>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
+                          <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><MessageSquare className="h-3 w-3" /> Note Comunicazioni Ufficio</h4>
+                          <div className="p-4 bg-slate-50 rounded-2xl border border-dashed text-xs font-medium text-slate-600 italic whitespace-pre-wrap leading-relaxed">
+                            {selectedViewContract?.officeNotes || "Nessuna nota aggiuntiva."}
+                          </div>
+                        </Card>
+                        <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
+                          <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><Paperclip className="h-3 w-3" /> Documenti Allegati</h4>
+                          <div className="space-y-2">
+                            {selectedViewContract?.attachments && selectedViewContract.attachments.length > 0 ? (
+                              selectedViewContract.attachments.map((file, i) => (
+                                <div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer group" onClick={() => file.url && window.open(file.url, '_blank')}>
+                                  <div className="flex items-center gap-3">
+                                    <div className="p-2 bg-white rounded-lg border text-primary"><FileText className="h-4 w-4" /></div>
+                                    <div className="flex flex-col"><span className="text-xs font-bold text-slate-700 truncate max-w-[150px]">{file.name}</span><span className="text-[9px] font-black text-slate-400 uppercase">{file.size}</span></div>
+                                  </div>
+                                  <Download className="h-4 w-4 text-slate-400 group-hover:text-primary transition-colors" />
+                                </div>
+                              ))
+                            ) : (<p className="text-[10px] italic text-muted-foreground text-center py-6 border border-dashed rounded-2xl">Nessun allegato presente.</p>)}
+                          </div>
+                        </Card>
+                      </div>
+
+                      <div className="space-y-6">
+                        <h4 className="text-sm font-black uppercase text-slate-800 flex items-center gap-2"><Layers className="h-4 w-4 text-primary" /> Prestazioni e Partecipanti</h4>
+                        {selectedViewContract?.items?.map((item, idx) => (
+                          <Card key={idx} className="bg-white border-none shadow-sm rounded-3xl overflow-hidden group">
+                            <div className="p-6 bg-slate-50/50 flex items-center justify-between border-b">
+                              <div><p className="font-black text-sm text-slate-800 uppercase">{item.name}</p><p className="text-[9px] font-bold text-muted-foreground uppercase mt-0.5">Quantità: {item.qty} • Prezzo: €{item.price.toLocaleString('it-IT')}</p></div>
+                              <Badge variant="outline" className="font-black text-[9px] uppercase bg-white border-slate-200">{item.status}</Badge>
+                            </div>
+                            {item.trainees && item.trainees.length > 0 && (
+                              <div className="p-6 space-y-4">
+                                <p className="text-[10px] font-black uppercase text-primary tracking-widest flex items-center gap-2"><Users className="h-3.5 w-3.5" /> Elenco Corsisti ({item.trainees.length})</p>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                  {item.trainees.map((t, tIdx) => (
+                                    <div key={tIdx} className="p-4 bg-slate-50 rounded-2xl flex flex-col gap-1 border border-slate-100 hover:bg-white transition-colors">
+                                      <div className="flex items-center justify-between"><span className="font-black text-xs text-slate-700 uppercase">{t.name}</span>{t.isFree && <Badge className="bg-green-600 text-[8px] h-4">OMAGGIO</Badge>}</div>
+                                      <div className="grid grid-cols-2 gap-2 text-[9px] font-bold text-slate-500 uppercase"><span>Mansione: {t.jobRole || 'N/D'}</span><span className="text-right">{t.birthPlace}, {t.birthDate}</span></div>
+                                      <div className="pt-1 mt-1 border-t border-slate-200 flex items-center gap-3">{t.email && <span className="text-[9px] flex items-center gap-1.5"><Mail className="h-2.5 w-2.5 text-primary" /> {t.email}</span>}{t.phone && <span className="text-[9px] flex items-center gap-1.5"><Phone className="h-2.5 w-2.5 text-primary" /> {t.phone}</span>}</div>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </Card>
+                        ))}
+                      </div>
+                    </div>
+                  </ScrollArea>
+                </TabsContent>
+
+                <TabsContent value="preview" className="flex-1 overflow-hidden m-0 p-0 bg-slate-200/50 data-[state=active]:flex data-[state=active]:flex-col min-h-0">
+                  <ScrollArea className="flex-1 w-full">
+                    <div className="p-10 flex flex-col items-center pb-20">
+                      <div id="contract-graphical-view" className="w-full max-w-[210mm] bg-white shadow-2xl p-[10mm] min-h-[297mm] text-slate-800 flex flex-col font-serif relative box-border">
+                        <div className="flex justify-between items-start border-b-2 border-primary pb-8 mb-10">
+                          <div className="space-y-2">
+                            {logo && <img src={logo.imageUrl} alt="Logo" width="160" className="mb-4 object-contain" />}
+                            <h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2>
+                            <div className="text-[9px] font-medium leading-relaxed text-slate-500 max-w-[300px]">
+                              Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
+                              P.IVA 01787260767 - Numero Verde 800980404<br />
+                              Email: info@chemichal.net - Web: www.chemichal.net
+                            </div>
+                          </div>
+                          <div className="text-right space-y-1">
+                            <h1 className="text-3xl font-black tracking-tighter uppercase text-slate-900 leading-none mb-2">Contratto Servizi</h1>
+                            <p className="text-sm font-black text-primary uppercase">Protocollo: {selectedViewContract?.id}</p>
+                            <p className="text-[10px] font-bold text-slate-400">Data Sottoscrizione: {selectedViewContract?.startDate ? format(parseISO(selectedViewContract.startDate), 'dd/MM/yyyy') : 'N/D'}</p>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-12 mb-12">
+                          <div className="space-y-3">
+                            <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Spett.le Committente</h3>
+                            {(() => {
+                              const client = allClients.find(c => c.id === selectedViewContract?.clientId);
+                              return (
+                                <div className="space-y-1">
+                                  <p className="text-lg font-black text-slate-800 uppercase">{client?.name}</p>
+                                  <p className="text-[10px] font-medium text-slate-600">Sede Operativa: {client?.address}, {client?.city} ({client?.province})</p>
+                                  <p className="text-[10px] font-medium text-slate-600">P.IVA / C.F.: {client?.vatNumber}</p>
+                                  <p className="text-[10px] font-medium text-slate-600">Email: {client?.email}</p>
+                                </div>
+                              );
+                            })()}
+                          </div>
+                          <div className="space-y-3 text-right">
+                            <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Incaricato</h3>
+                            {(() => {
+                              const creator = allUsers.find(u => u.id === selectedViewContract?.createdBy);
+                              return (
+                                <>
+                                  <p className="text-sm font-black text-slate-800 uppercase">{creator?.name}</p>
+                                  <p className="text-[9px] font-medium text-slate-400 lowercase">{creator?.email}</p>
+                                  {creator?.phone && <p className="text-[9px] font-medium text-slate-400">{creator?.phone}</p>}
+                                  <p className="text-[10px] font-medium text-slate-500 mt-1">Chemichal S.p.A.</p>
+                                </>
+                              );
+                            })()}
+                          </div>
+                        </div>
+
+                        <div className="space-y-6 mb-12">
+                          <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Oggetto della Commissione</h3>
+                          <div className="border rounded-xl overflow-hidden shadow-sm">
+                            <Table>
+                              <TableHeader className="bg-slate-50">
+                                <TableRow>
+                                  <TableHead className="font-black text-[9px] uppercase text-slate-700 py-4">Descrizione Servizio / Area</TableHead>
+                                  <TableHead className="font-black text-[9px] uppercase text-center text-slate-700">Quantità</TableHead>
+                                  <TableHead className="font-black text-[9px] uppercase text-right text-slate-700">Prezzo Un.</TableHead>
+                                  <TableHead className="font-black text-[9px] uppercase text-right text-slate-700 pr-6">Totale Riga</TableHead>
+                                </TableRow>
+                              </TableHeader>
+                              <TableBody>
+                                {selectedViewContract?.items?.map((item, idx) => {
+                                  const serviceInfo = catalogServices.find(s => s.id === item.serviceId);
+                                  const billableQty = item.trainees && item.trainees.length > 0 
+                                    ? item.trainees.filter(t => !t.isFree).length 
+                                    : item.qty;
+                                  return (
+                                    <TableRow key={idx} className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
+                                      <TableCell className="py-4">
+                                        <p className="font-black text-[11px] uppercase text-slate-800 leading-tight mb-1">{item.name}</p>
+                                        <p className="text-[8px] text-primary font-bold uppercase">{serviceInfo?.category} • {serviceInfo?.subcategory}</p>
+                                      </TableCell>
+                                      <TableCell className="text-center font-bold text-xs">{item.qty}</TableCell>
+                                      <TableCell className="text-right font-medium text-xs">€{item.price.toLocaleString('it-IT')}</TableCell>
+                                      <TableCell className="text-right font-black text-primary text-xs pr-6">€{(item.price * billableQty).toLocaleString('it-IT')}</TableCell>
+                                    </TableRow>
+                                  );
+                                })}
+                              </TableBody>
+                            </Table>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-12 mb-16" style={{ pageBreakInside: 'avoid' }}>
+                          <div className="space-y-4">
+                            <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Modalità di Pagamento</h3>
+                            <div className="p-5 bg-slate-50 rounded-2xl border border-slate-200">
+                              <p className="text-[10px] font-black uppercase text-slate-700">{selectedViewContract?.paymentMethod?.replace('_', ' ')}</p>
+                              {selectedViewContract?.paymentMethod === 'bonifico' && (
+                                <div className="mt-3 space-y-1">
+                                  <p className="text-[9px] text-slate-500 font-bold uppercase">Coordinate Bancarie Chemichal S.p.A.</p>
+                                  <p className="text-xs font-mono font-bold text-primary tracking-tighter">{IBAN_CHEMICHAL}</p>
+                                </div>
+                              )}
+                              {selectedViewContract?.installments && selectedViewContract.installments.length > 0 && (
+                                <div className="mt-5 pt-5 border-t border-dashed border-slate-300 space-y-2">
+                                  <p className="text-[9px] font-black uppercase text-slate-500 tracking-widest">Piano Rateale</p>
+                                  {selectedViewContract.installments.map((inst, i) => (
+                                    <div key={i} className="flex justify-between text-[10px] font-medium text-slate-600">
+                                      <span>Rata {i+1} ({inst.date})</span>
+                                      <span className="font-bold">€{inst.amount.toLocaleString('it-IT')}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                          <div className="space-y-3 bg-slate-50 p-8 rounded-[2.5rem] border border-slate-200 shadow-inner h-fit self-end">
+                            <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+                              <span>Imponibile</span>
+                              <span>€{selectedViewContract?.value?.toLocaleString('it-IT')}</span>
+                            </div>
+                            <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+                              <span>IVA 22%</span>
+                              <span>€{(selectedViewContract?.value! * 0.22).toLocaleString('it-IT')}</span>
+                            </div>
+                            <div className="h-px bg-slate-300 my-2"></div>
+                            <div className="flex justify-between text-xl font-black text-primary">
+                              <span>TOTALE</span>
+                              <span>€{(selectedViewContract?.value! * 1.22).toLocaleString('it-IT')}</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="mt-auto pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-200" style={{ pageBreakInside: 'avoid' }}>
+                          <div className="flex-1">
+                            <p className="text-[9px] font-black uppercase text-slate-400 mb-12 tracking-widest">Il Committente (Sottoscrizione Digitale)</p>
+                            {selectedViewContract?.signature?.data && <img src={selectedViewContract.signature.data} alt="Firma" className="h-16 object-contain" />}
+                            {selectedViewContract?.signature?.method === 'otp' && (
+                              <div className="text-[10px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100 flex items-center gap-2">
+                                <CheckCircle className="h-4 w-4" /> Validato tramite OTP WhatsApp il {selectedViewContract.signature.otpDetails?.timestamp && format(parseISO(selectedViewContract.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}
+                              </div>
+                            )}
+                            {selectedViewContract?.signature?.method === 'email_otp' && (
+                              <div className="text-[10px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100 flex items-center gap-2">
+                                <CheckCircle className="h-4 w-4" /> Validato tramite OTP Email il {selectedViewContract.signature.otpDetails?.timestamp && format(parseISO(selectedViewContract.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex-1 text-right">
+                            <p className="text-[9px] font-black uppercase text-slate-400 mb-12 tracking-widest">Per Accettazione Chemichal S.p.A.</p>
+                            <p className="text-sm font-black text-slate-800 uppercase">{allUsers.find(u=>u.id===selectedViewContract?.createdBy)?.name}</p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <ScrollBar orientation="vertical" />
+                  </ScrollArea>
+                </TabsContent>
+              </Tabs>
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-end">
+              <Button variant="outline" className="font-black rounded-2xl px-10 h-12 uppercase text-[10px] tracking-widest" onClick={() => setViewingContractId(null)}>Chiudi Dettaglio</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Motivazione Sospensione */}
+        <Dialog open={isSuspensionModalOpen} onOpenChange={setIsSuspensionModalOpen}>
+          <DialogContent className="sm:max-w-[450px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 bg-amber-50 border-b border-amber-100">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-amber-100 text-amber-600 rounded-2xl shadow-sm"><AlertTriangle className="h-8 w-8" /></div>
+                <div>
+                  <DialogTitle className="text-xl font-black text-amber-900">Blocco Lavorazione</DialogTitle>
+                  <p className="text-[10px] font-black uppercase text-amber-600 tracking-widest mt-1">Richiesta di Intervento</p>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="p-8 space-y-6 bg-white">
+              <div className="space-y-3">
+                <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Descrivi l'impedimento tecnico o burocratico *</Label>
+                <Textarea 
+                  placeholder="es. Mancano i recapiti del corsista, sede inaccessibile..." 
+                  className="min-h-[150px] rounded-2xl border-slate-200 bg-slate-50 font-medium text-sm p-4 focus-visible:ring-amber-500"
+                  value={suspensionReason}
+                  onChange={e=>setSuspensionReason(e.target.value)}
+                />
+              </div>
+              <Alert className="bg-amber-50 border-amber-100 rounded-xl">
+                <Info className="h-4 w-4 text-amber-600" />
+                <AlertDescription className="text-[10px] font-bold text-amber-800 uppercase">Questa segnalazione verrà inviata istantaneamente al Centro Notifiche.</AlertDescription>
+              </Alert>
+            </div>
+            <DialogFooter className="p-8 bg-slate-50 border-t flex flex-row items-center justify-between">
+              <Button variant="ghost" onClick={()=>setIsSuspensionModalOpen(false)} className="font-bold rounded-xl px-6 h-12">Annulla</Button>
+              <Button onClick={handleConfirmSuspension} disabled={!suspensionReason.trim()} className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl shadow-lg h-12 gap-2">Invia Segnalazione <Send className="h-4 w-4" /></Button>
+            </DialogFooter>
+          </DialogContent>
         </Dialog>
 
         {/* Input File Hidden */}
