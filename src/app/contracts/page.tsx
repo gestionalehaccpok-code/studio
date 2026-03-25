@@ -662,6 +662,112 @@ export default function ContrattiPage() {
     }
   };
 
+  const handleConfirmSuspension = () => {
+    if (viewingOperationalId === null || targetSuspensionIdx === null || !suspensionReason.trim() || !currentUserProfile) return;
+    
+    const job = allJobs.find(j => j.id === viewingOperationalId);
+    if (!job || !job.items) return;
+
+    const nextItems = JSON.parse(JSON.stringify(job.items));
+    const item = nextItems[targetSuspensionIdx];
+    
+    nextItems[targetSuspensionIdx] = {
+      ...item,
+      status: 'suspended',
+      suspensionInfo: {
+        reason: suspensionReason.trim(),
+        date: format(new Date(), 'dd/MM/yyyy HH:mm'),
+        authorId: currentUserProfile.id
+      }
+    };
+
+    updateJob(viewingOperationalId, { items: nextItems });
+
+    const client = allClients.find(c => c.id === job.clientId);
+    const consultantId = client?.assignedUserIds?.find(uid => {
+      const u = allUsers.find(x => x.id === uid);
+      return u && (u.role === 'consulente' || u.role === 'capo area');
+    }) || job.createdBy;
+
+    const msgText = `SEGNALAZIONE SOSPENSIONE:\nProtocollo: ${job.id}\nCliente: ${client?.name || 'N/D'}\nServizio: ${item.name}\n\nMotivazione: ${suspensionReason.trim()}`;
+
+    addNotification({
+      title: "Sospensione Lavorazione",
+      message: msgText,
+      type: 'suspension',
+      metadata: {
+        contractId: job.id,
+        clientId: job.clientId,
+        clientName: client?.name,
+        serviceName: item.name,
+        reason: suspensionReason.trim(),
+        authorId: currentUserProfile.id,
+        authorName: currentUserProfile.name,
+        consultantId: consultantId
+      }
+    });
+
+    setIsSuspensionModalOpen(false);
+    setTargetSuspensionIdx(null);
+    setSuspensionReason("");
+    toast({ title: "Sospensione Segnalata al Centro Notifiche" });
+  };
+
+  const handleAddGlobalCheck = (contractId: string) => {
+    if (!newGlobalCheckLabel.trim() || !currentUserProfile) return;
+    const job = allJobs.find(j => j.id === contractId);
+    if (!job) return;
+
+    const newCheck: OperationalChecklistItem = {
+      id: `CHK-GLOB-${Date.now()}`,
+      label: newGlobalCheckLabel.trim(),
+      completed: false
+    };
+
+    const nextChecks = [...(job.globalChecklist || []), newCheck];
+    updateJob(contractId, { globalChecklist: nextChecks });
+    setNewGlobalCheckLabel("");
+    toast({ title: "Compito Aggiunto" });
+  };
+
+  const handleRemoveGlobalCheck = (contractId: string, checkId: string) => {
+    const job = allJobs.find(j => j.id === contractId);
+    if (!job) return;
+    const nextChecks = (job.globalChecklist || []).filter(c => c.id !== checkId);
+    updateJob(contractId, { globalChecklist: nextChecks });
+    toast({ title: "Compito Rimosso" });
+  };
+
+  const handleAddItemCheck = (contractId: string, itemIdx: number) => {
+    const label = newItemCheckLabels[itemIdx];
+    if (!label?.trim() || !currentUserProfile) return;
+    
+    const job = allJobs.find(j => j.id === contractId);
+    if (!job || !job.items) return;
+
+    const nextItems = JSON.parse(JSON.stringify(job.items));
+    const newCheck: OperationalChecklistItem = {
+      id: `CHK-ITEM-${Date.now()}`,
+      label: label.trim(),
+      completed: false
+    };
+
+    nextItems[itemIdx].operationalChecklist = [...(nextItems[itemIdx].operationalChecklist || []), newCheck];
+    updateJob(contractId, { items: nextItems });
+    setNewItemCheckLabels({ ...newItemCheckLabels, [itemIdx]: "" });
+    toast({ title: "Compito Tecnico Aggiunto" });
+  };
+
+  const handleRemoveItemCheck = (contractId: string, itemIdx: number, checkId: string) => {
+    const job = allJobs.find(j => j.id === contractId);
+    if (!job || !job.items) return;
+
+    const nextItems = JSON.parse(JSON.stringify(job.items));
+    nextItems[itemIdx].operationalChecklist = (nextItems[itemIdx].operationalChecklist || []).filter((c: any) => c.id !== checkId);
+    updateJob(contractId, { items: nextItems });
+    toast({ title: "Compito Tecnico Rimosso" });
+  };
+
   const handleTraineeAiScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || targetTraineeItemIdx === null) return;
@@ -716,7 +822,7 @@ export default function ContrattiPage() {
     const totalLordo = contract.value + (contract.value * 0.22);
     const totalCollected = (contract.initialPayment || 0) + 
                            (contract.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
-                           (contract.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+                           (contract.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
     const residual = Math.max(0, totalLordo - totalCollected);
     return { totalLordo, totalCollected, residual };
   }, [selectedPaymentContract, selectedOperationalContract]);
@@ -808,7 +914,7 @@ export default function ContrattiPage() {
     const nextInstallments = [...(selectedPaymentContract.installments || [])];
     nextInstallments[targetInstallmentIdx] = { ...nextInstallments[targetInstallmentIdx], paid: true, paidDate: format(parseISO(installmentCollectionDate), 'dd/MM/yyyy') };
     
-    const totalCollected = (selectedPaymentContract.initialPayment || 0) + (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0) + nextInstallments.filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+    const totalCollected = (selectedPaymentContract.initialPayment || 0) + (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0) + nextInstallments.filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
     const totalDue = selectedPaymentContract.value + (selectedPaymentContract.value * 0.22);
     const isNowSaldato = totalCollected >= totalDue - 0.01;
 
