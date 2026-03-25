@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { createContext, useContext, useMemo } from 'react';
@@ -61,11 +62,12 @@ export function ServicesProvider({ children }: { children: React.ReactNode }) {
   const addService = (service: Service) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'services', service.id);
-    setDoc(docRef, service).catch(async () => {
+    const cleanData = JSON.parse(JSON.stringify(service));
+    setDoc(docRef, cleanData).catch(async () => {
       errorEmitter.emit('permission-error', new FirestorePermissionError({
         path: docRef.path,
         operation: 'create',
-        requestResourceData: service,
+        requestResourceData: cleanData,
       }));
     });
   };
@@ -73,11 +75,12 @@ export function ServicesProvider({ children }: { children: React.ReactNode }) {
   const updateService = (id: string, updatedService: Service) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'services', id);
-    setDoc(docRef, updatedService).catch(async () => {
+    const cleanUpdates = JSON.parse(JSON.stringify(updatedService));
+    setDoc(docRef, cleanUpdates).catch(async () => {
       errorEmitter.emit('permission-error', new FirestorePermissionError({
         path: docRef.path,
         operation: 'update',
-        requestResourceData: updatedService,
+        requestResourceData: cleanUpdates,
       }));
     });
   };
@@ -96,11 +99,12 @@ export function ServicesProvider({ children }: { children: React.ReactNode }) {
   const addCategory = (category: Category) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'categories', category.id);
-    setDoc(docRef, category).catch(async () => {
+    const cleanData = JSON.parse(JSON.stringify(category));
+    setDoc(docRef, cleanData).catch(async () => {
       errorEmitter.emit('permission-error', new FirestorePermissionError({
         path: docRef.path,
         operation: 'create',
-        requestResourceData: category,
+        requestResourceData: cleanData,
       }));
     });
   };
@@ -108,11 +112,12 @@ export function ServicesProvider({ children }: { children: React.ReactNode }) {
   const updateCategory = (id: string, category: Category) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'categories', id);
-    setDoc(docRef, category).catch(async () => {
+    const cleanUpdates = JSON.parse(JSON.stringify(category));
+    setDoc(docRef, cleanUpdates).catch(async () => {
       errorEmitter.emit('permission-error', new FirestorePermissionError({
         path: docRef.path,
         operation: 'update',
-        requestResourceData: category,
+        requestResourceData: cleanUpdates,
       }));
     });
   };
@@ -131,11 +136,12 @@ export function ServicesProvider({ children }: { children: React.ReactNode }) {
   const setInspectionSettings = (settings: InspectionSettings) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'system', 'inspection_settings');
-    setDoc(docRef, settings).catch(async () => {
+    const cleanData = JSON.parse(JSON.stringify(settings));
+    setDoc(docRef, cleanData).catch(async () => {
       errorEmitter.emit('permission-error', new FirestorePermissionError({
         path: docRef.path,
         operation: 'update',
-        requestResourceData: settings,
+        requestResourceData: cleanData,
       }));
     });
   };
@@ -143,11 +149,12 @@ export function ServicesProvider({ children }: { children: React.ReactNode }) {
   const setPaymentSettings = (settings: PaymentSettings) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'system', 'payment_settings');
-    setDoc(docRef, settings).catch(async () => {
+    const cleanData = JSON.parse(JSON.stringify(settings));
+    setDoc(docRef, cleanData).catch(async () => {
       errorEmitter.emit('permission-error', new FirestorePermissionError({
         path: docRef.path,
         operation: 'update',
-        requestResourceData: settings,
+        requestResourceData: cleanData,
       }));
     });
   };

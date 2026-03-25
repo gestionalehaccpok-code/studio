@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { createContext, useContext, useMemo } from 'react';
@@ -32,11 +33,13 @@ export function JobsProvider({ children }: { children: React.ReactNode }) {
   const addJob = (job: Contract) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'contracts', job.id);
-    setDoc(docRef, job).catch(async () => {
+    // Sanitize data
+    const cleanData = JSON.parse(JSON.stringify(job));
+    setDoc(docRef, cleanData).catch(async () => {
       errorEmitter.emit('permission-error', new FirestorePermissionError({
         path: docRef.path,
         operation: 'create',
-        requestResourceData: job,
+        requestResourceData: cleanData,
       }));
     });
   };
@@ -44,11 +47,13 @@ export function JobsProvider({ children }: { children: React.ReactNode }) {
   const updateJob = (id: string, updates: Partial<Contract>) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'contracts', id);
-    updateDoc(docRef, updates).catch(async () => {
+    // Sanitize updates to remove undefined fields which Firestore doesn't like
+    const cleanUpdates = JSON.parse(JSON.stringify(updates));
+    updateDoc(docRef, cleanUpdates).catch(async () => {
       errorEmitter.emit('permission-error', new FirestorePermissionError({
         path: docRef.path,
         operation: 'update',
-        requestResourceData: updates,
+        requestResourceData: cleanUpdates,
       }));
     });
   };

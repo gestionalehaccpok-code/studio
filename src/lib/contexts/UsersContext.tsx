@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { createContext, useContext, useMemo } from 'react';
@@ -31,11 +32,12 @@ export function UsersProvider({ children }: { children: React.ReactNode }) {
   const addUser = (user: User) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'users', user.id);
-    setDoc(docRef, user).catch(async () => {
+    const cleanData = JSON.parse(JSON.stringify(user));
+    setDoc(docRef, cleanData).catch(async () => {
       errorEmitter.emit('permission-error', new FirestorePermissionError({
         path: docRef.path,
         operation: 'create',
-        requestResourceData: user,
+        requestResourceData: cleanData,
       }));
     });
   };
@@ -43,11 +45,12 @@ export function UsersProvider({ children }: { children: React.ReactNode }) {
   const updateUser = (id: string, updates: Partial<User>) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'users', id);
-    updateDoc(docRef, updates).catch(async () => {
+    const cleanUpdates = JSON.parse(JSON.stringify(updates));
+    updateDoc(docRef, cleanUpdates).catch(async () => {
       errorEmitter.emit('permission-error', new FirestorePermissionError({
         path: docRef.path,
         operation: 'update',
-        requestResourceData: updates,
+        requestResourceData: cleanUpdates,
       }));
     });
   };
