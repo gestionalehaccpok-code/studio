@@ -192,6 +192,8 @@ export default function ScadenzarioPage() {
     phone: ""
   });
 
+  const [editingTraineeId, setEditingTraineeId] = useState<{ itemId: string, traineeId: string } | null>(null);
+
   useEffect(() => {
     setIsMounted(true);
     const now = new Date();
@@ -344,6 +346,7 @@ export default function ScadenzarioPage() {
     setSelectedCategory("all");
     setSelectedWizardSubcategory("all");
     setTraineeForm({ name: "", birthPlace: "", birthDate: "", jobRole: "", email: "", phone: "" });
+    setEditingTraineeId(null);
     setSamplingType('tamponi');
     setSamplingAnalysisId("");
   };
@@ -457,16 +460,37 @@ export default function ScadenzarioPage() {
     if (!traineeForm.name) return;
     const item = plannedItems.find(i => i.id === itemId);
     if (!item) return;
-    const newTrainee = { ...traineeForm, id: `TRN-${Date.now()}` };
-    const updatedTrainees = [...(item.trainees || []), newTrainee];
+
+    let updatedTrainees = [...(item.trainees || [])];
+
+    if (editingTraineeId && editingTraineeId.itemId === itemId) {
+      // Update existing
+      updatedTrainees = updatedTrainees.map(t => 
+        t.id === editingTraineeId.traineeId ? { ...traineeForm, id: t.id } : t
+      );
+      setEditingTraineeId(null);
+      toast({ title: "Corsista Aggiornato" });
+    } else {
+      // Add new
+      const newTrainee = { ...traineeForm, id: `TRN-${Date.now()}` };
+      updatedTrainees.push(newTrainee);
+      toast({ title: "Corsista Aggiunto" });
+    }
+
     handleUpdatePlannedItem(itemId, { trainees: updatedTrainees });
     setTraineeForm({ name: "", birthPlace: "", birthDate: "", jobRole: "", email: "", phone: "" });
+  };
+
+  const startEditTrainee = (itemId: string, trainee: TraineeInfo) => {
+    setTraineeForm({ ...trainee });
+    setEditingTraineeId({ itemId, traineeId: trainee.id! });
   };
 
   const handleRemoveTrainee = (itemId: string, traineeId: string) => {
     const item = plannedItems.find(i => i.id === itemId);
     if (!item) return;
     handleUpdatePlannedItem(itemId, { trainees: item.trainees?.filter(t => t.id !== traineeId) });
+    if (editingTraineeId?.traineeId === traineeId) setEditingTraineeId(null);
   };
 
   const handleFinalizeSchedule = () => {
@@ -1152,6 +1176,8 @@ export default function ScadenzarioPage() {
                   <div className="max-w-4xl mx-auto space-y-6">
                     {plannedItems.map((item) => {
                       const isFormazione = item.category?.toLowerCase().includes('formazione');
+                      const isEditingCurrent = editingTraineeId?.itemId === item.id;
+                      
                       return (
                         <Card key={item.id} className="p-8 rounded-[2rem] border-none shadow-lg bg-white space-y-6 relative overflow-hidden group">
                           <div className="absolute top-0 left-0 w-1.5 h-full bg-primary" />
@@ -1185,20 +1211,31 @@ export default function ScadenzarioPage() {
                               <div className="flex items-center justify-between"><h5 className="text-[10px] font-black uppercase text-primary flex items-center gap-2"><Users className="h-4 w-4" /> Gestione Corsisti ({item.trainees?.length || 0})</h5></div>
                               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                                 {item.trainees?.map((t, idx) => (
-                                  <div key={t.id || idx} className="p-3 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
+                                  <div key={t.id || idx} className="p-3 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100 hover:ring-2 ring-primary/5 transition-all">
                                     <div className="min-w-0">
                                       <p className="text-xs font-black uppercase truncate">{t.name}</p>
                                       <p className="text-[9px] text-muted-foreground font-bold truncate">
                                         {t.jobRole} • {t.birthPlace} ({t.birthDate ? format(parseISO(t.birthDate), 'dd/MM/yy') : '-'})
                                       </p>
                                     </div>
-                                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleRemoveTrainee(item.id, t.id!)}>
-                                      <X className="h-3.5 w-3.5" />
-                                    </Button>
+                                    <div className="flex gap-1">
+                                      <Button variant="ghost" size="icon" className="h-7 w-7 text-primary" onClick={() => startEditTrainee(item.id, t)}>
+                                        <Edit2 className="h-3.5 w-3.5" />
+                                      </Button>
+                                      <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleRemoveTrainee(item.id, t.id!)}>
+                                        <Trash2 className="h-3.5 w-3.5" />
+                                      </Button>
+                                    </div>
                                   </div>
                                 ))}
                               </div>
-                              <div className="p-6 bg-slate-50/50 rounded-2xl border border-dashed space-y-4">
+                              <div className={cn("p-6 rounded-2xl border border-dashed space-y-4 transition-colors", isEditingCurrent ? "bg-primary/5 border-primary/30" : "bg-slate-50/50 border-slate-200")}>
+                                {isEditingCurrent && (
+                                  <div className="flex items-center justify-between border-b border-primary/10 pb-2 mb-2">
+                                    <p className="text-[10px] font-black uppercase text-primary flex items-center gap-2"><Edit2 className="h-3 w-3" /> Modifica Corsista Selezionato</p>
+                                    <Button variant="ghost" size="sm" className="h-6 text-[9px] font-black uppercase" onClick={() => { setEditingTraineeId(null); setTraineeForm({ name: "", birthPlace: "", birthDate: "", jobRole: "", email: "", phone: "" }); }}>Annulla</Button>
+                                  </div>
+                                )}
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                   <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Nominativo</Label><Input value={traineeForm.name} onChange={e=>setTraineeForm({...traineeForm, name:e.target.value})} className="h-9 text-xs" /></div>
                                   <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Luogo di Nascita</Label><Input value={traineeForm.birthPlace} onChange={e=>setTraineeForm({...traineeForm, birthPlace:e.target.value})} className="h-9 text-xs" /></div>
@@ -1207,7 +1244,10 @@ export default function ScadenzarioPage() {
                                   <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Telefono</Label><Input value={traineeForm.phone} onChange={e=>setTraineeForm({...traineeForm, phone:e.target.value})} className="h-9 text-xs" /></div>
                                   <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Email</Label><Input type="email" value={traineeForm.email} onChange={e=>setTraineeForm({...traineeForm, email:e.target.value})} className="h-9 text-xs" /></div>
                                 </div>
-                                <Button size="sm" variant="outline" className="w-full h-10 rounded-xl font-bold gap-2" onClick={() => handleAddTrainee(item.id)}><UserPlus className="h-4 w-4" /> Aggiungi Corsista</Button>
+                                <Button size="sm" variant={isEditingCurrent ? "default" : "outline"} className="w-full h-10 rounded-xl font-bold gap-2" onClick={() => handleAddTrainee(item.id)}>
+                                  {isEditingCurrent ? <Check className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}
+                                  {isEditingCurrent ? "Salva Modifiche Corsista" : "Aggiungi Corsista"}
+                                </Button>
                               </div>
                             </div>
                           )}
