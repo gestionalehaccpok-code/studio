@@ -228,7 +228,7 @@ export default function ContrattiPage() {
 
   const currentUserProfile = useMemo(() => {
     if (!authUser) return null;
-    return allUsers.find(u => u.id === authUser.uid);
+    return allUsers.find(u => u.id === authUser.uid) || allUsers.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
   }, [authUser, allUsers]);
 
   const isAdminOrOffice = useMemo(() => currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio', [currentUserProfile]);
@@ -1044,10 +1044,8 @@ export default function ContrattiPage() {
                                   <AlertDialogHeader>
                                     <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
                                     <AlertDialogTitle className="text-2xl font-black">Elimina Contratto</AlertDialogTitle>
-                                    <AlertDialogDescription asChild>
-                                      <div className="text-sm font-medium text-slate-600">
-                                        Sei sicuro di voler eliminare il contratto <strong>{job.id}</strong>? L'operazione è irreversibile e cancellerà tutte le scadenze e le lavorazioni collegate.
-                                      </div>
+                                    <AlertDialogDescription className="text-sm font-medium text-slate-600">
+                                      Sei sicuro di voler eliminare il contratto <strong>{job.id}</strong>? L'operazione è irreversibile e cancellerà tutte le scadenze e le lavorazioni collegate.
                                     </AlertDialogDescription>
                                   </AlertDialogHeader>
                                   <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
@@ -1141,24 +1139,32 @@ export default function ContrattiPage() {
                         <div className="space-y-6 animate-in slide-in-from-left-4 duration-500">
                           <div className="relative">
                             <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                            <Input placeholder="Cerca cliente esistente..." value={clientSearch} onChange={e=>setClientSearch(e.target.value)} className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" />
+                            <Input placeholder="Cerca cliente esistente o P.IVA..." value={clientSearch} onChange={e=>setClientSearch(e.target.value)} className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" />
                           </div>
                           
-                          {(clientSearch.trim().length >= 2 || (newContractData.clientId && editingJobId)) ? (
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                              {accessibleClientsForSearch.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase()) || c.id === newContractData.clientId).map(c => (
-                                <Card key={c.id} className={cn("p-6 border-2 cursor-pointer transition-all", newContractData.clientId === c.id ? "border-primary bg-primary/5" : "border-transparent bg-white shadow-sm")} onClick={() => handleSelectClient(c.id)}>
-                                  <p className="font-black uppercase text-slate-800">{c.name}</p>
-                                  <p className="text-[10px] text-muted-foreground font-bold uppercase">{c.address} • {c.city}</p>
-                                </Card>
-                              ))}
-                            </div>
-                          ) : (
-                            <div className="flex flex-col items-center justify-center h-48 bg-white/50 rounded-3xl border border-dashed text-slate-400">
-                              <Search className="h-10 w-10 mb-2 opacity-20" />
-                              <p className="text-sm font-bold uppercase tracking-tight">Digita almeno 2 caratteri per la ricerca</p>
-                            </div>
-                          )}
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {accessibleClientsForSearch.filter(c => 
+                              c.name.toLowerCase().includes(clientSearch.toLowerCase()) || 
+                              c.vatNumber.includes(clientSearch) ||
+                              c.id === newContractData.clientId
+                            ).slice(0, 8).map(c => (
+                              <Card key={c.id} className={cn("p-6 border-2 cursor-pointer transition-all", newContractData.clientId === c.id ? "border-primary bg-primary/5" : "border-transparent bg-white shadow-sm")} onClick={() => handleSelectClient(c.id)}>
+                                <div className="flex justify-between items-center">
+                                  <div>
+                                    <p className="font-black uppercase text-slate-800">{c.name}</p>
+                                    <p className="text-[10px] text-muted-foreground font-bold uppercase">{c.address} • {c.city}</p>
+                                  </div>
+                                  {newContractData.clientId === c.id && <CheckCircle2 className="h-5 w-5 text-primary" />}
+                                </div>
+                              </Card>
+                            ))}
+                            {accessibleClientsForSearch.length === 0 && (
+                              <div className="col-span-2 flex flex-col items-center justify-center h-48 bg-white/50 rounded-3xl border border-dashed text-slate-400">
+                                <Users className="h-10 w-10 mb-2 opacity-20" />
+                                <p className="text-sm font-bold uppercase tracking-tight text-center">Nessun cliente associato al tuo profilo</p>
+                              </div>
+                            )}
+                          </div>
                         </div>
                       )}
                     </div>
