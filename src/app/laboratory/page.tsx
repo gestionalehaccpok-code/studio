@@ -78,7 +78,7 @@ export default function LaboratoryPage() {
 
   const allSamples = useMemo(() => {
     const samples: LabSample[] = [];
-    // Include campioni anche dai verbali archiviati
+    // Include campioni anche dai verbali archiviati come richiesto
     reports.filter(r => r.status === 'finalized' || r.status === 'archived').forEach(report => {
       const contract = allJobs.find(j => j.id === report.contractId);
       const client = allClients.find(c => c.id === (report.clientId || contract?.clientId));
@@ -692,7 +692,7 @@ export default function LaboratoryPage() {
             
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
               <Button variant="ghost" onClick={() => setIsListModalOpen(false)} className="font-bold rounded-xl h-12 px-8">Annulla</Button>
-              <Button onClick={handleCreateOrUpdateOrUpdateList} className="font-black px-12 rounded-xl h-14 bg-primary text-white shadow-lg shadow-primary/20">
+              <Button onClick={handleCreateOrUpdateList} className="font-black px-12 rounded-xl h-14 bg-primary text-white shadow-lg shadow-primary/20">
                 {listCreationMode === 'new' ? "Crea Lista Ora" : "Aggiorna Lista"}
               </Button>
             </DialogFooter>
