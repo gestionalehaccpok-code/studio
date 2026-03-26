@@ -16,6 +16,8 @@ import {
   PenTool, 
   ChevronRight, 
   ChevronLeft, 
+  ChevronsLeft,
+  ChevronsRight,
   FlaskConical, 
   Droplets, 
   Pizza, 
@@ -108,6 +110,10 @@ export default function InspectionsPage() {
   const [inspectorFilter, setInspectorFilter] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
+
+  // Paginazione
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
 
   // Wizard state
   const [step, setStep] = useState(1);
@@ -216,6 +222,17 @@ export default function InspectionsPage() {
       }
     });
   }, [accessibleReports, clientFilter, inspectorFilter, dateFrom, dateTo, searchQuery, allClients]);
+
+  const paginatedReports = useMemo(() => {
+    const startIndex = (currentPage - 1) * pageSize;
+    return filteredReportsList.slice(startIndex, startIndex + pageSize);
+  }, [filteredReportsList, currentPage, pageSize]);
+
+  const totalPages = Math.ceil(filteredReportsList.length / pageSize);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, clientFilter, inspectorFilter, dateFrom, dateTo, activeListTab, pageSize]);
 
   const handleAiPopulate = async (notes: string) => {
     if (!notes) {
@@ -478,7 +495,7 @@ export default function InspectionsPage() {
               <Table>
                 <TableHeader><TableRow className="bg-slate-50/50"><TableHead className="font-bold">ID Verbale</TableHead><TableHead className="font-bold">Data</TableHead><TableHead className="font-bold">Cliente</TableHead><TableHead className="font-bold">Ispettore</TableHead><TableHead className="text-right font-bold">Azioni</TableHead></TableRow></TableHeader>
                 <TableBody>
-                  {filteredReportsList.map(r => (
+                  {paginatedReports.map(r => (
                     <TableRow key={r.id} className="hover:bg-slate-50/50 group">
                       <TableCell className="font-mono text-xs font-black text-primary uppercase">{r.id}</TableCell>
                       <TableCell className="text-sm font-medium">{formatDisplayDate(r.date)}</TableCell>
@@ -527,7 +544,7 @@ export default function InspectionsPage() {
                       </TableCell>
                     </TableRow>
                   ))}
-                  {filteredReportsList.length === 0 && (
+                  {paginatedReports.length === 0 && (
                     <TableRow>
                       <TableCell colSpan={5} className="h-48 text-center text-muted-foreground italic">
                         Nessun verbale trovato per i criteri selezionati.
@@ -536,6 +553,36 @@ export default function InspectionsPage() {
                   )}
                 </TableBody>
               </Table>
+              
+              <div className="p-6 border-t bg-slate-50/30 flex flex-col md:flex-row items-center justify-between gap-4">
+                <div className="flex items-center gap-4">
+                  <div className="text-xs font-bold text-slate-500">
+                    Mostrati {paginatedReports.length} di {filteredReportsList.length} verbali
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Label className="text-[10px] uppercase font-black text-slate-400">Pagine:</Label>
+                    <Select value={pageSize.toString()} onValueChange={(v) => { setPageSize(parseInt(v)); setCurrentPage(1); }}>
+                      <SelectTrigger className="h-8 w-20 bg-white border-none shadow-sm font-bold text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="20">20</SelectItem>
+                        <SelectItem value="50">50</SelectItem>
+                        <SelectItem value="100">100</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(1)} disabled={currentPage === 1}><ChevronsLeft className="h-4 w-4" /></Button>
+                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))} disabled={currentPage === 1}><ChevronLeft className="h-4 w-4" /></Button>
+                  <div className="flex items-center gap-1 mx-2">
+                    <span className="text-xs font-black text-primary">{currentPage}</span>
+                    <span className="text-xs font-bold text-slate-400">/</span>
+                    <span className="text-xs font-bold text-slate-400">{totalPages || 1}</span>
+                  </div>
+                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))} disabled={currentPage === totalPages || totalPages === 0}><ChevronRight className="h-4 w-4" /></Button>
+                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages || totalPages === 0}><ChevronsRight className="h-4 w-4" /></Button>
+                </div>
+              </div>
             </CardContent>
           </Card>
         </Tabs>
