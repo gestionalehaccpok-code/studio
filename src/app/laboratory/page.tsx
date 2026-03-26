@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -78,7 +77,6 @@ export default function LaboratoryPage() {
 
   const allSamples = useMemo(() => {
     const samples: LabSample[] = [];
-    // Include campioni anche dai verbali archiviati come richiesto
     reports.filter(r => r.status === 'finalized' || r.status === 'archived').forEach(report => {
       const contract = allJobs.find(j => j.id === report.contractId);
       const client = allClients.find(c => c.id === (report.clientId || contract?.clientId));
@@ -271,12 +269,19 @@ export default function LaboratoryPage() {
     setInspectorFilter("all");
   };
 
-  const handleToggleSampleFlag = (sampleId: string, flag: 'stuart' | 'referto' | 'haccpok' | 'invio', value: boolean) => {
-    if (!selectedList) return;
+  const handleToggleSampleFlag = (sampleId: string, flag: 'stuartCheck' | 'refertoCheck' | 'uploadCheck' | 'invioCheck', value: boolean) => {
+    if (!selectedList || !currentUserProfile) return;
     
     const updatedSamples = selectedList.samples.map(s => {
       if (s.id === sampleId) {
-        return { ...s, [flag]: value };
+        return { 
+          ...s, 
+          [flag]: { 
+            checked: value, 
+            at: value ? format(new Date(), 'dd/MM/yyyy HH:mm') : undefined,
+            by: value ? currentUserProfile.name : undefined
+          } 
+        };
       }
       return s;
     });
@@ -780,22 +785,45 @@ export default function LaboratoryPage() {
                           
                           <Separator className="bg-slate-100" />
                           
-                          <div className="flex flex-wrap gap-x-10 gap-y-4 px-2">
-                            <div className="flex items-center space-x-2.5">
-                              <Checkbox id={`stuart-${s.id}`} checked={s.stuart || false} onCheckedChange={(checked) => handleToggleSampleFlag(s.id, 'stuart', !!checked)} />
-                              <Label htmlFor={`stuart-${s.id}`} className="text-[10px] font-black uppercase cursor-pointer text-slate-600 tracking-tight">Stuart / Campione</Label>
+                          <div className="flex flex-wrap gap-x-10 gap-y-6 px-2">
+                            <div className="flex flex-col gap-1">
+                              <div className="flex items-center space-x-2.5">
+                                <Checkbox id={`stuart-${s.id}`} checked={s.stuartCheck?.checked || false} onCheckedChange={(checked) => handleToggleSampleFlag(s.id, 'stuartCheck', !!checked)} />
+                                <Label htmlFor={`stuart-${s.id}`} className="text-[10px] font-black uppercase cursor-pointer text-slate-600 tracking-tight">Presenza Stuart/Tampone</Label>
+                              </div>
+                              {s.stuartCheck?.checked && s.stuartCheck.at && (
+                                <span className="text-[8px] font-black text-green-600 uppercase ml-6.5">OK il {s.stuartCheck.at} da {s.stuartCheck.by}</span>
+                              )}
                             </div>
-                            <div className="flex items-center space-x-2.5">
-                              <Checkbox id={`referto-${s.id}`} checked={s.referto || false} onCheckedChange={(checked) => handleToggleSampleFlag(s.id, 'referto', !!checked)} />
-                              <Label htmlFor={`referto-${s.id}`} className="text-[10px] font-black uppercase cursor-pointer text-slate-600 tracking-tight">Referto Ricevuto</Label>
+
+                            <div className="flex flex-col gap-1">
+                              <div className="flex items-center space-x-2.5">
+                                <Checkbox id={`referto-${s.id}`} checked={s.refertoCheck?.checked || false} onCheckedChange={(checked) => handleToggleSampleFlag(s.id, 'refertoCheck', !!checked)} />
+                                <Label htmlFor={`referto-${s.id}`} className="text-[10px] font-black uppercase cursor-pointer text-slate-600 tracking-tight">Referto</Label>
+                              </div>
+                              {s.refertoCheck?.checked && s.refertoCheck.at && (
+                                <span className="text-[8px] font-black text-green-600 uppercase ml-6.5">OK il {s.refertoCheck.at} da {s.refertoCheck.by}</span>
+                              )}
                             </div>
-                            <div className="flex items-center space-x-2.5">
-                              <Checkbox id={`haccpok-${s.id}`} checked={s.haccpok || false} onCheckedChange={(checked) => handleToggleSampleFlag(s.id, 'haccpok', !!checked)} />
-                              <Label htmlFor={`haccpok-${s.id}`} className="text-[10px] font-black uppercase cursor-pointer text-slate-600 tracking-tight">Validazione OK</Label>
+
+                            <div className="flex flex-col gap-1">
+                              <div className="flex items-center space-x-2.5">
+                                <Checkbox id={`upload-${s.id}`} checked={s.uploadCheck?.checked || false} onCheckedChange={(checked) => handleToggleSampleFlag(s.id, 'uploadCheck', !!checked)} />
+                                <Label htmlFor={`upload-${s.id}`} className="text-[10px] font-black uppercase cursor-pointer text-slate-600 tracking-tight">Upload App</Label>
+                              </div>
+                              {s.uploadCheck?.checked && s.uploadCheck.at && (
+                                <span className="text-[8px] font-black text-green-600 uppercase ml-6.5">OK il {s.uploadCheck.at} da {s.uploadCheck.by}</span>
+                              )}
                             </div>
-                            <div className="flex items-center space-x-2.5">
-                              <Checkbox id={`invio-${s.id}`} checked={s.invio || false} onCheckedChange={(checked) => handleToggleSampleFlag(s.id, 'invio', !!checked)} />
-                              <Label htmlFor={`invio-${s.id}`} className="text-[10px] font-black uppercase cursor-pointer text-slate-600 tracking-tight">Inviato al Cliente</Label>
+
+                            <div className="flex flex-col gap-1">
+                              <div className="flex items-center space-x-2.5">
+                                <Checkbox id={`invio-${s.id}`} checked={s.invioCheck?.checked || false} onCheckedChange={(checked) => handleToggleSampleFlag(s.id, 'invioCheck', !!checked)} />
+                                <Label htmlFor={`invio-${s.id}`} className="text-[10px] font-black uppercase cursor-pointer text-slate-600 tracking-tight">Invio Cliente</Label>
+                              </div>
+                              {s.invioCheck?.checked && s.invioCheck.at && (
+                                <span className="text-[8px] font-black text-green-600 uppercase ml-6.5">OK il {s.invioCheck.at} da {s.invioCheck.by}</span>
+                              )}
                             </div>
                           </div>
                         </Card>

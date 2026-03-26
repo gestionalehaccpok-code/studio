@@ -287,6 +287,12 @@ export interface InspectionReport {
 export type AnalysisType = 'tampone' | 'acqua' | 'alimento';
 export type ListStatus = 'aperta' | 'inviata' | 'ricezione_verbali' | 'completata' | 'archiviata';
 
+export interface LabCheck {
+  checked: boolean;
+  at?: string;
+  by?: string;
+}
+
 export interface LabSample {
   id: string;
   contractId: string;
@@ -299,10 +305,10 @@ export interface LabSample {
   point: string;
   temp?: string;
   inspectorId: string;
-  stuart?: boolean;
-  referto?: boolean;
-  haccpok?: boolean;
-  invio?: boolean;
+  stuartCheck?: LabCheck;
+  refertoCheck?: LabCheck;
+  uploadCheck?: LabCheck;
+  invioCheck?: LabCheck;
 }
 
 export interface ShipmentList {
