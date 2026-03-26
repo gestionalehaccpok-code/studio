@@ -19,6 +19,20 @@ interface JobsContextType {
 
 const JobsContext = createContext<JobsContextType | undefined>(undefined);
 
+function sanitizeData(data: any): any {
+  if (data === undefined) return null;
+  if (data === null) return null;
+  if (Array.isArray(data)) return data.map(sanitizeData);
+  if (typeof data === 'object') {
+    const sanitized: any = {};
+    for (const key in data) {
+      sanitized[key] = sanitizeData(data[key]);
+    }
+    return sanitized;
+  }
+  return data;
+}
+
 export function JobsProvider({ children }: { children: React.ReactNode }) {
   const firestore = useFirestore();
   const { user: authUser } = useUser();
@@ -33,8 +47,7 @@ export function JobsProvider({ children }: { children: React.ReactNode }) {
   const addJob = (job: Contract) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'contracts', job.id);
-    // Sanitize data
-    const cleanData = JSON.parse(JSON.stringify(job));
+    const cleanData = sanitizeData(job);
     setDoc(docRef, cleanData).catch(async () => {
       errorEmitter.emit('permission-error', new FirestorePermissionError({
         path: docRef.path,
@@ -47,8 +60,7 @@ export function JobsProvider({ children }: { children: React.ReactNode }) {
   const updateJob = (id: string, updates: Partial<Contract>) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'contracts', id);
-    // Sanitize updates to remove undefined fields which Firestore doesn't like
-    const cleanUpdates = JSON.parse(JSON.stringify(updates));
+    const cleanUpdates = sanitizeData(updates);
     updateDoc(docRef, cleanUpdates).catch(async () => {
       errorEmitter.emit('permission-error', new FirestorePermissionError({
         path: docRef.path,
