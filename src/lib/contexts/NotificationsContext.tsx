@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { createContext, useContext, useMemo, useCallback } from 'react';
@@ -7,6 +8,7 @@ import { collection, doc, setDoc, updateDoc, deleteDoc, writeBatch } from 'fireb
 import { format } from 'date-fns';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { useUsers } from '@/lib/contexts/UsersContext';
 
 interface NotificationsContextType {
   notifications: Notification[];
@@ -26,13 +28,43 @@ const NotificationsContext = createContext<NotificationsContextType | undefined>
 export function NotificationsProvider({ children }: { children: React.ReactNode }) {
   const firestore = useFirestore();
   const { user: authUser } = useUser();
+  const { users } = useUsers();
 
   const notificationsQuery = useMemoFirebase(() => {
     if (!firestore || !authUser) return null;
     return collection(firestore, 'notifications');
   }, [firestore, authUser]);
 
-  const { data: notifications, isLoading } = useCollection<Notification>(notificationsQuery);
+  const { data: allNotifications, isLoading } = useCollection<Notification>(notificationsQuery);
+
+  // Profilo utente corrente per il filtraggio
+  const currentUserProfile = useMemo(() => {
+    if (!authUser || !users) return null;
+    return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
+  }, [authUser, users]);
+
+  const isAdminOrOffice = useMemo(() => 
+    currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio'
+  , [currentUserProfile]);
+
+  // Filtra le notifiche in base alla pertinenza (stessa logica usata nell'interfaccia)
+  const filteredNotifications = useMemo(() => {
+    if (!allNotifications || !currentUserProfile) return [];
+    
+    if (isAdminOrOffice) return allNotifications;
+
+    const myId = currentUserProfile.id;
+    const myManagedIds = currentUserProfile.managedConsultantIds || [];
+    const myTeamIds = [myId, ...myManagedIds];
+
+    return allNotifications.filter(n => {
+      // Notifiche inviate dall'utente stesso
+      if (n.metadata?.authorId === myId) return true;
+      // Notifiche indirizzate all'utente o al suo team
+      if (n.metadata?.consultantId && myTeamIds.includes(n.metadata.consultantId)) return true;
+      return false;
+    });
+  }, [allNotifications, currentUserProfile, isAdminOrOffice]);
 
   const addNotification = useCallback((notif: Omit<Notification, 'id' | 'createdAt' | 'read' | 'status'>) => {
     if (!firestore) return;
@@ -90,7 +122,7 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
     updateDoc(docRef, { 
       'metadata.reply': reply,
       status: 'completed',
-      read: false // Mark as unread so the original author sees the reply
+      read: false // Segna come non letto per notificare la risposta
     }).catch(async () => {
       errorEmitter.emit('permission-error', new FirestorePermissionError({
         path: docRef.path,
@@ -112,12 +144,17 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
   };
 
   const markAllAsRead = async () => {
-    if (!firestore || !notifications) return;
+    if (!firestore || !filteredNotifications) return;
     const batch = writeBatch(firestore);
-    notifications.filter(n => !n.read && n.status === 'pending').forEach(n => {
+    const unread = filteredNotifications.filter(n => !n.read);
+    
+    if (unread.length === 0) return;
+
+    unread.forEach(n => {
       const docRef = doc(firestore, 'notifications', n.id);
       batch.update(docRef, { read: true });
     });
+    
     batch.commit().catch(async () => {
       errorEmitter.emit('permission-error', new FirestorePermissionError({
         path: 'notifications',
@@ -127,9 +164,9 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
   };
 
   const clearAll = async () => {
-    if (!firestore || !notifications) return;
+    if (!firestore || !filteredNotifications) return;
     const batch = writeBatch(firestore);
-    notifications.forEach(n => {
+    filteredNotifications.forEach(n => {
       const docRef = doc(firestore, 'notifications', n.id);
       batch.delete(docRef);
     });
@@ -141,11 +178,14 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
     });
   };
 
-  const unreadCount = useMemo(() => (notifications || []).filter(n => !n.read && n.status === 'pending').length, [notifications]);
+  // Il conteggio riflette solo le notifiche che l'utente può vedere
+  const unreadCount = useMemo(() => 
+    filteredNotifications.filter(n => !n.read).length
+  , [filteredNotifications]);
 
   return (
     <NotificationsContext.Provider value={{ 
-      notifications: notifications || [], 
+      notifications: filteredNotifications, 
       unreadCount, 
       isLoading, 
       addNotification, 

@@ -41,7 +41,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 
 export default function NotificationsPage() {
-  const { notifications, updateStatus, deleteNotification, markAsRead, addReply } = useNotifications();
+  const { notifications, updateStatus, deleteNotification, markAsRead, addReply, unreadCount } = useNotifications();
   const { user: authUser } = useUser();
   const { users } = useUsers();
   const { toast } = useToast();
@@ -58,34 +58,18 @@ export default function NotificationsPage() {
 
   const isAdminOrOffice = currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio';
 
+  // Le notifiche arrivano già filtrate per pertinenza dal contesto
   const filteredNotifications = useMemo(() => {
-    let base = notifications.filter(n => n.status === activeTab);
-    
-    // Filtro per pertinenza
-    if (!isAdminOrOffice && currentUserProfile) {
-      const myId = currentUserProfile.id;
-      const myManagedIds = currentUserProfile.managedConsultantIds || [];
-      const myTeamIds = [myId, ...myManagedIds];
-
-      base = base.filter(n => {
-        // Notifiche inviate dall'utente stesso (es. rettifiche)
-        if (n.metadata?.authorId === myId) return true;
-        
-        // Notifiche indirizzate all'utente (consulente assegnato o capo area del team)
-        if (n.metadata?.consultantId && myTeamIds.includes(n.metadata.consultantId)) return true;
-        
-        return false;
-      });
-    }
-
-    return base.filter(n => {
+    return notifications
+      .filter(n => {
+        const matchesTab = n.status === activeTab;
         const matchesSearch = n.message.toLowerCase().includes(searchQuery.toLowerCase()) || 
                              n.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
                              (n.metadata?.clientName || "").toLowerCase().includes(searchQuery.toLowerCase());
-        return matchesSearch;
+        return matchesTab && matchesSearch;
       })
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  }, [notifications, activeTab, searchQuery, isAdminOrOffice, currentUserProfile]);
+  }, [notifications, activeTab, searchQuery]);
 
   const getIcon = (type: string) => {
     switch (type) {
@@ -124,7 +108,7 @@ export default function NotificationsPage() {
               className="rounded-lg font-black text-[10px] uppercase"
               onClick={() => setActiveTab('pending')}
             >
-              Pendenti ({filteredNotifications.length})
+              Pendenti ({notifications.filter(n => n.status === 'pending').length})
             </Button>
             <Button 
               variant={activeTab === 'completed' ? 'default' : 'ghost'} 
@@ -163,7 +147,7 @@ export default function NotificationsPage() {
               key={n.id} 
               className={cn(
                 "border-none shadow-sm overflow-hidden transition-all hover:ring-2 ring-primary/5",
-                !n.read && n.status === 'pending' ? "bg-blue-50/20" : "bg-white"
+                !n.read ? "bg-blue-50/30" : "bg-white"
               )}
             >
               <div className="p-6 flex flex-col md:flex-row items-start gap-6">
@@ -193,6 +177,17 @@ export default function NotificationsPage() {
                     </div>
                     
                     <div className="flex gap-2">
+                      {!n.read && (
+                        <Button 
+                          size="sm" 
+                          variant="ghost" 
+                          className="h-8 rounded-lg font-black text-[9px] uppercase text-primary hover:bg-primary/5"
+                          onClick={() => markAsRead(n.id)}
+                        >
+                          Segna come letto
+                        </Button>
+                      )}
+
                       {n.type === 'suspension' && !n.metadata?.reply && !isAdminOrOffice && n.status === 'pending' && (
                         <Button 
                           size="sm" 
@@ -310,7 +305,7 @@ export default function NotificationsPage() {
                 <Bell className="h-12 w-12 opacity-10" />
               </div>
               <p className="text-sm font-bold text-slate-400 uppercase tracking-widest">Nessuna notifica presente</p>
-              <p className="text-xs text-muted-foreground italic">Non ci sono aggiornamenti pendenti per il tuo profilo.</p>
+              <p className="text-xs text-muted-foreground italic">Non ci sono aggiornamenti per questa sezione.</p>
             </div>
           )}
         </div>
