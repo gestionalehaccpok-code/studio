@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -43,7 +42,10 @@ import {
   Mail,
   CheckCircle,
   Phone,
-  Printer
+  Printer,
+  History,
+  Archive,
+  RotateCcw
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useState, useMemo, useEffect, useRef } from "react";
@@ -87,13 +89,13 @@ export default function InspectionsPage() {
   const { clients: allClients } = useClients();
   const { users } = useUsers();
   const { user: authUser } = useUser();
-  const { shipmentLists, updateShipmentList } = useLab();
-  const { reports, addReport, deleteReport } = useInspections();
+  const { reports, addReport, updateReport, deleteReport } = useInspections();
   const { addNotification } = useNotifications();
   const { inspectionSettings } = useServices();
   const { toast } = useToast();
   
   // States
+  const [activeListTab, setActiveListTab] = useState<"active" | "archived">("active");
   const [isNewReportOpen, setIsNewReportOpen] = useState(false);
   const [viewingReport, setViewingReport] = useState<InspectionReport | null>(null);
   const [isMounted, setIsMounted] = useState(false);
@@ -150,13 +152,20 @@ export default function InspectionsPage() {
     const myId = currentUserProfile.id;
     const managedIds = currentUserProfile.managedConsultantIds || [];
 
-    if (role === 'superadmin' || role === 'ufficio') return reports;
+    let base = reports;
     if (role === 'capo area') {
       const myTeamIds = [myId, ...managedIds];
-      return reports.filter(r => myTeamIds.includes(r.inspectorId));
+      base = reports.filter(r => myTeamIds.includes(r.inspectorId));
+    } else if (role !== 'superadmin' && role !== 'ufficio') {
+      base = reports.filter(r => r.inspectorId === myId);
     }
-    return reports.filter(r => r.inspectorId === myId);
-  }, [reports, currentUserProfile]);
+
+    if (activeListTab === 'active') {
+      return base.filter(r => r.status !== 'archived');
+    } else {
+      return base.filter(r => r.status === 'archived');
+    }
+  }, [reports, currentUserProfile, activeListTab]);
 
   const accessibleClients = useMemo(() => {
     if (!currentUserProfile) return [];
@@ -390,6 +399,14 @@ export default function InspectionsPage() {
     printWindow.document.close();
   };
 
+  const handleArchiveReport = (id: string, archive: boolean) => {
+    updateReport(id, { status: archive ? 'archived' : 'finalized' });
+    toast({ 
+      title: archive ? "Verbale Archiviato" : "Verbale Ripristinato",
+      description: archive ? "Il verbale è stato spostato nell'archivio storico." : "Il verbale è tornato tra quelli attivi."
+    });
+  };
+
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
 
   return (
@@ -444,61 +461,84 @@ export default function InspectionsPage() {
           </div>
         </Card>
 
-        <Card className="shadow-sm border-none bg-white overflow-hidden">
-          <CardContent className="p-0">
-            <Table>
-              <TableHeader><TableRow className="bg-slate-50/50"><TableHead className="font-bold">ID Verbale</TableHead><TableHead className="font-bold">Data</TableHead><TableHead className="font-bold">Cliente</TableHead><TableHead className="font-bold">Ispettore</TableHead><TableHead className="text-right font-bold">Azioni</TableHead></TableRow></TableHeader>
-              <TableBody>
-                {filteredReportsList.map(r => (
-                  <TableRow key={r.id} className="hover:bg-slate-50/50 group">
-                    <TableCell className="font-mono text-xs font-black text-primary uppercase">{r.id}</TableCell>
-                    <TableCell className="text-sm font-medium">{formatDisplayDate(r.date)}</TableCell>
-                    <TableCell className="font-bold text-sm text-slate-700">{allClients.find(c=>c.id===r.clientId)?.name || 'N/D'}</TableCell>
-                    <TableCell className="text-xs font-bold text-slate-500">{users.find(u=>u.id===r.inspectorId)?.name}</TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-1">
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingReport(r)}>
-                          <Eye className="h-4 w-4" />
-                        </Button>
-                        {isAdminOrOffice && (
-                          <AlertDialog>
-                            <AlertDialogTrigger asChild>
-                              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive">
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            </AlertDialogTrigger>
-                            <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
-                              <AlertDialogHeader>
-                                <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
-                                <AlertDialogTitle className="text-2xl font-black">Elimina Verbale</AlertDialogTitle>
-                                <AlertDialogDescription asChild>
-                                  <div className="text-sm font-medium text-slate-600">
-                                    Sei sicuro di voler eliminare definitivamente il verbale <strong className="text-slate-900">{r.id}</strong>? Questa operazione non può essere annullata.
-                                  </div>
-                                </AlertDialogDescription>
-                              </AlertDialogHeader>
-                              <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
-                                <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
-                                <AlertDialogAction onClick={() => deleteReport(r.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina Verbale</AlertDialogAction>
-                              </AlertDialogFooter>
-                            </AlertDialogContent>
-                          </AlertDialog>
-                        )}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-                {filteredReportsList.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={5} className="h-48 text-center text-muted-foreground italic">
-                      Nessun verbale trovato per i criteri selezionati.
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+        <Tabs value={activeListTab} onValueChange={(v: any) => setActiveListTab(v)} className="space-y-6">
+          <TabsList className="bg-white border p-1 h-12 shadow-sm rounded-xl">
+            <TabsTrigger value="active" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
+              <ClipboardCheck className="h-4 w-4" /> Verbali Attivi
+            </TabsTrigger>
+            {(isAdminOrOffice) && (
+              <TabsTrigger value="archived" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
+                <History className="h-4 w-4" /> Archivio Storico
+              </TabsTrigger>
+            )}
+          </TabsList>
+
+          <Card className="shadow-sm border-none bg-white overflow-hidden">
+            <CardContent className="p-0">
+              <Table>
+                <TableHeader><TableRow className="bg-slate-50/50"><TableHead className="font-bold">ID Verbale</TableHead><TableHead className="font-bold">Data</TableHead><TableHead className="font-bold">Cliente</TableHead><TableHead className="font-bold">Ispettore</TableHead><TableHead className="text-right font-bold">Azioni</TableHead></TableRow></TableHeader>
+                <TableBody>
+                  {filteredReportsList.map(r => (
+                    <TableRow key={r.id} className="hover:bg-slate-50/50 group">
+                      <TableCell className="font-mono text-xs font-black text-primary uppercase">{r.id}</TableCell>
+                      <TableCell className="text-sm font-medium">{formatDisplayDate(r.date)}</TableCell>
+                      <TableCell className="font-bold text-sm text-slate-700">{allClients.find(c=>c.id===r.clientId)?.name || 'N/D'}</TableCell>
+                      <TableCell className="text-xs font-bold text-slate-500">{users.find(u=>u.id===r.inspectorId)?.name}</TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex justify-end gap-1">
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingReport(r)}>
+                            <Eye className="h-4 w-4" />
+                          </Button>
+                          {isAdminOrOffice && activeListTab === 'active' && (
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500" onClick={() => handleArchiveReport(r.id, true)} title="Archivia">
+                              <Archive className="h-4 w-4" />
+                            </Button>
+                          )}
+                          {isAdminOrOffice && activeListTab === 'archived' && (
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => handleArchiveReport(r.id, false)} title="Ripristina">
+                              <RotateCcw className="h-4 w-4" />
+                            </Button>
+                          )}
+                          {isAdminOrOffice && (
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive">
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                                <AlertDialogHeader>
+                                  <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
+                                  <AlertDialogTitle className="text-2xl font-black">Elimina Verbale</AlertDialogTitle>
+                                  <AlertDialogDescription asChild>
+                                    <div className="text-sm font-medium text-slate-600">
+                                      Sei sicuro di voler eliminare definitivamente il verbale <strong className="text-slate-900">{r.id}</strong>? Questa operazione non può essere annullata.
+                                    </div>
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
+                                  <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
+                                  <AlertDialogAction onClick={() => deleteReport(r.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina Verbale</AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                  {filteredReportsList.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={5} className="h-48 text-center text-muted-foreground italic">
+                        Nessun verbale trovato per i criteri selezionati.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </Tabs>
 
         {/* Wizard Nuovo Verbale */}
         <Dialog open={isNewReportOpen} onOpenChange={(open) => { setIsNewReportOpen(open); if(!open) resetForm(); }}>
@@ -535,13 +575,8 @@ export default function InspectionsPage() {
                       </div>
                     ) : (
                       <div className="flex flex-col items-center justify-center h-64 text-center space-y-4 bg-white/50 rounded-3xl border border-dashed">
-                        <div className="p-4 bg-slate-100 rounded-full text-slate-400">
-                          <Search className="h-10 w-10" />
-                        </div>
-                        <div className="space-y-1">
-                          <p className="font-black text-slate-600 uppercase">Inizia a digitare...</p>
-                          <p className="text-xs text-muted-foreground font-medium">Inserisci almeno 2 caratteri per visualizzare i clienti.</p>
-                        </div>
+                        <div className="p-4 bg-slate-100 rounded-full text-slate-400"><Search className="h-10 w-10" /></div>
+                        <div className="space-y-1"><p className="font-black text-slate-600 uppercase">Inizia a digitare...</p><p className="text-xs text-muted-foreground font-medium">Inserisci almeno 2 caratteri per visualizzare i clienti.</p></div>
                       </div>
                     )}
                   </div>

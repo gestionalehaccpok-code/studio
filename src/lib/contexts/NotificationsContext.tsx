@@ -114,7 +114,7 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
   const markAllAsRead = async () => {
     if (!firestore || !notifications) return;
     const batch = writeBatch(firestore);
-    notifications.filter(n => !n.read).forEach(n => {
+    notifications.filter(n => !n.read && n.status === 'pending').forEach(n => {
       const docRef = doc(firestore, 'notifications', n.id);
       batch.update(docRef, { read: true });
     });
@@ -141,7 +141,7 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
     });
   };
 
-  const unreadCount = useMemo(() => (notifications || []).filter(n => n.status === 'pending').length, [notifications]);
+  const unreadCount = useMemo(() => (notifications || []).filter(n => !n.read && n.status === 'pending').length, [notifications]);
 
   return (
     <NotificationsContext.Provider value={{ 

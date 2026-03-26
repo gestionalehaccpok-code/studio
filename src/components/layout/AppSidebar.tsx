@@ -42,7 +42,7 @@ export function AppSidebar() {
   const pathname = usePathname();
   const { user } = useUser();
   const { users } = useUsers();
-  const { notifications } = useNotifications();
+  const { notifications, unreadCount } = useNotifications();
   const auth = useAuth();
   const router = useRouter();
 
@@ -53,29 +53,6 @@ export function AppSidebar() {
 
   const role = currentUserProfile?.role || 'consulente';
 
-  // Calcola il badge delle notifiche filtrato per pertinenza dell'utente corrente
-  const filteredUnreadCount = useMemo(() => {
-    if (!currentUserProfile) return 0;
-    const isAdminOrOffice = currentUserProfile.role === 'superadmin' || currentUserProfile.role === 'ufficio';
-    
-    if (isAdminOrOffice) {
-      return notifications.filter(n => !n.read && n.status === 'pending').length;
-    }
-    
-    const myId = currentUserProfile.id;
-    const myManagedIds = currentUserProfile.managedConsultantIds || [];
-    const myTeamIds = [myId, ...myManagedIds];
-
-    return notifications.filter(n => {
-      if (n.read || n.status !== 'pending') return false;
-      // Vedo le notifiche che ho inviato (rettifiche)
-      if (n.type === 'rectification' && n.metadata?.authorId === myId) return true;
-      // Vedo le notifiche indirizzate a me (sospensioni)
-      if (n.type === 'suspension' && n.metadata?.consultantId && myTeamIds.includes(n.metadata.consultantId)) return true;
-      return false;
-    }).length;
-  }, [notifications, currentUserProfile]);
-
   const navItems = useMemo(() => {
     const items = [
       { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
@@ -84,7 +61,7 @@ export function AppSidebar() {
         href: "/notifications", 
         icon: Bell, 
         roles: ['superadmin', 'ufficio', 'capo area', 'consulente'], 
-        badge: filteredUnreadCount 
+        badge: unreadCount 
       },
       { name: "Analisi Team", href: "/team-analysis", icon: Target, roles: ['superadmin'] },
       { name: "Le mie Lavorazioni", href: "/office-tasks", icon: ClipboardList, roles: ['superadmin', 'ufficio'] },
@@ -109,7 +86,7 @@ export function AppSidebar() {
       const meetsCondition = item.condition ? item.condition(currentUserProfile) : true;
       return hasRole && meetsCondition;
     });
-  }, [role, currentUserProfile, filteredUnreadCount]);
+  }, [role, currentUserProfile, unreadCount]);
 
   const handleLogout = async () => {
     await signOut(auth);
@@ -162,7 +139,7 @@ export function AppSidebar() {
       <SidebarFooter className="p-4">
         <div className="flex items-center justify-between p-3 bg-slate-50 border rounded-2xl shadow-sm">
           <div className="flex flex-col min-w-0">
-            <span className="text-[11px] font-black text-slate-800 truncate leading-tight uppercase">{currentUserProfile?.name || "Utente"}</span>
+            <span className="text-[11px] font-black text-sidebar-foreground truncate leading-tight uppercase">{currentUserProfile?.name || "Utente"}</span>
             <span className="text-[10px] text-primary font-black uppercase tracking-tight">{role}</span>
           </div>
           <button 

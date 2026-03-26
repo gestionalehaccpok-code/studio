@@ -270,7 +270,7 @@ export interface InspectionReport {
   date: string;
   inspectorId: string;
   content: string;
-  status: 'draft' | 'finalized';
+  status: 'draft' | 'finalized' | 'archived';
   inspectionData?: InspectionData;
   signature?: {
     method: 'grafica' | 'otp' | 'email_otp';
