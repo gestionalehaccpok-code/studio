@@ -1232,7 +1232,13 @@ export default function ContrattiPage() {
                               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 {accessibleClientsForSearch.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase()) || (c.vatNumber && c.vatNumber.includes(clientSearch))).slice(0, 8).map(c => (
                                   <Card key={c.id} className={cn("p-6 border-2 cursor-pointer transition-all", newContractData.clientId === c.id ? "border-primary bg-primary/5" : "border-transparent bg-white shadow-sm")} onClick={() => setNewContractData({...newContractData, clientId: c.id})}>
-                                    <div className="flex justify-between items-center"><div><p className="font-black uppercase text-slate-800">{c.name}</p><p className="text-[10px] text-muted-foreground font-bold uppercase">{c.city}</p></div>{newContractData.clientId === c.id && <CheckCircle2 className="h-5 w-5 text-primary" />}</div>
+                                    <div className="flex justify-between items-center">
+                                      <div>
+                                        <p className="font-black uppercase text-slate-800">{c.name}</p>
+                                        <p className="text-[10px] text-muted-foreground font-bold uppercase">{c.address}, {c.city} ({c.province})</p>
+                                      </div>
+                                      {newContractData.clientId === c.id && <CheckCircle2 className="h-5 w-5 text-primary" />}
+                                    </div>
                                   </Card>
                                 ))}
                               </div>
