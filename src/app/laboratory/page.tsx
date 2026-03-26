@@ -4,7 +4,7 @@
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Beaker, FlaskConical, Droplets, Pizza, Search, Plus, ListChecks, Save, Trash2, Eye, Calendar, MapPin, Clock, Thermometer, AlertCircle, FileText, Loader2, Share2, Archive, History, Filter, X, CheckCircle2, Send, FileDown, MessageSquare, ChevronRight, LayoutGrid, PackagePlus, User, Building2, Printer } from "lucide-react";
+import { Beaker, FlaskConical, Droplets, Pizza, Search, Plus, ListChecks, Save, Trash2, Eye, Calendar, MapPin, Clock, Thermometer, AlertCircle, FileText, Loader2, Share2, Archive, History, Filter, X, CheckCircle2, Send, FileDown, MessageSquare, ChevronRight, LayoutGrid, PackagePlus, User, Building2, Printer, RotateCcw } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
@@ -78,7 +78,8 @@ export default function LaboratoryPage() {
 
   const allSamples = useMemo(() => {
     const samples: LabSample[] = [];
-    reports.filter(r => r.status === 'finalized').forEach(report => {
+    // Include campioni anche dai verbali archiviati
+    reports.filter(r => r.status === 'finalized' || r.status === 'archived').forEach(report => {
       const contract = allJobs.find(j => j.id === report.contractId);
       const client = allClients.find(c => c.id === (report.clientId || contract?.clientId));
       
@@ -259,6 +260,7 @@ export default function LaboratoryPage() {
       case 'inviata': return <Badge variant="outline" className="bg-orange-50 text-orange-700 border-orange-200 uppercase text-[9px] font-black">Inviata</Badge>;
       case 'ricezione_verbali': return <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200 uppercase text-[9px] font-black">In Analisi</Badge>;
       case 'completata': return <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 uppercase text-[9px] font-black">Completata</Badge>;
+      case 'archiviata': return <Badge variant="outline" className="bg-slate-50 text-slate-700 border-slate-200 uppercase text-[9px] font-black">Archiviata</Badge>;
       default: return <Badge variant="secondary">{status}</Badge>;
     }
   };
@@ -282,6 +284,14 @@ export default function LaboratoryPage() {
     const updatedList = { ...selectedList, samples: updatedSamples };
     setSelectedList(updatedList);
     updateShipmentList(selectedList.id, { samples: updatedSamples });
+  };
+
+  const handleArchiveList = (id: string, archive: boolean) => {
+    updateShipmentList(id, { status: archive ? 'archiviata' : 'completata' });
+    toast({ 
+      title: archive ? "Lista Archiviata" : "Lista Ripristinata",
+      description: archive ? "La lista è stata spostata nell'archivio storico." : "La lista è tornata tra quelle attive."
+    });
   };
 
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
@@ -308,8 +318,11 @@ export default function LaboratoryPage() {
             <TabsTrigger value="pending" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
               <FlaskConical className="h-4 w-4" /> Campioni Pendenti
             </TabsTrigger>
-            <TabsTrigger value="history" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
-              <History className="h-4 w-4" /> Storico Liste Spedizione
+            <TabsTrigger value="active_lists" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
+              <PackagePlus className="h-4 w-4" /> Liste Spedizione
+            </TabsTrigger>
+            <TabsTrigger value="archived_lists" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
+              <Archive className="h-4 w-4" /> Archivio Liste
             </TabsTrigger>
           </TabsList>
 
@@ -345,7 +358,7 @@ export default function LaboratoryPage() {
                     </Label>
                     <Input 
                       placeholder="Filtra azienda..." 
-                      className="h-9 text-xs bg-slate-50 border-none"
+                      className="h-9 text-xs bg-slate-50 border-none shadow-inner"
                       value={searchClient}
                       onChange={(e) => setSearchClient(e.target.value)}
                     />
@@ -356,7 +369,7 @@ export default function LaboratoryPage() {
                     </Label>
                     <Input 
                       placeholder="es. Legionella..." 
-                      className="h-9 text-xs bg-slate-50 border-none"
+                      className="h-9 text-xs bg-slate-50 border-none shadow-inner"
                       value={searchAnalysis}
                       onChange={(e) => setSearchAnalysis(e.target.value)}
                     />
@@ -366,7 +379,7 @@ export default function LaboratoryPage() {
                       <User className="h-3 w-3" /> Ispettore
                     </Label>
                     <Select value={inspectorFilter} onValueChange={setInspectorFilter}>
-                      <SelectTrigger className="h-9 text-xs bg-slate-50 border-none">
+                      <SelectTrigger className="h-9 text-xs bg-slate-50 border-none shadow-inner">
                         <SelectValue placeholder="Tutti" />
                       </SelectTrigger>
                       <SelectContent>
@@ -378,14 +391,14 @@ export default function LaboratoryPage() {
                     </Select>
                   </div>
                   <Button variant="ghost" size="sm" onClick={resetFilters} className="text-[10px] font-black uppercase gap-2 h-9">
-                    <X className="h-3 w-3" /> Resetta Filtri
+                    <X className="h-3 w-3" /> Reset
                   </Button>
                 </div>
 
-                <div className="border rounded-xl overflow-hidden">
+                <div className="border rounded-xl overflow-hidden shadow-sm">
                   <Table>
                     <TableHeader>
-                      <TableRow>
+                      <TableRow className="bg-slate-50/50">
                         <TableHead className="w-12 text-center">
                           <Checkbox 
                             checked={selectedSamples.length === filteredPendingSamples.length && filteredPendingSamples.length > 0}
@@ -465,53 +478,132 @@ export default function LaboratoryPage() {
             </Card>
           </TabsContent>
 
-          <TabsContent value="history" className="animate-in fade-in duration-500">
+          <TabsContent value="active_lists" className="animate-in fade-in duration-500">
             <Card className="border-none shadow-sm overflow-hidden">
               <CardContent className="p-0">
                 <Table>
                   <TableHeader className="bg-slate-50/50">
                     <TableRow>
-                      <TableHead className="font-bold uppercase text-[10px]">ID Lista</TableHead>
+                      <TableHead className="font-bold uppercase text-[10px] pl-6">ID Lista</TableHead>
                       <TableHead className="font-bold uppercase text-[10px]">Data Creazione</TableHead>
                       <TableHead className="font-bold uppercase text-[10px]">Tipologia</TableHead>
                       <TableHead className="font-bold uppercase text-[10px]">N. Campioni</TableHead>
-                      <TableHead className="font-bold uppercase text-[10px]">Stato</TableHead>
-                      <TableHead className="text-right font-bold uppercase text-[10px]">Azioni</TableHead>
+                      <TableHead className="font-bold uppercase text-[10px]">Stato Operativo</TableHead>
+                      <TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {shipmentLists.map((list) => (
-                      <TableRow key={list.id} className="hover:bg-slate-50/50 transition-colors">
-                        <TableCell className="font-mono text-xs font-black text-primary">{list.id}</TableCell>
+                    {shipmentLists.filter(l => l.status !== 'archiviata').map((list) => (
+                      <TableRow key={list.id} className="hover:bg-slate-50/50 transition-colors h-16 group">
+                        <TableCell className="font-mono text-xs font-black text-primary pl-6">{list.id}</TableCell>
                         <TableCell className="text-sm font-medium">{list.date}</TableCell>
                         <TableCell>
                           <div className="flex items-center gap-2">
                             {list.type === 'tampone' ? <FlaskConical className="h-3.5 w-3.5 text-primary" /> :
                              list.type === 'acqua' ? <Droplets className="h-3.5 w-3.5 text-blue-500" /> :
                              <Pizza className="h-3.5 w-3.5 text-orange-500" />}
-                            <span className="text-[10px] uppercase font-bold text-slate-600">{list.type}</span>
+                            <span className="text-[10px] uppercase font-black text-slate-600">{list.type}</span>
                           </div>
                         </TableCell>
                         <TableCell>
-                          <span className="font-bold text-sm">{list.samples.length}</span>
+                          <span className="font-black text-sm">{list.samples.length}</span>
                         </TableCell>
                         <TableCell>{getStatusBadge(list.status)}</TableCell>
-                        <TableCell className="text-right">
+                        <TableCell className="text-right pr-6">
                           <div className="flex justify-end gap-1">
                             <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => { setSelectedList(list); setIsDetailsOpen(true); }}>
                               <Eye className="h-4 w-4" />
                             </Button>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500" onClick={() => handleShareWhatsApp(list)}>
+                            {list.status === 'completata' && (
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500" onClick={() => handleArchiveList(list.id, true)} title="Archivia">
+                                <Archive className="h-4 w-4" />
+                              </Button>
+                            )}
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 opacity-0 group-hover:opacity-100" onClick={() => handleShareWhatsApp(list)}>
                               <MessageSquare className="h-4 w-4" />
                             </Button>
                           </div>
                         </TableCell>
                       </TableRow>
                     ))}
-                    {shipmentLists.length === 0 && (
+                    {shipmentLists.filter(l => l.status !== 'archiviata').length === 0 && (
                       <TableRow>
                         <TableCell colSpan={6} className="h-48 text-center text-muted-foreground italic">
-                          Storico spedizioni vuoto.
+                          Nessuna lista di spedizione attiva.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="archived_lists" className="animate-in fade-in duration-500">
+            <Card className="border-none shadow-sm overflow-hidden">
+              <CardContent className="p-0">
+                <Table>
+                  <TableHeader className="bg-slate-50/50">
+                    <TableRow>
+                      <TableHead className="font-bold uppercase text-[10px] pl-6">ID Lista</TableHead>
+                      <TableHead className="font-bold uppercase text-[10px]">Data Creazione</TableHead>
+                      <TableHead className="font-bold uppercase text-[10px]">Tipologia</TableHead>
+                      <TableHead className="font-bold uppercase text-[10px]">N. Campioni</TableHead>
+                      <TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {shipmentLists.filter(l => l.status === 'archiviata').map((list) => (
+                      <TableRow key={list.id} className="hover:bg-slate-50/50 transition-colors h-16">
+                        <TableCell className="font-mono text-xs font-bold text-slate-500 pl-6">{list.id}</TableCell>
+                        <TableCell className="text-sm font-medium text-slate-400">{list.date}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2 opacity-50">
+                            {list.type === 'tampone' ? <FlaskConical className="h-3.5 w-3.5" /> :
+                             list.type === 'acqua' ? <Droplets className="h-3.5 w-3.5" /> :
+                             <Pizza className="h-3.5 w-3.5" />}
+                            <span className="text-[10px] uppercase font-black">{list.type}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <span className="font-bold text-sm text-slate-400">{list.samples.length}</span>
+                        </TableCell>
+                        <TableCell className="text-right pr-6">
+                          <div className="flex justify-end gap-1">
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => { setSelectedList(list); setIsDetailsOpen(true); }}>
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => handleArchiveList(list.id, false)} title="Ripristina">
+                              <RotateCcw className="h-4 w-4" />
+                            </Button>
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive">
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                                <AlertDialogHeader>
+                                  <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
+                                  <AlertDialogTitle className="text-2xl font-black">Elimina Lista</AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    Sei sicuro di voler eliminare definitivamente la lista <strong>{list.id}</strong>? I campioni torneranno nello stato pendente.
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
+                                  <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
+                                  <AlertDialogAction onClick={() => deleteShipmentList(list.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina</AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                    {shipmentLists.filter(l => l.status === 'archiviata').length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={5} className="h-48 text-center text-muted-foreground italic">
+                          Archivio liste vuoto.
                         </TableCell>
                       </TableRow>
                     )}
@@ -524,52 +616,55 @@ export default function LaboratoryPage() {
 
         {/* Modal Gestisci Spedizione */}
         <Dialog open={isListModalOpen} onOpenChange={setIsListModalOpen}>
-          <DialogContent className="sm:max-w-[500px]">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 text-2xl font-black">
-                <PackagePlus className="h-6 w-6 text-primary" /> Gestione Spedizione
-              </DialogTitle>
-              <DialogDescription>
-                Stai processando {selectedSamples.length} campioni di tipo <strong>{activeAnalysisTab.toUpperCase()}</strong>.
-              </DialogDescription>
+          <DialogContent className="sm:max-w-[500px] rounded-3xl overflow-hidden p-0 border-none shadow-2xl">
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><PackagePlus className="h-8 w-8" /></div>
+                <div>
+                  <DialogTitle className="text-2xl font-black tracking-tight">Gestione Spedizione</DialogTitle>
+                  <DialogDescription className="font-bold text-[10px] uppercase text-primary mt-1">
+                    Processamento {selectedSamples.length} campioni di tipo {activeAnalysisTab.toUpperCase()}
+                  </DialogDescription>
+                </div>
+              </div>
             </DialogHeader>
             
-            <div className="space-y-6 py-4">
+            <div className="p-8 space-y-6">
               <RadioGroup value={listCreationMode} onValueChange={(v: any) => setListCreationMode(v)} className="grid grid-cols-2 gap-4">
-                <div className={cn("p-4 border rounded-xl cursor-pointer transition-all", listCreationMode === 'new' ? "bg-primary/5 border-primary shadow-sm" : "bg-white hover:border-slate-300")} onClick={() => setListCreationMode('new')}>
-                  <div className="flex items-center space-x-2">
+                <div className={cn("p-5 border-2 rounded-2xl cursor-pointer transition-all", listCreationMode === 'new' ? "bg-primary/5 border-primary shadow-sm" : "bg-white border-slate-100 hover:border-slate-300")} onClick={() => setListCreationMode('new')}>
+                  <div className="flex items-center space-x-3">
                     <RadioGroupItem value="new" id="new" />
-                    <Label htmlFor="new" className="font-bold cursor-pointer">Nuova Lista</Label>
+                    <Label htmlFor="new" className="font-black uppercase text-xs cursor-pointer">Nuova Lista</Label>
                   </div>
                 </div>
-                <div className={cn("p-4 border rounded-xl cursor-pointer transition-all", listCreationMode === 'append' ? "bg-primary/5 border-primary shadow-sm" : "bg-white hover:border-slate-300", openListsOfCurrentType.length === 0 && "opacity-50 pointer-events-none")} onClick={() => setListCreationMode('append')}>
-                  <div className="flex items-center space-x-2">
+                <div className={cn("p-5 border-2 rounded-2xl cursor-pointer transition-all", listCreationMode === 'append' ? "bg-primary/5 border-primary shadow-sm" : "bg-white border-slate-100 hover:border-slate-300", openListsOfCurrentType.length === 0 && "opacity-50 pointer-events-none")} onClick={() => setListCreationMode('append')}>
+                  <div className="flex items-center space-x-3">
                     <RadioGroupItem value="append" id="append" disabled={openListsOfCurrentType.length === 0} />
-                    <Label htmlFor="append" className="font-bold cursor-pointer">Aggiungi a Esistente</Label>
+                    <Label htmlFor="append" className="font-black uppercase text-xs cursor-pointer">Integrazione</Label>
                   </div>
                 </div>
               </RadioGroup>
 
               {listCreationMode === 'new' ? (
                 <div className="space-y-2 animate-in fade-in slide-in-from-top-2">
-                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Protocollo Nuova Lista (Opzionale)</Label>
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Protocollo Spedizione (Opzionale)</Label>
                   <Input 
-                    placeholder="Generato automaticamente se vuoto..." 
-                    className="h-11 rounded-xl"
+                    placeholder="Auto-generato se lasciato vuoto..." 
+                    className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold"
                     value={newListData.id}
                     onChange={(e) => setNewListData({...newListData, id: e.target.value})}
                   />
                 </div>
               ) : (
                 <div className="space-y-2 animate-in fade-in slide-in-from-top-2">
-                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Seleziona Lista Aperta ({activeAnalysisTab})</Label>
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Seleziona Lista Aperta ({activeAnalysisTab})</Label>
                   <Select value={targetListId} onValueChange={setTargetListId}>
-                    <SelectTrigger className="h-11 rounded-xl">
+                    <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold">
                       <SelectValue placeholder="Scegli la lista..." />
                     </SelectTrigger>
                     <SelectContent>
                       {openListsOfCurrentType.map(list => (
-                        <SelectItem key={list.id} value={list.id}>
+                        <SelectItem key={list.id} value={list.id} className="font-bold">
                           {list.id} ({list.samples.length} campioni - {list.date})
                         </SelectItem>
                       ))}
@@ -578,15 +673,15 @@ export default function LaboratoryPage() {
                 </div>
               )}
 
-              <div className="bg-slate-50 p-4 rounded-2xl border border-dashed flex items-center gap-4">
-                <div className="bg-white p-3 rounded-xl shadow-sm text-primary">
+              <div className="bg-blue-50/50 p-5 rounded-2xl border border-blue-100 border-dashed flex items-center gap-4">
+                <div className="bg-white p-3 rounded-xl shadow-sm text-primary border border-blue-100">
                   {listCreationMode === 'new' ? <Archive className="h-6 w-6" /> : <PackagePlus className="h-6 w-6" />}
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-slate-700">
+                  <p className="text-xs font-black text-blue-800 uppercase">
                     {listCreationMode === 'new' ? "Conferma Nuova Spedizione" : "Integrazione Lista Esistente"}
                   </p>
-                  <p className="text-[10px] text-muted-foreground leading-tight">
+                  <p className="text-[10px] text-blue-600/70 font-medium leading-tight mt-0.5">
                     {listCreationMode === 'new' 
                       ? "Verrà generato un nuovo documento di accompagnamento." 
                       : "I campioni verranno aggiunti alla lista selezionata."}
@@ -595,10 +690,10 @@ export default function LaboratoryPage() {
               </div>
             </div>
             
-            <DialogFooter>
-              <Button variant="ghost" onClick={() => setIsListModalOpen(false)}>Annulla</Button>
-              <Button onClick={handleCreateOrUpdateList} className="px-8 font-bold rounded-xl">
-                {listCreationMode === 'new' ? "Conferma e Crea" : "Aggiorna Lista"}
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
+              <Button variant="ghost" onClick={() => setIsListModalOpen(false)} className="font-bold rounded-xl h-12 px-8">Annulla</Button>
+              <Button onClick={handleCreateOrUpdateOrUpdateList} className="font-black px-12 rounded-xl h-14 bg-primary text-white shadow-lg shadow-primary/20">
+                {listCreationMode === 'new' ? "Crea Lista Ora" : "Aggiorna Lista"}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -615,7 +710,7 @@ export default function LaboratoryPage() {
                     Lista Spedizione {selectedList?.id}
                   </DialogTitle>
                   <DialogDescription className="font-bold text-[10px] uppercase text-primary mt-1 tracking-widest">
-                    Creata il {selectedList?.date} • {selectedList?.samples.length} Campioni di tipo {selectedList?.type.toUpperCase()}
+                    Creata il {selectedList?.date} • {selectedList?.samples.length} Campioni • {selectedList?.type.toUpperCase()}
                   </DialogDescription>
                 </div>
                 <div className="flex gap-3">
@@ -625,7 +720,7 @@ export default function LaboratoryPage() {
                   <Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10 px-5 shadow-sm bg-white" onClick={handlePrintList}>
                     <Printer className="h-4 w-4" /> Stampa
                   </Button>
-                  <Badge className="bg-primary text-white font-black uppercase text-[10px] px-4 py-1.5 rounded-full flex items-center">
+                  <Badge className="bg-primary text-white font-black uppercase text-[10px] px-4 py-1.5 rounded-full flex items-center shadow-md">
                     {selectedList?.status.replace('_', ' ')}
                   </Badge>
                 </div>
@@ -641,15 +736,15 @@ export default function LaboratoryPage() {
                 </div>
                 
                 <TabsContent value="management" className="flex-1 overflow-hidden m-0 p-0 bg-slate-50/30 data-[state=active]:flex data-[state=active]:flex-col min-h-0">
-                  <div className="p-6 bg-white border-b flex items-center justify-between">
-                    <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Aggiorna Stato Spedizione</Label>
-                    <div className="flex gap-2">
+                  <div className="p-6 bg-white border-b flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Avanzamento Stato Spedizione</Label>
+                    <div className="flex flex-wrap gap-2">
                       {(['aperta', 'inviata', 'ricezione_verbali', 'completata'] as ListStatus[]).map((status) => (
                         <Button 
                           key={status} 
                           variant={selectedList?.status === status ? 'default' : 'outline'} 
                           size="sm" 
-                          className="text-[9px] uppercase font-black px-4 h-8 rounded-full"
+                          className="text-[9px] uppercase font-black px-4 h-8 rounded-full shadow-sm transition-all"
                           onClick={() => selectedList && updateShipmentList(selectedList.id, { status })}
                         >
                           {status.replace('_', ' ')}
@@ -660,47 +755,47 @@ export default function LaboratoryPage() {
                   <ScrollArea className="flex-1 p-8">
                     <div className="max-w-4xl mx-auto space-y-4">
                       {selectedList?.samples.map((s, idx) => (
-                        <Card key={idx} className="p-5 rounded-3xl border-none shadow-sm bg-white flex flex-col gap-4 group hover:ring-2 ring-primary/5 transition-all">
+                        <Card key={idx} className="p-6 rounded-3xl border-none shadow-sm bg-white flex flex-col gap-5 group hover:ring-2 ring-primary/5 transition-all">
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-4">
-                              <div className="bg-slate-50 p-3 rounded-2xl text-primary border group-hover:border-primary/20 transition-colors">
-                                {s.type === 'tampone' ? <FlaskConical className="h-6 w-6" /> :
-                                 s.type === 'acqua' ? <Droplets className="h-6 w-6 text-blue-500" /> :
-                                 <Pizza className="h-6 w-6 text-orange-500" />}
+                              <div className="bg-slate-50 p-3.5 rounded-2xl text-primary border group-hover:border-primary/20 transition-colors">
+                                {s.type === 'tampone' ? <FlaskConical className="h-7 w-7" /> :
+                                 s.type === 'acqua' ? <Droplets className="h-7 w-7 text-blue-500" /> :
+                                 <Pizza className="h-7 w-7 text-orange-500" />}
                               </div>
                               <div>
-                                <p className="font-black text-base text-slate-800 uppercase leading-tight">{s.clientName}</p>
-                                <div className="flex items-center gap-3 text-[10px] font-bold text-muted-foreground uppercase mt-1">
-                                  <Badge variant="outline" className="bg-primary/5 text-primary border-primary/10 font-black h-5">{s.analysis}</Badge>
-                                  <span>•</span>
-                                  <span className="flex items-center gap-1"><MapPin className="h-3 w-3" /> {s.point}</span>
+                                <p className="font-black text-lg text-slate-800 uppercase leading-none mb-2">{s.clientName}</p>
+                                <div className="flex items-center gap-3 text-[10px] font-black text-muted-foreground uppercase">
+                                  <Badge variant="outline" className="bg-primary/5 text-primary border-primary/10 font-black h-5 text-[9px]">{s.analysis}</Badge>
+                                  <span className="opacity-30">•</span>
+                                  <span className="flex items-center gap-1.5"><MapPin className="h-3 w-3 text-primary" /> {s.point}</span>
                                 </div>
                               </div>
                             </div>
-                            <div className="text-right flex flex-col items-end gap-1">
-                              <span className="font-mono text-[10px] font-black text-slate-400 bg-slate-50 px-2 py-0.5 rounded border uppercase">{s.id}</span>
-                              <span className="text-[10px] font-bold text-muted-foreground flex items-center gap-1"><Calendar className="h-3 w-3" /> {s.date} • {s.time}</span>
+                            <div className="text-right flex flex-col items-end gap-1.5">
+                              <span className="font-mono text-[10px] font-black text-slate-400 bg-slate-50 px-2 py-1 rounded-lg border uppercase tracking-wider">{s.id}</span>
+                              <span className="text-[10px] font-bold text-slate-400 flex items-center gap-1.5"><Calendar className="h-3 w-3" /> {s.date} <span className="opacity-30">|</span> <Clock className="h-3 w-3" /> {s.time}</span>
                             </div>
                           </div>
                           
                           <Separator className="bg-slate-100" />
                           
-                          <div className="flex flex-wrap gap-8 px-2">
-                            <div className="flex items-center space-x-2">
+                          <div className="flex flex-wrap gap-x-10 gap-y-4 px-2">
+                            <div className="flex items-center space-x-2.5">
                               <Checkbox id={`stuart-${s.id}`} checked={s.stuart || false} onCheckedChange={(checked) => handleToggleSampleFlag(s.id, 'stuart', !!checked)} />
-                              <Label htmlFor={`stuart-${s.id}`} className="text-[10px] font-black uppercase cursor-pointer text-slate-600">Stuart / Campione</Label>
+                              <Label htmlFor={`stuart-${s.id}`} className="text-[10px] font-black uppercase cursor-pointer text-slate-600 tracking-tight">Stuart / Campione</Label>
                             </div>
-                            <div className="flex items-center space-x-2">
+                            <div className="flex items-center space-x-2.5">
                               <Checkbox id={`referto-${s.id}`} checked={s.referto || false} onCheckedChange={(checked) => handleToggleSampleFlag(s.id, 'referto', !!checked)} />
-                              <Label htmlFor={`referto-${s.id}`} className="text-[10px] font-black uppercase cursor-pointer text-slate-600">Referto Ricevuto</Label>
+                              <Label htmlFor={`referto-${s.id}`} className="text-[10px] font-black uppercase cursor-pointer text-slate-600 tracking-tight">Referto Ricevuto</Label>
                             </div>
-                            <div className="flex items-center space-x-2">
+                            <div className="flex items-center space-x-2.5">
                               <Checkbox id={`haccpok-${s.id}`} checked={s.haccpok || false} onCheckedChange={(checked) => handleToggleSampleFlag(s.id, 'haccpok', !!checked)} />
-                              <Label htmlFor={`haccpok-${s.id}`} className="text-[10px] font-black uppercase cursor-pointer text-slate-600">Validazione OK</Label>
+                              <Label htmlFor={`haccpok-${s.id}`} className="text-[10px] font-black uppercase cursor-pointer text-slate-600 tracking-tight">Validazione OK</Label>
                             </div>
-                            <div className="flex items-center space-x-2">
+                            <div className="flex items-center space-x-2.5">
                               <Checkbox id={`invio-${s.id}`} checked={s.invio || false} onCheckedChange={(checked) => handleToggleSampleFlag(s.id, 'invio', !!checked)} />
-                              <Label htmlFor={`invio-${s.id}`} className="text-[10px] font-black uppercase cursor-pointer text-slate-600">Inviato al Cliente</Label>
+                              <Label htmlFor={`invio-${s.id}`} className="text-[10px] font-black uppercase cursor-pointer text-slate-600 tracking-tight">Inviato al Cliente</Label>
                             </div>
                           </div>
                         </Card>
@@ -823,7 +918,7 @@ export default function LaboratoryPage() {
               }} className="text-destructive font-bold rounded-xl gap-2 hover:bg-red-50">
                 <Trash2 className="h-4 w-4" /> Elimina Lista
               </Button>
-              <Button variant="outline" onClick={() => setIsDetailsOpen(false)} className="font-bold rounded-xl px-10 h-12">Chiudi Gestione</Button>
+              <Button variant="outline" onClick={() => setIsDetailsOpen(false)} className="font-bold rounded-xl px-10 h-12">Chiudi Dettaglio</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
