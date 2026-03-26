@@ -18,7 +18,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useLab } from "@/lib/contexts/LabContext";
 import { useInspections } from "@/lib/contexts/InspectionsContext";
@@ -38,7 +38,7 @@ export default function LaboratoryPage() {
   const { users } = useUsers();
   const { user: authUser } = useUser();
   const { shipmentLists, addShipmentList, updateShipmentList, deleteShipmentList, addSamplesToList } = useLab();
-  const { reports } = useInspections();
+  const { reports, updateReport } = useInspections();
   const { toast } = useToast();
   const router = useRouter();
   
@@ -181,6 +181,23 @@ export default function LaboratoryPage() {
     setListCreationMode("new");
     setTargetListId("");
     setNewListData({ id: "", type: activeAnalysisTab });
+  };
+
+  const handleDeletePendingSample = (sample: LabSample) => {
+    const report = reports.find(r => r.id === sample.contractId);
+    if (!report || !report.inspectionData) return;
+
+    const nextData = { ...report.inspectionData };
+    if (sample.type === 'tampone') {
+      nextData.tamponi = nextData.tamponi.filter(t => t.id !== sample.id);
+    } else if (sample.type === 'acqua') {
+      nextData.prelieviAcqua = nextData.prelieviAcqua.filter(w => w.id !== sample.id);
+    } else if (sample.type === 'alimento') {
+      nextData.prelieviAlimenti = nextData.prelieviAlimenti.filter(a => a.id !== sample.id);
+    }
+
+    updateReport(report.id, { inspectionData: nextData });
+    toast({ title: "Campione Rimosso", description: "Il campione è stato eliminato dal verbale d'ispezione." });
   };
 
   const handleExportPdf = async (list: ShipmentList) => {
@@ -417,7 +434,8 @@ export default function LaboratoryPage() {
                         <TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead>
                         <TableHead className="font-bold uppercase text-[10px]">Analisi / Punto</TableHead>
                         <TableHead className="font-bold uppercase text-[10px]">Ispettore</TableHead>
-                        <TableHead className="text-right font-bold uppercase text-[10px]">Verbale Rif.</TableHead>
+                        <TableHead className="font-bold uppercase text-[10px]">Verbale Rif.</TableHead>
+                        <TableHead className="text-right font-bold uppercase text-[10px]">Azioni</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -460,15 +478,37 @@ export default function LaboratoryPage() {
                             <TableCell>
                               <span className="text-xs font-bold text-slate-600">{inspector?.name || "N/D"}</span>
                             </TableCell>
-                            <TableCell className="text-right">
+                            <TableCell>
                               <span className="font-mono text-[10px] font-black text-muted-foreground uppercase">{s.contractId}</span>
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                  <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-red-50">
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                                  <AlertDialogHeader>
+                                    <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
+                                    <AlertDialogTitle className="text-2xl font-black">Elimina Campione</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                      Sei sicuro di voler eliminare questo campione? Verrà rimosso permanentemente anche dal verbale d'ispezione <strong>{s.contractId}</strong>.
+                                    </AlertDialogDescription>
+                                  </AlertDialogHeader>
+                                  <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-2xl border-t flex gap-2">
+                                    <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
+                                    <AlertDialogAction onClick={() => handleDeletePendingSample(s)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina</AlertDialogAction>
+                                  </AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
                             </TableCell>
                           </TableRow>
                         );
                       })}
                       {filteredPendingSamples.length === 0 && (
                         <TableRow>
-                          <TableCell colSpan={6} className="h-48 text-center">
+                          <TableCell colSpan={7} className="h-48 text-center">
                             <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground italic">
                               <CheckCircle2 className="h-10 w-10 opacity-10 mb-2" />
                               <p>Nessun campione pendente per i criteri selezionati.</p>
