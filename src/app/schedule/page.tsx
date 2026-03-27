@@ -13,7 +13,7 @@ import { useServices } from "@/lib/contexts/ServicesContext";
 import { useNotifications } from "@/lib/contexts/NotificationsContext";
 import { useUser } from "@/firebase";
 import { useMemo, useState, useEffect, useRef } from "react";
-import { format, isWithinInterval, parseISO, addMonths, startOfDay, endOfDay, startOfMonth, endOfMonth } from "date-fns";
+import { format, isWithinInterval, parseISO, addMonths, startOfDay, endOfDay, startOfMonth, endOfMonth, isValid } from "date-fns";
 import { 
   Building2, 
   Search, 
@@ -207,6 +207,17 @@ export default function ScadenzarioPage() {
     setDateFrom(format(startOfMonth(now), 'yyyy-MM-dd'));
     setDateTo(format(endOfMonth(now), 'yyyy-MM-dd'));
   }, []);
+
+  const safeFormatDate = (dateStr: string) => {
+    if (!dateStr) return "—";
+    try {
+      const date = parseISO(dateStr);
+      if (!isValid(date)) return dateStr;
+      return format(date, "dd-MM-yyyy");
+    } catch (e) {
+      return dateStr;
+    }
+  };
 
   const currentUserProfile = useMemo(() => {
     if (!authUser) return null;
@@ -739,7 +750,7 @@ export default function ScadenzarioPage() {
     setIsSendingRectify(true);
     
     const isFormazione = targetRectifyItem.category?.toLowerCase().includes('formazione') || !!targetRectifyItem.traineeName;
-    const formattedDate = format(parseISO(targetRectifyItem.deadline), 'dd-MM-yyyy');
+    const formattedDate = safeFormatDate(targetRectifyItem.deadline);
     
     let descriptiveMessage = "";
     if (isFormazione) {
@@ -786,7 +797,7 @@ export default function ScadenzarioPage() {
     }
 
     const dataToExport = filteredItems.map(item => ({
-      'Data Scadenza': format(parseISO(item.deadline), 'dd-MM-yyyy'),
+      'Data Scadenza': safeFormatDate(item.deadline),
       'Stato': item.status.replace('_', ' ').toUpperCase(),
       'Cliente': item.clientName,
       'Città': item.clientCity,
@@ -922,7 +933,7 @@ export default function ScadenzarioPage() {
               <TableBody>
                 {paginatedItems.map((item) => (
                   <TableRow key={item.uniqueId} className="hover:bg-slate-50/50 transition-colors h-16 group">
-                    <TableCell className="pl-6"><span className="font-black text-primary text-sm">{format(parseISO(item.deadline), 'dd-MM-yyyy')}</span></TableCell>
+                    <TableCell className="pl-6"><span className="font-black text-primary text-sm">{safeFormatDate(item.deadline)}</span></TableCell>
                     <TableCell>
                       <Badge variant="outline" className={cn("uppercase text-[9px] font-black px-2 py-0.5 border-none", getStatusColor(item.status))}>
                         {item.status.replace('_', ' ')}
@@ -957,7 +968,7 @@ export default function ScadenzarioPage() {
                                 <AlertDialogTitle className="text-2xl font-black">Elimina Scadenza</AlertDialogTitle>
                                 <AlertDialogDescription asChild>
                                   <div className="text-sm font-medium text-slate-600">
-                                    Sei sicuro di voler eliminare definitivamente la scadenza del <strong>{format(parseISO(item.deadline), 'dd-MM-yyyy')}</strong> per il servizio <strong>{item.serviceName}</strong>? L'operazione non può essere annullata.
+                                    Sei sicuro di voler eliminare definitivamente la scadenza del <strong>{safeFormatDate(item.deadline)}</strong> per il servizio <strong>{item.serviceName}</strong>? L'operazione non può essere annullata.
                                   </div>
                                 </AlertDialogDescription>
                               </AlertDialogHeader>
@@ -1037,7 +1048,7 @@ export default function ScadenzarioPage() {
                       ) : (
                         <div className="space-y-1">
                           <Label className="text-[10px] font-black uppercase text-slate-400">Data Prevista</Label>
-                          <p className="font-black text-primary text-sm">{selectedManageItem?.deadline && format(parseISO(selectedManageItem.deadline), 'dd-MM-yyyy')}</p>
+                          <p className="font-black text-primary text-sm">{selectedManageItem?.deadline && safeFormatDate(selectedManageItem.deadline)}</p>
                         </div>
                       )}
                     </div>
@@ -1080,7 +1091,12 @@ export default function ScadenzarioPage() {
                         </Select>
                       </div>
                       {syncFuture && (
-                        <Alert className="bg-white border-primary/20 py-2"><Info className="h-3 w-3 text-primary" /><AlertDescription className="text-[9px] text-slate-600 font-medium">La data delle scadenze future verrà ricalcolata a cascata partendo dalla nuova data impostata ({format(parseISO(editDeadline), 'dd-MM-yyyy')}).</AlertDescription></Alert>
+                        <Alert className="bg-white border-primary/20 py-2">
+                          <Info className="h-3 w-3 text-primary" />
+                          <AlertDescription className="text-[9px] text-slate-600 font-medium">
+                            La data delle scadenze future verrà ricalcolata a cascata partendo dalla nuova data impostata ({editDeadline ? safeFormatDate(editDeadline) : "..."}).
+                          </AlertDescription>
+                        </Alert>
                       )}
                     </div>
                   </div>
@@ -1092,7 +1108,7 @@ export default function ScadenzarioPage() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       <div className="space-y-1"><p className="text-[9px] font-black text-slate-400 uppercase">Nominativo</p><p className="text-sm font-black uppercase text-slate-700">{selectedManageItem.traineeName}</p></div>
                       <div className="space-y-1"><p className="text-[9px] font-black text-slate-400 uppercase">Mansione</p><p className="text-sm font-bold uppercase text-slate-600">{selectedManageItem.traineeDetails?.jobRole || 'N/D'}</p></div>
-                      <div className="space-y-1"><p className="text-[9px] font-black text-slate-400 uppercase">Luogo e Data di Nascita</p><p className="text-xs font-medium text-slate-600 uppercase">{selectedManageItem.traineeDetails?.birthPlace || 'N/D'} {selectedManageItem.traineeDetails?.birthDate ? ` • ${format(parseISO(selectedManageItem.traineeDetails.birthDate), 'dd-MM-yyyy')}` : ''}</p></div>
+                      <div className="space-y-1"><p className="text-[9px] font-black text-slate-400 uppercase">Luogo e Data di Nascita</p><p className="text-xs font-medium text-slate-600 uppercase">{selectedManageItem.traineeDetails?.birthPlace || 'N/D'} {selectedManageItem.traineeDetails?.birthDate ? ` • ${safeFormatDate(selectedManageItem.traineeDetails.birthDate)}` : ''}</p></div>
                       <div className="space-y-1"><p className="text-[9px] font-black text-slate-400 uppercase">Contatti Diretti</p>
                         <div className="flex flex-col gap-1">
                           {selectedManageItem.traineeDetails?.email && (<span className="text-[10px] flex items-center gap-1.5 font-bold text-slate-500"><Mail className="h-3 w-3 text-primary" /> {selectedManageItem.traineeDetails.email}</span>)}
@@ -1250,7 +1266,7 @@ export default function ScadenzarioPage() {
                                   <div className="flex flex-wrap gap-2">
                                     {item.existingMovements.sort((a: any, b: any) => a.plannedDeadline.localeCompare(b.plannedDeadline)).map((m: any, mIdx: number) => (
                                       <Badge key={mIdx} variant="secondary" className="bg-amber-50 text-amber-700 border-amber-100 text-[9px] font-bold">
-                                        {format(parseISO(m.plannedDeadline), 'dd-MM-yyyy')}
+                                        {safeFormatDate(m.plannedDeadline)}
                                       </Badge>
                                     ))}
                                   </div>
@@ -1330,7 +1346,7 @@ export default function ScadenzarioPage() {
                                     <div className="min-w-0">
                                       <p className="text-xs font-black uppercase truncate">{t.name}</p>
                                       <p className="text-[9px] text-muted-foreground font-bold truncate">
-                                        {t.jobRole} • {t.birthPlace} ({t.birthDate ? format(parseISO(t.birthDate), 'dd-MM-yy') : '-'})
+                                        {t.jobRole} • {t.birthPlace} ({t.birthDate ? safeFormatDate(t.birthDate) : '-'})
                                       </p>
                                     </div>
                                     <div className="flex gap-1 opacity-0 group-hover/t:opacity-100 transition-opacity">
