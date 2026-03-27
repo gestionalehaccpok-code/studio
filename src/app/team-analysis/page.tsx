@@ -66,23 +66,36 @@ export default function TeamAnalysisPage() {
     return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
   }, [authUser, users]);
 
-  // Security check
+  const isSuperadmin = currentUserProfile?.role === 'superadmin';
+  const isCapoArea = currentUserProfile?.role === 'capo area';
+
+  // Security check: allow superadmin and capo area
   useEffect(() => {
-    if (isMounted && currentUserProfile && currentUserProfile.role !== 'superadmin') {
+    if (isMounted && currentUserProfile && !['superadmin', 'capo area'].includes(currentUserProfile.role)) {
       router.push('/dashboard');
     }
   }, [isMounted, currentUserProfile, router]);
 
   const teamAnalysis = useMemo(() => {
-    if (!isMounted || !startDate || !endDate) return [];
+    if (!isMounted || !startDate || !endDate || !currentUserProfile) return [];
 
     const start = startOfDay(parseISO(startDate));
     const end = endOfDay(parseISO(endDate));
     const now = new Date();
 
-    const data = users
-      .filter(u => u.role === 'consulente' || u.role === 'capo area')
-      .map(user => {
+    const managedIds = currentUserProfile.managedConsultantIds || [];
+    
+    // Filtra gli utenti in base al ruolo di chi visualizza
+    const relevantUsers = users.filter(u => {
+      if (isSuperadmin) return u.role === 'consulente' || u.role === 'capo area';
+      if (isCapoArea) {
+        // Il capo area vede se stesso e i consulenti che gestisce
+        return u.id === currentUserProfile.id || managedIds.includes(u.id);
+      }
+      return false;
+    });
+
+    const data = relevantUsers.map(user => {
         const myClients = clients.filter(c => (c.assignedUserIds || []).includes(user.id));
         
         const newClients = myClients.filter(c => {
@@ -123,7 +136,7 @@ export default function TeamAnalysisPage() {
           const totalLordo = taxable + (taxable * 0.22);
           const collected = (j.initialPayment || 0) + 
                             (j.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
-                            (j.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+                            (j.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
           const residual = Math.max(0, totalLordo - collected);
 
           if (residual > 0.01) {
@@ -184,7 +197,7 @@ export default function TeamAnalysisPage() {
     }
 
     return data;
-  }, [isMounted, users, clients, jobs, startDate, endDate, sortConfig]);
+  }, [isMounted, users, clients, jobs, startDate, endDate, sortConfig, currentUserProfile, isSuperadmin, isCapoArea]);
 
   const requestSort = (key: string) => {
     let direction: 'asc' | 'desc' = 'desc';
@@ -199,7 +212,7 @@ export default function TeamAnalysisPage() {
     return sortConfig.direction === 'desc' ? <ChevronDown className="h-3 w-3 ml-1 text-primary" /> : <ChevronUp className="h-3 w-3 ml-1 text-primary" />;
   };
 
-  if (!isMounted || !currentUserProfile || currentUserProfile.role !== 'superadmin') return null;
+  if (!isMounted || !currentUserProfile || !['superadmin', 'capo area'].includes(currentUserProfile.role)) return null;
 
   return (
     <DashboardLayout>
@@ -234,11 +247,14 @@ export default function TeamAnalysisPage() {
           <CardHeader className="bg-slate-50/50 border-b flex flex-row items-center justify-between">
             <div>
               <CardTitle className="text-xl font-black flex items-center gap-2 uppercase tracking-tighter">
-                <Target className="h-6 w-6 text-primary" /> Performance Consulenti
+                <Target className="h-6 w-6 text-primary" /> 
+                {isSuperadmin ? "Performance Globali Team" : "Performance Mio Team"}
               </CardTitle>
               <CardDescription className="text-[10px] font-bold uppercase">Dati comprensivi di contratti attivi e archiviati • Al lordo IVA (22%)</CardDescription>
             </div>
-            <Badge className="bg-primary text-white font-black px-3 h-6 uppercase text-[10px]">Superuser Analysis</Badge>
+            <Badge className="bg-primary text-white font-black px-3 h-6 uppercase text-[10px]">
+              {isSuperadmin ? "Superadmin Analysis" : "Capo Area Analysis"}
+            </Badge>
           </CardHeader>
           <CardContent className="p-0">
             <ScrollArea className="w-full">

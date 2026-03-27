@@ -1,3 +1,4 @@
+
 "use client";
 
 import {
@@ -63,7 +64,7 @@ export function AppSidebar() {
         roles: ['superadmin', 'ufficio', 'capo area', 'consulente'], 
         badge: unreadCount 
       },
-      { name: "Analisi Team", href: "/team-analysis", icon: Target, roles: ['superadmin'] },
+      { name: "Analisi Team", href: "/team-analysis", icon: Target, roles: ['superadmin', 'capo area'] },
       { name: "Le mie Lavorazioni", href: "/office-tasks", icon: ClipboardList, roles: ['superadmin', 'ufficio'] },
       { name: "Clienti", href: "/clients", icon: Users, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
       { name: "Preventivi", href: "/quotes", icon: FileBadge, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
