@@ -98,12 +98,7 @@ import * as XLSX from 'xlsx';
 
 const IBAN_CHEMICHAL = "IT26T0542441990000000155732";
 
-const DEFAULT_GLOBAL_CHECKLIST: OperationalChecklistItem[] = [
-  { id: 'chk-1', label: 'Verifica Dati Fiscali e PEC', completed: false },
-  { id: 'chk-2', label: 'Emissione Fattura Acconto / Pro-forma', completed: false },
-  { id: 'chk-3', label: 'Inserimento a Scadenzario Tecnico', completed: false },
-  { id: 'chk-4', label: 'Comunicazione Avvio Lavorazione al Cliente', completed: false },
-];
+const DEFAULT_GLOBAL_CHECKLIST: OperationalChecklistItem[] = [];
 
 export default function ContrattiPage() {
   const { jobs: allJobs, addJob, updateJob, deleteJob } = useJobs();
@@ -980,7 +975,7 @@ export default function ContrattiPage() {
   const handleRegisterPayment = () => {
     if (!selectedPaymentContract || !newPaymentAmount) return;
     const amount = parseFloat(newPaymentAmount);
-    const payment: PaymentEntry = { id: editingPaymentId || `PAY-${Date.now()}`, amount, date: format(parseISO(newPaymentDate), 'dd-mm-yyyy'), method: newPaymentMethod, note: newPaymentNote };
+    const payment: PaymentEntry = { id: editingPaymentId || `PAY-${Date.now()}`, amount, date: format(parseISO(newPaymentDate), 'dd-MM-yyyy'), method: newPaymentMethod, note: newPaymentNote };
     let nextPayments = [...(selectedPaymentContract.payments || [])];
     if (editingPaymentId) nextPayments = nextPayments.map(p => p.id === editingPaymentId ? payment : p);
     else nextPayments.push(payment);
@@ -1022,7 +1017,7 @@ export default function ContrattiPage() {
   const handleConfirmInstallment = () => {
     if (!selectedPaymentContract || targetInstallmentIdx === null) return;
     const nextInstallments = [...(selectedPaymentContract.installments || [])];
-    nextInstallments[targetInstallmentIdx] = { ...nextInstallments[targetInstallmentIdx], paid: true, paidDate: format(parseISO(installmentCollectionDate), 'dd-mm-yyyy') };
+    nextInstallments[targetInstallmentIdx] = { ...nextInstallments[targetInstallmentIdx], paid: true, paidDate: format(parseISO(installmentCollectionDate), 'dd-MM-yyyy') };
     
     const totalCollected = (selectedPaymentContract.initialPayment || 0) + (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0) + nextInstallments.filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
     const totalDue = selectedPaymentContract.value + (selectedPaymentContract.value * 0.22);
@@ -1059,7 +1054,7 @@ export default function ContrattiPage() {
     const nextInst = [...(selectedPaymentContract.installments || [])];
     nextInst[targetEditInstallmentIdx] = {
       ...nextInst[targetEditInstallmentIdx],
-      date: format(parseISO(editInstallmentDate), 'dd-mm-yyyy'),
+      date: format(parseISO(editInstallmentDate), 'dd-MM-yyyy'),
       amount: parseFloat(editInstallmentAmount) || 0
     };
     updateJob(selectedPaymentContract.id, { installments: nextInst });
@@ -1085,7 +1080,7 @@ export default function ContrattiPage() {
     const list: Installment[] = [];
     let currentStartDate = parseISO(newPlanStartDate);
     for (let i = 0; i < count; i++) {
-      list.push({ date: format(currentStartDate, 'dd-mm-yyyy'), amount: i === count - 1 ? residual - (amountPerInst * (count - 1)) : amountPerInst, paid: false });
+      list.push({ date: format(currentStartDate, 'dd-MM-yyyy'), amount: i === count - 1 ? residual - (amountPerInst * (count - 1)) : amountPerInst, paid: false });
       currentStartDate = addMonths(currentStartDate, 1);
     }
     updateJob(selectedPaymentContract.id, { installments: list, paymentStatus: 'pagamento_rateale' });
@@ -1100,7 +1095,7 @@ export default function ContrattiPage() {
       const fileName = `${Date.now()}_${file.name}`;
       const path = `contracts/${selectedPaymentContract.id}/fiscal/${fileName}`;
       const url = await uploadFileToStorage(storage, file, path);
-      const newDoc: TaxDocument = { id: `TAX-${Date.now()}`, name: file.name, type: targetFiscalType, url, uploadedAt: format(new Date(), 'dd-mm-yyyy HH:mm') };
+      const newDoc: TaxDocument = { id: `TAX-${Date.now()}`, name: file.name, type: targetFiscalType, url, uploadedAt: format(new Date(), 'dd-MM-yyyy HH:mm') };
       const nextDocs = [...(selectedPaymentContract.taxDocuments || []), newDoc];
       updateJob(selectedPaymentContract.id, { taxDocuments: nextDocs });
       toast({ title: "Documento Caricato" });
@@ -1200,7 +1195,7 @@ export default function ContrattiPage() {
                     return (
                       <TableRow key={job.id} className="hover:bg-slate-50/50 transition-colors h-16 group">
                         <TableCell className="pl-6 font-black text-primary uppercase text-sm">{job.id}</TableCell>
-                        <TableCell className="text-sm font-medium">{format(parseISO(job.startDate), 'dd-mm-yyyy')}</TableCell>
+                        <TableCell className="text-sm font-medium">{format(parseISO(job.startDate), 'dd-MM-yyyy')}</TableCell>
                         <TableCell className="font-bold text-sm uppercase text-slate-700">{client?.name}</TableCell>
                         {(isAdminOrOffice || isCapoArea) && (<TableCell className="text-[10px] font-black uppercase text-slate-500">{creator?.name || 'N/D'}</TableCell>)}
                         <TableCell className="font-black text-slate-800">€{(job.value + (job.value * 0.22)).toLocaleString('it-IT')}</TableCell>
@@ -1421,13 +1416,13 @@ export default function ContrattiPage() {
                               <div className="flex items-center justify-between">
                                 <h5 className="text-[10px] font-black uppercase text-primary flex items-center gap-2"><Users className="h-4 w-4" /> Gestione Partecipanti ({item.trainees?.length || 0})</h5>
                                 <div className="flex gap-2">
-                                  <Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2" onClick={() => { setTargetTraineeItemIdx(idx.toString()); setIsImportTraineeModalOpen(true); }}>
+                                  <Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2" onClick={() => { setTargetTraineeItemIdx(idx); setIsImportTraineeModalOpen(true); }}>
                                     <Import className="h-3 w-3" /> Importa Storico
                                   </Button>
-                                  <Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-green-600 text-green-600" onClick={() => { setTargetTraineeItemIdx(idx.toString()); traineeExcelInputRef.current?.click(); }}>
+                                  <Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-green-600 text-green-600" onClick={() => { setTargetTraineeItemIdx(idx); traineeExcelInputRef.current?.click(); }}>
                                     <FileSpreadsheet className="h-3 w-3" /> Importa Excel
                                   </Button>
-                                  <Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-primary text-primary" onClick={() => { setTargetTraineeItemIdx(idx.toString()); traineeFileInputRef.current?.click(); }} disabled={isScanningTrainees}>
+                                  <Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-primary text-primary" onClick={() => { setTargetTraineeItemIdx(idx); traineeFileInputRef.current?.click(); }} disabled={isScanningTrainees}>
                                     {isScanningTrainees ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scan className="h-3 w-3" />} Scan AI ID
                                   </Button>
                                 </div>
@@ -1693,7 +1688,7 @@ export default function ContrattiPage() {
                         <div className="space-y-3">
                           {selectedPaymentContract?.initialPayment ? (
                             <div className="p-4 bg-white rounded-2xl border border-slate-100 flex items-center justify-between shadow-sm">
-                              <div className="flex items-center gap-4"><div className="p-2 bg-blue-50 text-blue-600 rounded-lg"><Banknote className="h-4 w-4" /></div><div><p className="text-[9px] font-black uppercase text-blue-600">Acconto Iniziale</p><p className="text-xs font-bold text-slate-500 uppercase">{format(parseISO(selectedPaymentContract.startDate), 'dd-mm-yyyy')}</p></div></div>
+                              <div className="flex items-center gap-4"><div className="p-2 bg-blue-50 text-blue-600 rounded-lg"><Banknote className="h-4 w-4" /></div><div><p className="text-[9px] font-black uppercase text-blue-600">Acconto Iniziale</p><p className="text-xs font-bold text-slate-500 uppercase">{format(parseISO(selectedPaymentContract.startDate), 'dd-MM-yyyy')}</p></div></div>
                               <span className="text-lg font-black text-slate-800">€{selectedPaymentContract.initialPayment.toLocaleString('it-IT')}</span>
                             </div>
                           ) : null}
@@ -1969,7 +1964,7 @@ export default function ContrattiPage() {
                         <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
                           <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><History className="h-3 w-3" /> Timeline Pratica</h4>
                           <div className="grid grid-cols-1 gap-4">
-                            <div><p className="text-[9px] font-black text-slate-400 uppercase">Data di Stipula</p><p className="font-bold text-xs">{selectedViewContract?.startDate ? format(parseISO(selectedViewContract.startDate), 'dd-mm-yyyy') : 'N/D'}</p></div>
+                            <div><p className="text-[9px] font-black text-slate-400 uppercase">Data di Stipula</p><p className="font-bold text-xs">{selectedViewContract?.startDate ? format(parseISO(selectedViewContract.startDate), 'dd-MM-yyyy') : 'N/D'}</p></div>
                             <div><p className="text-[9px] font-black text-slate-400 uppercase">Incaricato</p><p className="font-bold text-xs uppercase text-primary">{allUsers.find(u=>u.id===selectedViewContract?.createdBy)?.name}</p></div>
                           </div>
                         </Card>
@@ -2037,7 +2032,7 @@ export default function ContrattiPage() {
                           <div className="space-y-3 text-right"><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Incaricato</h3>
                             {(() => {
                               const creator = allUsers.find(u => u.id === selectedViewContract?.createdBy);
-                              return ( <><p className="text-sm font-black text-slate-800 uppercase">{creator?.name}</p><p className="text-[9px] font-medium text-slate-400 lowercase">{creator?.email}</p>{creator?.phone && <p className="text-[9px] font-medium text-slate-400">{creator?.phone}</p>}<p className="text-[10px] font-medium text-slate-500 mt-1">Chemichal S.p.A.</p></> );
+                              return ( <><p className="text-sm font-black text-slate-800 uppercase">{creator?.name}</p><p className="text-[9px] font-medium text-slate-400 lowercase">{creator?.email}</p>{creator?.phone && <p className="text-[9px] font-medium text-slate-400">{creator?.phone}</p><p className="text-[10px] font-medium text-slate-500 mt-1">Chemichal S.p.A.</p></> );
                             })()}
                           </div>
                         </div>
@@ -2133,7 +2128,7 @@ export default function ContrattiPage() {
               </Tabs>
             </div>
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-end">
-              <Button variant="outline" className="font-black rounded-2xl px-10 h-12 uppercase text-[10px] tracking-widest" onClick={() => setViewingContractId(null)}>Chiudi Dettaglio</Button>
+              <Button variant="outline" className="font-black rounded-2xl px-10 h-12" onClick={() => setViewingContractId(null)}>Chiudi</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -2160,7 +2155,7 @@ export default function ContrattiPage() {
 
         {/* Input File Hidden */}
         <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*" onChange={handleTraineeAiScan} />
-        <input type="file" className="hidden" ref={traineeExcelInputRef} accept=".xlsx,.xls" onChange={(e) => targetTraineeItemIdx !== null && handleTraineeExcelImport(e, parseInt(targetTraineeItemIdx))} />
+        <input type="file" className="hidden" ref={traineeExcelInputRef} accept=".xlsx,.xls" onChange={(e) => targetTraineeItemIdx !== null && handleTraineeExcelImport(e, targetTraineeItemIdx)} />
         <input type="file" className="hidden" ref={attachmentInputRef} multiple onChange={async (e)=>{
           const files = e.target.files; if(!files || !currentUserProfile) return; setIsUploadingAttachment(true);
           const newAttachments = [...(newContractData.attachments || [])];
