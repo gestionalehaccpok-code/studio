@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -16,7 +17,10 @@ import {
   FileDown, 
   Check,
   Eye,
-  Loader2
+  Loader2,
+  FileSpreadsheet,
+  Image as ImageIcon,
+  File as FileIcon
 } from "lucide-react";
 import { useState, useMemo, useRef } from "react";
 import { useUtility } from "@/lib/contexts/UtilityContext";
@@ -59,10 +63,13 @@ export default function UtilityPage() {
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      if (file.type !== 'application/pdf') {
+      const allowedExtensions = ['pdf', 'xlsx', 'xls', 'doc', 'docx', 'jpg', 'jpeg', 'png', 'gif'];
+      const extension = file.name.split('.').pop()?.toLowerCase();
+      
+      if (!extension || !allowedExtensions.includes(extension)) {
         toast({
-          title: "Formato Errato",
-          description: "Puoi caricare esclusivamente file in formato PDF.",
+          title: "Formato non supportato",
+          description: "Puoi caricare file PDF, Excel, Word o Immagini.",
           variant: "destructive"
         });
         return;
@@ -126,6 +133,22 @@ export default function UtilityPage() {
     window.open(url, '_blank');
   };
 
+  const getFileIcon = (fileName: string) => {
+    const ext = fileName.split('.').pop()?.toLowerCase();
+    switch (ext) {
+      case 'pdf': return <FileText className="h-5 w-5 text-red-600" />;
+      case 'xlsx':
+      case 'xls': return <FileSpreadsheet className="h-5 w-5 text-green-600" />;
+      case 'doc':
+      case 'docx': return <FileIcon className="h-5 w-5 text-blue-600" />;
+      case 'jpg':
+      case 'jpeg':
+      case 'png':
+      case 'gif': return <ImageIcon className="h-5 w-5 text-purple-600" />;
+      default: return <FileIcon className="h-5 w-5 text-slate-600" />;
+    }
+  };
+
   return (
     <DashboardLayout>
       <div className="space-y-8">
@@ -136,7 +159,7 @@ export default function UtilityPage() {
           </div>
           {isSuperadmin && (
             <Button className="gap-2 rounded-xl shadow-lg shadow-primary/20 px-6" onClick={() => setIsNewUploadOpen(true)}>
-              <Upload className="h-4 w-4" /> Carica Documento PDF
+              <Upload className="h-4 w-4" /> Carica Documento
             </Button>
           )}
         </div>
@@ -174,8 +197,8 @@ export default function UtilityPage() {
                   <TableRow key={file.id} className="hover:bg-slate-50/50 transition-colors group">
                     <TableCell className="pl-6 py-4">
                       <div className="flex items-center gap-3">
-                        <div className="p-2 bg-red-50 rounded-lg text-red-600">
-                          <FileText className="h-5 w-5" />
+                        <div className="p-2 bg-slate-100 rounded-lg">
+                          {getFileIcon(file.name)}
                         </div>
                         <span className="font-bold text-sm text-slate-700">{file.name}</span>
                       </div>
@@ -204,7 +227,7 @@ export default function UtilityPage() {
                           size="icon" 
                           className="h-9 w-9 text-slate-500 hover:bg-slate-100 rounded-xl"
                           onClick={() => handleView(file.url)}
-                          title="Visualizza PDF"
+                          title="Visualizza"
                         >
                           <Eye className="h-5 w-5" />
                         </Button>
@@ -213,7 +236,7 @@ export default function UtilityPage() {
                           size="icon" 
                           className="h-9 w-9 text-primary hover:bg-primary/10 rounded-xl"
                           onClick={() => handleView(file.url)}
-                          title="Scarica PDF"
+                          title="Scarica"
                         >
                           <FileDown className="h-5 w-5" />
                         </Button>
@@ -229,14 +252,17 @@ export default function UtilityPage() {
                                 <Trash2 className="h-4.5 w-4.5" />
                               </Button>
                             </AlertDialogTrigger>
-                            <AlertDialogContent className="rounded-2xl">
+                            <AlertDialogContent className="rounded-2xl border-none shadow-2xl">
                               <AlertDialogHeader>
+                                <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4">
+                                  <Trash2 className="h-8 w-8" />
+                                </div>
                                 <AlertDialogTitle className="font-black text-xl">Elimina Documento</AlertDialogTitle>
                                 <AlertDialogDescription>
                                   Sei sicuro di voler rimuovere il file <strong>{file.name}</strong>? Non sarà più disponibile per il download.
                                 </AlertDialogDescription>
                               </AlertDialogHeader>
-                              <AlertDialogFooter>
+                              <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-2xl border-t flex gap-2">
                                 <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
                                 <AlertDialogAction 
                                   className="bg-red-600 hover:bg-red-700 text-white rounded-xl font-black px-6"
@@ -271,15 +297,15 @@ export default function UtilityPage() {
 
         {/* Modal Upload File */}
         <Dialog open={isUploadOpen} onOpenChange={setIsNewUploadOpen}>
-          <DialogContent className="sm:max-w-[500px] rounded-2xl overflow-hidden p-0">
+          <DialogContent className="sm:max-w-[500px] rounded-2xl overflow-hidden p-0 border-none shadow-2xl">
             <DialogHeader className="p-6 border-b bg-slate-50/50">
               <div className="flex items-center gap-3">
                 <div className="p-3 bg-primary/10 text-primary rounded-xl">
                   <Upload className="h-6 w-6" />
                 </div>
                 <div>
-                  <DialogTitle className="text-xl font-black tracking-tight">Carica Documento Utility</DialogTitle>
-                  <DialogDescription className="font-medium text-xs">Metti a disposizione un file PDF per tutto il team.</DialogDescription>
+                  <DialogTitle className="text-xl font-black tracking-tight">Carica Nuovo Documento</DialogTitle>
+                  <DialogDescription className="font-medium text-xs">Supporta PDF, Excel, Word e Immagini.</DialogDescription>
                 </div>
               </div>
             </DialogHeader>
@@ -296,7 +322,7 @@ export default function UtilityPage() {
                 )}
                 {selectedFile ? (
                   <div className="text-center space-y-2">
-                    <p className="text-sm font-black text-primary flex items-center gap-2">
+                    <p className="text-sm font-black text-primary flex items-center justify-center gap-2">
                       <Check className="h-4 w-4" /> {selectedFile.name}
                     </p>
                     <p className="text-[10px] text-muted-foreground font-bold uppercase">{(selectedFile.size / 1024).toFixed(1)} KB</p>
@@ -306,17 +332,24 @@ export default function UtilityPage() {
                   </div>
                 ) : (
                   <div className="text-center">
-                    <p className="text-sm font-black text-slate-600">Seleziona un file PDF</p>
-                    <p className="text-[10px] text-muted-foreground uppercase font-black mt-1">Massimo 15MB</p>
+                    <p className="text-sm font-black text-slate-600">Sfoglia o trascina qui il file</p>
+                    <p className="text-[10px] text-muted-foreground uppercase font-black mt-1">PDF, Excel, Word, Immagini (Max 15MB)</p>
                   </div>
                 )}
-                <input type="file" className="hidden" ref={fileInputRef} accept=".pdf" onChange={handleFileSelect} disabled={isUploading} />
+                <input 
+                  type="file" 
+                  className="hidden" 
+                  ref={fileInputRef} 
+                  accept=".pdf,.xlsx,.xls,.doc,.docx,image/*" 
+                  onChange={handleFileSelect} 
+                  disabled={isUploading} 
+                />
               </div>
 
-              <Alert className="bg-blue-50 border-blue-100">
+              <Alert className="bg-blue-50 border-blue-100 rounded-xl">
                 <Info className="h-4 w-4 text-blue-600" />
                 <AlertDescription className="text-[11px] text-blue-800 leading-tight">
-                  I file caricati saranno archiviati in modo sicuro su Firebase Storage.
+                  I file caricati saranno archiviati in modo sicuro e accessibili a tutto il team autorizzato.
                 </AlertDescription>
               </Alert>
             </div>
