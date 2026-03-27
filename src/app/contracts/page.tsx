@@ -255,7 +255,7 @@ export default function ContrattiPage() {
 
   const currentUserProfile = useMemo(() => {
     if (!authUser) return null;
-    return allUsers.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
+    return allUsers.find(u => u.id === authUser.uid) || allUsers.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
   }, [authUser, allUsers]);
 
   const isAdminOrOffice = useMemo(() => currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio', [currentUserProfile]);
