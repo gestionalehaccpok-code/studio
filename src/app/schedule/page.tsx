@@ -141,6 +141,10 @@ export default function ScadenzarioPage() {
   const [subcategoryFilter, setSubcategoryFilter] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
+  
+  // Nuovi filtri Campionamenti
+  const [typeFilter, setTypeFilter] = useState("all"); // all, service, sampling
+  const [samplingTypeFilter, setSamplingTypeFilter] = useState("all"); // all, TAMPONI, ACQUA, ALIMENTI
 
   // Pagination States
   const [currentPage, setCurrentPage] = useState(1);
@@ -361,6 +365,11 @@ export default function ScadenzarioPage() {
       const matchesCategory = categoryFilter === "all" || item.category === categoryFilter;
       const matchesSubcategory = subcategoryFilter === "all" || item.subcategory === subcategoryFilter;
 
+      // Logica Macro Tipologia e Campionamento
+      const isSampling = ['TAMPONI', 'ACQUA', 'ALIMENTI'].includes(item.serviceId);
+      const matchesType = typeFilter === "all" || (typeFilter === "service" && !isSampling) || (typeFilter === "sampling" && isSampling);
+      const matchesSamplingType = samplingTypeFilter === "all" || item.serviceId === samplingTypeFilter;
+
       let matchesDate = true;
       try {
         const itemDate = parseISO(item.deadline);
@@ -369,9 +378,9 @@ export default function ScadenzarioPage() {
         matchesDate = isWithinInterval(itemDate, { start, end });
       } catch (e) { matchesDate = true; }
       
-      return matchesClient && matchesService && matchesTrainee && matchesCity && matchesStatus && matchesConsultant && matchesRegion && matchesProvince && matchesDate && matchesCategory && matchesSubcategory;
+      return matchesClient && matchesService && matchesTrainee && matchesCity && matchesStatus && matchesConsultant && matchesRegion && matchesProvince && matchesDate && matchesCategory && matchesSubcategory && matchesType && matchesSamplingType;
     }).sort((a, b) => a.deadline.localeCompare(b.deadline));
-  }, [allPendingItems, searchClient, serviceIdFilter, searchTrainee, searchCity, statusFilter, consultantFilter, regionFilter, provinceFilter, dateFrom, dateTo, categoryFilter, subcategoryFilter]);
+  }, [allPendingItems, searchClient, serviceIdFilter, searchTrainee, searchCity, statusFilter, consultantFilter, regionFilter, provinceFilter, dateFrom, dateTo, categoryFilter, subcategoryFilter, typeFilter, samplingTypeFilter]);
 
   const paginatedItems = useMemo(() => {
     const startIndex = (currentPage - 1) * pageSize;
@@ -900,10 +909,34 @@ export default function ScadenzarioPage() {
         </div>
 
         <Card className="shadow-sm border-none bg-white p-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
+          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6 items-end">
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Building2 className="h-3 w-3" /> Cliente</Label><Input placeholder="Cerca..." value={searchClient} onChange={e=>setSearchClient(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" /></div>
             
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Users className="h-3 w-3" /> Corsista</Label><Input placeholder="Nome corsista..." value={searchTrainee} onChange={e=>setSearchTrainee(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" /></div>
+
+            {/* Nuovi Filtri Campionamenti e Tipologia */}
+            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Layers className="h-3 w-3" /> Macro Tipologia</Label>
+              <Select value={typeFilter} onValueChange={setTypeFilter}>
+                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tutte le prestazioni</SelectItem>
+                  <SelectItem value="service">Servizi Standard / Formazione</SelectItem>
+                  <SelectItem value="sampling">Campionamenti Tecnici</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><FlaskConical className="h-3 w-3" /> Tipo Campionamento</Label>
+              <Select value={samplingTypeFilter} onValueChange={setSamplingTypeFilter}>
+                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutti" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tutti i campionamenti</SelectItem>
+                  <SelectItem value="TAMPONI">Tamponi Ambientali</SelectItem>
+                  <SelectItem value="ACQUA">Acqua Potabile/Tecnica</SelectItem>
+                  <SelectItem value="ALIMENTI">Matrici Alimentari</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
 
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Layers className="h-3 w-3" /> Area / Categoria</Label>
               <Select value={categoryFilter} onValueChange={(v) => { setCategoryFilter(v); setSubcategoryFilter("all"); }}>
@@ -919,7 +952,7 @@ export default function ScadenzarioPage() {
               </Select>
             </div>
 
-            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Briefcase className="h-3 w-3" /> Servizio</Label>
+            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Briefcase className="h-3 w-3" /> Servizio Specifico</Label>
               <Select value={serviceIdFilter} onValueChange={setServiceIdFilter}>
                 <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Seleziona..." /></SelectTrigger>
                 <SelectContent>
@@ -955,24 +988,18 @@ export default function ScadenzarioPage() {
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground">Dal</Label><Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none text-xs" /></div>
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground">Al</Label><Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none text-xs" /></div>
             
-            {isAdminOrOffice ? (
+            {isAdminOrOffice && (
               <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Users className="h-3 w-3" /> Consulente</Label>
                 <Select value={consultantFilter} onValueChange={setConsultantFilter}>
                   <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutti" /></SelectTrigger>
                   <SelectContent><SelectItem value="all">Tutti</SelectItem>{users.filter(u=>u.role!=='ufficio').map(u=>(<SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>))}</SelectContent>
                 </Select>
               </div>
-            ) : (
-              <div className="flex items-end h-10">
-                <Button variant="ghost" onClick={() => { setSearchClient(""); setServiceIdFilter("all"); setSearchCity(""); setSearchTrainee(""); setStatusFilter("all"); setCategoryFilter("all"); setSubcategoryFilter("all"); setConsultantFilter("all"); setRegionFilter("all"); setProvinceFilter("all"); }} className="w-full h-10 uppercase font-black text-[10px] gap-2"><X className="h-3 w-3" /> Reset Filtri</Button>
-              </div>
             )}
 
-            {isAdminOrOffice && (
-              <div className="md:col-start-3 flex justify-end">
-                <Button variant="ghost" onClick={() => { setSearchClient(""); setServiceIdFilter("all"); setSearchCity(""); setSearchTrainee(""); setStatusFilter("all"); setCategoryFilter("all"); setSubcategoryFilter("all"); setConsultantFilter("all"); setRegionFilter("all"); setProvinceFilter("all"); }} className="h-10 uppercase font-black text-[10px] gap-2"><X className="h-3 w-3" /> Reset Filtri</Button>
-              </div>
-            )}
+            <div className="flex items-end h-10">
+              <Button variant="ghost" onClick={() => { setSearchClient(""); setServiceIdFilter("all"); setSearchCity(""); setSearchTrainee(""); setStatusFilter("all"); setCategoryFilter("all"); setSubcategoryFilter("all"); setConsultantFilter("all"); setRegionFilter("all"); setProvinceFilter("all"); setTypeFilter("all"); setSamplingTypeFilter("all"); }} className="w-full h-10 uppercase font-black text-[10px] gap-2"><X className="h-3 w-3" /> Reset Filtri</Button>
+            </div>
           </div>
         </Card>
 
@@ -1620,7 +1647,7 @@ export default function ScadenzarioPage() {
               </div>
             </div>
             <DialogFooter className="p-8 border-t bg-amber-50/50 flex flex-row items-center justify-between">
-              <Button variant="ghost" className="font-bold h-12 px-8" onClick={()=>setIsRectifyModalOpen(false)}>Annulla</Button>
+              <Button variant="ghost" className="font-bold h-12 px-8 rounded-xl" onClick={()=>setIsRectifyModalOpen(false)}>Annulla</Button>
               <Button onClick={handleSendRectification} disabled={!rectifyReason.trim() || isSendingRectify} className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl h-12 shadow-lg shadow-amber-100 gap-2">
                 {isSendingRectify ? <Loader2 className="h-4 w-4 animate-spin" /> : <Edit2 className="h-4 w-4" />} Invia Richiesta
               </Button>
