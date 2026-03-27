@@ -352,7 +352,7 @@ export default function ContrattiPage() {
       const totalCollected = (j.initialPayment || 0) + 
                              (j.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
                              (j.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
-      const totalDue = j.value + (j.value * 0.22);
+      const totalDue = (j.value || 0) + ((j.value || 0) * 0.22);
       const residual = Math.max(0, totalDue - totalCollected);
 
       let matchesPayment = paymentStatusFilter === "all" || j.paymentStatus === paymentStatusFilter;
@@ -924,7 +924,7 @@ export default function ContrattiPage() {
   const financialSummary = useMemo(() => {
     const contract = selectedPaymentContract || selectedOperationalContract;
     if (!contract) return null;
-    const totalLordo = contract.value + (contract.value * 0.22);
+    const totalLordo = (contract.value || 0) + ((contract.value || 0) * 0.22);
     const totalCollected = (contract.initialPayment || 0) + 
                            (contract.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
                            (contract.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
@@ -981,7 +981,7 @@ export default function ContrattiPage() {
     else nextPayments.push(payment);
     
     const totalCollected = (selectedPaymentContract.initialPayment || 0) + nextPayments.reduce((acc, p) => acc + p.amount, 0) + (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
-    const totalDue = selectedPaymentContract.value + (selectedPaymentContract.value * 0.22);
+    const totalDue = (selectedPaymentContract.value || 0) + ((selectedPaymentContract.value || 0) * 0.22);
     let status: PaymentStatus = totalCollected >= totalDue - 0.01 ? 'saldato' : (selectedPaymentContract.installments && selectedPaymentContract.installments.length > 0 ? 'pagamento_rateale' : 'parziale');
     
     updateJob(selectedPaymentContract.id, { payments: nextPayments, paymentStatus: status });
@@ -1008,7 +1008,7 @@ export default function ContrattiPage() {
     if (!selectedPaymentContract) return;
     const nextPayments = selectedPaymentContract.payments?.filter(x => x.id !== pId) || [];
     const totalCollected = (selectedPaymentContract.initialPayment || 0) + nextPayments.reduce((acc, p) => acc + p.amount, 0) + (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
-    const totalDue = selectedPaymentContract.value + (selectedPaymentContract.value * 0.22);
+    const totalDue = (selectedPaymentContract.value || 0) + ((selectedPaymentContract.value || 0) * 0.22);
     let status: PaymentStatus = totalCollected >= totalDue - 0.01 ? 'saldato' : 'parziale';
     updateJob(selectedPaymentContract.id, { payments: nextPayments, paymentStatus: status });
     toast({ title: "Pagamento Rimosso" });
@@ -1020,7 +1020,7 @@ export default function ContrattiPage() {
     nextInstallments[targetInstallmentIdx] = { ...nextInstallments[targetInstallmentIdx], paid: true, paidDate: format(parseISO(installmentCollectionDate), 'dd-MM-yyyy') };
     
     const totalCollected = (selectedPaymentContract.initialPayment || 0) + (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0) + nextInstallments.filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
-    const totalDue = selectedPaymentContract.value + (selectedPaymentContract.value * 0.22);
+    const totalDue = (selectedPaymentContract.value || 0) + ((selectedPaymentContract.value || 0) * 0.22);
     const isNowSaldato = totalCollected >= totalDue - 0.01;
 
     updateJob(selectedPaymentContract.id, { 
@@ -1114,7 +1114,8 @@ export default function ContrattiPage() {
     const job = allJobs.find(j => j.id === id);
     if (!job) return;
     const totalCollected = (job.initialPayment || 0) + (job.payments || []).reduce((acc, p) => acc + p.amount, 0) + (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
-    const residual = (job.value + (job.value * 0.22)) - totalCollected;
+    const totalDue = (job.value || 0) + ((job.value || 0) * 0.22);
+    const residual = totalDue - totalCollected;
     if (residual >= 0.01 || job.globalStatus !== 'completed') { toast({ title: "Archiviazione non permessa", variant: "destructive" }); return; }
     updateJob(id, { status: 'archived' });
     toast({ title: "Contratto Archiviato" });
@@ -1186,7 +1187,7 @@ export default function ContrattiPage() {
                     const client = allClients.find(c => c.id === job.clientId);
                     const creator = allUsers.find(u => u.id === job.createdBy);
                     const totalCollected = (job.initialPayment || 0) + (job.payments || []).reduce((acc, p) => acc + p.amount, 0) + (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
-                    const totalDue = job.value + (job.value * 0.22);
+                    const totalDue = (job.value || 0) + ((job.value || 0) * 0.22);
                     const residual = totalDue - totalCollected;
                     const totalChecks = (job.globalChecklist?.length || 0) + (job.items?.reduce((acc, item) => acc + (item.operationalChecklist?.length || 0), 0) || 0);
                     const completedChecks = (job.globalChecklist?.filter(c => c.completed).length || 0) + (job.items?.reduce((acc, item) => acc + (item.operationalChecklist?.filter(c => c.completed).length || 0), 0) || 0);
@@ -1198,7 +1199,7 @@ export default function ContrattiPage() {
                         <TableCell className="text-sm font-medium">{format(parseISO(job.startDate), 'dd-MM-yyyy')}</TableCell>
                         <TableCell className="font-bold text-sm uppercase text-slate-700">{client?.name}</TableCell>
                         {(isAdminOrOffice || isCapoArea) && (<TableCell className="text-[10px] font-black uppercase text-slate-500">{creator?.name || 'N/D'}</TableCell>)}
-                        <TableCell className="font-black text-slate-800">€{(job.value + (job.value * 0.22)).toLocaleString('it-IT')}</TableCell>
+                        <TableCell className="font-black text-slate-800">€{((job.value || 0) * 1.22).toLocaleString('it-IT')}</TableCell>
                         <TableCell><Badge variant="outline" className="text-[8px] uppercase font-black">{job.paymentStatus?.replace('_', ' ')}</Badge></TableCell>
                         <TableCell>
                           <div className="flex flex-col gap-1.5 w-[100px]">
@@ -2017,7 +2018,7 @@ export default function ContrattiPage() {
                           <div className="text-right space-y-1">
                             <h1 className="text-3xl font-black tracking-tighter uppercase text-slate-900 leading-none mb-2">Contratto Servizi</h1>
                             <p className="text-sm font-black text-primary uppercase">Protocollo: {selectedViewContract?.id}</p>
-                            <p className="text-[10px] font-bold text-slate-400">Data Sottoscrizione: {selectedViewContract?.startDate ? format(parseISO(selectedViewContract.startDate), 'dd-mm-yyyy') : 'N/D'}</p>
+                            <p className="text-[10px] font-bold text-slate-400">Data Sottoscrizione: {selectedViewContract?.startDate ? format(parseISO(selectedViewContract.startDate), 'dd-MM-yyyy') : 'N/D'}</p>
                           </div>
                         </div>
                         <div className="grid grid-cols-2 gap-12 mb-12">
@@ -2032,12 +2033,7 @@ export default function ContrattiPage() {
                           <div className="space-y-3 text-right"><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Incaricato</h3>
                             {(() => {
                               const creator = allUsers.find(u => u.id === selectedViewContract?.createdBy);
-                              return ( <>
-                                <p className="text-sm font-black text-slate-800 uppercase">{creator?.name}</p>
-                                <p className="text-[9px] font-medium text-slate-400 lowercase">{creator?.email}</p>
-                                {creator?.phone && <p className="text-[9px] font-medium text-slate-400">{creator?.phone}</p>}
-                                <p className="text-[10px] font-medium text-slate-500 mt-1">Chemichal S.p.A.</p>
-                              </> );
+                              return ( <><p className="text-sm font-black text-slate-800 uppercase">{creator?.name}</p><p className="text-[9px] font-medium text-slate-400 lowercase">{creator?.email}</p>{creator?.phone && <p className="text-[9px] font-medium text-slate-400">{creator?.phone}</p>}<p className="text-[10px] font-medium text-slate-500 mt-1">Chemichal S.p.A.</p></> );
                             })()}
                           </div>
                         </div>
@@ -2076,8 +2072,8 @@ export default function ContrattiPage() {
                         <div className="mt-auto pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-200" style={{ pageBreakInside: 'avoid' }}>
                           <div className="flex-1"><p className="text-[9px] font-black uppercase text-slate-400 mb-12 tracking-widest">Il Committente (Sottoscrizione Digitale)</p>
                             {selectedViewContract?.signature?.data && <img src={selectedViewContract.signature.data} alt="Firma" className="h-16 object-contain" />}
-                            {selectedViewContract?.signature?.method === 'otp' && ( <div className="text-[10px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100 flex items-center gap-2"><CheckCircle className="h-4 w-4" /> Validato tramite OTP WhatsApp il {selectedViewContract.signature.otpDetails?.timestamp && format(parseISO(selectedViewContract.signature.otpDetails.timestamp), 'dd-mm-yyyy HH:mm')}</div> )}
-                            {selectedViewContract?.signature?.method === 'email_otp' && ( <div className="text-[10px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100 flex items-center gap-2"><CheckCircle className="h-4 w-4" /> Validato tramite OTP Email il {selectedViewContract.signature.otpDetails?.timestamp && format(parseISO(selectedViewContract.signature.otpDetails.timestamp), 'dd-mm-yyyy HH:mm')}</div> )}
+                            {selectedViewContract?.signature?.method === 'otp' && ( <div className="text-[10px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100 flex items-center gap-2"><CheckCircle className="h-4 w-4" /> Validato tramite OTP WhatsApp il {selectedViewContract.signature.otpDetails?.timestamp && format(parseISO(selectedViewContract.signature.otpDetails.timestamp), 'dd-MM-yyyy HH:mm')}</div> )}
+                            {selectedViewContract?.signature?.method === 'email_otp' && ( <div className="text-[10px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100 flex items-center gap-2"><CheckCircle className="h-4 w-4" /> Validato tramite OTP Email il {selectedViewContract.signature.otpDetails?.timestamp && format(parseISO(selectedViewContract.signature.otpDetails.timestamp), 'dd-MM-yyyy HH:mm')}</div> )}
                           </div>
                           <div className="flex-1 text-right">
                             <p className="text-[9px] font-black uppercase text-slate-400 mb-12 tracking-widest">Per Accettazione Chemichal S.p.A.</p>
@@ -2086,9 +2082,6 @@ export default function ContrattiPage() {
                               return (
                                 <>
                                   <p className="text-sm font-black text-slate-800 uppercase">{creator?.name}</p>
-                                  <p className="text-[9px] font-medium text-slate-400 lowercase">{creator?.email}</p>
-                                  {creator?.phone && <p className="text-[9px] font-medium text-slate-400">{creator?.phone}</p>}
-                                  <p className="text-[10px] font-medium text-slate-500 mt-1">Chemichal S.p.A.</p>
                                 </>
                               );
                             })()}
@@ -2146,7 +2139,7 @@ export default function ContrattiPage() {
               </Tabs>
             </div>
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-end">
-              <Button variant="outline" className="font-black rounded-2xl px-10 h-12" onClick={() => setViewingContractId(null)}>Chiudi</Button>
+              <Button variant="outline" className="font-black rounded-2xl px-10 h-12 uppercase text-[10px] tracking-widest" onClick={() => setViewingContractId(null)}>Chiudi Dettaglio</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>

@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -524,32 +523,35 @@ export default function ClientsPage() {
             <h3 className="text-xl font-black uppercase tracking-tight">Contratti e Commesse</h3>
           </div>
           <div className="grid gap-4">
-            {clientJobs.map(job => (
-              <Card key={job.id} className="p-5 border-none shadow-sm bg-white hover:ring-2 ring-primary/10 transition-all group">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-3">
-                      <span className="font-black text-sm text-primary uppercase">{job.id}</span>
-                      <Badge variant="outline" className="text-[8px] font-black uppercase">{job.status}</Badge>
+            {clientJobs.map(job => {
+              const totalValue = (job.value || 0) + ((job.value || 0) * 0.22);
+              return (
+                <Card key={job.id} className="p-5 border-none shadow-sm bg-white hover:ring-2 ring-primary/10 transition-all group">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-3">
+                        <span className="font-black text-sm text-primary uppercase">{job.id}</span>
+                        <Badge variant="outline" className="text-[8px] font-black uppercase">{job.status}</Badge>
+                      </div>
+                      <p className="text-xs font-bold text-slate-700">{job.title || "Contratto Servizi"}</p>
+                      <p className="text-[10px] text-muted-foreground flex items-center gap-1.5 font-medium">
+                        <Calendar className="h-3 w-3" /> Stipula: {format(parseISO(job.startDate), 'dd-MM-yyyy')}
+                      </p>
                     </div>
-                    <p className="text-xs font-bold text-slate-700">{job.title || "Contratto Servizi"}</p>
-                    <p className="text-[10px] text-muted-foreground flex items-center gap-1.5 font-medium">
-                      <Calendar className="h-3 w-3" /> Stipula: {format(parseISO(job.startDate), 'dd-MM-yyyy')}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-6">
-                    <div className="text-right">
-                      <p className="text-[10px] font-black text-muted-foreground uppercase mb-1">Valore Totale</p>
-                      <p className="text-lg font-black text-slate-800">€{(job.value + (job.value * 0.22)).toLocaleString('it-IT')}</p>
-                      <Badge variant="secondary" className="text-[8px] font-black uppercase bg-slate-100 text-slate-500 mt-1">{job.paymentStatus?.replace('_', ' ')}</Badge>
+                    <div className="flex items-center gap-6">
+                      <div className="text-right">
+                        <p className="text-[10px] font-black text-muted-foreground uppercase mb-1">Valore Totale</p>
+                        <p className="text-lg font-black text-slate-800">€{totalValue.toLocaleString('it-IT')}</p>
+                        <Badge variant="secondary" className="text-[8px] font-black uppercase bg-slate-100 text-slate-500 mt-1">{job.paymentStatus?.replace('_', ' ')}</Badge>
+                      </div>
+                      <Button variant="ghost" size="icon" className="h-10 w-10 text-primary opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => setViewingContractId(job.id)} title="Dettaglio Pratica">
+                        <Eye className="h-5 w-5" />
+                      </Button>
                     </div>
-                    <Button variant="ghost" size="icon" className="h-10 w-10 text-primary opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => setViewingContractId(job.id)} title="Dettaglio Pratica">
-                      <Eye className="h-5 w-5" />
-                    </Button>
                   </div>
-                </div>
-              </Card>
-            ))}
+                </Card>
+              );
+            })}
             {clientJobs.length === 0 && (
               <div className="p-8 text-center bg-slate-50 rounded-3xl border border-dashed text-slate-400 italic text-xs">
                 Nessun contratto attivo o storico trovato per questo cliente.

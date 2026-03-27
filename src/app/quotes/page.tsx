@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -167,7 +166,12 @@ export default function QuotesPage() {
   }, [accessibleQuotes, searchId, searchClient, filterStatus, filterConsultant, dateFrom, dateTo]);
 
   const calculateTotal = (items: ContractLineItem[]) => {
-    return items.reduce((acc, item) => acc + (item.price * item.qty), 0);
+    return items.reduce((acc, item) => {
+      const billableQty = item.trainees && item.trainees.length > 0 
+        ? item.trainees.filter(t => !t.isFree).length 
+        : item.qty;
+      return acc + (item.price * billableQty);
+    }, 0);
   };
 
   const adjustedTotal = useMemo(() => {
@@ -777,19 +781,22 @@ export default function QuotesPage() {
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {viewingQuote?.items?.map((item, idx) => (
-                            <TableRow key={idx} className="border-b border-slate-100" style={{ pageBreakInside: 'avoid' }}>
-                              <TableCell className="py-4">
-                                <p className="font-black text-[11px] uppercase text-slate-800 leading-tight mb-1">{item.name}</p>
-                                {item.description && (
-                                  <p className="text-[9px] text-slate-500 italic leading-relaxed">{item.description}</p>
-                                )}
-                              </TableCell>
-                              <TableCell className="text-center font-bold text-xs">{item.qty}</TableCell>
-                              <TableCell className="text-right font-medium text-xs">€{item.price.toLocaleString('it-IT')}</TableCell>
-                              <TableCell className="text-right font-black text-primary text-xs pr-6">€{(item.price * item.qty).toLocaleString('it-IT')}</TableCell>
-                            </TableRow>
-                          ))}
+                          {viewingQuote?.items?.map((item, idx) => {
+                            const billableQty = item.trainees && item.trainees.length > 0 ? item.trainees.filter(t => !t.isFree).length : item.qty;
+                            return (
+                              <TableRow key={idx} className="border-b border-slate-100" style={{ pageBreakInside: 'avoid' }}>
+                                <TableCell className="py-4">
+                                  <p className="font-black text-[11px] uppercase text-slate-800 leading-tight mb-1">{item.name}</p>
+                                  {item.description && (
+                                    <p className="text-[9px] text-slate-500 italic leading-relaxed">{item.description}</p>
+                                  )}
+                                </TableCell>
+                                <TableCell className="text-center font-bold text-xs">{item.qty}</TableCell>
+                                <TableCell className="text-right font-medium text-xs">€{item.price.toLocaleString('it-IT')}</TableCell>
+                                <TableCell className="text-right font-black text-primary text-xs pr-6">€{(item.price * billableQty).toLocaleString('it-IT')}</TableCell>
+                              </TableRow>
+                            );
+                          })}
                         </TableBody>
                       </Table>
                     </div>
