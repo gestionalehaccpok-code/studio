@@ -412,7 +412,7 @@ export default function ContrattiPage() {
     let currentStartDate = parseISO(newContractData.startDate || format(new Date(), 'yyyy-MM-dd'));
     for (let i = 0; i < newContractData.installmentsCount; i++) {
       list.push({
-        date: format(currentStartDate, 'dd-MM-yyyy'),
+        date: format(currentStartDate, 'dd-mm-yyyy'),
         amount: i === newContractData.installmentsCount - 1 ? residual - (amountPerInst * (newContractData.installmentsCount - 1)) : amountPerInst,
         paid: false
       });
@@ -608,7 +608,7 @@ export default function ContrattiPage() {
           return { 
             ...chk, 
             completed: isDone,
-            completedAt: isDone ? format(new Date(), 'dd-MM-yyyy HH:mm') : null,
+            completedAt: isDone ? format(new Date(), 'dd-mm-yyyy HH:mm') : null,
             completedBy: isDone ? currentUserProfile.name : null
           };
         }
@@ -623,7 +623,7 @@ export default function ContrattiPage() {
         subList[cIdx] = { 
           ...subList[cIdx], 
           completed: isDone,
-          completedAt: isDone ? format(new Date(), 'dd-MM-yyyy HH:mm') : null,
+          completedAt: isDone ? format(new Date(), 'dd-mm-yyyy HH:mm') : null,
           completedBy: isDone ? currentUserProfile.name : null
         };
         item.operationalChecklist = subList;
@@ -703,7 +703,7 @@ export default function ContrattiPage() {
       status: 'suspended',
       suspensionInfo: {
         reason: suspensionReason.trim(),
-        date: format(new Date(), 'dd-MM-yyyy HH:mm'),
+        date: format(new Date(), 'dd-mm-yyyy HH:mm'),
         authorId: currentUserProfile.id
       }
     };
@@ -981,7 +981,7 @@ export default function ContrattiPage() {
   const handleRegisterPayment = () => {
     if (!selectedPaymentContract || !newPaymentAmount) return;
     const amount = parseFloat(newPaymentAmount);
-    const payment: PaymentEntry = { id: editingPaymentId || `PAY-${Date.now()}`, amount, date: format(parseISO(newPaymentDate), 'dd-MM-yyyy'), method: newPaymentMethod, note: newPaymentNote };
+    const payment: PaymentEntry = { id: editingPaymentId || `PAY-${Date.now()}`, amount, date: format(parseISO(newPaymentDate), 'dd-mm-yyyy'), method: newPaymentMethod, note: newPaymentNote };
     let nextPayments = [...(selectedPaymentContract.payments || [])];
     if (editingPaymentId) nextPayments = nextPayments.map(p => p.id === editingPaymentId ? payment : p);
     else nextPayments.push(payment);
@@ -1023,7 +1023,7 @@ export default function ContrattiPage() {
   const handleConfirmInstallment = () => {
     if (!selectedPaymentContract || targetInstallmentIdx === null) return;
     const nextInstallments = [...(selectedPaymentContract.installments || [])];
-    nextInstallments[targetInstallmentIdx] = { ...nextInstallments[targetInstallmentIdx], paid: true, paidDate: format(parseISO(installmentCollectionDate), 'dd-MM-yyyy') };
+    nextInstallments[targetInstallmentIdx] = { ...nextInstallments[targetInstallmentIdx], paid: true, paidDate: format(parseISO(installmentCollectionDate), 'dd-mm-yyyy') };
     
     const totalCollected = (selectedPaymentContract.initialPayment || 0) + (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0) + nextInstallments.filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
     const totalDue = selectedPaymentContract.value + (selectedPaymentContract.value * 0.22);
@@ -1060,7 +1060,7 @@ export default function ContrattiPage() {
     const nextInst = [...(selectedPaymentContract.installments || [])];
     nextInst[targetEditInstallmentIdx] = {
       ...nextInst[targetEditInstallmentIdx],
-      date: format(parseISO(editInstallmentDate), 'dd-MM-yyyy'),
+      date: format(parseISO(editInstallmentDate), 'dd-mm-yyyy'),
       amount: parseFloat(editInstallmentAmount) || 0
     };
     updateJob(selectedPaymentContract.id, { installments: nextInst });
@@ -1086,7 +1086,7 @@ export default function ContrattiPage() {
     const list: Installment[] = [];
     let currentStartDate = parseISO(newPlanStartDate);
     for (let i = 0; i < count; i++) {
-      list.push({ date: format(currentStartDate, 'dd-MM-yyyy'), amount: i === count - 1 ? residual - (amountPerInst * (count - 1)) : amountPerInst, paid: false });
+      list.push({ date: format(currentStartDate, 'dd-mm-yyyy'), amount: i === count - 1 ? residual - (amountPerInst * (count - 1)) : amountPerInst, paid: false });
       currentStartDate = addMonths(currentStartDate, 1);
     }
     updateJob(selectedPaymentContract.id, { installments: list, paymentStatus: 'pagamento_rateale' });
@@ -1101,7 +1101,7 @@ export default function ContrattiPage() {
       const fileName = `${Date.now()}_${file.name}`;
       const path = `contracts/${selectedPaymentContract.id}/fiscal/${fileName}`;
       const url = await uploadFileToStorage(storage, file, path);
-      const newDoc: TaxDocument = { id: `TAX-${Date.now()}`, name: file.name, type: targetFiscalType, url, uploadedAt: format(new Date(), 'dd-MM-yyyy HH:mm') };
+      const newDoc: TaxDocument = { id: `TAX-${Date.now()}`, name: file.name, type: targetFiscalType, url, uploadedAt: format(new Date(), 'dd-mm-yyyy HH:mm') };
       const nextDocs = [...(selectedPaymentContract.taxDocuments || []), newDoc];
       updateJob(selectedPaymentContract.id, { taxDocuments: nextDocs });
       toast({ title: "Documento Caricato" });
@@ -1201,7 +1201,7 @@ export default function ContrattiPage() {
                     return (
                       <TableRow key={job.id} className="hover:bg-slate-50/50 transition-colors h-16 group">
                         <TableCell className="pl-6 font-black text-primary uppercase text-sm">{job.id}</TableCell>
-                        <TableCell className="text-sm font-medium">{format(parseISO(job.startDate), 'dd-MM-yyyy')}</TableCell>
+                        <TableCell className="text-sm font-medium">{format(parseISO(job.startDate), 'dd-mm-yyyy')}</TableCell>
                         <TableCell className="font-bold text-sm uppercase text-slate-700">{client?.name}</TableCell>
                         {(isAdminOrOffice || isCapoArea) && (<TableCell className="text-[10px] font-black uppercase text-slate-500">{creator?.name || 'N/D'}</TableCell>)}
                         <TableCell className="font-black text-slate-800">€{(job.value + (job.value * 0.22)).toLocaleString('it-IT')}</TableCell>
@@ -1367,7 +1367,7 @@ export default function ContrattiPage() {
                       {selectedWizardCategory !== 'all' && (
                         <div className="flex flex-wrap gap-2 pt-2">
                           <Button variant={selectedWizardSubcategory === 'all' ? 'default' : 'outline'} size="sm" onClick={() => setSelectedWizardSubcategory('all')} className="h-7 text-[9px] font-black uppercase rounded-full">Tutte</Button>
-                          {categories.find(c => c.name === selectedWizardCategory)?.subcategories.map((sub, idx) => (
+                          {categories.find(c => c.name === selectedCategory)?.subcategories.map((sub, idx) => (
                             <Button key={idx} variant={selectedWizardSubcategory === sub ? 'default' : 'outline'} size="sm" onClick={() => setSelectedWizardSubcategory(sub)} className="h-7 text-[9px] font-black uppercase rounded-full">{sub}</Button>
                           ))}
                         </div>
@@ -1694,7 +1694,7 @@ export default function ContrattiPage() {
                         <div className="space-y-3">
                           {selectedPaymentContract?.initialPayment ? (
                             <div className="p-4 bg-white rounded-2xl border border-slate-100 flex items-center justify-between shadow-sm">
-                              <div className="flex items-center gap-4"><div className="p-2 bg-blue-50 text-blue-600 rounded-lg"><Banknote className="h-4 w-4" /></div><div><p className="text-[9px] font-black uppercase text-blue-600">Acconto Iniziale</p><p className="text-xs font-bold text-slate-500 uppercase">{format(parseISO(selectedPaymentContract.startDate), 'dd-MM-yyyy')}</p></div></div>
+                              <div className="flex items-center gap-4"><div className="p-2 bg-blue-50 text-blue-600 rounded-lg"><Banknote className="h-4 w-4" /></div><div><p className="text-[9px] font-black uppercase text-blue-600">Acconto Iniziale</p><p className="text-xs font-bold text-slate-500 uppercase">{format(parseISO(selectedPaymentContract.startDate), 'dd-mm-yyyy')}</p></div></div>
                               <span className="text-lg font-black text-slate-800">€{selectedPaymentContract.initialPayment.toLocaleString('it-IT')}</span>
                             </div>
                           ) : null}
@@ -1970,7 +1970,7 @@ export default function ContrattiPage() {
                         <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
                           <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><History className="h-3 w-3" /> Timeline Pratica</h4>
                           <div className="grid grid-cols-1 gap-4">
-                            <div><p className="text-[9px] font-black text-slate-400 uppercase">Data di Stipula</p><p className="font-bold text-xs">{selectedViewContract?.startDate ? format(parseISO(selectedViewContract.startDate), 'dd-MM-yyyy') : 'N/D'}</p></div>
+                            <div><p className="text-[9px] font-black text-slate-400 uppercase">Data di Stipula</p><p className="font-bold text-xs">{selectedViewContract?.startDate ? format(parseISO(selectedViewContract.startDate), 'dd-mm-yyyy') : 'N/D'}</p></div>
                             <div><p className="text-[9px] font-black text-slate-400 uppercase">Incaricato</p><p className="font-bold text-xs uppercase text-primary">{allUsers.find(u=>u.id===selectedViewContract?.createdBy)?.name}</p></div>
                           </div>
                         </Card>
@@ -2023,7 +2023,7 @@ export default function ContrattiPage() {
                           <div className="text-right space-y-1">
                             <h1 className="text-3xl font-black tracking-tighter uppercase text-slate-900 leading-none mb-2">Contratto Servizi</h1>
                             <p className="text-sm font-black text-primary uppercase">Protocollo: {selectedViewContract?.id}</p>
-                            <p className="text-[10px] font-bold text-slate-400">Data Sottoscrizione: {selectedViewContract?.startDate ? format(parseISO(selectedViewContract.startDate), 'dd-MM-yyyy') : 'N/D'}</p>
+                            <p className="text-[10px] font-bold text-slate-400">Data Sottoscrizione: {selectedViewContract?.startDate ? format(parseISO(selectedViewContract.startDate), 'dd-mm-yyyy') : 'N/D'}</p>
                           </div>
                         </div>
                         <div className="grid grid-cols-2 gap-12 mb-12">
@@ -2077,11 +2077,55 @@ export default function ContrattiPage() {
                         <div className="mt-auto pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-200" style={{ pageBreakInside: 'avoid' }}>
                           <div className="flex-1"><p className="text-[9px] font-black uppercase text-slate-400 mb-12 tracking-widest">Il Committente (Sottoscrizione Digitale)</p>
                             {selectedViewContract?.signature?.data && <img src={selectedViewContract.signature.data} alt="Firma" className="h-16 object-contain" />}
-                            {selectedViewContract?.signature?.method === 'otp' && ( <div className="text-[10px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100 flex items-center gap-2"><CheckCircle className="h-4 w-4" /> Validato tramite OTP WhatsApp il {selectedViewContract.signature.otpDetails?.timestamp && format(parseISO(selectedViewContract.signature.otpDetails.timestamp), 'dd-MM-yyyy HH:mm')}</div> )}
-                            {selectedViewContract?.signature?.method === 'email_otp' && ( <div className="text-[10px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100 flex items-center gap-2"><CheckCircle className="h-4 w-4" /> Validato tramite OTP Email il {selectedViewContract.signature.otpDetails?.timestamp && format(parseISO(selectedViewContract.signature.otpDetails.timestamp), 'dd-MM-yyyy HH:mm')}</div> )}
+                            {selectedViewContract?.signature?.method === 'otp' && ( <div className="text-[10px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100 flex items-center gap-2"><CheckCircle className="h-4 w-4" /> Validato tramite OTP WhatsApp il {selectedViewContract.signature.otpDetails?.timestamp && format(parseISO(selectedViewContract.signature.otpDetails.timestamp), 'dd-mm-yyyy HH:mm')}</div> )}
+                            {selectedViewContract?.signature?.method === 'email_otp' && ( <div className="text-[10px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100 flex items-center gap-2"><CheckCircle className="h-4 w-4" /> Validato tramite OTP Email il {selectedViewContract.signature.otpDetails?.timestamp && format(parseISO(selectedViewContract.signature.otpDetails.timestamp), 'dd-mm-yyyy HH:mm')}</div> )}
                           </div>
                           <div className="flex-1 text-right"><p className="text-[9px] font-black uppercase text-slate-400 mb-12 tracking-widest">Per Accettazione Chemichal S.p.A.</p><p className="text-sm font-black text-slate-800 uppercase">{allUsers.find(u=>u.id===selectedViewContract?.createdBy)?.name}</p></div>
                         </div>
+
+                        {selectedViewContract?.items?.some(i => i.trainees && i.trainees.length > 0) && (
+                          <div className="mt-20 pt-20 border-t-2 border-slate-100 page-break-before">
+                            <div className="flex justify-between items-center mb-8">
+                              <h2 className="text-xl font-black uppercase text-slate-900 tracking-tight">Allegato A: Elenco Partecipanti</h2>
+                              <Badge variant="outline" className="font-bold">Contratto: {selectedViewContract.id}</Badge>
+                            </div>
+                            <p className="text-[10px] text-slate-500 mb-6 font-medium italic">Il presente allegato costituisce parte integrante della commissione di servizio sopra identificata.</p>
+                            
+                            {selectedViewContract.items.filter(i => i.trainees && i.trainees.length > 0).map((item, sIdx) => (
+                              <div key={sIdx} className="mb-10 space-y-4">
+                                <div className="p-3 bg-slate-50 border-l-4 border-primary">
+                                  <p className="text-[9px] font-black uppercase text-primary">Servizio Formativo</p>
+                                  <p className="text-sm font-black text-slate-800 uppercase">{item.name}</p>
+                                </div>
+                                <Table className="border rounded-xl">
+                                  <TableHeader className="bg-slate-100">
+                                    <TableRow>
+                                      <TableHead className="font-black text-[8px] uppercase">Nominativo</TableHead>
+                                      <TableHead className="font-black text-[8px] uppercase">Luogo e Data Nascita</TableHead>
+                                      <TableHead className="font-black text-[8px] uppercase">Mansione</TableHead>
+                                      <TableHead className="font-black text-[8px] uppercase">Contatti</TableHead>
+                                    </TableRow>
+                                  </TableHeader>
+                                  <TableBody>
+                                    {item.trainees?.map((t, tIdx) => (
+                                      <TableRow key={tIdx} className="border-b border-slate-100">
+                                        <TableCell className="font-black text-[10px] uppercase py-3">{t.name} {t.isFree && <span className="ml-2 text-[7px] text-green-600">(OMAGGIO)</span>}</TableCell>
+                                        <TableCell className="text-[9px] font-medium text-slate-600 uppercase">{t.birthPlace}, {t.birthDate}</TableCell>
+                                        <TableCell className="text-[9px] font-bold text-slate-700 uppercase">{t.jobRole}</TableCell>
+                                        <TableCell>
+                                          <div className="flex flex-col text-[8px] text-slate-500 gap-0.5">
+                                            <span className="flex items-center gap-1"><Mail className="h-2.5 w-2.5" /> {t.email}</span>
+                                            <span className="flex items-center gap-1"><Phone className="h-2.5 w-2.5" /> {t.phone}</span>
+                                          </div>
+                                        </TableCell>
+                                      </TableRow>
+                                    ))}
+                                  </TableBody>
+                                </Table>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     </div>
                     <ScrollBar orientation="vertical" />
