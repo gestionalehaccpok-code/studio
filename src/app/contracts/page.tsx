@@ -798,22 +798,20 @@ export default function ContrattiPage() {
       try {
         const result = await extractTraineeData({ imageDataUri: base64 });
         if (result.trainees && result.trainees.length > 0) {
-          const nextItems = [...(newContractData.items || [])];
-          const item = nextItems[targetTraineeItemIdx];
-          const newTrainees = result.trainees.map(t => ({ 
-            ...t, 
-            id: `TRN-${Date.now()}-${Math.random()}`, 
-            isFree: false,
-            name: t.name || "",
-            birthPlace: t.birthPlace || "",
-            birthDate: t.birthDate || "",
-            email: t.email || "",
-            phone: t.phone || ""
-          }));
-          item.trainees = [...(item.trainees || []), ...newTrainees];
-          item.qty = item.trainees.length;
-          setNewContractData({ ...newContractData, items: nextItems });
-          toast({ title: "Scansione Completata", description: `Estratti ${newTrainees.length} corsisti.` });
+          const extracted = result.trainees[0];
+          // Popola il form invece di aggiungere direttamente
+          setTraineeForm({
+            ...traineeForm,
+            name: extracted.name || "",
+            birthPlace: extracted.birthPlace || "",
+            birthDate: extracted.birthDate || "",
+            email: extracted.email || traineeForm.email,
+            phone: extracted.phone || traineeForm.phone,
+          });
+          toast({ 
+            title: "Dati Estratti con AI", 
+            description: "Verifica i campi compilati e clicca su 'Aggiungi Corsista' per confermare." 
+          });
         } else {
           toast({ title: "Nessun dato trovato", description: "L'AI non ha individuato corsisti nel documento.", variant: "destructive" });
         }
@@ -1343,7 +1341,7 @@ export default function ContrattiPage() {
                                     <Import className="h-3 w-3" /> Importa Corsisti
                                   </Button>
                                   <Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-primary text-primary" onClick={() => { setTargetTraineeItemIdx(idx); traineeFileInputRef.current?.click(); }} disabled={isScanningTrainees}>
-                                    {isScanningTrainees ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scan className="h-3 w-3" />} Scan AI Lista
+                                    {isScanningTrainees ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scan className="h-3 w-3" />} Scan AI ID
                                   </Button>
                                 </div>
                               </div>
@@ -1439,7 +1437,7 @@ export default function ContrattiPage() {
                             <SelectContent><SelectItem value="bonifico">Bonifico Bancario</SelectItem><SelectItem value="assegno">Assegno</SelectItem><SelectItem value="contanti">Contanti</SelectItem><SelectItem value="stripe">Carta / Online</SelectItem></SelectContent>
                           </Select>
                         </div>
-                        <div className="space-y-3"><Label className="text-[10px] uppercase font-black">Acconto Immediato (€)</Label><div className="relative"><Euro className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" /><Input type="number" className="h-12 pl-12 font-black rounded-xl bg-slate-50 border-none shadow-inner" value={newContractData.initialPayment} onChange={e=>setNewContractData({...newContractData, initialPayment: parseFloat(e.target.value)||0})} /></div></div>
+                        <div className="space-y-3"><Label className="text-[10px] uppercase font-black">Acconto Immediato (€)</Label><div className="relative"><Euro className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input type="number" className="h-12 pl-12 font-black rounded-xl bg-slate-50 border-none shadow-inner" value={newContractData.initialPayment} onChange={e=>setNewContractData({...newContractData, initialPayment: parseFloat(e.target.value)||0})} /></div></div>
                         <div className="space-y-3"><Label className="text-[10px] uppercase font-black">Piano Rateale (N. Rate)</Label>
                           <Select value={newContractData.installmentsCount?.toString()} onValueChange={v=>setNewContractData({...newContractData, installmentsCount:parseInt(v)})}>
                             <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold"><SelectValue /></SelectTrigger>
@@ -1998,7 +1996,9 @@ export default function ContrattiPage() {
                 </TabsContent>
               </Tabs>
             </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-end"><Button variant="outline" className="font-black rounded-2xl px-10 h-12 uppercase text-[10px] tracking-widest" onClick={() => setViewingContractId(null)}>Chiudi Dettaglio</Button></DialogFooter>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-end">
+              <Button variant="outline" className="font-black rounded-2xl px-10 h-12 uppercase text-[10px] tracking-widest" onClick={() => setViewingContractId(null)}>Chiudi Dettaglio</Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
 

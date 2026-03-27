@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -12,7 +11,7 @@ import { useUsers } from "@/lib/contexts/UsersContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useNotifications } from "@/lib/contexts/NotificationsContext";
 import { useUser } from "@/firebase";
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState, useEffect, useRef } from "react";
 import { format, isWithinInterval, parseISO, addMonths, startOfDay, endOfDay, startOfMonth, endOfMonth } from "date-fns";
 import { 
   Building2, 
@@ -54,7 +53,8 @@ import {
   Globe,
   ListFilter,
   CalendarDays,
-  FileDown
+  FileDown,
+  Scan
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -71,6 +71,7 @@ import { Switch } from "@/components/ui/switch";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
 import * as XLSX from 'xlsx';
+import { extractTraineeData } from "@/ai/flows/ai-trainee-data-extractor";
 
 const PROVINCE_TO_REGION: Record<string, string> = {
   'CH': 'Abruzzo', 'AQ': 'Abruzzo', 'PE': 'Abruzzo', 'TE': 'Abruzzo',
@@ -193,6 +194,9 @@ export default function ScadenzarioPage() {
   });
 
   const [editingTraineeId, setEditingTraineeId] = useState<{ itemId: string, traineeId: string } | null>(null);
+  const [isScanningTrainees, setIsScanningTrainees] = useState(false);
+  const traineeFileInputRef = useRef<HTMLInputElement>(null);
+  const [targetTraineeItemIdx, setTargetTraineeItemIdx] = useState<string | null>(null);
 
   useEffect(() => {
     setIsMounted(true);
@@ -491,6 +495,44 @@ export default function ScadenzarioPage() {
     if (!item) return;
     handleUpdatePlannedItem(itemId, { trainees: item.trainees?.filter(t => t.id !== traineeId) });
     if (editingTraineeId?.traineeId === traineeId) setEditingTraineeId(null);
+  };
+
+  const handleTraineeAiScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !targetTraineeItemIdx) return;
+
+    setIsScanningTrainees(true);
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      const base64 = event.target?.result as string;
+      try {
+        const result = await extractTraineeData({ imageDataUri: base64 });
+        if (result.trainees && result.trainees.length > 0) {
+          const extracted = result.trainees[0];
+          // Popola il form invece di aggiungere direttamente
+          setTraineeForm({
+            ...traineeForm,
+            name: extracted.name || "",
+            birthPlace: extracted.birthPlace || "",
+            birthDate: extracted.birthDate || "",
+            email: extracted.email || traineeForm.email,
+            phone: extracted.phone || traineeForm.phone,
+          });
+          toast({ 
+            title: "Dati Estratti con AI", 
+            description: "Verifica i campi compilati e clicca su 'Aggiungi Corsista' per confermare." 
+          });
+        } else {
+          toast({ title: "Nessun dato trovato", description: "L'AI non ha individuato corsisti nel documento.", variant: "destructive" });
+        }
+      } catch (err) {
+        toast({ title: "Errore Scansione", description: "Si è verificato un errore durante l'analisi del documento.", variant: "destructive" });
+      } finally {
+        setIsScanningTrainees(false);
+        if (traineeFileInputRef.current) traineeFileInputRef.current.value = "";
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleFinalizeSchedule = () => {
@@ -1208,7 +1250,18 @@ export default function ScadenzarioPage() {
                           </div>
                           {isFormazione && (
                             <div className="pt-6 border-t border-dashed space-y-4">
-                              <div className="flex items-center justify-between"><h5 className="text-[10px] font-black uppercase text-primary flex items-center gap-2"><Users className="h-4 w-4" /> Gestione Corsisti ({item.trainees?.length || 0})</h5></div>
+                              <div className="flex items-center justify-between">
+                                <h5 className="text-[10px] font-black uppercase text-primary flex items-center gap-2"><Users className="h-4 w-4" /> Gestione Corsisti ({item.trainees?.length || 0})</h5>
+                                <Button 
+                                  variant="outline" 
+                                  size="sm" 
+                                  className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-primary text-primary" 
+                                  onClick={() => { setTargetTraineeItemIdx(item.id); traineeFileInputRef.current?.click(); }} 
+                                  disabled={isScanningTrainees}
+                                >
+                                  {isScanningTrainees ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scan className="h-3 w-3" />} Scan AI ID
+                                </Button>
+                              </div>
                               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                                 {item.trainees?.map((t, idx) => (
                                   <div key={t.id || idx} className="p-3 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100 hover:ring-2 ring-primary/5 transition-all">
@@ -1403,6 +1456,15 @@ export default function ScadenzarioPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        {/* Input File Hidden per AI Scan */}
+        <input 
+          type="file" 
+          className="hidden" 
+          ref={traineeFileInputRef} 
+          accept="image/*" 
+          onChange={handleTraineeAiScan} 
+        />
       </div>
     </DashboardLayout>
   );
