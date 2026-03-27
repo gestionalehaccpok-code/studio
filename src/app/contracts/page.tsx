@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -256,7 +255,7 @@ export default function ContrattiPage() {
 
   const currentUserProfile = useMemo(() => {
     if (!authUser) return null;
-    return allUsers.find(u => u.id === authUser.uid) || allUsers.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
+    return allUsers.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
   }, [authUser, allUsers]);
 
   const isAdminOrOffice = useMemo(() => currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio', [currentUserProfile]);
@@ -412,7 +411,7 @@ export default function ContrattiPage() {
     let currentStartDate = parseISO(newContractData.startDate || format(new Date(), 'yyyy-MM-dd'));
     for (let i = 0; i < newContractData.installmentsCount; i++) {
       list.push({
-        date: format(currentStartDate, 'dd-mm-yyyy'),
+        date: format(currentStartDate, 'dd-MM-yyyy'),
         amount: i === newContractData.installmentsCount - 1 ? residual - (amountPerInst * (newContractData.installmentsCount - 1)) : amountPerInst,
         paid: false
       });
@@ -608,7 +607,7 @@ export default function ContrattiPage() {
           return { 
             ...chk, 
             completed: isDone,
-            completedAt: isDone ? format(new Date(), 'dd-mm-yyyy HH:mm') : null,
+            completedAt: isDone ? format(new Date(), 'dd-MM-yyyy HH:mm') : null,
             completedBy: isDone ? currentUserProfile.name : null
           };
         }
@@ -623,7 +622,7 @@ export default function ContrattiPage() {
         subList[cIdx] = { 
           ...subList[cIdx], 
           completed: isDone,
-          completedAt: isDone ? format(new Date(), 'dd-mm-yyyy HH:mm') : null,
+          completedAt: isDone ? format(new Date(), 'dd-MM-yyyy HH:mm') : null,
           completedBy: isDone ? currentUserProfile.name : null
         };
         item.operationalChecklist = subList;
@@ -703,7 +702,7 @@ export default function ContrattiPage() {
       status: 'suspended',
       suspensionInfo: {
         reason: suspensionReason.trim(),
-        date: format(new Date(), 'dd-mm-yyyy HH:mm'),
+        date: format(new Date(), 'dd-MM-yyyy HH:mm'),
         authorId: currentUserProfile.id
       }
     };
@@ -1367,7 +1366,7 @@ export default function ContrattiPage() {
                       {selectedWizardCategory !== 'all' && (
                         <div className="flex flex-wrap gap-2 pt-2">
                           <Button variant={selectedWizardSubcategory === 'all' ? 'default' : 'outline'} size="sm" onClick={() => setSelectedWizardSubcategory('all')} className="h-7 text-[9px] font-black uppercase rounded-full">Tutte</Button>
-                          {categories.find(c => c.name === selectedCategory)?.subcategories.map((sub, idx) => (
+                          {categories.find(c => c.name === selectedWizardCategory)?.subcategories.map((sub, idx) => (
                             <Button key={idx} variant={selectedWizardSubcategory === sub ? 'default' : 'outline'} size="sm" onClick={() => setSelectedWizardSubcategory(sub)} className="h-7 text-[9px] font-black uppercase rounded-full">{sub}</Button>
                           ))}
                         </div>
