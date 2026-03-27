@@ -96,7 +96,12 @@ import ClientForm from "@/components/clients/ClientForm";
 
 const IBAN_CHEMICHAL = "IT26T0542441990000000155732";
 
-const DEFAULT_GLOBAL_CHECKLIST: OperationalChecklistItem[] = [];
+const DEFAULT_GLOBAL_CHECKLIST: OperationalChecklistItem[] = [
+  { id: 'chk-1', label: 'Verifica Dati Fiscali e PEC', completed: false },
+  { id: 'chk-2', label: 'Emissione Fattura Acconto / Pro-forma', completed: false },
+  { id: 'chk-3', label: 'Inserimento a Scadenzario Tecnico', completed: false },
+  { id: 'chk-4', label: 'Comunicazione Avvio Lavorazione al Cliente', completed: false },
+];
 
 export default function ContrattiPage() {
   const { jobs: allJobs, addJob, updateJob, deleteJob } = useJobs();
@@ -795,14 +800,25 @@ export default function ContrattiPage() {
         if (result.trainees && result.trainees.length > 0) {
           const nextItems = [...(newContractData.items || [])];
           const item = nextItems[targetTraineeItemIdx];
-          const newTrainees = result.trainees.map(t => ({ ...t, id: `TRN-${Date.now()}-${Math.random()}`, isFree: false }));
+          const newTrainees = result.trainees.map(t => ({ 
+            ...t, 
+            id: `TRN-${Date.now()}-${Math.random()}`, 
+            isFree: false,
+            name: t.name || "",
+            birthPlace: t.birthPlace || "",
+            birthDate: t.birthDate || "",
+            email: t.email || "",
+            phone: t.phone || ""
+          }));
           item.trainees = [...(item.trainees || []), ...newTrainees];
           item.qty = item.trainees.length;
           setNewContractData({ ...newContractData, items: nextItems });
           toast({ title: "Scansione Completata", description: `Estratti ${newTrainees.length} corsisti.` });
+        } else {
+          toast({ title: "Nessun dato trovato", description: "L'AI non ha individuato corsisti nel documento.", variant: "destructive" });
         }
       } catch (err) {
-        toast({ title: "Errore Scansione", variant: "destructive" });
+        toast({ title: "Errore Scansione", description: "Si è verificato un errore durante l'analisi del documento.", variant: "destructive" });
       } finally {
         setIsScanningTrainees(false);
         if (traineeFileInputRef.current) traineeFileInputRef.current.value = "";
@@ -1235,7 +1251,7 @@ export default function ContrattiPage() {
                                     <div className="flex justify-between items-center">
                                       <div>
                                         <p className="font-black uppercase text-slate-800">{c.name}</p>
-                                        <p className="text-[10px] text-muted-foreground font-bold uppercase">{c.address}, {c.city} ({c.province})</p>
+                                        <p className="text-[10px] font-bold text-muted-foreground uppercase">{c.address}, {c.city} ({c.province})</p>
                                       </div>
                                       {newContractData.clientId === c.id && <CheckCircle2 className="h-5 w-5 text-primary" />}
                                     </div>
@@ -1326,8 +1342,8 @@ export default function ContrattiPage() {
                                   <Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2" onClick={() => { setTargetTraineeItemIdx(idx); setIsImportTraineeModalOpen(true); }}>
                                     <Import className="h-3 w-3" /> Importa Corsisti
                                   </Button>
-                                  <Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-primary text-primary" onClick={() => { setTargetTraineeItemIdx(idx); traineeFileInputRef.current?.click(); }}>
-                                    <Scan className="h-3 w-3" /> Scan AI Lista
+                                  <Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-primary text-primary" onClick={() => { setTargetTraineeItemIdx(idx); traineeFileInputRef.current?.click(); }} disabled={isScanningTrainees}>
+                                    {isScanningTrainees ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scan className="h-3 w-3" />} Scan AI Lista
                                   </Button>
                                 </div>
                               </div>
@@ -1999,7 +2015,10 @@ export default function ContrattiPage() {
               <div className="space-y-3"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Descrivi l'impedimento tecnico o burocratico *</Label><Textarea placeholder="es. Mancano i recapiti del corsista, sede inaccessibile..." className="min-h-[150px] rounded-2xl border-slate-200 bg-slate-50 font-medium text-sm p-4 focus-visible:ring-amber-500" value={suspensionReason} onChange={e=>setSuspensionReason(e.target.value)} /></div>
               <Alert className="bg-amber-50 border-amber-100 rounded-xl"><Info className="h-4 w-4 text-amber-600" /><AlertDescription className="text-[10px] font-bold text-amber-800 uppercase">Questa segnalazione verrà inviata istantaneamente al Centro Notifiche.</AlertDescription></Alert>
             </div>
-            <DialogFooter className="p-8 bg-slate-50 border-t flex flex-row items-center justify-between"><Button variant="ghost" onClick={()=>setIsSuspensionModalOpen(false)} className="font-bold rounded-xl px-6 h-12">Annulla</Button><Button onClick={handleConfirmSuspension} disabled={!suspensionReason.trim()} className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl shadow-lg h-12 gap-2">Invia Segnalazione <Send className="h-4 w-4" /></Button></DialogFooter>
+            <DialogFooter className="p-8 bg-slate-50 border-t flex flex-row items-center justify-between">
+              <Button variant="ghost" onClick={()=>setIsSuspensionModalOpen(false)} className="font-bold rounded-xl px-6 h-12">Annulla</Button>
+              <Button onClick={handleConfirmSuspension} disabled={!suspensionReason.trim()} className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl shadow-lg h-12 gap-2">Invia Segnalazione <Send className="h-4 w-4" /></Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
 

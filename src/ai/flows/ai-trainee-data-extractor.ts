@@ -1,6 +1,6 @@
 'use server';
 /**
- * @fileOverview AI agent for extracting trainee personal data from images of documents or lists.
+ * @fileOverview AI agent for extracting trainee personal data from images of documents (IDs) or lists.
  *
  * - extractTraineeData - Handles the extraction process.
  * - ExtractTraineeDataInput - Input containing image data.
@@ -11,20 +11,20 @@ import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const ExtractTraineeDataInputSchema = z.object({
-  imageDataUri: z.string().describe("A photo of an ID document or a list of people as a data URI."),
+  imageDataUri: z.string().describe("A photo of an ID document or a list of people as a data URI. Expected format: 'data:<mimetype>;base64,<encoded_data>'."),
 });
 export type ExtractTraineeDataInput = z.infer<typeof ExtractTraineeDataInputSchema>;
 
 const TraineeDataSchema = z.object({
-  name: z.string().describe('Full name (First and Last name)'),
-  birthPlace: z.string().optional().describe('Place of birth'),
-  birthDate: z.string().optional().describe('Date of birth in YYYY-MM-DD format'),
-  email: z.string().optional().describe('Email address if present'),
-  phone: z.string().optional().describe('Phone number if present'),
+  name: z.string().describe('Nome e Cognome della persona (Nominativo)'),
+  birthPlace: z.string().optional().describe('Luogo di nascita'),
+  birthDate: z.string().optional().describe('Data di nascita in formato YYYY-MM-DD'),
+  email: z.string().optional().describe('Indirizzo email se presente'),
+  phone: z.string().optional().describe('Numero di telefono se presente'),
 });
 
 const ExtractTraineeDataOutputSchema = z.object({
-  trainees: z.array(TraineeDataSchema).describe('List of extracted trainees'),
+  trainees: z.array(TraineeDataSchema).describe('Lista dei corsisti estratti dal documento'),
 });
 export type ExtractTraineeDataOutput = z.infer<typeof ExtractTraineeDataOutputSchema>;
 
@@ -36,18 +36,22 @@ const prompt = ai.definePrompt({
   name: 'extractTraineeDataPrompt',
   input: {schema: ExtractTraineeDataInputSchema},
   output: {schema: ExtractTraineeDataOutputSchema},
-  prompt: `You are an expert data entry assistant. 
-Your task is to look at the provided image (which could be an ID card, a driver's license, or a handwritten/printed list) and extract personal information for one or more trainees.
+  prompt: `Sei un esperto assistente amministrativo italiano specializzato nell'analisi di documenti d'identità e liste di personale. 
+Il tuo compito è analizzare l'immagine fornita (Carta d'Identità italiana, Patente o lista corsisti) ed estrarre i dati anagrafici necessari.
 
-Extracted data should include:
-- Full Name
-- Birth Place
-- Birth Date (standardize to YYYY-MM-DD)
-- Email and Phone (if present)
+Focalizzati sull'estrazione dei seguenti campi per ogni persona trovata:
+- Nominativo: Estrai Cognome e Nome e combinali nel campo 'name'.
+- Luogo di Nascita: Mappalo su 'birthPlace'.
+- Data di Nascita: Convertila rigorosamente nel formato YYYY-MM-DD e mappala su 'birthDate'.
+- Contatti: Se presenti, estrai 'email' e 'phone'.
 
-Photo: {{media url=imageDataUri}}
+Foto del documento: {{media url=imageDataUri}}
 
-If you see multiple people, extract all of them into the list. If some data is missing or illegible, leave it blank.`,
+Istruzioni per l'estrazione:
+1. Se il documento è una Carta d'Identità o Patente, estrai chiaramente le generalità della persona.
+2. Assicurati che la data di nascita sia nel formato ISO (YYYY-MM-DD).
+3. Se l'immagine contiene un elenco di più persone, estraile singolarmente nella lista dei corsisti.
+4. Se un dato non è chiaramente leggibile o è mancante, lascia il relativo campo vuoto.`,
 });
 
 const extractTraineeDataFlow = ai.defineFlow(
