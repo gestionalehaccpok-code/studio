@@ -101,7 +101,7 @@ const IBAN_CHEMICHAL = "IT26T0542441990000000155732";
 const DEFAULT_GLOBAL_CHECKLIST: OperationalChecklistItem[] = [];
 
 export default function ContrattiPage() {
-  const { jobs: allJobs, addJob, updateJob, deleteJob } = useJobs();
+  const { jobs: allJobs, addJob, updateJob, deleteJob, deleteJobs } = useJobs();
   const { clients: allClients, addClient } = useClients();
   const { users: allUsers } = useUsers();
   const { services: catalogServices, categories } = useServices();
@@ -274,22 +274,33 @@ export default function ContrattiPage() {
 
   const previousTraineesOfClient = useMemo(() => {
     if (!newContractData.clientId) return [];
-    const clientJobs = allJobs.filter(j => j.clientId === newContractData.clientId);
     const trainees: TraineeInfo[] = [];
     const seenNames = new Set<string>();
 
+    // 1. Dalla "lavorazione" corrente (altri servizi inseriti nel wizard ora)
+    newContractData.items?.forEach(item => {
+      item.trainees?.forEach(t => {
+        if (t.name && !seenNames.has(t.name.toLowerCase())) {
+          trainees.push({ ...t, id: t.id || `curr-${Math.random()}` });
+          seenNames.add(t.name.toLowerCase());
+        }
+      });
+    });
+
+    // 2. Dallo storico (Contratti salvati)
+    const clientJobs = allJobs.filter(j => j.clientId === newContractData.clientId);
     clientJobs.forEach(j => {
       j.items?.forEach(item => {
         item.trainees?.forEach(t => {
-          if (!seenNames.has(t.name.toLowerCase())) {
-            trainees.push(t);
+          if (t.name && !seenNames.has(t.name.toLowerCase())) {
+            trainees.push({ ...t, id: t.id || `hist-${Math.random()}` });
             seenNames.add(t.name.toLowerCase());
           }
         });
       });
     });
     return trainees;
-  }, [allJobs, newContractData.clientId]);
+  }, [allJobs, newContractData.clientId, newContractData.items]);
 
   const accessibleQuotes = useMemo(() => {
     if (!currentUserProfile || !isMounted) return [];
@@ -1418,7 +1429,7 @@ export default function ContrattiPage() {
                                 <h5 className="text-[10px] font-black uppercase text-primary flex items-center gap-2"><Users className="h-4 w-4" /> Gestione Partecipanti ({item.trainees?.length || 0})</h5>
                                 <div className="flex gap-2">
                                   <Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2" onClick={() => { setTargetTraineeItemIdx(idx); setIsImportTraineeModalOpen(true); }}>
-                                    <Import className="h-3 w-3" /> Importa Storico
+                                    <Import className="h-3 w-3" /> Importa Corsisti
                                   </Button>
                                   <Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-green-600 text-green-600" onClick={() => { setTargetTraineeItemIdx(idx); traineeExcelInputRef.current?.click(); }}>
                                     <FileSpreadsheet className="h-3 w-3" /> Importa Excel
@@ -1622,7 +1633,7 @@ export default function ContrattiPage() {
               <DialogTitle className="text-xl font-black flex items-center gap-2 uppercase tracking-tight">
                 <Users className="h-6 w-6 text-primary" /> Seleziona Corsisti da Importare
               </DialogTitle>
-              <DialogDescription className="text-[10px] font-bold uppercase text-primary">Dati storici del committente</DialogDescription>
+              <DialogDescription className="text-[10px] font-bold uppercase text-primary">Attingi dai partecipanti della lavorazione o dallo storico</DialogDescription>
             </DialogHeader>
             <ScrollArea className="flex-1 p-6">
               <div className="grid gap-3">
@@ -1639,7 +1650,7 @@ export default function ContrattiPage() {
                   </div>
                 ))}
                 {previousTraineesOfClient.length === 0 && (
-                  <div className="text-center py-12 opacity-30 italic text-sm">Nessun corsista trovato nello storico di questo cliente.</div>
+                  <div className="text-center py-12 opacity-30 italic text-sm">Nessun corsista trovato nella sessione o nello storico.</div>
                 )}
               </div>
             </ScrollArea>
@@ -1765,7 +1776,7 @@ export default function ContrattiPage() {
                               <p className="text-sm text-muted-foreground">Crea un nuovo piano basato sul residuo di €{financialSummary?.residual.toLocaleString('it-IT')}.</p>
                             </div>
                             <div className="p-6 bg-slate-50 rounded-[2rem] border border-dashed flex flex-col md:flex-row items-end gap-4 max-w-lg mx-auto">
-                              <div className="space-y-2 flex-1 w-full text-left"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Rate</Label><Select value={postInstallmentsCount} onValueChange={setPostInstallmentsCount}><SelectTrigger className="h-11 rounded-xl bg-white"><SelectValue /></SelectTrigger><SelectContent>{[2,3,4,6,12].map(n => <SelectItem key={n} value={n.toString()}>{n} Rate</SelectItem>)}</SelectContent></Select></div>
+                              <div className="space-y-2 flex-1 w-full text-left"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Rate</Label><Select value={postInstallmentsCount} onValueChange={postInstallmentsCount => setPostInstallmentsCount(postInstallmentsCount)}><SelectTrigger className="h-11 rounded-xl bg-white"><SelectValue /></SelectTrigger><SelectContent>{[2,3,4,6,12].map(n => <SelectItem key={n} value={n.toString()}>{n} Rate</SelectItem>)}</SelectContent></Select></div>
                               <div className="space-y-2 flex-1 w-full text-left"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Inizio</Label><Input type="date" value={newPlanStartDate} onChange={e=>setNewPlanStartDate(e.target.value)} className="h-11 rounded-xl bg-white" /></div>
                               <Button onClick={handleGeneratePostInstallments} className="h-11 px-6 rounded-xl font-black">Genera Piano</Button>
                             </div>
@@ -2033,13 +2044,13 @@ export default function ContrattiPage() {
                           <div className="space-y-3 text-right"><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Incaricato</h3>
                             {(() => {
                               const creator = allUsers.find(u => u.id === selectedViewContract?.createdBy);
-                              return ( <><p className="text-sm font-black text-slate-800 uppercase">{creator?.name}</p><p className="text-[9px] font-medium text-slate-400 lowercase">{creator?.email}</p>{creator?.phone && <p className="text-[9px] font-medium text-slate-400">{creator?.phone}</p>}<p className="text-[10px] font-medium text-slate-500 mt-1">Chemichal S.p.A.</p></> );
+                              return ( <><p className="text-sm font-black text-slate-800 uppercase">{creator?.name}</p><p className="text-[9px] font-medium text-slate-400 lowercase">{creator?.email}</p>{creator?.phone && <p className="text-[9px] font-medium text-slate-400">{creator?.phone}</p>} <p className="text-[10px] font-medium text-slate-500 mt-1">Chemichal S.p.A.</p></> );
                             })()}
                           </div>
                         </div>
                         <div className="space-y-6 mb-12"><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Oggetto della Commissione</h3>
                           <div className="border rounded-xl overflow-hidden shadow-sm">
-                            <Table><TableHeader className="bg-slate-50"><TableRow><TableHead className="font-black text-[9px] uppercase text-slate-700 py-4">Descrizione Servizio / Area</TableHead><TableHead className="font-black text-[9px] uppercase text-center text-slate-700">Quantità</TableHead><TableHead className="font-black text-[9px] uppercase text-right text-slate-700">Prezzo Un.</TableHead><TableHead className="font-black text-[9px] uppercase text-right text-slate-700 pr-6">Totale Riga</TableHead></TableRow></TableHeader>
+                            <Table><TableHeader className="bg-slate-50"><TableRow><TableHead className="font-black text-[9px] uppercase text-slate-700 py-4">Descrizione Servizio / Prestazione</TableHead><TableHead className="font-black text-[9px] uppercase text-center text-slate-700">Quantità</TableHead><TableHead className="font-black text-[9px] uppercase text-right text-slate-700">Prezzo Un.</TableHead><TableHead className="font-black text-[9px] uppercase text-right text-slate-700 pr-6">Totale Riga</TableHead></TableRow></TableHeader>
                               <TableBody>
                                 {selectedViewContract?.items?.map((item, idx) => {
                                   const serviceInfo = catalogServices.find(s => s.id === item.serviceId);

@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -56,7 +55,8 @@ import {
   CalendarDays,
   FileDown,
   Scan,
-  FileSpreadsheet
+  FileSpreadsheet,
+  Import
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -155,6 +155,10 @@ export default function ScadenzarioPage() {
   // Modals for Step 2
   const [isServiceModalOpen, setIsServiceModalOpen] = useState(false);
   const [isSamplingModalOpen, setIsSamplingModalOpen] = useState(false);
+
+  // Trainee Import Modal
+  const [isImportTraineeModalOpen, setIsImportTraineeModalOpen] = useState(false);
+  const [selectedImportTraineeIds, setSelectedImportTraineeIds] = useState<string[]>([]);
 
   // Selection State
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
@@ -292,6 +296,37 @@ export default function ScadenzarioPage() {
     });
     return items;
   }, [jobs, clients, currentUserProfile, isMounted, users, catalogServices, accessibleClients]);
+
+  const previousTraineesOfClient = useMemo(() => {
+    if (!selectedClientId) return [];
+    const trainees: TraineeInfo[] = [];
+    const seenNames = new Set<string>();
+
+    // 1. Dalla pianificazione corrente (altri servizi configurati ora)
+    plannedItems.forEach(item => {
+      item.trainees?.forEach(t => {
+        if (t.name && !seenNames.has(t.name.toLowerCase())) {
+          trainees.push({ ...t, id: t.id || `curr-${Math.random()}` });
+          seenNames.add(t.name.toLowerCase());
+        }
+      });
+    });
+
+    // 2. Dallo storico (Pianificazioni salvate nel DB)
+    const clientJobs = jobs.filter(j => j.clientId === selectedClientId && (j.status === 'scheduled' || j.status === 'active'));
+    clientJobs.forEach(j => {
+      j.items?.forEach(item => {
+        item.trainees?.forEach(t => {
+          if (t.name && !seenNames.has(t.name.toLowerCase())) {
+            trainees.push({ ...t, id: t.id || `hist-${Math.random()}` });
+            seenNames.add(t.name.toLowerCase());
+          }
+        });
+      });
+    });
+
+    return trainees;
+  }, [jobs, selectedClientId, plannedItems]);
 
   const availableServicesForFilter = useMemo(() => {
     let filtered = catalogServices;
@@ -594,6 +629,21 @@ export default function ScadenzarioPage() {
     };
     reader.readAsBinaryString(file);
     if (traineeExcelInputRef.current) traineeExcelInputRef.current.value = "";
+  };
+
+  const handleImportSelectedTrainees = () => {
+    if (!targetTraineeItemId || selectedImportTraineeIds.length === 0) return;
+    const item = plannedItems.find(i => i.id === targetTraineeItemId);
+    if (!item) return;
+
+    const toAdd = previousTraineesOfClient
+      .filter(t => selectedImportTraineeIds.includes(t.id!))
+      .map(t => ({ ...t, id: `TRN-IMP-${Date.now()}-${Math.random()}`, isFree: false }));
+
+    handleUpdatePlannedItem(targetTraineeItemId, { trainees: [...(item.trainees || []), ...toAdd] });
+    setIsImportTraineeModalOpen(false);
+    setSelectedImportTraineeIds([]);
+    toast({ title: "Corsisti Importati" });
   };
 
   const handleFinalizeSchedule = () => {
@@ -1010,7 +1060,7 @@ export default function ScadenzarioPage() {
         </Card>
 
         {/* Modal Gestione Scadenza */}
-        <Dialog open={isManageModalOpen} onOpenChange={setIsManageModalOpen}>
+        <Dialog open={isManageModalOpen} onOpenChange={isManageModalOpen => setIsManageModalOpen(isManageModalOpen)}>
           <DialogContent className="sm:max-w-[750px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
               <div className="flex items-center gap-4">
@@ -1324,6 +1374,14 @@ export default function ScadenzarioPage() {
                                   <Button 
                                     variant="outline" 
                                     size="sm" 
+                                    className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2" 
+                                    onClick={() => { setTargetTraineeItemId(item.id); setIsImportTraineeModalOpen(true); }}
+                                  >
+                                    <Import className="h-3 w-3" /> Importa Corsisti
+                                  </Button>
+                                  <Button 
+                                    variant="outline" 
+                                    size="sm" 
                                     className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-green-600 text-green-600" 
                                     onClick={() => { setTargetTraineeItemId(item.id); traineeExcelInputRef.current?.click(); }}
                                   >
@@ -1503,6 +1561,41 @@ export default function ScadenzarioPage() {
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
               <Button variant="ghost" className="font-bold rounded-2xl h-12" onClick={()=>setIsSamplingModalOpen(false)}>Annulla</Button>
               <Button onClick={handleAddSampling} disabled={!samplingAnalysisId} className="bg-blue-600 hover:bg-blue-700 text-white font-black px-10 rounded-xl h-12 shadow-lg shadow-blue-100">Aggiungi</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Importa Corsisti */}
+        <Dialog open={isImportTraineeModalOpen} onOpenChange={setIsImportTraineeModalOpen}>
+          <DialogContent className="sm:max-w-[600px] max-h-[80vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <DialogTitle className="text-xl font-black flex items-center gap-2 uppercase tracking-tight">
+                <Users className="h-6 w-6 text-primary" /> Seleziona Corsisti da Importare
+              </DialogTitle>
+              <DialogDescription className="text-[10px] font-bold uppercase text-primary">Attingi dai partecipanti della lavorazione o dallo storico</DialogDescription>
+            </DialogHeader>
+            <ScrollArea className="flex-1 p-6">
+              <div className="grid gap-3">
+                {previousTraineesOfClient.map((t) => (
+                  <div key={t.id} className={cn("p-4 rounded-xl border transition-all flex items-center gap-4 cursor-pointer", selectedImportTraineeIds.includes(t.id!) ? "bg-primary/5 border-primary ring-1 ring-primary/10" : "bg-white border-slate-100 hover:border-primary/20")} onClick={() => {
+                    if (selectedImportTraineeIds.includes(t.id!)) setSelectedImportTraineeIds(selectedImportTraineeIds.filter(id => id !== t.id));
+                    else setSelectedImportTraineeIds([...selectedImportTraineeIds, t.id!]);
+                  }}>
+                    <Checkbox checked={selectedImportTraineeIds.includes(t.id!)} onCheckedChange={() => {}} />
+                    <div className="flex-1">
+                      <p className="text-sm font-black uppercase text-slate-800">{t.name}</p>
+                      <p className="text-[10px] font-bold text-muted-foreground uppercase">{t.jobRole} • {t.birthPlace} ({t.birthDate ? safeFormatDate(t.birthDate) : '-'})</p>
+                    </div>
+                  </div>
+                ))}
+                {previousTraineesOfClient.length === 0 && (
+                  <div className="text-center py-12 opacity-30 italic text-sm">Nessun corsista trovato nella sessione o nello storico.</div>
+                )}
+              </div>
+            </ScrollArea>
+            <DialogFooter className="p-6 border-t bg-slate-50/50 flex justify-between">
+              <Button variant="ghost" className="font-bold rounded-xl" onClick={() => setIsImportTraineeModalOpen(false)}>Annulla</Button>
+              <Button onClick={handleImportSelectedTrainees} disabled={selectedImportTraineeIds.length === 0} className="font-black rounded-xl px-10 gap-2">Importa Selezionati ({selectedImportTraineeIds.length})</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
