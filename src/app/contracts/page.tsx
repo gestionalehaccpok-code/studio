@@ -1912,7 +1912,7 @@ export default function ContrattiPage() {
                               <div key={chk.id} className={cn("flex items-center gap-3 p-3 rounded-xl transition-all group", chk.completed ? "bg-green-50/30 border border-green-100" : "bg-white border border-slate-100")}>
                                 <Checkbox checked={chk.completed} onCheckedChange={() => handleToggleChecklistItem(selectedOperationalContract.id, idx, chk.id)} />
                                 <div className="flex flex-col flex-1"><span className={cn("text-[10px] font-black uppercase leading-tight", chk.completed ? "line-through text-slate-400" : "text-slate-600")}>{chk.label}</span>{chk.completedAt && <p className="text-[8px] text-green-600 font-black uppercase mt-0.5">OK il {chk.completedAt}</p>}</div>
-                                <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleRemoveItemCheck(selectedOperationalContract!.id, idx, chk.id)}><Trash2 className="h-3 w-3" /></Button>
+                                <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleRemoveItemCheck(selectedOperationalContract!.id, idx, chk.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
                               </div>
                             ))}
                           </div>
@@ -2032,7 +2032,12 @@ export default function ContrattiPage() {
                           <div className="space-y-3 text-right"><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Incaricato</h3>
                             {(() => {
                               const creator = allUsers.find(u => u.id === selectedViewContract?.createdBy);
-                              return ( <><p className="text-sm font-black text-slate-800 uppercase">{creator?.name}</p><p className="text-[9px] font-medium text-slate-400 lowercase">{creator?.email}</p>{creator?.phone && <p className="text-[9px] font-medium text-slate-400">{creator?.phone}</p><p className="text-[10px] font-medium text-slate-500 mt-1">Chemichal S.p.A.</p></> );
+                              return ( <>
+                                <p className="text-sm font-black text-slate-800 uppercase">{creator?.name}</p>
+                                <p className="text-[9px] font-medium text-slate-400 lowercase">{creator?.email}</p>
+                                {creator?.phone && <p className="text-[9px] font-medium text-slate-400">{creator?.phone}</p>}
+                                <p className="text-[10px] font-medium text-slate-500 mt-1">Chemichal S.p.A.</p>
+                              </> );
                             })()}
                           </div>
                         </div>
@@ -2074,7 +2079,20 @@ export default function ContrattiPage() {
                             {selectedViewContract?.signature?.method === 'otp' && ( <div className="text-[10px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100 flex items-center gap-2"><CheckCircle className="h-4 w-4" /> Validato tramite OTP WhatsApp il {selectedViewContract.signature.otpDetails?.timestamp && format(parseISO(selectedViewContract.signature.otpDetails.timestamp), 'dd-mm-yyyy HH:mm')}</div> )}
                             {selectedViewContract?.signature?.method === 'email_otp' && ( <div className="text-[10px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100 flex items-center gap-2"><CheckCircle className="h-4 w-4" /> Validato tramite OTP Email il {selectedViewContract.signature.otpDetails?.timestamp && format(parseISO(selectedViewContract.signature.otpDetails.timestamp), 'dd-mm-yyyy HH:mm')}</div> )}
                           </div>
-                          <div className="flex-1 text-right"><p className="text-[9px] font-black uppercase text-slate-400 mb-12 tracking-widest">Per Accettazione Chemichal S.p.A.</p><p className="text-sm font-black text-slate-800 uppercase">{allUsers.find(u=>u.id===selectedViewContract?.createdBy)?.name}</p></div>
+                          <div className="flex-1 text-right">
+                            <p className="text-[9px] font-black uppercase text-slate-400 mb-12 tracking-widest">Per Accettazione Chemichal S.p.A.</p>
+                            {(() => {
+                              const creator = allUsers.find(u => u.id === selectedViewContract?.createdBy);
+                              return (
+                                <>
+                                  <p className="text-sm font-black text-slate-800 uppercase">{creator?.name}</p>
+                                  <p className="text-[9px] font-medium text-slate-400 lowercase">{creator?.email}</p>
+                                  {creator?.phone && <p className="text-[9px] font-medium text-slate-400">{creator?.phone}</p>}
+                                  <p className="text-[10px] font-medium text-slate-500 mt-1">Chemichal S.p.A.</p>
+                                </>
+                              );
+                            })()}
+                          </div>
                         </div>
 
                         {selectedViewContract?.items?.some(i => i.trainees && i.trainees.length > 0) && (
