@@ -136,6 +136,22 @@ export default function QuotesPage() {
     return currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio';
   }, [currentUserProfile]);
 
+  const accessibleClientsForSearch = useMemo(() => {
+    if (!currentUserProfile) return [];
+    const role = currentUserProfile.role;
+    const myId = currentUserProfile.id;
+    const managedIds = currentUserProfile.managedConsultantIds || [];
+
+    if (role === 'superadmin' || role === 'ufficio') {
+      return clients;
+    } else if (role === 'capo area') {
+      const myTeamIds = [myId, ...managedIds];
+      return clients.filter(c => (c.assignedUserIds || []).some(id => myTeamIds.includes(id)));
+    } else {
+      return clients.filter(c => (c.assignedUserIds || []).includes(myId));
+    }
+  }, [clients, currentUserProfile]);
+
   const accessibleQuotes = useMemo(() => {
     if (!currentUserProfile || !isMounted) return [];
     if (isAdminOrOffice) return quotes;
@@ -297,38 +313,38 @@ export default function QuotesPage() {
           </Button>
         </div>
 
-        {isAdminOrOffice && (
-          <Card className="shadow-sm border-none bg-white p-6">
-            <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-6 items-end">
-              <div className="space-y-1.5">
-                <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Search className="h-3 w-3" /> Cerca ID</Label>
-                <Input placeholder="PRV-..." value={searchId} onChange={e=>setSearchId(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Building2 className="h-3 w-3" /> Cliente</Label>
-                <Input placeholder="Ragione sociale..." value={searchClient} onChange={e=>setSearchClient(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><History className="h-3 w-3" /> Stato</Label>
-                <Select value={filterStatus} onValueChange={setFilterStatus}>
-                  <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutti" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Tutti gli stati</SelectItem>
-                    <SelectItem value="pending">In attesa</SelectItem>
-                    <SelectItem value="accepted">Accettati</SelectItem>
-                    <SelectItem value="rejected">Rifiutati</SelectItem>
-                    <SelectItem value="converted">Convertiti</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Clock className="h-3 w-3" /> Dal</Label>
-                <Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none text-xs" />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Clock className="h-3 w-3" /> Al</Label>
-                <Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none text-xs" />
-              </div>
+        <Card className="shadow-sm border-none bg-white p-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-6 items-end">
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Search className="h-3 w-3" /> Cerca ID</Label>
+              <Input placeholder="PRV-..." value={searchId} onChange={e=>setSearchId(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Building2 className="h-3 w-3" /> Cliente</Label>
+              <Input placeholder="Ragione sociale..." value={searchClient} onChange={e=>setSearchClient(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><History className="h-3 w-3" /> Stato</Label>
+              <Select value={filterStatus} onValueChange={setFilterStatus}>
+                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutti" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tutti gli stati</SelectItem>
+                  <SelectItem value="pending">In attesa</SelectItem>
+                  <SelectItem value="accepted">Accettati</SelectItem>
+                  <SelectItem value="rejected">Rifiutati</SelectItem>
+                  <SelectItem value="converted">Convertiti</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Clock className="h-3 w-3" /> Dal</Label>
+              <Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none text-xs" />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Clock className="h-3 w-3" /> Al</Label>
+              <Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none text-xs" />
+            </div>
+            {isAdminOrOffice && (
               <div className="space-y-1.5">
                 <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Briefcase className="h-3 w-3" /> Consulente</Label>
                 <Select value={filterConsultant} onValueChange={setFilterConsultant}>
@@ -341,12 +357,12 @@ export default function QuotesPage() {
                   </SelectContent>
                 </Select>
               </div>
-            </div>
-            <div className="flex justify-end mt-4">
-              <Button variant="ghost" size="sm" onClick={() => { setSearchId(""); setSearchClient(""); setFilterStatus("all"); setFilterConsultant("all"); setDateFrom(""); setDateTo(""); }} className="text-[10px] font-black uppercase gap-2"><X className="h-3 w-3" /> Resetta Filtri</Button>
-            </div>
-          </Card>
-        )}
+            )}
+          </div>
+          <div className="flex justify-end mt-4">
+            <Button variant="ghost" size="sm" onClick={() => { setSearchId(""); setSearchClient(""); setFilterStatus("all"); setFilterConsultant("all"); setDateFrom(""); setDateTo(""); }} className="text-[10px] font-black uppercase gap-2"><X className="h-3 w-3" /> Resetta Filtri</Button>
+          </div>
+        </Card>
 
         <Card className="shadow-sm border-none bg-white overflow-hidden">
           <CardContent className="p-0">
@@ -485,23 +501,30 @@ export default function QuotesPage() {
                         <div className="relative">
                           <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                           <Input 
-                            placeholder="Cerca cliente per ragione sociale o P.IVA..." 
+                            placeholder="Cerca cliente (min. 2 lettere)..." 
                             className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" 
                             value={clientSearch}
                             onChange={e=>setClientSearch(e.target.value)}
                           />
                         </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          {clients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase()) || c.vatNumber.includes(clientSearch)).slice(0, 6).map(c => (
-                            <Card key={c.id} className={cn("p-6 border-2 cursor-pointer transition-all flex items-center justify-between", formData.clientId === c.id ? "border-primary bg-primary/5 ring-2 ring-primary/10" : "border-transparent bg-white shadow-sm")} onClick={() => setFormData({...formData, clientId: c.id, clientName: c.name, vatNumber: c.vatNumber, email: c.email, phone: c.phone, address: c.address, city: c.city, province: c.province})}>
-                              <div className="min-w-0 pr-4">
-                                <p className="font-black text-xs uppercase truncate">{c.name}</p>
-                                <p className="text-[10px] font-bold text-muted-foreground uppercase">{c.city} ({c.province})</p>
-                              </div>
-                              {formData.clientId === c.id && <CheckCircle2 className="h-5 w-5 text-primary" />}
-                            </Card>
-                          ))}
-                        </div>
+                        {clientSearch.trim().length >= 2 ? (
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {accessibleClientsForSearch.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase()) || (c.vatNumber && c.vatNumber.includes(clientSearch))).slice(0, 8).map(c => (
+                              <Card key={c.id} className={cn("p-6 border-2 cursor-pointer transition-all flex items-center justify-between", formData.clientId === c.id ? "border-primary bg-primary/5 ring-2 ring-primary/10" : "border-transparent bg-white shadow-sm")} onClick={() => setFormData({...formData, clientId: c.id, clientName: c.name, vatNumber: c.vatNumber, email: c.email, phone: c.phone, address: c.address, city: c.city, province: c.province})}>
+                                <div className="min-w-0 pr-4">
+                                  <p className="font-black text-xs uppercase truncate">{c.name}</p>
+                                  <p className="text-[10px] font-bold text-muted-foreground uppercase">{c.address}, {c.city} ({c.province})</p>
+                                </div>
+                                {formData.clientId === c.id && <CheckCircle2 className="h-5 w-5 text-primary" />}
+                              </Card>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="flex flex-col items-center justify-center h-64 text-center space-y-4 bg-white/50 rounded-3xl border border-dashed">
+                            <div className="p-4 bg-slate-100 rounded-full text-slate-400"><Search className="h-10 w-10" /></div>
+                            <div className="space-y-1"><p className="font-black text-slate-600 uppercase">Inizia a digitare...</p><p className="text-xs text-muted-foreground font-medium">Inserisci almeno 2 caratteri per visualizzare i clienti.</p></div>
+                          </div>
+                        )}
                       </div>
                     ) : (
                       <div className="bg-white p-10 rounded-[2.5rem] shadow-xl space-y-8">
