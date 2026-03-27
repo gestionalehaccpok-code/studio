@@ -838,21 +838,37 @@ export default function ContrattiPage() {
     const reader = new FileReader();
     reader.onload = (evt) => {
       const bstr = evt.target?.result;
-      const wb = XLSX.read(bstr, { type: 'binary' });
+      const wb = XLSX.read(bstr, { type: 'binary', cellDates: true });
       const wsname = wb.SheetNames[0];
       const ws = wb.Sheets[wsname];
       const data = XLSX.utils.sheet_to_json(ws);
       
-      const importedTrainees = data.map((row: any) => ({
-        id: `TRN-XLS-${Date.now()}-${Math.random()}`,
-        name: row['nominativo'] || row['Nome'] || row['Nominativo'] || "",
-        jobRole: row['Mansione'] || row['mansione'] || "",
-        birthPlace: row['luogo di nascita'] || row['Luogo di nascita'] || "",
-        birthDate: row['data di nascita'] || row['Data di nascita'] || "",
-        email: row['email'] || row['Email'] || "",
-        phone: row['telefono'] || row['Telefono'] || "",
-        isFree: false
-      })).filter(t => t.name);
+      const importedTrainees = data.map((row: any) => {
+        const findKey = (search: string) => 
+          Object.keys(row).find(k => k.toLowerCase().replace(/\s/g, '') === search.toLowerCase().replace(/\s/g, ''));
+        
+        const getName = () => row[findKey('nominativo')] || row[findKey('nome')] || "";
+        const getJob = () => row[findKey('mansione')] || "";
+        const getBirthPlace = () => row[findKey('luogodinascita')] || row[findKey('luogo')] || "";
+        const getBirthDate = () => {
+          const val = row[findKey('datadinascita')] || row[findKey('data')] || "";
+          if (val instanceof Date) return format(val, 'yyyy-MM-dd');
+          return val;
+        };
+        const getEmail = () => row[findKey('email')] || "";
+        const getPhone = () => row[findKey('telefono')] || row[findKey('cellulare')] || "";
+
+        return {
+          id: `TRN-XLS-${Date.now()}-${Math.random()}`,
+          name: String(getName()),
+          jobRole: String(getJob()),
+          birthPlace: String(getBirthPlace()),
+          birthDate: String(getBirthDate()),
+          email: String(getEmail()),
+          phone: String(getPhone()),
+          isFree: false
+        };
+      }).filter(t => t.name);
 
       if (importedTrainees.length > 0) {
         const nextItems = [...(newContractData.items || [])];
@@ -1090,7 +1106,7 @@ export default function ContrattiPage() {
       updateJob(selectedPaymentContract.id, { taxDocuments: nextDocs });
       toast({ title: "Documento Caricato" });
     } catch (err) { toast({ title: "Errore caricamento", variant: "destructive" }); }
-    finally { setIsUploadingFiscal(false); setTargetFiscalType(null); if (fiscalDocInputRef.current) fiscalDocInputRef.current.value = ""; }
+    finally { setIsUploadingFiscal(false) ; setTargetFiscalType(null); if (fiscalDocInputRef.current) fiscalDocInputRef.current.value = ""; }
   };
 
   const handleRemoveFiscalDoc = (docId: string) => {
@@ -1457,11 +1473,11 @@ export default function ContrattiPage() {
                                 <div className="flex items-center gap-4">
                                   <div className="flex items-center space-x-2">
                                     <Checkbox id="isFree" checked={traineeForm.isFree} onCheckedChange={(v) => setTraineeForm({...traineeForm, isFree: !!v})} />
-                                    <Label htmlFor="isFree" className="text-[10px] font-black uppercase text-green-600 cursor-pointer">Segna come Omaggio</Label>
+                                    <Label htmlFor="isFree" className="text-[10px] font-black uppercase text-green-600 cursor-pointer">Omaggio</Label>
                                   </div>
                                   <Button variant={isEditingCurrent ? "default" : "outline"} className="flex-1 h-10 font-bold gap-2" onClick={() => handleAddOrUpdateTrainee(idx)}>
                                     {isEditingCurrent ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />} 
-                                    {isEditingCurrent ? "Salva Modifiche Corsista" : "Aggiungi Corsista"}
+                                    {isEditingCurrent ? "Salva Modifiche" : "Aggiungi Corsista"}
                                   </Button>
                                 </div>
                               </div>
