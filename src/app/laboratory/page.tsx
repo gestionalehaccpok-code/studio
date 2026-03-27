@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -161,7 +162,7 @@ export default function LaboratoryPage() {
       const newList: ShipmentList = {
         id: newListData.id || `LST-${format(new Date(), 'yyyyMMdd')}-${Math.floor(Math.random() * 1000)}`,
         type: activeAnalysisTab,
-        date: format(new Date(), 'dd/MM/yyyy'),
+        date: format(new Date(), 'dd-MM-yyyy'),
         samples: samplesToShip,
         status: 'aperta'
       };
@@ -295,7 +296,7 @@ export default function LaboratoryPage() {
           ...s, 
           [flag]: { 
             checked: value, 
-            at: value ? format(new Date(), 'dd/MM/yyyy HH:mm') : undefined,
+            at: value ? format(new Date(), 'dd-MM-yyyy HH:mm') : undefined,
             by: value ? currentUserProfile.name : undefined
           } 
         };
@@ -966,7 +967,7 @@ export default function LaboratoryPage() {
                         </div>
 
                         <div className="mt-auto pt-10 flex justify-between items-end border-t border-slate-100">
-                          <p className="text-[9px] text-slate-400 italic">Documento generato da Vinsystem 2.0 AI il {format(new Date(), 'dd/MM/yyyy HH:mm')}</p>
+                          <p className="text-[9px] text-slate-400 italic">Documento generato da Vinsystem 2.0 AI il {format(new Date(), 'dd-MM-yyyy HH:mm')}</p>
                           <p className="text-[10px] font-black text-primary uppercase tracking-widest">Divisione Laboratorio S.p.A.</p>
                         </div>
                       </div>

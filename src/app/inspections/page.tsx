@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -184,7 +185,7 @@ export default function InspectionsPage() {
   const formatDisplayDate = (dateStr?: string) => {
     if (!dateStr) return '—';
     try {
-      if (dateStr.includes('-')) return format(parseISO(dateStr), 'dd/MM/yyyy');
+      if (dateStr.includes('-')) return format(parseISO(dateStr), 'dd-MM-yyyy');
       return dateStr;
     } catch (e) {
       return dateStr;
@@ -200,7 +201,7 @@ export default function InspectionsPage() {
       let matchesDate = true;
       if (dateFrom || dateTo) {
         try {
-          const reportDate = parse(r.date, 'dd/MM/yyyy', new Date());
+          const reportDate = parse(r.date, 'dd-MM-yyyy', new Date());
           const start = dateFrom ? startOfDay(parseISO(dateFrom)) : startOfDay(new Date(0));
           const end = dateTo ? endOfDay(parseISO(dateTo)) : endOfDay(new Date(8640000000000000));
           matchesDate = isWithinInterval(reportDate, { start, end });
@@ -214,8 +215,8 @@ export default function InspectionsPage() {
       return matchesClient && matchesInspector && matchesDate && matchesSearch;
     }).sort((a, b) => {
       try {
-        const dateA = parse(a.date, 'dd/MM/yyyy', new Date());
-        const dateB = parse(b.date, 'dd/MM/yyyy', new Date());
+        const dateA = parse(a.date, 'dd-MM-yyyy', new Date());
+        const dateB = parse(b.date, 'dd-MM-yyyy', new Date());
         return dateB.getTime() - dateA.getTime();
       } catch (e) {
         return 0;
@@ -307,7 +308,7 @@ export default function InspectionsPage() {
       id: `VRB-${format(new Date(), 'yyyy')}-${(reports.length + 1).toString().padStart(3, '0')}`,
       clientId: selectedClientId,
       contractId: selectedContractId || "GENERIC",
-      date: format(new Date(), 'dd/MM/yyyy'),
+      date: format(new Date(), 'dd-MM-yyyy'),
       inspectorId: currentUserProfile.id,
       content: reportNotes,
       status: 'finalized',
@@ -493,15 +494,15 @@ export default function InspectionsPage() {
           <Card className="shadow-sm border-none bg-white overflow-hidden">
             <CardContent className="p-0">
               <Table>
-                <TableHeader><TableRow className="bg-slate-50/50"><TableHead className="font-bold">ID Verbale</TableHead><TableHead className="font-bold">Data</TableHead><TableHead className="font-bold">Cliente</TableHead><TableHead className="font-bold">Ispettore</TableHead><TableHead className="text-right font-bold">Azioni</TableHead></TableRow></TableHeader>
+                <TableHeader><TableRow className="bg-slate-50/50"><TableHead className="font-bold uppercase text-[10px] pl-6">ID Verbale</TableHead><TableHead className="font-bold uppercase text-[10px]">Data</TableHead><TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead><TableHead className="font-bold uppercase text-[10px]">Ispettore</TableHead><TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead></TableRow></TableHeader>
                 <TableBody>
                   {paginatedReports.map(r => (
                     <TableRow key={r.id} className="hover:bg-slate-50/50 group">
-                      <TableCell className="font-mono text-xs font-black text-primary uppercase">{r.id}</TableCell>
+                      <TableCell className="font-mono text-xs font-black text-primary uppercase pl-6">{r.id}</TableCell>
                       <TableCell className="text-sm font-medium">{formatDisplayDate(r.date)}</TableCell>
                       <TableCell className="font-bold text-sm text-slate-700">{allClients.find(c=>c.id===r.clientId)?.name || 'N/D'}</TableCell>
                       <TableCell className="text-xs font-bold text-slate-500">{users.find(u=>u.id===r.inspectorId)?.name}</TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-right pr-6">
                         <div className="flex justify-end gap-1">
                           <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingReport(r)}>
                             <Eye className="h-4 w-4" />
@@ -1005,12 +1006,12 @@ export default function InspectionsPage() {
                       {viewingReport?.signature?.data && <img src={viewingReport.signature.data} alt="Firma" className="h-16 object-contain" />}
                       {viewingReport?.signature?.method === 'otp' && (
                         <div className="text-[9px] font-black text-green-600 italic p-3 bg-green-50 rounded-xl border border-green-100 flex items-center gap-2">
-                          <CheckCircle className="h-3 w-3" /> Validato tramite OTP WhatsApp il {viewingReport.signature.otpDetails?.timestamp && format(parseISO(viewingReport.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}
+                          <CheckCircle className="h-4 w-4" /> Validato tramite OTP WhatsApp il {viewingReport.signature.otpDetails?.timestamp && format(parseISO(viewingReport.signature.otpDetails.timestamp), 'dd-MM-yyyy HH:mm')}
                         </div>
                       )}
                       {viewingReport?.signature?.method === 'email_otp' && (
                         <div className="text-[9px] font-black text-green-600 italic p-3 bg-green-50 rounded-xl border border-green-100 flex items-center gap-2">
-                          <CheckCircle className="h-3 w-3" /> Validato tramite OTP Email il {viewingReport.signature.otpDetails?.timestamp && format(parseISO(viewingReport.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}
+                          <CheckCircle className="h-4 w-4" /> Validato tramite OTP Email il {viewingReport.signature.otpDetails?.timestamp && format(parseISO(viewingReport.signature.otpDetails.timestamp), 'dd-MM-yyyy HH:mm')}
                         </div>
                       )}
                     </div>

@@ -330,7 +330,7 @@ export default function ClientsPage() {
         name: file.name,
         size: (file.size / 1024).toFixed(1) + " KB",
         url: downloadUrl,
-        uploadedAt: format(new Date(), 'dd/MM/yyyy HH:mm'),
+        uploadedAt: format(new Date(), 'dd-MM-yyyy HH:mm'),
         category: category,
         section: section
       };
@@ -534,7 +534,7 @@ export default function ClientsPage() {
                     </div>
                     <p className="text-xs font-bold text-slate-700">{job.title || "Contratto Servizi"}</p>
                     <p className="text-[10px] text-muted-foreground flex items-center gap-1.5 font-medium">
-                      <Calendar className="h-3 w-3" /> Stipula: {format(parseISO(job.startDate), 'dd/MM/yyyy')}
+                      <Calendar className="h-3 w-3" /> Stipula: {format(parseISO(job.startDate), 'dd-MM-yyyy')}
                     </p>
                   </div>
                   <div className="flex items-center gap-6">
@@ -749,7 +749,7 @@ export default function ClientsPage() {
                       <TableRow key={client.id} className="hover:bg-slate-50/50 transition-colors group">
                         <TableCell className="pl-6">
                           <span className="text-xs font-bold text-slate-600">
-                            {client.createdAt ? format(parseISO(client.createdAt), 'dd/MM/yyyy') : '—'}
+                            {client.createdAt ? format(parseISO(client.createdAt), 'dd-MM-yyyy') : '—'}
                           </span>
                         </TableCell>
                         <TableCell>
@@ -1080,7 +1080,7 @@ export default function ClientsPage() {
                         <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
                           <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><History className="h-3 w-3" /> Timeline Pratica</h4>
                           <div className="grid grid-cols-1 gap-4">
-                            <div><p className="text-[9px] font-black text-slate-400 uppercase">Data di Stipula</p><p className="font-bold text-xs">{selectedViewContract?.startDate ? format(parseISO(selectedViewContract.startDate), 'dd/MM/yyyy') : 'N/D'}</p></div>
+                            <div><p className="text-[9px] font-black text-slate-400 uppercase">Data di Stipula</p><p className="font-bold text-xs">{selectedViewContract?.startDate ? format(parseISO(selectedViewContract.startDate), 'dd-MM-yyyy') : 'N/D'}</p></div>
                             <div><p className="text-[9px] font-black text-slate-400 uppercase">Creato Da</p><p className="font-bold text-xs uppercase text-primary">{users.find(u=>u.id===selectedViewContract?.createdBy)?.name}</p></div>
                           </div>
                         </Card>
@@ -1164,7 +1164,7 @@ export default function ClientsPage() {
                           <div className="text-right space-y-1">
                             <h1 className="text-3xl font-black tracking-tighter uppercase text-slate-900">Contratto Servizi</h1>
                             <p className="text-sm font-black text-primary">Protocollo: {selectedViewContract?.id}</p>
-                            <p className="text-[10px] font-bold text-slate-400">Data Sottoscrizione: {selectedViewContract?.startDate ? format(parseISO(selectedViewContract.startDate), 'dd/MM/yyyy') : 'N/D'}</p>
+                            <p className="text-[10px] font-bold text-slate-400">Data Sottoscrizione: {selectedViewContract?.startDate ? format(parseISO(selectedViewContract.startDate), 'dd-MM-yyyy') : 'N/D'}</p>
                           </div>
                         </div>
 
@@ -1240,6 +1240,14 @@ export default function ClientsPage() {
                                   <p className="text-xs font-mono font-bold text-primary">{IBAN_CHEMICHAL}</p>
                                 </div>
                               )}
+                              
+                              {selectedViewContract?.initialPayment && selectedViewContract.initialPayment > 0 && (
+                                <div className="mt-4 pt-4 border-t border-dashed border-slate-300 flex justify-between items-center">
+                                  <span className="text-[9px] font-black uppercase text-slate-500">Acconto versato alla stipula</span>
+                                  <span className="text-xs font-black text-primary">€{selectedViewContract.initialPayment.toLocaleString('it-IT')}</span>
+                                </div>
+                              )}
+
                               {selectedViewContract?.installments && selectedViewContract.installments.length > 0 && (
                                 <div className="mt-4 pt-4 border-t border-dashed border-slate-300 space-y-2">
                                   <p className="text-[9px] font-black uppercase text-slate-500">Piano di Ammortamento Rateale</p>
@@ -1276,12 +1284,12 @@ export default function ClientsPage() {
                             {selectedViewContract?.signature?.data && <img src={selectedViewContract.signature.data} alt="Firma" className="h-16 object-contain" />}
                             {selectedViewContract?.signature?.method === 'otp' && (
                               <div className="text-[9px] font-black text-green-600 italic p-3 bg-green-50 rounded-xl border border-green-100 flex items-center gap-2">
-                                <CheckCircle className="h-3 w-3" /> Validato tramite OTP WhatsApp il {selectedViewContract.signature.otpDetails?.timestamp && format(parseISO(selectedViewContract.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}
+                                <CheckCircle className="h-3 w-3" /> Validato tramite OTP WhatsApp il {selectedViewContract.signature.otpDetails?.timestamp && format(parseISO(selectedViewContract.signature.otpDetails.timestamp), 'dd-MM-yyyy HH:mm')}
                               </div>
                             )}
                             {selectedViewContract?.signature?.method === 'email_otp' && (
                               <div className="text-[9px] font-black text-green-600 italic p-3 bg-green-50 rounded-xl border border-green-100 flex items-center gap-2">
-                                <CheckCircle className="h-3 w-3" /> Validato tramite OTP Email il {selectedViewContract.signature.otpDetails?.timestamp && format(parseISO(selectedViewContract.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}
+                                <CheckCircle className="h-3 w-3" /> Validato tramite OTP Email il {selectedViewContract.signature.otpDetails?.timestamp && format(parseISO(selectedViewContract.signature.otpDetails.timestamp), 'dd-MM-yyyy HH:mm')}
                               </div>
                             )}
                           </div>

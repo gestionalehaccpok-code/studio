@@ -74,7 +74,7 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
       ...notif,
       id,
       status: 'pending',
-      createdAt: format(new Date(), 'dd/MM/yyyy HH:mm'),
+      createdAt: format(new Date(), 'dd-MM-yyyy HH:mm'),
       read: false
     };
     setDoc(docRef, data).catch(async () => {
@@ -117,7 +117,7 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
       message: replyMessage,
       authorId,
       authorName,
-      createdAt: format(new Date(), 'dd/MM/yyyy HH:mm')
+      createdAt: format(new Date(), 'dd-MM-yyyy HH:mm')
     };
     updateDoc(docRef, { 
       'metadata.reply': reply,

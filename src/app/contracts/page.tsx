@@ -154,10 +154,10 @@ export default function ContrattiPage() {
   const [editInstallmentAmount, setEditInstallmentAmount] = useState("");
 
   const calculateBusinessDeadline = (startDateStr?: string) => {
-    if (!startDateStr) return format(addDays(new Date(), 15), 'yyyy-MM-dd');
+    if (!startDateStr) return format(addMonths(new Date(), 1), 'yyyy-MM-dd');
     try {
       let date = parseISO(startDateStr);
-      if (!isValid(date)) return format(addDays(new Date(), 15), 'yyyy-MM-dd');
+      if (!isValid(date)) return format(addMonths(new Date(), 1), 'yyyy-MM-dd');
       let count = 0;
       while (count < 15) {
         date = addDays(date, 1);
@@ -167,7 +167,7 @@ export default function ContrattiPage() {
       }
       return format(date, 'yyyy-MM-dd');
     } catch (e) {
-      return format(addDays(new Date(), 15), 'yyyy-MM-dd');
+      return format(addMonths(new Date(), 1), 'yyyy-MM-dd');
     }
   };
 
@@ -412,7 +412,7 @@ export default function ContrattiPage() {
     let currentStartDate = parseISO(newContractData.startDate || format(new Date(), 'yyyy-MM-dd'));
     for (let i = 0; i < newContractData.installmentsCount; i++) {
       list.push({
-        date: format(currentStartDate, 'dd/MM/yyyy'),
+        date: format(currentStartDate, 'dd-MM-yyyy'),
         amount: i === newContractData.installmentsCount - 1 ? residual - (amountPerInst * (newContractData.installmentsCount - 1)) : amountPerInst,
         paid: false
       });
@@ -608,7 +608,7 @@ export default function ContrattiPage() {
           return { 
             ...chk, 
             completed: isDone,
-            completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : null,
+            completedAt: isDone ? format(new Date(), 'dd-MM-yyyy HH:mm') : null,
             completedBy: isDone ? currentUserProfile.name : null
           };
         }
@@ -623,7 +623,7 @@ export default function ContrattiPage() {
         subList[cIdx] = { 
           ...subList[cIdx], 
           completed: isDone,
-          completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : null,
+          completedAt: isDone ? format(new Date(), 'dd-MM-yyyy HH:mm') : null,
           completedBy: isDone ? currentUserProfile.name : null
         };
         item.operationalChecklist = subList;
@@ -703,7 +703,7 @@ export default function ContrattiPage() {
       status: 'suspended',
       suspensionInfo: {
         reason: suspensionReason.trim(),
-        date: format(new Date(), 'dd/MM/yyyy HH:mm'),
+        date: format(new Date(), 'dd-MM-yyyy HH:mm'),
         authorId: currentUserProfile.id
       }
     };
@@ -981,7 +981,7 @@ export default function ContrattiPage() {
   const handleRegisterPayment = () => {
     if (!selectedPaymentContract || !newPaymentAmount) return;
     const amount = parseFloat(newPaymentAmount);
-    const payment: PaymentEntry = { id: editingPaymentId || `PAY-${Date.now()}`, amount, date: format(parseISO(newPaymentDate), 'dd/MM/yyyy'), method: newPaymentMethod, note: newPaymentNote };
+    const payment: PaymentEntry = { id: editingPaymentId || `PAY-${Date.now()}`, amount, date: format(parseISO(newPaymentDate), 'dd-MM-yyyy'), method: newPaymentMethod, note: newPaymentNote };
     let nextPayments = [...(selectedPaymentContract.payments || [])];
     if (editingPaymentId) nextPayments = nextPayments.map(p => p.id === editingPaymentId ? payment : p);
     else nextPayments.push(payment);
@@ -1007,7 +1007,7 @@ export default function ContrattiPage() {
 
   const handleEditPayment = (p: PaymentEntry) => {
     setEditingPaymentId(p.id); setNewPaymentAmount(p.amount.toString()); setNewPaymentMethod(p.method); setNewPaymentNote(p.note || "");
-    try { const parts = p.date.split('/'); setNewPaymentDate(`${parts[2]}-${parts[1]}-${parts[0]}`); } catch (e) { setNewPaymentDate(format(new Date(), 'yyyy-MM-dd')); }
+    try { const parts = p.date.split('-'); setNewPaymentDate(`${parts[2]}-${parts[1]}-${parts[0]}`); } catch (e) { setNewPaymentDate(format(new Date(), 'yyyy-MM-dd')); }
   };
 
   const handleRemovePayment = (pId: string) => {
@@ -1023,7 +1023,7 @@ export default function ContrattiPage() {
   const handleConfirmInstallment = () => {
     if (!selectedPaymentContract || targetInstallmentIdx === null) return;
     const nextInstallments = [...(selectedPaymentContract.installments || [])];
-    nextInstallments[targetInstallmentIdx] = { ...nextInstallments[targetInstallmentIdx], paid: true, paidDate: format(parseISO(installmentCollectionDate), 'dd/MM/yyyy') };
+    nextInstallments[targetInstallmentIdx] = { ...nextInstallments[targetInstallmentIdx], paid: true, paidDate: format(parseISO(installmentCollectionDate), 'dd-MM-yyyy') };
     
     const totalCollected = (selectedPaymentContract.initialPayment || 0) + (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0) + nextInstallments.filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
     const totalDue = selectedPaymentContract.value + (selectedPaymentContract.value * 0.22);
@@ -1060,7 +1060,7 @@ export default function ContrattiPage() {
     const nextInst = [...(selectedPaymentContract.installments || [])];
     nextInst[targetEditInstallmentIdx] = {
       ...nextInst[targetEditInstallmentIdx],
-      date: format(parseISO(editInstallmentDate), 'dd/MM/yyyy'),
+      date: format(parseISO(editInstallmentDate), 'dd-MM-yyyy'),
       amount: parseFloat(editInstallmentAmount) || 0
     };
     updateJob(selectedPaymentContract.id, { installments: nextInst });
@@ -1086,7 +1086,7 @@ export default function ContrattiPage() {
     const list: Installment[] = [];
     let currentStartDate = parseISO(newPlanStartDate);
     for (let i = 0; i < count; i++) {
-      list.push({ date: format(currentStartDate, 'dd/MM/yyyy'), amount: i === count - 1 ? residual - (amountPerInst * (count - 1)) : amountPerInst, paid: false });
+      list.push({ date: format(currentStartDate, 'dd-MM-yyyy'), amount: i === count - 1 ? residual - (amountPerInst * (count - 1)) : amountPerInst, paid: false });
       currentStartDate = addMonths(currentStartDate, 1);
     }
     updateJob(selectedPaymentContract.id, { installments: list, paymentStatus: 'pagamento_rateale' });
@@ -1101,7 +1101,7 @@ export default function ContrattiPage() {
       const fileName = `${Date.now()}_${file.name}`;
       const path = `contracts/${selectedPaymentContract.id}/fiscal/${fileName}`;
       const url = await uploadFileToStorage(storage, file, path);
-      const newDoc: TaxDocument = { id: `TAX-${Date.now()}`, name: file.name, type: targetFiscalType, url, uploadedAt: format(new Date(), 'dd/MM/yyyy HH:mm') };
+      const newDoc: TaxDocument = { id: `TAX-${Date.now()}`, name: file.name, type: targetFiscalType, url, uploadedAt: format(new Date(), 'dd-MM-yyyy HH:mm') };
       const nextDocs = [...(selectedPaymentContract.taxDocuments || []), newDoc];
       updateJob(selectedPaymentContract.id, { taxDocuments: nextDocs });
       toast({ title: "Documento Caricato" });
@@ -1201,7 +1201,7 @@ export default function ContrattiPage() {
                     return (
                       <TableRow key={job.id} className="hover:bg-slate-50/50 transition-colors h-16 group">
                         <TableCell className="pl-6 font-black text-primary uppercase text-sm">{job.id}</TableCell>
-                        <TableCell className="text-sm font-medium">{format(parseISO(job.startDate), 'dd/MM/yyyy')}</TableCell>
+                        <TableCell className="text-sm font-medium">{format(parseISO(job.startDate), 'dd-MM-yyyy')}</TableCell>
                         <TableCell className="font-bold text-sm uppercase text-slate-700">{client?.name}</TableCell>
                         {(isAdminOrOffice || isCapoArea) && (<TableCell className="text-[10px] font-black uppercase text-slate-500">{creator?.name || 'N/D'}</TableCell>)}
                         <TableCell className="font-black text-slate-800">€{(job.value + (job.value * 0.22)).toLocaleString('it-IT')}</TableCell>
@@ -1694,7 +1694,7 @@ export default function ContrattiPage() {
                         <div className="space-y-3">
                           {selectedPaymentContract?.initialPayment ? (
                             <div className="p-4 bg-white rounded-2xl border border-slate-100 flex items-center justify-between shadow-sm">
-                              <div className="flex items-center gap-4"><div className="p-2 bg-blue-50 text-blue-600 rounded-lg"><Banknote className="h-4 w-4" /></div><div><p className="text-[9px] font-black uppercase text-blue-600">Acconto Iniziale</p><p className="text-xs font-bold text-slate-500 uppercase">{format(parseISO(selectedPaymentContract.startDate), 'dd/MM/yyyy')}</p></div></div>
+                              <div className="flex items-center gap-4"><div className="p-2 bg-blue-50 text-blue-600 rounded-lg"><Banknote className="h-4 w-4" /></div><div><p className="text-[9px] font-black uppercase text-blue-600">Acconto Iniziale</p><p className="text-xs font-bold text-slate-500 uppercase">{format(parseISO(selectedPaymentContract.startDate), 'dd-MM-yyyy')}</p></div></div>
                               <span className="text-lg font-black text-slate-800">€{selectedPaymentContract.initialPayment.toLocaleString('it-IT')}</span>
                             </div>
                           ) : null}
@@ -1747,7 +1747,7 @@ export default function ContrattiPage() {
                                         <Button size="sm" className="bg-green-600 hover:bg-green-700 rounded-xl font-black text-[9px] uppercase px-4 h-8" onClick={() => { setTargetInstallmentIdx(i); setIsConfirmingInstallmentOpen(true); }}>Incassa</Button>
                                         <Button size="sm" variant="ghost" className="text-primary h-8 w-8 p-0" onClick={() => { 
                                           setTargetEditInstallmentIdx(i); setEditInstallmentAmount(inst.amount.toString());
-                                          try { const pts = inst.date.split('/'); setEditInstallmentDate(`${pts[2]}-${pts[1]}-${pts[0]}`); } catch(e) { setEditInstallmentDate(""); }
+                                          try { const pts = inst.date.split('-'); setEditInstallmentDate(`${pts[2]}-${pts[1]}-${pts[0]}`); } catch(e) { setEditInstallmentDate(""); }
                                           setIsEditingInstallmentOpen(true); 
                                         }}><Pencil className="h-3.5 w-3.5" /></Button>
                                         <Button size="sm" variant="ghost" className="text-destructive h-8 w-8 p-0" onClick={() => handleRemoveInstallment(i)}><Trash2 className="h-3.5 w-3.5" /></Button>
@@ -1970,7 +1970,7 @@ export default function ContrattiPage() {
                         <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
                           <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><History className="h-3 w-3" /> Timeline Pratica</h4>
                           <div className="grid grid-cols-1 gap-4">
-                            <div><p className="text-[9px] font-black text-slate-400 uppercase">Data di Stipula</p><p className="font-bold text-xs">{selectedViewContract?.startDate ? format(parseISO(selectedViewContract.startDate), 'dd/MM/yyyy') : 'N/D'}</p></div>
+                            <div><p className="text-[9px] font-black text-slate-400 uppercase">Data di Stipula</p><p className="font-bold text-xs">{selectedViewContract?.startDate ? format(parseISO(selectedViewContract.startDate), 'dd-MM-yyyy') : 'N/D'}</p></div>
                             <div><p className="text-[9px] font-black text-slate-400 uppercase">Incaricato</p><p className="font-bold text-xs uppercase text-primary">{allUsers.find(u=>u.id===selectedViewContract?.createdBy)?.name}</p></div>
                           </div>
                         </Card>
@@ -2023,7 +2023,7 @@ export default function ContrattiPage() {
                           <div className="text-right space-y-1">
                             <h1 className="text-3xl font-black tracking-tighter uppercase text-slate-900 leading-none mb-2">Contratto Servizi</h1>
                             <p className="text-sm font-black text-primary uppercase">Protocollo: {selectedViewContract?.id}</p>
-                            <p className="text-[10px] font-bold text-slate-400">Data Sottoscrizione: {selectedViewContract?.startDate ? format(parseISO(selectedViewContract.startDate), 'dd/MM/yyyy') : 'N/D'}</p>
+                            <p className="text-[10px] font-bold text-slate-400">Data Sottoscrizione: {selectedViewContract?.startDate ? format(parseISO(selectedViewContract.startDate), 'dd-MM-yyyy') : 'N/D'}</p>
                           </div>
                         </div>
                         <div className="grid grid-cols-2 gap-12 mb-12">
@@ -2077,8 +2077,8 @@ export default function ContrattiPage() {
                         <div className="mt-auto pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-200" style={{ pageBreakInside: 'avoid' }}>
                           <div className="flex-1"><p className="text-[9px] font-black uppercase text-slate-400 mb-12 tracking-widest">Il Committente (Sottoscrizione Digitale)</p>
                             {selectedViewContract?.signature?.data && <img src={selectedViewContract.signature.data} alt="Firma" className="h-16 object-contain" />}
-                            {selectedViewContract?.signature?.method === 'otp' && ( <div className="text-[10px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100 flex items-center gap-2"><CheckCircle className="h-4 w-4" /> Validato tramite OTP WhatsApp il {selectedViewContract.signature.otpDetails?.timestamp && format(parseISO(selectedViewContract.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}</div> )}
-                            {selectedViewContract?.signature?.method === 'email_otp' && ( <div className="text-[10px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100 flex items-center gap-2"><CheckCircle className="h-4 w-4" /> Validato tramite OTP Email il {selectedViewContract.signature.otpDetails?.timestamp && format(parseISO(selectedViewContract.signature.otpDetails.timestamp), 'dd/MM/yyyy HH:mm')}</div> )}
+                            {selectedViewContract?.signature?.method === 'otp' && ( <div className="text-[10px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100 flex items-center gap-2"><CheckCircle className="h-4 w-4" /> Validato tramite OTP WhatsApp il {selectedViewContract.signature.otpDetails?.timestamp && format(parseISO(selectedViewContract.signature.otpDetails.timestamp), 'dd-MM-yyyy HH:mm')}</div> )}
+                            {selectedViewContract?.signature?.method === 'email_otp' && ( <div className="text-[10px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100 flex items-center gap-2"><CheckCircle className="h-4 w-4" /> Validato tramite OTP Email il {selectedViewContract.signature.otpDetails?.timestamp && format(parseISO(selectedViewContract.signature.otpDetails.timestamp), 'dd-MM-yyyy HH:mm')}</div> )}
                           </div>
                           <div className="flex-1 text-right"><p className="text-[9px] font-black uppercase text-slate-400 mb-12 tracking-widest">Per Accettazione Chemichal S.p.A.</p><p className="text-sm font-black text-slate-800 uppercase">{allUsers.find(u=>u.id===selectedViewContract?.createdBy)?.name}</p></div>
                         </div>

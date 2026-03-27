@@ -366,7 +366,7 @@ export default function QuotesPage() {
                   return (
                     <TableRow key={q.id} className="hover:bg-slate-50/50 transition-colors h-16 group">
                       <TableCell className="pl-6 font-black text-primary uppercase text-sm">{q.id}</TableCell>
-                      <TableCell className="text-xs font-medium">{format(parseISO(q.createdAt), 'dd/MM/yyyy')}</TableCell>
+                      <TableCell className="text-xs font-medium">{format(parseISO(q.createdAt), 'dd-MM-yyyy')}</TableCell>
                       <TableCell className="font-bold text-sm uppercase text-slate-700">{q.clientName}</TableCell>
                       <TableCell className="text-[10px] font-black uppercase text-slate-500">{creator?.name || 'N/D'}</TableCell>
                       <TableCell className="font-black text-slate-800">€{(q.value * 1.22).toLocaleString('it-IT')}</TableCell>
@@ -733,8 +733,8 @@ export default function QuotesPage() {
                     <div className="text-right space-y-1">
                       <h1 className="text-3xl font-black tracking-tighter uppercase text-slate-900 leading-none">Proposta Commerciale</h1>
                       <p className="text-sm font-black text-primary uppercase">Offerta: {viewingQuote?.id}</p>
-                      <p className="text-[10px] font-bold text-slate-400">Data Emissione: {viewingQuote?.createdAt && format(parseISO(viewingQuote.createdAt), 'dd/MM/yyyy')}</p>
-                      <p className="text-[10px] font-bold text-red-500 uppercase">Valido fino al: {viewingQuote?.expiryDate && format(parseISO(viewingQuote.expiryDate), 'dd/MM/yyyy')}</p>
+                      <p className="text-[10px] font-bold text-slate-400">Data Emissione: {viewingQuote?.createdAt && format(parseISO(viewingQuote.createdAt), 'dd-MM-yyyy')}</p>
+                      <p className="text-[10px] font-bold text-red-500 uppercase">Valido fino al: {viewingQuote?.expiryDate && format(parseISO(viewingQuote.expiryDate), 'dd-MM-yyyy')}</p>
                     </div>
                   </div>
 
