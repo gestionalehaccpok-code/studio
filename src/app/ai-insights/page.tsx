@@ -52,7 +52,7 @@ export default function AiInsightsPage() {
   const [messages, setMessages] = useState<Message[]>([
     {
       role: 'assistant',
-      content: "Buongiorno! Sono l'Assistente Analitico di Vinsystem. Posso aiutarti ad analizzare l'andamento delle vendite, controllare gli insoluti, monitorare lo scadenzario o analizzare i campionamenti tecnici (effettuati e da fare). Cosa desideri approfondire oggi?",
+      content: "Buongiorno! Sono l'Assistente Analitico di Vinsystem. Posso aiutarti ad analizzare l'andamento delle vendite, controllare gli insoluti, monitorare lo scadenzario completo o analizzare i campionamenti tecnici (sia da contratti che da pianificazioni libere). Cosa desideri approfondire oggi?",
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     }
   ]);
@@ -71,11 +71,11 @@ export default function AiInsightsPage() {
     const compactServices = services.map(s => ({ id: s.id, n: s.name, p: s.price, c: s.category }));
     const compactClients = clients.map(c => ({ id: c.id, n: c.name, prov: c.province, city: c.city }));
     
-    // Includiamo dati finanziari e scadenze per l'analisi. 
+    // Includiamo TUTTI i jobs (attivi, pianificati, archiviati) eccetto le bozze
     const compactJobs = jobs.filter(j => j.status !== 'draft').map(j => ({
       id: j.id,
       cid: j.clientId,
-      s: j.status,
+      s: j.status, // active, scheduled, archived, etc.
       v: j.value, // Imponibile
       d: j.startDate,
       pay_s: j.paymentStatus,
@@ -113,7 +113,7 @@ export default function AiInsightsPage() {
       ts: new Date().toISOString(),
       srv: compactServices,
       cli: compactClients,
-      jobs: compactJobs.slice(0, 200),
+      jobs: compactJobs.slice(0, 300), // Aumentato limite per includere più scadenze
       rep: compactReports.slice(0, 100),
       samp_cfg: compactSamplingSettings
     });
@@ -158,12 +158,12 @@ export default function AiInsightsPage() {
   };
 
   const suggestedQuestions = [
-    "Quali campionamenti tecnici abbiamo effettuato per Rossi Srl?",
-    "Elenca i tamponi ambientali da fare in provincia di Milano.",
-    "Quali analisi dell'acqua sono configurate nel sistema?",
-    "Mostrami gli insoluti totali raggruppati per città.",
-    "Qual è il residuo totale da incassare per i contratti di Bari?",
-    "Quali scadenze tecniche sono in ritardo questo mese?"
+    "Mostrami tutte le pianificazioni dello scadenzario per Rossi Srl.",
+    "Quali campionamenti tecnici sono previsti a Milano indipendentemente dai contratti?",
+    "Elenca i tamponi ambientali da fare nel prossimo trimestre.",
+    "Quali scadenze tecniche non hanno un contratto attivo collegato?",
+    "Qual è il valore totale delle prestazioni pianificate questo mese?",
+    "Chi sono i clienti con più scadenze pendenti in provincia di Bari?"
   ];
 
   return (
@@ -176,7 +176,7 @@ export default function AiInsightsPage() {
             </div>
             <div>
               <h1 className="text-3xl font-black tracking-tighter">AI Insights</h1>
-              <p className="text-muted-foreground font-medium text-sm">Analisi intelligente di vendite, prezzi, scadenze e campionamenti.</p>
+              <p className="text-muted-foreground font-medium text-sm">Analisi globale di scadenze, vendite e campionamenti tecnici.</p>
             </div>
           </div>
           <div className="flex gap-2">
@@ -260,7 +260,7 @@ export default function AiInsightsPage() {
                 <div className="relative flex-1">
                   <MessageSquare className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
                   <Input 
-                    placeholder="Chiedi all'AI: es. 'Quali campionamenti sono stati fatti per Rossi Srl?'"
+                    placeholder="Chiedi all'AI: es. 'Quali scadenze abbiamo pianificato a Milano?'"
                     className="h-14 pl-12 rounded-[1.5rem] bg-white border-none shadow-inner text-base font-medium focus-visible:ring-primary"
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
@@ -282,7 +282,7 @@ export default function AiInsightsPage() {
           <div className="hidden lg:flex flex-col gap-6">
             <Card className="border-none shadow-lg rounded-[2rem] bg-white overflow-hidden">
               <CardHeader className="bg-slate-50 border-b pb-4">
-                <CardTitle className="text-xs font-black uppercase tracking-widest text-slate-500">Analisi Rapida</CardTitle>
+                <CardTitle className="text-xs font-black uppercase tracking-widest text-slate-500">Analisi Scadenzario</CardTitle>
               </CardHeader>
               <CardContent className="p-4 space-y-2">
                 {suggestedQuestions.map((q, i) => (
@@ -302,27 +302,23 @@ export default function AiInsightsPage() {
             <Card className="border-none shadow-lg rounded-[2rem] bg-gradient-to-br from-primary to-[#61B9ED] text-white overflow-hidden">
               <CardContent className="p-6 space-y-4">
                 <div className="bg-white/20 p-2.5 rounded-xl w-fit">
-                  <FlaskConical className="h-6 w-6" />
+                  <CalendarClock className="h-6 w-6" />
                 </div>
                 <div className="space-y-1">
-                  <h4 className="font-black uppercase text-sm tracking-tight">Configurazioni Tecniche</h4>
+                  <h4 className="font-black uppercase text-sm tracking-tight">Fonte Dati: Globale</h4>
                   <p className="text-[10px] text-white/80 leading-relaxed font-medium">
-                    L'assistente ora riconosce tutte le tipologie di analisi (Tamponi, Acqua, Alimenti) configurate nelle impostazioni di sistema.
+                    L'assistente analizza lo Scadenzario Centrale comprensivo di tutte le pianificazioni ricorrenti, anche quelle svincolate da contratti attivi.
                   </p>
                 </div>
                 <Separator className="bg-white/20" />
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 gap-2">
                   <div className="space-y-1">
-                    <p className="text-[10px] font-black uppercase text-white/60">Tamponi</p>
-                    <p className="text-lg font-black">{inspectionSettings.tamponi.length}</p>
+                    <p className="text-[10px] font-black uppercase text-white/60">Pianificazioni</p>
+                    <p className="text-lg font-black">{jobs.filter(j => j.status === 'scheduled').length}</p>
                   </div>
                   <div className="space-y-1">
-                    <p className="text-[10px] font-black uppercase text-white/60">Acqua</p>
-                    <p className="text-lg font-black">{inspectionSettings.acqua.length}</p>
-                  </div>
-                  <div className="space-y-1">
-                    <p className="text-[10px] font-black uppercase text-white/60">Alimenti</p>
-                    <p className="text-lg font-black">{inspectionSettings.alimenti.length}</p>
+                    <p className="text-[10px] font-black uppercase text-white/60">Contratti</p>
+                    <p className="text-lg font-black">{jobs.filter(j => j.status === 'active').length}</p>
                   </div>
                 </div>
               </CardContent>
