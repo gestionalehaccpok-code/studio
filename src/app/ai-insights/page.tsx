@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -207,12 +206,12 @@ export default function AiInsightsPage() {
   };
 
   const suggestedQuestions = [
-    "Quali sono le mie scadenze tecniche più urgenti?",
+    "Quali sono le lavorazioni ufficio scadute ad oggi?",
+    "Quanti servizi ha completato l'ufficio questo mese?",
+    "Qual è il carico di lavoro attuale assegnato al personale ufficio?",
     "Mostrami il fatturato prodotto dai miei clienti questo mese.",
     "Elenca i campionamenti effettuati per i miei clienti nell'ultimo trimestre.",
-    "Quali sono gli insoluti pendenti nel mio portafoglio clienti?",
-    "Analizza la produttività delle mie lavorazioni in ufficio.",
-    "Quali corsi hanno frequentato i corsisti dei miei clienti?"
+    "Analizza la produttività delle mie lavorazioni in ufficio."
   ];
 
   return (
@@ -309,7 +308,7 @@ export default function AiInsightsPage() {
                 <div className="relative flex-1">
                   <MessageSquare className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
                   <Input 
-                    placeholder="Chiedi all'AI: es. 'Quali sono le mie scadenze urgenti?'"
+                    placeholder="Chiedi all'AI: es. 'Quali sono le scadenze ufficio arretrate?'"
                     className="h-14 pl-12 rounded-[1.5rem] bg-white border-none shadow-inner text-base font-medium focus-visible:ring-primary"
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
