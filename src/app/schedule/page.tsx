@@ -42,7 +42,6 @@ import {
   Edit2,
   Euro,
   RefreshCw,
-  Link2,
   Info,
   Tag,
   Layers,
@@ -59,7 +58,8 @@ import {
   FileSpreadsheet,
   Import,
   MessageSquare,
-  Clock
+  Clock,
+  LayoutDashboard
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -616,17 +616,14 @@ export default function ScadenzarioPage() {
       currentItem.status = newStatus as any;
     }
 
-    // Salvataggio note e punto di prelievo (abilitato per tutti, non solo admin)
     currentItem.assignmentNotes = editNotes;
     currentItem.suggestedPoint = editSuggestedPoint;
 
-    // LOGICA DI AUTO-RINNOVO: Se viene completato, genera la prossima scadenza basata sulla frequenza
     if (newStatus === 'completed' && selectedManageItem.status !== 'completed') {
       const duration = parseInt(editDuration) || 12;
       const nextDate = addMonths(parseISO(currentItem.plannedDeadline!), duration);
       const traineeId = currentItem.trainees?.[0]?.id;
 
-      // Controllo se esiste già una scadenza pendente identica per non creare duplicati
       const hasExistingPending = jobs
         .filter(j => j.clientId === selectedManageItem.clientId && j.status === 'scheduled')
         .some(j => {
@@ -677,13 +674,6 @@ export default function ScadenzarioPage() {
     updateJob(job.id, { items: nextItems });
     setIsManageModalOpen(false);
     toast({ title: "Scadenza Aggiornata" });
-  };
-
-  const handleDeleteScheduleItem = (item: any) => {
-    const job = jobs.find(j => j.id === item.jobId);
-    if (!job || !job.items) return;
-    updateJob(job.id, { items: job.items.filter((_, idx) => idx !== item.itemIndex) });
-    toast({ title: "Scadenza Rimossa" });
   };
 
   const handleSendRectification = () => {
@@ -812,7 +802,14 @@ export default function ScadenzarioPage() {
                     <div className="flex items-center justify-between"><div className="flex items-center gap-2 text-primary"><RefreshCw className="h-4 w-4" /><Label className="text-[10px] uppercase">Frequenza e Rinnovo Automatico</Label></div><Switch checked={syncFuture} onCheckedChange={setSyncFuture} /></div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-in fade-in">
                       <div className="space-y-2"><Label className="text-[10px] uppercase">Cadenza Rinnovo (Mesi)</Label><Select value={editDuration} onValueChange={setEditDuration}><SelectTrigger className="h-10 rounded-xl"><SelectValue /></SelectTrigger><SelectContent>{[1,3,6,12,24,36,48,60].map(m => (<SelectItem key={m} value={m.toString()}>{m} Mesi</SelectItem>))}</SelectContent></Select></div>
-                      {syncFuture && (<Alert className="bg-white border-primary/20 py-2"><Info className="h-3 w-3 text-primary" /><AlertDescription className="text-[9px] text-slate-600 font-medium">La data delle scadenze future verrà ricalcolata a cascata partendo dalla nuova data impostata ({safeFormatDate(editDeadline)}).</AlertDescription></Alert>)}
+                      {syncFuture && (
+                        <Alert className="bg-white border-primary/20 py-2">
+                          <Info className="h-3 w-3 text-primary" />
+                          <AlertDescription className="text-[9px] text-slate-600 font-medium">
+                            La data delle scadenze future verrà ricalcolata a cascata partendo dalla nuova data impostata ({safeFormatDate(editDeadline)}).
+                          </AlertDescription>
+                        </Alert>
+                      )}
                     </div>
                   </div>
                 )}
@@ -862,12 +859,12 @@ export default function ScadenzarioPage() {
             <div className="space-y-3"><Label className="text-[10px] font-black uppercase">Tipologia</Label><Tabs value={samplingType} onValueChange={(v:any)=>setSamplingType(v)}><TabsList className="grid grid-cols-3 bg-slate-100 p-1"><TabsTrigger value="tamponi" className="font-bold text-[10px]">Tamponi</TabsTrigger><TabsTrigger value="acqua" className="font-bold text-[10px]">Acqua</TabsTrigger><TabsTrigger value="alimenti" className="font-bold text-[10px]">Alimenti</TabsTrigger></TabsList></Tabs></div>
             <div className="space-y-3"><Label className="text-[10px] font-black uppercase">Analisi</Label><Select value={samplingAnalysisId} onValueChange={setSamplingAnalysisId}><SelectTrigger className="h-12"><SelectValue placeholder="Seleziona..." /></SelectTrigger><SelectContent>{(inspectionSettings[samplingType] || []).map(a => (<SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>))}</SelectContent></Select></div>
           </div>
-          <DialogFooter className="p-8 border-t bg-slate-50/50"><Button onClick={handleAddSampling} disabled={!samplingAnalysisId} className="bg-blue-600 text-white font-black px-10 rounded-xl h-12">Aggiungi</Button></DialogFooter></DialogContent>
+          <DialogFooter className="p-8 border-t bg-slate-50/50"><Button onClick={handleAddSampling} disabled={!samplingAnalysisId} className="bg-blue-600 text-white font-black px-10 rounded-xl h-12">Aggiungi</Button></DialogFooter></DialogContent></Dialog>
 
         {/* Modal Richiesta Rettifica */}
         <Dialog open={isRectifyModalOpen} onOpenChange={setIsRectifyModalOpen}><DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden"><DialogHeader className="p-8 border-b bg-amber-50/50"><DialogTitle className="text-2xl font-black uppercase">Richiedi Rettifica</DialogTitle></DialogHeader>
           <div className="p-8 space-y-6 bg-white"><div className="space-y-3"><Label className="text-[10px] font-black uppercase">Motivazione *</Label><Textarea placeholder="Descrivi le variazioni necessarie..." className="min-h-[150px]" value={rectifyReason} onChange={e=>setRectifyReason(e.target.value)} /></div></div>
-          <DialogFooter className="p-8 border-t bg-amber-50/50"><Button onClick={handleSendRectification} disabled={!rectifyReason.trim()} className="bg-amber-600 text-white font-black px-10 rounded-xl h-12">Invia Richiesta</Button></DialogFooter></DialogContent>
+          <DialogFooter className="p-8 border-t bg-amber-50/50"><Button onClick={handleSendRectification} disabled={!rectifyReason.trim()} className="bg-amber-600 text-white font-black px-10 rounded-xl h-12">Invia Richiesta</Button></DialogFooter></DialogContent></Dialog>
 
         <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*" onChange={handleTraineeAiScan} />
         <input type="file" className="hidden" ref={traineeExcelInputRef} accept=".xlsx,.xls" onChange={(e) => targetTraineeItemId && handleTraineeExcelImport(e, targetTraineeItemId)} />
