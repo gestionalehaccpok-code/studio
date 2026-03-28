@@ -1,6 +1,6 @@
 'use server';
 /**
- * @fileOverview AI agent for analyzing business data (sales, prices, deadlines).
+ * @fileOverview AI agent for analyzing business data (sales, prices, deadlines, payments, and debts).
  *
  * - analyzeBusinessData - Handles query processing using current data context.
  * - AnalyzeBusinessDataInput - Input containing user query and data snapshot.
@@ -12,7 +12,7 @@ import {z} from 'genkit';
 
 const AnalyzeBusinessDataInputSchema = z.object({
   query: z.string().describe("La domanda dell'utente sui dati aziendali."),
-  context: z.string().describe("Snapshot dei dati correnti (contratti, servizi, scadenze) in formato JSON."),
+  context: z.string().describe("Snapshot dei dati correnti (contratti, servizi, scadenze, pagamenti) in formato JSON."),
 });
 export type AnalyzeBusinessDataInput = z.infer<typeof AnalyzeBusinessDataInputSchema>;
 
@@ -36,7 +36,8 @@ Il tuo compito è analizzare i dati aziendali forniti e rispondere in modo preci
 Puoi rispondere a domande su:
 1. Vendite e Fatturato: volumi, numero contratti, distribuzione geografica.
 2. Prezzi Storici: confrontare i prezzi applicati per lo stesso servizio in diversi contratti.
-3. Scadenzario: identificare scadenze imminenti, ritardi o volumi di lavoro futuri.
+3. Scadenzario Operativo: identificare scadenze imminenti, ritardi o volumi di lavoro futuri (campioni, corsi, etc.).
+4. Finanza e Incassi: analizzare lo stato dei pagamenti, identificare gli insoluti (rate scadute e non pagate) e calcolare il residuo da incassare.
 
 Ecco lo snapshot dei dati correnti:
 {{{context}}}
@@ -48,7 +49,8 @@ Istruzioni operative:
 - Se i dati non sono sufficienti per rispondere con precisione, indicalo chiaramente.
 - Fornisci risposte basate esclusivamente sui dati presenti nel contesto fornito.
 - Usa un tono cordiale, preciso e orientato al business.
-- Se rilevi anomalie (es. prezzi troppo bassi rispetto al catalogo), segnalale negli insights.`,
+- Per gli insoluti, calcola la differenza tra il valore totale lordo (V * 1.22) e quanto effettivamente incassato (acconti + pagamenti + rate pagate).
+- Se rilevi anomalie (es. prezzi troppo bassi o ritardi gravi nelle scadenze), segnalale negli insights.`,
 });
 
 const analyzeBusinessDataFlow = ai.defineFlow(

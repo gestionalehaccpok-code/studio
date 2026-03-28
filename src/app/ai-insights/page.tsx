@@ -21,7 +21,9 @@ import {
   RefreshCw,
   TrendingUp,
   AlertCircle,
-  ChevronRight
+  ChevronRight,
+  Wallet,
+  Clock
 } from "lucide-react";
 import { useState, useMemo, useRef, useEffect } from "react";
 import { useJobs } from "@/lib/contexts/JobsContext";
@@ -47,7 +49,7 @@ export default function AiInsightsPage() {
   const [messages, setMessages] = useState<Message[]>([
     {
       role: 'assistant',
-      content: "Buongiorno! Sono l'Assistente Analitico di Vinsystem. Posso aiutarti ad analizzare l'andamento delle vendite, confrontare i prezzi storici o controllare le scadenze imminenti. Cosa desideri approfondire oggi?",
+      content: "Buongiorno! Sono l'Assistente Analitico di Vinsystem. Posso aiutarti ad analizzare l'andamento delle vendite, controllare gli insoluti, monitorare lo scadenzario o confrontare i prezzi storici. Cosa desideri approfondire oggi?",
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     }
   ]);
@@ -61,24 +63,37 @@ export default function AiInsightsPage() {
     }
   }, [messages, isTyping]);
 
-  // Crea uno snapshot leggero dei dati per il contesto AI
+  // Crea uno snapshot leggero ma completo dei dati per il contesto AI
   const dataSnapshot = useMemo(() => {
     const compactServices = services.map(s => ({ id: s.id, n: s.name, p: s.price, c: s.category }));
     const compactClients = clients.map(c => ({ id: c.id, n: c.name, prov: c.province }));
+    
+    // Includiamo dati finanziari e scadenze per l'analisi
     const compactJobs = jobs.filter(j => j.status !== 'draft').map(j => ({
       id: j.id,
       cid: j.clientId,
       s: j.status,
-      v: j.value,
+      v: j.value, // Imponibile
       d: j.startDate,
-      items: (j.items || []).map(i => ({ sid: i.serviceId, n: i.name, p: i.price, q: i.qty, deadline: i.plannedDeadline, st: i.status }))
+      pay_s: j.paymentStatus,
+      init_p: j.initialPayment || 0,
+      pays: (j.payments || []).map(p => ({ a: p.amount, d: p.date })),
+      inst: (j.installments || []).map(inst => ({ a: inst.amount, d: inst.date, p: inst.paid })),
+      items: (j.items || []).map(i => ({ 
+        sid: i.serviceId, 
+        n: i.name, 
+        p: i.price, 
+        q: i.qty, 
+        deadline: i.plannedDeadline, 
+        st: i.status 
+      }))
     }));
 
     return JSON.stringify({
       ts: new Date().toISOString(),
       srv: compactServices,
       cli: compactClients,
-      jobs: compactJobs.slice(0, 100) // Limitiamo ai 100 più recenti per i token
+      jobs: compactJobs.slice(0, 150) // Estendiamo leggermente il limite per includere più storico
     });
   }, [jobs, clients, services]);
 
@@ -121,10 +136,11 @@ export default function AiInsightsPage() {
   };
 
   const suggestedQuestions = [
-    "Qual è il servizio più venduto questo mese?",
-    "Confronta i prezzi dell'ultimo anno per il servizio DVR.",
-    "Quali sono le scadenze tecniche più urgenti?",
-    "Fammi un riepilogo del fatturato per provincia."
+    "Qual è il totale degli insoluti (rate scadute non pagate)?",
+    "Quali scadenze tecniche abbiamo per il prossimo mese?",
+    "Confronta i prezzi medi del servizio DVR nell'ultimo anno.",
+    "Qual è il fatturato totale previsto per questo trimestre?",
+    "Identifica i clienti con più scadenze in sospeso."
   ];
 
   return (
@@ -137,7 +153,7 @@ export default function AiInsightsPage() {
             </div>
             <div>
               <h1 className="text-3xl font-black tracking-tighter">AI Insights</h1>
-              <p className="text-muted-foreground font-medium text-sm">Analisi intelligente di vendite, prezzi e operatività.</p>
+              <p className="text-muted-foreground font-medium text-sm">Analisi intelligente di vendite, prezzi, scadenze e insoluti.</p>
             </div>
           </div>
           <div className="flex gap-2">
@@ -221,7 +237,7 @@ export default function AiInsightsPage() {
                 <div className="relative flex-1">
                   <MessageSquare className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
                   <Input 
-                    placeholder="Chiedi all'AI: es. 'Qual è il trend dei prezzi per la formazione?'"
+                    placeholder="Chiedi all'AI: es. 'Qual è il trend degli insoluti?'"
                     className="h-14 pl-12 rounded-[1.5rem] bg-white border-none shadow-inner text-base font-medium focus-visible:ring-primary"
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
@@ -263,24 +279,23 @@ export default function AiInsightsPage() {
             <Card className="border-none shadow-lg rounded-[2rem] bg-gradient-to-br from-primary to-[#61B9ED] text-white overflow-hidden">
               <CardContent className="p-6 space-y-4">
                 <div className="bg-white/20 p-2.5 rounded-xl w-fit">
-                  <Lightbulb className="h-6 w-6" />
+                  <Wallet className="h-6 w-6" />
                 </div>
                 <div className="space-y-1">
-                  <h4 className="font-black uppercase text-sm tracking-tight">Potenzialità AI</h4>
+                  <h4 className="font-black uppercase text-sm tracking-tight">Finanza & Scadenze</h4>
                   <p className="text-[10px] text-white/80 leading-relaxed font-medium">
-                    L'assistente ha accesso diretto allo snapshot dei dati correnti. 
-                    Può rilevare discrepanze di prezzo, prevedere carichi di lavoro e analizzare la performance per provincia.
+                    L'assistente ora analizza i residui incassi, le rate insolute e proietta le scadenze tecniche future.
                   </p>
                 </div>
                 <Separator className="bg-white/20" />
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <p className="text-[10px] font-black uppercase text-white/60">Contratti</p>
-                    <p className="text-lg font-black">{jobs.length}</p>
+                    <p className="text-[10px] font-black uppercase text-white/60">Rate totali</p>
+                    <p className="text-lg font-black">{jobs.reduce((acc, j) => acc + (j.installments?.length || 0), 0)}</p>
                   </div>
                   <div className="space-y-1">
-                    <p className="text-[10px] font-black uppercase text-white/60">Clienti</p>
-                    <p className="text-lg font-black">{clients.length}</p>
+                    <p className="text-[10px] font-black uppercase text-white/60">Scadenze</p>
+                    <p className="text-lg font-black">{jobs.filter(j => j.status === 'scheduled').length}</p>
                   </div>
                 </div>
               </CardContent>
