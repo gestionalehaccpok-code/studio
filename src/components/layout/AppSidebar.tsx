@@ -1,4 +1,3 @@
-
 "use client";
 
 import {
@@ -15,7 +14,8 @@ import {
   Library,
   Target,
   Bell,
-  FileBadge
+  FileBadge,
+  Sparkles
 } from "lucide-react";
 import {
   Sidebar,
@@ -30,7 +30,7 @@ import {
   SidebarMenuItem,
   SidebarSeparator,
 } from "@/components/ui/sidebar";
-import Link from "next/link";
+import Link from "next/navigation";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth, useUser } from "@/firebase";
 import { signOut } from "firebase/auth";
@@ -64,6 +64,7 @@ export function AppSidebar() {
         roles: ['superadmin', 'ufficio', 'capo area', 'consulente'], 
         badge: unreadCount 
       },
+      { name: "AI Insights", href: "/ai-insights", icon: Sparkles, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
       { name: "Analisi Team", href: "/team-analysis", icon: Target, roles: ['superadmin', 'capo area'] },
       { name: "Le mie Lavorazioni", href: "/office-tasks", icon: ClipboardList, roles: ['superadmin', 'ufficio'] },
       { name: "Clienti", href: "/clients", icon: Users, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
@@ -118,8 +119,8 @@ export function AppSidebar() {
                 return (
                   <SidebarMenuItem key={item.name}>
                     <SidebarMenuButton asChild isActive={isActive} tooltip={item.name} className="h-10 px-3">
-                      <Link href={item.href} className="flex items-center gap-3">
-                        <item.icon className={cn("h-5 w-5 transition-colors", isActive ? "text-primary" : "text-slate-50")} />
+                      <a href={item.href} className="flex items-center gap-3">
+                        <item.icon className={cn("h-5 w-5 transition-colors", isActive ? "text-primary" : "text-slate-400")} />
                         <span className={cn("font-bold text-sm", isActive ? "text-primary" : "text-slate-700")}>{item.name}</span>
                         {item.badge && item.badge > 0 ? (
                           <div className="ml-auto bg-red-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full min-w-[18px] text-center shadow-md animate-bounce">
@@ -128,7 +129,7 @@ export function AppSidebar() {
                         ) : isActive && (
                           <div className="ml-auto h-1.5 w-1.5 rounded-full bg-primary" />
                         )}
-                      </Link>
+                      </a>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 );
