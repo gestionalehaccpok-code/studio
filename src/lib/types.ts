@@ -171,6 +171,7 @@ export interface ContractLineItem {
   completionAttachments?: Array<{ name: string, size: string, url?: string }>;
   plannedDeadline?: string;
   assignmentNotes?: string;
+  suggestedPoint?: string;
   operationalChecklist?: OperationalChecklistItem[];
 }
 

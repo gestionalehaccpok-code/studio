@@ -114,6 +114,7 @@ interface PlannedItem {
   price: number;
   trainees?: TraineeInfo[];
   description?: string;
+  suggestedPoint?: string;
   reconciled?: boolean;
 }
 
@@ -186,6 +187,7 @@ export default function ScadenzarioPage() {
   const [editPrice, setEditPrice] = useState("");
   const [editDuration, setEditDuration] = useState("12");
   const [editNotes, setEditNotes] = useState("");
+  const [editSuggestedPoint, setEditSuggestedPoint] = useState("");
   const [syncFuture, setSyncFuture] = useState(true);
 
   // Rectification Modal State
@@ -293,6 +295,8 @@ export default function ScadenzarioPage() {
             price: item.price || 0,
             traineeName: trainee?.name || null,
             traineeDetails: trainee,
+            assignmentNotes: item.assignmentNotes || "",
+            suggestedPoint: item.suggestedPoint || "",
             originalItem: item
           });
         });
@@ -669,7 +673,8 @@ export default function ScadenzarioPage() {
               name: item.name,
               qty: 1, price: item.price, taxRate: 22, status: 'pending',
               plannedDeadline: format(currentDeadline, 'yyyy-MM-dd'),
-              trainees: [trainee]
+              trainees: [trainee],
+              suggestedPoint: item.suggestedPoint || ""
             });
           });
         } else {
@@ -678,7 +683,8 @@ export default function ScadenzarioPage() {
             name: item.name,
             qty: 1, price: item.price, taxRate: 22, status: 'pending',
             plannedDeadline: format(currentDeadline, 'yyyy-MM-dd'),
-            trainees: []
+            trainees: [],
+            suggestedPoint: item.suggestedPoint || ""
           });
         }
         currentDeadline = addMonths(currentDeadline, item.duration);
@@ -712,6 +718,7 @@ export default function ScadenzarioPage() {
     const service = catalogServices.find(s => s.id === item.serviceId);
     setEditDuration(service?.duration || "12");
     setEditNotes(item.assignmentNotes || "");
+    setEditSuggestedPoint(item.suggestedPoint || "");
     setSyncFuture(true);
     setIsManageModalOpen(true);
   };
@@ -768,6 +775,7 @@ export default function ScadenzarioPage() {
       currentItem.plannedDeadline = editDeadline;
       currentItem.price = parseFloat(editPrice) || 0;
       currentItem.assignmentNotes = editNotes;
+      currentItem.suggestedPoint = editSuggestedPoint;
 
       if (syncFuture && job.status === 'scheduled') {
         const duration = parseInt(editDuration);
@@ -782,7 +790,8 @@ export default function ScadenzarioPage() {
           if (isSameService && isSameTrainee) {
             nextItems[i] = {
               ...nextItems[i],
-              plannedDeadline: format(addMonths(newBaseDate, duration * occurrenceCount), 'yyyy-MM-dd')
+              plannedDeadline: format(addMonths(newBaseDate, duration * occurrenceCount), 'yyyy-MM-dd'),
+              suggestedPoint: editSuggestedPoint
             };
             occurrenceCount++;
           }
@@ -865,6 +874,7 @@ export default function ScadenzarioPage() {
       'Categoria': item.category,
       'Servizio': item.serviceName,
       'Corsista': item.traineeName || 'N/D',
+      'Punto Prelievo': item.suggestedPoint || 'N/D',
       'Consulente': item.consultantName,
       'Importo (€)': item.price
     }));
@@ -1022,6 +1032,11 @@ export default function ScadenzarioPage() {
                     <TableCell>
                       <div className="flex flex-col">
                         <span className="text-xs font-bold uppercase text-slate-600">{item.serviceName}</span>
+                        {item.suggestedPoint && (
+                          <span className="text-[9px] font-black text-blue-600 uppercase mt-0.5 flex items-center gap-1">
+                            <MapPin className="h-2.5 w-2.5" /> Punto: {item.suggestedPoint}
+                          </span>
+                        )}
                         {item.traineeName && (
                           <span className="text-[10px] font-black text-primary uppercase mt-0.5">Corsista: {item.traineeName}</span>
                         )}
@@ -1121,11 +1136,23 @@ export default function ScadenzarioPage() {
                               <Input type="number" value={editPrice} onChange={e=>setEditPrice(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-black pl-9 text-primary" />
                             </div>
                           </div>
+                          {selectedManageItem?.originalItem?.serviceId && ['TAMPONI', 'ACQUA', 'ALIMENTI'].includes(selectedManageItem.originalItem.serviceId) && (
+                            <div className="space-y-2">
+                              <Label className="text-[10px] font-black uppercase text-blue-600">Punto di Prelievo Suggerito</Label>
+                              <Input value={editSuggestedPoint} onChange={e=>setEditSuggestedPoint(e.target.value)} className="h-11 rounded-xl bg-blue-50/50 border-none shadow-inner font-bold" placeholder="es. Rubinetto cucina..." />
+                            </div>
+                          )}
                         </>
                       ) : (
                         <div className="space-y-1">
                           <Label className="text-[10px] font-black uppercase text-slate-400">Data Prevista</Label>
                           <p className="font-black text-primary text-sm">{selectedManageItem?.deadline && safeFormatDate(selectedManageItem.deadline)}</p>
+                          {selectedManageItem?.suggestedPoint && (
+                            <div className="mt-2 p-2 bg-blue-50 rounded-lg border border-blue-100 flex items-center gap-2">
+                              <MapPin className="h-3 w-3 text-blue-600" />
+                              <span className="text-[10px] font-black uppercase text-blue-700">Punto: {selectedManageItem.suggestedPoint}</span>
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
@@ -1363,6 +1390,7 @@ export default function ScadenzarioPage() {
                   <div className="max-w-4xl mx-auto space-y-6">
                     {plannedItems.map((item) => {
                       const isFormazione = item.category?.toLowerCase().includes('formazione');
+                      const isSampling = item.type === 'sampling';
                       const isEditingCurrent = editingTraineeId?.itemId === item.id;
                       
                       return (
@@ -1380,6 +1408,7 @@ export default function ScadenzarioPage() {
                             </div>
                             <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive hover:bg-red-50 rounded-xl" onClick={() => handleRemovePlannedItem(item.id)}><Trash2 className="h-4.5 w-4.5" /></Button>
                           </div>
+                          
                           <div className="grid grid-cols-1 md:grid-cols-4 gap-6 pt-4 border-t border-dashed">
                             <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Data Primo Inserimento</Label><Input type="date" className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={item.startDate} onChange={e => handleUpdatePlannedItem(item.id, { startDate: e.target.value })} /></div>
                             <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-500">Frequenza (Mesi)</Label>
@@ -1393,6 +1422,19 @@ export default function ScadenzarioPage() {
                               <div className="relative"><Euro className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" /><Input type="number" className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-black pl-9 text-primary" value={item.price} onChange={e => handleUpdatePlannedItem(item.id, { price: parseFloat(e.target.value) || 0 })} /></div>
                             </div>
                           </div>
+
+                          {isSampling && (
+                            <div className="pt-4 animate-in slide-in-from-top-2">
+                              <Label className="text-[10px] font-black uppercase text-blue-600 ml-1">Punto di Prelievo Suggerito</Label>
+                              <Input 
+                                placeholder="es. Rubinetto cucina, Pozzetto uscita..." 
+                                className="h-11 rounded-xl bg-blue-50/30 border-none shadow-inner mt-1.5 font-bold" 
+                                value={item.suggestedPoint || ""} 
+                                onChange={e => handleUpdatePlannedItem(item.id, { suggestedPoint: e.target.value })} 
+                              />
+                            </div>
+                          )}
+
                           {isFormazione && (
                             <div className="pt-6 border-t border-dashed space-y-4">
                               <div className="flex items-center justify-between">
