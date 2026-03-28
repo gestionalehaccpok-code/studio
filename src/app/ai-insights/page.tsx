@@ -55,7 +55,7 @@ export default function AiInsightsPage() {
   const [messages, setMessages] = useState<Message[]>([
     {
       role: 'assistant',
-      content: "Buongiorno! Sono l'Assistente Analitico di Vinsystem. Posso analizzare lo Scadenzario Centrale per monitorare l'attività tecnica, i flussi finanziari e le performance del tuo portafoglio. Come posso aiutarti oggi?",
+      content: "Buongiorno! Sono l'Assistente Analitico di Vinsystem. Posso analizzare l'Anagrafica Clienti e lo Scadenzario Centrale per monitorare l'attività tecnica, i flussi finanziari e le performance del tuo portafoglio. Come posso aiutarti oggi?",
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     }
   ]);
@@ -119,7 +119,14 @@ export default function AiInsightsPage() {
 
   // Crea uno snapshot leggero ma completo dei dati per il contesto AI
   const dataSnapshot = useMemo(() => {
-    const compactClients = accessibleData.clients.map(c => ({ id: c.id, n: c.name, prov: c.province, city: c.city }));
+    const compactClients = accessibleData.clients.map(c => ({ 
+      id: c.id, 
+      n: c.name, 
+      prov: c.province, 
+      city: c.city, 
+      vat: c.vatNumber, 
+      group: c.groupName 
+    }));
     const compactUsers = accessibleData.users.map(u => ({ id: u.id, n: u.name, r: u.role }));
     
     // Includiamo i jobs accessibili filtrando le bozze
@@ -206,9 +213,10 @@ export default function AiInsightsPage() {
   };
 
   const suggestedQuestions = [
+    "Quanti clienti abbiamo in provincia di Matera?",
+    "Mostrami tutti i clienti appartenenti a gruppi aziendali.",
     "Quali sono le lavorazioni ufficio scadute ad oggi?",
     "Quanti servizi ha completato l'ufficio questo mese?",
-    "Qual è il carico di lavoro attuale assegnato al personale ufficio?",
     "Mostrami il fatturato prodotto dai miei clienti questo mese.",
     "Elenca i campionamenti effettuati per i miei clienti nell'ultimo trimestre.",
     "Analizza la produttività delle mie lavorazioni in ufficio."
@@ -224,7 +232,7 @@ export default function AiInsightsPage() {
             </div>
             <div>
               <h1 className="text-3xl font-black tracking-tighter">AI Insights</h1>
-              <p className="text-muted-foreground font-medium text-sm">Analisi personalizzata su portafoglio, scadenze e performance del team.</p>
+              <p className="text-muted-foreground font-medium text-sm">Analisi su anagrafica, portafoglio, scadenze e performance del team.</p>
             </div>
           </div>
           <div className="flex gap-2">
@@ -308,7 +316,7 @@ export default function AiInsightsPage() {
                 <div className="relative flex-1">
                   <MessageSquare className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
                   <Input 
-                    placeholder="Chiedi all'AI: es. 'Quali sono le scadenze ufficio arretrate?'"
+                    placeholder="Chiedi all'AI: es. 'Quali sono i clienti del gruppo Rossi?'"
                     className="h-14 pl-12 rounded-[1.5rem] bg-white border-none shadow-inner text-base font-medium focus-visible:ring-primary"
                     value={input}
                     onChange={(e) => setInput(e.target.value)}

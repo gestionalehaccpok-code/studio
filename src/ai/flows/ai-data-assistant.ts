@@ -1,6 +1,6 @@
 'use server';
 /**
- * @fileOverview AI agent for analyzing business data (sales, prices, deadlines, payments, technical samplings, trainees, and team performance).
+ * @fileOverview AI agent for analyzing business data (sales, prices, deadlines, payments, technical samplings, trainees, client master data, and team performance).
  *
  * - analyzeBusinessData - Handles query processing using current data context.
  * - AnalyzeBusinessDataInput - Input containing user query and data snapshot.
@@ -12,7 +12,7 @@ import {z} from 'genkit';
 
 const AnalyzeBusinessDataInputSchema = z.object({
   query: z.string().describe("La domanda dell'utente sui dati aziendali o sulle performance del team."),
-  context: z.string().describe("Snapshot dei dati correnti (contratti, servizi, scadenze, pagamenti, configurazioni tecniche, corsisti, utenti) in formato JSON."),
+  context: z.string().describe("Snapshot dei dati correnti (contratti, servizi, scadenze, pagamenti, configurazioni tecniche, corsisti, utenti, anagrafica clienti) in formato JSON."),
 });
 export type AnalyzeBusinessDataInput = z.infer<typeof AnalyzeBusinessDataInputSchema>;
 
@@ -34,9 +34,15 @@ const prompt = ai.definePrompt({
 Il tuo compito è analizzare i dati aziendali forniti e rispondere in modo preciso e professionale alle domande dell'utente.
 
 IMPORTANTE - FONTE DI VERITÀ:
-1. **Scadenzario e Contratti**: Array 'jobs'.
-2. **Utenti e Ruoli**: Array 'usr'. Usalo per mappare gli ID utente ai nomi reali e capire i ruoli (superadmin, ufficio, capo area, consulente).
-3. **Timestamp Corrente**: Usa il campo 'ts' nello snapshot per calcolare ritardi e scadenze.
+1. **Scadenzario e Contratti**: Array 'jobs'. È la fonte primaria per attività fatte e da fare.
+2. **Anagrafica Clienti**: Array 'cli'. Usalo per dettagli su P.IVA, Gruppo Aziendale, Città e Provincia.
+3. **Utenti e Ruoli**: Array 'usr'. Usalo per mappare gli ID utente ai nomi reali e capire i ruoli.
+4. **Timestamp Corrente**: Usa il campo 'ts' nello snapshot per calcolare ritardi e scadenze.
+
+REGOLE PER L'ANALISI ANAGRAFICA:
+1. **Ricerca Clienti**: Puoi filtrare i clienti per Ragione Sociale, P.IVA ('vat'), Gruppo ('group') o Località ('city', 'prov').
+2. **Analisi Geografica**: Se ti viene chiesto, aggrega i clienti per Provincia o Provincia.
+3. **Associazione Operativa**: Incrocia sempre l'anagrafica con lo scadenzario per rispondere a domande come "Quali clienti di Milano hanno lavorazioni pendenti?".
 
 REGOLE PER L'ANALISI OPERATIVA E PERFORMANCE:
 1. **Identificazione Cliente**: Usa il campo 'cn' (nome cliente) all'interno di ogni oggetto 'jobs'.
@@ -44,21 +50,18 @@ REGOLE PER L'ANALISI OPERATIVA E PERFORMANCE:
 3. **Cose DA FARE (Futuro/Pendente)**: Sono tutti gli items con 'st' = 'pending' o 'in_progress'. 
 4. **Produttività Consulenti/Capi Area**: 
    - Analizza il campo 'cb' (createdBy) nei 'jobs'. 
-   - Un consulente ha "lavorato" se ha creato contratti ('status' = 'active') o se gestisce clienti.
    - Calcola il fatturato totale sommando 'v' (valore) + 22% IVA per i contratti creati da quel consulente.
 5. **Produttività e Lavorazioni Ufficio**:
    - Analizza il campo 'ass' (globalAssignedToIds) nei 'jobs'.
-   - Rappresenta il personale dell'ufficio che ha in carico la lavorazione checklist di quella pratica.
-   - **Completati**: Conta gli items con 'st' = 'completed' all'interno di pratiche assegnate a utenti ufficio.
-   - **Scaduti/Arretrati**: Identifica gli items con 'st' diverso da 'completed' dove la 'deadline' è antecedente alla data corrente 'ts'.
-   - **Carico Attuale**: Elenca le pratiche con stato 'pending' o 'in_progress' assegnate all'ufficio.
+   - Rappresenta il personale dell'ufficio che ha in carico la lavorazione.
+   - Identifica le lavorazioni in RITARDO se lo stato non è 'completed' e la 'deadline' è antecedente alla data corrente 'ts'.
 6. **Campionamenti Tecnici**: Identifica un campionamento se la categoria 'cat' è "Tamponi", "Acqua" o "Alimenti" o se il nome contiene parole chiave come "Legionella", "Analisi".
 7. **Ricerca Corsisti**: Cerca i nomi nell'array 't' degli items.
 
 REGOLE DI RISPOSTA:
-- Sii molto preciso con i nomi delle persone (mappando gli ID dell'array 'usr').
+- Sii molto preciso con i nomi delle persone e delle aziende.
 - Se ti viene chiesta la performance di un utente, riepiloga: numero contratti creati, fatturato generato e stato delle lavorazioni.
-- Se analizzi l'ufficio, indica chiaramente quante lavorazioni sono in ritardo (overdue) rispetto alla data odierna.
+- Se analizzi l'ufficio, indica chiaramente quante lavorazioni sono in ritardo (overdue) rispetto alla data odierna 'ts'.
 - Se non trovi dati specifici, rispondi chiaramente che non ci sono record corrispondenti.
 - Mantieni un tono professionale e cordiale.
 
@@ -66,7 +69,7 @@ Ecco lo snapshot dei dati correnti:
 {{{context}}}
 
 Domanda dell'utente:
-{{{query}} Stato: Analizza il lavorato complessivo, inclusi ritardi ufficio e volumi di completamento.`,
+{{{query}}}`,
 });
 
 const analyzeBusinessDataFlow = ai.defineFlow(
