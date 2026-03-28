@@ -71,7 +71,8 @@ export default function AiInsightsPage() {
     const compactServices = services.map(s => ({ id: s.id, n: s.name, p: s.price, c: s.category }));
     const compactClients = clients.map(c => ({ id: c.id, n: c.name, prov: c.province, city: c.city }));
     
-    // Includiamo dati finanziari e scadenze per l'analisi
+    // Includiamo dati finanziari e scadenze per l'analisi. 
+    // Includiamo esplicitamente 'scheduled' per i campionamenti tecnici.
     const compactJobs = jobs.filter(j => j.status !== 'draft').map(j => ({
       id: j.id,
       cid: j.clientId,
@@ -92,7 +93,7 @@ export default function AiInsightsPage() {
       }))
     }));
 
-    // Includiamo i verbali per i campionamenti effettuati
+    // Includiamo i verbali per i campionamenti effettuati come conferma storica
     const compactReports = reports.filter(r => r.status !== 'draft').map(r => ({
       id: r.id,
       cid: r.clientId,
@@ -106,7 +107,7 @@ export default function AiInsightsPage() {
       ts: new Date().toISOString(),
       srv: compactServices,
       cli: compactClients,
-      jobs: compactJobs.slice(0, 150),
+      jobs: compactJobs.slice(0, 200), // Aumentiamo leggermente il limite per includere più scadenze
       rep: compactReports.slice(0, 100)
     });
   }, [jobs, clients, services, reports]);
@@ -150,12 +151,12 @@ export default function AiInsightsPage() {
   };
 
   const suggestedQuestions = [
-    "Quali prezzi sono stati applicati per il servizio DVR nell'ultimo anno?",
-    "Qual è il prezzo medio applicato al cliente Rossi Srl?",
-    "Elenca i campionamenti di acqua effettuati nell'ultimo mese.",
-    "Quali tamponi ambientali sono ancora da eseguire a Milano?",
-    "Mostrami gli insoluti raggruppati per provincia.",
-    "Quali scadenze tecniche abbiamo in provincia di Bari?"
+    "Quali campionamenti tecnici abbiamo effettuato per Rossi Srl?",
+    "Elenca i tamponi ambientali da fare in provincia di Milano.",
+    "Quali prezzi medi abbiamo applicato per il servizio DVR quest'anno?",
+    "Mostrami gli insoluti totali raggruppati per città.",
+    "Qual è il residuo totale da incassare per i contratti di Bari?",
+    "Quali scadenze tecniche sono in ritardo questo mese?"
   ];
 
   return (
@@ -252,7 +253,7 @@ export default function AiInsightsPage() {
                 <div className="relative flex-1">
                   <MessageSquare className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
                   <Input 
-                    placeholder="Chiedi all'AI: es. 'Mostrami i campionamenti di acqua fatti questo mese'"
+                    placeholder="Chiedi all'AI: es. 'Quali campionamenti sono stati fatti per Rossi Srl?'"
                     className="h-14 pl-12 rounded-[1.5rem] bg-white border-none shadow-inner text-base font-medium focus-visible:ring-primary"
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
@@ -299,7 +300,7 @@ export default function AiInsightsPage() {
                 <div className="space-y-1">
                   <h4 className="font-black uppercase text-sm tracking-tight">Campionamenti</h4>
                   <p className="text-[10px] text-white/80 leading-relaxed font-medium">
-                    L'assistente ora analizza i verbali d'ispezione per fornirti lo stato reale dei campionamenti effettuati sul territorio.
+                    L'assistente ora analizza direttamente lo scadenzario tecnico per fornirti lo stato reale dei campionamenti effettuati e futuri.
                   </p>
                 </div>
                 <Separator className="bg-white/20" />
@@ -309,7 +310,7 @@ export default function AiInsightsPage() {
                     <p className="text-lg font-black">{reports.length}</p>
                   </div>
                   <div className="space-y-1">
-                    <p className="text-[10px] font-black uppercase text-white/60">Campioni</p>
+                    <p className="text-[10px] font-black uppercase text-white/60">Pianificati</p>
                     <p className="text-lg font-black">{jobs.filter(j => j.status === 'scheduled').flatMap(j => j.items || []).filter(i => ['TAMPONI', 'ACQUA', 'ALIMENTI'].includes(i.serviceId)).length}</p>
                   </div>
                 </div>

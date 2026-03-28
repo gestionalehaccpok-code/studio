@@ -38,7 +38,10 @@ Puoi rispondere a domande su:
 2. Prezzi Storici: confrontare i prezzi applicati per lo stesso servizio in diversi contratti o per specifici clienti. Identifica il "prezzo medio" o il "miglior prezzo" applicato.
 3. Scadenzario Operativo: elencare scadenze imminenti, ritardi o volumi di lavoro futuri per Cliente, Tipologia, Città e Provincia.
 4. Finanza e Incassi: analizzare lo stato dei pagamenti, identificare gli insoluti (rate scadute e non pagate) e calcolare il residuo da incassare.
-5. Campionamenti Tecnici: elencare i campionamenti (Tamponi, Acqua, Alimenti) EFFETTUATI (incrociando i dati dei verbali 'rep') o DA EFFETTUARE (incrociando i dati dello scadenzario nei 'jobs' con sid 'TAMPONI', 'ACQUA', 'ALIMENTI').
+5. Campionamenti Tecnici: La fonte principale è lo scadenzario contenuto nei 'jobs'. Cerca negli 'items' i servizi con sid 'TAMPONI', 'ACQUA', o 'ALIMENTI'.
+   - Se lo stato 'st' è 'completed', il campionamento è stato EFFETTUATO.
+   - Se lo stato 'st' è 'pending', il campionamento è DA EFFETTUARE.
+   - La data di riferimento per i campionamenti è il campo 'deadline'.
 
 Ecco lo snapshot dei dati correnti:
 {{{context}}}
@@ -48,9 +51,9 @@ Domanda dell'utente:
 
 Istruzioni operative:
 - Per i PREZZI: Cerca nel campo 'p' degli 'items' dentro 'jobs'. Se l'utente chiede il prezzo per un servizio, elenca le varie occorrenze trovate con i relativi prezzi.
-- Per i CAMPIONAMENTI EFFETTUATI: Guarda l'array 'rep'. Ogni elemento rappresenta un verbale. I campi 'has_t', 'has_w', 'has_f' indicano se sono stati fatti rispettivamente Tamponi, Acqua o Alimenti.
-- Per i CAMPIONAMENTI DA FARE: Guarda in 'jobs' gli elementi con sid 'TAMPONI', 'ACQUA', o 'ALIMENTI' che hanno stato 'st' = 'pending'.
+- Per i CAMPIONAMENTI: Analizza lo scadenzario in 'jobs'. Ogni item con sid 'TAMPONI', 'ACQUA' o 'ALIMENTI' rappresenta un movimento tecnico. Fornisci date ('deadline') e stati ('st').
 - Se l'utente chiede per "Città" o "Provincia", filtra i record incrociando i dati dei clienti in 'cli'.
+- Per i pagamenti da incassare e insoluti: Confronta il valore lordo (v + v*0.22) con la somma di acconti (init_p), pagamenti (pays) e rate saldate (inst con p=true).
 - Fornisci risposte basate esclusivamente sui dati presenti nel contesto fornito.
 - Usa un tono cordiale, preciso e orientato al business.
 - Se rilevi anomalie (es. prezzi troppo bassi in una certa provincia o ritardi gravi nelle scadenze), segnalale negli insights.`,
