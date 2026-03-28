@@ -328,7 +328,6 @@ export default function ScadenzarioPage() {
   }, [allPendingItems, searchClient, serviceIdFilter, searchTrainee, searchCity, statusFilter, consultantFilter, regionFilter, provinceFilter, dateFrom, dateTo, categoryFilter, subcategoryFilter, typeFilter, samplingTypeFilter]);
 
   const financialStats = useMemo(() => {
-    if (!isAdminOrOffice) return null;
     const stats = { pending: 0, completed: 0, not_renewed: 0 };
     filteredItems.forEach(item => {
       if (item.status === 'pending') stats.pending += item.price;
@@ -336,7 +335,7 @@ export default function ScadenzarioPage() {
       else if (item.status === 'not_renewed') stats.not_renewed += item.price;
     });
     return stats;
-  }, [filteredItems, isAdminOrOffice]);
+  }, [filteredItems]);
 
   const paginatedItems = useMemo(() => {
     const startIndex = (currentPage - 1) * pageSize;
@@ -656,7 +655,7 @@ export default function ScadenzarioPage() {
           </div>
         </div>
 
-        {isAdminOrOffice && financialStats && (
+        {financialStats && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-in fade-in slide-in-from-top-4 duration-500">
             <Card className="bg-white border-none shadow-sm overflow-hidden group">
               <div className="p-6 flex items-center justify-between">
@@ -712,13 +711,15 @@ export default function ScadenzarioPage() {
               </Select>
             </div>
 
-            <div className="space-y-1.5">
-              <Label className="text-[10px] uppercase font-black flex items-center gap-1.5"><UserPlus className="h-3 w-3" /> Consulente</Label>
-              <Select value={consultantFilter} onValueChange={setConsultantFilter}>
-                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutti" /></SelectTrigger>
-                <SelectContent><SelectItem value="all">Tutti i consulenti</SelectItem>{users.filter(u=>u.role==='consulente'||u.role==='capo area').map(u=>(<SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>))}</SelectContent>
-              </Select>
-            </div>
+            {(isAdminOrOffice) && (
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black flex items-center gap-1.5"><UserPlus className="h-3 w-3" /> Consulente</Label>
+                <Select value={consultantFilter} onValueChange={setConsultantFilter}>
+                  <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutti" /></SelectTrigger>
+                  <SelectContent><SelectItem value="all">Tutti i consulenti</SelectItem>{users.filter(u=>u.role==='consulente'||u.role==='capo area').map(u=>(<SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>))}</SelectContent>
+                </Select>
+              </div>
+            )}
 
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black flex items-center gap-1.5"><Layers className="h-3 w-3" /> Macro Tipologia</Label>
               <Select value={typeFilter} onValueChange={setTypeFilter}><SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger><SelectContent><SelectItem value="all">Tutte le prestazioni</SelectItem><SelectItem value="service">Servizi Standard / Formazione</SelectItem><SelectItem value="sampling">Campionamenti Tecnici</SelectItem></SelectContent></Select>
