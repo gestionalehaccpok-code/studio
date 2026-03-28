@@ -57,7 +57,9 @@ import {
   FileDown,
   Scan,
   FileSpreadsheet,
-  Import
+  Import,
+  MessageSquare,
+  Clock
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -149,7 +151,7 @@ export default function ScadenzarioPage() {
 
   // Pagination States
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(20);
 
   // Wizard State
   const [isNewDeadlineOpen, setIsNewDeadlineOpen] = useState(false);
@@ -429,7 +431,7 @@ export default function ScadenzarioPage() {
         const existingMovements = scheduledJobs.flatMap(j => (j.items || []).filter(mi => mi.serviceId === item.serviceId).map(mi => ({ ...mi, jobId: j.id })));
         reconcilable.push({ ...item, category: service?.category || 'Tecnico', subcategory: service?.subcategory || 'Altra', duration, existingMovements });
       } else {
-        newPlannedItems.push({ id: `ITEM-IMPORT-${Date.now()}-${Math.random()}`, name: item.name, serviceId: item.serviceId, type: 'service', category: service?.category || 'Tecnico', subcategory: service?.subcategory || 'Altra', duration: duration, startDate: format(new Date(), 'yyyy-MM-dd'), repetitions: 2, price: item.price || 0, trainees: item.trainees || [], description: item.description || "" });
+        newPlannedItems.push({ id: `ITEM-IMPORT-${Date.now()}-${Math.random()}`, name: item.name, serviceId: item.serviceId, type: 'service', category: service?.category || 'Tecnico', subcategory: service?.subcategory || 'Altra', duration: duration, startDate: format(new Date(), 'yyyy-MM-dd'), repetitions: 2, price: item.price || 0, trainees: item.trainees || [], description: "" });
       }
     });
 
@@ -452,7 +454,7 @@ export default function ScadenzarioPage() {
     if (!analysis) return;
 
     const labels = { tamponi: 'Campionamento Tampone', acqua: 'Campionamento Acqua', alimenti: 'Campionamento Alimento' };
-    const newItem: PlannedItem = { id: `SAMP-${Date.now()}`, name: `${labels[samplingType]}: ${analysis.name}`, serviceId: samplingType.toUpperCase(), analysisId: samplingAnalysisId, type: 'sampling', category: 'Tecnico', subcategory: labels[samplingType], duration: 12, startDate: format(new Date(), 'yyyy-MM-dd'), repetitions: 2, price: 0, trainees: [], description: "" };
+    const newItem: PlannedItem = { id: `SAMP-${Date.now()}`, name: `${labels[samplingType]}: ${analysis.name}`, serviceId: samplingType.toUpperCase(), analysisId: samplingAnalysisId, type: 'sampling', category: 'Tecnico', subcategory: labels[samplingType], duration: 12, startDate: format(new Date(), 'yyyy-MM-dd'), repetitions: 2, price: 0, trainees: [], description: "", suggestedPoint: "" };
     setPlannedItems([...plannedItems, newItem]);
     setIsSamplingModalOpen(false);
     setSamplingAnalysisId("");
@@ -590,7 +592,7 @@ export default function ScadenzarioPage() {
     setEditDeadline(item.deadline);
     setEditPrice(item.price.toString());
     const service = catalogServices.find(s => s.id === item.serviceId);
-    setEditDuration(service?.duration || "12");
+    setEditDuration(service?.duration && service.duration !== 'none' ? service.duration : "12");
     setEditNotes(item.assignmentNotes || "");
     setEditSuggestedPoint(item.suggestedPoint || "");
     setSyncFuture(true);
@@ -613,6 +615,10 @@ export default function ScadenzarioPage() {
     } else {
       currentItem.status = newStatus as any;
     }
+
+    // Salvataggio note e punto di prelievo (abilitato per tutti, non solo admin)
+    currentItem.assignmentNotes = editNotes;
+    currentItem.suggestedPoint = editSuggestedPoint;
 
     // LOGICA DI AUTO-RINNOVO: Se viene completato, genera la prossima scadenza basata sulla frequenza
     if (newStatus === 'completed' && selectedManageItem.status !== 'completed') {
@@ -641,7 +647,7 @@ export default function ScadenzarioPage() {
           completionNotes: null as any,
           completionAttachments: null as any,
           suspensionInfo: null as any,
-          assignmentNotes: null as any
+          assignmentNotes: editNotes
         };
         nextItems.push(replicatedItem);
       }
@@ -650,18 +656,17 @@ export default function ScadenzarioPage() {
     if (isAdminOrOffice) {
       currentItem.plannedDeadline = editDeadline;
       currentItem.price = parseFloat(editPrice) || 0;
-      currentItem.assignmentNotes = editNotes;
-      currentItem.suggestedPoint = editSuggestedPoint;
 
       if (syncFuture && job.status === 'scheduled') {
-        const duration = parseInt(editDuration);
+        const duration = parseInt(editDuration) || 12;
         const newBaseDate = parseISO(editDeadline);
         const traineeId = currentItem.trainees?.[0]?.id; 
         let occurrenceCount = 1;
-        for (let i = itemIdx + 1; i < nextItems.length; i++) {
+        for (let i = 0; i < nextItems.length; i++) {
+          if (i <= itemIdx) continue;
           const isSameService = nextItems[i].serviceId === currentItem.serviceId;
           const isSameTrainee = !traineeId || nextItems[i].trainees?.[0]?.id === traineeId;
-          if (isSameService && isSameTrainee) {
+          if (isSameService && isSameTrainee && nextItems[i].status === 'pending') {
             nextItems[i] = { ...nextItems[i], plannedDeadline: format(addMonths(newBaseDate, duration * occurrenceCount), 'yyyy-MM-dd'), suggestedPoint: editSuggestedPoint };
             occurrenceCount++;
           }
@@ -786,14 +791,19 @@ export default function ScadenzarioPage() {
                           <div className="space-y-2"><Label className="text-[10px] uppercase">Importo (€)</Label><Input type="number" value={editPrice} onChange={e=>setEditPrice(e.target.value)} className="h-11 rounded-xl bg-slate-50" /></div>
                           {selectedManageItem?.serviceId && ['TAMPONI', 'ACQUA', 'ALIMENTI'].includes(selectedManageItem.serviceId) && (<div className="space-y-2"><Label className="text-[10px] uppercase text-blue-600">Punto di Prelievo Suggerito</Label><Input value={editSuggestedPoint} onChange={e=>setEditSuggestedPoint(e.target.value)} className="h-11 rounded-xl bg-blue-50/50" /></div>)}
                         </>
-                      ) : (<div className="space-y-1"><Label className="text-[10px] uppercase">Data Prevista</Label><p className="font-black text-primary text-sm">{safeFormatDate(selectedManageItem?.deadline)}</p></div>)}
+                      ) : (
+                        <>
+                          <div className="space-y-1"><Label className="text-[10px] uppercase">Data Prevista</Label><p className="font-black text-primary text-sm">{safeFormatDate(selectedManageItem?.deadline)}</p></div>
+                          {selectedManageItem?.serviceId && ['TAMPONI', 'ACQUA', 'ALIMENTI'].includes(selectedManageItem.serviceId) && (<div className="space-y-1"><Label className="text-[10px] uppercase text-blue-600">Punto di Prelievo Suggerito</Label><p className="font-bold text-slate-700 text-sm uppercase">{selectedManageItem?.suggestedPoint || 'N/D'}</p></div>)}
+                        </>
+                      )}
                     </div>
                   </div>
                   <div className="space-y-6">
                     <h4 className="text-[10px] font-black uppercase text-slate-400 border-b pb-2">Stato e Note</h4>
                     <div className="space-y-4">
                       <div className="space-y-2"><Label className="text-[10px] uppercase">Stato Operativo</Label><Select value={newStatus} onValueChange={setNewStatus} disabled={!isAdminOrOffice}><SelectTrigger className="h-11 rounded-xl"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="pending">In Attesa</SelectItem><SelectItem value="in_progress">In Lavorazione</SelectItem><SelectItem value="completed">Eseguito / Completato</SelectItem><SelectItem value="not_renewed" className="text-destructive font-bold">Non Rinnovato</SelectItem></SelectContent></Select></div>
-                      <div className="space-y-2"><Label className="text-[10px] uppercase">Note Libere</Label><Textarea value={editNotes} onChange={e=>setEditNotes(e.target.value)} placeholder="Annotazioni interne..." className="min-h-[100px] bg-slate-50" /></div>
+                      <div className="space-y-2"><Label className="text-[10px] uppercase">Note / Istruzioni</Label><Textarea value={editNotes} onChange={e=>setEditNotes(e.target.value)} placeholder="Annotazioni per l'operatore..." className="min-h-[100px] bg-slate-50" /></div>
                     </div>
                   </div>
                 </div>
@@ -802,13 +812,13 @@ export default function ScadenzarioPage() {
                     <div className="flex items-center justify-between"><div className="flex items-center gap-2 text-primary"><RefreshCw className="h-4 w-4" /><Label className="text-[10px] uppercase">Frequenza e Rinnovo Automatico</Label></div><Switch checked={syncFuture} onCheckedChange={setSyncFuture} /></div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-in fade-in">
                       <div className="space-y-2"><Label className="text-[10px] uppercase">Cadenza Rinnovo (Mesi)</Label><Select value={editDuration} onValueChange={setEditDuration}><SelectTrigger className="h-10 rounded-xl"><SelectValue /></SelectTrigger><SelectContent>{[1,3,6,12,24,36,48,60].map(m => (<SelectItem key={m} value={m.toString()}>{m} Mesi</SelectItem>))}</SelectContent></Select></div>
-                      {syncFuture && (<Alert className="bg-white border-primary/20 py-2"><Info className="h-3 w-3 text-primary" /><AlertDescription className="text-[9px] text-slate-600 font-medium">La prossima scadenza verrà generata a {editDuration} mesi da oggi se segni come "Eseguito".</AlertDescription></Alert>)}
+                      {syncFuture && (<Alert className="bg-white border-primary/20 py-2"><Info className="h-3 w-3 text-primary" /><AlertDescription className="text-[9px] text-slate-600 font-medium">La data delle scadenze future verrà ricalcolata a cascata partendo dalla nuova data impostata ({safeFormatDate(editDeadline)}).</AlertDescription></Alert>)}
                     </div>
                   </div>
                 )}
               </div>
             </ScrollArea>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between"><Button variant="ghost" className="font-bold rounded-2xl h-12" onClick={()=>setIsManageModalOpen(false)}>Chiudi</Button>{isAdminOrOffice && <Button onClick={handleSaveManagement} className="font-black px-12 rounded-2xl h-14 bg-primary text-white">Salva Modifiche</Button>}</DialogFooter>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between"><Button variant="ghost" className="font-bold rounded-2xl h-12" onClick={()=>setIsManageModalOpen(false)}>Chiudi</Button><Button onClick={handleSaveManagement} className="font-black px-12 rounded-2xl h-14 bg-primary text-white">Salva Modifiche</Button></DialogFooter>
           </DialogContent>
         </Dialog>
 
@@ -834,6 +844,7 @@ export default function ScadenzarioPage() {
                     <div className="space-y-2"><Label className="text-[9px] font-black uppercase">Frequenza (Mesi)</Label><Select value={item.duration.toString()} onValueChange={v => handleUpdatePlannedItem(item.id, { duration: parseInt(v) })}><SelectTrigger className="h-11"><SelectValue /></SelectTrigger><SelectContent>{[1,3,6,12,24,36].map(m=>(<SelectItem key={m} value={m.toString()}>{m} Mesi</SelectItem>))}</SelectContent></Select></div>
                     <div className="space-y-2"><Label className="text-[9px] font-black uppercase">N. Ripetizioni</Label><Input type="number" min={1} value={item.repetitions} onChange={e => handleUpdatePlannedItem(item.id, { repetitions: parseInt(e.target.value) || 1 })} className="h-11" /></div>
                     <div className="space-y-2"><Label className="text-[9px] font-black uppercase">Prezzo (€)</Label><Input type="number" value={item.price} onChange={e => handleUpdatePlannedItem(item.id, { price: parseFloat(e.target.value) || 0 })} className="h-11" /></div>
+                    {item.type === 'sampling' && (<div className="col-span-full space-y-2"><Label className="text-[9px] font-black uppercase text-blue-600">Punto di Prelievo Suggerito</Label><Input placeholder="es. Rubinetto n.3, Bancone principale..." value={item.suggestedPoint || ""} onChange={e => handleUpdatePlannedItem(item.id, { suggestedPoint: e.target.value })} className="h-11 bg-blue-50/30" /></div>)}
                   </div></Card>))}</div>
               )}
             </div>
@@ -851,12 +862,12 @@ export default function ScadenzarioPage() {
             <div className="space-y-3"><Label className="text-[10px] font-black uppercase">Tipologia</Label><Tabs value={samplingType} onValueChange={(v:any)=>setSamplingType(v)}><TabsList className="grid grid-cols-3 bg-slate-100 p-1"><TabsTrigger value="tamponi" className="font-bold text-[10px]">Tamponi</TabsTrigger><TabsTrigger value="acqua" className="font-bold text-[10px]">Acqua</TabsTrigger><TabsTrigger value="alimenti" className="font-bold text-[10px]">Alimenti</TabsTrigger></TabsList></Tabs></div>
             <div className="space-y-3"><Label className="text-[10px] font-black uppercase">Analisi</Label><Select value={samplingAnalysisId} onValueChange={setSamplingAnalysisId}><SelectTrigger className="h-12"><SelectValue placeholder="Seleziona..." /></SelectTrigger><SelectContent>{(inspectionSettings[samplingType] || []).map(a => (<SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>))}</SelectContent></Select></div>
           </div>
-          <DialogFooter className="p-8 border-t bg-slate-50/50"><Button onClick={handleAddSampling} disabled={!samplingAnalysisId} className="bg-blue-600 text-white font-black px-10 rounded-xl h-12">Aggiungi</Button></DialogFooter></DialogContent></Dialog>
+          <DialogFooter className="p-8 border-t bg-slate-50/50"><Button onClick={handleAddSampling} disabled={!samplingAnalysisId} className="bg-blue-600 text-white font-black px-10 rounded-xl h-12">Aggiungi</Button></DialogFooter></DialogContent>
 
         {/* Modal Richiesta Rettifica */}
         <Dialog open={isRectifyModalOpen} onOpenChange={setIsRectifyModalOpen}><DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden"><DialogHeader className="p-8 border-b bg-amber-50/50"><DialogTitle className="text-2xl font-black uppercase">Richiedi Rettifica</DialogTitle></DialogHeader>
           <div className="p-8 space-y-6 bg-white"><div className="space-y-3"><Label className="text-[10px] font-black uppercase">Motivazione *</Label><Textarea placeholder="Descrivi le variazioni necessarie..." className="min-h-[150px]" value={rectifyReason} onChange={e=>setRectifyReason(e.target.value)} /></div></div>
-          <DialogFooter className="p-8 border-t bg-amber-50/50"><Button onClick={handleSendRectification} disabled={!rectifyReason.trim()} className="bg-amber-600 text-white font-black px-10 rounded-xl h-12">Invia Richiesta</Button></DialogFooter></DialogContent></Dialog>
+          <DialogFooter className="p-8 border-t bg-amber-50/50"><Button onClick={handleSendRectification} disabled={!rectifyReason.trim()} className="bg-amber-600 text-white font-black px-10 rounded-xl h-12">Invia Richiesta</Button></DialogFooter></DialogContent>
 
         <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*" onChange={handleTraineeAiScan} />
         <input type="file" className="hidden" ref={traineeExcelInputRef} accept=".xlsx,.xls" onChange={(e) => targetTraineeItemId && handleTraineeExcelImport(e, targetTraineeItemId)} />
