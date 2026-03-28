@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -53,7 +52,7 @@ export default function AiInsightsPage() {
   const [messages, setMessages] = useState<Message[]>([
     {
       role: 'assistant',
-      content: "Buongiorno! Sono l'Assistente Analitico di Vinsystem. Posso aiutarti ad analizzare l'andamento delle vendite, controllare gli insoluti, monitorare lo scadenzario completo o analizzare i campionamenti tecnici (sia da contratti che da pianificazioni libere). Cosa desideri approfondire oggi?",
+      content: "Buongiorno! Sono l'Assistente Analitico di Vinsystem. Utilizzo lo Scadenzario Centrale come fonte primaria per monitorare l'attività tecnica, i campionamenti effettuati, le scadenze future e l'andamento commerciale. Come posso aiutarti oggi?",
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     }
   ]);
@@ -80,25 +79,20 @@ export default function AiInsightsPage() {
       v: j.value, // Imponibile
       d: j.startDate,
       pay_s: j.paymentStatus,
-      init_p: j.initialPayment || 0,
-      pays: (j.payments || []).map(p => ({ a: p.amount, d: p.date })),
-      inst: (j.installments || []).map(inst => ({ a: inst.amount, d: inst.date, p: inst.paid })),
       items: (j.items || []).map(i => {
         // Cerchiamo la categoria nel catalogo per aiutare l'AI a identificare i campionamenti
         const srvInfo = services.find(s => s.id === i.serviceId);
         return { 
           sid: i.serviceId, 
           n: i.name, 
-          cat: srvInfo?.category || "Altro", // Categoria esplicita
+          cat: srvInfo?.category || "Altro", // Categoria esplicita fondamentale per lo scadenzario
           p: i.price, 
-          q: i.qty, 
           deadline: i.plannedDeadline, 
           st: i.status 
         };
       })
     }));
 
-    // Includiamo le definizioni dei campionamenti dalle impostazioni
     const compactSamplingSettings = {
       t: inspectionSettings.tamponi.map(a => a.name),
       w: inspectionSettings.acqua.map(a => a.name),
@@ -107,9 +101,8 @@ export default function AiInsightsPage() {
 
     return JSON.stringify({
       ts: new Date().toISOString(),
-      srv: compactServices,
       cli: compactClients,
-      jobs: compactJobs.slice(0, 500), // Aumentato limite
+      jobs: compactJobs.slice(0, 600), // Inviato un set ampio per analisi scadenze
       samp_cfg: compactSamplingSettings
     });
   }, [jobs, clients, services, inspectionSettings]);
@@ -153,12 +146,12 @@ export default function AiInsightsPage() {
   };
 
   const suggestedQuestions = [
-    "Mostrami tutti i campionamenti tecnici pianificati per Rossi Srl.",
-    "Quali tamponi ambientali sono stati effettuati negli ultimi 3 mesi?",
-    "Elenca le analisi dell'acqua da fare a Milano nel prossimo trimestre.",
-    "Quali scadenze tecniche pendenti non sono legate a un contratto attivo?",
-    "Confronta i prezzi applicati per il servizio 'Legionella' tra i vari clienti.",
-    "Chi sono i clienti con più campionamenti da effettuare in provincia di Bari?"
+    "Mostrami le prossime 5 scadenze da fare a Milano.",
+    "Quali campionamenti tecnici sono stati fatti l'ultimo mese?",
+    "Elenca le analisi dell'acqua pendenti per il cliente Rossi Srl.",
+    "Chi sono i clienti con più scadenze in ritardo?",
+    "Confronta i prezzi dell'analisi Legionella tra i vari contratti.",
+    "Cosa dobbiamo fare in provincia di Bari la prossima settimana?"
   ];
 
   return (
@@ -171,7 +164,7 @@ export default function AiInsightsPage() {
             </div>
             <div>
               <h1 className="text-3xl font-black tracking-tighter">AI Insights</h1>
-              <p className="text-muted-foreground font-medium text-sm">Analisi globale di scadenze, vendite e campionamenti tecnici.</p>
+              <p className="text-muted-foreground font-medium text-sm">Analisi operativa basata sullo Scadenzario Centrale.</p>
             </div>
           </div>
           <div className="flex gap-2">
@@ -255,7 +248,7 @@ export default function AiInsightsPage() {
                 <div className="relative flex-1">
                   <MessageSquare className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
                   <Input 
-                    placeholder="Chiedi all'AI: es. 'Mostrami i campionamenti da fare a Milano'"
+                    placeholder="Chiedi all'AI: es. 'Quali sono le scadenze fatte questo mese?'"
                     className="h-14 pl-12 rounded-[1.5rem] bg-white border-none shadow-inner text-base font-medium focus-visible:ring-primary"
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
@@ -277,7 +270,7 @@ export default function AiInsightsPage() {
           <div className="hidden lg:flex flex-col gap-6">
             <Card className="border-none shadow-lg rounded-[2rem] bg-white overflow-hidden">
               <CardHeader className="bg-slate-50 border-b pb-4">
-                <CardTitle className="text-xs font-black uppercase tracking-widest text-slate-500">Analisi Scadenzario</CardTitle>
+                <CardTitle className="text-xs font-black uppercase tracking-widest text-slate-500">Analisi Operativa</CardTitle>
               </CardHeader>
               <CardContent className="p-4 space-y-2">
                 {suggestedQuestions.map((q, i) => (
@@ -300,9 +293,9 @@ export default function AiInsightsPage() {
                   <CalendarClock className="h-6 w-6" />
                 </div>
                 <div className="space-y-1">
-                  <h4 className="font-black uppercase text-sm tracking-tight">Fonte Dati: Globale</h4>
+                  <h4 className="font-black uppercase text-sm tracking-tight">Focus: Scadenzario</h4>
                   <p className="text-[10px] text-white/80 leading-relaxed font-medium">
-                    L'assistente analizza lo Scadenzario Centrale inclusi tutti i movimenti tecnici pianificati e i prezzi storici.
+                    L'assistente è istruito per analizzare lo Scadenzario Centrale come fonte autoritativa delle attività svolte e pianificate.
                   </p>
                 </div>
                 <Separator className="bg-white/20" />

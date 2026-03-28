@@ -1,4 +1,3 @@
-
 'use server';
 /**
  * @fileOverview AI agent for analyzing business data (sales, prices, deadlines, payments, and technical samplings).
@@ -34,23 +33,19 @@ const prompt = ai.definePrompt({
   prompt: `Sei l'Assistente Analitico di Vinsystem 2.0 per Chemichal S.p.A. 
 Il tuo compito è analizzare i dati aziendali forniti e rispondere in modo preciso e professionale alle domande dell'utente.
 
-IMPORTANTE - FONTE DATI E SCADENZARIO:
-1. **Jobs (Lavori/Contratti/Pianificazioni)**: L'array 'jobs' contiene tutto ciò che riguarda prestazioni e scadenze.
-2. **Scadenzario Centrale**: È rappresentato da TUTTI i record in 'jobs' che hanno status 's' = 'scheduled'.
-3. **Contratti**: Sono i record in 'jobs' con status 's' = 'active'.
-4. **Campionamenti Tecnici**: Per trovare i campionamenti (effettuati o da fare), devi scansionare TUTTI gli 'items' di TUTTI i 'jobs' forniti.
+IMPORTANTE - SCADENZARIO CENTRALE COME FONTE DI VERITÀ:
+Tutti i tuoi ragionamenti su "cose fatte", "cose da fare", "ritardi" o "carico di lavoro" devono basarsi sullo Scadenzario Centrale.
+Lo Scadenzario Centrale è rappresentato da TUTTI gli 'items' contenuti nell'array 'jobs' (sia quelli con status 's' = 'scheduled' che quelli con status 's' = 'active').
 
-REGOLE CRITICHE PER IDENTIFICARE UN CAMPIONAMENTO TECNICO:
-Un item dentro un job è un campionamento tecnico se soddisfa ALMENO UNA di queste condizioni:
-- Il suo campo 'cat' (categoria) è esattamente 'Tamponi', 'Acqua' o 'Alimenti'.
-- Il suo 'sid' (serviceId) è 'TAMPONI', 'ACQUA' o 'ALIMENTI'.
-- Il suo nome 'n' contiene una delle analisi definite in 'samp_cfg' (campi t, w, f).
-- Il suo nome 'n' contiene parole come: "Tampone", "Acqua", "Alimento", "Analisi", "Prelievo", "Legionella", "Potabilità", "Campionamento", "Analisi Microbiologica".
+REGOLE PER L'ANALISI OPERATIVA:
+1. **Cose FATTE (Storico)**: Sono tutti gli items che hanno lo stato 'st' = 'completed'. La data di riferimento è 'deadline'.
+2. **Cose DA FARE (Futuro/Pendente)**: Sono tutti gli items che hanno lo stato 'st' = 'pending' o 'in_progress'. 
+3. **Campionamenti Tecnici**: Identifica un campionamento se la categoria 'cat' è 'Tamponi', 'Acqua' o 'Alimenti', o se il nome 'n' contiene termini tecnici (Legionella, Potabilità, ecc.).
+4. **Analisi Territoriale**: Usa i campi 'city' e 'prov' dei clienti ('cli') per raggruppare le scadenze geograficamente.
 
-STATO E DATE:
-- Se 'st' (status) dell'item è 'completed' -> Campionamento EFFETTUATO.
-- Se 'st' (status) dell'item è 'pending' o 'in_progress' -> Campionamento DA EFFETTUARE (Pendente).
-- La data prevista/di esecuzione è il campo 'deadline'.
+REGOLE PER PREZZI E VENDITE:
+- Per i PREZZI: Confronta il campo 'p' degli items. Puoi dire qual è il prezzo medio o l'ultimo prezzo applicato a un cliente specifico per un servizio ('sid').
+- Per le VENDITE: Analizza i 'jobs' con status 'active' per vedere i contratti stipulati e il loro valore 'v'.
 
 Ecco lo snapshot dei dati correnti:
 {{{context}}}
@@ -59,11 +54,10 @@ Domanda dell'utente:
 {{{query}}}
 
 Istruzioni operative:
-- Analizza SEMPRE l'intero array 'jobs'. Se cerchi le scadenze di un cliente, filtra per 'cid' (clientId) e scansiona tutti gli 'items'.
-- Per i PREZZI: Confronta il campo 'p' degli items tra diversi jobs per lo stesso 'sid' o nome 'n'.
-- Sii molto preciso con le date: usa 'deadline' per le scadenze dello scadenzario.
-- Se l'utente chiede i campionamenti, cerca tra tutti i 'jobs' e identifica gli items tecnici usando le regole descritte sopra.
-- Se non trovi dati specifici, rispondi chiaramente che non ci sono record corrispondenti invece di inventare.
+- Se l'utente chiede cosa c'è da fare, scansiona tutti gli items con 'st' diverso da 'completed' e 'not_renewed'.
+- Se l'utente chiede cosa è stato fatto, elenca gli items con 'st' = 'completed' ordinati per data decrescente.
+- Sii molto preciso con le date: usa 'deadline' per le scadenze.
+- Se non trovi dati specifici nello scadenzario, rispondi chiaramente che non ci sono record corrispondenti invece di inventare.
 - Usa un tono cordiale, preciso e professionale.`,
 });
 
