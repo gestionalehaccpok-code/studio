@@ -188,17 +188,6 @@ export default function NotificationsPage() {
                         </Button>
                       )}
 
-                      {n.type === 'suspension' && !n.metadata?.reply && !isAdminOrOffice && n.status === 'pending' && (
-                        <Button 
-                          size="sm" 
-                          variant="outline" 
-                          className="h-8 rounded-lg font-black text-[9px] uppercase border-primary text-primary hover:bg-primary/5"
-                          onClick={() => setReplyingTo(replyingTo === n.id ? null : n.id)}
-                        >
-                          <MessageCircle className="h-3 w-3 mr-1" /> {replyingTo === n.id ? 'Annulla' : 'Rispondi all\'Ufficio'}
-                        </Button>
-                      )}
-
                       {isAdminOrOffice && (
                         <>
                           {n.status === 'pending' && (
