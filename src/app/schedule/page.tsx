@@ -20,11 +20,9 @@ import {
   X, 
   PlusCircle, 
   ChevronRight, 
-  ChevronLeft,
   Check, 
   Briefcase, 
   Loader2, 
-  ArrowRight,
   FlaskConical,
   Droplets,
   Pizza,
@@ -37,8 +35,6 @@ import {
   Phone,
   Beaker,
   Settings2,
-  AlertTriangle,
-  FileEdit,
   Edit2,
   Euro,
   RefreshCw,
@@ -46,31 +42,21 @@ import {
   Tag,
   Layers,
   ChevronDown,
-  ChevronUp,
   ChevronsLeft,
   ChevronsRight,
   MapPin,
   Globe,
-  ListFilter,
   CalendarDays,
   FileDown,
-  Scan,
-  FileSpreadsheet,
-  Import,
-  MessageSquare,
   Clock,
-  LayoutDashboard,
-  Wallet,
-  CheckCircle2,
-  TrendingUp,
   Ban,
-  Send
+  Send,
+  CheckCircle2
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { Contract, ContractLineItem, Service, TraineeInfo } from "@/lib/types";
@@ -138,9 +124,8 @@ export default function ScadenzarioPage() {
 
   // Filter States
   const [searchClient, setSearchClient] = useState("");
-  const [serviceIdFilter, setServiceIdFilter] = useState("all");
   const [searchTrainee, setSearchTrainee] = useState("");
-  const [searchCity, setSearchCity] = useState("");
+  const [cityFilter, setCityFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [regionFilter, setRegionFilter] = useState("all");
   const [provinceFilter, setProvinceFilter] = useState("all");
@@ -190,21 +175,6 @@ export default function ScadenzarioPage() {
   const [rectifyReason, setRectifyReason] = useState("");
   const [targetRectifyItem, setTargetRectifyItem] = useState<any>(null);
   const [isSendingRectify, setIsSendingRectify] = useState(false);
-
-  const [traineeForm, setTraineeForm] = useState<TraineeInfo>({
-    name: "",
-    birthPlace: "",
-    birthDate: "",
-    jobRole: "",
-    email: "",
-    phone: ""
-  });
-
-  const [editingTraineeId, setEditingTraineeId] = useState<{ itemId: string, traineeId: string } | null>(null);
-  const [isScanningTrainees, setIsScanningTrainees] = useState(false);
-  const traineeFileInputRef = useRef<HTMLInputElement>(null);
-  const traineeExcelInputRef = useRef<HTMLInputElement>(null);
-  const [targetTraineeItemId, setTargetTraineeItemId] = useState<string | null>(null);
 
   useEffect(() => {
     setIsMounted(true);
@@ -298,12 +268,35 @@ export default function ScadenzarioPage() {
     return items;
   }, [jobs, clients, currentUserProfile, isMounted, users, catalogServices, accessibleClients]);
 
+  // Dynamic filter options based on selections
+  const provincesInSelectedRegion = useMemo(() => {
+    if (regionFilter === "all") return Array.from(new Set(allPendingItems.map(i => i.clientProvince?.toUpperCase()).filter(Boolean))).sort();
+    return Array.from(new Set(allPendingItems.filter(i => PROVINCE_TO_REGION[i.clientProvince?.toUpperCase() || ""] === regionFilter).map(i => i.clientProvince?.toUpperCase()).filter(Boolean))).sort();
+  }, [allPendingItems, regionFilter]);
+
+  const citiesInSelectedProvince = useMemo(() => {
+    if (provinceFilter === "all") return Array.from(new Set(allPendingItems.map(i => i.clientCity).filter(Boolean))).sort();
+    return Array.from(new Set(allPendingItems.filter(i => i.clientProvince?.toUpperCase() === provinceFilter).map(i => i.clientCity).filter(Boolean))).sort();
+  }, [allPendingItems, provinceFilter]);
+
+  const categoriesInType = useMemo(() => {
+    if (typeFilter === "all") return Array.from(new Set(catalogServices.map(s => s.category).filter(Boolean))).sort();
+    if (typeFilter === "sampling") return ["Tamponi", "Acqua", "Alimenti"];
+    return Array.from(new Set(catalogServices.filter(s => !['TAMPONI', 'ACQUA', 'ALIMENTI'].includes(s.id)).map(s => s.category).filter(Boolean))).sort();
+  }, [catalogServices, typeFilter]);
+
+  const subcategoriesInCategory = useMemo(() => {
+    if (categoryFilter === "all") return [];
+    if (typeFilter === "sampling") return [];
+    const catObj = categories.find(c => c.name === categoryFilter);
+    return catObj ? catObj.subcategories : [];
+  }, [categories, categoryFilter, typeFilter]);
+
   const filteredItems = useMemo(() => {
     return allPendingItems.filter(item => {
       const matchesClient = item.clientName.toLowerCase().includes(searchClient.toLowerCase());
-      const matchesService = serviceIdFilter === "all" || item.serviceId === serviceIdFilter;
       const matchesTrainee = !searchTrainee || (item.traineeName || "").toLowerCase().includes(searchTrainee.toLowerCase());
-      const matchesCity = !searchCity || item.clientCity.toLowerCase().includes(searchCity.toLowerCase());
+      const matchesCity = cityFilter === "all" || item.clientCity === cityFilter;
       const matchesStatus = statusFilter === "all" || item.status === statusFilter;
       const matchesConsultant = consultantFilter === "all" || item.consultantId === consultantFilter;
       const matchesRegion = regionFilter === "all" || (PROVINCE_TO_REGION[item.clientProvince?.toUpperCase() || ""] || "") === regionFilter;
@@ -323,9 +316,9 @@ export default function ScadenzarioPage() {
         matchesDate = isWithinInterval(itemDate, { start, end });
       } catch (e) { matchesDate = true; }
       
-      return matchesClient && matchesService && matchesTrainee && matchesCity && matchesStatus && matchesConsultant && matchesRegion && matchesProvince && matchesDate && matchesCategory && matchesSubcategory && matchesType && matchesSamplingType;
+      return matchesClient && matchesTrainee && matchesCity && matchesStatus && matchesConsultant && matchesRegion && matchesProvince && matchesDate && matchesCategory && matchesSubcategory && matchesType && matchesSamplingType;
     }).sort((a, b) => a.deadline.localeCompare(b.deadline));
-  }, [allPendingItems, searchClient, serviceIdFilter, searchTrainee, searchCity, statusFilter, consultantFilter, regionFilter, provinceFilter, dateFrom, dateTo, categoryFilter, subcategoryFilter, typeFilter, samplingTypeFilter]);
+  }, [allPendingItems, searchClient, searchTrainee, cityFilter, statusFilter, consultantFilter, regionFilter, provinceFilter, dateFrom, dateTo, categoryFilter, subcategoryFilter, typeFilter, samplingTypeFilter]);
 
   const financialStats = useMemo(() => {
     const stats = { pending: 0, completed: 0, not_renewed: 0 };
@@ -343,10 +336,6 @@ export default function ScadenzarioPage() {
   }, [filteredItems, currentPage, pageSize]);
 
   const totalPages = Math.ceil(filteredItems.length / pageSize);
-
-  const uniqueProvinces = useMemo(() => {
-    return Array.from(new Set(allPendingItems.map(i => i.clientProvince?.toUpperCase()).filter(Boolean))).sort();
-  }, [allPendingItems]);
 
   const handleSelectClient = (clientId: string) => {
     setSelectedClientId(clientId);
@@ -477,7 +466,6 @@ export default function ScadenzarioPage() {
       currentItem.status = newStatus as any;
     }
 
-    // Salvataggio delle note e del punto di prelievo
     currentItem.assignmentNotes = editNotes;
     currentItem.suggestedPoint = editSuggestedPoint;
 
@@ -569,59 +557,6 @@ export default function ScadenzarioPage() {
     }
   };
 
-  const handleTraineeAiScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !targetTraineeItemId) return;
-    setIsScanningTrainees(true);
-    const reader = new FileReader();
-    reader.onload = async (event) => {
-      const base64 = event.target?.result as string;
-      try {
-        const result = await extractTraineeData({ imageDataUri: base64 });
-        if (result.trainees && result.trainees.length > 0) {
-          const extracted = result.trainees[0];
-          setTraineeForm({ ...traineeForm, name: extracted.name || "", birthPlace: extracted.birthPlace || "", birthDate: extracted.birthDate || "", email: extracted.email || traineeForm.email, phone: extracted.phone || traineeForm.phone });
-          toast({ title: "Dati Estratti con AI", description: "Verifica i campi compilati e clicca su 'Aggiungi Corsista' per confermare." });
-        } else {
-          toast({ title: "Nessun dato trovato", variant: "destructive" });
-        }
-      } catch (err) {
-        toast({ title: "Errore Scansione", variant: "destructive" });
-      } finally {
-        setIsScanningTrainees(false);
-        if (traineeFileInputRef.current) traineeFileInputRef.current.value = "";
-      }
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handleTraineeExcelImport = (e: React.ChangeEvent<HTMLInputElement>, itemId: string) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (evt) => {
-      const bstr = evt.target?.result;
-      const wb = XLSX.read(bstr, { type: 'binary', cellDates: true });
-      const ws = wb.Sheets[wb.SheetNames[0]];
-      const data = XLSX.utils.sheet_to_json(ws);
-      const importedTrainees = data.map((row: any) => {
-        const findKey = (search: string) => Object.keys(row).find(k => k.toLowerCase().replace(/\s/g, '') === search.toLowerCase().replace(/\s/g, ''));
-        const getName = () => row[findKey('nominativo')] || row[findKey('nome')] || "";
-        const getJob = () => row[findKey('mansione')] || "";
-        const getBirthPlace = () => row[findKey('luogodinascita')] || row[findKey('luogo')] || "";
-        const getBirthDate = () => { const val = row[findKey('datadinascita')] || row[findKey('data')] || ""; return val instanceof Date ? format(val, 'yyyy-MM-dd') : val; };
-        return { id: `TRN-XLS-${Date.now()}-${Math.random()}`, name: String(getName()), jobRole: String(getJob()), birthPlace: String(getBirthPlace()), birthDate: String(getBirthDate()), email: String(row[findKey('email')] || ""), phone: String(row[findKey('telefono')] || row[findKey('cellulare')] || ""), isFree: false };
-      }).filter(t => t.name);
-      if (importedTrainees.length > 0) {
-        const item = plannedItems.find(i => i.id === itemId);
-        if (item) handleUpdatePlannedItem(itemId, { trainees: [...(item.trainees || []), ...importedTrainees] });
-        toast({ title: "Importazione Completata", description: `Caricati ${importedTrainees.length} corsisti.` });
-      }
-    };
-    reader.readAsBinaryString(file);
-    if (traineeExcelInputRef.current) traineeExcelInputRef.current.value = "";
-  };
-
   const handleExportExcel = () => {
     if (filteredItems.length === 0) return;
     const dataToExport = filteredItems.map(item => ({ 'Data Scadenza': safeFormatDate(item.deadline), 'Stato': item.status.replace('_', ' ').toUpperCase(), 'Cliente': item.clientName, 'Città': item.clientCity, 'Provincia': item.clientProvince, 'Regione': PROVINCE_TO_REGION[item.clientProvince?.toUpperCase() || ""] || "", 'Categoria': item.category, 'Servizio': item.serviceName, 'Corsista': item.traineeName || 'N/D', 'Punto Prelievo': item.suggestedPoint || 'N/D', 'Consulente': item.consultantName, 'Importo (€)': item.price }));
@@ -655,49 +590,46 @@ export default function ScadenzarioPage() {
           </div>
         </div>
 
-        {financialStats && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-in fade-in slide-in-from-top-4 duration-500">
-            <Card className="bg-white border-none shadow-sm overflow-hidden group">
-              <div className="p-6 flex items-center justify-between">
-                <div className="space-y-1">
-                  <p className="text-[10px] font-black uppercase text-orange-500 tracking-widest">Valore in Attesa</p>
-                  <p className="text-3xl font-black text-slate-800">€{financialStats.pending.toLocaleString('it-IT')}</p>
-                </div>
-                <div className="p-4 bg-orange-50 text-orange-500 rounded-[1.5rem] group-hover:scale-110 transition-transform"><Clock className="h-8 w-8" /></div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-in fade-in slide-in-from-top-4 duration-500">
+          <Card className="bg-white border-none shadow-sm overflow-hidden group">
+            <div className="p-6 flex items-center justify-between">
+              <div className="space-y-1">
+                <p className="text-[10px] font-black uppercase text-orange-500 tracking-widest">Valore in Attesa</p>
+                <p className="text-3xl font-black text-slate-800">€{financialStats.pending.toLocaleString('it-IT')}</p>
               </div>
-              <div className="h-1 bg-orange-100" />
-            </Card>
-            <Card className="bg-white border-none shadow-sm overflow-hidden group">
-              <div className="p-6 flex items-center justify-between">
-                <div className="space-y-1">
-                  <p className="text-[10px] font-black uppercase text-emerald-600 tracking-widest">Valore Eseguito</p>
-                  <p className="text-3xl font-black text-slate-800">€{financialStats.completed.toLocaleString('it-IT')}</p>
-                </div>
-                <div className="p-4 bg-emerald-50 text-emerald-600 rounded-[1.5rem] group-hover:scale-110 transition-transform"><CheckCircle2 className="h-8 w-8" /></div>
+              <div className="p-4 bg-orange-50 text-orange-500 rounded-[1.5rem] group-hover:scale-110 transition-transform"><Clock className="h-8 w-8" /></div>
+            </div>
+            <div className="h-1 bg-orange-100" />
+          </Card>
+          <Card className="bg-white border-none shadow-sm overflow-hidden group">
+            <div className="p-6 flex items-center justify-between">
+              <div className="space-y-1">
+                <p className="text-[10px] font-black uppercase text-emerald-600 tracking-widest">Valore Eseguito</p>
+                <p className="text-3xl font-black text-slate-800">€{financialStats.completed.toLocaleString('it-IT')}</p>
               </div>
-              <div className="h-1 bg-emerald-100" />
-            </Card>
-            <Card className="bg-white border-none shadow-sm overflow-hidden group">
-              <div className="p-6 flex items-center justify-between">
-                <div className="space-y-1">
-                  <p className="text-[10px] font-black uppercase text-red-600 tracking-widest">Valore Non Rinnovato</p>
-                  <p className="text-3xl font-black text-slate-800">€{financialStats.not_renewed.toLocaleString('it-IT')}</p>
-                </div>
-                <div className="p-4 bg-red-50 text-red-600 rounded-[1.5rem] group-hover:scale-110 transition-transform"><Ban className="h-8 w-8" /></div>
+              <div className="p-4 bg-emerald-50 text-emerald-600 rounded-[1.5rem] group-hover:scale-110 transition-transform"><CheckCircle2 className="h-8 w-8" /></div>
+            </div>
+            <div className="h-1 bg-emerald-100" />
+          </Card>
+          <Card className="bg-white border-none shadow-sm overflow-hidden group">
+            <div className="p-6 flex items-center justify-between">
+              <div className="space-y-1">
+                <p className="text-[10px] font-black uppercase text-red-600 tracking-widest">Valore Non Rinnovato</p>
+                <p className="text-3xl font-black text-slate-800">€{financialStats.not_renewed.toLocaleString('it-IT')}</p>
               </div>
-              <div className="h-1 bg-red-100" />
-            </Card>
-          </div>
-        )}
+              <div className="p-4 bg-red-50 text-red-600 rounded-[1.5rem] group-hover:scale-110 transition-transform"><Ban className="h-8 w-8" /></div>
+            </div>
+            <div className="h-1 bg-red-100" />
+          </Card>
+        </div>
 
         <Card className="shadow-sm border-none bg-white p-6">
           <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6 items-end">
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black flex items-center gap-1.5"><Building2 className="h-3 w-3" /> Cliente</Label><Input placeholder="Cerca..." value={searchClient} onChange={e=>setSearchClient(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" /></div>
-            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black flex items-center gap-1.5"><Users className="h-3 w-3" /> Corsista</Label><Input placeholder="Nome corsista..." value={searchTrainee} onChange={e=>setSearchTrainee(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" /></div>
             
             <div className="space-y-1.5">
               <Label className="text-[10px] uppercase font-black flex items-center gap-1.5"><Globe className="h-3 w-3" /> Regione</Label>
-              <Select value={regionFilter} onValueChange={setRegionFilter}>
+              <Select value={regionFilter} onValueChange={(v) => { setRegionFilter(v); setProvinceFilter("all"); setCityFilter("all"); }}>
                 <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
                 <SelectContent><SelectItem value="all">Tutte le regioni</SelectItem>{REGIONS.map(r=>(<SelectItem key={r} value={r}>{r}</SelectItem>))}</SelectContent>
               </Select>
@@ -705,9 +637,17 @@ export default function ScadenzarioPage() {
 
             <div className="space-y-1.5">
               <Label className="text-[10px] uppercase font-black flex items-center gap-1.5"><MapPin className="h-3 w-3" /> Provincia</Label>
-              <Select value={provinceFilter} onValueChange={setProvinceFilter}>
+              <Select value={provinceFilter} onValueChange={(v) => { setProvinceFilter(v); setCityFilter("all"); }} disabled={regionFilter === 'all'}>
                 <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
-                <SelectContent><SelectItem value="all">Tutte le province</SelectItem>{uniqueProvinces.map(p=>(<SelectItem key={p} value={p}>{p}</SelectItem>))}</SelectContent>
+                <SelectContent><SelectItem value="all">Tutte le province</SelectItem>{provincesInSelectedRegion.map(p=>(<SelectItem key={p} value={p}>{p}</SelectItem>))}</SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black flex items-center gap-1.5"><MapPin className="h-3 w-3" /> Città</Label>
+              <Select value={cityFilter} onValueChange={setCityFilter} disabled={provinceFilter === 'all'}>
+                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
+                <SelectContent><SelectItem value="all">Tutte le città</SelectItem>{citiesInSelectedProvince.map(c=>(<SelectItem key={c} value={c}>{c}</SelectItem>))}</SelectContent>
               </Select>
             </div>
 
@@ -722,17 +662,39 @@ export default function ScadenzarioPage() {
             )}
 
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black flex items-center gap-1.5"><Layers className="h-3 w-3" /> Macro Tipologia</Label>
-              <Select value={typeFilter} onValueChange={setTypeFilter}><SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger><SelectContent><SelectItem value="all">Tutte le prestazioni</SelectItem><SelectItem value="service">Servizi Standard / Formazione</SelectItem><SelectItem value="sampling">Campionamenti Tecnici</SelectItem></SelectContent></Select>
+              <Select value={typeFilter} onValueChange={(v) => { setTypeFilter(v); setCategoryFilter("all"); setSubcategoryFilter("all"); setSamplingTypeFilter("all"); }}><SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger><SelectContent><SelectItem value="all">Tutte le prestazioni</SelectItem><SelectItem value="service">Servizi Standard / Formazione</SelectItem><SelectItem value="sampling">Campionamenti Tecnici</SelectItem></SelectContent></Select>
             </div>
-            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black flex items-center gap-1.5"><FlaskConical className="h-3 w-3" /> Tipo Campionamento</Label>
-              <Select value={samplingTypeFilter} onValueChange={setSamplingTypeFilter}><SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutti" /></SelectTrigger><SelectContent><SelectItem value="all">Tutti i campionamenti</SelectItem><SelectItem value="TAMPONI">Tamponi Ambientali</SelectItem><SelectItem value="ACQUA">Acqua Potabile/Tecnica</SelectItem><SelectItem value="ALIMENTI">Matrici Alimentari</SelectItem></SelectContent></Select>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black flex items-center gap-1.5"><Tag className="h-3 w-3" /> Categoria</Label>
+              <Select value={categoryFilter} onValueChange={(v) => { setCategoryFilter(v); setSubcategoryFilter("all"); }} disabled={typeFilter === 'all'}>
+                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
+                <SelectContent><SelectItem value="all">Tutte le categorie</SelectItem>{categoriesInType.map(c=>(<SelectItem key={c} value={c}>{c}</SelectItem>))}</SelectContent>
+              </Select>
             </div>
-            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black flex items-center gap-1.5"><Tag className="h-3 w-3" /> Stato</Label>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black flex items-center gap-1.5"><Tag className="h-3 w-3" /> Sottocategoria</Label>
+              <Select value={subcategoryFilter} onValueChange={setSubcategoryFilter} disabled={categoryFilter === 'all' || typeFilter === 'sampling'}>
+                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
+                <SelectContent><SelectItem value="all">Tutte le sottocategorie</SelectItem>{subcategoriesInCategory.map(s=>(<SelectItem key={s} value={s}>{s}</SelectItem>))}</SelectContent>
+              </Select>
+            </div>
+
+            {typeFilter === 'sampling' && (
+              <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black flex items-center gap-1.5"><FlaskConical className="h-3 w-3" /> Tipo Campionamento</Label>
+                <Select value={samplingTypeFilter} onValueChange={setSamplingTypeFilter}><SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutti" /></SelectTrigger><SelectContent><SelectItem value="all">Tutti i campionamenti</SelectItem><SelectItem value="TAMPONI">Tamponi Ambientali</SelectItem><SelectItem value="ACQUA">Acqua Potabile/Tecnica</SelectItem><SelectItem value="ALIMENTI">Matrici Alimentari</SelectItem></SelectContent></Select>
+              </div>
+            )}
+
+            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black flex items-center gap-1.5"><Info className="h-3 w-3" /> Stato</Label>
               <Select value={statusFilter} onValueChange={setStatusFilter}><SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutti" /></SelectTrigger><SelectContent><SelectItem value="all">Tutti gli stati</SelectItem><SelectItem value="pending">In Attesa</SelectItem><SelectItem value="in_progress">In Lavorazione</SelectItem><SelectItem value="completed">Eseguito</SelectItem><SelectItem value="not_renewed">Non Rinnovato</SelectItem></SelectContent></Select>
             </div>
+
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Dal</Label><Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none text-xs" /></div>
             <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Al</Label><Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none text-xs" /></div>
-            <Button variant="ghost" onClick={() => { setSearchClient(""); setServiceIdFilter("all"); setSearchCity(""); setSearchTrainee(""); setStatusFilter("all"); setCategoryFilter("all"); setSubcategoryFilter("all"); setConsultantFilter("all"); setRegionFilter("all"); setProvinceFilter("all"); setTypeFilter("all"); setSamplingTypeFilter("all"); }} className="h-10 uppercase font-black text-[10px] gap-2"><X className="h-3 w-3" /> Reset Filtri</Button>
+            
+            <Button variant="ghost" onClick={() => { setSearchClient(""); setCityFilter("all"); setSearchTrainee(""); setStatusFilter("all"); setCategoryFilter("all"); setSubcategoryFilter("all"); setConsultantFilter("all"); setRegionFilter("all"); setProvinceFilter("all"); setTypeFilter("all"); setSamplingTypeFilter("all"); }} className="h-10 uppercase font-black text-[10px] gap-2"><X className="h-3 w-3" /> Reset Filtri</Button>
           </div>
         </Card>
 
