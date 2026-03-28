@@ -228,6 +228,7 @@ export default function ScadenzarioPage() {
   }, [authUser, users]);
 
   const isAdminOrOffice = useMemo(() => currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio', [currentUserProfile]);
+  const isConsultantOrCapo = useMemo(() => currentUserProfile?.role === 'consulente' || currentUserProfile?.role === 'capo area', [currentUserProfile]);
 
   const accessibleClients = useMemo(() => {
     if (!currentUserProfile) return [];
@@ -477,6 +478,7 @@ export default function ScadenzarioPage() {
       currentItem.status = newStatus as any;
     }
 
+    // Salvataggio delle note e del punto di prelievo
     currentItem.assignmentNotes = editNotes;
     currentItem.suggestedPoint = editSuggestedPoint;
 
@@ -498,7 +500,16 @@ export default function ScadenzarioPage() {
         });
 
       if (!hasExistingPending) {
-        nextItems.push({ ...currentItem, status: 'pending', plannedDeadline: format(nextDate, 'yyyy-MM-dd'), completionNotes: null as any, completionAttachments: null as any, suspensionInfo: null as any, assignmentNotes: editNotes });
+        nextItems.push({ 
+          ...currentItem, 
+          status: 'pending', 
+          plannedDeadline: format(nextDate, 'yyyy-MM-dd'), 
+          completionNotes: null as any, 
+          completionAttachments: null as any, 
+          suspensionInfo: null as any, 
+          assignmentNotes: editNotes,
+          suggestedPoint: editSuggestedPoint
+        });
       }
     }
 
@@ -579,7 +590,7 @@ export default function ScadenzarioPage() {
         toast({ title: "Errore Scansione", variant: "destructive" });
       } finally {
         setIsScanningTrainees(false);
-        if (fileInputRef.current) fileInputRef.current.value = "";
+        if (traineeFileInputRef.current) traineeFileInputRef.current.value = "";
       }
     };
     reader.readAsDataURL(file);
@@ -620,6 +631,16 @@ export default function ScadenzarioPage() {
     XLSX.utils.book_append_sheet(workbook, worksheet, "Scadenze");
     XLSX.writeFile(workbook, `Scadenzario_${format(new Date(), 'dd-MM-yyyy')}.xlsx`);
     toast({ title: "Excel Generato" });
+  };
+
+  const resetWizard = () => {
+    setStep(1);
+    setSelectedClientId("");
+    setClientSearch("");
+    setPlannedItems([]);
+    setServiceSearch("");
+    setSelectedWizardCategory("all");
+    setSelectedWizardSubcategory("all");
   };
 
   if (!isMounted) return null;
@@ -755,15 +776,26 @@ export default function ScadenzarioPage() {
             <DialogHeader className="p-8 border-b bg-slate-50/50"><div className="flex items-center gap-4"><div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><CalendarRange className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">Pianificazione Scadenze</DialogTitle><p className="text-[10px] font-black uppercase text-primary">Step {wizardStep} di 3</p></div></div></DialogHeader>
             <div className="flex-1 overflow-hidden flex flex-col bg-slate-50/30">
               {wizardStep === 1 && (
-                <div className="flex-1 overflow-y-auto p-10 space-y-8"><div className="space-y-4"><Label className="text-[11px] uppercase font-black text-slate-500">1. Seleziona Committente</Label><div className="relative"><Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" /><Input placeholder="Cerca cliente (min. 2 lettere)..." className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" value={clientSearch} onChange={e => setClientSearch(e.target.value)} /></div>
-                  {clientSearch.trim().length >= 2 ? (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-in slide-in-from-top-4">
-                      {accessibleClients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).slice(0, 6).map(c => (<Card key={c.id} className="p-6 border-2 cursor-pointer transition-all hover:border-primary flex items-center justify-between group" onClick={() => handleSelectClient(c.id)}><div><p className="font-black uppercase text-slate-800">{c.name}</p><p className="text-[10px] font-bold text-muted-foreground">{c.address}, {c.city}</p></div><ChevronRight className="h-5 w-5 text-slate-300 group-hover:text-primary transition-colors" /></Card>))}
+                <div className="flex-1 overflow-y-auto p-10 space-y-8">
+                  <div className="space-y-4">
+                    <Label className="text-[11px] uppercase font-black text-slate-500">1. Seleziona Committente</Label>
+                    <div className="relative">
+                      <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                      <Input placeholder="Cerca cliente (min. 2 lettere)..." className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" value={clientSearch} onChange={e => setClientSearch(e.target.value)} />
                     </div>
-                  ) : (
-                    <div className="text-center py-20 opacity-20"><Search className="h-12 w-12 mx-auto" /><p className="text-sm font-black uppercase mt-2">Digita almeno 2 lettere per visualizzare i clienti</p></div>
-                  )}
-                </div></div>
+                    {clientSearch.trim().length >= 2 ? (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-in slide-in-from-top-4">
+                        {accessibleClients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).slice(0, 6).map(c => (
+                          <Card key={c.id} className="p-6 border-2 cursor-pointer transition-all hover:border-primary flex items-center justify-between group" onClick={() => handleSelectClient(c.id)}>
+                            <div><p className="font-black uppercase text-slate-800">{c.name}</p><p className="text-[10px] font-bold text-muted-foreground">{c.address}, {c.city}</p></div><ChevronRight className="h-5 w-5 text-slate-300 group-hover:text-primary transition-colors" />
+                          </Card>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-center py-20 opacity-20"><Search className="h-12 w-12 mx-auto" /><p className="text-sm font-black uppercase mt-2">Digita almeno 2 lettere per visualizzare i clienti</p></div>
+                    )}
+                  </div>
+                </div>
               )}
               {wizardStep === 2 && (
                 <div className="flex-1 flex overflow-hidden">
@@ -902,9 +934,25 @@ export default function ScadenzarioPage() {
         </Dialog>
 
         {/* Modal Richiesta Rettifica */}
-        <Dialog open={isRectifyModalOpen} onOpenChange={setIsRectifyModalOpen}><DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden"><DialogHeader className="p-8 border-b bg-amber-50/50"><DialogTitle className="text-2xl font-black uppercase tracking-tight flex items-center gap-3"><Edit2 className="h-8 w-8 text-amber-600" /> Richiedi Rettifica</DialogTitle></DialogHeader>
-          <div className="p-8 space-y-6 bg-white"><div className="space-y-3"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Motivazione della Variazione *</Label><Textarea placeholder="Descrivi qui il motivo per cui la data o il servizio devono essere variati (es. disponibilità cliente, sede chiusa...)" className="min-h-[150px] border-none bg-slate-50 shadow-inner rounded-xl p-4 font-medium" value={rectifyReason} onChange={e=>setRectifyReason(e.target.value)} /></div></div>
-          <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsRectifyModalOpen(false)}>Annulla</Button><Button onClick={handleSendRectification} disabled={!rectifyReason.trim()} className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl h-12 shadow-lg shadow-amber-200">Invia Richiesta</Button></DialogFooter></DialogContent></Dialog>
+        <Dialog open={isRectifyModalOpen} onOpenChange={setIsRectifyModalOpen}>
+          <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-amber-50/50">
+              <DialogTitle className="text-2xl font-black uppercase tracking-tight flex items-center gap-3"><Edit2 className="h-8 w-8 text-amber-600" /> Richiedi Rettifica</DialogTitle>
+            </DialogHeader>
+            <div className="p-8 space-y-6 bg-white">
+              <div className="space-y-3">
+                <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Motivazione della Variazione *</Label>
+                <Textarea placeholder="Descrivi qui il motivo per cui la data o il servizio devono essere variati (es. disponibilità cliente, sede chiusa...)" className="min-h-[150px] border-none bg-slate-50 shadow-inner rounded-xl p-4 font-medium" value={rectifyReason} onChange={e=>setRectifyReason(e.target.value)} />
+              </div>
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
+              <Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsRectifyModalOpen(false)}>Annulla</Button>
+              <Button onClick={handleSendRectification} disabled={!rectifyReason.trim() || isSendingRectify} className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl h-12 shadow-lg shadow-amber-200">
+                {isSendingRectify ? <Loader2 className="h-4 w-4 animate-spin" /> : "Invia Richiesta"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*" onChange={handleTraineeAiScan} />
         <input type="file" className="hidden" ref={traineeExcelInputRef} accept=".xlsx,.xls" onChange={(e) => targetTraineeItemId && handleTraineeExcelImport(e, targetTraineeItemId)} />
