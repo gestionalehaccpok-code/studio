@@ -49,7 +49,7 @@ export default function AiInsightsPage() {
   const [messages, setMessages] = useState<Message[]>([
     {
       role: 'assistant',
-      content: "Buongiorno! Sono l'Assistente Analitico di Vinsystem. Posso aiutarti ad analizzare l'andamento delle vendite, controllare gli insoluti, monitorare lo scadenzario o confrontare i prezzi storici. Cosa desideri approfondire oggi?",
+      content: "Buongiorno! Sono l'Assistente Analitico di Vinsystem. Posso aiutarti ad analizzare l'andamento delle vendite, controllare gli insoluti, monitorare lo scadenzario (per cliente, città o tipologia) o confrontare i prezzi storici. Cosa desideri approfondire oggi?",
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     }
   ]);
@@ -66,7 +66,7 @@ export default function AiInsightsPage() {
   // Crea uno snapshot leggero ma completo dei dati per il contesto AI
   const dataSnapshot = useMemo(() => {
     const compactServices = services.map(s => ({ id: s.id, n: s.name, p: s.price, c: s.category }));
-    const compactClients = clients.map(c => ({ id: c.id, n: c.name, prov: c.province }));
+    const compactClients = clients.map(c => ({ id: c.id, n: c.name, prov: c.province, city: c.city }));
     
     // Includiamo dati finanziari e scadenze per l'analisi
     const compactJobs = jobs.filter(j => j.status !== 'draft').map(j => ({
@@ -136,11 +136,11 @@ export default function AiInsightsPage() {
   };
 
   const suggestedQuestions = [
-    "Qual è il totale degli insoluti (rate scadute non pagate)?",
-    "Quali scadenze tecniche abbiamo per il prossimo mese?",
-    "Confronta i prezzi medi del servizio DVR nell'ultimo anno.",
-    "Qual è il fatturato totale previsto per questo trimestre?",
-    "Identifica i clienti con più scadenze in sospeso."
+    "Quali scadenze abbiamo in provincia di Bari il prossimo mese?",
+    "Elenca le scadenze tecniche per il cliente Rossi Srl.",
+    "Quanti corsi HACCP sono previsti a Milano nel prossimo trimestre?",
+    "Qual è il totale degli insoluti per la provincia di Roma?",
+    "Mostra le scadenze in sospeso raggruppate per tipologia di servizio."
   ];
 
   return (
@@ -153,7 +153,7 @@ export default function AiInsightsPage() {
             </div>
             <div>
               <h1 className="text-3xl font-black tracking-tighter">AI Insights</h1>
-              <p className="text-muted-foreground font-medium text-sm">Analisi intelligente di vendite, prezzi, scadenze e insoluti.</p>
+              <p className="text-muted-foreground font-medium text-sm">Analisi intelligente di vendite, prezzi, scadenze e territori.</p>
             </div>
           </div>
           <div className="flex gap-2">
@@ -237,7 +237,7 @@ export default function AiInsightsPage() {
                 <div className="relative flex-1">
                   <MessageSquare className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
                   <Input 
-                    placeholder="Chiedi all'AI: es. 'Qual è il trend degli insoluti?'"
+                    placeholder="Chiedi all'AI: es. 'Mostrami le scadenze di Bari per tipologia'"
                     className="h-14 pl-12 rounded-[1.5rem] bg-white border-none shadow-inner text-base font-medium focus-visible:ring-primary"
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
@@ -282,20 +282,20 @@ export default function AiInsightsPage() {
                   <Wallet className="h-6 w-6" />
                 </div>
                 <div className="space-y-1">
-                  <h4 className="font-black uppercase text-sm tracking-tight">Finanza & Scadenze</h4>
+                  <h4 className="font-black uppercase text-sm tracking-tight">Geolocalizzazione</h4>
                   <p className="text-[10px] text-white/80 leading-relaxed font-medium">
-                    L'assistente ora analizza i residui incassi, le rate insolute e proietta le scadenze tecniche future.
+                    L'assistente ora analizza i dati filtrandoli per città e provincia, identificando le zone con maggior carico di scadenze o insoluti.
                   </p>
                 </div>
                 <Separator className="bg-white/20" />
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <p className="text-[10px] font-black uppercase text-white/60">Rate totali</p>
-                    <p className="text-lg font-black">{jobs.reduce((acc, j) => acc + (j.installments?.length || 0), 0)}</p>
+                    <p className="text-[10px] font-black uppercase text-white/60">Clienti</p>
+                    <p className="text-lg font-black">{clients.length}</p>
                   </div>
                   <div className="space-y-1">
-                    <p className="text-[10px] font-black uppercase text-white/60">Scadenze</p>
-                    <p className="text-lg font-black">{jobs.filter(j => j.status === 'scheduled').length}</p>
+                    <p className="text-[10px] font-black uppercase text-white/60">Province</p>
+                    <p className="text-lg font-black">{new Set(clients.map(c => c.province)).size}</p>
                   </div>
                 </div>
               </CardContent>
