@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -262,14 +263,17 @@ export default function ContrattiPage() {
     const myId = currentUserProfile.id;
     const managedIds = currentUserProfile.managedConsultantIds || [];
 
+    let baseClients = allClients;
     if (role === 'superadmin' || role === 'ufficio') {
-      return allClients;
+      baseClients = allClients;
     } else if (role === 'capo area') {
       const myTeamIds = [myId, ...managedIds];
-      return allClients.filter(c => (c.assignedUserIds || []).some(id => myTeamIds.includes(id)));
+      baseClients = allClients.filter(c => (c.assignedUserIds || []).some(id => myTeamIds.includes(id)));
     } else {
-      return allClients.filter(c => (c.assignedUserIds || []).includes(myId));
+      baseClients = allClients.filter(c => (c.assignedUserIds || []).includes(myId));
     }
+    // Escludiamo i clienti archiviati dalla ricerca per nuovi contratti
+    return baseClients.filter(c => !c.isArchived);
   }, [allClients, currentUserProfile]);
 
   const previousTraineesOfClient = useMemo(() => {

@@ -177,9 +177,15 @@ export default function InspectionsPage() {
   const accessibleClients = useMemo(() => {
     if (!currentUserProfile) return [];
     const { role, id: myId, managedConsultantIds = [] } = currentUserProfile;
-    if (['superadmin', 'ufficio'].includes(role)) return allClients;
-    const myTeamIds = [myId, ...managedConsultantIds];
-    return allClients.filter(c => (c.assignedUserIds || []).some(uid => myTeamIds.includes(uid)));
+    
+    let baseClients = allClients;
+    if (!['superadmin', 'ufficio'].includes(role)) {
+      const myTeamIds = [myId, ...managedConsultantIds];
+      baseClients = allClients.filter(c => (c.assignedUserIds || []).some(uid => myTeamIds.includes(uid)));
+    }
+    
+    // Escludiamo sempre i clienti archiviati dai wizard di creazione
+    return baseClients.filter(c => !c.isArchived);
   }, [allClients, currentUserProfile]);
 
   const formatDisplayDate = (dateStr?: string) => {

@@ -228,12 +228,17 @@ export default function ScadenzarioPage() {
     const myId = currentUserProfile.id;
     const managedIds = currentUserProfile.managedConsultantIds || [];
 
-    if (role === 'superadmin' || role === 'ufficio') return clients;
-    if (role === 'capo area') {
+    let baseClients = clients;
+    if (role === 'superadmin' || role === 'ufficio') baseClients = clients;
+    else if (role === 'capo area') {
       const myTeamIds = [myId, ...managedIds];
-      return clients.filter(c => (c.assignedUserIds || []).some(id => myTeamIds.includes(id)));
+      baseClients = clients.filter(c => (c.assignedUserIds || []).some(id => myTeamIds.includes(id)));
+    } else {
+      baseClients = clients.filter(c => (c.assignedUserIds || []).includes(myId));
     }
-    return clients.filter(c => (c.assignedUserIds || []).includes(myId));
+    
+    // Escludiamo sempre i clienti archiviati dalla creazione pianificazioni
+    return baseClients.filter(c => !c.isArchived);
   }, [clients, currentUserProfile]);
 
   const allPendingItems = useMemo(() => {
@@ -920,7 +925,10 @@ export default function ScadenzarioPage() {
             <DialogHeader className="p-8 border-b bg-blue-50/50"><DialogTitle className="text-2xl font-black uppercase flex items-center gap-3"><Beaker className="h-8 w-8 text-blue-600" /> Campionamento Tecnico</DialogTitle></DialogHeader>
             <div className="p-8 space-y-8 bg-white">
               <div className="space-y-3"><Label className="text-[10px] font-black uppercase text-slate-400">Matrice</Label><Tabs value={samplingType} onValueChange={(v:any)=>setSamplingType(v)}><TabsList className="grid grid-cols-3 bg-slate-100 p-1 rounded-xl h-12"><TabsTrigger value="tamponi" className="font-bold text-[10px] uppercase">Tamponi</TabsTrigger><TabsTrigger value="acqua" className="font-bold text-[10px] uppercase">Acqua</TabsTrigger><TabsTrigger value="alimenti" className="font-bold text-[10px] uppercase">Alimenti</TabsTrigger></TabsList></Tabs></div>
-              <div className="space-y-3"><Label className="text-[10px] font-black uppercase text-slate-400">Analisi</Label><Select value={samplingAnalysisId} onValueChange={setSamplingAnalysisId}><SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold"><SelectValue placeholder="Scegli..." /></SelectTrigger><SelectContent>{(inspectionSettings[samplingType] || []).map(a => (<SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>))}</SelectContent></Select></div>
+              <div className="space-y-3"><Label className="text-[10px] font-black uppercase text-slate-400">Analisi</Label><Select value={samplingAnalysisId} onValueChange={setSamplingAnalysisId}>
+                <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold"><SelectValue placeholder="Scegli..." /></SelectTrigger>
+                <SelectContent>{(inspectionSettings[samplingType] || []).map(a => (<SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>))}</SelectContent>
+              </Select></div>
             </div>
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-between"><Button variant="ghost" onClick={()=>setIsSamplingModalOpen(false)} className="font-bold">Chiudi</Button><Button onClick={handleAddSampling} disabled={!samplingAnalysisId} className="bg-blue-600 hover:bg-blue-700 text-white font-black px-10 rounded-xl h-12">Aggiungi</Button></DialogFooter>
           </DialogContent>

@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -142,14 +143,17 @@ export default function QuotesPage() {
     const myId = currentUserProfile.id;
     const managedIds = currentUserProfile.managedConsultantIds || [];
 
+    let baseClients = clients;
     if (role === 'superadmin' || role === 'ufficio') {
-      return clients;
+      baseClients = clients;
     } else if (role === 'capo area') {
       const myTeamIds = [myId, ...managedIds];
-      return clients.filter(c => (c.assignedUserIds || []).some(id => myTeamIds.includes(id)));
+      baseClients = clients.filter(c => (c.assignedUserIds || []).some(id => myTeamIds.includes(id)));
     } else {
-      return clients.filter(c => (c.assignedUserIds || []).includes(myId));
+      baseClients = clients.filter(c => (c.assignedUserIds || []).includes(myId));
     }
+    // Escludiamo i clienti archiviati dalla ricerca per nuovi preventivi
+    return baseClients.filter(c => !c.isArchived);
   }, [clients, currentUserProfile]);
 
   const accessibleQuotes = useMemo(() => {
