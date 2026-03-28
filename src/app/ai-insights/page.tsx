@@ -46,7 +46,6 @@ export default function AiInsightsPage() {
   const { jobs } = useJobs();
   const { clients } = useClients();
   const { services, inspectionSettings } = useServices();
-  const { reports } = useInspections();
   const { toast } = useToast();
   
   const [messages, setMessages] = useState<Message[]>([
@@ -68,30 +67,32 @@ export default function AiInsightsPage() {
 
   // Crea uno snapshot leggero ma completo dei dati per il contesto AI
   const dataSnapshot = useMemo(() => {
-    const compactServices = services.map(s => ({ id: s.id, n: s.name, p: s.price, c: s.category }));
     const compactClients = clients.map(c => ({ id: c.id, n: c.name, prov: c.province, city: c.city }));
     
     // Includiamo TUTTI i jobs (attivi, pianificati, archiviati) eccetto le bozze
-    const compactJobs = jobs.filter(j => j.status !== 'draft').map(j => ({
-      id: j.id,
-      cid: j.clientId,
-      s: j.status, // active, scheduled, archived, etc.
-      v: j.value, // Imponibile
-      d: j.startDate,
-      pay_s: j.paymentStatus,
-      items: (j.items || []).map(i => {
-        // Cerchiamo la categoria nel catalogo per aiutare l'AI a identificare i campionamenti
-        const srvInfo = services.find(s => s.id === i.serviceId);
-        return { 
-          sid: i.serviceId, 
-          n: i.name, 
-          cat: srvInfo?.category || "Altro", // Categoria esplicita fondamentale per lo scadenzario
-          p: i.price, 
-          deadline: i.plannedDeadline, 
-          st: i.status 
-        };
-      })
-    }));
+    const compactJobs = jobs.filter(j => j.status !== 'draft').map(j => {
+      const client = clients.find(c => c.id === j.clientId);
+      return {
+        id: j.id,
+        cid: j.clientId,
+        cn: client?.name || "N/D", // Nome cliente diretto per facilitare l'AI
+        s: j.status, // active, scheduled, archived
+        v: j.value, // Valore Pratica
+        d: j.startDate,
+        pay_s: j.paymentStatus,
+        items: (j.items || []).map(i => {
+          const srvInfo = services.find(s => s.id === i.serviceId);
+          return { 
+            sid: i.serviceId, 
+            n: i.name, 
+            cat: srvInfo?.category || "Altro",
+            p: i.price, 
+            deadline: i.plannedDeadline, 
+            st: i.status 
+          };
+        })
+      };
+    });
 
     const compactSamplingSettings = {
       t: inspectionSettings.tamponi.map(a => a.name),
@@ -102,7 +103,7 @@ export default function AiInsightsPage() {
     return JSON.stringify({
       ts: new Date().toISOString(),
       cli: compactClients,
-      jobs: compactJobs.slice(0, 600), // Inviato un set ampio per analisi scadenze
+      jobs: compactJobs.slice(0, 800), // Inviato un set molto ampio
       samp_cfg: compactSamplingSettings
     });
   }, [jobs, clients, services, inspectionSettings]);
@@ -146,11 +147,11 @@ export default function AiInsightsPage() {
   };
 
   const suggestedQuestions = [
-    "Mostrami le prossime 5 scadenze da fare a Milano.",
-    "Quali campionamenti tecnici sono stati fatti l'ultimo mese?",
-    "Elenca le analisi dell'acqua pendenti per il cliente Rossi Srl.",
-    "Chi sono i clienti con più scadenze in ritardo?",
-    "Confronta i prezzi dell'analisi Legionella tra i vari contratti.",
+    "Quali campionamenti sono stati fatti per il cliente Rossi?",
+    "Mostrami le prossime 10 scadenze dello scadenzario.",
+    "Qual è il prezzo medio applicato per l'analisi Legionella?",
+    "Quali scadenze abbiamo a Milano il prossimo mese?",
+    "Elenca gli insoluti totali raggruppati per cliente.",
     "Cosa dobbiamo fare in provincia di Bari la prossima settimana?"
   ];
 
@@ -164,7 +165,7 @@ export default function AiInsightsPage() {
             </div>
             <div>
               <h1 className="text-3xl font-black tracking-tighter">AI Insights</h1>
-              <p className="text-muted-foreground font-medium text-sm">Analisi operativa basata sullo Scadenzario Centrale.</p>
+              <p className="text-muted-foreground font-medium text-sm">Analisi operativa e finanziaria basata sullo Scadenzario Centrale.</p>
             </div>
           </div>
           <div className="flex gap-2">
@@ -248,7 +249,7 @@ export default function AiInsightsPage() {
                 <div className="relative flex-1">
                   <MessageSquare className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
                   <Input 
-                    placeholder="Chiedi all'AI: es. 'Quali sono le scadenze fatte questo mese?'"
+                    placeholder="Chiedi all'AI: es. 'Quali sono i campionamenti fatti per Rossi?'"
                     className="h-14 pl-12 rounded-[1.5rem] bg-white border-none shadow-inner text-base font-medium focus-visible:ring-primary"
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
@@ -270,7 +271,7 @@ export default function AiInsightsPage() {
           <div className="hidden lg:flex flex-col gap-6">
             <Card className="border-none shadow-lg rounded-[2rem] bg-white overflow-hidden">
               <CardHeader className="bg-slate-50 border-b pb-4">
-                <CardTitle className="text-xs font-black uppercase tracking-widest text-slate-500">Analisi Operativa</CardTitle>
+                <CardTitle className="text-xs font-black uppercase tracking-widest text-slate-500">Analisi Rapida</CardTitle>
               </CardHeader>
               <CardContent className="p-4 space-y-2">
                 {suggestedQuestions.map((q, i) => (
@@ -295,18 +296,18 @@ export default function AiInsightsPage() {
                 <div className="space-y-1">
                   <h4 className="font-black uppercase text-sm tracking-tight">Focus: Scadenzario</h4>
                   <p className="text-[10px] text-white/80 leading-relaxed font-medium">
-                    L'assistente è istruito per analizzare lo Scadenzario Centrale come fonte autoritativa delle attività svolte e pianificate.
+                    L'assistente analizza ogni riga dello Scadenzario Centrale per fornirti la storia tecnica e le scadenze di ogni cliente.
                   </p>
                 </div>
                 <Separator className="bg-white/20" />
                 <div className="grid grid-cols-2 gap-2">
                   <div className="space-y-1">
-                    <p className="text-[10px] font-black uppercase text-white/60">Pianificazioni</p>
-                    <p className="text-lg font-black">{jobs.filter(j => j.status === 'scheduled').length}</p>
+                    <p className="text-[10px] font-black uppercase text-white/60">Righe Totali</p>
+                    <p className="text-lg font-black">{jobs.length}</p>
                   </div>
                   <div className="space-y-1">
-                    <p className="text-[10px] font-black uppercase text-white/60">Contratti</p>
-                    <p className="text-lg font-black">{jobs.filter(j => j.status === 'active').length}</p>
+                    <p className="text-[10px] font-black uppercase text-white/60">Clienti</p>
+                    <p className="text-lg font-black">{clients.length}</p>
                   </div>
                 </div>
               </CardContent>

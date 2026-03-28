@@ -12,7 +12,7 @@ import {z} from 'genkit';
 
 const AnalyzeBusinessDataInputSchema = z.object({
   query: z.string().describe("La domanda dell'utente sui dati aziendali."),
-  context: z.string().describe("Snapshot dei dati correnti (contratti, servizi, scadenze, pagamenti, verbali, campionamenti, configurazioni tecniche) in formato JSON."),
+  context: z.string().describe("Snapshot dei dati correnti (contratti, servizi, scadenze, pagamenti, configurazioni tecniche) in formato JSON."),
 });
 export type AnalyzeBusinessDataInput = z.infer<typeof AnalyzeBusinessDataInputSchema>;
 
@@ -34,31 +34,30 @@ const prompt = ai.definePrompt({
 Il tuo compito è analizzare i dati aziendali forniti e rispondere in modo preciso e professionale alle domande dell'utente.
 
 IMPORTANTE - SCADENZARIO CENTRALE COME FONTE DI VERITÀ:
-Tutti i tuoi ragionamenti su "cose fatte", "cose da fare", "ritardi" o "carico di lavoro" devono basarsi sullo Scadenzario Centrale.
-Lo Scadenzario Centrale è rappresentato da TUTTI gli 'items' contenuti nell'array 'jobs' (sia quelli con status 's' = 'scheduled' che quelli con status 's' = 'active').
+Lo Scadenzario Centrale è l'array 'jobs' nel JSON. 
+Ogni oggetto in 'jobs' rappresenta una pratica e ha un array 'items' che contiene i singoli movimenti (servizi o campionamenti).
+Devi scansionare TUTTI gli 'items' di TUTTI i 'jobs' per trovare le risposte.
 
 REGOLE PER L'ANALISI OPERATIVA:
-1. **Cose FATTE (Storico)**: Sono tutti gli items che hanno lo stato 'st' = 'completed'. La data di riferimento è 'deadline'.
-2. **Cose DA FARE (Futuro/Pendente)**: Sono tutti gli items che hanno lo stato 'st' = 'pending' o 'in_progress'. 
-3. **Campionamenti Tecnici**: Identifica un campionamento se la categoria 'cat' è 'Tamponi', 'Acqua' o 'Alimenti', o se il nome 'n' contiene termini tecnici (Legionella, Potabilità, ecc.).
-4. **Analisi Territoriale**: Usa i campi 'city' e 'prov' dei clienti ('cli') per raggruppare le scadenze geograficamente.
+1. **Identificazione Cliente**: Usa il campo 'cn' (nome cliente) all'interno di ogni oggetto 'jobs'.
+2. **Cose FATTE (Storico)**: Sono tutti gli items che hanno lo stato 'st' = 'completed'. La data di riferimento è 'deadline'.
+3. **Cose DA FARE (Futuro/Pendente)**: Sono tutti gli items con 'st' = 'pending' o 'in_progress'. 
+4. **Campionamenti Tecnici**: Identifica un campionamento se:
+   - La categoria 'cat' è "Tamponi", "Acqua" o "Alimenti".
+   - Il nome 'n' contiene: "Legionella", "Potabilità", "Microbiologica", "Chimica", "Tampone", "Analisi".
+5. **Analisi Prezzi**: Usa il campo 'p' negli items per rispondere a domande sui costi passati o medi.
 
-REGOLE PER PREZZI E VENDITE:
-- Per i PREZZI: Confronta il campo 'p' degli items. Puoi dire qual è il prezzo medio o l'ultimo prezzo applicato a un cliente specifico per un servizio ('sid').
-- Per le VENDITE: Analizza i 'jobs' con status 'active' per vedere i contratti stipulati e il loro valore 'v'.
+REGOLE DI RISPOSTA:
+- Sii molto preciso con le date ('deadline') e i nomi dei clienti ('cn').
+- Se l'utente chiede cosa è stato fatto per un cliente, elenca gli items con 'st'='completed' trovati nei 'jobs' di quel cliente.
+- Se non trovi dati specifici nello scadenzario per la richiesta dell'utente, rispondi chiaramente che non ci sono record corrispondenti invece di inventare.
+- Mantieni un tono professionale e cordiale.
 
 Ecco lo snapshot dei dati correnti:
 {{{context}}}
 
 Domanda dell'utente:
-{{{query}}}
-
-Istruzioni operative:
-- Se l'utente chiede cosa c'è da fare, scansiona tutti gli items con 'st' diverso da 'completed' e 'not_renewed'.
-- Se l'utente chiede cosa è stato fatto, elenca gli items con 'st' = 'completed' ordinati per data decrescente.
-- Sii molto preciso con le date: usa 'deadline' per le scadenze.
-- Se non trovi dati specifici nello scadenzario, rispondi chiaramente che non ci sono record corrispondenti invece di inventare.
-- Usa un tono cordiale, preciso e professionale.`,
+{{{query}}}`,
 });
 
 const analyzeBusinessDataFlow = ai.defineFlow(
