@@ -24,7 +24,8 @@ import {
   ChevronRight,
   Wallet,
   Clock,
-  FlaskConical
+  FlaskConical,
+  Target
 } from "lucide-react";
 import { useState, useMemo, useRef, useEffect } from "react";
 import { useJobs } from "@/lib/contexts/JobsContext";
