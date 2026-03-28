@@ -36,12 +36,13 @@ import { useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import { Notification } from "@/lib/types";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 
 export default function NotificationsPage() {
-  const { notifications, updateStatus, deleteNotification, markAsRead, addReply, unreadCount } = useNotifications();
+  const { notifications, updateStatus, deleteNotification, markAsRead, markAllAsRead, clearAll, addReply } = useNotifications();
   const { user: authUser } = useUser();
   const { users } = useUsers();
   const { toast } = useToast();
@@ -58,7 +59,6 @@ export default function NotificationsPage() {
 
   const isAdminOrOffice = currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio';
 
-  // Le notifiche arrivano già filtrate per pertinenza dal contesto
   const filteredNotifications = useMemo(() => {
     return notifications
       .filter(n => {
