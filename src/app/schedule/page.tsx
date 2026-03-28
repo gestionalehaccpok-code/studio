@@ -81,7 +81,6 @@ import { Switch } from "@/components/ui/switch";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
 import * as XLSX from 'xlsx';
-import { extractTraineeData } from "@/ai/flows/ai-trainee-data-extractor";
 
 const PROVINCE_TO_REGION: Record<string, string> = {
   'CH': 'Abruzzo', 'AQ': 'Abruzzo', 'PE': 'Abruzzo', 'TE': 'Abruzzo',
@@ -190,8 +189,8 @@ export default function ScadenzarioPage() {
   const [targetRectifyItem, setTargetRectifyItem] = useState<any>(null);
   const [isSendingRectify, setIsSendingRectify] = useState(false);
 
-  const traineeFileInputRef = useRef<HTMLInputElement>(null);
-  const traineeExcelInputRef = useRef<HTMLInputElement>(null);
+  // Frequency range helper
+  const FREQUENCY_OPTIONS = useMemo(() => Array.from({ length: 60 }, (_, i) => i + 1), []);
 
   useEffect(() => {
     setIsMounted(true);
@@ -394,7 +393,20 @@ export default function ScadenzarioPage() {
 
   const handleAddService = (service: Service) => {
     const duration = service.duration && service.duration !== 'none' ? parseInt(service.duration) : 12;
-    const newItem: PlannedItem = { id: `ITEM-${Date.now()}`, name: service.name, serviceId: service.id, type: 'service', category: service.category, subcategory: service.subcategory, duration: duration, startDate: format(new Date(), 'yyyy-MM-dd'), repetitions: 2, price: service.price || 0, trainees: [], description: "" };
+    const newItem: PlannedItem = { 
+      id: `ITEM-${Date.now()}`, 
+      name: service.name, 
+      serviceId: service.id, 
+      type: 'service', 
+      category: service.category, 
+      subcategory: service.subcategory, 
+      duration: duration, 
+      startDate: format(new Date(), 'yyyy-MM-dd'), 
+      repetitions: 2, 
+      price: service.price || 0, 
+      trainees: [], 
+      description: "" 
+    };
     setPlannedItems([...plannedItems, newItem]);
     toast({ title: "Servizio Aggiunto" });
   };
@@ -441,7 +453,17 @@ export default function ScadenzarioPage() {
     plannedItems.forEach(item => {
       let currentDeadline = parseISO(item.startDate);
       for (let i = 0; i < item.repetitions; i++) {
-        const baseItem: any = { serviceId: item.serviceId, name: item.name, qty: 1, price: item.price, taxRate: 22, status: 'pending', plannedDeadline: format(currentDeadline, 'yyyy-MM-dd'), suggestedPoint: item.suggestedPoint || "" };
+        const baseItem: any = { 
+          serviceId: item.serviceId, 
+          name: item.name, 
+          qty: 1, 
+          price: item.price, 
+          taxRate: 22, 
+          status: 'pending', 
+          plannedDeadline: format(currentDeadline, 'yyyy-MM-dd'), 
+          suggestedPoint: item.suggestedPoint || "",
+          duration: item.duration
+        };
         if (item.trainees && item.trainees.length > 0) {
           item.trainees.forEach(trainee => { allMovements.push({ ...baseItem, trainees: [trainee] }); });
         } else {
@@ -451,7 +473,18 @@ export default function ScadenzarioPage() {
       }
     });
     if (allMovements.length > 0) {
-      addJob({ id: `SCD-${Date.now()}`, clientId: selectedClientId, title: `Pianificazione Ricorrente`, status: 'scheduled', type: 'manutenzione', startDate: format(new Date(), 'yyyy-MM-dd'), value: 0, clauses: [], createdBy: currentUserProfile.id, items: allMovements } as Contract);
+      addJob({ 
+        id: `SCD-${Date.now()}`, 
+        clientId: selectedClientId, 
+        title: `Pianificazione Ricorrente`, 
+        status: 'scheduled', 
+        type: 'manutenzione', 
+        startDate: format(new Date(), 'yyyy-MM-dd'), 
+        value: 0, 
+        clauses: [], 
+        createdBy: currentUserProfile.id, 
+        items: allMovements 
+      } as Contract);
       toast({ title: "Scadenze Salvate" });
     }
     setIsNewDeadlineOpen(false);
@@ -463,8 +496,12 @@ export default function ScadenzarioPage() {
     setNewStatus(item.status);
     setEditDeadline(item.deadline);
     setEditPrice(item.price.toString());
+    
+    // Default duration from movement if present, otherwise catalog, otherwise 12
     const service = catalogServices.find(s => s.id === item.serviceId);
-    setEditDuration(service?.duration && service.duration !== 'none' ? service.duration : "12");
+    const movementDuration = item.originalItem?.duration?.toString() || (service?.duration && service.duration !== 'none' ? service.duration : "12");
+    
+    setEditDuration(movementDuration);
     setEditNotes(item.assignmentNotes || "");
     setEditSuggestedPoint(item.suggestedPoint || "");
     setNonRenewalReason("");
@@ -507,6 +544,7 @@ export default function ScadenzarioPage() {
 
     currentItem.assignmentNotes = editNotes;
     currentItem.suggestedPoint = editSuggestedPoint;
+    currentItem.duration = parseInt(editDuration) || 12;
 
     if (newStatus === 'completed' && selectedManageItem.status !== 'completed') {
       const duration = parseInt(editDuration) || 12;
@@ -548,7 +586,12 @@ export default function ScadenzarioPage() {
         for (let i = 0; i < nextItems.length; i++) {
           if (i <= itemIdx) continue;
           if (nextItems[i].serviceId === currentItem.serviceId && (!traineeId || nextItems[i].trainees?.[0]?.id === traineeId) && nextItems[i].status === 'pending') {
-            nextItems[i] = { ...nextItems[i], plannedDeadline: format(addMonths(newBaseDate, duration * occurrenceCount), 'yyyy-MM-dd'), suggestedPoint: editSuggestedPoint };
+            nextItems[i] = { 
+              ...nextItems[i], 
+              plannedDeadline: format(addMonths(newBaseDate, duration * occurrenceCount), 'yyyy-MM-dd'), 
+              suggestedPoint: editSuggestedPoint,
+              duration: duration
+            };
             occurrenceCount++;
           }
         }
@@ -607,7 +650,20 @@ export default function ScadenzarioPage() {
 
   const handleExportExcel = () => {
     if (filteredItems.length === 0) return;
-    const dataToExport = filteredItems.map(item => ({ 'Data Scadenza': safeFormatDate(item.deadline), 'Stato': item.status.replace('_', ' ').toUpperCase(), 'Cliente': item.clientName, 'Città': item.clientCity, 'Provincia': item.clientProvince, 'Regione': PROVINCE_TO_REGION[item.clientProvince?.toUpperCase() || ""] || "", 'Categoria': item.category, 'Servizio': item.serviceName, 'Corsista': item.traineeName || 'N/D', 'Punto Prelievo': item.suggestedPoint || 'N/D', 'Consulente': item.consultantName, 'Importo (€)': item.price }));
+    const dataToExport = filteredItems.map(item => ({ 
+      'Data Scadenza': safeFormatDate(item.deadline), 
+      'Stato': item.status.replace('_', ' ').toUpperCase(), 
+      'Cliente': item.clientName, 
+      'Città': item.clientCity, 
+      'Provincia': item.clientProvince, 
+      'Regione': PROVINCE_TO_REGION[item.clientProvince?.toUpperCase() || ""] || "", 
+      'Categoria': item.category, 
+      'Servizio': item.serviceName, 
+      'Corsista': item.traineeName || 'N/D', 
+      'Punto Prelievo': item.suggestedPoint || 'N/D', 
+      'Consulente': item.consultantName, 
+      'Importo (€)': item.price 
+    }));
     const worksheet = XLSX.utils.json_to_sheet(dataToExport);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "Scadenze");
@@ -908,7 +964,16 @@ export default function ScadenzarioPage() {
                 <div className="flex-1 overflow-y-auto p-10 space-y-6">{plannedItems.map(item => (<Card key={item.id} className="p-8 rounded-3xl bg-white space-y-6 relative overflow-hidden shadow-sm group"><div className="absolute top-0 left-0 w-1.5 h-full bg-primary" /><div className="flex items-center justify-between gap-4"><div><h4 className="font-black uppercase text-slate-800">{item.name}</h4><p className="text-[10px] font-bold text-primary uppercase mt-1 tracking-widest">{item.category} • {item.subcategory}</p></div><Button variant="ghost" size="icon" className="text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={()=>handleRemovePlannedItem(item.id)}><Trash2 className="h-4 w-4" /></Button></div>
                   <div className="grid grid-cols-1 md:grid-cols-4 gap-6 pt-6 border-t border-dashed">
                     <div className="space-y-2"><Label className="text-[9px] font-black uppercase text-slate-400">Data Inizio Ciclo</Label><Input type="date" value={item.startDate} onChange={e => handleUpdatePlannedItem(item.id, { startDate: e.target.value })} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner" /></div>
-                    <div className="space-y-2"><Label className="text-[9px] font-black uppercase text-slate-400">Frequenza (Mesi)</Label><Select value={item.duration.toString()} onValueChange={v => handleUpdatePlannedItem(item.id, { duration: parseInt(v) })}><SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner"><SelectValue /></SelectTrigger><SelectContent>{[1,3,6,12,24,36,48,60].map(m=>(<SelectItem key={m} value={m.toString()}>{m} Mesi</SelectItem>))}</SelectContent></Select></div>
+                    <div className="space-y-2"><Label className="text-[9px] font-black uppercase text-slate-400">Frequenza (Mesi)</Label>
+                      <Select value={item.duration.toString()} onValueChange={v => handleUpdatePlannedItem(item.id, { duration: parseInt(v) })}>
+                        <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <ScrollArea className="h-64">
+                            {FREQUENCY_OPTIONS.map(m => (<SelectItem key={m} value={m.toString()}>{m} Mesi</SelectItem>))}
+                          </ScrollArea>
+                        </SelectContent>
+                      </Select>
+                    </div>
                     <div className="space-y-2"><Label className="text-[9px] font-black uppercase text-slate-400">N. Ripetizioni</Label><Input type="number" min={1} value={item.repetitions} onChange={e => handleUpdatePlannedItem(item.id, { repetitions: parseInt(e.target.value) || 1 })} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner" /></div>
                     <div className="space-y-2"><Label className="text-[9px] font-black uppercase text-slate-400">Prezzo Un. (€)</Label><Input type="number" value={item.price} onChange={e => handleUpdatePlannedItem(item.id, { price: parseFloat(e.target.value) || 0 })} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-primary font-black" /></div>
                     {item.type === 'sampling' && (<div className="col-span-full space-y-2"><Label className="text-[9px] font-black uppercase text-blue-600 ml-1">Punto di Prelievo Suggerito</Label><Input placeholder="es. Rubinetto n.3, Bancone principale, Scarico..." value={item.suggestedPoint || ""} onChange={e => handleUpdatePlannedItem(item.id, { suggestedPoint: e.target.value })} className="h-11 bg-blue-50/30 rounded-xl border-none shadow-inner font-medium" /></div>)}
@@ -991,7 +1056,16 @@ export default function ScadenzarioPage() {
                   <div className="p-6 bg-primary/5 rounded-[2rem] border border-primary/10 space-y-4">
                     <div className="flex items-center justify-between"><div className="flex items-center gap-2 text-primary font-black uppercase text-[10px] tracking-widest"><RefreshCw className="h-4 w-4" /> Cadenza e Auto-Rinnovo</div><Switch checked={syncFuture} onCheckedChange={setSyncFuture} /></div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-in fade-in">
-                      <div className="space-y-2"><Label className="text-[9px] font-black uppercase text-slate-400 ml-1">Intervallo Rinnovo (Mesi)</Label><Select value={editDuration} onValueChange={setEditDuration}><SelectTrigger className="h-10 rounded-xl bg-white"><SelectValue /></SelectTrigger><SelectContent>{[1,3,6,12,24,36,48,60].map(m => (<SelectItem key={m} value={m.toString()}>{m} Mesi</SelectItem>))}</SelectContent></Select></div>
+                      <div className="space-y-2"><Label className="text-[9px] font-black uppercase text-slate-400 ml-1">Intervallo Rinnovo (Mesi)</Label>
+                        <Select value={editDuration} onValueChange={setEditDuration}>
+                          <SelectTrigger className="h-10 rounded-xl bg-white"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <ScrollArea className="h-64">
+                              {FREQUENCY_OPTIONS.map(m => (<SelectItem key={m} value={m.toString()}>{m} Mesi</SelectItem>))}
+                            </ScrollArea>
+                          </SelectContent>
+                        </Select>
+                      </div>
                       {syncFuture && (
                         <Alert className="bg-white border-primary/20 py-2 rounded-xl">
                           <Info className="h-3 w-3 text-primary" />
@@ -1009,7 +1083,6 @@ export default function ScadenzarioPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Richiesta Rettifica */}
         <Dialog open={isRectifyModalOpen} onOpenChange={setIsRectifyModalOpen}>
           <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-8 border-b bg-amber-50/50">
