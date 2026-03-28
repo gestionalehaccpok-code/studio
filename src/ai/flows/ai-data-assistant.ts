@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview AI agent for analyzing business data (sales, prices, deadlines, payments, and technical samplings).
@@ -37,13 +38,14 @@ IMPORTANTE - FONTE DATI E SCADENZARIO:
 1. **Jobs (Lavori/Contratti/Pianificazioni)**: L'array 'jobs' contiene tutto ciò che riguarda prestazioni e scadenze.
 2. **Scadenzario Centrale**: È rappresentato da TUTTI i record in 'jobs' che hanno status 's' = 'scheduled'.
 3. **Contratti**: Sono i record in 'jobs' con status 's' = 'active'.
-4. **Campionamenti Tecnici**: Per trovare i campionamenti (effettuati o da fare), devi scansionare TUTTI gli 'items' di TUTTI i 'jobs' forniti, indipendentemente dal fatto che il job sia 'active' o 'scheduled'.
+4. **Campionamenti Tecnici**: Per trovare i campionamenti (effettuati o da fare), devi scansionare TUTTI gli 'items' di TUTTI i 'jobs' forniti.
 
-REGOLE PER IDENTIFICARE UN CAMPIONAMENTO TECNICO:
+REGOLE CRITICHE PER IDENTIFICARE UN CAMPIONAMENTO TECNICO:
 Un item dentro un job è un campionamento tecnico se soddisfa ALMENO UNA di queste condizioni:
-- Il suo 'sid' (serviceId) è esattamente 'TAMPONI', 'ACQUA' o 'ALIMENTI'.
+- Il suo campo 'cat' (categoria) è esattamente 'Tamponi', 'Acqua' o 'Alimenti'.
+- Il suo 'sid' (serviceId) è 'TAMPONI', 'ACQUA' o 'ALIMENTI'.
 - Il suo nome 'n' contiene una delle analisi definite in 'samp_cfg' (campi t, w, f).
-- Il suo nome 'n' contiene parole come: "Tampone", "Acqua", "Alimento", "Analisi", "Prelievo", "Legionella", "Potabilità", "Campionamento".
+- Il suo nome 'n' contiene parole come: "Tampone", "Acqua", "Alimento", "Analisi", "Prelievo", "Legionella", "Potabilità", "Campionamento", "Analisi Microbiologica".
 
 STATO E DATE:
 - Se 'st' (status) dell'item è 'completed' -> Campionamento EFFETTUATO.
@@ -57,10 +59,10 @@ Domanda dell'utente:
 {{{query}}}
 
 Istruzioni operative:
-- Analizza SEMPRE sia le pianificazioni dello scadenzario ('s'='scheduled') che i contratti attivi.
-- Per i PREZZI: Confronta il campo 'p' degli items tra diversi contratti per lo stesso 'sid'.
-- Sii molto preciso con le date: usa 'deadline' per le scadenze.
-- Se l'utente chiede i campionamenti di un cliente, cerca tra tutti i 'jobs' filtrando per 'cid' (clientId) e identifica gli items tecnici come descritto sopra.
+- Analizza SEMPRE l'intero array 'jobs'. Se cerchi le scadenze di un cliente, filtra per 'cid' (clientId) e scansiona tutti gli 'items'.
+- Per i PREZZI: Confronta il campo 'p' degli items tra diversi jobs per lo stesso 'sid' o nome 'n'.
+- Sii molto preciso con le date: usa 'deadline' per le scadenze dello scadenzario.
+- Se l'utente chiede i campionamenti, cerca tra tutti i 'jobs' e identifica gli items tecnici usando le regole descritte sopra.
 - Se non trovi dati specifici, rispondi chiaramente che non ci sono record corrispondenti invece di inventare.
 - Usa un tono cordiale, preciso e professionale.`,
 });

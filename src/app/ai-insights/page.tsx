@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -82,14 +83,19 @@ export default function AiInsightsPage() {
       init_p: j.initialPayment || 0,
       pays: (j.payments || []).map(p => ({ a: p.amount, d: p.date })),
       inst: (j.installments || []).map(inst => ({ a: inst.amount, d: inst.date, p: inst.paid })),
-      items: (j.items || []).map(i => ({ 
-        sid: i.serviceId, 
-        n: i.name, 
-        p: i.price, 
-        q: i.qty, 
-        deadline: i.plannedDeadline, 
-        st: i.status 
-      }))
+      items: (j.items || []).map(i => {
+        // Cerchiamo la categoria nel catalogo per aiutare l'AI a identificare i campionamenti
+        const srvInfo = services.find(s => s.id === i.serviceId);
+        return { 
+          sid: i.serviceId, 
+          n: i.name, 
+          cat: srvInfo?.category || "Altro", // Categoria esplicita
+          p: i.price, 
+          q: i.qty, 
+          deadline: i.plannedDeadline, 
+          st: i.status 
+        };
+      })
     }));
 
     // Includiamo le definizioni dei campionamenti dalle impostazioni
@@ -103,7 +109,7 @@ export default function AiInsightsPage() {
       ts: new Date().toISOString(),
       srv: compactServices,
       cli: compactClients,
-      jobs: compactJobs.slice(0, 400), // Aumentato limite per dare più contesto
+      jobs: compactJobs.slice(0, 500), // Aumentato limite
       samp_cfg: compactSamplingSettings
     });
   }, [jobs, clients, services, inspectionSettings]);
