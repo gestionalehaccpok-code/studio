@@ -23,12 +23,14 @@ import {
   AlertCircle,
   ChevronRight,
   Wallet,
-  Clock
+  Clock,
+  FlaskConical
 } from "lucide-react";
 import { useState, useMemo, useRef, useEffect } from "react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
+import { useInspections } from "@/lib/contexts/InspectionsContext";
 import { analyzeBusinessData } from "@/ai/flows/ai-data-assistant";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
@@ -44,12 +46,13 @@ export default function AiInsightsPage() {
   const { jobs } = useJobs();
   const { clients } = useClients();
   const { services } = useServices();
+  const { reports } = useInspections();
   const { toast } = useToast();
   
   const [messages, setMessages] = useState<Message[]>([
     {
       role: 'assistant',
-      content: "Buongiorno! Sono l'Assistente Analitico di Vinsystem. Posso aiutarti ad analizzare l'andamento delle vendite, controllare gli insoluti, monitorare lo scadenzario (per cliente, città o tipologia) o confrontare i prezzi storici. Cosa desideri approfondire oggi?",
+      content: "Buongiorno! Sono l'Assistente Analitico di Vinsystem. Posso aiutarti ad analizzare l'andamento delle vendite, controllare gli insoluti, monitorare lo scadenzario o analizzare i campionamenti tecnici (effettuati e da fare). Cosa desideri approfondire oggi?",
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     }
   ]);
@@ -89,13 +92,24 @@ export default function AiInsightsPage() {
       }))
     }));
 
+    // Includiamo i verbali per i campionamenti effettuati
+    const compactReports = reports.filter(r => r.status !== 'draft').map(r => ({
+      id: r.id,
+      cid: r.clientId,
+      d: r.date,
+      has_t: (r.inspectionData?.tamponi?.length || 0) > 0,
+      has_w: (r.inspectionData?.prelieviAcqua?.length || 0) > 0,
+      has_f: (r.inspectionData?.prelieviAlimenti?.length || 0) > 0,
+    }));
+
     return JSON.stringify({
       ts: new Date().toISOString(),
       srv: compactServices,
       cli: compactClients,
-      jobs: compactJobs.slice(0, 150) // Estendiamo leggermente il limite per includere più storico
+      jobs: compactJobs.slice(0, 150),
+      rep: compactReports.slice(0, 100)
     });
-  }, [jobs, clients, services]);
+  }, [jobs, clients, services, reports]);
 
   const handleSendMessage = async () => {
     if (!input.trim() || isTyping) return;
@@ -136,11 +150,12 @@ export default function AiInsightsPage() {
   };
 
   const suggestedQuestions = [
-    "Quali scadenze abbiamo in provincia di Bari il prossimo mese?",
-    "Elenca le scadenze tecniche per il cliente Rossi Srl.",
-    "Quanti corsi HACCP sono previsti a Milano nel prossimo trimestre?",
-    "Qual è il totale degli insoluti per la provincia di Roma?",
-    "Mostra le scadenze in sospeso raggruppate per tipologia di servizio."
+    "Quali prezzi sono stati applicati per il servizio DVR nell'ultimo anno?",
+    "Qual è il prezzo medio applicato al cliente Rossi Srl?",
+    "Elenca i campionamenti di acqua effettuati nell'ultimo mese.",
+    "Quali tamponi ambientali sono ancora da eseguire a Milano?",
+    "Mostrami gli insoluti raggruppati per provincia.",
+    "Quali scadenze tecniche abbiamo in provincia di Bari?"
   ];
 
   return (
@@ -153,7 +168,7 @@ export default function AiInsightsPage() {
             </div>
             <div>
               <h1 className="text-3xl font-black tracking-tighter">AI Insights</h1>
-              <p className="text-muted-foreground font-medium text-sm">Analisi intelligente di vendite, prezzi, scadenze e territori.</p>
+              <p className="text-muted-foreground font-medium text-sm">Analisi intelligente di vendite, prezzi, scadenze e campionamenti.</p>
             </div>
           </div>
           <div className="flex gap-2">
@@ -237,7 +252,7 @@ export default function AiInsightsPage() {
                 <div className="relative flex-1">
                   <MessageSquare className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
                   <Input 
-                    placeholder="Chiedi all'AI: es. 'Mostrami le scadenze di Bari per tipologia'"
+                    placeholder="Chiedi all'AI: es. 'Mostrami i campionamenti di acqua fatti questo mese'"
                     className="h-14 pl-12 rounded-[1.5rem] bg-white border-none shadow-inner text-base font-medium focus-visible:ring-primary"
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
@@ -279,23 +294,23 @@ export default function AiInsightsPage() {
             <Card className="border-none shadow-lg rounded-[2rem] bg-gradient-to-br from-primary to-[#61B9ED] text-white overflow-hidden">
               <CardContent className="p-6 space-y-4">
                 <div className="bg-white/20 p-2.5 rounded-xl w-fit">
-                  <Wallet className="h-6 w-6" />
+                  <FlaskConical className="h-6 w-6" />
                 </div>
                 <div className="space-y-1">
-                  <h4 className="font-black uppercase text-sm tracking-tight">Geolocalizzazione</h4>
+                  <h4 className="font-black uppercase text-sm tracking-tight">Campionamenti</h4>
                   <p className="text-[10px] text-white/80 leading-relaxed font-medium">
-                    L'assistente ora analizza i dati filtrandoli per città e provincia, identificando le zone con maggior carico di scadenze o insoluti.
+                    L'assistente ora analizza i verbali d'ispezione per fornirti lo stato reale dei campionamenti effettuati sul territorio.
                   </p>
                 </div>
                 <Separator className="bg-white/20" />
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <p className="text-[10px] font-black uppercase text-white/60">Clienti</p>
-                    <p className="text-lg font-black">{clients.length}</p>
+                    <p className="text-[10px] font-black uppercase text-white/60">Verbali</p>
+                    <p className="text-lg font-black">{reports.length}</p>
                   </div>
                   <div className="space-y-1">
-                    <p className="text-[10px] font-black uppercase text-white/60">Province</p>
-                    <p className="text-lg font-black">{new Set(clients.map(c => c.province)).size}</p>
+                    <p className="text-[10px] font-black uppercase text-white/60">Campioni</p>
+                    <p className="text-lg font-black">{jobs.filter(j => j.status === 'scheduled').flatMap(j => j.items || []).filter(i => ['TAMPONI', 'ACQUA', 'ALIMENTI'].includes(i.serviceId)).length}</p>
                   </div>
                 </div>
               </CardContent>

@@ -1,6 +1,6 @@
 'use server';
 /**
- * @fileOverview AI agent for analyzing business data (sales, prices, deadlines, payments, and territories).
+ * @fileOverview AI agent for analyzing business data (sales, prices, deadlines, payments, and technical samplings).
  *
  * - analyzeBusinessData - Handles query processing using current data context.
  * - AnalyzeBusinessDataInput - Input containing user query and data snapshot.
@@ -12,7 +12,7 @@ import {z} from 'genkit';
 
 const AnalyzeBusinessDataInputSchema = z.object({
   query: z.string().describe("La domanda dell'utente sui dati aziendali."),
-  context: z.string().describe("Snapshot dei dati correnti (contratti, servizi, scadenze, pagamenti, clienti con città/provincia) in formato JSON."),
+  context: z.string().describe("Snapshot dei dati correnti (contratti, servizi, scadenze, pagamenti, verbali, campionamenti) in formato JSON."),
 });
 export type AnalyzeBusinessDataInput = z.infer<typeof AnalyzeBusinessDataInputSchema>;
 
@@ -35,10 +35,10 @@ Il tuo compito è analizzare i dati aziendali forniti e rispondere in modo preci
 
 Puoi rispondere a domande su:
 1. Vendite e Fatturato: volumi, numero contratti, distribuzione geografica (Città e Province).
-2. Prezzi Storici: confrontare i prezzi applicati per lo stesso servizio in diversi contratti.
-3. Scadenzario Operativo: elencare scadenze imminenti, ritardi o volumi di lavoro futuri. 
-   - PUOI ELENCARE LE SCADENZE PER: Cliente, Tipologia di servizio (Categoria), Città e Provincia.
-4. Finanza e Incassi: analizzare lo stato dei pagamenti, identificare gli insoluti (rate scadute e non pagate) e calcolare il residuo da incassare, anche aggregato per territorio.
+2. Prezzi Storici: confrontare i prezzi applicati per lo stesso servizio in diversi contratti o per specifici clienti. Identifica il "prezzo medio" o il "miglior prezzo" applicato.
+3. Scadenzario Operativo: elencare scadenze imminenti, ritardi o volumi di lavoro futuri per Cliente, Tipologia, Città e Provincia.
+4. Finanza e Incassi: analizzare lo stato dei pagamenti, identificare gli insoluti (rate scadute e non pagate) e calcolare il residuo da incassare.
+5. Campionamenti Tecnici: elencare i campionamenti (Tamponi, Acqua, Alimenti) EFFETTUATI (incrociando i dati dei verbali 'rep') o DA EFFETTUARE (incrociando i dati dello scadenzario nei 'jobs' con sid 'TAMPONI', 'ACQUA', 'ALIMENTI').
 
 Ecco lo snapshot dei dati correnti:
 {{{context}}}
@@ -47,12 +47,13 @@ Domanda dell'utente:
 {{{query}}}
 
 Istruzioni operative:
-- Se l'utente chiede un elenco di scadenze per città o provincia, filtra i contratti/lavorazioni incrociando i dati dei clienti.
-- Se l'utente chiede per "Tipologia", fai riferimento alla categoria del servizio (campo 'c' in 'srv' mappato su 'sid' nelle lavorazioni).
+- Per i PREZZI: Cerca nel campo 'p' degli 'items' dentro 'jobs'. Se l'utente chiede il prezzo per un servizio, elenca le varie occorrenze trovate con i relativi prezzi.
+- Per i CAMPIONAMENTI EFFETTUATI: Guarda l'array 'rep'. Ogni elemento rappresenta un verbale. I campi 'has_t', 'has_w', 'has_f' indicano se sono stati fatti rispettivamente Tamponi, Acqua o Alimenti.
+- Per i CAMPIONAMENTI DA FARE: Guarda in 'jobs' gli elementi con sid 'TAMPONI', 'ACQUA', o 'ALIMENTI' che hanno stato 'st' = 'pending'.
+- Se l'utente chiede per "Città" o "Provincia", filtra i record incrociando i dati dei clienti in 'cli'.
 - Fornisci risposte basate esclusivamente sui dati presenti nel contesto fornito.
 - Usa un tono cordiale, preciso e orientato al business.
-- Per gli insoluti, calcola la differenza tra il valore totale lordo (V * 1.22) e quanto effettivamente incassato (acconti + pagamenti + rate pagate).
-- Se rilevi anomalie (es. prezzi troppo bassi in una certa provincia o ritardi gravi nelle scadenze di un cliente), segnalale negli insights.`,
+- Se rilevi anomalie (es. prezzi troppo bassi in una certa provincia o ritardi gravi nelle scadenze), segnalale negli insights.`,
 });
 
 const analyzeBusinessDataFlow = ai.defineFlow(
