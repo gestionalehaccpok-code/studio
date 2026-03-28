@@ -63,7 +63,8 @@ import {
   Wallet,
   CheckCircle2,
   TrendingUp,
-  Ban
+  Ban,
+  Send
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -122,7 +123,6 @@ interface PlannedItem {
   trainees?: TraineeInfo[];
   description?: string;
   suggestedPoint?: string;
-  reconciled?: boolean;
 }
 
 export default function ScadenzarioPage() {
@@ -149,7 +149,6 @@ export default function ScadenzarioPage() {
   const [subcategoryFilter, setSubcategoryFilter] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
-  
   const [typeFilter, setTypeFilter] = useState("all");
   const [samplingTypeFilter, setSamplingTypeFilter] = useState("all");
 
@@ -162,13 +161,7 @@ export default function ScadenzarioPage() {
   const [wizardStep, setStep] = useState(1);
   const [selectedClientId, setSelectedClientId] = useState<string>("");
   const [clientSearch, setClientSearch] = useState("");
-  
-  const [isServiceModalOpen, setIsServiceModalOpen] = useState(false);
   const [isSamplingModalOpen, setIsSamplingModalOpen] = useState(false);
-
-  // Trainee Import Modal
-  const [isImportTraineeModalOpen, setIsImportTraineeModalOpen] = useState(false);
-  const [selectedImportTraineeIds, setSelectedImportTraineeIds] = useState<string[]>([]);
 
   // Selection State
   const [selectedWizardCategory, setSelectedWizardCategory] = useState<string>("all");
@@ -185,8 +178,6 @@ export default function ScadenzarioPage() {
   const [selectedManageItem, setSelectedManageItem] = useState<any>(null);
   const [newStatus, setNewStatus] = useState<string>("");
   const [nonRenewalReason, setNonRenewalReason] = useState<string>("");
-  
-  // Advanced Editing States
   const [editDeadline, setEditDeadline] = useState("");
   const [editPrice, setEditPrice] = useState("");
   const [editDuration, setEditDuration] = useState("12");
@@ -237,7 +228,6 @@ export default function ScadenzarioPage() {
   }, [authUser, users]);
 
   const isAdminOrOffice = useMemo(() => currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio', [currentUserProfile]);
-  const isConsultantOrCapo = useMemo(() => currentUserProfile?.role === 'consulente' || currentUserProfile?.role === 'capo area', [currentUserProfile]);
 
   const accessibleClients = useMemo(() => {
     if (!currentUserProfile) return [];
@@ -358,45 +348,6 @@ export default function ScadenzarioPage() {
     return Array.from(new Set(allPendingItems.map(i => i.clientProvince?.toUpperCase()).filter(Boolean))).sort();
   }, [allPendingItems]);
 
-  const previousTraineesOfClient = useMemo(() => {
-    if (!selectedClientId) return [];
-    const trainees: TraineeInfo[] = [];
-    const seenNames = new Set<string>();
-    plannedItems.forEach(item => {
-      item.trainees?.forEach(t => {
-        if (t.name && !seenNames.has(t.name.toLowerCase())) {
-          trainees.push({ ...t, id: t.id || `curr-${Math.random()}` });
-          seenNames.add(t.name.toLowerCase());
-        }
-      });
-    });
-    const clientJobs = jobs.filter(j => j.clientId === selectedClientId && (j.status === 'scheduled' || j.status === 'active'));
-    clientJobs.forEach(j => {
-      j.items?.forEach(item => {
-        item.trainees?.forEach(t => {
-          if (t.name && !seenNames.has(t.name.toLowerCase())) {
-            trainees.push({ ...t, id: t.id || `hist-${Math.random()}` });
-            seenNames.add(t.name.toLowerCase());
-          }
-        });
-      });
-    });
-    return trainees;
-  }, [jobs, selectedClientId, plannedItems]);
-
-  const resetWizard = () => {
-    setStep(1);
-    setSelectedClientId("");
-    setClientSearch("");
-    setPlannedItems([]);
-    setSelectedWizardCategory("all");
-    setSelectedWizardSubcategory("all");
-    setTraineeForm({ name: "", birthPlace: "", birthDate: "", jobRole: "", email: "", phone: "" });
-    setEditingTraineeId(null);
-    setSamplingType('tamponi');
-    setSamplingAnalysisId("");
-  };
-
   const handleSelectClient = (clientId: string) => {
     setSelectedClientId(clientId);
     const clientContracts = jobs.filter(j => j.clientId === clientId && j.status === 'active');
@@ -409,7 +360,20 @@ export default function ScadenzarioPage() {
       if (!existingScheduledServiceIds.has(item.serviceId)) {
         const service = catalogServices.find(s => s.id === item.serviceId);
         const duration = service?.duration && service.duration !== 'none' ? parseInt(service.duration) : 12;
-        newPlannedItems.push({ id: `ITEM-IMPORT-${Date.now()}-${Math.random()}`, name: item.name, serviceId: item.serviceId, type: 'service', category: service?.category || 'Tecnico', subcategory: service?.subcategory || 'Altra', duration: duration, startDate: format(new Date(), 'yyyy-MM-dd'), repetitions: 2, price: item.price || 0, trainees: item.trainees || [], description: "" });
+        newPlannedItems.push({ 
+          id: `ITEM-IMPORT-${Date.now()}-${Math.random()}`, 
+          name: item.name, 
+          serviceId: item.serviceId, 
+          type: 'service', 
+          category: service?.category || 'Tecnico', 
+          subcategory: service?.subcategory || 'Altra', 
+          duration: duration, 
+          startDate: format(new Date(), 'yyyy-MM-dd'), 
+          repetitions: 2, 
+          price: item.price || 0, 
+          trainees: item.trainees || [], 
+          description: "" 
+        });
       }
     });
 
@@ -431,7 +395,22 @@ export default function ScadenzarioPage() {
     if (!analysis) return;
 
     const labels = { tamponi: 'Campionamento Tampone', acqua: 'Campionamento Acqua', alimenti: 'Campionamento Alimento' };
-    const newItem: PlannedItem = { id: `SAMP-${Date.now()}`, name: `${labels[samplingType]}: ${analysis.name}`, serviceId: samplingType.toUpperCase(), analysisId: samplingAnalysisId, type: 'sampling', category: 'Tecnico', subcategory: labels[samplingType], duration: 12, startDate: format(new Date(), 'yyyy-MM-dd'), repetitions: 2, price: 0, trainees: [], description: "", suggestedPoint: "" };
+    const newItem: PlannedItem = { 
+      id: `SAMP-${Date.now()}`, 
+      name: `${labels[samplingType]}: ${analysis.name}`, 
+      serviceId: samplingType.toUpperCase(), 
+      analysisId: samplingAnalysisId, 
+      type: 'sampling', 
+      category: 'Tecnico', 
+      subcategory: labels[samplingType], 
+      duration: 12, 
+      startDate: format(new Date(), 'yyyy-MM-dd'), 
+      repetitions: 2, 
+      price: 0, 
+      trainees: [], 
+      description: "", 
+      suggestedPoint: "" 
+    };
     setPlannedItems([...plannedItems, newItem]);
     setIsSamplingModalOpen(false);
     setSamplingAnalysisId("");
@@ -443,83 +422,6 @@ export default function ScadenzarioPage() {
 
   const handleRemovePlannedItem = (id: string) => {
     setPlannedItems(plannedItems.filter(item => item.id !== id));
-  };
-
-  const handleAddOrUpdateTrainee = (itemId: string) => {
-    if (!traineeForm.name) return;
-    const item = plannedItems.find(i => i.id === itemId);
-    if (!item) return;
-
-    let updatedTrainees = [...(item.trainees || [])];
-    if (editingTraineeId && editingTraineeId.itemId === itemId) {
-      updatedTrainees = updatedTrainees.map(t => t.id === editingTraineeId.traineeId ? { ...traineeForm, id: t.id } : t);
-      setEditingTraineeId(null);
-      toast({ title: "Corsista Aggiornato" });
-    } else {
-      updatedTrainees.push({ ...traineeForm, id: `TRN-${Date.now()}` });
-      toast({ title: "Corsista Aggiunto" });
-    }
-
-    handleUpdatePlannedItem(itemId, { trainees: updatedTrainees });
-    setTraineeForm({ name: "", birthPlace: "", birthDate: "", jobRole: "", email: "", phone: "" });
-  };
-
-  const startEditTrainee = (itemId: string, trainee: TraineeInfo) => {
-    setTraineeForm({ ...trainee });
-    setEditingTraineeId({ itemId, traineeId: trainee.id! });
-  };
-
-  const handleTraineeAiScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !targetTraineeItemId) return;
-    setIsScanningTrainees(true);
-    const reader = new FileReader();
-    reader.onload = async (event) => {
-      const base64 = event.target?.result as string;
-      try {
-        const result = await extractTraineeData({ imageDataUri: base64 });
-        if (result.trainees && result.trainees.length > 0) {
-          const extracted = result.trainees[0];
-          setTraineeForm({ ...traineeForm, name: extracted.name || "", birthPlace: extracted.birthPlace || "", birthDate: extracted.birthDate || "", email: extracted.email || traineeForm.email, phone: extracted.phone || traineeForm.phone });
-          toast({ title: "Dati Estratti con AI", description: "Verifica i campi compilati e clicca su 'Aggiungi Corsista' per confermare." });
-        } else {
-          toast({ title: "Nessun dato trovato", variant: "destructive" });
-        }
-      } catch (err) {
-        toast({ title: "Errore Scansione", variant: "destructive" });
-      } finally {
-        setIsScanningTrainees(false);
-        if (traineeFileInputRef.current) traineeFileInputRef.current.value = "";
-      }
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handleTraineeExcelImport = (e: React.ChangeEvent<HTMLInputElement>, itemId: string) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (evt) => {
-      const bstr = evt.target?.result;
-      const wb = XLSX.read(bstr, { type: 'binary', cellDates: true });
-      const ws = wb.Sheets[wb.SheetNames[0]];
-      const data = XLSX.utils.sheet_to_json(ws);
-      const importedTrainees = data.map((row: any) => {
-        const findKey = (search: string) => Object.keys(row).find(k => k.toLowerCase().replace(/\s/g, '') === search.toLowerCase().replace(/\s/g, ''));
-        const getName = () => row[findKey('nominativo')] || row[findKey('nome')] || "";
-        const getJob = () => row[findKey('mansione')] || "";
-        const getBirthPlace = () => row[findKey('luogodinascita')] || row[findKey('luogo')] || "";
-        const getBirthDate = () => { const val = row[findKey('datadinascita')] || row[findKey('data')] || ""; return val instanceof Date ? format(val, 'yyyy-MM-dd') : val; };
-        return { id: `TRN-XLS-${Date.now()}-${Math.random()}`, name: String(getName()), jobRole: String(getJob()), birthPlace: String(getBirthPlace()), birthDate: String(getBirthDate()), email: String(row[findKey('email')] || ""), phone: String(row[findKey('telefono')] || row[findKey('cellulare')] || ""), isFree: false };
-      }).filter(t => t.name);
-      if (importedTrainees.length > 0) {
-        const item = plannedItems.find(i => i.id === itemId);
-        if (item) handleUpdatePlannedItem(itemId, { trainees: [...(item.trainees || []), ...importedTrainees] });
-        toast({ title: "Importazione Completata", description: `Caricati ${importedTrainees.length} corsisti.` });
-      }
-    };
-    reader.readAsBinaryString(file);
-    if (traineeExcelInputRef.current) traineeExcelInputRef.current.value = "";
   };
 
   const handleFinalizeSchedule = () => {
@@ -621,6 +523,93 @@ export default function ScadenzarioPage() {
     updateJob(job.id, { items: nextItems });
     setIsManageModalOpen(false);
     toast({ title: "Scadenza Aggiornata" });
+  };
+
+  const handleSendRectification = async () => {
+    if (!rectifyReason.trim() || !targetRectifyItem || !currentUserProfile) return;
+    
+    setIsSendingRectify(true);
+    try {
+      const msgText = `RICHIESTA RETTIFICA SCADENZA:\nProtocollo: ${targetRectifyItem.jobId}\nCliente: ${targetRectifyItem.clientName}\nServizio: ${targetRectifyItem.serviceName}\nData Attuale: ${safeFormatDate(targetRectifyItem.deadline)}\n\nMotivazione: ${rectifyReason.trim()}`;
+
+      addNotification({
+        title: "Richiesta Rettifica Scadenza",
+        message: msgText,
+        type: 'rectification',
+        metadata: {
+          contractId: targetRectifyItem.jobId,
+          clientId: targetRectifyItem.clientId,
+          clientName: targetRectifyItem.clientName,
+          serviceName: targetRectifyItem.serviceName,
+          deadline: targetRectifyItem.deadline,
+          reason: rectifyReason.trim(),
+          authorId: currentUserProfile.id,
+          authorName: currentUserProfile.name
+        }
+      });
+
+      setIsRectifyModalOpen(false);
+      setRectifyReason("");
+      setTargetRectifyItem(null);
+      toast({ title: "Richiesta Inviata", description: "L'ufficio è stato informato della richiesta di variazione." });
+    } catch (err) {
+      toast({ title: "Errore", description: "Impossibile inviare la richiesta.", variant: "destructive" });
+    } finally {
+      setIsSendingRectify(false);
+    }
+  };
+
+  const handleTraineeAiScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !targetTraineeItemId) return;
+    setIsScanningTrainees(true);
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      const base64 = event.target?.result as string;
+      try {
+        const result = await extractTraineeData({ imageDataUri: base64 });
+        if (result.trainees && result.trainees.length > 0) {
+          const extracted = result.trainees[0];
+          setTraineeForm({ ...traineeForm, name: extracted.name || "", birthPlace: extracted.birthPlace || "", birthDate: extracted.birthDate || "", email: extracted.email || traineeForm.email, phone: extracted.phone || traineeForm.phone });
+          toast({ title: "Dati Estratti con AI", description: "Verifica i campi compilati e clicca su 'Aggiungi Corsista' per confermare." });
+        } else {
+          toast({ title: "Nessun dato trovato", variant: "destructive" });
+        }
+      } catch (err) {
+        toast({ title: "Errore Scansione", variant: "destructive" });
+      } finally {
+        setIsScanningTrainees(false);
+        if (fileInputRef.current) fileInputRef.current.value = "";
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleTraineeExcelImport = (e: React.ChangeEvent<HTMLInputElement>, itemId: string) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      const bstr = evt.target?.result;
+      const wb = XLSX.read(bstr, { type: 'binary', cellDates: true });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const data = XLSX.utils.sheet_to_json(ws);
+      const importedTrainees = data.map((row: any) => {
+        const findKey = (search: string) => Object.keys(row).find(k => k.toLowerCase().replace(/\s/g, '') === search.toLowerCase().replace(/\s/g, ''));
+        const getName = () => row[findKey('nominativo')] || row[findKey('nome')] || "";
+        const getJob = () => row[findKey('mansione')] || "";
+        const getBirthPlace = () => row[findKey('luogodinascita')] || row[findKey('luogo')] || "";
+        const getBirthDate = () => { const val = row[findKey('datadinascita')] || row[findKey('data')] || ""; return val instanceof Date ? format(val, 'yyyy-MM-dd') : val; };
+        return { id: `TRN-XLS-${Date.now()}-${Math.random()}`, name: String(getName()), jobRole: String(getJob()), birthPlace: String(getBirthPlace()), birthDate: String(getBirthDate()), email: String(row[findKey('email')] || ""), phone: String(row[findKey('telefono')] || row[findKey('cellulare')] || ""), isFree: false };
+      }).filter(t => t.name);
+      if (importedTrainees.length > 0) {
+        const item = plannedItems.find(i => i.id === itemId);
+        if (item) handleUpdatePlannedItem(itemId, { trainees: [...(item.trainees || []), ...importedTrainees] });
+        toast({ title: "Importazione Completata", description: `Caricati ${importedTrainees.length} corsisti.` });
+      }
+    };
+    reader.readAsBinaryString(file);
+    if (traineeExcelInputRef.current) traineeExcelInputRef.current.value = "";
   };
 
   const handleExportExcel = () => {
@@ -746,11 +735,15 @@ export default function ScadenzarioPage() {
             <div className="p-6 border-t bg-slate-50/30 flex items-center justify-between">
               <div className="text-xs font-bold text-slate-500">Mostrati {paginatedItems.length} di {filteredItems.length} elementi</div>
               <div className="flex items-center gap-2">
-                <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setCurrentPage(1)} disabled={currentPage === 1}><ChevronsLeft className="h-4 w-4" /></Button>
-                <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))} disabled={currentPage === 1}><ChevronLeft className="h-4 w-4" /></Button>
-                <span className="text-xs font-black text-primary mx-2">{currentPage} / {totalPages || 1}</span>
-                <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))} disabled={currentPage === totalPages || totalPages === 0}><ChevronRight className="h-4 w-4" /></Button>
-                <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages || totalPages === 0}><ChevronsRight className="h-4 w-4" /></Button>
+                <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(1)} disabled={currentPage === 1}><ChevronsLeft className="h-4 w-4" /></Button>
+                <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))} disabled={currentPage === 1}><ChevronLeft className="h-4 w-4" /></Button>
+                <div className="flex items-center gap-1 mx-2">
+                  <span className="text-xs font-black text-primary">{currentPage}</span>
+                  <span className="text-xs font-bold text-slate-400">/</span>
+                  <span className="text-xs font-bold text-slate-400">{totalPages || 1}</span>
+                </div>
+                <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))} disabled={currentPage === totalPages || totalPages === 0}><ChevronRight className="h-4 w-4" /></Button>
+                <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages || totalPages === 0}><ChevronsRight className="h-4 w-4" /></Button>
               </div>
             </div>
           </CardContent>
