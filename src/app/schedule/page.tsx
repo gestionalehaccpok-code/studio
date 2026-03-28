@@ -799,7 +799,17 @@ export default function ScadenzarioPage() {
                     <TableCell className="pl-6"><span className="font-black text-primary text-sm">{safeFormatDate(item.deadline)}</span></TableCell>
                     <TableCell><Badge variant="outline" className={cn("uppercase text-[9px] font-black px-2 py-0.5 border-none", item.status === 'completed' ? "bg-green-50 text-green-700" : item.status === 'in_progress' ? "bg-blue-50 text-blue-700" : item.status === 'not_renewed' ? "bg-red-50 text-red-700" : "bg-orange-50 text-orange-700")}>{item.status.replace('_', ' ')}</Badge></TableCell>
                     <TableCell><div className="flex flex-col"><span className="font-bold text-slate-700 uppercase text-xs">{item.clientName}</span><span className="text-[9px] font-black text-muted-foreground uppercase">{item.clientCity}</span></div></TableCell>
-                    <TableCell><div className="flex flex-col"><span className="text-xs font-bold uppercase text-slate-600">{item.serviceName}</span>{item.suggestedPoint && (<span className="text-[9px] font-black text-blue-600 uppercase mt-0.5">Punto: {item.suggestedPoint}</span>)}</div></TableCell>
+                    <TableCell>
+                      <div className="flex flex-col">
+                        <span className="text-xs font-bold uppercase text-slate-600">{item.serviceName}</span>
+                        {item.traineeName && (
+                          <span className="text-[10px] font-black text-primary uppercase mt-0.5 flex items-center gap-1">
+                            <Users className="h-2.5 w-2.5" /> {item.traineeName}
+                          </span>
+                        )}
+                        {item.suggestedPoint && (<span className="text-[9px] font-black text-blue-600 uppercase mt-0.5">Punto: {item.suggestedPoint}</span>)}
+                      </div>
+                    </TableCell>
                     <TableCell><span className="text-[10px] font-black uppercase text-slate-500">{item.consultantName}</span></TableCell>
                     <TableCell><span className="text-xs font-black text-slate-700">€{item.price.toLocaleString('it-IT')}</span></TableCell>
                     <TableCell className="text-right pr-6">
@@ -941,7 +951,7 @@ export default function ScadenzarioPage() {
               <div className="p-8 space-y-8 bg-white">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                   <div className="space-y-6">
-                    <h4 className="text-[10px] font-black uppercase text-slate-400 border-b pb-2 tracking-widest">Informazioni</h4>
+                    <h4 className="text-[10px] font-black uppercase text-slate-400 border-b pb-2 tracking-widest">Informazioni Operative</h4>
                     <div className="space-y-4">
                       <div className="space-y-1"><Label className="text-[10px] uppercase">Prestazione</Label><p className="font-bold text-slate-800 uppercase text-sm leading-tight">{selectedManageItem?.serviceName}</p></div>
                       {isAdminOrOffice ? (
@@ -974,11 +984,54 @@ export default function ScadenzarioPage() {
                     </div>
                   </div>
                 </div>
+
+                {selectedManageItem?.traineeDetails && (
+                  <div className="space-y-4 pt-4 border-t border-dashed">
+                    <h4 className="text-[10px] font-black uppercase text-primary flex items-center gap-2 tracking-widest">
+                      <Users className="h-3 w-3" /> Dati Anagrafici Corsista
+                    </h4>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-6 rounded-[2rem] border border-slate-100 shadow-inner">
+                      <div className="space-y-1">
+                        <Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Nominativo</Label>
+                        <p className="text-sm font-black uppercase text-slate-800">{selectedManageItem.traineeDetails.name}</p>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Mansione</Label>
+                        <p className="text-xs font-bold uppercase text-slate-600">{selectedManageItem.traineeDetails.jobRole || 'N/D'}</p>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Luogo e Data Nascita</Label>
+                        <p className="text-xs font-medium uppercase text-slate-600">
+                          {selectedManageItem.traineeDetails.birthPlace || 'N/D'} • {selectedManageItem.traineeDetails.birthDate || 'N/D'}
+                        </p>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Contatti</Label>
+                        <div className="flex flex-col gap-1 mt-1">
+                          {selectedManageItem.traineeDetails.email && (
+                            <span className="text-[10px] font-medium flex items-center gap-1.5 text-primary lowercase">
+                              <Mail className="h-3 w-3" /> {selectedManageItem.traineeDetails.email}
+                            </span>
+                          )}
+                          {selectedManageItem.traineeDetails.phone && (
+                            <span className="text-[10px] font-medium flex items-center gap-1.5 text-slate-600">
+                              <Phone className="h-3 w-3" /> {selectedManageItem.traineeDetails.phone}
+                            </span>
+                          )}
+                          {!selectedManageItem.traineeDetails.email && !selectedManageItem.traineeDetails.phone && (
+                            <span className="text-xs italic text-slate-400">Nessun contatto</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 {isAdminOrOffice && newStatus !== 'not_renewed' && (
                   <div className="p-6 bg-primary/5 rounded-[2rem] border border-primary/10 space-y-4">
-                    <div className="flex items-center justify-between"><div className="flex items-center gap-2 text-primary font-black uppercase text-[10px] tracking-widest"><RefreshCw className="h-4 w-4" /> Auto-Rinnovo</div><Switch checked={syncFuture} onCheckedChange={setSyncFuture} /></div>
+                    <div className="flex items-center justify-between"><div className="flex items-center gap-2 text-primary font-black uppercase text-[10px] tracking-widest"><RefreshCw className="h-4 w-4" /> Auto-Rinnovo Ricorsivo</div><Switch checked={syncFuture} onCheckedChange={setSyncFuture} /></div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-in fade-in">
-                      <div className="space-y-2"><Label className="text-[9px] font-black uppercase text-slate-400">Intervallo (Mesi)</Label>
+                      <div className="space-y-2"><Label className="text-[9px] font-black uppercase text-slate-400">Prossimo Intervallo (Mesi)</Label>
                         <Select value={editDuration} onValueChange={setEditDuration}>
                           <SelectTrigger className="h-10 rounded-xl bg-white"><SelectValue /></SelectTrigger>
                           <SelectContent><ScrollArea className="h-64">{FREQUENCY_OPTIONS.map(m => (<SelectItem key={m} value={m.toString()}>{m} Mesi</SelectItem>))}</ScrollArea></SelectContent>
@@ -989,14 +1042,14 @@ export default function ScadenzarioPage() {
                 )}
               </div>
             </ScrollArea>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsManageModalOpen(false)}>Chiudi</Button><Button onClick={handleSaveManagement} className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-lg shadow-primary/20">Salva</Button></DialogFooter>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsManageModalOpen(false)}>Chiudi</Button><Button onClick={handleSaveManagement} className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-lg shadow-primary/20">Applica Modifiche</Button></DialogFooter>
           </DialogContent>
         </Dialog>
 
         <Dialog open={isRectifyModalOpen} onOpenChange={setIsRectifyModalOpen}>
           <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
-            <DialogHeader className="p-8 border-b bg-amber-50/50"><DialogTitle className="text-2xl font-black uppercase tracking-tight flex items-center gap-3"><Edit2 className="h-8 w-8 text-amber-600" /> Richiedi Rettifica</DialogTitle></DialogHeader>
-            <div className="p-8 space-y-6 bg-white"><div className="space-y-3"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Motivazione della Variazione *</Label><Textarea placeholder="Descrivi qui il motivo..." className="min-h-[150px] border-none bg-slate-50 shadow-inner rounded-xl p-4 font-medium" value={rectifyReason} onChange={e=>setRectifyReason(e.target.value)} /></div></div>
+            <DialogHeader className="p-8 border-b bg-amber-50/50"><DialogTitle className="text-2xl font-black uppercase tracking-tight flex items-center gap-3"><Edit2 className="h-8 w-8 text-amber-600" /> Richiedi Rettifica Scadenza</DialogTitle></DialogHeader>
+            <div className="p-8 space-y-6 bg-white"><div className="space-y-3"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Motivazione della Variazione *</Label><Textarea placeholder="Descrivi qui il motivo dello spostamento data o della modifica prezzo..." className="min-h-[150px] border-none bg-slate-50 shadow-inner rounded-xl p-4 font-medium" value={rectifyReason} onChange={e=>setRectifyReason(e.target.value)} /></div></div>
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsRectifyModalOpen(false)}>Annulla</Button><Button onClick={handleSendRectification} disabled={!rectifyReason.trim() || isSendingRectify} className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl h-12 shadow-lg shadow-amber-200">{isSendingRectify ? <Loader2 className="h-4 w-4 animate-spin" /> : "Invia Richiesta"}</Button></DialogFooter>
           </DialogContent>
         </Dialog>
