@@ -92,16 +92,6 @@ export default function AiInsightsPage() {
       }))
     }));
 
-    // Includiamo i verbali per i campionamenti effettuati come conferma storica
-    const compactReports = reports.filter(r => r.status !== 'draft').map(r => ({
-      id: r.id,
-      cid: r.clientId,
-      d: r.date,
-      has_t: (r.inspectionData?.tamponi?.length || 0) > 0,
-      has_w: (r.inspectionData?.prelieviAcqua?.length || 0) > 0,
-      has_f: (r.inspectionData?.prelieviAlimenti?.length || 0) > 0,
-    }));
-
     // Includiamo le definizioni dei campionamenti dalle impostazioni
     const compactSamplingSettings = {
       t: inspectionSettings.tamponi.map(a => a.name),
@@ -113,11 +103,10 @@ export default function AiInsightsPage() {
       ts: new Date().toISOString(),
       srv: compactServices,
       cli: compactClients,
-      jobs: compactJobs.slice(0, 300), // Aumentato limite per includere più scadenze
-      rep: compactReports.slice(0, 100),
+      jobs: compactJobs.slice(0, 400), // Aumentato limite per dare più contesto
       samp_cfg: compactSamplingSettings
     });
-  }, [jobs, clients, services, reports, inspectionSettings]);
+  }, [jobs, clients, services, inspectionSettings]);
 
   const handleSendMessage = async () => {
     if (!input.trim() || isTyping) return;
@@ -158,12 +147,12 @@ export default function AiInsightsPage() {
   };
 
   const suggestedQuestions = [
-    "Mostrami tutte le pianificazioni dello scadenzario per Rossi Srl.",
-    "Quali campionamenti tecnici sono previsti a Milano indipendentemente dai contratti?",
-    "Elenca i tamponi ambientali da fare nel prossimo trimestre.",
-    "Quali scadenze tecniche non hanno un contratto attivo collegato?",
-    "Qual è il valore totale delle prestazioni pianificate questo mese?",
-    "Chi sono i clienti con più scadenze pendenti in provincia di Bari?"
+    "Mostrami tutti i campionamenti tecnici pianificati per Rossi Srl.",
+    "Quali tamponi ambientali sono stati effettuati negli ultimi 3 mesi?",
+    "Elenca le analisi dell'acqua da fare a Milano nel prossimo trimestre.",
+    "Quali scadenze tecniche pendenti non sono legate a un contratto attivo?",
+    "Confronta i prezzi applicati per il servizio 'Legionella' tra i vari clienti.",
+    "Chi sono i clienti con più campionamenti da effettuare in provincia di Bari?"
   ];
 
   return (
@@ -260,7 +249,7 @@ export default function AiInsightsPage() {
                 <div className="relative flex-1">
                   <MessageSquare className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
                   <Input 
-                    placeholder="Chiedi all'AI: es. 'Quali scadenze abbiamo pianificato a Milano?'"
+                    placeholder="Chiedi all'AI: es. 'Mostrami i campionamenti da fare a Milano'"
                     className="h-14 pl-12 rounded-[1.5rem] bg-white border-none shadow-inner text-base font-medium focus-visible:ring-primary"
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
@@ -307,7 +296,7 @@ export default function AiInsightsPage() {
                 <div className="space-y-1">
                   <h4 className="font-black uppercase text-sm tracking-tight">Fonte Dati: Globale</h4>
                   <p className="text-[10px] text-white/80 leading-relaxed font-medium">
-                    L'assistente analizza lo Scadenzario Centrale comprensivo di tutte le pianificazioni ricorrenti, anche quelle svincolate da contratti attivi.
+                    L'assistente analizza lo Scadenzario Centrale inclusi tutti i movimenti tecnici pianificati e i prezzi storici.
                   </p>
                 </div>
                 <Separator className="bg-white/20" />
