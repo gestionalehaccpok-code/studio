@@ -51,7 +51,7 @@ export default function AiInsightsPage() {
   const [messages, setMessages] = useState<Message[]>([
     {
       role: 'assistant',
-      content: "Buongiorno! Sono l'Assistente Analitico di Vinsystem. Utilizzo lo Scadenzario Centrale come fonte primaria per monitorare l'attività tecnica, i campionamenti effettuati, le scadenze future e l'andamento commerciale. Come posso aiutarti oggi?",
+      content: "Buongiorno! Sono l'Assistente Analitico di Vinsystem. Utilizzo lo Scadenzario Centrale come fonte primaria per monitorare l'attività tecnica, i campionamenti effettuati, le scadenze future, l'andamento commerciale e la formazione dei corsisti. Come posso aiutarti oggi?",
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     }
   ]);
@@ -88,7 +88,8 @@ export default function AiInsightsPage() {
             cat: srvInfo?.category || "Altro",
             p: i.price, 
             deadline: i.plannedDeadline, 
-            st: i.status 
+            st: i.status,
+            t: (i.trainees || []).map(trn => trn.name) // Elenco nomi corsisti
           };
         })
       };
@@ -103,7 +104,7 @@ export default function AiInsightsPage() {
     return JSON.stringify({
       ts: new Date().toISOString(),
       cli: compactClients,
-      jobs: compactJobs.slice(0, 800), // Inviato un set molto ampio
+      jobs: compactJobs.slice(0, 1000), // Inviato un set molto ampio
       samp_cfg: compactSamplingSettings
     });
   }, [jobs, clients, services, inspectionSettings]);
@@ -147,6 +148,7 @@ export default function AiInsightsPage() {
   };
 
   const suggestedQuestions = [
+    "Quali corsi ha fatto il corsista Mario Rossi?",
     "Quali campionamenti sono stati fatti per il cliente Rossi?",
     "Mostrami le prossime 10 scadenze dello scadenzario.",
     "Qual è il prezzo medio applicato per l'analisi Legionella?",
@@ -165,7 +167,7 @@ export default function AiInsightsPage() {
             </div>
             <div>
               <h1 className="text-3xl font-black tracking-tighter">AI Insights</h1>
-              <p className="text-muted-foreground font-medium text-sm">Analisi operativa e finanziaria basata sullo Scadenzario Centrale.</p>
+              <p className="text-muted-foreground font-medium text-sm">Analisi operativa, finanziaria e corsisti basata sullo Scadenzario Centrale.</p>
             </div>
           </div>
           <div className="flex gap-2">
@@ -249,7 +251,7 @@ export default function AiInsightsPage() {
                 <div className="relative flex-1">
                   <MessageSquare className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
                   <Input 
-                    placeholder="Chiedi all'AI: es. 'Quali sono i campionamenti fatti per Rossi?'"
+                    placeholder="Chiedi all'AI: es. 'Quali corsi ha fatto Mario Rossi?'"
                     className="h-14 pl-12 rounded-[1.5rem] bg-white border-none shadow-inner text-base font-medium focus-visible:ring-primary"
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
@@ -296,7 +298,7 @@ export default function AiInsightsPage() {
                 <div className="space-y-1">
                   <h4 className="font-black uppercase text-sm tracking-tight">Focus: Scadenzario</h4>
                   <p className="text-[10px] text-white/80 leading-relaxed font-medium">
-                    L'assistente analizza ogni riga dello Scadenzario Centrale per fornirti la storia tecnica e le scadenze di ogni cliente.
+                    L'assistente analizza ogni riga dello Scadenzario Centrale per fornirti la storia tecnica, le scadenze e i corsi dei partecipanti.
                   </p>
                 </div>
                 <Separator className="bg-white/20" />
