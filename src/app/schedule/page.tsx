@@ -58,7 +58,18 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
+import { 
+  AlertDialog, 
+  AlertDialogAction, 
+  AlertDialogCancel, 
+  AlertDialogContent, 
+  AlertDialogDescription, 
+  AlertDialogFooter, 
+  AlertDialogHeader, 
+  AlertDialogTitle, 
+  AlertDialogTrigger 
+} from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { Contract, ContractLineItem, Service, TraineeInfo } from "@/lib/types";
@@ -563,6 +574,17 @@ export default function ScadenzarioPage() {
     }
   };
 
+  const handleDeleteItem = (jobId: string, itemIndex: number) => {
+    const job = jobs.find(j => j.id === jobId);
+    if (!job || !job.items) return;
+
+    const nextItems = [...job.items];
+    nextItems.splice(itemIndex, 1);
+
+    updateJob(jobId, { items: nextItems });
+    toast({ title: "Movimento eliminato dallo scadenzario" });
+  };
+
   const handleExportExcel = () => {
     if (filteredItems.length === 0) return;
     const dataToExport = filteredItems.map(item => ({ 'Data Scadenza': safeFormatDate(item.deadline), 'Stato': item.status.replace('_', ' ').toUpperCase(), 'Cliente': item.clientName, 'Città': item.clientCity, 'Provincia': item.clientProvince, 'Regione': PROVINCE_TO_REGION[item.clientProvince?.toUpperCase() || ""] || "", 'Categoria': item.category, 'Servizio': item.serviceName, 'Corsista': item.traineeName || 'N/D', 'Punto Prelievo': item.suggestedPoint || 'N/D', 'Consulente': item.consultantName, 'Importo (€)': item.price }));
@@ -724,7 +746,41 @@ export default function ScadenzarioPage() {
                     <TableCell><div className="flex flex-col"><span className="text-xs font-bold uppercase text-slate-600">{item.serviceName}</span>{item.suggestedPoint && (<span className="text-[9px] font-black text-blue-600 uppercase mt-0.5 flex items-center gap-1"><MapPin className="h-2.5 w-2.5" /> Punto: {item.suggestedPoint}</span>)}{item.traineeName && (<span className="text-[10px] font-black text-primary uppercase mt-0.5">Corsista: {item.traineeName}</span>)}</div></TableCell>
                     <TableCell><span className="text-[10px] font-black uppercase text-slate-500">{item.consultantName}</span></TableCell>
                     <TableCell><span className="text-xs font-black text-slate-700">€{item.price.toLocaleString('it-IT')}</span></TableCell>
-                    <TableCell className="text-right pr-6"><div className="flex justify-end gap-1"><Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => openManageModal(item)} title="Gestisci Scadenza"><Settings2 className="h-4 w-4" /></Button>{isConsultantOrCapo && <Button variant="ghost" size="icon" className="h-8 w-8 text-amber-600" onClick={() => { setTargetRectifyItem(item); setIsRectifyModalOpen(true); }} title="Richiedi Rettifica"><Edit2 className="h-4 w-4" /></Button>}</div></TableCell>
+                    <TableCell className="text-right pr-6">
+                      <div className="flex justify-end gap-1">
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => openManageModal(item)} title="Gestisci Scadenza"><Settings2 className="h-4 w-4" /></Button>
+                        {isConsultantOrCapo && <Button variant="ghost" size="icon" className="h-8 w-8 text-amber-600" onClick={() => { setTargetRectifyItem(item); setIsRectifyModalOpen(true); }} title="Richiedi Rettifica"><Edit2 className="h-4 w-4" /></Button>}
+                        {isSuperadmin && (
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" title="Elimina Scadenza">
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                              <AlertDialogHeader>
+                                <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4">
+                                  <Trash2 className="h-8 w-8" />
+                                </div>
+                                <AlertDialogTitle className="text-2xl font-black">Elimina Movimento</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                  Sei sicuro di voler rimuovere definitivamente questa scadenza? L'azione è irreversibile e il movimento sparirà dallo scadenzario.
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-2xl border-t flex gap-2">
+                                <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
+                                <AlertDialogAction 
+                                  onClick={() => handleDeleteItem(item.jobId, item.itemIndex)} 
+                                  className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8"
+                                >
+                                  Elimina Ora
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        )}
+                      </div>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
