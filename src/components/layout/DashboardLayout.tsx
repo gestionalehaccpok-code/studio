@@ -22,7 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 
-const INACTIVITY_TIMEOUT = 15 * 60 * 1000; 
+const INACTIVITY_TIMEOUT = 30 * 60 * 1000; // 30 minuti
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useUser();
@@ -44,7 +44,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       await signOut(auth);
       toast({
         title: "Sessione Scaduta",
-        description: "Sei stato disconnesso per inattività.",
+        description: "Sei stato disconnesso per inattività (30 minuti).",
         variant: "destructive"
       });
       router.push("/login");
@@ -97,7 +97,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </div>
           
           <div className="relative">
-            {/* Effetto Aloni Orbitali */}
             <div className="absolute inset-0 rounded-full bg-primary/20 animate-ping duration-[3000ms]" />
             <div className="absolute inset-0 rounded-full bg-primary/10 animate-pulse duration-[2000ms] scale-150" />
             
