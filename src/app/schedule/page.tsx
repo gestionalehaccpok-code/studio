@@ -20,6 +20,7 @@ import {
   X, 
   PlusCircle, 
   ChevronRight, 
+  ChevronLeft,
   Check, 
   Briefcase, 
   Loader2, 
@@ -36,6 +37,7 @@ import {
   Beaker,
   Settings2,
   Edit2,
+  FileEdit,
   Euro,
   RefreshCw,
   Info,
@@ -176,6 +178,9 @@ export default function ScadenzarioPage() {
   const [targetRectifyItem, setTargetRectifyItem] = useState<any>(null);
   const [isSendingRectify, setIsSendingRectify] = useState(false);
 
+  const traineeFileInputRef = useRef<HTMLInputElement>(null);
+  const traineeExcelInputRef = useRef<HTMLInputElement>(null);
+
   useEffect(() => {
     setIsMounted(true);
     const now = new Date();
@@ -199,6 +204,7 @@ export default function ScadenzarioPage() {
 
   const isAdminOrOffice = useMemo(() => currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio', [currentUserProfile]);
   const isConsultantOrCapo = useMemo(() => currentUserProfile?.role === 'consulente' || currentUserProfile?.role === 'capo area', [currentUserProfile]);
+  const isSuperadmin = useMemo(() => currentUserProfile?.role === 'superadmin', [currentUserProfile]);
 
   const accessibleClients = useMemo(() => {
     if (!currentUserProfile) return [];
@@ -268,7 +274,6 @@ export default function ScadenzarioPage() {
     return items;
   }, [jobs, clients, currentUserProfile, isMounted, users, catalogServices, accessibleClients]);
 
-  // Dynamic filter options based on selections
   const provincesInSelectedRegion = useMemo(() => {
     if (regionFilter === "all") return Array.from(new Set(allPendingItems.map(i => i.clientProvince?.toUpperCase()).filter(Boolean))).sort();
     return Array.from(new Set(allPendingItems.filter(i => PROVINCE_TO_REGION[i.clientProvince?.toUpperCase() || ""] === regionFilter).map(i => i.clientProvince?.toUpperCase()).filter(Boolean))).sort();
@@ -586,7 +591,7 @@ export default function ScadenzarioPage() {
           <div><h1 className="text-3xl font-black tracking-tighter mb-2">Scadenzario Centrale</h1><p className="text-muted-foreground font-medium text-sm">Monitoraggio delle scadenze operative e dei cicli di campionamento.</p></div>
           <div className="flex gap-2">
             <Button variant="outline" className="rounded-xl h-11 px-6 gap-2 border-primary text-primary hover:bg-primary/5" onClick={handleExportExcel}><FileDown className="h-5 w-5" /> Esporta Excel</Button>
-            {isAdminOrOffice && (<Button className="rounded-xl shadow-lg h-11 px-6 gap-2" onClick={() => setIsNewDeadlineOpen(true)}><PlusCircle className="h-5 w-5" /> Nuova Pianificazione</Button>)}
+            {isAdminOrOffice && (<Button className="rounded-xl shadow-lg h-11 px-6 gap-2" onClick={() => setIsNewDeadlineOpen(true)}><PlusCircle className="h-4 w-4" /> Nuova Pianificazione</Button>)}
           </div>
         </div>
 
@@ -917,8 +922,8 @@ export default function ScadenzarioPage() {
           </DialogContent>
         </Dialog>
 
-        <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*" onChange={handleTraineeAiScan} />
-        <input type="file" className="hidden" ref={traineeExcelInputRef} accept=".xlsx,.xls" onChange={(e) => targetTraineeItemId && handleTraineeExcelImport(e, targetTraineeItemId)} />
+        <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*" />
+        <input type="file" className="hidden" ref={traineeExcelInputRef} accept=".xlsx,.xls" />
       </div>
     </DashboardLayout>
   );
