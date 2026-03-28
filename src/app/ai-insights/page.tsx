@@ -45,7 +45,7 @@ interface Message {
 export default function AiInsightsPage() {
   const { jobs } = useJobs();
   const { clients } = useClients();
-  const { services } = useServices();
+  const { services, inspectionSettings } = useServices();
   const { reports } = useInspections();
   const { toast } = useToast();
   
@@ -72,7 +72,6 @@ export default function AiInsightsPage() {
     const compactClients = clients.map(c => ({ id: c.id, n: c.name, prov: c.province, city: c.city }));
     
     // Includiamo dati finanziari e scadenze per l'analisi. 
-    // Includiamo esplicitamente 'scheduled' per i campionamenti tecnici.
     const compactJobs = jobs.filter(j => j.status !== 'draft').map(j => ({
       id: j.id,
       cid: j.clientId,
@@ -103,14 +102,22 @@ export default function AiInsightsPage() {
       has_f: (r.inspectionData?.prelieviAlimenti?.length || 0) > 0,
     }));
 
+    // Includiamo le definizioni dei campionamenti dalle impostazioni
+    const compactSamplingSettings = {
+      t: inspectionSettings.tamponi.map(a => a.name),
+      w: inspectionSettings.acqua.map(a => a.name),
+      f: inspectionSettings.alimenti.map(a => a.name)
+    };
+
     return JSON.stringify({
       ts: new Date().toISOString(),
       srv: compactServices,
       cli: compactClients,
-      jobs: compactJobs.slice(0, 200), // Aumentiamo leggermente il limite per includere più scadenze
-      rep: compactReports.slice(0, 100)
+      jobs: compactJobs.slice(0, 200),
+      rep: compactReports.slice(0, 100),
+      samp_cfg: compactSamplingSettings
     });
-  }, [jobs, clients, services, reports]);
+  }, [jobs, clients, services, reports, inspectionSettings]);
 
   const handleSendMessage = async () => {
     if (!input.trim() || isTyping) return;
@@ -153,7 +160,7 @@ export default function AiInsightsPage() {
   const suggestedQuestions = [
     "Quali campionamenti tecnici abbiamo effettuato per Rossi Srl?",
     "Elenca i tamponi ambientali da fare in provincia di Milano.",
-    "Quali prezzi medi abbiamo applicato per il servizio DVR quest'anno?",
+    "Quali analisi dell'acqua sono configurate nel sistema?",
     "Mostrami gli insoluti totali raggruppati per città.",
     "Qual è il residuo totale da incassare per i contratti di Bari?",
     "Quali scadenze tecniche sono in ritardo questo mese?"
@@ -298,20 +305,24 @@ export default function AiInsightsPage() {
                   <FlaskConical className="h-6 w-6" />
                 </div>
                 <div className="space-y-1">
-                  <h4 className="font-black uppercase text-sm tracking-tight">Campionamenti</h4>
+                  <h4 className="font-black uppercase text-sm tracking-tight">Configurazioni Tecniche</h4>
                   <p className="text-[10px] text-white/80 leading-relaxed font-medium">
-                    L'assistente ora analizza direttamente lo scadenzario tecnico per fornirti lo stato reale dei campionamenti effettuati e futuri.
+                    L'assistente ora riconosce tutte le tipologie di analisi (Tamponi, Acqua, Alimenti) configurate nelle impostazioni di sistema.
                   </p>
                 </div>
                 <Separator className="bg-white/20" />
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-3 gap-2">
                   <div className="space-y-1">
-                    <p className="text-[10px] font-black uppercase text-white/60">Verbali</p>
-                    <p className="text-lg font-black">{reports.length}</p>
+                    <p className="text-[10px] font-black uppercase text-white/60">Tamponi</p>
+                    <p className="text-lg font-black">{inspectionSettings.tamponi.length}</p>
                   </div>
                   <div className="space-y-1">
-                    <p className="text-[10px] font-black uppercase text-white/60">Pianificati</p>
-                    <p className="text-lg font-black">{jobs.filter(j => j.status === 'scheduled').flatMap(j => j.items || []).filter(i => ['TAMPONI', 'ACQUA', 'ALIMENTI'].includes(i.serviceId)).length}</p>
+                    <p className="text-[10px] font-black uppercase text-white/60">Acqua</p>
+                    <p className="text-lg font-black">{inspectionSettings.acqua.length}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-black uppercase text-white/60">Alimenti</p>
+                    <p className="text-lg font-black">{inspectionSettings.alimenti.length}</p>
                   </div>
                 </div>
               </CardContent>
