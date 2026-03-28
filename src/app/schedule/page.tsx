@@ -53,7 +53,8 @@ import {
   Clock,
   Ban,
   Send,
-  CheckCircle2
+  CheckCircle2,
+  AlertTriangle
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -195,9 +196,13 @@ export default function ScadenzarioPage() {
   useEffect(() => {
     setIsMounted(true);
     const now = new Date();
+    setStartDateRange(now);
+  }, []);
+
+  const setStartDateRange = (now: Date) => {
     setDateFrom(format(startOfMonth(now), 'yyyy-MM-dd'));
     setDateTo(format(endOfMonth(now), 'yyyy-MM-dd'));
-  }, []);
+  };
 
   const safeFormatDate = (dateStr: string) => {
     if (!dateStr || !isValid(parseISO(dateStr))) return "—";
@@ -462,6 +467,7 @@ export default function ScadenzarioPage() {
     setEditDuration(service?.duration && service.duration !== 'none' ? service.duration : "12");
     setEditNotes(item.assignmentNotes || "");
     setEditSuggestedPoint(item.suggestedPoint || "");
+    setNonRenewalReason("");
     setSyncFuture(true);
     setIsManageModalOpen(true);
   };
@@ -475,10 +481,32 @@ export default function ScadenzarioPage() {
     const itemIdx = selectedManageItem.itemIndex;
     const currentItem = nextItems[itemIdx];
     
+    const traineeId = currentItem.trainees?.[0]?.id;
+    const serviceId = currentItem.serviceId;
+    const currentDeadlineStr = currentItem.plannedDeadline;
+
     if (newStatus === 'not_renewed') {
       if (!nonRenewalReason.trim()) return;
       currentItem.status = 'not_renewed';
       currentItem.nonRenewalReason = nonRenewalReason.trim();
+      
+      // LOGIC: Cancella tutte le scadenze future PENDING per questo servizio/corsista in questo job
+      nextItems = nextItems.filter((it: any, idx: number) => {
+        if (idx === itemIdx) return true; // Mantieni quella che stiamo modificando ora
+        
+        const isSameService = it.serviceId === serviceId;
+        const isSameTrainee = (!traineeId && (!it.trainees || it.trainees.length === 0)) || 
+                             (traineeId && it.trainees?.[0]?.id === traineeId);
+        const isFuture = it.plannedDeadline > currentDeadlineStr;
+        const isPending = it.status === 'pending';
+
+        if (isSameService && isSameTrainee && isFuture && isPending) {
+          return false; // Elimina
+        }
+        return true;
+      });
+      
+      toast({ title: "Contratto non rinnovato", description: "Le occorrenze future sono state rimosse." });
     } else {
       currentItem.status = newStatus as any;
     }
@@ -489,7 +517,6 @@ export default function ScadenzarioPage() {
     if (newStatus === 'completed' && selectedManageItem.status !== 'completed') {
       const duration = parseInt(editDuration) || 12;
       const nextDate = addMonths(parseISO(currentItem.plannedDeadline!), duration);
-      const traineeId = currentItem.trainees?.[0]?.id;
 
       const hasExistingPending = jobs
         .filter(j => j.clientId === selectedManageItem.clientId && j.status === 'scheduled')
@@ -520,10 +547,9 @@ export default function ScadenzarioPage() {
     if (isAdminOrOffice) {
       currentItem.plannedDeadline = editDeadline;
       currentItem.price = parseFloat(editPrice) || 0;
-      if (syncFuture && job.status === 'scheduled') {
+      if (syncFuture && job.status === 'scheduled' && newStatus !== 'not_renewed') {
         const duration = parseInt(editDuration) || 12;
         const newBaseDate = parseISO(editDeadline);
-        const traineeId = currentItem.trainees?.[0]?.id; 
         let occurrenceCount = 1;
         for (let i = 0; i < nextItems.length; i++) {
           if (i <= itemIdx) continue;
@@ -939,6 +965,27 @@ export default function ScadenzarioPage() {
                     <h4 className="text-[10px] font-black uppercase text-slate-400 border-b pb-2 tracking-widest">Stato e Note Operative</h4>
                     <div className="space-y-4">
                       <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Stato Operativo</Label><Select value={newStatus} onValueChange={setNewStatus} disabled={!isAdminOrOffice}><SelectTrigger className="h-11 rounded-xl font-bold"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="pending" className="font-bold uppercase text-xs">In Attesa</SelectItem><SelectItem value="in_progress" className="font-bold uppercase text-xs">In Lavorazione</SelectItem><SelectItem value="completed" className="font-bold uppercase text-xs text-emerald-600">Eseguito / Completato</SelectItem><SelectItem value="not_renewed" className="font-bold uppercase text-xs text-destructive">Non Rinnovato</SelectItem></SelectContent></Select></div>
+                      
+                      {newStatus === 'not_renewed' && (
+                        <div className="space-y-4 animate-in slide-in-from-top-2">
+                          <div className="space-y-2">
+                            <Label className="text-[10px] font-black uppercase text-red-600 ml-1">Motivo del Mancato Rinnovo *</Label>
+                            <Textarea 
+                              value={nonRenewalReason} 
+                              onChange={e => setNonRenewalReason(e.target.value)} 
+                              placeholder="Inserisci la motivazione obbligatoria..." 
+                              className="min-h-[100px] border-red-100 bg-red-50/30 rounded-xl"
+                            />
+                          </div>
+                          <Alert variant="destructive" className="bg-red-50 border-red-100 rounded-xl">
+                            <AlertTriangle className="h-4 w-4 text-red-600" />
+                            <AlertDescription className="text-[10px] font-bold text-red-800 uppercase leading-relaxed">
+                              ATTENZIONE: Definendo questa scadenza come "Non Rinnovata", tutte le occorrenze future pianificate per questo servizio verranno eliminate definitivamente dallo scadenzario.
+                            </AlertDescription>
+                          </Alert>
+                        </div>
+                      )}
+
                       <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Note / Istruzioni per Operatore</Label><Textarea value={editNotes} onChange={e=>setEditNotes(e.target.value)} placeholder="Inserisci annotazioni, indicazioni tecniche o urgenze..." className="min-h-[120px] bg-slate-50 border-none shadow-inner rounded-xl" /></div>
                     </div>
                   </div>
