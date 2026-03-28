@@ -21,6 +21,8 @@ import {
   PlusCircle, 
   ChevronRight, 
   ChevronLeft,
+  ChevronsLeft,
+  ChevronsRight,
   Check, 
   Briefcase, 
   Loader2, 
@@ -44,8 +46,6 @@ import {
   Tag,
   Layers,
   ChevronDown,
-  ChevronsLeft,
-  ChevronsRight,
   MapPin,
   Globe,
   CalendarDays,
@@ -203,6 +203,7 @@ export default function ScadenzarioPage() {
   }, [authUser, users]);
 
   const isAdminOrOffice = useMemo(() => currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio', [currentUserProfile]);
+  const isCapoArea = useMemo(() => currentUserProfile?.role === 'capo area', [currentUserProfile]);
   const isConsultantOrCapo = useMemo(() => currentUserProfile?.role === 'consulente' || currentUserProfile?.role === 'capo area', [currentUserProfile]);
   const isSuperadmin = useMemo(() => currentUserProfile?.role === 'superadmin', [currentUserProfile]);
 
@@ -656,12 +657,19 @@ export default function ScadenzarioPage() {
               </Select>
             </div>
 
-            {(isAdminOrOffice) && (
+            {(isAdminOrOffice || isCapoArea) && (
               <div className="space-y-1.5">
                 <Label className="text-[10px] uppercase font-black flex items-center gap-1.5"><UserPlus className="h-3 w-3" /> Consulente</Label>
                 <Select value={consultantFilter} onValueChange={setConsultantFilter}>
                   <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutti" /></SelectTrigger>
-                  <SelectContent><SelectItem value="all">Tutti i consulenti</SelectItem>{users.filter(u=>u.role==='consulente'||u.role==='capo area').map(u=>(<SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>))}</SelectContent>
+                  <SelectContent>
+                    <SelectItem value="all">Tutti i consulenti</SelectItem>
+                    {users.filter(u => {
+                      if (isAdminOrOffice) return u.role === 'consulente' || u.role === 'capo area';
+                      if (isCapoArea) return u.id === currentUserProfile?.id || (currentUserProfile?.managedConsultantIds || []).includes(u.id);
+                      return false;
+                    }).map(u=>(<SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>))}
+                  </SelectContent>
                 </Select>
               </div>
             )}
