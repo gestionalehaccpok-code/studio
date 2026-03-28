@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -32,7 +33,7 @@ import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
-import { useInspections } from "@/lib/contexts/InspectionsContext";
+import { useUser } from "@/firebase";
 import { analyzeBusinessData } from "@/ai/flows/ai-data-assistant";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
@@ -49,12 +50,13 @@ export default function AiInsightsPage() {
   const { clients } = useClients();
   const { users } = useUsers();
   const { services, inspectionSettings } = useServices();
+  const { user: authUser } = useUser();
   const { toast } = useToast();
   
   const [messages, setMessages] = useState<Message[]>([
     {
       role: 'assistant',
-      content: "Buongiorno! Sono l'Assistente Analitico di Vinsystem. Posso analizzare lo Scadenzario Centrale per monitorare l'attività tecnica, i flussi finanziari e ora anche le performance di Consulenti, Capi Area e Ufficio. Come posso aiutarti oggi?",
+      content: "Buongiorno! Sono l'Assistente Analitico di Vinsystem. Posso analizzare lo Scadenzario Centrale per monitorare l'attività tecnica, i flussi finanziari e le performance del tuo portafoglio. Come posso aiutarti oggi?",
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     }
   ]);
@@ -68,23 +70,71 @@ export default function AiInsightsPage() {
     }
   }, [messages, isTyping]);
 
+  // Identifica l'utente corrente per il filtraggio dei dati
+  const currentUserProfile = useMemo(() => {
+    if (!authUser) return null;
+    return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
+  }, [authUser, users]);
+
+  // Calcola i dati accessibili in base al ruolo
+  const accessibleData = useMemo(() => {
+    if (!currentUserProfile) return { clients: [], jobs: [], users: [] };
+    
+    const role = currentUserProfile.role;
+    const myId = currentUserProfile.id;
+    const managedIds = currentUserProfile.managedConsultantIds || [];
+
+    let filteredClients = clients;
+    let filteredUsers = users;
+
+    if (role === 'superadmin' || role === 'ufficio') {
+      // Accesso totale
+      filteredClients = clients;
+      filteredUsers = users;
+    } else if (role === 'capo area') {
+      // Accesso a se stesso + team gestito
+      const teamIds = [myId, ...managedIds];
+      filteredClients = clients.filter(c => (c.assignedUserIds || []).some(uid => teamIds.includes(uid)));
+      filteredUsers = users.filter(u => teamIds.includes(u.id));
+    } else {
+      // Consulente: solo i propri dati
+      filteredClients = clients.filter(c => (c.assignedUserIds || []).includes(myId));
+      filteredUsers = users.filter(u => u.id === myId);
+    }
+
+    const clientIdsSet = new Set(filteredClients.map(c => c.id));
+    const teamIdsSet = role === 'capo area' ? new Set([myId, ...managedIds]) : new Set([myId]);
+
+    // Filtra i jobs (contratti/scadenze) in base alla visibilità clienti o creazione
+    const filteredJobs = jobs.filter(j => {
+      if (role === 'superadmin' || role === 'ufficio') return true;
+      return teamIdsSet.has(j.createdBy || "") || clientIdsSet.has(j.clientId);
+    });
+
+    return {
+      clients: filteredClients,
+      jobs: filteredJobs,
+      users: filteredUsers
+    };
+  }, [clients, jobs, users, currentUserProfile]);
+
   // Crea uno snapshot leggero ma completo dei dati per il contesto AI
   const dataSnapshot = useMemo(() => {
-    const compactClients = clients.map(c => ({ id: c.id, n: c.name, prov: c.province, city: c.city }));
-    const compactUsers = users.map(u => ({ id: u.id, n: u.name, r: u.role }));
+    const compactClients = accessibleData.clients.map(c => ({ id: c.id, n: c.name, prov: c.province, city: c.city }));
+    const compactUsers = accessibleData.users.map(u => ({ id: u.id, n: u.name, r: u.role }));
     
-    // Includiamo TUTTI i jobs (attivi, pianificati, archiviati) eccetto le bozze
-    const compactJobs = jobs.filter(j => j.status !== 'draft').map(j => {
-      const client = clients.find(c => c.id === j.clientId);
+    // Includiamo i jobs accessibili filtrando le bozze
+    const compactJobs = accessibleData.jobs.filter(j => j.status !== 'draft').map(j => {
+      const client = accessibleData.clients.find(c => c.id === j.clientId);
       return {
         id: j.id,
         cid: j.clientId,
-        cn: client?.name || "N/D", // Nome cliente diretto per facilitare l'AI
-        s: j.status, // active, scheduled, archived
-        v: j.value, // Valore Pratica
+        cn: client?.name || "N/D",
+        s: j.status,
+        v: j.value,
         d: j.startDate,
-        cb: j.createdBy, // Consulente creatore
-        ass: j.globalAssignedToIds, // Personale ufficio assegnato
+        cb: j.createdBy,
+        ass: j.globalAssignedToIds,
         pay_s: j.paymentStatus,
         items: (j.items || []).map(i => {
           const srvInfo = services.find(s => s.id === i.serviceId);
@@ -95,7 +145,7 @@ export default function AiInsightsPage() {
             p: i.price, 
             deadline: i.plannedDeadline, 
             st: i.status,
-            t: (i.trainees || []).map(trn => trn.name) // Elenco nomi corsisti
+            t: (i.trainees || []).map(trn => trn.name)
           };
         })
       };
@@ -109,12 +159,14 @@ export default function AiInsightsPage() {
 
     return JSON.stringify({
       ts: new Date().toISOString(),
+      role: currentUserProfile?.role,
+      user: currentUserProfile?.name,
       cli: compactClients,
       usr: compactUsers,
       jobs: compactJobs.slice(0, 1000),
       samp_cfg: compactSamplingSettings
     });
-  }, [jobs, clients, services, inspectionSettings, users]);
+  }, [accessibleData, services, inspectionSettings, currentUserProfile]);
 
   const handleSendMessage = async () => {
     if (!input.trim() || isTyping) return;
@@ -155,12 +207,12 @@ export default function AiInsightsPage() {
   };
 
   const suggestedQuestions = [
-    "Qual è il consulente che ha prodotto più fatturato questo mese?",
-    "Quante lavorazioni ha completato l'ufficio nell'ultima settimana?",
-    "Mostrami il carico di lavoro attuale del consulente Mario Rossi.",
-    "Quali pratiche sono assegnate a me (ufficio) e sono ancora pendenti?",
-    "Chi ha effettuato più campionamenti tecnici nel trimestre?",
-    "Quali corsi ha fatto il corsista Mario Bianchi?"
+    "Quali sono le mie scadenze tecniche più urgenti?",
+    "Mostrami il fatturato prodotto dai miei clienti questo mese.",
+    "Elenca i campionamenti effettuati per i miei clienti nell'ultimo trimestre.",
+    "Quali sono gli insoluti pendenti nel mio portafoglio clienti?",
+    "Analizza la produttività delle mie lavorazioni in ufficio.",
+    "Quali corsi hanno frequentato i corsisti dei miei clienti?"
   ];
 
   return (
@@ -173,12 +225,12 @@ export default function AiInsightsPage() {
             </div>
             <div>
               <h1 className="text-3xl font-black tracking-tighter">AI Insights</h1>
-              <p className="text-muted-foreground font-medium text-sm">Analisi operativa, finanziaria e performance del team basata sullo Scadenzario.</p>
+              <p className="text-muted-foreground font-medium text-sm">Analisi personalizzata su portafoglio, scadenze e performance del team.</p>
             </div>
           </div>
           <div className="flex gap-2">
             <Badge variant="outline" className="bg-white border-primary/20 text-primary font-black uppercase text-[10px] px-3">
-              Modello: Gemini 2.5 Flash
+              Ambito: {currentUserProfile?.role === 'superadmin' ? 'Globale' : 'Personale/Area'}
             </Badge>
           </div>
         </div>
@@ -257,7 +309,7 @@ export default function AiInsightsPage() {
                 <div className="relative flex-1">
                   <MessageSquare className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
                   <Input 
-                    placeholder="Chiedi all'AI: es. 'Qual è il consulente con più fatturato?'"
+                    placeholder="Chiedi all'AI: es. 'Quali sono le mie scadenze urgenti?'"
                     className="h-14 pl-12 rounded-[1.5rem] bg-white border-none shadow-inner text-base font-medium focus-visible:ring-primary"
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
@@ -279,7 +331,7 @@ export default function AiInsightsPage() {
           <div className="hidden lg:flex flex-col gap-6">
             <Card className="border-none shadow-lg rounded-[2rem] bg-white overflow-hidden">
               <CardHeader className="bg-slate-50 border-b pb-4">
-                <CardTitle className="text-xs font-black uppercase tracking-widest text-slate-500">Analisi Rapida Performance</CardTitle>
+                <CardTitle className="text-xs font-black uppercase tracking-widest text-slate-500">Analisi Rapida</CardTitle>
               </CardHeader>
               <CardContent className="p-4 space-y-2">
                 {suggestedQuestions.map((q, i) => (
@@ -304,18 +356,18 @@ export default function AiInsightsPage() {
                 <div className="space-y-1">
                   <h4 className="font-black uppercase text-sm tracking-tight">Focus: Produttività</h4>
                   <p className="text-[10px] text-white/80 leading-relaxed font-medium">
-                    Analisi del lavorato per Consulenti, Capi Area e Ufficio basata sui contratti creati e sui compiti checklist completati.
+                    Analisi del lavorato personalizzata basata sul tuo portafoglio clienti e sulle assegnazioni ufficio.
                   </p>
                 </div>
                 <Separator className="bg-white/20" />
                 <div className="grid grid-cols-2 gap-2">
                   <div className="space-y-1">
-                    <p className="text-[10px] font-black uppercase text-white/60">Utenti Team</p>
-                    <p className="text-lg font-black">{users.length}</p>
+                    <p className="text-[10px] font-black uppercase text-white/60">Miei Clienti</p>
+                    <p className="text-lg font-black">{accessibleData.clients.length}</p>
                   </div>
                   <div className="space-y-1">
                     <p className="text-[10px] font-black uppercase text-white/60">Righe Totali</p>
-                    <p className="text-lg font-black">{jobs.length}</p>
+                    <p className="text-lg font-black">{accessibleData.jobs.length}</p>
                   </div>
                 </div>
               </CardContent>
