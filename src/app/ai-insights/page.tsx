@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
 import { 
   Sparkles, 
   Send, 
@@ -19,7 +20,8 @@ import {
   MessageSquare,
   RefreshCw,
   TrendingUp,
-  AlertCircle
+  AlertCircle,
+  ChevronRight
 } from "lucide-react";
 import { useState, useMemo, useRef, useEffect } from "react";
 import { useJobs } from "@/lib/contexts/JobsContext";
