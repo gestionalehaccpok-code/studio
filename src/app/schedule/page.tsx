@@ -59,7 +59,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { 
   AlertDialog, 
   AlertDialogAction, 
@@ -74,7 +74,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { Contract, ContractLineItem, Service, TraineeInfo } from "@/lib/types";
-import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
@@ -490,20 +490,14 @@ export default function ScadenzarioPage() {
       currentItem.status = 'not_renewed';
       currentItem.nonRenewalReason = nonRenewalReason.trim();
       
-      // LOGIC: Cancella tutte le scadenze future PENDING per questo servizio/corsista in questo job
       nextItems = nextItems.filter((it: any, idx: number) => {
-        if (idx === itemIdx) return true; // Mantieni quella che stiamo modificando ora
-        
+        if (idx === itemIdx) return true;
         const isSameService = it.serviceId === serviceId;
         const isSameTrainee = (!traineeId && (!it.trainees || it.trainees.length === 0)) || 
                              (traineeId && it.trainees?.[0]?.id === traineeId);
         const isFuture = it.plannedDeadline > currentDeadlineStr;
         const isPending = it.status === 'pending';
-
-        if (isSameService && isSameTrainee && isFuture && isPending) {
-          return false; // Elimina
-        }
-        return true;
+        return !(isSameService && isSameTrainee && isFuture && isPending);
       });
       
       toast({ title: "Contratto non rinnovato", description: "Le occorrenze future sono state rimosse." });
@@ -828,7 +822,6 @@ export default function ScadenzarioPage() {
           </CardContent>
         </Card>
 
-        {/* Wizard Nuova Pianificazione */}
         <Dialog open={isNewDeadlineOpen} onOpenChange={setIsNewDeadlineOpen}>
           <DialogContent className="sm:max-w-[1000px] h-[90vh] flex flex-col p-0 rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50"><div className="flex items-center gap-4"><div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><CalendarRange className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">Pianificazione Scadenze</DialogTitle><p className="text-[10px] font-black uppercase text-primary">Step {wizardStep} di 3</p></div></div></DialogHeader>
@@ -926,15 +919,19 @@ export default function ScadenzarioPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Campionamento Tecnico */}
-        <Dialog open={isSamplingModalOpen} onOpenChange={setIsSamplingModalOpen}><DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden"><DialogHeader className="p-8 border-b bg-blue-50/50"><DialogTitle className="text-2xl font-black uppercase tracking-tight flex items-center gap-3"><Beaker className="h-8 w-8 text-blue-600" /> Campionamento Tecnico</DialogTitle></DialogHeader>
-          <div className="p-8 space-y-8 bg-white">
-            <div className="space-y-3"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Tipologia Matrice</Label><Tabs value={samplingType} onValueChange={(v:any)=>setSamplingType(v)}><TabsList className="grid grid-cols-3 bg-slate-100 p-1 rounded-xl h-12"><TabsTrigger value="tamponi" className="font-bold text-[10px] uppercase rounded-lg">Tamponi</TabsTrigger><TabsTrigger value="acqua" className="font-bold text-[10px] uppercase rounded-lg">Acqua</TabsTrigger><TabsTrigger value="alimenti" className="font-bold text-[10px] uppercase rounded-lg">Alimenti</TabsTrigger></TabsList></Tabs></div>
-            <div className="space-y-3"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Analisi Specifica</Label><Select value={samplingAnalysisId} onValueChange={setSamplingAnalysisId}><SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold"><SelectValue placeholder="Seleziona tipologia analisi..." /></SelectTrigger><SelectContent>{(inspectionSettings[samplingType] || []).map(a => (<SelectItem key={a.id} value={a.id} className="font-bold">{a.name}</SelectItem>))}</SelectContent></Select></div>
-          </div>
-          <DialogFooter className="p-8 border-t bg-slate-50/50"><Button variant="ghost" onClick={()=>setIsSamplingModalOpen(false)} className="font-bold rounded-xl px-6 h-12">Chiudi</Button><Button onClick={handleAddSampling} disabled={!samplingAnalysisId} className="bg-blue-600 hover:bg-blue-700 text-white font-black px-10 rounded-xl h-12 shadow-lg shadow-blue-200">Aggiungi alla Lista</Button></DialogFooter></DialogContent></Dialog>
+        <Dialog open={isSamplingModalOpen} onOpenChange={setIsSamplingModalOpen}>
+          <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-blue-50/50">
+              <DialogTitle className="text-2xl font-black uppercase tracking-tight flex items-center gap-3"><Beaker className="h-8 w-8 text-blue-600" /> Campionamento Tecnico</DialogTitle>
+            </DialogHeader>
+            <div className="p-8 space-y-8 bg-white">
+              <div className="space-y-3"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Tipologia Matrice</Label><Tabs value={samplingType} onValueChange={(v:any)=>setSamplingType(v)}><TabsList className="grid grid-cols-3 bg-slate-100 p-1 rounded-xl h-12"><TabsTrigger value="tamponi" className="font-bold text-[10px] uppercase rounded-lg">Tamponi</TabsTrigger><TabsTrigger value="acqua" className="font-bold text-[10px] uppercase rounded-lg">Acqua</TabsTrigger><TabsTrigger value="alimenti" className="font-bold text-[10px] uppercase rounded-lg">Alimenti</TabsTrigger></TabsList></Tabs></div>
+              <div className="space-y-3"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Analisi Specifica</Label><Select value={samplingAnalysisId} onValueChange={setSamplingAnalysisId}><SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold"><SelectValue placeholder="Seleziona tipologia analisi..." /></SelectTrigger><SelectContent>{(inspectionSettings[samplingType] || []).map(a => (<SelectItem key={a.id} value={a.id} className="font-bold">{a.name}</SelectItem>))}</SelectContent></Select></div>
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50"><Button variant="ghost" onClick={()=>setIsSamplingModalOpen(false)} className="font-bold rounded-xl px-6 h-12">Chiudi</Button><Button onClick={handleAddSampling} disabled={!samplingAnalysisId} className="bg-blue-600 hover:bg-blue-700 text-white font-black px-10 rounded-xl h-12 shadow-lg shadow-blue-200">Aggiungi alla Lista</Button></DialogFooter>
+          </DialogContent>
+        </Dialog>
 
-        {/* Modal Gestione Scadenza */}
         <Dialog open={isManageModalOpen} onOpenChange={setIsManageModalOpen}>
           <DialogContent className="sm:max-w-[750px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
