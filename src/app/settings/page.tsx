@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -145,6 +146,11 @@ export default function SettingsPage() {
       id: editingUser?.id || `USR-${Date.now()}`,
     } as User;
 
+    // Se stiamo modificando e la password è vuota, non inviarla per non sovrascrivere quella esistente
+    if (editingUser && !userForm.password) {
+      delete userData.password;
+    }
+
     if (editingUser) {
       updateUser(editingUser.id, userData);
       toast({ title: "Profilo utente aggiornato" });
@@ -173,7 +179,7 @@ export default function SettingsPage() {
 
   const openEditUser = (u: User) => {
     setEditingUser(u);
-    setUserForm({ ...u });
+    setUserForm({ ...u, password: "" }); // Reset password field during edit for security
     setIsUserModalOpen(true);
   };
 
@@ -372,7 +378,368 @@ export default function SettingsPage() {
             </Card>
           </TabsContent>
 
-          {/* ... (rest of TabsContent sections for catalog, inspections, mail, payments) ... */}
+          <TabsContent value="catalog" className="animate-in fade-in-50 duration-500">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+              <Card className="lg:col-span-1 border-none shadow-sm h-fit">
+                <CardHeader className="bg-white border-b">
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-lg font-bold flex items-center gap-2">
+                      <Tag className="h-5 w-5 text-primary" /> Categorie
+                    </CardTitle>
+                  </div>
+                </CardHeader>
+                <CardContent className="p-6 space-y-6">
+                  <div className="flex gap-2">
+                    <Input 
+                      placeholder="Nuova categoria..." 
+                      className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" 
+                      value={newCategoryName}
+                      onChange={e => setNewCategoryName(e.target.value)}
+                    />
+                    <Button onClick={handleAddCategory} className="h-10 w-10 p-0 rounded-xl">
+                      <Plus className="h-5 w-5" />
+                    </Button>
+                  </div>
+                  <div className="space-y-3">
+                    {categories.map(cat => (
+                      <Card key={cat.id} className="border-none shadow-sm bg-slate-50/50 p-4 rounded-2xl group">
+                        <div className="flex items-center justify-between mb-4">
+                          {categoryToRename?.id === cat.id ? (
+                            <div className="flex gap-2 flex-1">
+                              <Input 
+                                autoFocus
+                                className="h-8 text-xs font-bold" 
+                                value={renamedCategoryName}
+                                onChange={e => setRenamedCategoryName(e.target.value)}
+                                onKeyDown={e => e.key === 'Enter' && handleSaveRename()}
+                              />
+                              <Button size="sm" className="h-8 px-2" onClick={handleSaveRename}><Check className="h-3 w-3" /></Button>
+                              <Button variant="ghost" size="sm" className="h-8 px-2" onClick={() => setCategoryToRename(null)}><X className="h-3 w-3" /></Button>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-2 flex-1">
+                              <span className="font-black text-xs uppercase text-slate-700">{cat.name}</span>
+                              <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100" onClick={() => handleOpenRename(cat)}>
+                                <Edit2 className="h-3 w-3" />
+                              </Button>
+                            </div>
+                          )}
+                          <div className="flex gap-1">
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => { setViewingCategory(cat); setActiveSubFilter('all'); }}>
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleRemoveCategory(cat.id)}>
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+                        <div className="space-y-2">
+                          <div className="flex flex-wrap gap-1.5">
+                            {cat.subcategories.map((sub, i) => (
+                              <Badge key={i} variant="secondary" className="bg-white border-slate-200 text-[9px] font-bold uppercase gap-1 pr-1">
+                                {sub}
+                                <X className="h-2 w-2 cursor-pointer hover:text-red-500" onClick={() => handleRemoveSubcategory(cat.id, i)} />
+                              </Badge>
+                            ))}
+                          </div>
+                          <div className="flex gap-1.5 pt-2">
+                            <Input 
+                              placeholder="Agg. sottocategoria..." 
+                              className="h-8 text-[10px] rounded-lg bg-white border-none shadow-sm"
+                              value={newSubcategoryName[cat.id] || ""}
+                              onChange={e => setNewSubcategoryName({ ...newSubcategoryName, [cat.id]: e.target.value })}
+                              onKeyDown={e => e.key === 'Enter' && handleAddSubcategory(cat.id)}
+                            />
+                            <Button variant="outline" size="icon" className="h-8 w-8 p-0 shrink-0" onClick={() => handleAddSubcategory(cat.id)}>
+                              <Plus className="h-3 w-3" />
+                            </Button>
+                          </div>
+                        </div>
+                      </Card>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="lg:col-span-2 border-none shadow-sm">
+                <CardHeader className="bg-white border-b flex flex-row items-center justify-between">
+                  <div>
+                    <CardTitle className="text-lg font-bold flex items-center gap-2">
+                      <BookOpen className="h-5 w-5 text-primary" /> Catalogo Prestazioni
+                    </CardTitle>
+                    <CardDescription>Definisci i servizi standard per preventivi e contratti.</CardDescription>
+                  </div>
+                  <Button onClick={() => { setEditingService(null); setServiceForm({ name: "", price: 0, taxRate: 22, type: 'servizio standard', duration: "12", category: "", subcategory: "", description: "" }); setIsServiceModalOpen(true); }} className="gap-2 rounded-xl h-11 px-6 shadow-lg shadow-primary/20">
+                    <Plus className="h-4 w-4" /> Nuova Prestazione
+                  </Button>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-slate-50/50">
+                        <TableHead className="font-bold uppercase text-[10px] pl-6">Servizio</TableHead>
+                        <TableHead className="font-bold uppercase text-[10px]">Categoria</TableHead>
+                        <TableHead className="font-bold uppercase text-[10px]">Prezzo Base</TableHead>
+                        <TableHead className="font-bold uppercase text-[10px]">Ciclo</TableHead>
+                        <TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {services.map((s) => (
+                        <TableRow key={s.id} className="hover:bg-slate-50/50 transition-colors">
+                          <TableCell className="pl-6">
+                            <div className="flex flex-col">
+                              <span className="font-bold text-sm text-slate-800 uppercase leading-tight">{s.name}</span>
+                              <span className="text-[9px] font-black text-primary uppercase tracking-widest mt-1">{s.type}</span>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex flex-col gap-1">
+                              <Badge variant="outline" className="w-fit text-[9px] font-bold uppercase bg-slate-50">{s.category}</Badge>
+                              {s.subcategory && <span className="text-[9px] text-muted-foreground font-bold uppercase pl-1">{s.subcategory}</span>}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <span className="font-black text-sm text-slate-700">€{s.price.toLocaleString('it-IT')}</span>
+                          </TableCell>
+                          <TableCell>
+                            {s.duration !== 'none' ? (
+                              <Badge className="bg-blue-50 text-blue-700 hover:bg-blue-100 border-none font-black text-[9px] uppercase">
+                                {s.duration} Mesi
+                              </Badge>
+                            ) : (
+                              <Badge variant="outline" className="text-slate-400 border-slate-200 font-bold text-[9px] uppercase">Una Tantum</Badge>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right pr-6">
+                            <div className="flex justify-end gap-1">
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => openEditService(s)}>
+                                <Edit2 className="h-4 w-4" />
+                              </Button>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => deleteService(s.id)}>
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </CardContent>
+              </Card>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="inspections" className="animate-in fade-in-50 duration-500">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+              {(['tamponi', 'acqua', 'alimenti'] as const).map(type => (
+                <Card key={type} className="border-none shadow-sm">
+                  <CardHeader className="bg-slate-50 border-b">
+                    <CardTitle className="text-lg font-black uppercase flex items-center gap-2">
+                      {type === 'tamponi' ? <FlaskConical className="h-5 w-5 text-primary" /> :
+                       type === 'acqua' ? <Droplets className="h-5 w-5 text-blue-500" /> :
+                       <Pizza className="h-5 w-5 text-orange-500" />}
+                      Anagrafica {type}
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="p-6 space-y-6">
+                    <div className="flex gap-2">
+                      <Input 
+                        placeholder={`Agg. tipo ${type}...`} 
+                        className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" 
+                        onKeyDown={e => {
+                          if (e.key === 'Enter') {
+                            const val = (e.target as HTMLInputElement).value;
+                            if (!val) return;
+                            const newId = `AN-${Date.now()}`;
+                            const next = { ...inspectionSettings, [type]: [...inspectionSettings[type], { id: newId, name: val }] };
+                            setInspectionSettings(next);
+                            (e.target as HTMLInputElement).value = "";
+                            toast({ title: "Analisi aggiunta" });
+                          }
+                        }}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      {inspectionSettings[type].map(item => (
+                        <div key={item.id} className="flex items-center justify-between p-3 bg-white border rounded-xl group hover:border-primary/30 transition-all">
+                          <span className="text-xs font-bold text-slate-700 uppercase">{item.name}</span>
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-7 w-7 text-destructive opacity-0 group-hover:opacity-100"
+                            onClick={() => {
+                              const next = { ...inspectionSettings, [type]: inspectionSettings[type].filter(x => x.id !== item.id) };
+                              setInspectionSettings(next);
+                              toast({ title: "Voce rimossa" });
+                            }}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </TabsContent>
+
+          <TabsContent value="mail" className="animate-in fade-in-50 duration-500">
+            <Card className="max-w-2xl border-none shadow-sm">
+              <CardHeader className="bg-white border-b">
+                <CardTitle className="text-lg font-black uppercase flex items-center gap-2">
+                  <Server className="h-5 w-5 text-primary" /> Configurazione SMTP
+                </CardTitle>
+                <CardDescription>Parametri per l'invio automatico dei codici OTP per la sottoscrizione dei contratti.</CardDescription>
+              </CardHeader>
+              <CardContent className="p-8 space-y-6">
+                <div className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl border border-slate-100">
+                  <div className="space-y-0.5">
+                    <Label className="text-sm font-black uppercase text-slate-700">Stato Servizio Email</Label>
+                    <p className="text-[10px] text-muted-foreground font-medium">Abilita o disabilita l'invio automatico</p>
+                  </div>
+                  <Switch 
+                    checked={mailForm.enabled} 
+                    onCheckedChange={(val) => setMailForm({...mailForm, enabled: val})}
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Host SMTP</Label>
+                    <Input 
+                      placeholder="es. smtps.aruba.it" 
+                      className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" 
+                      value={mailForm.host || ""}
+                      onChange={e => setMailForm({...mailForm, host: e.target.value})}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Porta</Label>
+                    <Input 
+                      type="number"
+                      placeholder="es. 465" 
+                      className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" 
+                      value={mailForm.port || ""}
+                      onChange={e => setMailForm({...mailForm, port: parseInt(e.target.value) || 0})}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Utente / Email</Label>
+                    <Input 
+                      placeholder="es. info@dominio.it" 
+                      className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" 
+                      value={mailForm.user || ""}
+                      onChange={e => setMailForm({...mailForm, user: e.target.value})}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Password SMTP</Label>
+                    <div className="relative">
+                      <Input 
+                        type={showPassword ? "text" : "password"} 
+                        className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold pr-10" 
+                        value={mailForm.pass || ""}
+                        onChange={e => setMailForm({...mailForm, pass: e.target.value})}
+                      />
+                      <Button variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2" onClick={() => setShowPassword(!showPassword)}>
+                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center space-x-2 p-2">
+                  <Checkbox 
+                    id="secure" 
+                    checked={mailForm.secure} 
+                    onCheckedChange={(val) => setMailForm({...mailForm, secure: !!val})} 
+                  />
+                  <Label htmlFor="secure" className="text-xs font-bold text-slate-600 cursor-pointer uppercase">Usa connessione sicura (SSL/TLS)</Label>
+                </div>
+              </CardContent>
+              <CardFooter className="p-8 bg-slate-50/50 border-t flex justify-end">
+                <Button onClick={handleSaveMail} className="rounded-xl font-black px-10 h-12 shadow-lg shadow-primary/20">Salva Configurazione</Button>
+              </CardFooter>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="payments" className="animate-in fade-in-50 duration-500">
+            <Card className="max-w-2xl border-none shadow-sm">
+              <CardHeader className="bg-white border-b">
+                <CardTitle className="text-lg font-black uppercase flex items-center gap-2">
+                  <CreditCard className="h-5 w-5 text-primary" /> Integrazione Stripe
+                </CardTitle>
+                <CardDescription>Configura le chiavi API per abilitare i pagamenti online e la generazione di link di pagamento.</CardDescription>
+              </CardHeader>
+              <CardContent className="p-8 space-y-6">
+                <div className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl border border-slate-100">
+                  <div className="space-y-0.5">
+                    <Label className="text-sm font-black uppercase text-slate-700">Modalità Pagamenti</Label>
+                    <p className="text-[10px] text-muted-foreground font-medium">Abilita il modulo Stripe nel sistema</p>
+                  </div>
+                  <Switch 
+                    checked={stripeForm.enabled} 
+                    onCheckedChange={(val) => setStripeForm({...stripeForm, enabled: val})}
+                  />
+                </div>
+
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Stripe Public Key</Label>
+                    <Input 
+                      placeholder="pk_test_..." 
+                      className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-mono text-xs" 
+                      value={stripeForm.publicKey || ""}
+                      onChange={e => setStripeForm({...stripeForm, publicKey: e.target.value})}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Stripe Secret Key</Label>
+                    <div className="relative">
+                      <Input 
+                        type={showPassword ? "text" : "password"} 
+                        placeholder="sk_test_..." 
+                        className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-mono text-xs pr-10" 
+                        value={stripeForm.secretKey || ""}
+                        onChange={e => setStripeForm({...stripeForm, secretKey: e.target.value})}
+                      />
+                      <Button variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2" onClick={() => setShowPassword(!showPassword)}>
+                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Webhook Secret</Label>
+                    <Input 
+                      placeholder="whsec_..." 
+                      className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-mono text-xs" 
+                      value={stripeForm.webhookSecret || ""}
+                      onChange={e => setStripeForm({...stripeForm, webhookSecret: e.target.value})}
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Ambiente Operativo</Label>
+                  <RadioGroup value={stripeForm.mode} onValueChange={(v: any) => setStripeForm({...stripeForm, mode: v})} className="flex gap-4">
+                    <div className={cn("flex-1 p-4 border-2 rounded-2xl cursor-pointer transition-all flex items-center justify-between", stripeForm.mode === 'test' ? "border-amber-500 bg-amber-50" : "border-slate-100")} onClick={() => setStripeForm({...stripeForm, mode: 'test'})}>
+                      <Label className="font-black uppercase text-[10px] cursor-pointer">Test / Sandbox</Label>
+                      <RadioGroupItem value="test" id="test" />
+                    </div>
+                    <div className={cn("flex-1 p-4 border-2 rounded-2xl cursor-pointer transition-all flex items-center justify-between", stripeForm.mode === 'live' ? "border-green-600 bg-green-50" : "border-slate-100")} onClick={() => setStripeForm({...stripeForm, mode: 'live'})}>
+                      <Label className="font-black uppercase text-[10px] cursor-pointer">Live / Produzione</Label>
+                      <RadioGroupItem value="live" id="live" />
+                    </div>
+                  </RadioGroup>
+                </div>
+              </CardContent>
+              <CardFooter className="p-8 bg-slate-50/50 border-t flex justify-end">
+                <Button onClick={handleSaveStripe} className="rounded-xl font-black px-10 h-12 shadow-lg shadow-primary/20">Salva Impostazioni Stripe</Button>
+              </CardFooter>
+            </Card>
+          </TabsContent>
         </Tabs>
 
         {/* Modal Gestione Utente */}
@@ -395,21 +762,21 @@ export default function SettingsPage() {
                   <Label htmlFor="userName" className="text-[10px] font-black uppercase text-slate-400 ml-1">Nominativo Completo</Label>
                   <div className="relative">
                     <Users className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input id="userName" className="pl-10 h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={userForm.name} onChange={e => setUserForm({...userForm, name: e.target.value})} />
+                    <Input id="userName" className="pl-10 h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={userForm.name || ""} onChange={e => setUserForm({...userForm, name: e.target.value})} />
                   </div>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="userEmail" className="text-[10px] font-black uppercase text-slate-400 ml-1">Email Aziendale</Label>
                   <div className="relative">
                     <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input id="userEmail" type="email" className="pl-10 h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={userForm.email} onChange={e => setUserForm({...userForm, email: e.target.value.toLowerCase().trim()})} />
+                    <Input id="userEmail" type="email" className="pl-10 h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={userForm.email || ""} onChange={e => setUserForm({...userForm, email: e.target.value.toLowerCase().trim()})} />
                   </div>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="userPhone" className="text-[10px] font-black uppercase text-slate-400 ml-1">Recapito Telefonico</Label>
                   <div className="relative">
                     <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input id="userPhone" className="pl-10 h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={userForm.phone} onChange={e => setUserForm({...userForm, phone: e.target.value})} />
+                    <Input id="userPhone" className="pl-10 h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={userForm.phone || ""} onChange={e => setUserForm({...userForm, phone: e.target.value})} />
                   </div>
                 </div>
                 <div className="space-y-2">
@@ -428,7 +795,7 @@ export default function SettingsPage() {
                   <Label htmlFor="userPass" className="text-[10px] font-black uppercase text-slate-400 ml-1">{editingUser ? 'Nuova Password (lascia vuoto per non cambiare)' : 'Password Accesso'}</Label>
                   <div className="relative">
                     <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input id="userPass" type={showPassword ? "text" : "password"} className="pl-10 pr-10 h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={userForm.password} onChange={e => setUserForm({...userForm, password: e.target.value})} />
+                    <Input id="userPass" type={showPassword ? "text" : "password"} className="pl-10 pr-10 h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={userForm.password || ""} onChange={e => setUserForm({...userForm, password: e.target.value})} />
                     <Button variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8 text-slate-400" onClick={() => setShowPassword(!showPassword)}>
                       {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </Button>
@@ -444,7 +811,7 @@ export default function SettingsPage() {
                     <div className="p-2 bg-white rounded-lg shadow-sm text-primary"><ShieldCheck className="h-5 w-5" /></div>
                     <div><p className="text-xs font-black uppercase text-slate-700">Verifica Manuale Email</p><p className="text-[10px] font-bold text-muted-foreground">Forza lo stato verificato nel database</p></div>
                   </div>
-                  <Switch checked={userForm.emailVerified} onCheckedChange={(val) => setUserForm({...userForm, emailVerified: val})} />
+                  <Switch checked={userForm.emailVerified || false} onCheckedChange={(val) => setUserForm({...userForm, emailVerified: val})} />
                 </div>
 
                 <div className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl border border-slate-100">
@@ -452,7 +819,7 @@ export default function SettingsPage() {
                     <div className="p-2 bg-white rounded-lg shadow-sm text-slate-400"><CalendarDays className="h-5 w-5" /></div>
                     <div><p className="text-xs font-black uppercase text-slate-700">Accesso Scadenzario</p><p className="text-[10px] font-bold text-muted-foreground">Abilita visualizzazione agenda</p></div>
                   </div>
-                  <Switch checked={userForm.canViewSchedule} onCheckedChange={(val) => setUserForm({...userForm, canViewSchedule: val})} />
+                  <Switch checked={userForm.canViewSchedule || false} onCheckedChange={(val) => setUserForm({...userForm, canViewSchedule: val})} />
                 </div>
               </div>
 
@@ -489,7 +856,177 @@ export default function SettingsPage() {
           </DialogContent>
         </Dialog>
 
-        {/* ... (Existing category/service modals) ... */}
+        {/* Modal Nuova Prestazione */}
+        <Dialog open={isServiceModalOpen} onOpenChange={setIsServiceModalOpen}>
+          <DialogContent className="sm:max-w-[650px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-primary text-white rounded-2xl shadow-lg">
+                  {editingService ? <Edit2 className="h-8 w-8" /> : <Plus className="h-8 w-8" />}
+                </div>
+                <div>
+                  <DialogTitle className="text-2xl font-black tracking-tight">{editingService ? 'Modifica Servizio' : 'Nuovo Servizio Catalogo'}</DialogTitle>
+                  <DialogDescription className="font-bold text-[10px] uppercase text-primary mt-1 tracking-widest">Configura i parametri della prestazione</DialogDescription>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="p-8 space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Nome Prestazione</Label>
+                  <Input 
+                    className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold uppercase text-xs" 
+                    value={serviceForm.name || ""} 
+                    onChange={e => setServiceForm({...serviceForm, name: e.target.value})} 
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Tipo Intervento</Label>
+                  <Select value={serviceForm.type} onValueChange={(v: ServiceType) => setServiceForm({...serviceForm, type: v})}>
+                    <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="visita ispettiva">Visita Ispettiva</SelectItem>
+                      <SelectItem value="formazione">Corsi Formazione</SelectItem>
+                      <SelectItem value="servizio standard">Servizio Standard</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Categoria</Label>
+                  <Select value={serviceForm.category} onValueChange={v => setServiceForm({...serviceForm, category: v, subcategory: ""})}>
+                    <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {categories.map(c => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Sottocategoria</Label>
+                  <Select value={serviceForm.subcategory} onValueChange={v => setServiceForm({...serviceForm, subcategory: v})} disabled={!serviceForm.category}>
+                    <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {availableSubcategories.map((s, i) => <SelectItem key={i} value={s}>{s}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Prezzo Base (€)</Label>
+                  <Input 
+                    type="number" 
+                    className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-black text-primary" 
+                    value={serviceForm.price || 0} 
+                    onChange={e => setServiceForm({...serviceForm, price: parseFloat(e.target.value) || 0})} 
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Ciclo Rinnovo (Mesi)</Label>
+                  <Select value={serviceForm.duration} onValueChange={v => setServiceForm({...serviceForm, duration: v})}>
+                    <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Una Tantum</SelectItem>
+                      <SelectItem value="6">Ogni 6 Mesi</SelectItem>
+                      <SelectItem value="12">Ogni 12 Mesi</SelectItem>
+                      <SelectItem value="24">Ogni 24 Mesi</SelectItem>
+                      <SelectItem value="36">Ogni 36 Mesi</SelectItem>
+                      <SelectItem value="60">Ogni 60 Mesi</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Descrizione Dettagliata</Label>
+                <Textarea 
+                  className="rounded-xl bg-slate-50 border-none shadow-inner min-h-[100px]" 
+                  value={serviceForm.description || ""} 
+                  onChange={e => setServiceForm({...serviceForm, description: e.target.value})} 
+                />
+              </div>
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
+              <Button variant="ghost" onClick={() => setIsServiceModalOpen(false)} className="font-bold rounded-xl h-12 px-8">Annulla</Button>
+              <Button onClick={handleSaveService} className="font-black px-12 rounded-xl h-14 bg-primary text-white shadow-lg shadow-primary/20">
+                {editingService ? 'Salva Modifiche' : 'Aggiungi al Catalogo'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Visualizzazione Servizi Categoria */}
+        <Dialog open={!!viewingCategory} onOpenChange={v => !v && setViewingCategory(null)}>
+          <DialogContent className="sm:max-w-[900px] h-[80vh] flex flex-col p-0 rounded-[2.5rem] border-none shadow-2xl">
+            <DialogHeader className="p-10 border-b bg-slate-50/50">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <div className="p-4 bg-primary text-white rounded-3xl shadow-xl">
+                    <Layers className="h-8 w-8" />
+                  </div>
+                  <div>
+                    <DialogTitle className="text-3xl font-black tracking-tight uppercase">{viewingCategory?.name}</DialogTitle>
+                    <DialogDescription className="font-black text-[10px] uppercase text-primary tracking-[0.2em] mt-1">Elenco Prestazioni Collegate</DialogDescription>
+                  </div>
+                </div>
+                <div className="flex bg-white p-1 rounded-xl shadow-inner border border-slate-100">
+                  <Button 
+                    variant={activeSubFilter === 'all' ? 'default' : 'ghost'} 
+                    size="sm" 
+                    className="rounded-lg text-[10px] font-black uppercase px-4"
+                    onClick={() => setActiveSubFilter('all')}
+                  >Tutti</Button>
+                  {viewingCategory?.subcategories.map(sub => (
+                    <Button 
+                      key={sub}
+                      variant={activeSubFilter === sub ? 'default' : 'ghost'} 
+                      size="sm" 
+                      className="rounded-lg text-[10px] font-black uppercase px-4"
+                      onClick={() => setActiveSubFilter(sub)}
+                    >{sub}</Button>
+                  ))}
+                </div>
+              </div>
+            </DialogHeader>
+            <ScrollArea className="flex-1 bg-white">
+              <Table>
+                <TableHeader className="bg-slate-50/50">
+                  <TableRow>
+                    <TableHead className="font-black uppercase text-[10px] pl-10 h-12">Prestazione</TableHead>
+                    <TableHead className="font-black uppercase text-[10px]">Sottocategoria</TableHead>
+                    <TableHead className="font-black uppercase text-[10px]">Tipo</TableHead>
+                    <TableHead className="font-black uppercase text-[10px]">Prezzo</TableHead>
+                    <TableHead className="text-right font-black uppercase text-[10px] pr-10">Azioni</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredServicesInModal.map(s => (
+                    <TableRow key={s.id} className="hover:bg-slate-50/30 transition-colors h-16 group">
+                      <TableCell className="pl-10 font-bold text-slate-700 uppercase text-xs">{s.name}</TableCell>
+                      <TableCell><Badge variant="outline" className="bg-slate-50 text-[9px] font-bold uppercase">{s.subcategory || "N/D"}</Badge></TableCell>
+                      <TableCell><span className="text-[10px] font-black text-primary uppercase opacity-60 tracking-wider">{s.type}</span></TableCell>
+                      <TableCell><span className="font-black text-sm">€{s.price.toLocaleString('it-IT')}</span></TableCell>
+                      <TableCell className="text-right pr-10">
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-primary opacity-0 group-hover:opacity-100" onClick={() => { setViewingCategory(null); openEditService(s); }}>
+                          <Edit2 className="h-4 w-4" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                  {filteredServicesInModal.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={5} className="h-64 text-center">
+                        <div className="flex flex-col items-center justify-center gap-2 text-slate-300">
+                          <Search className="h-12 w-12 opacity-10 mb-2" />
+                          <p className="text-sm font-black uppercase tracking-widest">Nessun servizio trovato</p>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </ScrollArea>
+            <DialogFooter className="p-10 border-t bg-slate-50/50 flex justify-end">
+              <Button variant="outline" className="font-black rounded-2xl h-12 px-12 border-slate-300 uppercase text-xs tracking-widest" onClick={() => setViewingCategory(null)}>Torna al Catalogo</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </DashboardLayout>
   );
