@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect } from "react";
@@ -56,7 +55,6 @@ export default function LoginPage() {
             await initiateEmailSignUp(auth, cleanEmail, password);
             toast({ title: "Superadmin Inizializzato", description: "Benvenuto nel sistema Vinsystem." });
           } catch (signUpErr: any) {
-            // Se fallisce anche il signup, probabilmente la password è troppo corta (< 6 caratteri)
             if (signUpErr.code === 'auth/weak-password') {
               throw new Error("La password del Superadmin deve essere di almeno 6 caratteri.");
             }
@@ -78,7 +76,7 @@ export default function LoginPage() {
                 // Eseguiamo l'auto-provisioning dell'account Auth
                 await initiateEmailSignUp(auth, cleanEmail, password);
                 toast({ title: "Account Attivato", description: "Il tuo profilo è stato configurato correttamente." });
-                return; // initiateEmailSignUp effettua il login automatico
+                return;
               } else {
                 throw new Error("Password errata. Verifica le credenziali fornite dall'amministratore.");
               }
@@ -105,13 +103,24 @@ export default function LoginPage() {
             email: cleanEmail,
             role: 'superadmin',
             canViewSchedule: true,
-            managedConsultantIds: []
+            managedConsultantIds: [],
+            emailVerified: true
           };
           await setDoc(userDocRef, profile);
         } else if (!userDoc.exists()) {
           // Se l'account Auth esiste ma non c'è il documento Firestore (es. creato manualmente da console)
-          setError("Profilo utente non configurato. Contatta l'amministratore.");
-          return;
+          // Tenta di recuperare i dati dall'email
+          const usersRef = collection(firestore, 'users');
+          const q = query(usersRef, where('email', '==', cleanEmail));
+          const querySnapshot = await getDocs(q);
+          if (!querySnapshot.empty) {
+            const existingData = querySnapshot.docs[0].data();
+            // Migra il vecchio ID a quello di Auth
+            await setDoc(userDocRef, { ...existingData, id: auth.currentUser.uid });
+          } else {
+            setError("Profilo utente non configurato. Contatta l'amministratore.");
+            return;
+          }
         }
       }
     } catch (err: any) {

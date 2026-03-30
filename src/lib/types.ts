@@ -10,6 +10,7 @@ export interface User {
   avatar?: string;
   managedConsultantIds?: string[];
   canViewSchedule?: boolean;
+  emailVerified?: boolean;
 }
 
 export interface Notification {
