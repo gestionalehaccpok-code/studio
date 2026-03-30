@@ -62,7 +62,7 @@ import {
   ShieldCheck,
   FileUp,
   Send,
-  LayoutDashboard,
+  LayoutGrid,
   FileSpreadsheet,
   Target,
   MoreVertical
@@ -2154,23 +2154,25 @@ export default function ContrattiPage() {
                       <div className="max-w-4xl mx-auto space-y-10 pb-20">
                         {financialSummary && <FinancialSummaryBar summary={financialSummary} />}
                         
-                        <Card className="p-8 rounded-[2.5rem] bg-white border-none shadow-xl space-y-6">
-                          <h4 className="text-[11px] font-black uppercase text-primary border-b pb-2 tracking-widest flex items-center gap-2"><PlusCircle className="h-4 w-4" /> Registra Nuovo Movimento</h4>
-                          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
-                            <div className="space-y-2"><Label className="text-[9px] uppercase font-black">Importo (€)</Label><Input type="number" step="0.01" value={newPaymentAmount} onChange={e=>setNewPaymentAmount(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-black" /></div>
-                            <div className="space-y-2"><Label className="text-[9px] uppercase font-black">Data Incasso</Label><Input type="date" value={newPaymentDate} onChange={e=>setNewPaymentDate(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner" /></div>
-                            <div className="space-y-2"><Label className="text-[9px] uppercase font-black">Metodo</Label>
-                              <Select value={newPaymentMethod} onValueChange={setNewPaymentMethod}>
-                                <SelectTrigger className="h-11 rounded-xl font-bold uppercase text-[10px]"><SelectValue /></SelectTrigger>
-                                <SelectContent><SelectItem value="bonifico">Bonifico</SelectItem><SelectItem value="contanti">Contanti</SelectItem><SelectItem value="assegno">Assegno</SelectItem><SelectItem value="stripe">Stripe/Online</SelectItem></SelectContent>
-                              </Select>
+                        {isAdminOrOffice && (
+                          <Card className="p-8 rounded-[2.5rem] bg-white border-none shadow-xl space-y-6">
+                            <h4 className="text-[11px] font-black uppercase text-primary border-b pb-2 tracking-widest flex items-center gap-2"><PlusCircle className="h-4 w-4" /> Registra Nuovo Movimento</h4>
+                            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                              <div className="space-y-2"><Label className="text-[9px] uppercase font-black">Importo (€)</Label><Input type="number" step="0.01" value={newPaymentAmount} onChange={e=>setNewPaymentAmount(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-black" /></div>
+                              <div className="space-y-2"><Label className="text-[9px] uppercase font-black">Data Incasso</Label><Input type="date" value={newPaymentDate} onChange={e=>setNewPaymentDate(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner" /></div>
+                              <div className="space-y-2"><Label className="text-[9px] uppercase font-black">Metodo</Label>
+                                <Select value={newPaymentMethod} onValueChange={setNewPaymentMethod}>
+                                  <SelectTrigger className="h-11 rounded-xl font-bold uppercase text-[10px]"><SelectValue /></SelectTrigger>
+                                  <SelectContent><SelectItem value="bonifico">Bonifico</SelectItem><SelectItem value="contanti">Contanti</SelectItem><SelectItem value="assegno">Assegno</SelectItem><SelectItem value="stripe">Stripe/Online</SelectItem></SelectContent>
+                                </Select>
+                              </div>
+                              <Button className="h-11 rounded-xl font-black uppercase text-xs" onClick={handleRegisterPayment} disabled={!newPaymentAmount || parseFloat(newPaymentAmount) <= 0}>
+                                {editingPaymentId ? "Salva Modifiche" : "Registra Incasso"}
+                              </Button>
                             </div>
-                            <Button className="h-11 rounded-xl font-black uppercase text-xs" onClick={handleRegisterPayment} disabled={!newPaymentAmount || parseFloat(newPaymentAmount) <= 0}>
-                              {editingPaymentId ? "Salva Modifiche" : "Registra Incasso"}
-                            </Button>
-                          </div>
-                          <div className="space-y-2"><Label className="text-[9px] uppercase font-black">Note / Riferimento Transazione</Label><Input value={newPaymentNote} onChange={e=>setNewPaymentNote(e.target.value)} placeholder="es. CRO, Assegno n..." className="h-11 rounded-xl bg-slate-50 border-none shadow-inner" /></div>
-                        </Card>
+                            <div className="space-y-2"><Label className="text-[9px] uppercase font-black">Note / Riferimento Transazione</Label><Input value={newPaymentNote} onChange={e=>setNewPaymentNote(e.target.value)} placeholder="es. CRO, Assegno n..." className="h-11 rounded-xl bg-slate-50 border-none shadow-inner" /></div>
+                          </Card>
+                        )}
 
                         <div className="space-y-4">
                           <h4 className="text-[11px] font-black uppercase text-slate-500 border-b pb-2 tracking-widest flex items-center gap-2"><History className="h-4 w-4" /> Storico Movimenti</h4>
@@ -2192,10 +2194,12 @@ export default function ContrattiPage() {
                                 </div>
                                 <div className="flex items-center gap-4">
                                   <p className="font-black text-slate-800">€{p.amount.toLocaleString('it-IT')}</p>
-                                  <div className="flex opacity-0 group-hover:opacity-100 transition-opacity">
-                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={()=>handleEditPayment(p)}><Pencil className="h-4 w-4" /></Button>
-                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={()=>handleRemovePayment(p.id)}><Trash2 className="h-4 w-4" /></Button>
-                                  </div>
+                                  {isAdminOrOffice && (
+                                    <div className="flex opacity-0 group-hover:opacity-100 transition-opacity">
+                                      <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={()=>handleEditPayment(p)}><Pencil className="h-4 w-4" /></Button>
+                                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={()=>handleRemovePayment(p.id)}><Trash2 className="h-4 w-4" /></Button>
+                                    </div>
+                                  )}
                                 </div>
                               </Card>
                             ))}
@@ -2213,19 +2217,21 @@ export default function ContrattiPage() {
                       <div className="max-w-4xl mx-auto space-y-10 pb-20">
                         {financialSummary && <FinancialSummaryBar summary={financialSummary} />}
                         
-                        <Card className="p-8 rounded-[2.5rem] bg-white border-none shadow-xl space-y-6">
-                          <h4 className="text-[11px] font-black uppercase text-primary border-b pb-2 tracking-widest flex items-center gap-2"><RefreshCw className="h-4 w-4" /> Genera/Ripristina Piano Rateale</h4>
-                          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
-                            <div className="space-y-2"><Label className="text-[9px] uppercase font-black">N. Rate da Generare</Label>
-                              <Select value={postInstallmentsCount} onValueChange={setPostInstallmentsCount}>
-                                <SelectTrigger className="h-11 rounded-xl font-bold"><SelectValue /></SelectTrigger>
-                                <SelectContent>{[2,3,4,6,12].map(n=>(<SelectItem key={n} value={n.toString()}>{n} Rate Mensili</SelectItem>))}</SelectContent>
-                              </Select>
+                        {isAdminOrOffice && (
+                          <Card className="p-8 rounded-[2.5rem] bg-white border-none shadow-xl space-y-6">
+                            <h4 className="text-[11px] font-black uppercase text-primary border-b pb-2 tracking-widest flex items-center gap-2"><RefreshCw className="h-4 w-4" /> Genera/Ripristina Piano Rateale</h4>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                              <div className="space-y-2"><Label className="text-[9px] uppercase font-black">N. Rate da Generare</Label>
+                                <Select value={postInstallmentsCount} onValueChange={setPostInstallmentsCount}>
+                                  <SelectTrigger className="h-11 rounded-xl font-bold"><SelectValue /></SelectTrigger>
+                                  <SelectContent>{[2,3,4,6,12].map(n=>(<SelectItem key={n} value={n.toString()}>{n} Rate Mensili</SelectItem>))}</SelectContent>
+                                </Select>
+                              </div>
+                              <div className="space-y-2"><Label className="text-[9px] uppercase font-black">Data Prima Rata</Label><Input type="date" value={newPlanStartDate} onChange={e=>setNewPlanStartDate(e.target.value)} className="h-11 rounded-xl bg-slate-50" /></div>
+                              <Button variant="outline" className="h-11 rounded-xl font-black uppercase text-xs border-primary text-primary" onClick={handleGeneratePostInstallments}>Genera Piano Ora</Button>
                             </div>
-                            <div className="space-y-2"><Label className="text-[9px] uppercase font-black">Data Prima Rata</Label><Input type="date" value={newPlanStartDate} onChange={e=>setNewPlanStartDate(e.target.value)} className="h-11 rounded-xl bg-slate-50" /></div>
-                            <Button variant="outline" className="h-11 rounded-xl font-black uppercase text-xs border-primary text-primary" onClick={handleGeneratePostInstallments}>Genera Piano Ora</Button>
-                          </div>
-                        </Card>
+                          </Card>
+                        )}
 
                         <div className="space-y-4">
                           <h4 className="text-[11px] font-black uppercase text-slate-500 border-b pb-2 tracking-widest">Dettaglio Rateazione</h4>
@@ -2248,17 +2254,19 @@ export default function ContrattiPage() {
                                   </div>
                                   <div className="flex gap-1">
                                     {inst.paid ? (
-                                      <Button variant="ghost" size="sm" className="h-7 text-[9px] font-black uppercase text-slate-400" onClick={()=>handleResetInstallment(idx)}>Ripristina</Button>
+                                      isAdminOrOffice && <Button variant="ghost" size="sm" className="h-7 text-[9px] font-black uppercase text-slate-400" onClick={()=>handleResetInstallment(idx)}>Ripristina</Button>
                                     ) : (
-                                      <Button size="sm" className="h-8 px-4 rounded-lg font-black uppercase text-[9px] bg-green-600 hover:bg-green-700" onClick={()=>{setTargetInstallmentIdx(idx); setIsConfirmingInstallmentOpen(true);}}>Incassa</Button>
+                                      isAdminOrOffice && <Button size="sm" className="h-8 px-4 rounded-lg font-black uppercase text-[9px] bg-green-600 hover:bg-green-700" onClick={()=>{setTargetInstallmentIdx(idx); setIsConfirmingInstallmentOpen(true);}}>Incassa</Button>
                                     )}
-                                    <DropdownMenu>
-                                      <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8"><MoreVertical className="h-4 w-4" /></Button></DropdownMenuTrigger>
-                                      <DropdownMenuContent align="end">
-                                        <DropdownMenuItem className="text-[10px] font-bold uppercase" onClick={()=>{setTargetEditInstallmentIdx(idx); setEditInstallmentAmount(inst.amount.toString()); try { const parts=inst.date.split('-'); setEditInstallmentDate(`${parts[2]}-${parts[1]}-${parts[0]}`); } catch(e){}; setIsEditingInstallmentOpen(true);}}>Modifica Rata</DropdownMenuItem>
-                                        <DropdownMenuItem className="text-[10px] font-bold uppercase text-destructive" onClick={()=>handleRemoveInstallment(idx)}>Rimuovi</DropdownMenuItem>
-                                      </DropdownMenuContent>
-                                    </DropdownMenu>
+                                    {isAdminOrOffice && (
+                                      <DropdownMenu>
+                                        <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8"><MoreVertical className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end">
+                                          <DropdownMenuItem className="text-[10px] font-bold uppercase" onClick={()=>{setTargetEditInstallmentIdx(idx); setEditInstallmentAmount(inst.amount.toString()); try { const parts=inst.date.split('-'); setEditInstallmentDate(`${parts[2]}-${parts[1]}-${parts[0]}`); } catch(e){}; setIsEditingInstallmentOpen(true);}}>Modifica Rata</DropdownMenuItem>
+                                          <DropdownMenuItem className="text-[10px] font-bold uppercase text-destructive" onClick={()=>handleRemoveInstallment(idx)}>Rimuovi</DropdownMenuItem>
+                                        </DropdownMenuContent>
+                                      </DropdownMenu>
+                                    )}
                                   </div>
                                 </div>
                               </Card>
@@ -2278,16 +2286,18 @@ export default function ContrattiPage() {
                   <TabsContent value="fiscale" className="h-full m-0">
                     <ScrollArea className="h-full p-10">
                       <div className="max-w-4xl mx-auto space-y-10 pb-20">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                          <Card className="p-8 rounded-[2.5rem] bg-white border-none shadow-xl flex flex-col items-center justify-center text-center gap-4 group cursor-pointer hover:ring-2 ring-primary/20 transition-all" onClick={()=>{setTargetFiscalType('pro-forma'); fiscalDocInputRef.current?.click();}}>
-                            <div className="p-4 bg-blue-50 text-blue-600 rounded-2xl group-hover:bg-primary group-hover:text-white transition-colors"><FileUp className="h-10 w-10" /></div>
-                            <div><h4 className="font-black uppercase text-slate-800">Carica Pro-forma</h4><p className="text-[10px] font-medium text-slate-400 uppercase">Documento per richiesta pagamento</p></div>
-                          </Card>
-                          <Card className="p-8 rounded-[2.5rem] bg-white border-none shadow-xl flex flex-col items-center justify-center text-center gap-4 group cursor-pointer hover:ring-2 ring-green-200 transition-all" onClick={()=>{setTargetFiscalType('fattura'); fiscalDocInputRef.current?.click();}}>
-                            <div className="p-4 bg-green-50 text-green-600 rounded-2xl group-hover:bg-green-600 group-hover:text-white transition-colors"><FileBadge className="h-10 w-10" /></div>
-                            <div><h4 className="font-black uppercase text-slate-800">Carica Fattura</h4><p className="text-[10px] font-medium text-slate-400 uppercase">Documento fiscale emesso</p></div>
-                          </Card>
-                        </div>
+                        {isAdminOrOffice && (
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                            <Card className="p-8 rounded-[2.5rem] bg-white border-none shadow-xl flex flex-col items-center justify-center text-center gap-4 group cursor-pointer hover:ring-2 ring-primary/20 transition-all" onClick={()=>{setTargetFiscalType('pro-forma'); fiscalDocInputRef.current?.click();}}>
+                              <div className="p-4 bg-blue-50 text-blue-600 rounded-2xl group-hover:bg-primary group-hover:text-white transition-colors"><FileUp className="h-10 w-10" /></div>
+                              <div><h4 className="font-black uppercase text-slate-800">Carica Pro-forma</h4><p className="text-[10px] font-medium text-slate-400 uppercase">Documento per richiesta pagamento</p></div>
+                            </Card>
+                            <Card className="p-8 rounded-[2.5rem] bg-white border-none shadow-xl flex flex-col items-center justify-center text-center gap-4 group cursor-pointer hover:ring-2 ring-green-200 transition-all" onClick={()=>{setTargetFiscalType('fattura'); fiscalDocInputRef.current?.click();}}>
+                              <div className="p-4 bg-green-50 text-green-600 rounded-2xl group-hover:bg-green-600 group-hover:text-white transition-colors"><FileBadge className="h-10 w-10" /></div>
+                              <div><h4 className="font-black uppercase text-slate-800">Carica Fattura</h4><p className="text-[10px] font-medium text-slate-400 uppercase">Documento fiscale emesso</p></div>
+                            </Card>
+                          </div>
+                        )}
 
                         <div className="space-y-6">
                           <h4 className="text-[11px] font-black uppercase text-slate-500 border-b pb-2 tracking-widest">Fascicolo Fiscale Pratica</h4>
@@ -2309,7 +2319,9 @@ export default function ContrattiPage() {
                                 <div className="flex gap-1">
                                   <Button variant="ghost" size="icon" className="h-9 w-9 text-primary" onClick={()=>window.open(doc.url, '_blank')}><Eye className="h-5 w-5" /></Button>
                                   <Button variant="ghost" size="icon" className="h-9 w-9 text-primary" onClick={()=>window.open(doc.url, '_blank')}><Download className="h-5 w-5" /></Button>
-                                  <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive opacity-0 group-hover:opacity-100" onClick={()=>handleRemoveFiscalDoc(doc.id)}><Trash2 className="h-5 w-5" /></Button>
+                                  {isAdminOrOffice && (
+                                    <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive opacity-0 group-hover:opacity-100" onClick={()=>handleRemoveFiscalDoc(doc.id)}><Trash2 className="h-5 w-5" /></Button>
+                                  )}
                                 </div>
                               </Card>
                             ))}
