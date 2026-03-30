@@ -548,6 +548,38 @@ export default function ContrattiPage() {
     setIsNewJobOpen(true);
   };
 
+  const handleSendOtp = () => {
+    const client = allClients.find(c => c.id === newContractData.clientId);
+    if (!client) {
+      toast({ title: "Errore", description: "Cliente non selezionato.", variant: "destructive" });
+      return;
+    }
+
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    setRandomOtp(code);
+    setOtpSent(true);
+
+    const messageText = `Gentile cliente, il codice per la validazione della sottoscrizione del contratto è: ${code}. Comunichi questo codice al consulente per finalizzare la pratica. Cordiali saluti, Chemichal S.p.A.`;
+
+    if (signatureMethod === 'otp') {
+      if (!client.phone) {
+        toast({ title: "Errore", description: "Il cliente non ha un numero di telefono registrato.", variant: "destructive" });
+        return;
+      }
+      const url = `https://wa.me/${client.phone.replace(/\s+/g, '')}?text=${encodeURIComponent(messageText)}`;
+      window.open(url, '_blank');
+      toast({ title: "Codice WhatsApp Generato" });
+    } else if (signatureMethod === 'email_otp') {
+      if (!client.email) {
+        toast({ title: "Errore", description: "Il cliente non ha un indirizzo email registrato.", variant: "destructive" });
+        return;
+      }
+      const subject = "Codice Validazione Contratto - Chemichal S.p.A.";
+      window.location.href = `mailto:${client.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(messageText)}`;
+      toast({ title: "Email Generata" });
+    }
+  };
+
   const handleSaveContract = (status: 'active' | 'draft') => {
     if (!currentUserProfile) return;
     
@@ -1604,7 +1636,7 @@ export default function ContrattiPage() {
                       ) : (
                         <div className="space-y-6">
                           {!otpSent ? (
-                            <Button className="w-full h-14 bg-primary text-white font-black rounded-2xl shadow-lg" onClick={() => { const code=Math.floor(100000+Math.random()*900000).toString(); setRandomOtp(code); setOtpSent(true); toast({title:"Codice Inviato"}); }}>Invia Codice Validazione</Button>
+                            <Button className="w-full h-14 bg-primary text-white font-black rounded-2xl shadow-lg" onClick={handleSendOtp}>Invia Codice Validazione</Button>
                           ) : (
                             <div className="space-y-4">
                               <Label className="text-[10px] uppercase font-black">Codice Ricevuto</Label>
