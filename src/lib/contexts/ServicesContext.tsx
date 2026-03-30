@@ -1,8 +1,7 @@
-
 "use client";
 
 import React, { createContext, useContext, useMemo } from 'react';
-import { Service, Category, InspectionSettings, PaymentSettings } from '@/lib/types';
+import { Service, Category, InspectionSettings, PaymentSettings, MailSettings } from '@/lib/types';
 import { useFirestore, useCollection, useUser, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, doc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
@@ -13,6 +12,7 @@ interface ServicesContextType {
   categories: Category[];
   inspectionSettings: InspectionSettings;
   paymentSettings: PaymentSettings;
+  mailSettings: MailSettings;
   isLoading: boolean;
   addService: (service: Service) => void;
   updateService: (id: string, service: Service) => void;
@@ -22,6 +22,7 @@ interface ServicesContextType {
   deleteCategory: (id: string) => void;
   setInspectionSettings: (settings: InspectionSettings) => void;
   setPaymentSettings: (settings: PaymentSettings) => void;
+  setMailSettings: (settings: MailSettings) => void;
 }
 
 const ServicesContext = createContext<ServicesContextType | undefined>(undefined);
@@ -42,6 +43,15 @@ const DEFAULT_PAYMENT_SETTINGS: PaymentSettings = {
   }
 };
 
+const DEFAULT_MAIL_SETTINGS: MailSettings = {
+  enabled: false,
+  host: "smtps.aruba.it",
+  port: 465,
+  secure: true,
+  user: "vinsystem@chemichal.net",
+  pass: ""
+};
+
 export function ServicesProvider({ children }: { children: React.ReactNode }) {
   const firestore = useFirestore();
   const { user: authUser } = useUser();
@@ -50,14 +60,17 @@ export function ServicesProvider({ children }: { children: React.ReactNode }) {
   const categoriesQuery = useMemoFirebase(() => (!firestore || !authUser) ? null : collection(firestore, 'categories'), [firestore, authUser]);
   const settingsRef = useMemoFirebase(() => (!firestore || !authUser) ? null : doc(firestore, 'system', 'inspection_settings'), [firestore, authUser]);
   const paymentRef = useMemoFirebase(() => (!firestore || !authUser) ? null : doc(firestore, 'system', 'payment_settings'), [firestore, authUser]);
+  const mailRef = useMemoFirebase(() => (!firestore || !authUser) ? null : doc(firestore, 'system', 'mail_settings'), [firestore, authUser]);
 
   const { data: services, isLoading: isLoadingServices } = useCollection<Service>(servicesQuery);
   const { data: categories, isLoading: isLoadingCategories } = useCollection<Category>(categoriesQuery);
   const { data: inspectionSettingsData, isLoading: isLoadingSettings } = useDoc<InspectionSettings>(settingsRef);
   const { data: paymentSettingsData, isLoading: isLoadingPayment } = useDoc<PaymentSettings>(paymentRef);
+  const { data: mailSettingsData, isLoading: isLoadingMail } = useDoc<MailSettings>(mailRef);
 
   const inspectionSettings = inspectionSettingsData || DEFAULT_INSPECTION_SETTINGS;
   const paymentSettings = paymentSettingsData || DEFAULT_PAYMENT_SETTINGS;
+  const mailSettings = mailSettingsData || DEFAULT_MAIL_SETTINGS;
 
   const addService = (service: Service) => {
     if (!firestore) return;
@@ -113,7 +126,7 @@ export function ServicesProvider({ children }: { children: React.ReactNode }) {
     if (!firestore) return;
     const docRef = doc(firestore, 'categories', id);
     const cleanUpdates = JSON.parse(JSON.stringify(category));
-    setDoc(docRef, cleanUpdates).catch(async () => {
+    updateDoc(docRef, cleanUpdates).catch(async () => {
       errorEmitter.emit('permission-error', new FirestorePermissionError({
         path: docRef.path,
         operation: 'update',
@@ -159,7 +172,20 @@ export function ServicesProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const isLoading = isLoadingServices || isLoadingCategories || isLoadingSettings || isLoadingPayment;
+  const setMailSettings = (settings: MailSettings) => {
+    if (!firestore) return;
+    const docRef = doc(firestore, 'system', 'mail_settings');
+    const cleanData = JSON.parse(JSON.stringify(settings));
+    setDoc(docRef, cleanData).catch(async () => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: docRef.path,
+        operation: 'update',
+        requestResourceData: cleanData,
+      }));
+    });
+  };
+
+  const isLoading = isLoadingServices || isLoadingCategories || isLoadingSettings || isLoadingPayment || isLoadingMail;
 
   return (
     <ServicesContext.Provider value={{ 
@@ -167,15 +193,17 @@ export function ServicesProvider({ children }: { children: React.ReactNode }) {
       categories: categories || [], 
       inspectionSettings, 
       paymentSettings,
+      mailSettings,
       isLoading,
       addService, 
       updateService, 
       deleteService,
-      addCategory,
-      updateCategory,
+      addCategory, 
+      updateCategory, 
       deleteCategory,
       setInspectionSettings,
-      setPaymentSettings
+      setPaymentSettings,
+      setMailSettings
     }}>
       {children}
     </ServicesContext.Provider>

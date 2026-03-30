@@ -355,6 +355,15 @@ export interface PaymentSettings {
   };
 }
 
+export interface MailSettings {
+  enabled: boolean;
+  host: string;
+  port: number;
+  secure: boolean;
+  user: string;
+  pass: string;
+}
+
 export interface Category {
   id: string;
   name: string;
