@@ -63,7 +63,9 @@ import {
   FileUp,
   Send,
   LayoutDashboard,
-  FileSpreadsheet
+  FileSpreadsheet,
+  Target,
+  MoreVertical
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -96,6 +98,12 @@ import { uploadFileToStorage, deleteFileFromStorage } from "@/lib/storage-utils"
 import { sendOtpEmail } from "@/app/lib/mail-actions";
 import ClientForm from "@/components/clients/ClientForm";
 import * as XLSX from 'xlsx';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 const IBAN_CHEMICHAL = "IT26T0542441990000000155732";
 
@@ -1250,7 +1258,7 @@ export default function ContrattiPage() {
                   {paginatedJobs.map((job) => {
                     const client = allClients.find(c => c.id === job.clientId);
                     const creator = allUsers.find(u => u.id === job.createdBy);
-                    const totalCollected = (job.initialPayment || 0) + (job.payments || []).reduce((acc, p) => acc + p.amount, 0) + (job.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
+                    const totalCollected = (job.initialPayment || 0) + (job.payments || []).reduce((acc, p) => acc + p.amount, 0) + (job.installments || []).filter(i => i.paid).reduce((iAcc, i) => iAcc + i.amount, 0);
                     const totalDue = (job.value || 0) + ((job.value || 0) * 0.22);
                     const residual = totalDue - totalCollected;
                     const totalChecks = (job.globalChecklist?.length || 0) + (job.items?.reduce((acc, item) => acc + (item.operationalChecklist?.length || 0), 0) || 0);
@@ -1346,10 +1354,10 @@ export default function ContrattiPage() {
                   <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><PlusCircle className="h-8 w-8" /></div>
                   <div>
                     <DialogTitle className="text-2xl font-black">{editingJobId ? 'Modifica Pratica' : 'Nuova Pratica'}</DialogTitle>
-                    <p className="text-xs text-primary font-bold uppercase">Step {wizardStep} di 6</p>
+                    <p className="text-xs text-primary font-bold uppercase">Step {wizardStep} di 4</p>
                   </div>
                 </div>
-                <div className="flex gap-1.5">{[1,2,3,4,5,6].map(s => (<div key={s} className={cn("h-2 w-10 rounded-full transition-all duration-500", s <= wizardStep ? "bg-primary" : "bg-slate-200")} />))}</div>
+                <div className="flex gap-1.5">{[1,2,3,4].map(s => (<div key={s} className={cn("h-2 w-10 rounded-full transition-all duration-500", s <= wizardStep ? "bg-primary" : "bg-slate-200")} />))}</div>
               </div>
             </DialogHeader>
 
@@ -1589,7 +1597,7 @@ export default function ContrattiPage() {
                             <SelectContent><SelectItem value="bonifico">Bonifico Bancario</SelectItem><SelectItem value="assegno">Assegno</SelectItem><SelectItem value="contanti">Contanti</SelectItem><SelectItem value="stripe">Carta / Online</SelectItem></SelectContent>
                           </Select>
                         </div>
-                        <div className="space-y-3"><Label className="text-[10px] uppercase font-black">Acconto Immediato (€)</Label><div className="relative"><Euro className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input type="number" className="h-12 pl-12 font-black rounded-xl bg-slate-50 border-none shadow-inner" value={newContractData.initialPayment} onChange={e=>setNewContractData({...newContractData, initialPayment: parseFloat(e.target.value)||0})} /></div></div>
+                        <div className="space-y-3"><Label className="text-[10px] uppercase font-black">Acconto Immediato (€)</Label><div className="relative"><Euro className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" /><Input type="number" className="h-12 pl-12 font-black rounded-xl bg-slate-50 border-none shadow-inner" value={newContractData.initialPayment} onChange={e=>setNewContractData({...newContractData, initialPayment: parseFloat(e.target.value)||0})} /></div></div>
                         <div className="space-y-3"><Label className="text-[10px] uppercase font-black">Piano Rateale (N. Rate)</Label>
                           <Select value={newContractData.installmentsCount?.toString()} onValueChange={v=>setNewContractData({...newContractData, installmentsCount:parseInt(v)})}>
                             <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold"><SelectValue /></SelectTrigger>
@@ -1808,8 +1816,8 @@ export default function ContrattiPage() {
                             </div>
                           </div>
                           <div className="text-right space-y-1">
-                            <h1 className="text-3xl font-black tracking-tighter uppercase text-slate-900">Contratto Servizi</h1>
-                            <p className="text-sm font-black text-primary">Protocollo: {selectedViewContract?.id}</p>
+                            <h1 className="text-3xl font-black tracking-tighter uppercase text-slate-900 leading-none">Contratto Servizi</h1>
+                            <p className="text-sm font-black text-primary uppercase">Protocollo: {selectedViewContract?.id}</p>
                             <p className="text-[10px] font-bold text-slate-400">Data Sottoscrizione: {selectedViewContract?.startDate ? format(parseISO(selectedViewContract.startDate), 'dd-MM-yyyy') : 'N/D'}</p>
                           </div>
                         </div>
@@ -1851,10 +1859,10 @@ export default function ContrattiPage() {
                             <Table>
                               <TableHeader className="bg-slate-50">
                                 <TableRow>
-                                  <TableHead className="font-black text-[9px] uppercase">Descrizione Servizio / Area</TableHead>
-                                  <TableHead className="font-black text-[9px] uppercase text-center">Quantità</TableHead>
-                                  <TableHead className="font-black text-[9px] uppercase text-right">Prezzo Un.</TableHead>
-                                  <TableHead className="font-black text-[9px] uppercase text-right">Totale Riga</TableHead>
+                                  <TableHead className="font-black text-[9px] uppercase text-slate-700 py-4">Descrizione Servizio / Area</TableHead>
+                                  <TableHead className="font-black text-[9px] uppercase text-center text-slate-700">Quantità</TableHead>
+                                  <TableHead className="font-black text-[9px] uppercase text-right text-slate-700">Prezzo Un.</TableHead>
+                                  <TableHead className="font-black text-[9px] uppercase text-right text-slate-700 pr-6">Totale Riga</TableHead>
                                 </TableRow>
                               </TableHeader>
                               <TableBody>
@@ -1866,12 +1874,12 @@ export default function ContrattiPage() {
                                   return (
                                     <TableRow key={idx} className="border-b border-slate-100">
                                       <TableCell className="py-4">
-                                        <p className="font-black text-[11px] uppercase text-slate-800">{item.name}</p>
+                                        <p className="font-black text-[11px] uppercase text-slate-800 leading-tight mb-1">{item.name}</p>
                                         <p className="text-[8px] text-primary font-bold uppercase">{serviceInfo?.category} • {serviceInfo?.subcategory}</p>
                                       </TableCell>
                                       <TableCell className="text-center font-bold text-xs">{item.qty}</TableCell>
                                       <TableCell className="text-right font-medium text-xs">€{item.price.toLocaleString('it-IT')}</TableCell>
-                                      <TableCell className="text-right font-black text-primary text-xs">€{(item.price * billableQty).toLocaleString('it-IT')}</TableCell>
+                                      <TableCell className="text-right font-black text-primary text-xs pr-6">€{(item.price * billableQty).toLocaleString('it-IT')}</TableCell>
                                     </TableRow>
                                   );
                                 })}
