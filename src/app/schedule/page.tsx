@@ -54,7 +54,10 @@ import {
   Ban,
   Send,
   CheckCircle2,
-  AlertTriangle
+  AlertTriangle,
+  FileSpreadsheet,
+  Scan,
+  ArrowRight
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -81,6 +84,7 @@ import { Switch } from "@/components/ui/switch";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
 import * as XLSX from 'xlsx';
+import { extractTraineeData } from "@/ai/flows/ai-trainee-data-extractor";
 
 const PROVINCE_TO_REGION: Record<string, string> = {
   'CH': 'Abruzzo', 'AQ': 'Abruzzo', 'PE': 'Abruzzo', 'TE': 'Abruzzo',
@@ -187,13 +191,26 @@ export default function ScadenzarioPage() {
   const [editSuggestedPoint, setEditSuggestedPoint] = useState("");
   const [syncFuture, setSyncFuture] = useState(true);
 
+  // Trainee Forms State (Wizard)
+  const [traineeForm, setTraineeForm] = useState<TraineeInfo>({
+    name: "",
+    jobRole: "",
+    birthPlace: "",
+    birthDate: "",
+    email: "",
+    phone: "",
+    isFree: false
+  });
+  const [editingTraineeId, setEditingTraineeId] = useState<{ itemId: string, traineeId: string } | null>(null);
+  const [isScanningTrainees, setIsScanningTrainees] = useState(false);
+  const [targetTraineeItemId, setTargetTraineeItemId] = useState<string | null>(null);
+
   // Rectification Modal State
   const [isRectifyModalOpen, setIsRectifyModalOpen] = useState(false);
   const [rectifyReason, setRectifyReason] = useState("");
   const [targetRectifyItem, setTargetRectifyItem] = useState<any>(null);
   const [isSendingRectify, setIsSendingRectify] = useState(false);
 
-  // Frequency range helper (1-60 months)
   const FREQUENCY_OPTIONS = useMemo(() => Array.from({ length: 60 }, (_, i) => i + 1), []);
 
   useEffect(() => {
@@ -236,8 +253,6 @@ export default function ScadenzarioPage() {
     } else {
       baseClients = clients.filter(c => (c.assignedUserIds || []).includes(myId));
     }
-    
-    // Escludiamo sempre i clienti archiviati dalla creazione pianificazioni
     return baseClients.filter(c => !c.isArchived);
   }, [clients, currentUserProfile]);
 
@@ -452,6 +467,114 @@ export default function ScadenzarioPage() {
     setPlannedItems(plannedItems.filter(item => item.id !== id));
   };
 
+  // Trainee Management Handlers
+  const handleTraineeAiScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !targetTraineeItemId) return;
+
+    setIsScanningTrainees(true);
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      const base64 = event.target?.result as string;
+      try {
+        const result = await extractTraineeData({ imageDataUri: base64 });
+        if (result.trainees && result.trainees.length > 0) {
+          const extracted = result.trainees[0];
+          setTraineeForm({
+            ...traineeForm,
+            name: extracted.name || "",
+            birthPlace: extracted.birthPlace || "",
+            birthDate: extracted.birthDate || "",
+            email: extracted.email || traineeForm.email,
+            phone: extracted.phone || traineeForm.phone,
+          });
+          toast({ title: "Dati Estratti con AI", description: "Verifica e aggiungi il corsista." });
+        }
+      } catch (err) {
+        toast({ title: "Errore Scansione", variant: "destructive" });
+      } finally {
+        setIsScanningTrainees(false);
+        if (traineeFileInputRef.current) traineeFileInputRef.current.value = "";
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleTraineeExcelImport = (e: React.ChangeEvent<HTMLInputElement>, itemId: string) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      const bstr = evt.target?.result;
+      const wb = XLSX.read(bstr, { type: 'binary', cellDates: true });
+      const wsname = wb.SheetNames[0];
+      const ws = wb.Sheets[wsname];
+      const data = XLSX.utils.sheet_to_json(ws);
+      
+      const importedTrainees = data.map((row: any) => {
+        const findKey = (search: string) => 
+          Object.keys(row).find(k => k.toLowerCase().replace(/\s/g, '') === search.toLowerCase().replace(/\s/g, ''));
+        
+        const getName = () => row[findKey('nominativo')] || row[findKey('nome')] || "";
+        const getJob = () => row[findKey('mansione')] || "";
+        const getBirthPlace = () => row[findKey('luogodinascita')] || row[findKey('luogo')] || "";
+        const getBirthDate = () => {
+          const val = row[findKey('datadinascita')] || row[findKey('data')] || "";
+          if (val instanceof Date) return format(val, 'yyyy-MM-dd');
+          return val;
+        };
+        const getEmail = () => row[findKey('email')] || "";
+        const getPhone = () => row[findKey('telefono')] || row[findKey('cellulare')] || "";
+
+        return {
+          id: `TRN-XLS-${Date.now()}-${Math.random()}`,
+          name: String(getName()),
+          jobRole: String(getJob()),
+          birthPlace: String(getBirthPlace()),
+          birthDate: String(getBirthDate()),
+          email: String(getEmail()),
+          phone: String(getPhone()),
+          isFree: false
+        };
+      }).filter(t => t.name);
+
+      if (importedTrainees.length > 0) {
+        setPlannedItems(prev => prev.map(it => 
+          it.id === itemId ? { ...it, trainees: [...(it.trainees || []), ...importedTrainees] } : it
+        ));
+        toast({ title: "Importazione Completata", description: `Caricati ${importedTrainees.length} corsisti.` });
+      }
+    };
+    reader.readAsBinaryString(file);
+    if (traineeExcelInputRef.current) traineeExcelInputRef.current.value = "";
+  };
+
+  const handleAddOrUpdateTrainee = (itemId: string) => {
+    if (!traineeForm.name) return;
+    
+    setPlannedItems(prev => prev.map(it => {
+      if (it.id !== itemId) return it;
+      
+      let nextTrainees = it.trainees || [];
+      if (editingTraineeId && editingTraineeId.itemId === itemId) {
+        nextTrainees = nextTrainees.map(t => 
+          t.id === editingTraineeId.traineeId ? { ...traineeForm, id: t.id } : t
+        );
+        setEditingTraineeId(null);
+      } else {
+        nextTrainees = [...nextTrainees, { ...traineeForm, id: `T-${Date.now()}` }];
+      }
+      return { ...it, trainees: nextTrainees };
+    }));
+    
+    setTraineeForm({ name: "", birthPlace: "", birthDate: "", jobRole: "", email: "", phone: "", isFree: false });
+  };
+
+  const startEditTrainee = (itemId: string, trainee: TraineeInfo) => {
+    setTraineeForm({ ...trainee });
+    setEditingTraineeId({ itemId, traineeId: trainee.id! });
+  };
+
   const handleFinalizeSchedule = () => {
     if (!selectedClientId || !currentUserProfile) return;
     const allMovements: ContractLineItem[] = [];
@@ -470,7 +593,9 @@ export default function ScadenzarioPage() {
           duration: item.duration
         };
         if (item.trainees && item.trainees.length > 0) {
-          item.trainees.forEach(trainee => { allMovements.push({ ...baseItem, trainees: [trainee] }); });
+          item.trainees.forEach(trainee => { 
+            allMovements.push({ ...baseItem, trainees: [trainee] }); 
+          });
         } else {
           allMovements.push({ ...baseItem, trainees: [] });
         }
@@ -675,6 +800,8 @@ export default function ScadenzarioPage() {
     setServiceSearch("");
     setSelectedWizardCategory("all");
     setSelectedWizardSubcategory("all");
+    setTraineeForm({ name: "", birthPlace: "", birthDate: "", jobRole: "", email: "", phone: "", isFree: false });
+    setEditingTraineeId(null);
   };
 
   if (!isMounted) return null;
@@ -958,19 +1085,91 @@ export default function ScadenzarioPage() {
                 </div>
               )}
               {wizardStep === 3 && (
-                <div className="flex-1 overflow-y-auto p-10 space-y-6">{plannedItems.map(item => (<Card key={item.id} className="p-8 rounded-3xl bg-white space-y-6 relative overflow-hidden shadow-sm group"><div className="absolute top-0 left-0 w-1.5 h-full bg-primary" /><div className="flex items-center justify-between gap-4"><div><h4 className="font-black uppercase text-slate-800">{item.name}</h4><p className="text-[10px] font-bold text-primary uppercase mt-1 tracking-widest">{item.category}</p></div><Button variant="ghost" size="icon" className="text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={()=>handleRemovePlannedItem(item.id)}><Trash2 className="h-4 w-4" /></Button></div>
-                  <div className="grid grid-cols-1 md:grid-cols-4 gap-6 pt-6 border-t border-dashed">
-                    <div className="space-y-2"><Label className="text-[9px] font-black uppercase text-slate-400">Inizio Ciclo</Label><Input type="date" value={item.startDate} onChange={e => handleUpdatePlannedItem(item.id, { startDate: e.target.value })} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner" /></div>
-                    <div className="space-y-2"><Label className="text-[9px] font-black uppercase text-slate-400">Frequenza (Mesi)</Label>
-                      <Select value={item.duration.toString()} onValueChange={v => handleUpdatePlannedItem(item.id, { duration: parseInt(v) })}>
-                        <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner"><SelectValue /></SelectTrigger>
-                        <SelectContent><ScrollArea className="h-64">{FREQUENCY_OPTIONS.map(m => (<SelectItem key={m} value={m.toString()}>{m} Mesi</SelectItem>))}</ScrollArea></SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-2"><Label className="text-[9px] font-black uppercase text-slate-400">N. Ripetizioni</Label><Input type="number" min={1} value={item.repetitions} onChange={e => handleUpdatePlannedItem(item.id, { repetitions: parseInt(e.target.value) || 1 })} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner" /></div>
-                    <div className="space-y-2"><Label className="text-[9px] font-black uppercase text-slate-400">Prezzo Un. (€)</Label><Input type="number" value={item.price} onChange={e => handleUpdatePlannedItem(item.id, { price: parseFloat(e.target.value) || 0 })} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-primary font-black" /></div>
-                    {item.type === 'sampling' && (<div className="col-span-full space-y-2"><Label className="text-[9px] font-black uppercase text-blue-600 ml-1">Punto di Prelievo Suggerito</Label><Input placeholder="es. Rubinetto n.3..." value={item.suggestedPoint || ""} onChange={e => handleUpdatePlannedItem(item.id, { suggestedPoint: e.target.value })} className="h-11 bg-blue-50/30 rounded-xl border-none shadow-inner font-medium" /></div>)}
-                  </div></Card>))}</div>
+                <div className="flex-1 overflow-y-auto p-10 space-y-6">
+                  {plannedItems.map(item => {
+                    const serviceInfo = catalogServices.find(s => s.id === item.serviceId);
+                    const isFormazione = serviceInfo?.type === 'formazione' || item.name.toLowerCase().includes('corso');
+                    const isEditingCurrent = editingTraineeId?.itemId === item.id;
+
+                    return (
+                      <Card key={item.id} className="p-8 rounded-3xl bg-white space-y-6 relative overflow-hidden shadow-sm group">
+                        <div className="absolute top-0 left-0 w-1.5 h-full bg-primary" />
+                        <div className="flex items-center justify-between gap-4">
+                          <div>
+                            <h4 className="font-black uppercase text-slate-800">{item.name}</h4>
+                            <p className="text-[10px] font-bold text-primary uppercase mt-1 tracking-widest">{item.category}</p>
+                          </div>
+                          <Button variant="ghost" size="icon" className="text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={()=>handleRemovePlannedItem(item.id)}>
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 pt-6 border-t border-dashed">
+                          <div className="space-y-2"><Label className="text-[9px] font-black uppercase text-slate-400">Inizio Ciclo</Label><Input type="date" value={item.startDate} onChange={e => handleUpdatePlannedItem(item.id, { startDate: e.target.value })} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner" /></div>
+                          <div className="space-y-2"><Label className="text-[9px] font-black uppercase text-slate-400">Frequenza (Mesi)</Label>
+                            <Select value={item.duration.toString()} onValueChange={v => handleUpdatePlannedItem(item.id, { duration: parseInt(v) })}>
+                              <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner"><SelectValue /></SelectTrigger>
+                              <SelectContent><ScrollArea className="h-64">{FREQUENCY_OPTIONS.map(m => (<SelectItem key={m} value={m.toString()}>{m} Mesi</SelectItem>))}</ScrollArea></SelectContent>
+                            </Select>
+                          </div>
+                          <div className="space-y-2"><Label className="text-[9px] font-black uppercase text-slate-400">N. Ripetizioni</Label><Input type="number" min={1} value={item.repetitions} onChange={e => handleUpdatePlannedItem(item.id, { repetitions: parseInt(e.target.value) || 1 })} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner" /></div>
+                          <div className="space-y-2"><Label className="text-[9px] font-black uppercase text-slate-400">Prezzo Un. (€)</Label><Input type="number" value={item.price} onChange={e => handleUpdatePlannedItem(item.id, { price: parseFloat(e.target.value) || 0 })} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-primary font-black" /></div>
+                          {item.type === 'sampling' && (<div className="col-span-full space-y-2"><Label className="text-[9px] font-black uppercase text-blue-600 ml-1">Punto di Prelievo Suggerito</Label><Input placeholder="es. Rubinetto n.3..." value={item.suggestedPoint || ""} onChange={e => handleUpdatePlannedItem(item.id, { suggestedPoint: e.target.value })} className="h-11 bg-blue-50/30 rounded-xl border-none shadow-inner font-medium" /></div>)}
+                        </div>
+
+                        {isFormazione && (
+                          <div className="pt-6 border-t border-dashed space-y-6">
+                            <div className="flex items-center justify-between">
+                              <h5 className="text-[10px] font-black uppercase text-primary flex items-center gap-2"><Users className="h-4 w-4" /> Gestione Partecipanti ({item.trainees?.length || 0})</h5>
+                              <div className="flex gap-2">
+                                <Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-green-600 text-green-600" onClick={() => { setTargetTraineeItemId(item.id); traineeExcelInputRef.current?.click(); }}>
+                                  <FileSpreadsheet className="h-3 w-3" /> Importa Excel
+                                </Button>
+                                <Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-primary text-primary" onClick={() => { setTargetTraineeItemId(item.id); traineeFileInputRef.current?.click(); }} disabled={isScanningTrainees}>
+                                  {isScanningTrainees ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scan className="h-3 w-3" />} Scan AI ID
+                                </Button>
+                              </div>
+                            </div>
+                            
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                              {item.trainees?.map((t, tIdx) => (
+                                <div key={t.id || tIdx} className="p-4 bg-slate-50 rounded-2xl flex items-center justify-between border group/t transition-all hover:ring-2 ring-primary/10">
+                                  <div className="min-w-0 pr-2">
+                                    <div className="flex items-center gap-2">
+                                      <p className="text-xs font-black uppercase truncate">{t.name}</p>
+                                    </div>
+                                    <p className="text-[9px] font-bold text-muted-foreground uppercase">{t.jobRole} • {t.birthPlace} ({t.birthDate})</p>
+                                  </div>
+                                  <div className="flex gap-1 opacity-0 group-hover/t:opacity-100 transition-opacity">
+                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => startEditTrainee(item.id, t)}><Edit2 className="h-4 w-4" /></Button>
+                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => { 
+                                      const nextTrainees = item.trainees?.filter((_, ti)=>ti!==tIdx); 
+                                      handleUpdatePlannedItem(item.id, { trainees: nextTrainees });
+                                    }}><X className="h-4 w-4" /></Button>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+
+                            <div className={cn("p-6 rounded-3xl border border-dashed space-y-4 transition-colors", isEditingCurrent ? "bg-primary/5 border-primary/30" : "bg-slate-50/50 border-slate-200")}>
+                              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Nominativo</Label><Input className="h-9 text-xs" value={traineeForm.name} onChange={e=>setTraineeForm({...traineeForm, name:e.target.value})} /></div>
+                                <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Mansione</Label><Input className="h-9 text-xs" value={traineeForm.jobRole} onChange={e=>setTraineeForm({...traineeForm, jobRole:e.target.value})} /></div>
+                                <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Luogo Nascita</Label><Input className="h-9 text-xs" value={traineeForm.birthPlace} onChange={e=>setTraineeForm({...traineeForm, birthPlace:e.target.value})} /></div>
+                                <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Data Nascita</Label><Input type="date" className="h-9 text-xs" value={traineeForm.birthDate} onChange={e=>setTraineeForm({...traineeForm, birthDate:e.target.value})} /></div>
+                                <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Email</Label><Input type="email" className="h-9 text-xs" value={traineeForm.email} onChange={e=>setTraineeForm({...traineeForm, email:e.target.value})} /></div>
+                                <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Telefono</Label><Input className="h-9 text-xs" value={traineeForm.phone} onChange={e=>setTraineeForm({...traineeForm, phone:e.target.value})} /></div>
+                              </div>
+                              <Button variant={isEditingCurrent ? "default" : "outline"} className="w-full h-10 font-bold gap-2" onClick={() => handleAddOrUpdateTrainee(item.id)}>
+                                {isEditingCurrent ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />} 
+                                {isEditingCurrent ? "Salva Modifiche" : "Aggiungi Corsista"}
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+                      </Card>
+                    );
+                  })}
+                </div>
               )}
             </div>
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => wizardStep > 1 ? setStep(wizardStep - 1) : setIsNewDeadlineOpen(false)}>{wizardStep === 1 ? "Annulla" : "Indietro"}</Button><Button onClick={() => wizardStep < 3 ? setStep(wizardStep + 1) : handleFinalizeSchedule()} disabled={(wizardStep === 1 && !selectedClientId) || (wizardStep === 2 && plannedItems.length === 0)} className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-lg shadow-primary/20 gap-2">{wizardStep === 3 ? "Conferma" : "Prosegui"} <ChevronRight className="h-4 w-4" /></Button></DialogFooter>
@@ -1101,8 +1300,21 @@ export default function ScadenzarioPage() {
           </DialogContent>
         </Dialog>
 
-        <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*" />
-        <input type="file" className="hidden" ref={traineeExcelInputRef} accept=".xlsx,.xls" />
+        {/* Hidden Inputs for Wizard File Management */}
+        <input 
+          type="file" 
+          className="hidden" 
+          ref={traineeFileInputRef} 
+          accept="image/*" 
+          onChange={handleTraineeAiScan} 
+        />
+        <input 
+          type="file" 
+          className="hidden" 
+          ref={traineeExcelInputRef} 
+          accept=".xlsx,.xls" 
+          onChange={(e) => targetTraineeItemId && handleTraineeExcelImport(e, targetTraineeItemId)} 
+        />
       </div>
     </DashboardLayout>
   );
