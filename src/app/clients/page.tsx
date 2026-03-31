@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -110,9 +111,9 @@ const PROVINCE_TO_REGION: Record<string, string> = {
 const REGIONS = Object.values(PROVINCE_TO_REGION).filter((v, i, a) => a.indexOf(v) === i).sort();
 
 export default function ClientsPage() {
-  const { clients, addClient, updateClient, deleteClient } = useClients();
+  const { clients, isLoading: isClientsLoading, addClient, updateClient, deleteClient } = useClients();
   const { jobs, deleteJobs } = useJobs();
-  const { users } = useUsers();
+  const { users, isLoading: isUsersLoading } = useUsers();
   const { reports, deleteReports } = useInspections();
   const { services: catalogServices } = useServices();
   const { user: authUser } = useUser();
@@ -165,7 +166,7 @@ export default function ClientsPage() {
   const isAdminOrOffice = currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio';
 
   const baseAccessibleClients = useMemo(() => {
-    if (!currentUserProfile) return [];
+    if (!currentUserProfile || isClientsLoading || isUsersLoading) return [];
     const role = currentUserProfile.role;
     const myId = currentUserProfile.id;
     const managedIds = currentUserProfile.managedConsultantIds || [];
@@ -178,7 +179,7 @@ export default function ClientsPage() {
     } else {
       return clients.filter(c => (c.assignedUserIds || []).includes(myId));
     }
-  }, [clients, currentUserProfile]);
+  }, [clients, currentUserProfile, isClientsLoading, isUsersLoading]);
 
   const filteredClientsList = useMemo(() => {
     const listByTab = activeTab === 'active' 
@@ -668,349 +669,360 @@ export default function ClientsPage() {
           </Button>
         </div>
 
-        <Card className="shadow-sm border-none bg-white p-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6 items-end">
-            <div className="space-y-1.5">
-              <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Cerca Cliente</Label>
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input placeholder="Ragione sociale o P.IVA..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs" value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Gruppo / Holding</Label>
-              <div className="relative">
-                <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input placeholder="Filtra gruppo..." className="pl-9 h-10 border-none bg-slate-100/50 shadow-inner rounded-xl text-xs" value={groupFilter} onChange={e=>setGroupFilter(e.target.value)} />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Città</Label>
-              <div className="relative">
-                <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input placeholder="Filtra città..." className="pl-9 h-10 border-none bg-slate-100/50 shadow-inner rounded-xl text-xs" value={cityFilter} onChange={e=>setCityFilter(e.target.value)} />
-              </div>
-            </div>
-            
-            <div className="space-y-1.5">
-              <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Regione</Label>
-              <Select value={regionFilter} onValueChange={setRegionFilter}>
-                <SelectTrigger className="h-10 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Tutte le regioni</SelectItem>
-                  {REGIONS.map(r => <SelectItem key={r} value={r}>{r}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Provincia</Label>
-              <Select value={provinceFilter} onValueChange={setProvinceFilter}>
-                <SelectTrigger className="h-10 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Tutte le province</SelectItem>
-                  {uniqueProvinces.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-
-            {isAdminOrOffice && (
-              <div className="space-y-1.5">
-                <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Consulente</Label>
-                <Select value={userFilter} onValueChange={setUserFilter}>
-                  <SelectTrigger className="h-10 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutti" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Tutti i consulenti</SelectItem>
-                    {users.filter(u => u.role !== 'ufficio').map(u => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-
-            <div className="space-y-1.5">
-              <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Categoria Servizio</Label>
-              <Select value={serviceFilter} onValueChange={setServiceFilter}>
-                <SelectTrigger className="h-10 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Tutte le categorie</SelectItem>
-                  {availableCategories.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Inserimento Dal</Label>
-              <Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs" />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Al</Label>
-              <Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs" />
-            </div>
-
-            <div className="flex items-center gap-2 h-10">
-              <Button variant="ghost" size="sm" onClick={() => { setSearchQuery(""); setGroupFilter(""); setCityFilter(""); setUserFilter("all"); setRegionFilter("all"); setProvinceFilter("all"); setServiceFilter("all"); setDateFrom(""); setDateTo(""); }} className="text-[10px] font-black uppercase gap-2 h-10 px-4">
-                <X className="h-3 w-3" /> Reset
-              </Button>
+        {isClientsLoading || isUsersLoading ? (
+          <div className="flex items-center justify-center h-64 bg-white rounded-3xl shadow-sm">
+            <div className="flex flex-col items-center gap-4">
+              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+              <p className="text-xs font-black uppercase text-slate-400 tracking-widest">Sincronizzazione dati in corso...</p>
             </div>
           </div>
-        </Card>
-
-        <Tabs value={activeTab} onValueChange={(v: any) => setActiveTab(v)} className="space-y-6">
-          <TabsList className="bg-white border p-1 h-12 shadow-sm rounded-xl">
-            <TabsTrigger value="active" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
-              <Building2 className="h-4 w-4" /> Clienti Attivi
-            </TabsTrigger>
-            <TabsTrigger value="archived" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
-              <Archive className="h-4 w-4" /> Archivio Storico
-            </TabsTrigger>
-          </TabsList>
-
-          <Card className="shadow-sm border-none bg-white overflow-hidden">
-            <CardContent className="p-0">
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-slate-50/50 h-12">
-                    <TableHead className="font-bold uppercase text-[10px] pl-6">Data Ins.</TableHead>
-                    <TableHead className="font-bold uppercase text-[10px]">Ragione Sociale / Sede</TableHead>
-                    <TableHead className="font-bold uppercase text-[10px]">Regione</TableHead>
-                    <TableHead className="font-bold uppercase text-[10px]">Gestito Da</TableHead>
-                    <TableHead className="font-bold uppercase text-[10px] w-[280px]">Copertura Servizi</TableHead>
-                    <TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {paginatedClients.map((client) => {
-                    const clientJobs = jobs.filter(j => j.clientId === client.id);
-                    
-                    const servicesByCategory: Record<string, string[]> = {};
-                    clientJobs.forEach(job => {
-                      job.items?.forEach(item => {
-                        const s = catalogServices.find(cs => cs.id === item.serviceId);
-                        const cat = s?.category || "Altro";
-                        if (!servicesByCategory[cat]) servicesByCategory[cat] = [];
-                        if (!servicesByCategory[cat].includes(item.name)) {
-                          servicesByCategory[cat].push(item.name);
-                        }
-                      });
-                    });
-
-                    const categoryNames = Object.keys(servicesByCategory).sort();
-                    
-                    return (
-                      <TableRow key={client.id} className="hover:bg-slate-50/50 transition-colors group">
-                        <TableCell className="pl-6">
-                          <span className="text-xs font-bold text-slate-600">
-                            {client.createdAt ? format(parseISO(client.createdAt), 'dd-MM-yyyy') : '—'}
-                          </span>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex flex-col py-2">
-                            <span className="font-black text-sm text-slate-800 uppercase tracking-tight">{client.name}</span>
-                            <span className="text-[10px] text-muted-foreground font-bold uppercase">{client.groupName || "Cliente Standard"}</span>
-                            <div className="flex items-center gap-1.5 mt-1">
-                              <MapPin className="h-3 w-3 text-slate-400" />
-                              <span className="text-[10px] font-bold text-slate-500 uppercase">{client.address}, {client.city} ({client.province})</span>
-                            </div>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex flex-col">
-                            <span className="text-[10px] text-muted-foreground uppercase font-black">{PROVINCE_TO_REGION[client.province?.toUpperCase()] || client.province}</span>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex flex-col gap-0.5">
-                            {(client.assignedUserIds || []).map(uid => {
-                              const u = users.find(x => x.id === uid);
-                              if (u && (u.role === 'consulente' || u.role === 'capo area')) {
-                                return (
-                                  <span key={uid} className="text-[10px] font-black text-slate-600 uppercase tracking-tight truncate max-w-[120px]">
-                                    {u.name}
-                                  </span>
-                                );
-                              }
-                              return null;
-                            })}
-                            {(!client.assignedUserIds || client.assignedUserIds.filter(uid => {
-                              const u = users.find(x => x.id === uid);
-                              return u && (u.role === 'consulente' || u.role === 'capo area');
-                            }).length === 0) && (
-                              <span className="text-[10px] italic text-muted-foreground">Non assegnato</span>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell className="py-4">
-                          <div className="flex flex-wrap gap-1.5 max-w-[280px]">
-                            {categoryNames.length > 0 ? (
-                              categoryNames.map((cat) => (
-                                <TooltipProvider key={cat} delayDuration={200}>
-                                  <Tooltip>
-                                    <TooltipTrigger asChild>
-                                      <Badge 
-                                        variant="secondary" 
-                                        className={cn(
-                                          "text-[9px] font-black uppercase px-2 py-0.5 border-none shadow-sm",
-                                          cat.toLowerCase().includes('sicurezza') ? "bg-orange-50 text-orange-700 ring-1 ring-orange-100" :
-                                          cat.toLowerCase().includes('haccp') ? "bg-green-50 text-green-700 ring-1 ring-green-100" :
-                                          cat.toLowerCase().includes('formazione') ? "bg-blue-50 text-blue-700 ring-1 ring-blue-100" :
-                                          "bg-slate-50 text-slate-600 ring-1 ring-slate-100"
-                                        )}
-                                      >
-                                        {cat}
-                                      </Badge>
-                                    </TooltipTrigger>
-                                    <TooltipContent className="p-0 overflow-hidden rounded-xl border-none shadow-2xl bg-white max-w-[300px]">
-                                      <div className="bg-slate-50 px-3 py-2 border-b flex items-center gap-2">
-                                        <Info className="h-3 w-3 text-primary" />
-                                        <p className="text-[10px] font-black uppercase text-primary">{cat}</p>
-                                      </div>
-                                      <ScrollArea className="max-h-[200px]">
-                                        <ul className="p-3 space-y-1.5">
-                                          {servicesByCategory[cat].map((srv, i) => (
-                                            <li key={i} className="text-[10px] font-bold text-slate-600 leading-tight flex items-start gap-2">
-                                              <div className="h-1 w-1 rounded-full bg-primary mt-1.5 shrink-0" />
-                                              <span>{srv}</span>
-                                            </li>
-                                          ))}
-                                        </ul>
-                                      </ScrollArea>
-                                    </TooltipContent>
-                                  </Tooltip>
-                                </TooltipProvider>
-                              ))
-                            ) : (
-                              <span className="text-[10px] italic text-muted-foreground opacity-50">— Nessun servizio</span>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-right pr-6">
-                          <div className="flex justify-end gap-1">
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => { setSelectedClient(client); setFormData({ ...client }); setIsManageModalOpen(true); }} title="Vedi Dettagli">
-                              <Eye className="h-4 w-4" />
-                            </Button>
-
-                            <AlertDialog>
-                              <AlertDialogTrigger asChild>
-                                <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" title="Duplica Anagrafica"><Copy className="h-4 w-4" /></Button>
-                              </AlertDialogTrigger>
-                              <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
-                                <AlertDialogHeader>
-                                  <div className="p-4 bg-blue-50 text-blue-600 rounded-2xl w-fit mb-4"><Copy className="h-8 w-8" /></div>
-                                  <AlertDialogTitle className="text-2xl font-black">Duplica Cliente</AlertDialogTitle>
-                                  <AlertDialogDescription asChild>
-                                    <div className="text-sm font-medium text-slate-600">
-                                      Stai per creare una copia dell'anagrafica di <strong>{client.name}</strong>. Verranno copiati tutti i dati fiscali e di sede, ma non i documenti allegati o i contratti attivi. Confermi?
-                                    </div>
-                                  </AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
-                                  <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
-                                  <AlertDialogAction onClick={() => handleDuplicateClient(client)} className="bg-blue-600 hover:bg-blue-700 rounded-xl font-black px-8">Duplica Ora</AlertDialogAction>
-                                </AlertDialogFooter>
-                              </AlertDialogContent>
-                            </AlertDialog>
-                            
-                            {isAdminOrOffice && (
-                              <>
-                                {activeTab === 'active' ? (
-                                  <AlertDialog>
-                                    <AlertDialogTrigger asChild>
-                                      <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500" title="Archivia Cliente"><Archive className="h-4 w-4" /></Button>
-                                    </AlertDialogTrigger>
-                                    <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
-                                      <AlertDialogHeader>
-                                        <div className="p-4 bg-slate-100 text-slate-600 rounded-2xl w-fit mb-4"><Archive className="h-8 w-8" /></div>
-                                        <AlertDialogTitle className="text-2xl font-black">Archivia Cliente</AlertDialogTitle>
-                                        <AlertDialogDescription asChild>
-                                          <div className="text-sm font-medium text-slate-600">
-                                            Spostando <strong>{client.name}</strong> nell'archivio storico, il cliente non apparirà più nelle liste attive. Potrai ripristinarlo in qualsiasi momento.
-                                          </div>
-                                        </AlertDialogDescription>
-                                      </AlertDialogHeader>
-                                      <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
-                                        <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
-                                        <AlertDialogAction onClick={() => handleArchiveClient(client.id, true)} className="bg-primary hover:bg-primary/90 rounded-xl font-black px-8">Archivia Ora</AlertDialogAction>
-                                      </AlertDialogFooter>
-                                    </AlertDialogContent>
-                                  </AlertDialog>
-                                ) : (
-                                  <>
-                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => handleArchiveClient(client.id, false)} title="Ripristina Cliente"><ArchiveRestore className="h-4 w-4" /></Button>
-                                    
-                                    <AlertDialog>
-                                      <AlertDialogTrigger asChild>
-                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" title="Elimina Definitivamente"><Trash2 className="h-4 w-4" /></Button>
-                                      </AlertDialogTrigger>
-                                      <AlertDialogContent className="rounded-3xl border-none shadow-2xl max-w-xl">
-                                        <AlertDialogHeader>
-                                          <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
-                                          <AlertDialogTitle className="text-2xl font-black">Eliminazione Definitiva</AlertDialogTitle>
-                                          <AlertDialogDescription asChild>
-                                            <div className="space-y-4">
-                                              <p className="text-sm font-bold text-red-600">ATTENZIONE: Questa azione è irreversibile.</p>
-                                              <p className="text-sm font-medium text-slate-600 leading-relaxed">
-                                                Stai per eliminare definitivamente <strong>{client.name}</strong>. Il sistema rimuoverà automaticamente:
-                                              </p>
-                                              <ul className="list-disc pl-5 text-xs font-bold text-slate-500 space-y-1">
-                                                <li>Tutti i Contratti associati (attivi e scaduti)</li>
-                                                <li>Tutte le Lavorazioni pendenti e in corso</li>
-                                                <li>Tutti i Verbali d'Ispezione emessi</li>
-                                                <li>Tutta la documentazione caricata (Storage)</li>
-                                              </ul>
-                                            </div>
-                                          </AlertDialogDescription>
-                                        </AlertDialogHeader>
-                                        <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
-                                          <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
-                                          <AlertDialogAction onClick={() => handleDeleteClientDeep(client.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina Tutto Definitivamente</AlertDialogAction>
-                                        </AlertDialogFooter>
-                                      </AlertDialogContent>
-                                    </AlertDialog>
-                                  </>
-                                )}
-                              </>
-                            )}
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                  {filteredClientsList.length === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={6} className="h-64 text-center">
-                        <div className="flex flex-col items-center justify-center gap-3 text-muted-foreground">
-                          <Filter className="h-12 w-12 opacity-10 mb-2" />
-                          <p className="text-sm font-bold">Nessun cliente trovato</p>
-                          <p className="text-xs italic">Modifica i filtri o controlla l'archivio storico.</p>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-              
-              <div className="p-6 border-t bg-slate-50/30 flex items-center justify-between">
-                <div className="text-xs font-bold text-slate-500">
-                  Mostrati {paginatedClients.length} di {filteredClientsList.length} clienti
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(1)} disabled={currentPage === 1}><ChevronsLeft className="h-4 w-4" /></Button>
-                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))} disabled={currentPage === 1}><ChevronLeft className="h-4 w-4" /></Button>
-                  <div className="flex items-center gap-1 mx-2">
-                    <span className="text-xs font-black text-primary">{currentPage}</span>
-                    <span className="text-xs font-bold text-slate-400">/</span>
-                    <span className="text-xs font-bold text-slate-400">{totalPages || 1}</span>
+        ) : (
+          <>
+            <Card className="shadow-sm border-none bg-white p-6">
+              <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6 items-end">
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Cerca Cliente</Label>
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input placeholder="Ragione sociale o P.IVA..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs" value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} />
                   </div>
-                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))} disabled={currentPage === totalPages || totalPages === 0}><ChevronRight className="h-4 w-4" /></Button>
-                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages || totalPages === 0}><ChevronsRight className="h-4 w-4" /></Button>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Gruppo / Holding</Label>
+                  <div className="relative">
+                    <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input placeholder="Filtra gruppo..." className="pl-9 h-10 border-none bg-slate-100/50 shadow-inner rounded-xl text-xs" value={groupFilter} onChange={e=>setGroupFilter(e.target.value)} />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Città</Label>
+                  <div className="relative">
+                    <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input placeholder="Filtra città..." className="pl-9 h-10 border-none bg-slate-100/50 shadow-inner rounded-xl text-xs" value={cityFilter} onChange={e=>setCityFilter(e.target.value)} />
+                  </div>
+                </div>
+                
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Regione</Label>
+                  <Select value={regionFilter} onValueChange={setRegionFilter}>
+                    <SelectTrigger className="h-10 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Tutte le regioni</SelectItem>
+                      {REGIONS.map(r => <SelectItem key={r} value={r}>{r}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Provincia</Label>
+                  <Select value={provinceFilter} onValueChange={setProvinceFilter}>
+                    <SelectTrigger className="h-10 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Tutte le province</SelectItem>
+                      {uniqueProvinces.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {isAdminOrOffice && (
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Consulente</Label>
+                    <Select value={userFilter} onValueChange={setUserFilter}>
+                      <SelectTrigger className="h-10 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutti" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">Tutti i consulenti</SelectItem>
+                        {users.filter(u => u.role !== 'ufficio').map(u => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Categoria Servizio</Label>
+                  <Select value={serviceFilter} onValueChange={setServiceFilter}>
+                    <SelectTrigger className="h-10 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Tutte le categorie</SelectItem>
+                      {availableCategories.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Inserimento Dal</Label>
+                  <Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs" />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Al</Label>
+                  <Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs" />
+                </div>
+
+                <div className="flex items-center gap-2 h-10">
+                  <Button variant="ghost" size="sm" onClick={() => { setSearchQuery(""); setGroupFilter(""); setCityFilter(""); setUserFilter("all"); setRegionFilter("all"); setProvinceFilter("all"); setServiceFilter("all"); setDateFrom(""); setDateTo(""); }} className="text-[10px] font-black uppercase gap-2 h-10 px-4">
+                    <X className="h-3 w-3" /> Reset
+                  </Button>
                 </div>
               </div>
-            </CardContent>
-          </Card>
-        </Tabs>
+            </Card>
+
+            <Tabs value={activeTab} onValueChange={(v: any) => setActiveTab(v)} className="space-y-6">
+              <TabsList className="bg-white border p-1 h-12 shadow-sm rounded-xl">
+                <TabsTrigger value="active" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
+                  <Building2 className="h-4 w-4" /> Clienti Attivi
+                </TabsTrigger>
+                <TabsTrigger value="archived" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
+                  <Archive className="h-4 w-4" /> Archivio Storico
+                </TabsTrigger>
+              </TabsList>
+
+              <Card className="shadow-sm border-none bg-white overflow-hidden">
+                <CardContent className="p-0">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-slate-50/50 h-12">
+                        <TableHead className="font-bold uppercase text-[10px] pl-6">Data Ins.</TableHead>
+                        <TableHead className="font-bold uppercase text-[10px]">Ragione Sociale / Sede</TableHead>
+                        <TableHead className="font-bold uppercase text-[10px]">Regione</TableHead>
+                        <TableHead className="font-bold uppercase text-[10px]">Gestito Da</TableHead>
+                        <TableHead className="font-bold uppercase text-[10px] w-[280px]">Copertura Servizi</TableHead>
+                        <TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {paginatedClients.map((client) => {
+                        const clientJobs = jobs.filter(j => j.clientId === client.id);
+                        
+                        const servicesByCategory: Record<string, string[]> = {};
+                        clientJobs.forEach(job => {
+                          job.items?.forEach(item => {
+                            const s = catalogServices.find(cs => cs.id === item.serviceId);
+                            const cat = s?.category || "Altro";
+                            if (!servicesByCategory[cat]) servicesByCategory[cat] = [];
+                            if (!servicesByCategory[cat].includes(item.name)) {
+                              servicesByCategory[cat].push(item.name);
+                            }
+                          });
+                        });
+
+                        const categoryNames = Object.keys(servicesByCategory).sort();
+                        
+                        return (
+                          <TableRow key={client.id} className="hover:bg-slate-50/50 transition-colors group">
+                            <TableCell className="pl-6">
+                              <span className="text-xs font-bold text-slate-600">
+                                {client.createdAt ? format(parseISO(client.createdAt), 'dd-MM-yyyy') : '—'}
+                              </span>
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex flex-col py-2">
+                                <span className="font-black text-sm text-slate-800 uppercase tracking-tight">{client.name}</span>
+                                <span className="text-[10px] text-muted-foreground font-bold uppercase">{client.groupName || "Cliente Standard"}</span>
+                                <div className="flex items-center gap-1.5 mt-1">
+                                  <MapPin className="h-3 w-3 text-slate-400" />
+                                  <span className="text-[10px] font-bold text-slate-500 uppercase">{client.address}, {client.city} ({client.province})</span>
+                                </div>
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex flex-col">
+                                <span className="text-[10px] text-muted-foreground uppercase font-black">{PROVINCE_TO_REGION[client.province?.toUpperCase()] || client.province}</span>
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex flex-col gap-0.5">
+                                {(client.assignedUserIds || []).map(uid => {
+                                  const u = users.find(x => x.id === uid);
+                                  if (u && (u.role === 'consulente' || u.role === 'capo area')) {
+                                    return (
+                                      <span key={uid} className="text-[10px] font-black text-slate-600 uppercase tracking-tight truncate max-w-[120px]">
+                                        {u.name}
+                                      </span>
+                                    );
+                                  }
+                                  return null;
+                                })}
+                                {(!client.assignedUserIds || client.assignedUserIds.filter(uid => {
+                                  const u = users.find(x => x.id === uid);
+                                  return u && (u.role === 'consulente' || u.role === 'capo area');
+                                }).length === 0) && (
+                                  <span className="text-[10px] italic text-muted-foreground">Non assegnato</span>
+                                )}
+                              </div>
+                            </TableCell>
+                            <TableCell className="py-4">
+                              <div className="flex flex-wrap gap-1.5 max-w-[280px]">
+                                {categoryNames.length > 0 ? (
+                                  categoryNames.map((cat) => (
+                                    <TooltipProvider key={cat} delayDuration={200}>
+                                      <Tooltip>
+                                        <TooltipTrigger asChild>
+                                          <Badge 
+                                            variant="secondary" 
+                                            className={cn(
+                                              "text-[9px] font-black uppercase px-2 py-0.5 border-none shadow-sm",
+                                              cat.toLowerCase().includes('sicurezza') ? "bg-orange-50 text-orange-700 ring-1 ring-orange-100" :
+                                              cat.toLowerCase().includes('haccp') ? "bg-green-50 text-green-700 ring-1 ring-green-100" :
+                                              cat.toLowerCase().includes('formazione') ? "bg-blue-50 text-blue-700 ring-1 ring-blue-100" :
+                                              "bg-slate-50 text-slate-600 ring-1 ring-slate-100"
+                                            )}
+                                          >
+                                            {cat}
+                                          </Badge>
+                                        </TooltipTrigger>
+                                        <TooltipContent className="p-0 overflow-hidden rounded-xl border-none shadow-2xl bg-white max-w-[300px]">
+                                          <div className="bg-slate-50 px-3 py-2 border-b flex items-center gap-2">
+                                            <Info className="h-3 w-3 text-primary" />
+                                            <p className="text-[10px] font-black uppercase text-primary">{cat}</p>
+                                          </div>
+                                          <ScrollArea className="max-h-[200px]">
+                                            <ul className="p-3 space-y-1.5">
+                                              {servicesByCategory[cat].map((srv, i) => (
+                                                <li key={i} className="text-[10px] font-bold text-slate-600 leading-tight flex items-start gap-2">
+                                                  <div className="h-1 w-1 rounded-full bg-primary mt-1.5 shrink-0" />
+                                                  <span>{srv}</span>
+                                                </li>
+                                              ))}
+                                            </ul>
+                                          </ScrollArea>
+                                        </TooltipContent>
+                                      </Tooltip>
+                                    </TooltipProvider>
+                                  ))
+                                ) : (
+                                  <span className="text-[10px] italic text-muted-foreground opacity-50">— Nessun servizio</span>
+                                )}
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-right pr-6">
+                              <div className="flex justify-end gap-1">
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => { setSelectedClient(client); setFormData({ ...client }); setIsManageModalOpen(true); }} title="Vedi Dettagli">
+                                  <Eye className="h-4 w-4" />
+                                </Button>
+
+                                <AlertDialog>
+                                  <AlertDialogTrigger asChild>
+                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" title="Duplica Anagrafica"><Copy className="h-4 w-4" /></Button>
+                                  </AlertDialogTrigger>
+                                  <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                                    <AlertDialogHeader>
+                                      <div className="p-4 bg-blue-50 text-blue-600 rounded-2xl w-fit mb-4"><Copy className="h-8 w-8" /></div>
+                                      <AlertDialogTitle className="text-2xl font-black">Duplica Cliente</AlertDialogTitle>
+                                      <AlertDialogDescription asChild>
+                                        <div className="text-sm font-medium text-slate-600">
+                                          Stai per creare una copia dell'anagrafica di <strong>{client.name}</strong>. Verranno copiati tutti i dati fiscali e di sede, ma non i documenti allegati o i contratti attivi. Confermi?
+                                        </div>
+                                      </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
+                                      <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
+                                      <AlertDialogAction onClick={() => handleDuplicateClient(client)} className="bg-blue-600 hover:bg-blue-700 rounded-xl font-black px-8">Duplica Ora</AlertDialogAction>
+                                    </AlertDialogFooter>
+                                  </AlertDialogContent>
+                                </AlertDialog>
+                                
+                                {isAdminOrOffice && (
+                                  <>
+                                    {activeTab === 'active' ? (
+                                      <AlertDialog>
+                                        <AlertDialogTrigger asChild>
+                                          <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500" title="Archivia Cliente"><Archive className="h-4 w-4" /></Button>
+                                        </AlertDialogTrigger>
+                                        <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                                          <AlertDialogHeader>
+                                            <div className="p-4 bg-slate-100 text-slate-600 rounded-2xl w-fit mb-4"><Archive className="h-8 w-8" /></div>
+                                            <AlertDialogTitle className="text-2xl font-black">Archivia Cliente</AlertDialogTitle>
+                                            <AlertDialogDescription asChild>
+                                              <div className="text-sm font-medium text-slate-600">
+                                                Spostando <strong>{client.name}</strong> nell'archivio storico, il cliente non apparirà più nelle liste attive. Potrai ripristinarlo in qualsiasi momento.
+                                              </div>
+                                            </AlertDialogDescription>
+                                          </AlertDialogHeader>
+                                          <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
+                                            <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
+                                            <AlertDialogAction onClick={() => handleArchiveClient(client.id, true)} className="bg-primary hover:bg-primary/90 rounded-xl font-black px-8">Archivia Ora</AlertDialogAction>
+                                          </AlertDialogFooter>
+                                        </AlertDialogContent>
+                                      </AlertDialog>
+                                    ) : (
+                                      <>
+                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => handleArchiveClient(client.id, false)} title="Ripristina Cliente"><ArchiveRestore className="h-4 w-4" /></Button>
+                                        
+                                        <AlertDialog>
+                                          <AlertDialogTrigger asChild>
+                                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" title="Elimina Definitivamente"><Trash2 className="h-4 w-4" /></Button>
+                                          </AlertDialogTrigger>
+                                          <AlertDialogContent className="rounded-3xl border-none shadow-2xl max-w-xl">
+                                            <AlertDialogHeader>
+                                              <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
+                                              <AlertDialogTitle className="text-2xl font-black">Eliminazione Definitiva</AlertDialogTitle>
+                                              <AlertDialogDescription asChild>
+                                                <div className="space-y-4">
+                                                  <p className="text-sm font-bold text-red-600">ATTENZIONE: Questa azione è irreversibile.</p>
+                                                  <p className="text-sm font-medium text-slate-600 leading-relaxed">
+                                                    Stai per eliminare definitivamente <strong>{client.name}</strong>. Il sistema rimuoverà automaticamente:
+                                                  </p>
+                                                  <ul className="list-disc pl-5 text-xs font-bold text-slate-500 space-y-1">
+                                                    <li>Tutti i Contratti associati (attivi e scaduti)</li>
+                                                    <li>Tutte le Lavorazioni pendenti e in corso</li>
+                                                    <li>Tutti i Verbali d'Ispezione emessi</li>
+                                                    <li>Tutta la documentazione caricata (Storage)</li>
+                                                  </ul>
+                                                </div>
+                                              </AlertDialogDescription>
+                                            </AlertDialogHeader>
+                                            <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
+                                              <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
+                                              <AlertDialogAction onClick={() => handleDeleteClientDeep(client.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina Tutto Definitivamente</AlertDialogAction>
+                                            </AlertDialogFooter>
+                                          </AlertDialogContent>
+                                        </AlertDialog>
+                                      </>
+                                    )}
+                                  </>
+                                )}
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                      {filteredClientsList.length === 0 && (
+                        <TableRow>
+                          <TableCell colSpan={6} className="h-64 text-center">
+                            <div className="flex flex-col items-center justify-center gap-3 text-muted-foreground">
+                              <Filter className="h-12 w-12 opacity-10 mb-2" />
+                              <p className="text-sm font-bold">Nessun cliente trovato</p>
+                              <p className="text-xs italic">Modifica i filtri o controlla l'archivio storico.</p>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </TableBody>
+                  </Table>
+                  
+                  <div className="p-6 border-t bg-slate-50/30 flex items-center justify-between">
+                    <div className="text-xs font-bold text-slate-500">
+                      Mostrati {paginatedClients.length} di {filteredClientsList.length} clienti
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(1)} disabled={currentPage === 1}><ChevronsLeft className="h-4 w-4" /></Button>
+                      <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))} disabled={currentPage === 1}><ChevronLeft className="h-4 w-4" /></Button>
+                      <div className="flex items-center gap-1 mx-2">
+                        <span className="text-xs font-black text-primary">{currentPage}</span>
+                        <span className="text-xs font-bold text-slate-400">/</span>
+                        <span className="text-xs font-bold text-slate-400">{totalPages || 1}</span>
+                      </div>
+                      <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))} disabled={currentPage === totalPages || totalPages === 0}><ChevronRight className="h-4 w-4" /></Button>
+                      <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages || totalPages === 0}><ChevronsRight className="h-4 w-4" /></Button>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </Tabs>
+          </>
+        )}
 
         <Dialog open={isAddModalOpen} onOpenChange={setIsAddModalOpen}>
           <DialogContent className="sm:max-w-[900px] h-[85vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">

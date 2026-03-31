@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -114,9 +115,9 @@ const DEFAULT_GLOBAL_CHECKLIST: OperationalChecklistItem[] = [
 ];
 
 export default function ContrattiPage() {
-  const { jobs: allJobs, addJob, updateJob, deleteJob, deleteJobs } = useJobs();
-  const { clients: allClients, addClient } = useClients();
-  const { users: allUsers } = useUsers();
+  const { jobs: allJobs, isLoading: isJobsLoading, addJob, updateJob, deleteJob, deleteJobs } = useJobs();
+  const { clients: allClients, isLoading: isClientsLoading, addClient } = useClients();
+  const { users: allUsers, isLoading: isUsersLoading } = useUsers();
   const { services: catalogServices, categories, mailSettings } = useServices();
   const { addNotification } = useNotifications();
   const { quotes, updateQuote } = useQuotes();
@@ -271,7 +272,7 @@ export default function ContrattiPage() {
   const isCapoArea = useMemo(() => currentUserProfile?.role === 'capo area', [currentUserProfile]);
 
   const accessibleClientsForSearch = useMemo(() => {
-    if (!currentUserProfile) return [];
+    if (!currentUserProfile || isClientsLoading || isUsersLoading) return [];
     const role = currentUserProfile.role;
     const myId = currentUserProfile.id;
     const managedIds = currentUserProfile.managedConsultantIds || [];
@@ -286,7 +287,7 @@ export default function ContrattiPage() {
       baseClients = allClients.filter(c => (c.assignedUserIds || []).includes(myId));
     }
     return baseClients.filter(c => !c.isArchived);
-  }, [allClients, currentUserProfile]);
+  }, [allClients, currentUserProfile, isClientsLoading, isUsersLoading]);
 
   const previousTraineesOfClient = useMemo(() => {
     if (!newContractData.clientId) return [];
@@ -343,20 +344,24 @@ export default function ContrattiPage() {
   const grandTotal = useMemo(() => adjustedTotal + vatAmount, [adjustedTotal, vatAmount]);
 
   const filteredJobs = useMemo(() => {
-    if (!isMounted || !currentUserProfile) return [];
+    if (!isMounted || !currentUserProfile || isJobsLoading || isClientsLoading || isUsersLoading) return [];
     
     let baseJobs = allJobs;
     const role = currentUserProfile.role;
     const myId = currentUserProfile.id;
     const managedIds = currentUserProfile.managedConsultantIds || [];
 
+    // Logica di visibilità: Creator o Client Portfolio
     if (role === 'superadmin' || role === 'ufficio') {
       baseJobs = allJobs;
-    } else if (role === 'capo area') {
-      const teamIds = [myId, ...managedIds];
-      baseJobs = allJobs.filter(j => teamIds.includes(j.createdBy || ""));
     } else {
-      baseJobs = allJobs.filter(j => j.createdBy === myId);
+      const teamIds = role === 'capo area' ? [myId, ...managedIds] : [myId];
+      baseJobs = allJobs.filter(j => {
+        const client = allClients.find(c => c.id === j.clientId);
+        const isMyPortfolio = (client?.assignedUserIds || []).some(id => teamIds.includes(id));
+        const isMyCreation = teamIds.includes(j.createdBy || "");
+        return isMyPortfolio || isMyCreation;
+      });
     }
 
     baseJobs = baseJobs.filter(j => j.status !== 'scheduled');
@@ -400,7 +405,7 @@ export default function ContrattiPage() {
 
       return matchesProtocol && matchesClient && matchesCreator && matchesPayment && matchesDate;
     }).sort((a, b) => b.id.localeCompare(a.id));
-  }, [allJobs, allClients, isMounted, protocolFilter, clientFilter, creatorFilter, paymentStatusFilter, dateFrom, dateTo, activeListTab, currentUserProfile]);
+  }, [allJobs, allClients, isMounted, protocolFilter, clientFilter, creatorFilter, paymentStatusFilter, dateFrom, dateTo, activeListTab, currentUserProfile, isJobsLoading, isClientsLoading, isUsersLoading]);
 
   const paginatedJobs = useMemo(() => {
     const startIndex = (currentPage - 1) * pageSize;
@@ -1213,137 +1218,148 @@ export default function ContrattiPage() {
           <Button onClick={() => setIsNewJobOpen(true)} className="gap-2 rounded-xl shadow-lg h-11 px-6"><Plus className="h-4 w-4" /> Nuovo Contratto</Button>
         </div>
 
-        <Card className="shadow-sm border-none bg-white p-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-6 items-end">
-            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Protocollo</Label><Input placeholder="PRT-..." value={protocolFilter} onChange={e=>setProtocolFilter(e.target.value)} /></div>
-            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Cliente</Label><Input placeholder="Filtra azienda..." value={clientFilter} onChange={e=>setClientFilter(e.target.value)} /></div>
-            {(isAdminOrOffice || isCapoArea) && (
-              <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Consulente</Label>
-                <Select value={creatorFilter} onValueChange={setCreatorFilter}>
-                  <SelectTrigger><SelectValue placeholder="Tutti" /></SelectTrigger>
-                  <SelectContent><SelectItem value="all">Tutti gli ispettori</SelectItem>{availableConsultantsForFilter.map(u=>(<SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>))}</SelectContent>
-                </Select>
-              </div>
-            )}
-            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Stato Incasis</Label><Select value={paymentStatusFilter} onValueChange={setPaymentStatusFilter}><SelectTrigger><SelectValue placeholder="Tutti" /></SelectTrigger><SelectContent><SelectItem value="all">Tutti</SelectItem><SelectItem value="saldato">Saldato</SelectItem><SelectItem value="da_incassare">Da Incassare</SelectItem><SelectItem value="insoluto">Insoluto</SelectItem></SelectContent></Select></div>
-            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Dal</Label><Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} /></div>
-            <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Al</Label><Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} /></div>
-            <Button variant="ghost" size="sm" onClick={() => { setProtocolFilter(""); setClientFilter(""); setCreatorFilter("all"); setPaymentStatusFilter("all"); setDateFrom(""); setDateTo(""); }} className="text-[10px] font-black uppercase">Reset</Button>
+        {isJobsLoading || isClientsLoading || isUsersLoading ? (
+          <div className="flex items-center justify-center h-64 bg-white rounded-3xl shadow-sm">
+            <div className="flex flex-col items-center gap-4">
+              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+              <p className="text-xs font-black uppercase text-slate-400 tracking-widest">Sincronizzazione pratiche in corso...</p>
+            </div>
           </div>
-        </Card>
-
-        <Tabs value={activeListTab} onValueChange={(v: any) => setActiveListTab(v)} className="space-y-6">
-          <TabsList className="bg-white border p-1 h-12 shadow-sm rounded-xl">
-            <TabsTrigger value="active" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white"><ClipboardList className="h-4 w-4" /> Contratti Attivi</TabsTrigger>
-            <TabsTrigger value="drafts" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white"><Save className="h-4 w-4" /> Bozze</TabsTrigger>
-            <TabsTrigger value="archived" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white"><History className="h-4 w-4" /> Archivio Storico</TabsTrigger>
-          </TabsList>
-
-          <Card className="shadow-sm border-none bg-white overflow-hidden">
-            <CardContent className="p-0">
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-slate-50/50 h-12">
-                    <TableHead className="font-bold pl-6 uppercase text-[10px]">ID Contratto</TableHead>
-                    <TableHead className="font-bold uppercase text-[10px]">Data</TableHead>
-                    <TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead>
-                    {(isAdminOrOffice || isCapoArea) && <TableHead className="font-bold uppercase text-[10px]">Consulente</TableHead>}
-                    <TableHead className="font-bold uppercase text-[10px]">Valore Lordo</TableHead>
-                    <TableHead className="font-bold uppercase text-[10px]">Incassi</TableHead>
-                    <TableHead className="font-bold uppercase text-[10px] w-[120px]">Avanzamento Lavori</TableHead>
-                    <TableHead className="text-right pr-6 uppercase text-[10px]">Azioni</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {paginatedJobs.map((job) => {
-                    const client = allClients.find(c => c.id === job.clientId);
-                    const creator = allUsers.find(u => u.id === job.createdBy);
-                    const totalCollected = (job.initialPayment || 0) + (job.payments || []).reduce((acc, p) => acc + p.amount, 0) + (job.installments || []).filter(i => i.paid).reduce((iAcc, i) => iAcc + i.amount, 0);
-                    const totalDue = (job.value || 0) + ((job.value || 0) * 0.22);
-                    const residual = totalDue - totalCollected;
-                    const totalChecks = (job.globalChecklist?.length || 0) + (job.items?.reduce((acc, item) => acc + (item.operationalChecklist?.length || 0), 0) || 0);
-                    const completedChecks = (job.globalChecklist?.filter(c => c.completed).length || 0) + (job.items?.reduce((acc, item) => acc + (item.operationalChecklist?.filter(c => c.completed).length || 0), 0) || 0);
-                    const progress = totalChecks > 0 ? Math.round((completedChecks / totalChecks) * 100) : 0;
-
-                    return (
-                      <TableRow key={job.id} className="hover:bg-slate-50/50 transition-colors h-16 group">
-                        <TableCell className="pl-6 font-black text-primary uppercase text-sm">{job.id}</TableCell>
-                        <TableCell className="text-sm font-medium">{format(parseISO(job.startDate), 'dd-MM-yyyy')}</TableCell>
-                        <TableCell className="font-bold text-sm uppercase text-slate-700">{client?.name}</TableCell>
-                        {(isAdminOrOffice || isCapoArea) && (<TableCell className="text-[10px] font-black uppercase text-slate-500">{creator?.name || 'N/D'}</TableCell>)}
-                        <TableCell className="font-black text-slate-800">€{((job.value || 0) * 1.22).toLocaleString('it-IT')}</TableCell>
-                        <TableCell><Badge variant="outline" className="text-[8px] uppercase font-black">{job.paymentStatus?.replace('_', ' ')}</Badge></TableCell>
-                        <TableCell>
-                          <div className="flex flex-col gap-1.5 w-[100px]">
-                            <div className="flex justify-between items-center text-[8px] font-black uppercase tracking-tighter"><span className={cn(job.globalStatus === 'completed' ? "text-green-600" : job.globalStatus === 'in_progress' ? "text-blue-600" : "text-slate-400")}>{job.globalStatus?.replace('_', ' ') || 'pending'}</span><span>{progress}%</span></div>
-                            <Progress value={progress} className="h-1 shadow-inner" />
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-right pr-6">
-                          <div className="flex justify-end gap-1">
-                            {job.status === 'draft' ? (<Button variant="ghost" size="icon" className="h-8 w-8 text-amber-600" onClick={() => handleEditContract(job)}><Edit2 className="h-4 w-4" /></Button>) : (
-                              <>
-                                <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(job.id)} title="Vedi Dettagli"><Eye className="h-4 w-4" /></Button>
-                                {isAdminOrOffice ? (
-                                  <>
-                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-600" onClick={() => handleEditContract(job)} title="Modifica Pratica"><Pencil className="h-4 w-4" /></Button>
-                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" onClick={() => setViewingOperationalId(job.id)} title="Gestione Lavorazione"><ListTodo className="h-4 w-4" /></Button>
-                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => setViewingPaymentsId(job.id)} title="Gestisci Pagamenti"><Euro className="h-4 w-4" /></Button>
-                                  </>
-                                ) : (<Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => setViewingPaymentsId(job.id)} title="Visualizza Pagamenti"><Wallet className="h-4 w-4" /></Button>)}
-                                {isAdminOrOffice && job.status !== 'archived' && (
-                                  <Button variant="ghost" size="icon" className={cn("h-8 w-8 text-slate-500", (residual >= 0.01 || job.globalStatus !== 'completed') && "opacity-20 cursor-not-allowed")} onClick={() => handleArchiveContract(job.id)} title="Archivia Contratto"><Archive className="h-4 w-4" /></Button>
-                                )}
-                              </>
-                            )}
-                            {isAdminOrOffice && (
-                              <AlertDialog>
-                                <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger>
-                                <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
-                                  <AlertDialogHeader><div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div><AlertDialogTitle className="text-2xl font-black">Elimina Contratto</AlertDialogTitle><AlertDialogDescription asChild><div className="text-sm font-medium text-slate-600">Sei sicuro di voler eliminare il contratto <strong>{job.id}</strong>?</div></AlertDialogDescription></AlertDialogHeader>
-                                  <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2"><AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel><AlertDialogAction onClick={() => deleteJob(job.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina Definitivamente</AlertDialogAction></AlertDialogFooter>
-                                </AlertDialogContent>
-                              </AlertDialog>
-                            )}
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-              <div className="p-6 border-t bg-slate-50/30 flex flex-col md:flex-row items-center justify-between gap-4">
-                <div className="flex items-center gap-4">
-                  <div className="text-xs font-bold text-slate-500">
-                    Mostrati {paginatedJobs.length} di {filteredJobs.length} contratti
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Label className="text-[10px] uppercase font-black text-slate-400">Pagine:</Label>
-                    <Select value={pageSize.toString()} onValueChange={(v) => { setPageSize(parseInt(v)); setCurrentPage(1); }}>
-                      <SelectTrigger className="h-8 w-20 bg-white border-none shadow-sm font-bold text-xs"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="20">20</SelectItem>
-                        <SelectItem value="50">50</SelectItem>
-                        <SelectItem value="100">100</SelectItem>
-                      </SelectContent>
+        ) : (
+          <>
+            <Card className="shadow-sm border-none bg-white p-6">
+              <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-6 items-end">
+                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Protocollo</Label><Input placeholder="PRT-..." value={protocolFilter} onChange={e=>setProtocolFilter(e.target.value)} /></div>
+                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Cliente</Label><Input placeholder="Filtra azienda..." value={clientFilter} onChange={e=>setClientFilter(e.target.value)} /></div>
+                {(isAdminOrOffice || isCapoArea) && (
+                  <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Consulente</Label>
+                    <Select value={creatorFilter} onValueChange={setCreatorFilter}>
+                      <SelectTrigger><SelectValue placeholder="Tutti" /></SelectTrigger>
+                      <SelectContent><SelectItem value="all">Tutti gli ispettori</SelectItem>{availableConsultantsForFilter.map(u=>(<SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>))}</SelectContent>
                     </Select>
                   </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(1)} disabled={currentPage === 1}><ChevronsLeft className="h-4 w-4" /></Button>
-                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))} disabled={currentPage === 1}><ChevronLeft className="h-4 w-4" /></Button>
-                  <div className="flex items-center gap-1 mx-2">
-                    <span className="text-xs font-black text-primary">{currentPage}</span>
-                    <span className="text-xs font-bold text-slate-400">/</span>
-                    <span className="text-xs font-bold text-slate-400">{totalPages || 1}</span>
-                  </div>
-                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))} disabled={currentPage === totalPages || totalPages === 0}><ChevronRight className="h-4 w-4" /></Button>
-                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages || totalPages === 0}><ChevronsRight className="h-4 w-4" /></Button>
-                </div>
+                )}
+                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Stato Incasis</Label><Select value={paymentStatusFilter} onValueChange={setPaymentStatusFilter}><SelectTrigger><SelectValue placeholder="Tutti" /></SelectTrigger><SelectContent><SelectItem value="all">Tutti</SelectItem><SelectItem value="saldato">Saldato</SelectItem><SelectItem value="da_incassare">Da Incassare</SelectItem><SelectItem value="insoluto">Insoluto</SelectItem></SelectContent></Select></div>
+                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Dal</Label><Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} /></div>
+                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Al</Label><Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} /></div>
+                <Button variant="ghost" size="sm" onClick={() => { setProtocolFilter(""); setClientFilter(""); setCreatorFilter("all"); setPaymentStatusFilter("all"); setDateFrom(""); setDateTo(""); }} className="text-[10px] font-black uppercase">Reset</Button>
               </div>
-            </CardContent>
-          </Card>
-        </Tabs>
+            </Card>
+
+            <Tabs value={activeListTab} onValueChange={(v: any) => setActiveListTab(v)} className="space-y-6">
+              <TabsList className="bg-white border p-1 h-12 shadow-sm rounded-xl">
+                <TabsTrigger value="active" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white"><ClipboardList className="h-4 w-4" /> Contratti Attivi</TabsTrigger>
+                <TabsTrigger value="drafts" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white"><Save className="h-4 w-4" /> Bozze</TabsTrigger>
+                <TabsTrigger value="archived" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white"><History className="h-4 w-4" /> Archivio Storico</TabsTrigger>
+              </TabsList>
+
+              <Card className="shadow-sm border-none bg-white overflow-hidden">
+                <CardContent className="p-0">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-slate-50/50 h-12">
+                        <TableHead className="font-bold pl-6 uppercase text-[10px]">ID Contratto</TableHead>
+                        <TableHead className="font-bold uppercase text-[10px]">Data</TableHead>
+                        <TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead>
+                        {(isAdminOrOffice || isCapoArea) && <TableHead className="font-bold uppercase text-[10px]">Consulente</TableHead>}
+                        <TableHead className="font-bold uppercase text-[10px]">Valore Lordo</TableHead>
+                        <TableHead className="font-bold uppercase text-[10px]">Incassi</TableHead>
+                        <TableHead className="font-bold uppercase text-[10px] w-[120px]">Avanzamento Lavori</TableHead>
+                        <TableHead className="text-right pr-6 uppercase text-[10px]">Azioni</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {paginatedJobs.map((job) => {
+                        const client = allClients.find(c => c.id === job.clientId);
+                        const creator = allUsers.find(u => u.id === job.createdBy);
+                        const totalCollected = (job.initialPayment || 0) + (job.payments || []).reduce((acc, p) => acc + p.amount, 0) + (job.installments || []).filter(i => i.paid).reduce((iAcc, i) => iAcc + i.amount, 0);
+                        const totalDue = (job.value || 0) + ((job.value || 0) * 0.22);
+                        const residual = totalDue - totalCollected;
+                        const totalChecks = (job.globalChecklist?.length || 0) + (job.items?.reduce((acc, item) => acc + (item.operationalChecklist?.length || 0), 0) || 0);
+                        const completedChecks = (job.globalChecklist?.filter(c => c.completed).length || 0) + (job.items?.reduce((acc, item) => acc + (item.operationalChecklist?.filter(c => c.completed).length || 0), 0) || 0);
+                        const progress = totalChecks > 0 ? Math.round((completedChecks / totalChecks) * 100) : 0;
+
+                        return (
+                          <TableRow key={job.id} className="hover:bg-slate-50/50 transition-colors h-16 group">
+                            <TableCell className="pl-6 font-black text-primary uppercase text-sm">{job.id}</TableCell>
+                            <TableCell className="text-sm font-medium">{format(parseISO(job.startDate), 'dd-MM-yyyy')}</TableCell>
+                            <TableCell className="font-bold text-sm uppercase text-slate-700">{client?.name}</TableCell>
+                            {(isAdminOrOffice || isCapoArea) && (<TableCell className="text-[10px] font-black uppercase text-slate-500">{creator?.name || 'N/D'}</TableCell>)}
+                            <TableCell className="font-black text-slate-800">€{((job.value || 0) * 1.22).toLocaleString('it-IT')}</TableCell>
+                            <TableCell><Badge variant="outline" className="text-[8px] uppercase font-black">{job.paymentStatus?.replace('_', ' ')}</Badge></TableCell>
+                            <TableCell>
+                              <div className="flex flex-col gap-1.5 w-[100px]">
+                                <div className="flex justify-between items-center text-[8px] font-black uppercase tracking-tighter"><span className={cn(job.globalStatus === 'completed' ? "text-green-600" : job.globalStatus === 'in_progress' ? "text-blue-600" : "text-slate-400")}>{job.globalStatus?.replace('_', ' ') || 'pending'}</span><span>{progress}%</span></div>
+                                <Progress value={progress} className="h-1 shadow-inner" />
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-right pr-6">
+                              <div className="flex justify-end gap-1">
+                                {job.status === 'draft' ? (<Button variant="ghost" size="icon" className="h-8 w-8 text-amber-600" onClick={() => handleEditContract(job)}><Edit2 className="h-4 w-4" /></Button>) : (
+                                  <>
+                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(job.id)} title="Vedi Dettagli"><Eye className="h-4 w-4" /></Button>
+                                    {isAdminOrOffice ? (
+                                      <>
+                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-600" onClick={() => handleEditContract(job)} title="Modifica Pratica"><Pencil className="h-4 w-4" /></Button>
+                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" onClick={() => setViewingOperationalId(job.id)} title="Gestione Lavorazione"><ListTodo className="h-4 w-4" /></Button>
+                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => setViewingPaymentsId(job.id)} title="Gestisci Pagamenti"><Euro className="h-4 w-4" /></Button>
+                                      </>
+                                    ) : (<Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => setViewingPaymentsId(job.id)} title="Visualizza Pagamenti"><Wallet className="h-4 w-4" /></Button>)}
+                                    {isAdminOrOffice && job.status !== 'archived' && (
+                                      <Button variant="ghost" size="icon" className={cn("h-8 w-8 text-slate-500", (residual >= 0.01 || job.globalStatus !== 'completed') && "opacity-20 cursor-not-allowed")} onClick={() => handleArchiveContract(job.id)} title="Archivia Contratto"><Archive className="h-4 w-4" /></Button>
+                                    )}
+                                  </>
+                                )}
+                                {isAdminOrOffice && (
+                                  <AlertDialog>
+                                    <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger>
+                                    <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                                      <AlertDialogHeader><div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div><AlertDialogTitle className="text-2xl font-black">Elimina Contratto</AlertDialogTitle><AlertDialogDescription asChild><div className="text-sm font-medium text-slate-600">Sei sicuro di voler eliminare il contratto <strong>{job.id}</strong>?</div></AlertDialogDescription></AlertDialogHeader>
+                                      <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2"><AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel><AlertDialogAction onClick={() => deleteJob(job.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina Definitivamente</AlertDialogAction></AlertDialogFooter>
+                                    </AlertDialogContent>
+                                  </AlertDialog>
+                                )}
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                  <div className="p-6 border-t bg-slate-50/30 flex flex-col md:flex-row items-center justify-between gap-4">
+                    <div className="flex items-center gap-4">
+                      <div className="text-xs font-bold text-slate-500">
+                        Mostrati {paginatedJobs.length} di {filteredJobs.length} contratti
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Label className="text-[10px] uppercase font-black text-slate-400">Pagine:</Label>
+                        <Select value={pageSize.toString()} onValueChange={(v) => { setPageSize(parseInt(v)); setCurrentPage(1); }}>
+                          <SelectTrigger className="h-8 w-20 bg-white border-none shadow-sm font-bold text-xs"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="20">20</SelectItem>
+                            <SelectItem value="50">50</SelectItem>
+                            <SelectItem value="100">100</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(1)} disabled={currentPage === 1}><ChevronsLeft className="h-4 w-4" /></Button>
+                      <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))} disabled={currentPage === 1}><ChevronLeft className="h-4 w-4" /></Button>
+                      <div className="flex items-center gap-1 mx-2">
+                        <span className="text-xs font-black text-primary">{currentPage}</span>
+                        <span className="text-xs font-bold text-slate-400">/</span>
+                        <span className="text-xs font-bold text-slate-400">{totalPages || 1}</span>
+                      </div>
+                      <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))} disabled={currentPage === totalPages || totalPages === 0}><ChevronRight className="h-4 w-4" /></Button>
+                      <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages || totalPages === 0}><ChevronsRight className="h-4 w-4" /></Button>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </Tabs>
+          </>
+        )}
 
         {/* Modal Nuova Pratica */}
         <Dialog open={isNewJobOpen} onOpenChange={(open) => { setIsNewJobOpen(open); if(!open) resetWizard(); }}>
@@ -1788,7 +1804,7 @@ export default function ContrattiPage() {
                                     <div key={tIdx} className="p-4 bg-slate-50 rounded-2xl flex flex-col gap-1 border border-slate-100">
                                       <div className="flex items-center justify-between"><span className="font-black text-xs text-slate-700 uppercase">{t.name}</span>{t.isFree && <Badge className="bg-green-600 text-[8px] h-4">OMAGGIO</Badge>}</div>
                                       <div className="grid grid-cols-2 gap-2 text-[9px] font-bold text-slate-500 uppercase"><span>Mansione: {t.jobRole || 'N/D'}</span><span className="text-right">{t.birthPlace}, {t.birthDate}</span></div>
-                                      <div className="pt-1 mt-1 border-t border-slate-200 flex items-center gap-3">{t.email && <span className="text-[9px] flex items-center gap-1"><Mail className="h-2.5 w-2.5" /> {t.email}</span>}{t.phone && <span className="text-[9px] flex items-center gap-1"><Phone className="h-2.5 w-2.5" /> {t.phone}</span>}</div>
+                                      <div className="pt-1 mt-1 border-t border-slate-200 flex items-center gap-3">{t.email && <span className="text-[9px] flex items-center gap-1.5"><Mail className="h-2.5 w-2.5" /> {t.email}</span>}{t.phone && <span className="text-[9px] flex items-center gap-1.5"><Phone className="h-2.5 w-2.5" /> {t.phone}</span>}</div>
                                     </div>
                                   ))}
                                 </div>
@@ -2059,7 +2075,7 @@ export default function ContrattiPage() {
                       {selectedOperationalContract?.items?.map((item, idx) => (
                         <Card key={idx} className="border-none shadow-md overflow-hidden bg-white group/item rounded-[2rem] relative">
                           <div className="p-5 bg-slate-50 border-b flex items-center justify-between">
-                            <div className="flex flex-col min-w-0 pr-4">
+                            <div className="flex flex-col min-0 pr-4">
                               <span className="text-[11px] font-black uppercase text-slate-800 truncate leading-none mb-1">{item.name}</span>
                               <span className="text-[9px] font-black text-primary uppercase opacity-70">ID: {item.serviceId}</span>
                             </div>

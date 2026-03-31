@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -88,11 +89,11 @@ const DEFAULT_CHECKLIST: ChecklistItem[] = [
 ];
 
 export default function InspectionsPage() {
-  const { jobs: allContracts } = useJobs();
-  const { clients: allClients } = useClients();
-  const { users } = useUsers();
+  const { jobs: allContracts, isLoading: isJobsLoading } = useJobs();
+  const { clients: allClients, isLoading: isClientsLoading } = useClients();
+  const { users, isLoading: isUsersLoading } = useUsers();
   const { user: authUser } = useUser();
-  const { reports, addReport, updateReport, deleteReport } = useInspections();
+  const { reports, isLoading: isReportsLoading, addReport, updateReport, deleteReport } = useInspections();
   const { addNotification } = useNotifications();
   const { inspectionSettings, mailSettings } = useServices();
   const { toast } = useToast();
@@ -155,17 +156,26 @@ export default function InspectionsPage() {
   }, [currentUserProfile]);
 
   const accessibleReports = useMemo(() => {
-    if (!currentUserProfile) return [];
+    if (!currentUserProfile || isReportsLoading || isUsersLoading || isClientsLoading) return [];
     const role = currentUserProfile.role;
     const myId = currentUserProfile.id;
     const managedIds = currentUserProfile.managedConsultantIds || [];
+    const teamIds = [myId, ...managedIds];
 
     let base = reports;
-    if (role === 'capo area') {
-      const myTeamIds = [myId, ...managedIds];
-      base = reports.filter(r => myTeamIds.includes(r.inspectorId));
-    } else if (role !== 'superadmin' && role !== 'ufficio') {
-      base = reports.filter(r => r.inspectorId === myId);
+    if (role === 'superadmin' || role === 'ufficio') {
+      base = reports;
+    } else {
+      // Un consulente/capo area vede:
+      // 1. I verbali che ha creato (inspectorId)
+      // 2. I verbali dei clienti in suo portafoglio
+      // 3. (Capo Area) I verbali del suo team
+      base = reports.filter(r => {
+        const client = allClients.find(c => c.id === r.clientId);
+        const isMyPortfolio = (client?.assignedUserIds || []).some(id => teamIds.includes(id));
+        const isMyInspectorId = teamIds.includes(r.inspectorId);
+        return isMyPortfolio || isMyInspectorId;
+      });
     }
 
     if (activeListTab === 'active') {
@@ -173,10 +183,10 @@ export default function InspectionsPage() {
     } else {
       return base.filter(r => r.status === 'archived');
     }
-  }, [reports, currentUserProfile, activeListTab]);
+  }, [reports, currentUserProfile, activeListTab, allClients, isReportsLoading, isUsersLoading, isClientsLoading]);
 
   const accessibleClients = useMemo(() => {
-    if (!currentUserProfile) return [];
+    if (!currentUserProfile || isClientsLoading || isUsersLoading) return [];
     const { role, id: myId, managedConsultantIds = [] } = currentUserProfile;
     
     let baseClients = allClients;
@@ -185,9 +195,8 @@ export default function InspectionsPage() {
       baseClients = allClients.filter(c => (c.assignedUserIds || []).some(uid => myTeamIds.includes(uid)));
     }
     
-    // Escludiamo sempre i clienti archiviati dai wizard di creazione
     return baseClients.filter(c => !c.isArchived);
-  }, [allClients, currentUserProfile]);
+  }, [allClients, currentUserProfile, isClientsLoading, isUsersLoading]);
 
   const formatDisplayDate = (dateStr?: string) => {
     if (!dateStr) return '—';
@@ -457,158 +466,169 @@ export default function InspectionsPage() {
           <Button onClick={() => setIsNewReportOpen(true)} className="gap-2 rounded-xl shadow-lg h-11 px-6"><Plus className="h-4 w-4" /> Nuovo Verbale</Button>
         </div>
 
-        <Card className="shadow-sm border-none bg-white p-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6 items-end">
-            <div className="space-y-1.5">
-              <Label className="text-[10px] uppercase font-black">ID Verbale</Label>
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input placeholder="VRB-..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs" value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} />
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-[10px] uppercase font-black">Ragione Sociale</Label>
-              <div className="relative">
-                <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input placeholder="Filtra Cliente..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs" value={clientFilter} onChange={e=>setClientFilter(e.target.value)} />
-              </div>
-            </div>
-            {isAdminOrOffice && (
-              <div className="space-y-1.5">
-                <Label className="text-[10px] uppercase font-black">Consulente / Ispettore</Label>
-                <Select value={inspectorFilter} onValueChange={setInspectorFilter}>
-                  <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutti" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Tutti gli ispettori</SelectItem>
-                    {users.map(u => (<SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-            <div className="space-y-1.5">
-              <Label className="text-[10px] uppercase font-black">Periodo Dal</Label>
-              <Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-[10px] uppercase font-black">Periodo Al</Label>
-              <Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
-            </div>
-            <div className="flex items-center gap-2">
-              <Button variant="ghost" size="sm" onClick={() => { setSearchQuery(""); setClientFilter(""); setInspectorFilter("all"); setDateFrom(""); setDateTo(""); }} className="text-[10px] font-black uppercase gap-2 h-10 px-4">
-                <X className="h-3 w-3" /> Reset
-              </Button>
+        {isReportsLoading || isUsersLoading || isClientsLoading ? (
+          <div className="flex items-center justify-center h-64 bg-white rounded-3xl shadow-sm">
+            <div className="flex flex-col items-center gap-4">
+              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+              <p className="text-xs font-black uppercase text-slate-400 tracking-widest">Sincronizzazione verbali in corso...</p>
             </div>
           </div>
-        </Card>
-
-        <Tabs value={activeListTab} onValueChange={(v: any) => setActiveListTab(v)} className="space-y-6">
-          <TabsList className="bg-white border p-1 h-12 shadow-sm rounded-xl">
-            <TabsTrigger value="active" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
-              <ClipboardCheck className="h-4 w-4" /> Verbali Attivi
-            </TabsTrigger>
-            {(isAdminOrOffice) && (
-              <TabsTrigger value="archived" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
-                <History className="h-4 w-4" /> Archivio Storico
-              </TabsTrigger>
-            )}
-          </TabsList>
-
-          <Card className="shadow-sm border-none bg-white overflow-hidden">
-            <CardContent className="p-0">
-              <Table>
-                <TableHeader><TableRow className="bg-slate-50/50"><TableHead className="font-bold uppercase text-[10px] pl-6">ID Verbale</TableHead><TableHead className="font-bold uppercase text-[10px]">Data</TableHead><TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead><TableHead className="font-bold uppercase text-[10px]">Ispettore</TableHead><TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead></TableRow></TableHeader>
-                <TableBody>
-                  {paginatedReports.map(r => (
-                    <TableRow key={r.id} className="hover:bg-slate-50/50 group">
-                      <TableCell className="font-mono text-xs font-black text-primary uppercase pl-6">{r.id}</TableCell>
-                      <TableCell className="text-sm font-medium">{formatDisplayDate(r.date)}</TableCell>
-                      <TableCell className="font-bold text-sm text-slate-700">{allClients.find(c=>c.id===r.clientId)?.name || 'N/D'}</TableCell>
-                      <TableCell className="text-xs font-bold text-slate-500">{users.find(u=>u.id===r.inspectorId)?.name}</TableCell>
-                      <TableCell className="text-right pr-6">
-                        <div className="flex justify-end gap-1">
-                          <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingReport(r)}>
-                            <Eye className="h-4 w-4" />
-                          </Button>
-                          {isAdminOrOffice && activeListTab === 'active' && (
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500" onClick={() => handleArchiveReport(r.id, true)} title="Archivia">
-                              <Archive className="h-4 w-4" />
-                            </Button>
-                          )}
-                          {isAdminOrOffice && activeListTab === 'archived' && (
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => handleArchiveReport(r.id, false)} title="Ripristina">
-                              <RotateCcw className="h-4 w-4" />
-                            </Button>
-                          )}
-                          {isAdminOrOffice && (
-                            <AlertDialog>
-                              <AlertDialogTrigger asChild>
-                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive">
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              </AlertDialogTrigger>
-                              <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
-                                <AlertDialogHeader>
-                                  <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
-                                  <AlertDialogTitle className="text-2xl font-black">Elimina Verbale</AlertDialogTitle>
-                                  <AlertDialogDescription asChild>
-                                    <div className="text-sm font-medium text-slate-600">
-                                      Sei sicuro di voler eliminare definitivamente il verbale <strong className="text-slate-900">{r.id}</strong>? Questa operazione non può essere annullata.
-                                    </div>
-                                  </AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
-                                  <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
-                                  <AlertDialogAction onClick={() => deleteReport(r.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina Verbale</AlertDialogAction>
-                                </AlertDialogFooter>
-                              </AlertDialogContent>
-                            </AlertDialog>
-                          )}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                  {paginatedReports.length === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={5} className="h-48 text-center text-muted-foreground italic">
-                        Nessun verbale trovato per i criteri selezionati.
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-              
-              <div className="p-6 border-t bg-slate-50/30 flex flex-col md:flex-row items-center justify-between gap-4">
-                <div className="flex items-center gap-4">
-                  <div className="text-xs font-bold text-slate-500">
-                    Mostrati {paginatedReports.length} di {filteredReportsList.length} verbali
+        ) : (
+          <>
+            <Card className="shadow-sm border-none bg-white p-6">
+              <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6 items-end">
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] uppercase font-black">ID Verbale</Label>
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input placeholder="VRB-..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs" value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} />
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Label className="text-[10px] uppercase font-black text-slate-400">Pagine:</Label>
-                    <Select value={pageSize.toString()} onValueChange={(v) => { setPageSize(parseInt(v)); setCurrentPage(1); }}>
-                      <SelectTrigger className="h-8 w-20 bg-white border-none shadow-sm font-bold text-xs"><SelectValue /></SelectTrigger>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] uppercase font-black">Ragione Sociale</Label>
+                  <div className="relative">
+                    <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input placeholder="Filtra Cliente..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs" value={clientFilter} onChange={e=>setClientFilter(e.target.value)} />
+                  </div>
+                </div>
+                {isAdminOrOffice && (
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] uppercase font-black">Consulente / Ispettore</Label>
+                    <Select value={inspectorFilter} onValueChange={setInspectorFilter}>
+                      <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutti" /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="20">20</SelectItem>
-                        <SelectItem value="50">50</SelectItem>
-                        <SelectItem value="100">100</SelectItem>
+                        <SelectItem value="all">Tutti gli ispettori</SelectItem>
+                        {users.map(u => (<SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>))}
                       </SelectContent>
                     </Select>
                   </div>
+                )}
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] uppercase font-black">Periodo Dal</Label>
+                  <Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] uppercase font-black">Periodo Al</Label>
+                  <Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
                 </div>
                 <div className="flex items-center gap-2">
-                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(1)} disabled={currentPage === 1}><ChevronsLeft className="h-4 w-4" /></Button>
-                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))} disabled={currentPage === 1}><ChevronLeft className="h-4 w-4" /></Button>
-                  <div className="flex items-center gap-1 mx-2">
-                    <span className="text-xs font-black text-primary">{currentPage}</span>
-                    <span className="text-xs font-bold text-slate-400">/</span>
-                    <span className="text-xs font-bold text-slate-400">{totalPages || 1}</span>
-                  </div>
-                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))} disabled={currentPage === totalPages || totalPages === 0}><ChevronRight className="h-4 w-4" /></Button>
-                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages || totalPages === 0}><ChevronsRight className="h-4 w-4" /></Button>
+                  <Button variant="ghost" size="sm" onClick={() => { setSearchQuery(""); setClientFilter(""); setInspectorFilter("all"); setDateFrom(""); setDateTo(""); }} className="text-[10px] font-black uppercase gap-2 h-10 px-4">
+                    <X className="h-3 w-3" /> Reset
+                  </Button>
                 </div>
               </div>
-            </CardContent>
-          </Card>
-        </Tabs>
+            </Card>
+
+            <Tabs value={activeListTab} onValueChange={(v: any) => setActiveListTab(v)} className="space-y-6">
+              <TabsList className="bg-white border p-1 h-12 shadow-sm rounded-xl">
+                <TabsTrigger value="active" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
+                  <ClipboardCheck className="h-4 w-4" /> Verbali Attivi
+                </TabsTrigger>
+                {(isAdminOrOffice) && (
+                  <TabsTrigger value="archived" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
+                    <History className="h-4 w-4" /> Archivio Storico
+                  </TabsTrigger>
+                )}
+              </TabsList>
+
+              <Card className="shadow-sm border-none bg-white overflow-hidden">
+                <CardContent className="p-0">
+                  <Table>
+                    <TableHeader><TableRow className="bg-slate-50/50"><TableHead className="font-bold uppercase text-[10px] pl-6">ID Verbale</TableHead><TableHead className="font-bold uppercase text-[10px]">Data</TableHead><TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead><TableHead className="font-bold uppercase text-[10px]">Ispettore</TableHead><TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead></TableRow></TableHeader>
+                    <TableBody>
+                      {paginatedReports.map(r => (
+                        <TableRow key={r.id} className="hover:bg-slate-50/50 group">
+                          <TableCell className="font-mono text-xs font-black text-primary uppercase pl-6">{r.id}</TableCell>
+                          <TableCell className="text-sm font-medium">{formatDisplayDate(r.date)}</TableCell>
+                          <TableCell className="font-bold text-sm text-slate-700">{allClients.find(c=>c.id===r.clientId)?.name || 'N/D'}</TableCell>
+                          <TableCell className="text-xs font-bold text-slate-500">{users.find(u=>u.id===r.inspectorId)?.name}</TableCell>
+                          <TableCell className="text-right pr-6">
+                            <div className="flex justify-end gap-1">
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingReport(r)}>
+                                <Eye className="h-4 w-4" />
+                              </Button>
+                              {isAdminOrOffice && activeListTab === 'active' && (
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500" onClick={() => handleArchiveReport(r.id, true)} title="Archivia">
+                                  <Archive className="h-4 w-4" />
+                                </Button>
+                              )}
+                              {isAdminOrOffice && activeListTab === 'archived' && (
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => handleArchiveReport(r.id, false)} title="Ripristina">
+                                  <RotateCcw className="h-4 w-4" />
+                                </Button>
+                              )}
+                              {isAdminOrOffice && (
+                                <AlertDialog>
+                                  <AlertDialogTrigger asChild>
+                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive">
+                                      <Trash2 className="h-4 w-4" />
+                                    </Button>
+                                  </AlertDialogTrigger>
+                                  <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                                    <AlertDialogHeader>
+                                      <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
+                                      <AlertDialogTitle className="text-2xl font-black">Elimina Verbale</AlertDialogTitle>
+                                      <AlertDialogDescription asChild>
+                                        <div className="text-sm font-medium text-slate-600">
+                                          Sei sicuro di voler eliminare definitivamente il verbale <strong className="text-slate-900">{r.id}</strong>? Questa operazione non può essere annullata.
+                                        </div>
+                                      </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
+                                      <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
+                                      <AlertDialogAction onClick={() => deleteReport(r.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina Verbale</AlertDialogAction>
+                                    </AlertDialogFooter>
+                                  </AlertDialogContent>
+                                </AlertDialog>
+                              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                      {paginatedReports.length === 0 && (
+                        <TableRow>
+                          <TableCell colSpan={5} className="h-48 text-center text-muted-foreground italic">
+                            Nessun verbale trovato per i criteri selezionati.
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </TableBody>
+                  </Table>
+                  
+                  <div className="p-6 border-t bg-slate-50/30 flex flex-col md:flex-row items-center justify-between gap-4">
+                    <div className="flex items-center gap-4">
+                      <div className="text-xs font-bold text-slate-500">
+                        Mostrati {paginatedReports.length} di {filteredReportsList.length} verbali
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Label className="text-[10px] uppercase font-black text-slate-400">Pagine:</Label>
+                        <Select value={pageSize.toString()} onValueChange={(v) => { setPageSize(parseInt(v)); setCurrentPage(1); }}>
+                          <SelectTrigger className="h-8 w-20 bg-white border-none shadow-sm font-bold text-xs"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="20">20</SelectItem>
+                            <SelectItem value="50">50</SelectItem>
+                            <SelectItem value="100">100</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(1)} disabled={currentPage === 1}><ChevronsLeft className="h-4 w-4" /></Button>
+                      <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))} disabled={currentPage === 1}><ChevronLeft className="h-4 w-4" /></Button>
+                      <div className="flex items-center gap-1 mx-2">
+                        <span className="text-xs font-black text-primary">{currentPage}</span>
+                        <span className="text-xs font-bold text-slate-400">/</span>
+                        <span className="text-xs font-bold text-slate-400">{totalPages || 1}</span>
+                      </div>
+                      <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))} disabled={currentPage === totalPages || totalPages === 0}><ChevronRight className="h-4 w-4" /></Button>
+                      <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages || totalPages === 0}><ChevronsRight className="h-4 w-4" /></Button>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </Tabs>
+          </>
+        )}
 
         {/* Wizard Nuovo Verbale */}
         <Dialog open={isNewReportOpen} onOpenChange={(open) => { setIsNewReportOpen(open); if(!open) resetForm(); }}>
@@ -789,7 +809,7 @@ export default function InspectionsPage() {
                               <div className="space-y-1.5">
                                 <Label className="text-[9px] uppercase font-black ml-1">Tipologia Analisi</Label>
                                 <Select value={a.analysisId} onValueChange={(v) => { const name = inspectionSettings.alimenti.find(x => x.id === v)?.name || ""; const nl = [...inspectionData.prelieviAlimenti]; nl[i] = { ...nl[i], analysisId: v, analysisName: name }; setInspectionData({ ...inspectionData, prelieviAlimenti: nl }); }}>
-                                  <SelectTrigger className="rounded-xl bg-slate-50 border-none shadow-inner"><SelectValue placeholder="Seleziona..." /></SelectTrigger>
+                                  <SelectTrigger className="rounded-xl bg-slate-50 border-none shadow-inner"><SelectValue placeholder="Scegli..." /></SelectTrigger>
                                   <SelectContent>{inspectionSettings.alimenti.map(x => <SelectItem key={x.id} value={x.id}>{x.name}</SelectItem>)}</SelectContent>
                                 </Select>
                               </div>
@@ -888,7 +908,173 @@ export default function InspectionsPage() {
           </DialogContent>
         </Dialog>
 
-        {/* ... rest of the code ... */}
+        {/* Modal Anteprima Verbale Ispezione */}
+        <Dialog open={!!viewingReport} onOpenChange={(open) => !open && setViewingReport(null)}>
+          <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><ClipboardCheck className="h-8 w-8" /></div>
+                  <div>
+                    <DialogTitle className="text-2xl font-black tracking-tight">{viewingReport?.id}</DialogTitle>
+                    <DialogDescription className="font-bold text-[10px] uppercase text-primary tracking-wide">Verbale Ispezione Tecnica</DialogDescription>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="sm" className="gap-2 font-black text-[10px] uppercase rounded-xl h-10 px-5 shadow-sm bg-white" onClick={() => viewingReport && downloadPdf('inspection-report-pdf', `Verbale_${viewingReport.id}.pdf`)} disabled={isExporting}>
+                    {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} Esporta PDF
+                  </Button>
+                  <Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10 px-5 shadow-sm bg-white" onClick={handlePrintReport}>
+                    <Printer className="h-4 w-4" /> Stampa
+                  </Button>
+                </div>
+              </div>
+            </DialogHeader>
+            <ScrollArea className="flex-1 bg-slate-100/50">
+              <div className="p-10 flex flex-col items-center pb-20">
+                <div id="inspection-report-pdf" className="w-full max-w-[210mm] bg-white shadow-xl p-[10mm] min-h-[297mm] border border-slate-200 relative rounded-lg text-slate-800 box-border font-serif">
+                  <div className="absolute top-0 left-0 w-full h-2 bg-primary" />
+                  <div className="flex justify-between items-start border-b-2 border-slate-100 pb-10 mb-12">
+                    <div className="space-y-2">
+                      {logo && <img src={logo.imageUrl} alt="Logo" width="140" className="mb-4 object-contain" />}
+                      <h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2>
+                      <p className="text-[10px] font-bold leading-relaxed text-slate-500 max-w-[250px]">Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />P.IVA 01787260767 - Numero Verde 800980404</p>
+                    </div>
+                    <div className="text-right space-y-1">
+                      <h1 className="text-4xl font-black tracking-tighter uppercase text-slate-900">Verbale Ispezione</h1>
+                      <p className="text-sm font-black text-primary">ID: {viewingReport?.id}</p>
+                      <p className="text-[10px] font-bold text-slate-400">Data Sopralluogo: {viewingReport?.date}</p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-12 mb-12">
+                    <div className="space-y-3">
+                      <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Azienda Ispezionata</h3>
+                      <p className="text-lg font-black text-slate-800">{allClients.find(c=>c.id===viewingReport?.clientId)?.name}</p>
+                      <p className="text-xs text-slate-500 font-medium">{allClients.find(c=>c.id===viewingReport?.clientId)?.address}, {allClients.find(c=>c.id===viewingReport?.clientId)?.city}</p>
+                    </div>
+                    <div className="space-y-3 text-right">
+                      <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Incaricato Tecnico</h3>
+                      {(() => {
+                        const inspector = users.find(u => u.id === viewingReport?.inspectorId);
+                        return (
+                          <>
+                            <p className="text-sm font-black text-slate-800">{inspector?.name}</p>
+                            <p className="text-[9px] font-medium text-slate-400 lowercase">{inspector?.email}</p>
+                            {inspector?.phone && <p className="text-[9px] font-medium text-slate-400">{inspector?.phone}</p>}
+                          </>
+                        );
+                      })()}
+                    </div>
+                  </div>
+
+                  <div className="space-y-8 mb-12">
+                    <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Esiti della Verifica</h3>
+                    <div className="grid gap-3">
+                      {viewingReport?.inspectionData?.checklist.map((item, idx) => (
+                        <div key={idx} className="flex items-center justify-between p-4 bg-slate-50 rounded-xl border border-slate-100">
+                          <span className="text-xs font-bold text-slate-700">{item.label}</span>
+                          <Badge variant={item.status === 'conforme' ? 'default' : 'destructive'} className="uppercase text-[8px] font-black">{item.status.replace('_', ' ')}</Badge>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {viewingReport?.inspectionData && (
+                    <div className="space-y-8 mb-12">
+                      <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Campionamenti e Prelievi</h3>
+                      <div className="grid gap-4">
+                        {viewingReport.inspectionData.tamponi?.length > 0 && (
+                          <div className="space-y-3">
+                            <p className="text-[9px] font-black uppercase text-slate-400">Tamponi Ambientali</p>
+                            <Table className="border rounded-lg overflow-hidden">
+                              <TableBody>
+                                {viewingReport.inspectionData.tamponi.map((t, i) => (
+                                  <TableRow key={i} className="bg-slate-50/30">
+                                    <TableCell className="text-[10px] font-black text-primary">{t.analysisName}</TableCell>
+                                    <TableCell className="text-[10px] font-medium">{t.pointDescription}</TableCell>
+                                    <TableCell className="text-[10px] font-bold text-right">{t.time}</TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          </div>
+                        )}
+                        
+                        {viewingReport.inspectionData.prelieviAcqua?.length > 0 && (
+                          <div className="space-y-3">
+                            <p className="text-[9px] font-black uppercase text-blue-400">Prelievi Acqua</p>
+                            <Table className="border rounded-lg overflow-hidden">
+                              <TableBody>
+                                {viewingReport.inspectionData.prelieviAcqua.map((w, i) => (
+                                  <TableRow key={i} className="bg-blue-50/10">
+                                    <TableCell className="text-[10px] font-black text-blue-600">{w.analysisName}</TableCell>
+                                    <TableCell className="text-[10px] font-medium">{w.pointDescription}</TableCell>
+                                    <TableCell className="text-[10px] font-bold text-center text-blue-500">{w.temperature}&deg;C</TableCell>
+                                    <TableCell className="text-[10px] font-bold text-right">{w.time}</TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          </div>
+                        )}
+
+                        {viewingReport.inspectionData.prelieviAlimenti?.length > 0 && (
+                          <div className="space-y-3">
+                            <p className="text-[9px] font-black uppercase text-orange-400">Prelievi Alimenti</p>
+                            <Table className="border rounded-lg overflow-hidden">
+                              <TableBody>
+                                {viewingReport.inspectionData.prelieviAlimenti.map((a, i) => (
+                                  <TableRow key={i} className="bg-orange-50/10">
+                                    <TableCell className="text-[10px] font-black text-orange-600">{a.analysisName}</TableCell>
+                                    <TableCell className="text-[10px] font-medium">{a.pointDescription}</TableCell>
+                                    <TableCell className="text-[10px] font-bold text-right">{a.time}</TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="space-y-4 mb-12">
+                    <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Relazione Tecnica e Prescrizioni</h3>
+                    <div className="text-sm font-medium leading-relaxed text-slate-600 whitespace-pre-wrap p-6 bg-slate-50 rounded-2xl border border-slate-100 italic">
+                      {viewingReport?.content}
+                    </div>
+                  </div>
+
+                  <div className="mt-16 pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-200">
+                    <div className="flex-1">
+                      <p className="text-[9px] font-black uppercase text-slate-400 mb-12">Il Committente (Firma per presa visione)</p>
+                      {viewingReport?.signature?.data && <img src={viewingReport.signature.data} alt="Firma" className="h-16 object-contain" />}
+                      {viewingReport?.signature?.method === 'otp' && (
+                        <div className="text-[9px] font-black text-green-600 italic p-3 bg-green-50 rounded-xl border border-green-100 flex items-center gap-2">
+                          <CheckCircle className="h-3 w-3" /> Validato tramite OTP WhatsApp il {viewingReport.signature.otpDetails?.timestamp && format(parseISO(viewingReport.signature.otpDetails.timestamp), 'dd-MM-yyyy HH:mm')}
+                        </div>
+                      )}
+                      {viewingReport?.signature?.method === 'email_otp' && (
+                        <div className="text-[9px] font-black text-green-600 italic p-3 bg-green-50 rounded-xl border border-green-100 flex items-center gap-2">
+                          <CheckCircle className="h-3 w-3" /> Validato tramite OTP Email il {viewingReport.signature.otpDetails?.timestamp && format(parseISO(viewingReport.signature.otpDetails.timestamp), 'dd-MM-yyyy HH:mm')}
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex-1 text-right">
+                      <p className="text-[9px] font-black uppercase text-slate-400 mb-12">L'Incaricato Chemichal S.p.A.</p>
+                      <p className="text-sm font-black text-slate-800">{users.find(u=>u.id===viewingReport?.inspectorId)?.name}</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <ScrollBar orientation="vertical" />
+            </ScrollArea>
+            <DialogFooter className="p-8 border-t bg-slate-50/50">
+              <Button variant="outline" className="font-black text-xs uppercase tracking-widest rounded-2xl h-12 px-10" onClick={() => setViewingReport(null)}>Chiudi</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </DashboardLayout>
   );
