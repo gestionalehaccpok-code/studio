@@ -115,11 +115,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 
 const IBAN_CHEMICHAL = "IT26T0542441990000000155732";
 
-const DEFAULT_GLOBAL_CHECKLIST: OperationalChecklistItem[] = [
-  { id: 'CHK-G-1', label: 'Verifica completezza dati anagrafici e fiscali', completed: false },
-  { id: 'CHK-G-2', label: 'Verifica presenza firme e validazione OTP', completed: false },
-  { id: 'CHK-G-3', label: 'Predisposizione faldone digitale cliente', completed: false },
-];
+// Rimossa checklist di default per lasciare la lista globale vuota all'inizio
+const DEFAULT_GLOBAL_CHECKLIST: OperationalChecklistItem[] = [];
 
 export default function ContrattiPage() {
   const { jobs: allJobs, isLoading: isJobsLoading, addJob, updateJob, deleteJob } = useJobs();
@@ -1207,6 +1204,11 @@ export default function ContrattiPage() {
                         </div>
                       </div>
                     ))}
+                    {(!selectedOperationalContract?.globalChecklist || selectedOperationalContract.globalChecklist.length === 0) && (
+                      <div className="col-span-full py-6 text-center border border-dashed rounded-2xl text-[10px] font-bold text-slate-400 uppercase italic">
+                        Nessuna voce inserita nella checklist globale.
+                      </div>
+                    )}
                   </div>
                 </div>
 
