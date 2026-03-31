@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -163,7 +162,6 @@ export default function ClientsPage() {
     return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
   }, [authUser, users]);
 
-  // Robust Identity Check: trova tutti gli ID associati all'email dell'utente corrente (gestione migrazione ID)
   const myIdentityAliases = useMemo(() => {
     if (!authUser || !users.length) return [];
     const email = authUser.email?.toLowerCase();
@@ -186,8 +184,6 @@ export default function ClientsPage() {
 
     const role = currentUserProfile.role;
     const myIds = myIdentityAliases;
-    
-    // Per i Capi Area, recuperiamo gli ID di tutti i consulenti gestiti (incluso se stessi)
     const managedIds = currentUserProfile.managedConsultantIds || [];
     const teamEmails = users.filter(u => managedIds.includes(u.id)).map(u => u.email.toLowerCase());
     const teamAliases = users.filter(u => teamEmails.includes(u.email.toLowerCase()) || managedIds.includes(u.id)).map(u => u.id);
@@ -196,7 +192,6 @@ export default function ClientsPage() {
     if (role === 'capo area') {
       return clients.filter(c => (c.assignedUserIds || []).some(id => fullTeamIds.includes(id)));
     } else {
-      // Consulente semplice
       return clients.filter(c => (c.assignedUserIds || []).some(id => myIds.includes(id)));
     }
   }, [clients, currentUserProfile, isAdminOrOffice, myIdentityAliases, users, isClientsLoading, isUsersLoading]);
@@ -1116,7 +1111,7 @@ export default function ClientsPage() {
                     <ScrollArea className="h-full p-8 bg-slate-50/30">
                       <DocumentSection section="sicurezza" />
                     </ScrollArea>
-                  </div>
+                  </TabsContent>
                 </div>
               </Tabs>
             </div>
@@ -1483,8 +1478,8 @@ export default function ClientsPage() {
                   <div className="grid grid-cols-2 gap-12 mb-12">
                     <div className="space-y-3">
                       <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Azienda Ispezionata</h3>
-                      <p className="text-lg font-black text-slate-800">{allClients.find(c=>c.id===viewingReport?.clientId)?.name}</p>
-                      <p className="text-xs text-slate-500 font-medium">{allClients.find(c=>c.id===viewingReport?.clientId)?.address}, {allClients.find(c=>c.id===viewingReport?.clientId)?.city}</p>
+                      <p className="text-lg font-black text-slate-800">{clients.find(c=>c.id===viewingReport?.clientId)?.name}</p>
+                      <p className="text-xs text-slate-500 font-medium">{clients.find(c=>c.id===viewingReport?.clientId)?.address}, {clients.find(c=>c.id===viewingReport?.clientId)?.city}</p>
                     </div>
                     <div className="space-y-3 text-right">
                       <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Incaricato Tecnico</h3>
