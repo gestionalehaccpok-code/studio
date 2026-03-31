@@ -246,6 +246,8 @@ export default function ScadenzarioPage() {
     return currentUserProfile.role === 'superadmin' || currentUserProfile.role === 'ufficio' || currentUserProfile.email === 'vinsystem@chemichal.net';
   }, [currentUserProfile]);
 
+  const isCapoArea = useMemo(() => currentUserProfile?.role === 'capo area', [currentUserProfile]);
+
   const isConsultantOrCapo = useMemo(() => {
     if (!currentUserProfile) return false;
     return currentUserProfile.role === 'consulente' || currentUserProfile.role === 'capo area';
@@ -1213,7 +1215,7 @@ export default function ScadenzarioPage() {
                 </div>
               )}
             </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => wizardStep > 1 ? setStep(wizardStep - 1) : setIsNewDeadlineOpen(false)}>{wizardStep === 1 ? "Annulla" : "Indietro"}</Button><Button onClick={() => wizardStep < 3 ? setStep(wizardStep + 1) : handleFinalizeSchedule()} disabled={(wizardStep === 1 && !selectedClientId) || (wizardStep === 2 && plannedItems.length === 0)} className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-lg shadow-primary/20 gap-2">{wizardStep === 3 ? "Conferma" : "Prosegui"} <ChevronRight className="h-4 w-4" /></Button></DialogFooter>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => wizardStep > 1 ? setStep(wizardStep - 1) : setIsNewDeadlineOpen(false)}>{wizardStep === 1 ? "Annulla" : "Indietro"}</Button><Button onClick={() => wizardStep < 3 ? setStep(wizardStep + 1) : handleFinalizeSchedule()} disabled={(wizardStep === 1 && !selectedClientId) || (wizardStep === 2 && plannedItems.length === 0)} className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-lg shadow-primary/20 gap-2">{wizardStep === 3 ? "Conferma" : "Prosegui"} <ChevronRight className="h-5 w-5" /></Button></DialogFooter>
           </DialogContent>
         </Dialog>
 
