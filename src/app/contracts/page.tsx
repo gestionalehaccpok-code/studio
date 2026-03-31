@@ -81,7 +81,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
-import { format, parseISO, addMonths, addDays, differenceInDays, isWithinInterval, startOfDay, endOfDay, isValid } from "date-fns";
+import { format, parseISO, addMonths, addDays, differenceInDays, isWithinInterval, startOfDay, endOfDay, isValid, startOfMonth, endOfMonth } from "date-fns";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Contract, Client, TraineeInfo, ContractLineItem, Service, Installment, PaymentEntry, PaymentStatus, OperationalChecklistItem, User as SystemUser, Quote, TaxDocument, ChecklistTemplate } from "@/lib/types";
 import { useJobs } from "@/lib/contexts/JobsContext";
@@ -226,6 +226,9 @@ export default function ContrattiPage() {
 
   useEffect(() => {
     setIsMounted(true);
+    const now = new Date();
+    setDateFrom(format(startOfMonth(now), 'yyyy-MM-dd'));
+    setDateTo(format(endOfMonth(now), 'yyyy-MM-dd'));
   }, []);
 
   const currentUserProfile = useMemo(() => {
@@ -285,11 +288,15 @@ export default function ContrattiPage() {
       
       let matchesDate = true;
       if (dateFrom || dateTo) {
-        const jDate = parseISO(j.startDate);
-        matchesDate = isWithinInterval(jDate, { 
-          start: dateFrom ? startOfDay(parseISO(dateFrom)) : startOfDay(new Date(0)), 
-          end: dateTo ? endOfDay(parseISO(dateTo)) : endOfDay(new Date(8640000000000000)) 
-        });
+        try {
+          const jDate = parseISO(j.startDate);
+          matchesDate = isWithinInterval(jDate, { 
+            start: dateFrom ? startOfDay(parseISO(dateFrom)) : startOfDay(new Date(0)), 
+            end: dateTo ? endOfDay(parseISO(dateTo)) : endOfDay(new Date(8640000000000000)) 
+          });
+        } catch (e) {
+          matchesDate = true;
+        }
       }
       return matchesProtocol && matchesClient && matchesCreator && matchesPayment && matchesDate;
     }).sort((a, b) => b.id.localeCompare(a.id));
@@ -521,7 +528,7 @@ export default function ContrattiPage() {
     const newPayment: PaymentEntry = { id: `PAY-${Date.now()}`, date: newPaymentDate, amount: parseFloat(newPaymentAmount), method: newPaymentMethod, note: newPaymentNote };
     const updatedPayments = [...(job.payments || []), newPayment];
     const totalDue = (job.value || 0) * 1.22;
-    const totalPaid = (job.initialPayment || 0) + updatedPayments.reduce((acc, p) => acc + p.amount, 0) + (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+    const totalPaid = (job.initialPayment || 0) + updatedPayments.reduce((acc, p) => acc + p.amount, 0) + (job.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
     updateJob(job.id, { payments: updatedPayments, paymentStatus: totalPaid >= totalDue - 0.01 ? 'saldato' : 'parziale' });
     setNewPaymentAmount(""); setNewPaymentNote("");
     toast({ title: "Incasso registrato" });
@@ -679,7 +686,18 @@ export default function ContrattiPage() {
                 )}
 
                 <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Stato Incassi</Label><Select value={paymentStatusFilter} onValueChange={setPaymentStatusFilter}><SelectTrigger><SelectValue placeholder="Tutti" /></SelectTrigger><SelectContent><SelectItem value="all">Tutti</SelectItem><SelectItem value="saldato">Saldato</SelectItem><SelectItem value="da_incassare">Da Incassare</SelectItem><SelectItem value="insoluto">Insoluto</SelectItem></SelectContent></Select></div>
-                <Button variant="ghost" onClick={() => { setProtocolFilter(""); setClientFilter(""); setCreatorFilter("all"); setPaymentStatusFilter("all"); setDateFrom(""); setDateTo(""); }}>Reset</Button>
+                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Data Stipula Dal</Label><Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} /></div>
+                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Al</Label><Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} /></div>
+                
+                <Button variant="ghost" onClick={() => { 
+                  setProtocolFilter(""); 
+                  setClientFilter(""); 
+                  setCreatorFilter("all"); 
+                  setPaymentStatusFilter("all"); 
+                  const now = new Date();
+                  setDateFrom(format(startOfMonth(now), 'yyyy-MM-dd'));
+                  setDateTo(format(endOfMonth(now), 'yyyy-MM-dd'));
+                }}>Reset</Button>
               </div>
             </Card>
             
@@ -836,7 +854,7 @@ export default function ContrattiPage() {
                                 <p className="text-[10px] font-black uppercase text-primary tracking-widest flex items-center gap-2"><Users className="h-3.5 w-3.5" /> Elenco Partecipanti ({item.trainees.length})</p>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                   {item.trainees.map((t, tIdx) => (
-                                    <div key={tIdx} className="p-4 bg-slate-50 rounded-2xl flex flex-col gap-1 border border-slate-100">
+                                    <div key={t.id || tIdx} className="p-4 bg-slate-50 rounded-2xl flex flex-col gap-1 border border-slate-100">
                                       <div className="flex items-center justify-between"><span className="font-black text-xs text-slate-700 uppercase truncate">{t.name}</span>{t.isFree && <Badge className="bg-green-600 text-[8px] h-4">OMAGGIO</Badge>}</div>
                                       <p className="text-[9px] font-bold text-muted-foreground uppercase">{t.jobRole} • {t.birthPlace} ({t.birthDate})</p>
                                     </div>
