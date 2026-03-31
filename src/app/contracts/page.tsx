@@ -302,8 +302,16 @@ export default function ContrattiPage() {
     }).sort((a, b) => b.id.localeCompare(a.id));
   }, [allJobs, allClients, isMounted, protocolFilter, clientFilter, creatorFilter, paymentStatusFilter, dateFrom, dateTo, activeListTab, currentUserProfile, myIdentityAliases, allUsers, isAdminOrOffice, isJobsLoading, isClientsLoading, isUsersLoading]);
 
-  const paginatedJobs = useMemo(() => filteredJobs.slice((currentPage - 1) * pageSize, currentPage * pageSize), [filteredJobs, currentPage, pageSize]);
+  const paginatedJobs = useMemo(() => {
+    const startIndex = (currentPage - 1) * pageSize;
+    return filteredJobs.slice(startIndex, startIndex + pageSize);
+  }, [filteredJobs, currentPage, pageSize]);
+
   const totalPages = Math.ceil(filteredJobs.length / pageSize);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [protocolFilter, clientFilter, creatorFilter, paymentStatusFilter, dateFrom, dateTo, activeListTab, pageSize]);
 
   const wizardInstallments = useMemo(() => {
     if (!newContractData.installmentsCount || newContractData.installmentsCount <= 1) return [];
@@ -528,7 +536,7 @@ export default function ContrattiPage() {
     const newPayment: PaymentEntry = { id: `PAY-${Date.now()}`, date: newPaymentDate, amount: parseFloat(newPaymentAmount), method: newPaymentMethod, note: newPaymentNote };
     const updatedPayments = [...(job.payments || []), newPayment];
     const totalDue = (job.value || 0) * 1.22;
-    const totalPaid = (job.initialPayment || 0) + updatedPayments.reduce((acc, p) => acc + p.amount, 0) + (job.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
+    const totalPaid = (job.initialPayment || 0) + updatedPayments.reduce((acc, p) => acc + p.amount, 0) + (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
     updateJob(job.id, { payments: updatedPayments, paymentStatus: totalPaid >= totalDue - 0.01 ? 'saldato' : 'parziale' });
     setNewPaymentAmount(""); setNewPaymentNote("");
     toast({ title: "Incasso registrato" });
@@ -666,15 +674,16 @@ export default function ContrattiPage() {
         {isJobsLoading ? <div className="flex items-center justify-center h-64 bg-white rounded-3xl"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div> : (
           <div className="space-y-6">
             <Card className="p-6 shadow-sm border-none bg-white">
-              <div className="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-5 gap-6 items-end">
-                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Protocollo</Label><Input placeholder="PRT-..." value={protocolFilter} onChange={e=>setProtocolFilter(e.target.value)} /></div>
-                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Cliente</Label><Input placeholder="Filtra azienda..." value={clientFilter} onChange={e=>setClientFilter(e.target.value)} /></div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-x-8 gap-y-6 items-end">
+                {/* Prima Riga Filtri */}
+                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground">Protocollo</Label><Input placeholder="PRT-..." value={protocolFilter} onChange={e=>setProtocolFilter(e.target.value)} className="h-10 bg-slate-50 border-none shadow-inner rounded-xl" /></div>
+                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground">Cliente</Label><Input placeholder="Filtra azienda..." value={clientFilter} onChange={e=>setClientFilter(e.target.value)} className="h-10 bg-slate-50 border-none shadow-inner rounded-xl" /></div>
                 
-                {isAdminOrOffice && (
+                {isAdminOrOffice ? (
                   <div className="space-y-1.5">
-                    <Label className="text-[10px] uppercase font-black">Consulente Emittente</Label>
+                    <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground">Consulente Emittente</Label>
                     <Select value={creatorFilter} onValueChange={setCreatorFilter}>
-                      <SelectTrigger><SelectValue placeholder="Tutti" /></SelectTrigger>
+                      <SelectTrigger className="h-10 bg-slate-50 border-none shadow-inner rounded-xl"><SelectValue placeholder="Tutti" /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="all">Tutti i consulenti</SelectItem>
                         {allUsers.filter(u => u.role !== 'ufficio').map(u => (
@@ -683,21 +692,27 @@ export default function ContrattiPage() {
                       </SelectContent>
                     </Select>
                   </div>
-                )}
+                ) : <div />}
 
-                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Stato Incassi</Label><Select value={paymentStatusFilter} onValueChange={setPaymentStatusFilter}><SelectTrigger><SelectValue placeholder="Tutti" /></SelectTrigger><SelectContent><SelectItem value="all">Tutti</SelectItem><SelectItem value="saldato">Saldato</SelectItem><SelectItem value="da_incassare">Da Incassare</SelectItem><SelectItem value="insoluto">Insoluto</SelectItem></SelectContent></Select></div>
-                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Data Stipula Dal</Label><Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} /></div>
-                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Al</Label><Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} /></div>
-                
-                <Button variant="ghost" onClick={() => { 
-                  setProtocolFilter(""); 
-                  setClientFilter(""); 
-                  setCreatorFilter("all"); 
-                  setPaymentStatusFilter("all"); 
-                  const now = new Date();
-                  setDateFrom(format(startOfMonth(now), 'yyyy-MM-dd'));
-                  setDateTo(format(endOfMonth(now), 'yyyy-MM-dd'));
-                }}>Reset</Button>
+                {/* Seconda Riga Filtri */}
+                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground">Stato Incassi</Label><Select value={paymentStatusFilter} onValueChange={setPaymentStatusFilter}><SelectTrigger className="h-10 bg-slate-50 border-none shadow-inner rounded-xl"><SelectValue placeholder="Tutti" /></SelectTrigger><SelectContent><SelectItem value="all">Tutti</SelectItem><SelectItem value="saldato">Saldato</SelectItem><SelectItem value="da_incassare">Da Incassare</SelectItem><SelectItem value="insoluto">Insoluto</SelectItem></SelectContent></Select></div>
+                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground">Data Stipula Dal</Label><Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 bg-slate-50 border-none shadow-inner rounded-xl" /></div>
+                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground">Al</Label><Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 bg-slate-50 border-none shadow-inner rounded-xl" /></div>
+
+                {/* Terza Riga (Azioni) */}
+                <div className="md:col-span-3 flex justify-end">
+                  <Button variant="ghost" size="sm" className="text-[10px] font-black uppercase gap-2 h-9" onClick={() => { 
+                    setProtocolFilter(""); 
+                    setClientFilter(""); 
+                    setCreatorFilter("all"); 
+                    setPaymentStatusFilter("all"); 
+                    const now = new Date();
+                    setDateFrom(format(startOfMonth(now), 'yyyy-MM-dd'));
+                    setDateTo(format(endOfMonth(now), 'yyyy-MM-dd'));
+                  }}>
+                    <X className="h-3 w-3" /> Reset Filtri
+                  </Button>
+                </div>
               </div>
             </Card>
             
@@ -779,8 +794,46 @@ export default function ContrattiPage() {
                           </TableRow>
                         );
                       })}
+                      {filteredJobs.length === 0 && (
+                        <TableRow>
+                          <TableCell colSpan={6} className="h-48 text-center text-muted-foreground italic">
+                            Nessun contratto trovato per i criteri selezionati.
+                          </TableCell>
+                        </TableRow>
+                      )}
                     </TableBody>
                   </Table>
+
+                  {/* Paginazione */}
+                  <div className="p-6 border-t bg-slate-50/30 flex flex-col md:flex-row items-center justify-between gap-4">
+                    <div className="flex items-center gap-4">
+                      <div className="text-xs font-bold text-slate-500">
+                        Mostrati {paginatedJobs.length} di {filteredJobs.length} contratti
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Label className="text-[10px] uppercase font-black text-slate-400">Pagine:</Label>
+                        <Select value={pageSize.toString()} onValueChange={(v) => { setPageSize(parseInt(v)); setCurrentPage(1); }}>
+                          <SelectTrigger className="h-8 w-20 bg-white border-none shadow-sm font-bold text-xs"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="20">20</SelectItem>
+                            <SelectItem value="50">50</SelectItem>
+                            <SelectItem value="100">100</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(1)} disabled={currentPage === 1}><ChevronsLeft className="h-4 w-4" /></Button>
+                      <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))} disabled={currentPage === 1}><ChevronLeft className="h-4 w-4" /></Button>
+                      <div className="flex items-center gap-1 mx-2">
+                        <span className="text-xs font-black text-primary">{currentPage}</span>
+                        <span className="text-xs font-bold text-slate-400">/</span>
+                        <span className="text-xs font-bold text-slate-400">{totalPages || 1}</span>
+                      </div>
+                      <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))} disabled={currentPage === totalPages || totalPages === 0}><ChevronRight className="h-4 w-4" /></Button>
+                      <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages || totalPages === 0}><ChevronsRight className="h-4 w-4" /></Button>
+                    </div>
+                  </div>
                 </CardContent>
               </Card>
             </Tabs>
@@ -1051,7 +1104,7 @@ export default function ContrattiPage() {
                                   </TableHeader>
                                   <TableBody>
                                     {item.trainees?.map((t, tIdx) => (
-                                      <TableRow key={tIdx} className="border-b border-slate-100">
+                                      <TableRow key={t.id || tIdx} className="border-b border-slate-100">
                                         <TableCell className="font-black text-[10px] uppercase py-3">{t.name} {t.isFree && <span className="ml-2 text-[7px] text-green-600">(OMAGGIO)</span>}</TableCell>
                                         <TableCell className="text-[9px] font-medium text-slate-600 uppercase">{t.birthPlace}, {t.birthDate}</TableCell>
                                         <TableCell className="text-[9px] font-bold text-slate-700 uppercase">{t.jobRole}</TableCell>
