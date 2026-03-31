@@ -245,8 +245,12 @@ export default function ClientsPage() {
   }, [searchQuery, groupFilter, cityFilter, userFilter, regionFilter, provinceFilter, serviceFilter, dateFrom, dateTo, activeTab, pageSize]);
 
   const uniqueProvinces = useMemo(() => {
-    return Array.from(new Set(baseAccessibleClients.map(c => c.province?.toUpperCase()).filter(Boolean))).sort();
-  }, [baseAccessibleClients]);
+    let filtered = baseAccessibleClients;
+    if (regionFilter !== "all") {
+      filtered = filtered.filter(c => PROVINCE_TO_REGION[c.province?.toUpperCase()] === regionFilter);
+    }
+    return Array.from(new Set(filtered.map(c => c.province?.toUpperCase()).filter(Boolean))).sort();
+  }, [baseAccessibleClients, regionFilter]);
 
   const availableCategories = useMemo(() => {
     return Array.from(new Set(catalogServices.map(s => s.category).filter(Boolean))).sort();
@@ -694,7 +698,8 @@ export default function ClientsPage() {
         ) : (
           <>
             <Card className="shadow-sm border-none bg-white p-6">
-              <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6 items-end">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-end">
+                {/* RIGA 1: Identità */}
                 <div className="space-y-1.5">
                   <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Cerca Cliente</Label>
                   <div className="relative">
@@ -719,9 +724,10 @@ export default function ClientsPage() {
                   </div>
                 </div>
                 
+                {/* RIGA 2: Geografia e Assegnazione */}
                 <div className="space-y-1.5">
                   <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Regione</Label>
-                  <Select value={regionFilter} onValueChange={setRegionFilter}>
+                  <Select value={regionFilter} onValueChange={(v) => { setRegionFilter(v); setProvinceFilter("all"); }}>
                     <SelectTrigger className="h-10 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">Tutte le regioni</SelectItem>
@@ -732,7 +738,7 @@ export default function ClientsPage() {
 
                 <div className="space-y-1.5">
                   <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Provincia</Label>
-                  <Select value={provinceFilter} onValueChange={setProvinceFilter}>
+                  <Select value={provinceFilter} onValueChange={setProvinceFilter} disabled={regionFilter === "all"}>
                     <SelectTrigger className="h-10 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">Tutte le province</SelectItem>
@@ -741,7 +747,7 @@ export default function ClientsPage() {
                   </Select>
                 </div>
 
-                {isAdminOrOffice && (
+                {isAdminOrOffice ? (
                   <div className="space-y-1.5">
                     <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Consulente</Label>
                     <Select value={userFilter} onValueChange={setUserFilter}>
@@ -752,8 +758,9 @@ export default function ClientsPage() {
                       </SelectContent>
                     </Select>
                   </div>
-                )}
+                ) : <div className="hidden lg:block"></div>}
 
+                {/* RIGA 3: Operatività e Date */}
                 <div className="space-y-1.5">
                   <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Categoria Servizio</Label>
                   <Select value={serviceFilter} onValueChange={setServiceFilter}>
@@ -770,12 +777,11 @@ export default function ClientsPage() {
                   <Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs" />
                 </div>
 
-                <div className="space-y-1.5">
-                  <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Al</Label>
-                  <Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs" />
-                </div>
-
-                <div className="flex items-center gap-2 h-10">
+                <div className="flex items-end gap-2">
+                  <div className="flex-1 space-y-1.5">
+                    <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Al</Label>
+                    <Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs" />
+                  </div>
                   <Button variant="ghost" size="sm" onClick={() => { setSearchQuery(""); setGroupFilter(""); setCityFilter(""); setUserFilter("all"); setRegionFilter("all"); setProvinceFilter("all"); setServiceFilter("all"); setDateFrom(""); setDateTo(""); }} className="text-[10px] font-black uppercase gap-2 h-10 px-4">
                     <X className="h-3 w-3" /> Reset
                   </Button>
