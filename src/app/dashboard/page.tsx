@@ -92,6 +92,8 @@ export default function DashboardPage() {
     return currentUserProfile.role === 'superadmin' || currentUserProfile.role === 'ufficio' || currentUserProfile.email === 'vinsystem@chemichal.net';
   }, [currentUserProfile]);
 
+  const isSuperadmin = useMemo(() => currentUserProfile?.role === 'superadmin', [currentUserProfile]);
+
   const accessibleData = useMemo(() => {
     if (!currentUserProfile || !isMounted) return { jobs: [], clients: [] };
     
