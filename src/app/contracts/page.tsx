@@ -166,6 +166,9 @@ export default function ContrattiPage() {
   // Wizard State
   const [wizardStep, setStep] = useState(1);
   const [clientSearch, setClientSearch] = useState("");
+  const [selectedWizardCategory, setSelectedWizardCategory] = useState<string>("all");
+  const [selectedWizardSubcategory, setSelectedWizardSubcategory] = useState<string>("all");
+  const [serviceSearch, setServiceSearch] = useState("");
   const [newContractData, setNewContractData] = useState<Partial<Contract>>({
     clientId: "",
     title: "",
@@ -601,6 +604,9 @@ export default function ContrattiPage() {
     setNewContractData({ clientId: "", title: "", type: "consulenza", startDate: format(new Date(), 'yyyy-MM-dd'), items: [], clauses: [], value: 0, initialPayment: 0, paymentMethod: "bonifico", installmentsCount: 1, globalAssignedToIds: [] });
     setWizardNewClientData({ name: "", vatNumber: "", email: "", assignedUserIds: [], orgChart: [], documents: [] });
     setSignatureMethod('grafica'); setHasSignature(false); setOtpSent(false); setEnteredOtp("");
+    setSelectedWizardCategory("all");
+    setSelectedWizardSubcategory("all");
+    setServiceSearch("");
   };
 
   const selectedPaymentContract = useMemo(() => allJobs.find(j => j.id === viewingPaymentsId), [allJobs, viewingPaymentsId]);
@@ -1494,7 +1500,7 @@ export default function ContrattiPage() {
             <div className="p-8 space-y-6 bg-white">
               <div className="space-y-3">
                 <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Descrivi l'impedimento tecnico *</Label>
-                <Textarea 
+                <支配Textarea 
                   placeholder="Indica il motivo della sospensione (es. dati mancanti, documenti non pervenuti)..." 
                   className="min-h-[150px] rounded-2xl border-slate-200 bg-slate-50 font-medium" 
                   value={suspensionData} 
@@ -1577,7 +1583,7 @@ export default function ContrattiPage() {
 
                     <div className="space-y-6">
                       <div className="relative">
-                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                        <支配Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                         <Input placeholder="Cerca cliente esistente (min. 2 lettere)..." className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" value={clientSearch} onChange={e=>setClientSearch(e.target.value)} />
                       </div>
                       {clientSearch.trim().length >= 2 ? (
@@ -1606,21 +1612,81 @@ export default function ContrattiPage() {
                     <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">Filtra Catalogo</Label>
                     <ScrollArea className="h-full">
                       <div className="space-y-1 pr-4">
-                        <Button variant="ghost" className="w-full justify-start text-xs font-bold rounded-xl h-auto py-3 text-left leading-tight">Tutte le categorie</Button>
-                        {categories.map(cat => (<Button key={cat.id} variant="ghost" className="w-full justify-start text-xs font-bold rounded-xl h-auto py-3 text-left leading-tight">{cat.name}</Button>))}
+                        <Button 
+                          variant={selectedWizardCategory === 'all' ? 'default' : 'ghost'}
+                          className="w-full justify-start text-xs font-bold rounded-xl h-auto py-3 text-left leading-tight whitespace-normal"
+                          onClick={() => { setSelectedWizardCategory('all'); setSelectedWizardSubcategory('all'); }}
+                        >
+                          Tutte le categorie
+                        </Button>
+                        {categories.map(cat => (
+                          <Button 
+                            key={cat.id} 
+                            variant={selectedWizardCategory === cat.name ? 'default' : 'ghost'} 
+                            className="w-full justify-start text-xs font-bold rounded-xl h-auto py-3 text-left leading-tight whitespace-normal"
+                            onClick={() => { setSelectedWizardCategory(cat.name); setSelectedWizardSubcategory('all'); }}
+                          >
+                            {cat.name}
+                          </Button>
+                        ))}
                       </div>
                     </ScrollArea>
                   </div>
-                  <div className="flex-1 flex flex-col min-h-0">
+                  <div className="flex-1 flex flex-col min-h-0 bg-white">
+                    <div className="p-6 border-b flex flex-col gap-4">
+                      <div className="relative">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input 
+                          placeholder="Cerca prestazione o servizio..." 
+                          className="pl-9 h-11 rounded-xl border-none bg-slate-50 shadow-inner font-medium" 
+                          value={serviceSearch} 
+                          onChange={e=>setServiceSearch(e.target.value)} 
+                        />
+                      </div>
+                      
+                      {selectedWizardCategory !== 'all' && (
+                        <div className="flex flex-wrap gap-2 pt-2">
+                          <Button 
+                            variant={selectedWizardSubcategory === 'all' ? 'default' : 'outline'} 
+                            size="sm" 
+                            onClick={() => setSelectedWizardSubcategory('all')} 
+                            className="h-7 text-[9px] font-black uppercase rounded-full"
+                          >
+                            Tutte le Sottocategorie
+                          </Button>
+                          {categories.find(c => c.name === selectedWizardCategory)?.subcategories.map((sub, idx) => (
+                            <Button 
+                              key={idx} 
+                              variant={selectedWizardSubcategory === sub ? 'default' : 'outline'} 
+                              size="sm" 
+                              onClick={() => setSelectedWizardSubcategory(sub)} 
+                              className="h-7 text-[9px] font-black uppercase rounded-full"
+                            >
+                              {sub}
+                            </Button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                     <ScrollArea className="flex-1 p-8 bg-slate-50/30">
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {catalogServices.map(service => (
+                        {catalogServices.filter(s => 
+                          (selectedWizardCategory === 'all' || s.category === selectedWizardCategory) && 
+                          (selectedWizardSubcategory === 'all' || s.subcategory === selectedWizardSubcategory) &&
+                          s.name.toLowerCase().includes(serviceSearch.toLowerCase())
+                        ).map(service => (
                           <Card key={service.id} className={cn("p-5 cursor-pointer border-2 transition-all hover:shadow-md", newContractData.items?.some(i=>i.serviceId===service.id) ? "border-primary bg-primary/5" : "border-transparent bg-white shadow-sm")} onClick={() => {
                             const items = newContractData.items || [];
                             if (items.some(i=>i.serviceId===service.id)) setNewContractData({...newContractData, items: items.filter(i=>i.serviceId!==service.id)});
                             else setNewContractData({...newContractData, items: [...items, { serviceId: service.id, name: service.name, description: service.description, qty: 1, price: service.price, taxRate: 22, status: 'pending' }]});
                           }}>
-                            <div className="flex justify-between items-center"><div className="space-y-1"><p className="font-black uppercase text-xs text-slate-800 leading-tight">{service.name}</p><p className="text-[10px] font-bold text-muted-foreground uppercase">{service.category}</p></div>{newContractData.items?.some(i=>i.serviceId===service.id) ? <CheckCircle2 className="h-5 w-5 text-primary" /> : <ChevronRight className="h-4 w-4 text-slate-300" />}</div>
+                            <div className="flex justify-between items-center">
+                              <div className="space-y-1">
+                                <p className="font-black uppercase text-xs text-slate-800 leading-tight">{service.name}</p>
+                                <p className="text-[10px] font-bold text-muted-foreground uppercase">{service.category} {service.subcategory ? `• ${service.subcategory}` : ''}</p>
+                              </div>
+                              {newContractData.items?.some(i=>i.serviceId===service.id) ? <CheckCircle2 className="h-5 w-5 text-primary" /> : <ChevronRight className="h-4 w-4 text-slate-300" />}
+                            </div>
                           </Card>
                         ))}
                       </div>
@@ -1666,7 +1732,7 @@ export default function ContrattiPage() {
                         )}
                       </Card>
                       <div className="p-10 rounded-[2.5rem] bg-primary text-white shadow-2xl space-y-8 flex flex-col justify-center text-center">
-                        <p className="text-[10px] font-black uppercase opacity-70 tracking-widest">Riepilogo Totale Commissione</p>
+                        <p className="text-[10px] font-black uppercase opacity-70 tracking-widest text-center">Riepilogo Totale Commissione</p>
                         <div className="space-y-2">
                           <p className="text-xs font-black uppercase tracking-widest opacity-60">Imponibile: €{adjustedTotal.toLocaleString('it-IT')}</p>
                           <p className="text-xs font-black uppercase tracking-widest opacity-60">IVA 22%: €{(adjustedTotal * 0.22).toLocaleString('it-IT')}</p>
