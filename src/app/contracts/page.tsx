@@ -343,6 +343,16 @@ export default function ContrattiPage() {
     toast({ title: status === 'active' ? "Contratto Acquisito" : "Bozza Salvata" });
   };
 
+  const handleArchiveContract = (id: string) => {
+    updateJob(id, { status: 'archived' });
+    toast({ title: "Pratica Archiviata", description: "Il contratto è stato spostato nell'archivio storico." });
+  };
+
+  const handleDeleteContract = (id: string) => {
+    deleteJob(id);
+    toast({ title: "Contratto Eliminato", variant: "destructive" });
+  };
+
   const handleSaveWizardNewClient = () => {
     if (!wizardNewClientData.name || !wizardNewClientData.vatNumber || !wizardNewClientData.email) {
       toast({ title: "Attenzione", description: "Compila i campi obbligatori.", variant: "destructive" });
@@ -546,7 +556,7 @@ export default function ContrattiPage() {
     const totalDue = (job.value || 0) * 1.22;
     const alreadyPaid = (job.initialPayment || 0) + 
                         (job.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
-                        (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+                        (job.installments || []).filter(i => i.paid).reduce((acc, i) => i.amount, 0);
     
     const residual = Math.max(0, totalDue - alreadyPaid);
     if (residual <= 0.01) {
@@ -645,6 +655,7 @@ export default function ContrattiPage() {
                         const totalChecks = (job.globalChecklist?.length || 0) + (job.items?.flatMap(i => i.operationalChecklist || []).length || 0);
                         const doneChecks = (job.globalChecklist?.filter(c => c.completed).length || 0) + (job.items?.flatMap(i => i.operationalChecklist || []).filter(c => c.completed).length || 0);
                         const progress = totalChecks > 0 ? Math.round((doneChecks / totalChecks) * 100) : 0;
+                        const isArchivable = job.status === 'active' && progress === 100 && job.paymentStatus === 'saldato';
 
                         return (
                           <TableRow key={job.id} className="hover:bg-slate-50/50 h-16 group">
@@ -660,12 +671,35 @@ export default function ContrattiPage() {
                             <TableCell><div className="space-y-1.5"><div className="flex justify-between items-center"><span className="text-[9px] font-black uppercase text-slate-400">Status</span><span className="text-[9px] font-black text-primary">{progress}%</span></div><Progress value={progress} className="h-1.5" /></div></TableCell>
                             <TableCell className="text-right pr-6">
                               <div className="flex justify-end gap-1">
-                                <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(job.id)}><Eye className="h-4 w-4" /></Button>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(job.id)} title="Visualizza"><Eye className="h-4 w-4" /></Button>
                                 {isAdminOrOffice && (
                                   <>
                                     <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" onClick={() => setViewingOperationalId(job.id)} title="Lavorazione"><ListTodo className="h-4 w-4" /></Button>
                                     <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => setViewingPaymentsId(job.id)} title="Incassi"><Banknote className="h-4 w-4" /></Button>
-                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-600" onClick={() => { setEditingJobId(job.id); setNewContractData({...job}); setIsNewJobOpen(true); }}><Pencil className="h-4 w-4" /></Button>
+                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-600" onClick={() => { setEditingJobId(job.id); setNewContractData({...job}); setIsNewJobOpen(true); }} title="Modifica"><Pencil className="h-4 w-4" /></Button>
+                                    
+                                    {isArchivable && (
+                                      <Button variant="ghost" size="icon" className="h-8 w-8 text-amber-600" onClick={() => handleArchiveContract(job.id)} title="Archivia Pratica"><Archive className="h-4 w-4" /></Button>
+                                    )}
+
+                                    <AlertDialog>
+                                      <AlertDialogTrigger asChild>
+                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" title="Elimina Contratto"><Trash2 className="h-4 w-4" /></Button>
+                                      </AlertDialogTrigger>
+                                      <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                                        <AlertDialogHeader>
+                                          <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
+                                          <AlertDialogTitle className="text-2xl font-black">Elimina Pratica</AlertDialogTitle>
+                                          <AlertDialogDescription>
+                                            Stai per eliminare definitivamente il contratto <strong>{job.id}</strong>. Questa azione non può essere annullata. Confermi?
+                                          </AlertDialogDescription>
+                                        </AlertDialogHeader>
+                                        <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
+                                          <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
+                                          <AlertDialogAction onClick={() => handleDeleteContract(job.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina Definitivamente</AlertDialogAction>
+                                        </AlertDialogFooter>
+                                      </AlertDialogContent>
+                                    </AlertDialog>
                                   </>
                                 )}
                               </div>
@@ -933,7 +967,6 @@ export default function ContrattiPage() {
                   </div>
                 </div>
 
-                {/* Installments Management Section */}
                 <div className="space-y-6">
                   <div className="flex items-center justify-between border-b pb-2">
                     <h4 className="text-[11px] font-black uppercase text-slate-500 tracking-widest flex items-center gap-2">
