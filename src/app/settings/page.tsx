@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -6,9 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Settings2, BookOpen, Trash2, Edit2, Tag, FolderPlus, X, ChevronRight, ClipboardCheck, FlaskConical, Droplets, Pizza, Users, ShieldCheck, Mail, UserPlus, Check, Info, MoreVertical, Layers, Clock, Infinity as InfinityIcon, CalendarDays, KeyRound, AlertTriangle, Eye, EyeOff, Search, LayoutGrid, CreditCard, Link2, ExternalLink, Phone, Server, CheckCircle2, Percent, Euro } from "lucide-react";
+import { Plus, Settings2, BookOpen, Trash2, Edit2, Tag, FolderPlus, X, ChevronRight, ClipboardCheck, FlaskConical, Droplets, Pizza, Users, ShieldCheck, Mail, UserPlus, Check, Info, MoreVertical, Layers, Clock, Infinity as InfinityIcon, CalendarDays, KeyRound, AlertTriangle, Eye, EyeOff, Search, LayoutGrid, CreditCard, Link2, ExternalLink, Phone, Server, CheckCircle2, Percent, Euro, ListTodo, GripVertical, ChevronUp, ChevronDown } from "lucide-react";
 import { useState, useEffect, useMemo } from "react";
-import { Service, ServiceType, PredefinedAnalysis, InspectionSettings, User, UserRole, Category, PaymentSettings, MailSettings } from "@/lib/types";
+import { Service, ServiceType, PredefinedAnalysis, InspectionSettings, User, UserRole, Category, PaymentSettings, MailSettings, ChecklistTemplate } from "@/lib/types";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,6 +32,7 @@ export default function SettingsPage() {
     services, 
     categories, 
     inspectionSettings, 
+    checklistTemplates,
     paymentSettings,
     mailSettings,
     addService, 
@@ -41,6 +41,9 @@ export default function SettingsPage() {
     addCategory, 
     updateCategory, 
     deleteCategory, 
+    addChecklistTemplate,
+    updateChecklistTemplate,
+    deleteChecklistTemplate,
     setInspectionSettings,
     setPaymentSettings,
     setMailSettings
@@ -67,9 +70,10 @@ export default function SettingsPage() {
   // Modals States
   const [isServiceModalOpen, setIsServiceModalOpen] = useState(false);
   const [isUserModalOpen, setIsUserModalOpen] = useState(false);
-  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+  const [isChecklistModalOpen, setIsChecklistModalOpen] = useState(false);
   const [editingService, setEditingService] = useState<Service | null>(null);
   const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [editingChecklist, setEditingChecklist] = useState<ChecklistTemplate | null>(null);
   const [showPassword, setShowPassword] = useState(false);
 
   // Stripe Settings State
@@ -99,7 +103,8 @@ export default function SettingsPage() {
     duration: "12",
     category: "",
     subcategory: "",
-    description: ""
+    description: "",
+    defaultChecklistId: ""
   });
 
   const [userForm, setUserForm] = useState<Partial<User>>({
@@ -112,6 +117,13 @@ export default function SettingsPage() {
     canViewSchedule: false,
     emailVerified: false
   });
+
+  const [checklistForm, setChecklistForm] = useState<Partial<ChecklistTemplate>>({
+    name: "",
+    description: "",
+    items: []
+  });
+  const [newCheckItem, setNewCheckItem] = useState("");
 
   const [newCategoryName, setNewCategoryName] = useState("");
   const [newSubcategoryName, setNewSubcategoryName] = useState<Record<string, string>>({});
@@ -133,7 +145,7 @@ export default function SettingsPage() {
     }
     setIsServiceModalOpen(false);
     setEditingService(null);
-    setServiceForm({ name: "", price: 0, taxRate: 22, type: 'servizio standard', duration: "12", category: "", subcategory: "", description: "" });
+    setServiceForm({ name: "", price: 0, taxRate: 22, type: 'servizio standard', duration: "12", category: "", subcategory: "", description: "", defaultChecklistId: "" });
   };
 
   const handleSaveUser = () => {
@@ -167,6 +179,24 @@ export default function SettingsPage() {
     setUserForm({ name: "", email: "", phone: "", password: "", role: "consulente", managedConsultantIds: [], canViewSchedule: false, emailVerified: false });
   };
 
+  const handleSaveChecklist = () => {
+    if (!checklistForm.name) return;
+    
+    const data = {
+      ...checklistForm,
+      id: editingChecklist?.id || `TPL-${Date.now()}`,
+      items: checklistForm.items || []
+    } as ChecklistTemplate;
+
+    if (editingChecklist) updateChecklistTemplate(editingChecklist.id, data);
+    else addChecklistTemplate(data);
+
+    setIsChecklistModalOpen(false);
+    setEditingChecklist(null);
+    setChecklistForm({ name: "", description: "", items: [] });
+    toast({ title: "Template salvato" });
+  };
+
   const handleSaveStripe = () => {
     setPaymentSettings({ stripe: stripeForm });
     toast({ title: "Configurazione salvata", description: "Le impostazioni di Stripe sono state aggiornate." });
@@ -187,6 +217,12 @@ export default function SettingsPage() {
     setEditingService(s);
     setServiceForm({ ...s });
     setIsServiceModalOpen(true);
+  };
+
+  const openEditChecklist = (t: ChecklistTemplate) => {
+    setEditingChecklist(t);
+    setChecklistForm({ ...t });
+    setIsChecklistModalOpen(true);
   };
 
   const handleAddCategory = () => {
@@ -280,6 +316,9 @@ export default function SettingsPage() {
             </TabsTrigger>
             <TabsTrigger value="catalog" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
               <ShieldCheck className="h-4 w-4" /> Catalogo Servizi
+            </TabsTrigger>
+            <TabsTrigger value="checklists" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
+              <ListTodo className="h-4 w-4" /> Checklist Operative
             </TabsTrigger>
             <TabsTrigger value="inspections" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
               <ClipboardCheck className="h-4 w-4" /> Config. Ispezioni
@@ -447,7 +486,7 @@ export default function SettingsPage() {
                               placeholder="Agg. sottocategoria..." 
                               className="h-8 text-[10px] rounded-lg bg-white border-none shadow-sm"
                               value={newSubcategoryName[cat.id] || ""}
-                              onChange={e => setNewSubcategoryName({ ...newSubcategoryName, [cat.id]: e.target.value })}
+                              onChange={e => setNewSubcategoryName({ ...newSubcategoryName, [catId]: e.target.value })}
                               onKeyDown={e => e.key === 'Enter' && handleAddSubcategory(cat.id)}
                             />
                             <Button variant="outline" size="icon" className="h-8 w-8 p-0 shrink-0" onClick={() => handleAddSubcategory(cat.id)}>
@@ -469,7 +508,7 @@ export default function SettingsPage() {
                     </CardTitle>
                     <CardDescription>Visualizza e gestisci i servizi divisi per categoria.</CardDescription>
                   </div>
-                  <Button onClick={() => { setEditingService(null); setServiceForm({ name: "", price: 0, taxRate: 22, type: 'servizio standard', duration: "12", category: "", subcategory: "", description: "" }); setIsServiceModalOpen(true); }} className="gap-2 rounded-xl h-11 px-6 shadow-lg shadow-primary/20">
+                  <Button onClick={() => { setEditingService(null); setServiceForm({ name: "", price: 0, taxRate: 22, type: 'servizio standard', duration: "12", category: "", subcategory: "", description: "", defaultChecklistId: "" }); setIsServiceModalOpen(true); }} className="gap-2 rounded-xl h-11 px-6 shadow-lg shadow-primary/20">
                     <Plus className="h-4 w-4" /> Nuova Prestazione
                   </Button>
                 </CardHeader>
@@ -502,6 +541,57 @@ export default function SettingsPage() {
                         </Card>
                       );
                     })}
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="checklists" className="animate-in fade-in-50 duration-500">
+            <div className="grid grid-cols-1 gap-8">
+              <Card className="border-none shadow-sm">
+                <CardHeader className="bg-white border-b flex flex-row items-center justify-between">
+                  <div>
+                    <CardTitle className="text-lg font-bold flex items-center gap-2">
+                      <ListTodo className="h-5 w-5 text-primary" /> Template Checklist Lavorazioni
+                    </CardTitle>
+                    <CardDescription>Crea modelli di compiti standard da assegnare alle lavorazioni ufficio.</CardDescription>
+                  </div>
+                  <Button onClick={() => { setEditingChecklist(null); setChecklistForm({ name: "", description: "", items: [] }); setIsChecklistModalOpen(true); }} className="gap-2 rounded-xl h-11 px-6 shadow-lg shadow-primary/20">
+                    <Plus className="h-4 w-4" /> Nuovo Template
+                  </Button>
+                </CardHeader>
+                <CardContent className="p-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {checklistTemplates.map(tpl => (
+                      <Card key={tpl.id} className="p-6 rounded-[2rem] border-2 border-transparent bg-slate-50/50 hover:bg-white hover:border-primary/20 hover:shadow-xl transition-all group relative">
+                        <div className="space-y-4">
+                          <div className="p-3 bg-white rounded-2xl shadow-sm text-primary w-fit border border-slate-100">
+                            <ClipboardCheck className="h-6 w-6" />
+                          </div>
+                          <div>
+                            <h4 className="text-lg font-black uppercase text-slate-800 truncate tracking-tight">{tpl.name}</h4>
+                            <p className="text-[10px] font-bold text-muted-foreground uppercase mt-1">
+                              {tpl.items?.length || 0} Compiti inseriti
+                            </p>
+                          </div>
+                          <div className="flex gap-2">
+                            <Button variant="outline" size="sm" className="flex-1 rounded-xl h-9 text-[10px] font-black uppercase gap-2" onClick={() => openEditChecklist(tpl)}>
+                              <Edit2 className="h-3 w-3" /> Gestisci Voci
+                            </Button>
+                            <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive rounded-xl hover:bg-red-50" onClick={() => deleteChecklistTemplate(tpl.id)}>
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      </Card>
+                    ))}
+                    {checklistTemplates.length === 0 && (
+                      <div className="col-span-full py-20 text-center border-2 border-dashed rounded-[2.5rem] bg-slate-50/50">
+                        <ListTodo className="h-12 w-12 text-slate-200 mx-auto mb-4" />
+                        <p className="text-sm font-black uppercase text-slate-400 tracking-widest">Nessun template checklist configurato</p>
+                      </div>
+                    )}
                   </div>
                 </CardContent>
               </Card>
@@ -720,6 +810,100 @@ export default function SettingsPage() {
           </TabsContent>
         </Tabs>
 
+        {/* Modal Gestione Checklist Template */}
+        <Dialog open={isChecklistModalOpen} onOpenChange={setIsChecklistModalOpen}>
+          <DialogContent className="sm:max-w-[600px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-primary text-white rounded-2xl shadow-lg">
+                  <ListTodo className="h-8 w-8" />
+                </div>
+                <div>
+                  <DialogTitle className="text-2xl font-black tracking-tight">{editingChecklist ? 'Modifica Checklist' : 'Nuova Checklist'}</DialogTitle>
+                  <p className="font-bold text-[10px] uppercase text-primary mt-1 tracking-widest">Definisci il flusso di compiti standard</p>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="p-8 space-y-6">
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Nome del Template</Label>
+                  <Input 
+                    placeholder="es. Pratica HACCP Standard" 
+                    className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" 
+                    value={checklistForm.name || ""}
+                    onChange={e => setChecklistForm({...checklistForm, name: e.target.value})}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Descrizione (Interna)</Label>
+                  <Textarea 
+                    placeholder="Opzionale..." 
+                    className="rounded-xl bg-slate-50 border-none shadow-inner min-h-[80px]" 
+                    value={checklistForm.description || ""}
+                    onChange={e => setChecklistForm({...checklistForm, description: e.target.value})}
+                  />
+                </div>
+              </div>
+
+              <Separator className="bg-slate-100" />
+
+              <div className="space-y-4">
+                <Label className="text-[10px] font-black uppercase text-primary tracking-widest ml-1">Voci della Checklist</Label>
+                <div className="flex gap-2">
+                  <Input 
+                    placeholder="Aggiungi nuovo compito..." 
+                    className="h-11 rounded-xl bg-slate-50 border-none shadow-inner" 
+                    value={newCheckItem}
+                    onChange={e => setNewCheckItem(e.target.value)}
+                    onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), handleAddCheckItem())}
+                  />
+                  <Button onClick={handleAddCheckItem} className="h-11 px-6 rounded-xl">Aggiungi</Button>
+                </div>
+                <ScrollArea className="max-h-[250px] pr-4">
+                  <div className="space-y-2">
+                    {(checklistForm.items || []).map((item, idx) => (
+                      <div key={idx} className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border group hover:border-primary/30 transition-all">
+                        <div className="flex flex-col gap-1">
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-5 w-5 opacity-30 hover:opacity-100 disabled:opacity-0" 
+                            disabled={idx === 0}
+                            onClick={() => moveCheckItem(idx, 'up')}
+                          >
+                            <ChevronUp className="h-3 w-3" />
+                          </Button>
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-5 w-5 opacity-30 hover:opacity-100 disabled:opacity-0" 
+                            disabled={idx === (checklistForm.items?.length || 0) - 1}
+                            onClick={() => moveCheckItem(idx, 'down')}
+                          >
+                            <ChevronDown className="h-3 w-3" />
+                          </Button>
+                        </div>
+                        <span className="text-xs font-bold text-slate-700 flex-1">{item}</span>
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100" onClick={() => removeCheckItem(idx)}>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ))}
+                    {(checklistForm.items || []).length === 0 && (
+                      <p className="text-center py-10 text-xs italic text-slate-400">Nessun compito inserito.</p>
+                    )}
+                  </div>
+                </ScrollArea>
+              </div>
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-between">
+              <Button variant="ghost" onClick={() => setIsChecklistModalOpen(false)} className="font-bold">Annulla</Button>
+              <Button onClick={handleSaveChecklist} className="rounded-xl font-black px-10 h-14 bg-primary text-white shadow-lg shadow-primary/20">Salva Template</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
         {/* Modal Gestione Utente */}
         <Dialog open={isUserModalOpen} onOpenChange={setIsUserModalOpen}>
           <DialogContent className="sm:max-w-[600px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
@@ -928,6 +1112,16 @@ export default function SettingsPage() {
                     </SelectContent>
                   </Select>
                 </div>
+                <div className="space-y-2">
+                  <Label htmlFor="srvCheck" className="text-[10px] font-black uppercase text-primary ml-1">Checklist Predefinita</Label>
+                  <Select value={serviceForm.defaultChecklistId} onValueChange={v => setServiceForm({...serviceForm, defaultChecklistId: v})}>
+                    <SelectTrigger id="srvCheck" className="h-11 rounded-xl bg-primary/5 border-none shadow-inner font-bold"><SelectValue placeholder="Nessuna" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="">Nessuna checklist</SelectItem>
+                      {checklistTemplates.map(tpl => <SelectItem key={tpl.id} value={tpl.id}>{tpl.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="srvDesc" className="text-[10px] font-black uppercase text-slate-400 ml-1">Descrizione Dettagliata</Label>
@@ -1027,4 +1221,26 @@ export default function SettingsPage() {
       </div>
     </DashboardLayout>
   );
+
+  function handleAddCheckItem() {
+    if (!newCheckItem.trim()) return;
+    const items = checklistForm.items || [];
+    setChecklistForm({...checklistForm, items: [...items, newCheckItem.trim()]});
+    setNewCheckItem("");
+  }
+
+  function removeCheckItem(idx: number) {
+    const items = checklistForm.items || [];
+    setChecklistForm({...checklistForm, items: items.filter((_, i) => i !== idx)});
+  }
+
+  function moveCheckItem(idx: number, direction: 'up' | 'down') {
+    const items = [...(checklistForm.items || [])];
+    if (direction === 'up' && idx > 0) {
+      [items[idx], items[idx - 1]] = [items[idx - 1], items[idx]];
+    } else if (direction === 'down' && idx < items.length - 1) {
+      [items[idx], items[idx + 1]] = [items[idx + 1], items[idx]];
+    }
+    setChecklistForm({...checklistForm, items});
+  }
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useMemo } from 'react';
-import { Service, Category, InspectionSettings, PaymentSettings, MailSettings } from '@/lib/types';
+import { Service, Category, InspectionSettings, PaymentSettings, MailSettings, ChecklistTemplate } from '@/lib/types';
 import { useFirestore, useCollection, useUser, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, doc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
@@ -11,6 +11,7 @@ interface ServicesContextType {
   services: Service[];
   categories: Category[];
   inspectionSettings: InspectionSettings;
+  checklistTemplates: ChecklistTemplate[];
   paymentSettings: PaymentSettings;
   mailSettings: MailSettings;
   isLoading: boolean;
@@ -20,6 +21,9 @@ interface ServicesContextType {
   addCategory: (category: Category) => void;
   updateCategory: (id: string, category: Category) => void;
   deleteCategory: (id: string) => void;
+  addChecklistTemplate: (template: ChecklistTemplate) => void;
+  updateChecklistTemplate: (id: string, template: ChecklistTemplate) => void;
+  deleteChecklistTemplate: (id: string) => void;
   setInspectionSettings: (settings: InspectionSettings) => void;
   setPaymentSettings: (settings: PaymentSettings) => void;
   setMailSettings: (settings: MailSettings) => void;
@@ -58,12 +62,14 @@ export function ServicesProvider({ children }: { children: React.ReactNode }) {
 
   const servicesQuery = useMemoFirebase(() => (!firestore || !authUser) ? null : collection(firestore, 'services'), [firestore, authUser]);
   const categoriesQuery = useMemoFirebase(() => (!firestore || !authUser) ? null : collection(firestore, 'categories'), [firestore, authUser]);
+  const templatesQuery = useMemoFirebase(() => (!firestore || !authUser) ? null : collection(firestore, 'checklist_templates'), [firestore, authUser]);
   const settingsRef = useMemoFirebase(() => (!firestore || !authUser) ? null : doc(firestore, 'system', 'inspection_settings'), [firestore, authUser]);
   const paymentRef = useMemoFirebase(() => (!firestore || !authUser) ? null : doc(firestore, 'system', 'payment_settings'), [firestore, authUser]);
   const mailRef = useMemoFirebase(() => (!firestore || !authUser) ? null : doc(firestore, 'system', 'mail_settings'), [firestore, authUser]);
 
   const { data: services, isLoading: isLoadingServices } = useCollection<Service>(servicesQuery);
   const { data: categories, isLoading: isLoadingCategories } = useCollection<Category>(categoriesQuery);
+  const { data: checklistTemplates, isLoading: isLoadingTemplates } = useCollection<ChecklistTemplate>(templatesQuery);
   const { data: inspectionSettingsData, isLoading: isLoadingSettings } = useDoc<InspectionSettings>(settingsRef);
   const { data: paymentSettingsData, isLoading: isLoadingPayment } = useDoc<PaymentSettings>(paymentRef);
   const { data: mailSettingsData, isLoading: isLoadingMail } = useDoc<MailSettings>(mailRef);
@@ -146,6 +152,43 @@ export function ServicesProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const addChecklistTemplate = (template: ChecklistTemplate) => {
+    if (!firestore) return;
+    const docRef = doc(firestore, 'checklist_templates', template.id);
+    const cleanData = JSON.parse(JSON.stringify(template));
+    setDoc(docRef, cleanData).catch(async () => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: docRef.path,
+        operation: 'create',
+        requestResourceData: cleanData,
+      }));
+    });
+  };
+
+  const updateChecklistTemplate = (id: string, template: ChecklistTemplate) => {
+    if (!firestore) return;
+    const docRef = doc(firestore, 'checklist_templates', id);
+    const cleanUpdates = JSON.parse(JSON.stringify(template));
+    updateDoc(docRef, cleanUpdates).catch(async () => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: docRef.path,
+        operation: 'update',
+        requestResourceData: cleanUpdates,
+      }));
+    });
+  };
+
+  const deleteChecklistTemplate = (id: string) => {
+    if (!firestore) return;
+    const docRef = doc(firestore, 'checklist_templates', id);
+    deleteDoc(docRef).catch(async () => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: docRef.path,
+        operation: 'delete',
+      }));
+    });
+  };
+
   const setInspectionSettings = (settings: InspectionSettings) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'system', 'inspection_settings');
@@ -185,13 +228,14 @@ export function ServicesProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const isLoading = isLoadingServices || isLoadingCategories || isLoadingSettings || isLoadingPayment || isLoadingMail;
+  const isLoading = isLoadingServices || isLoadingCategories || isLoadingSettings || isLoadingPayment || isLoadingMail || isLoadingTemplates;
 
   return (
     <ServicesContext.Provider value={{ 
       services: services || [], 
       categories: categories || [], 
       inspectionSettings, 
+      checklistTemplates: checklistTemplates || [],
       paymentSettings,
       mailSettings,
       isLoading,
@@ -201,6 +245,9 @@ export function ServicesProvider({ children }: { children: React.ReactNode }) {
       addCategory, 
       updateCategory, 
       deleteCategory,
+      addChecklistTemplate,
+      updateChecklistTemplate,
+      deleteChecklistTemplate,
       setInspectionSettings,
       setPaymentSettings,
       setMailSettings

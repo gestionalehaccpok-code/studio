@@ -156,6 +156,13 @@ export interface OperationalChecklistItem {
   completedBy?: string;
 }
 
+export interface ChecklistTemplate {
+  id: string;
+  name: string;
+  description?: string;
+  items: string[];
+}
+
 export interface ContractLineItem {
   serviceId: string;
   name: string;
@@ -333,6 +340,7 @@ export interface Service {
   category?: string;
   subcategory?: string;
   description?: string;
+  defaultChecklistId?: string;
 }
 
 export interface PredefinedAnalysis {
