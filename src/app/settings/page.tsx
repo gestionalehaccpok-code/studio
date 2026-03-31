@@ -147,7 +147,6 @@ export default function SettingsPage() {
       id: editingUser?.id || `USR-${Date.now()}`,
     } as User;
 
-    // Se stiamo modificando e la password è vuota, non inviarla per non sovrascrivere quella esistente
     if (editingUser && !userForm.password) {
       delete userData.password;
     }
@@ -180,7 +179,7 @@ export default function SettingsPage() {
 
   const openEditUser = (u: User) => {
     setEditingUser(u);
-    setUserForm({ ...u, password: "" }); // Reset password field during edit for security
+    setUserForm({ ...u, password: "" });
     setIsUserModalOpen(true);
   };
 
@@ -468,114 +467,42 @@ export default function SettingsPage() {
                     <CardTitle className="text-lg font-bold flex items-center gap-2">
                       <BookOpen className="h-5 w-5 text-primary" /> Catalogo Prestazioni
                     </CardTitle>
-                    <CardDescription>Definisci i servizi standard per preventivi e contratti.</CardDescription>
+                    <CardDescription>Visualizza e gestisci i servizi divisi per categoria.</CardDescription>
                   </div>
                   <Button onClick={() => { setEditingService(null); setServiceForm({ name: "", price: 0, taxRate: 22, type: 'servizio standard', duration: "12", category: "", subcategory: "", description: "" }); setIsServiceModalOpen(true); }} className="gap-2 rounded-xl h-11 px-6 shadow-lg shadow-primary/20">
                     <Plus className="h-4 w-4" /> Nuova Prestazione
                   </Button>
                 </CardHeader>
-                <CardContent className="p-6 space-y-8">
-                  {categories.map(category => {
-                    const categoryServices = services.filter(s => s.category === category.name);
-                    if (categoryServices.length === 0) return null;
-
-                    return (
-                      <div key={category.id} className="space-y-4">
-                        <div className="flex items-center gap-3 border-b pb-2">
-                          <Badge className="bg-primary text-white font-black px-2 py-0.5 rounded-md text-[10px] uppercase">{category.name}</Badge>
-                          <span className="text-[10px] font-bold text-muted-foreground uppercase">{categoryServices.length} Servizi</span>
-                        </div>
-                        <div className="border rounded-xl overflow-hidden shadow-sm">
-                          <Table>
-                            <TableHeader>
-                              <TableRow className="bg-slate-50/50">
-                                <TableHead className="font-bold uppercase text-[10px] pl-6">Servizio</TableHead>
-                                <TableHead className="font-bold uppercase text-[10px]">Sottocategoria</TableHead>
-                                <TableHead className="font-bold uppercase text-[10px]">Prezzo Base</TableHead>
-                                <TableHead className="font-bold uppercase text-[10px]">IVA</TableHead>
-                                <TableHead className="font-bold uppercase text-[10px]">Ciclo</TableHead>
-                                <TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead>
-                              </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                              {categoryServices.map((s) => (
-                                <TableRow key={s.id} className="hover:bg-slate-50/50 transition-colors">
-                                  <TableCell className="pl-6">
-                                    <div className="flex flex-col">
-                                      <span className="font-bold text-sm text-slate-800 uppercase leading-tight">{s.name}</span>
-                                      <span className="text-[9px] font-black text-primary uppercase tracking-widest mt-1">{s.type}</span>
-                                    </div>
-                                  </TableCell>
-                                  <TableCell>
-                                    <span className="text-[9px] text-muted-foreground font-bold uppercase">{s.subcategory || "—"}</span>
-                                  </TableCell>
-                                  <TableCell>
-                                    <span className="font-black text-sm text-slate-700">€{s.price.toLocaleString('it-IT')}</span>
-                                  </TableCell>
-                                  <TableCell>
-                                    <Badge variant="outline" className="text-[9px] font-black border-slate-200 text-slate-500">{s.taxRate || 22}%</Badge>
-                                  </TableCell>
-                                  <TableCell>
-                                    {s.duration !== 'none' ? (
-                                      <Badge className="bg-blue-50 text-blue-700 hover:bg-blue-100 border-none font-black text-[9px] uppercase">
-                                        {s.duration} Mesi
-                                      </Badge>
-                                    ) : (
-                                      <Badge variant="outline" className="text-slate-400 border-slate-200 font-bold text-[9px] uppercase">Una Tantum</Badge>
-                                    )}
-                                  </TableCell>
-                                  <TableCell className="text-right pr-6">
-                                    <div className="flex justify-end gap-1">
-                                      <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => openEditService(s)}>
-                                        <Edit2 className="h-4 w-4" />
-                                      </Button>
-                                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => deleteService(s.id)}>
-                                        <Trash2 className="h-4 w-4" />
-                                      </Button>
-                                    </div>
-                                  </TableCell>
-                                </TableRow>
-                              ))}
-                            </TableBody>
-                          </Table>
-                        </div>
-                      </div>
-                    );
-                  })}
-                  
-                  {services.filter(s => !s.category || !categories.some(c => c.name === s.category)).length > 0 && (
-                    <div className="space-y-4">
-                      <div className="flex items-center gap-3 border-b pb-2">
-                        <Badge variant="outline" className="bg-slate-100 text-slate-600 font-black px-2 py-0.5 rounded-md text-[10px] uppercase">Non Classificati</Badge>
-                      </div>
-                      <div className="border rounded-xl overflow-hidden shadow-sm">
-                        <Table>
-                          <TableBody>
-                            {services.filter(s => !s.category || !categories.some(c => c.name === s.category)).map((s) => (
-                              <TableRow key={s.id} className="hover:bg-slate-50/50 transition-colors">
-                                <TableCell className="pl-6">
-                                  <div className="flex flex-col">
-                                    <span className="font-bold text-sm text-slate-800 uppercase leading-tight">{s.name}</span>
-                                    <span className="text-[9px] font-black text-primary uppercase tracking-widest mt-1">{s.type}</span>
-                                  </div>
-                                </TableCell>
-                                <TableCell className="text-right pr-6">
-                                  <div className="flex justify-end gap-1">
-                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => openEditService(s)}>
-                                      <Edit2 className="h-4 w-4" />
-                                    </Button>
-                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => deleteService(s.id)}>
-                                      <Trash2 className="h-4 w-4" />
-                                    </Button>
-                                  </div>
-                                </TableCell>
-                              </TableRow>
-                            ))}
-                          </TableBody>
-                        </Table>
-                      </div>
-                    </div>
-                  )}
+                <CardContent className="p-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    {categories.map(category => {
+                      const count = services.filter(s => s.category === category.name).length;
+                      return (
+                        <Card 
+                          key={category.id} 
+                          className="p-6 rounded-[2rem] border-2 border-transparent bg-slate-50/50 hover:bg-white hover:border-primary/20 hover:shadow-xl hover:shadow-primary/5 transition-all cursor-pointer group"
+                          onClick={() => { setViewingCategory(category); setActiveSubFilter('all'); }}
+                        >
+                          <div className="flex items-start justify-between">
+                            <div className="space-y-4">
+                              <div className="p-3 bg-white rounded-2xl shadow-sm text-primary group-hover:bg-primary group-hover:text-white transition-colors border border-slate-100">
+                                <Layers className="h-6 w-6" />
+                              </div>
+                              <div>
+                                <h4 className="text-lg font-black uppercase text-slate-800 tracking-tight">{category.name}</h4>
+                                <p className="text-[10px] font-bold text-muted-foreground uppercase mt-1">
+                                  {count} Prestazioni Standard
+                                </p>
+                              </div>
+                            </div>
+                            <div className="bg-white h-10 w-10 rounded-full flex items-center justify-center border shadow-sm group-hover:bg-primary group-hover:text-white transition-colors">
+                              <ChevronRight className="h-5 w-5" />
+                            </div>
+                          </div>
+                        </Card>
+                      );
+                    })}
+                  </div>
                 </CardContent>
               </Card>
             </div>
