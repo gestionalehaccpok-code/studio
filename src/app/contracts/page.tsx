@@ -120,6 +120,7 @@ export default function ContrattiPage() {
   const { users: allUsers, isLoading: isUsersLoading } = useUsers();
   const { services: catalogServices, categories, checklistTemplates } = useServices();
   const { addNotification } = useNotifications();
+  const { quotes } = useQuotes();
   const { user: authUser } = useUser();
   const storage = useStorage();
   const { toast } = useToast();
@@ -173,6 +174,7 @@ export default function ContrattiPage() {
   const [newPaymentDate, setNewPaymentDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
   const [newPaymentMethod, setNewPaymentMethod] = useState<string>("bonifico");
   const [newPaymentNote, setNewPaymentNote] = useState<string>("");
+  const [genInstallmentsCount, setGenInstallmentsCount] = useState("3");
   const [isUploadingFiscal, setIsUploadingFiscal] = useState(false);
   const [targetFiscalType, setTargetFiscalType] = useState<'pro-forma' | 'fattura' | null>(null);
 
@@ -366,6 +368,64 @@ export default function ContrattiPage() {
 
     updateJob(job.id, { installments: nextInstallments, paymentStatus: newStatus });
     toast({ title: isPaid ? "Rata incassata" : "Rata riaperta" });
+  };
+
+  const handleUpdateInstallment = (idx: number, updates: Partial<Installment>) => {
+    const job = allJobs.find(j => j.id === viewingPaymentsId);
+    if (!job || !job.installments) return;
+    const next = [...job.installments];
+    next[idx] = { ...next[idx], ...updates };
+    
+    const totalDue = (job.value || 0) * 1.22;
+    const totalPaid = (job.initialPayment || 0) + (job.payments || []).reduce((acc, p) => acc + p.amount, 0) + next.filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+    let newStatus: PaymentStatus = totalPaid >= totalDue - 0.01 ? 'saldato' : 'pagamento_rateale';
+
+    updateJob(job.id, { installments: next, paymentStatus: newStatus });
+  };
+
+  const handleRemoveInstallment = (idx: number) => {
+    const job = allJobs.find(j => j.id === viewingPaymentsId);
+    if (!job || !job.installments) return;
+    const next = job.installments.filter((_, i) => i !== idx);
+    
+    const totalDue = (job.value || 0) * 1.22;
+    const totalPaid = (job.initialPayment || 0) + (job.payments || []).reduce((acc, p) => acc + p.amount, 0) + next.filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+    let newStatus: PaymentStatus = totalPaid >= totalDue - 0.01 ? 'saldato' : (next.length > 0 ? 'pagamento_rateale' : 'da_incassare');
+
+    updateJob(job.id, { installments: next, paymentStatus: newStatus });
+    toast({ title: "Rata rimossa" });
+  };
+
+  const handleAddInstallmentManual = () => {
+    const job = allJobs.find(j => j.id === viewingPaymentsId);
+    if (!job) return;
+    const next = [...(job.installments || []), { date: format(new Date(), 'dd-MM-yyyy'), amount: 0, paid: false }];
+    updateJob(job.id, { installments: next, paymentStatus: 'pagamento_rateale' });
+  };
+
+  const handleGeneratePlan = () => {
+    const job = allJobs.find(j => j.id === viewingPaymentsId);
+    if (!job) return;
+    const count = parseInt(genInstallmentsCount);
+    if (isNaN(count) || count <= 0) return;
+
+    const taxable = job.value || 0;
+    const totalLordo = taxable * 1.22;
+    const alreadyPaid = (job.initialPayment || 0) + (job.payments || []).reduce((acc, p) => acc + p.amount, 0);
+    const remaining = Math.max(0, totalLordo - alreadyPaid);
+    
+    const amountPerInst = parseFloat((remaining / count).toFixed(2));
+    const newInst: Installment[] = [];
+    let startDate = new Date();
+    for (let i = 0; i < count; i++) {
+      newInst.push({
+        date: format(addMonths(startDate, i + 1), 'dd-MM-yyyy'),
+        amount: i === count - 1 ? parseFloat((remaining - (amountPerInst * (count - 1))).toFixed(2)) : amountPerInst,
+        paid: false
+      });
+    }
+    updateJob(job.id, { installments: newInst, paymentStatus: 'pagamento_rateale' });
+    toast({ title: "Piano rateale generato" });
   };
 
   const handleUploadFiscalDoc = async (e: React.ChangeEvent<HTMLInputElement>, type: 'pro-forma' | 'fattura') => {
@@ -586,13 +646,57 @@ export default function ContrattiPage() {
                     </div>
 
                     <div className="space-y-6">
-                      <h4 className="text-xs font-black uppercase text-slate-500 border-b pb-2 flex items-center gap-2"><Clock className="h-4 w-4" /> Piano Rateale</h4>
+                      <div className="flex items-center justify-between border-b pb-2">
+                        <h4 className="text-xs font-black uppercase text-slate-500 flex items-center gap-2"><Clock className="h-4 w-4" /> Piano Rateale</h4>
+                        <Button variant="outline" size="sm" className="h-7 text-[9px] font-black uppercase" onClick={handleAddInstallmentManual}><Plus className="h-3 w-3 mr-1" /> Aggiungi Rata</Button>
+                      </div>
+
+                      {(!selectedPaymentContract?.installments || selectedPaymentContract.installments.length === 0) && (
+                        <Card className="p-6 bg-slate-50 border-dashed border-2 flex flex-col items-center gap-4 rounded-3xl">
+                          <p className="text-[10px] font-bold text-slate-400 uppercase text-center">Nessun piano rateale definito</p>
+                          <div className="flex items-center gap-2">
+                            <Input type="number" min="1" className="w-16 h-8 text-xs font-black text-center" value={genInstallmentsCount} onChange={e=>setGenInstallmentsCount(e.target.value)} />
+                            <Button size="sm" className="h-8 text-[9px] font-black uppercase px-4" onClick={handleGeneratePlan}>Genera Piano</Button>
+                          </div>
+                        </Card>
+                      )}
+
                       <div className="space-y-3">
                         {selectedPaymentContract?.installments?.map((inst, idx) => (
-                          <Card key={idx} className={cn("p-5 rounded-2xl border-2 transition-all flex items-center justify-between", inst.paid ? "bg-green-50 border-green-100" : "bg-white border-transparent")}>
+                          <Card key={idx} className={cn("p-4 rounded-2xl border-2 transition-all group", inst.paid ? "bg-green-50 border-green-100" : "bg-white border-transparent shadow-sm")}>
                             <div className="flex items-center gap-4">
                               <Checkbox checked={inst.paid} onCheckedChange={() => handleToggleInstallment(idx)} />
-                              <div><p className={cn("font-black text-sm", inst.paid && "line-through text-slate-400")}>€{inst.amount.toLocaleString('it-IT')}</p><p className="text-[10px] font-bold text-slate-400 uppercase">Scadenza: {inst.date}</p></div>
+                              <div className="flex-1 grid grid-cols-2 gap-3">
+                                <div className="space-y-1">
+                                  <Label className="text-[8px] font-black uppercase text-slate-400 ml-1">Scadenza</Label>
+                                  <Input 
+                                    className="h-8 text-[10px] font-bold bg-slate-50/50 border-none shadow-inner rounded-lg" 
+                                    value={inst.date} 
+                                    onChange={e => handleUpdateInstallment(idx, { date: e.target.value })}
+                                    disabled={inst.paid}
+                                  />
+                                </div>
+                                <div className="space-y-1">
+                                  <Label className="text-[8px] font-black uppercase text-slate-400 ml-1">Importo (€)</Label>
+                                  <Input 
+                                    type="number"
+                                    step="0.01"
+                                    className="h-8 text-[10px] font-black text-primary bg-slate-50/50 border-none shadow-inner rounded-lg" 
+                                    value={inst.amount} 
+                                    onChange={e => handleUpdateInstallment(idx, { amount: parseFloat(e.target.value) || 0 })}
+                                    disabled={inst.paid}
+                                  />
+                                </div>
+                              </div>
+                              <Button 
+                                variant="ghost" 
+                                size="icon" 
+                                className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" 
+                                onClick={() => handleRemoveInstallment(idx)}
+                                disabled={inst.paid}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
                             </div>
                           </Card>
                         ))}
