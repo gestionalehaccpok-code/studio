@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -246,7 +245,6 @@ export default function ContrattiPage() {
 
   const adjustedTotal = useMemo(() => {
     const base = (newContractData.items || []).reduce((acc, item) => {
-      // In base corsisti non omaggio
       const billableCount = (item.trainees || []).length > 0 
         ? item.trainees!.filter(t => !t.isFree).length 
         : item.qty;
@@ -349,7 +347,6 @@ export default function ContrattiPage() {
     }
     const clientId = `CLI-${Date.now()}`;
     
-    // Auto-assegnazione se l'utente è consulente o capo area
     const initialAssignedIds = wizardNewClientData.assignedUserIds || [];
     if (currentUserProfile && (currentUserProfile.role === 'consulente' || currentUserProfile.role === 'capo area')) {
       if (!initialAssignedIds.includes(currentUserProfile.id)) {
@@ -456,7 +453,6 @@ export default function ContrattiPage() {
     }
   };
 
-  // Trainee Management Functions
   const handleTraineeAiScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || targetTraineeItemIdx === null) return;
@@ -531,7 +527,6 @@ export default function ContrattiPage() {
         const nextItems = [...(newContractData.items || [])];
         const currentTrainees = nextItems[itemIdx].trainees || [];
         nextItems[itemIdx].trainees = [...currentTrainees, ...importedTrainees];
-        // Aggiorna Qty in base ai corsisti
         nextItems[itemIdx].qty = nextItems[itemIdx].trainees.length;
         setNewContractData({ ...newContractData, items: nextItems });
         toast({ title: "Importazione Completata", description: `Caricati ${importedTrainees.length} corsisti.` });
@@ -555,7 +550,6 @@ export default function ContrattiPage() {
     }
 
     nextItems[itemIdx].trainees = trainees;
-    // Aggiorna Qty in base ai corsisti
     nextItems[itemIdx].qty = nextItems[itemIdx].trainees.length;
     setNewContractData({ ...newContractData, items: nextItems });
     setTraineeForm({ name: "", jobRole: "", birthPlace: "", birthDate: "", email: "", phone: "", isFree: false });
@@ -955,7 +949,6 @@ export default function ContrattiPage() {
                         const creator = allUsers.find(u => u.id === job.createdBy);
                         const isTakenInCharge = (job.globalAssignedToIds || []).length > 0;
 
-                        // Calcolo progresso basato su tutte le checklist
                         const totalChecks = (job.globalChecklist?.length || 0) + 
                                            (job.items?.flatMap(i => i.operationalChecklist || []).length || 0);
                         const completedChecks = (job.globalChecklist?.filter(c => c.completed).length || 0) + 
@@ -1038,7 +1031,6 @@ export default function ContrattiPage() {
           </div>
         )}
 
-        {/* Modal Wizard Nuovo Contratto */}
         <Dialog open={isNewJobOpen} onOpenChange={(open) => { setIsNewJobOpen(open); if(!open) resetWizard(); }}>
           <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
@@ -1487,7 +1479,7 @@ export default function ContrattiPage() {
                 ) : (
                   <>
                     <Button variant="outline" className="font-black px-8 rounded-2xl h-14 border-primary text-primary" onClick={() => handleSaveContract('draft')}>Salva in Bozza</Button>
-                    <Button onClick={handleSaveContract('active')} disabled={signatureMethod === 'grafica' ? !hasSignature : enteredOtp !== randomOtp} className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-lg shadow-primary/20 gap-2">Finalizza Contratto <CheckCircle2 className="h-5 w-5" /></Button>
+                    <Button onClick={() => handleSaveContract('active')} disabled={signatureMethod === 'grafica' ? !hasSignature : enteredOtp !== randomOtp} className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-lg shadow-primary/20 gap-2">Finalizza Contratto <CheckCircle2 className="h-5 w-5" /></Button>
                   </>
                 )}
               </div>
@@ -1495,7 +1487,6 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Nuovo Cliente all'interno del Wizard */}
         <Dialog open={isAddClientModalOpen} onOpenChange={setIsAddClientModalOpen}>
           <DialogContent className="sm:max-w-[900px] h-[85vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
@@ -1517,7 +1508,6 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Importa da Preventivo */}
         <Dialog open={isImportQuoteModalOpen} onOpenChange={setIsImportQuoteModalOpen}>
           <DialogContent className="sm:max-w-[800px] h-[70vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
@@ -1555,7 +1545,6 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Hidden inputs for trainee management */}
         <input 
           type="file" 
           className="hidden" 
