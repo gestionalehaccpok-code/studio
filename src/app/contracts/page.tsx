@@ -228,17 +228,10 @@ export default function ContrattiPage() {
     if (!isMounted || !currentUserProfile || isJobsLoading || isClientsLoading || isUsersLoading) return [];
     let baseJobs = allJobs;
     
+    // Filtro di visibilità basato sul ruolo: "ogni utente consulente/capoarea visualizza solo i suoi invii"
     if (!isAdminOrOffice) {
       const myIds = myIdentityAliases;
-      const managedConsultantIds = currentUserProfile.managedConsultantIds || [];
-      const teamEmails = allUsers.filter(u => managedConsultantIds.includes(u.id)).map(u => u.email.toLowerCase());
-      const teamAliases = allUsers.filter(u => teamEmails.includes(u.email.toLowerCase()) || managedConsultantIds.includes(u.id)).map(u => u.id);
-      const fullTeamIds = Array.from(new Set([...myIds, ...teamAliases]));
-      
-      baseJobs = allJobs.filter(j => 
-        (allClients.find(c => c.id === j.clientId)?.assignedUserIds || []).some(id => fullTeamIds.includes(id)) || 
-        fullTeamIds.includes(j.createdBy || "")
-      );
+      baseJobs = allJobs.filter(j => myIds.includes(j.createdBy || ""));
     }
 
     baseJobs = baseJobs.filter(j => j.status !== 'scheduled');
@@ -638,7 +631,30 @@ export default function ContrattiPage() {
 
         {isJobsLoading ? <div className="flex items-center justify-center h-64 bg-white rounded-3xl"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div> : (
           <div className="space-y-6">
-            <Card className="p-6 shadow-sm border-none bg-white"><div className="grid grid-cols-1 md:grid-cols-4 gap-6 items-end"><div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Protocollo</Label><Input placeholder="PRT-..." value={protocolFilter} onChange={e=>setProtocolFilter(e.target.value)} /></div><div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Cliente</Label><Input placeholder="Filtra azienda..." value={clientFilter} onChange={e=>setClientFilter(e.target.value)} /></div><div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Stato Incassi</Label><Select value={paymentStatusFilter} onValueChange={setPaymentStatusFilter}><SelectTrigger><SelectValue placeholder="Tutti" /></SelectTrigger><SelectContent><SelectItem value="all">Tutti</SelectItem><SelectItem value="saldato">Saldato</SelectItem><SelectItem value="da_incassare">Da Incassare</SelectItem><SelectItem value="insoluto">Insoluto</SelectItem></SelectContent></Select></div><Button variant="ghost" onClick={() => { setProtocolFilter(""); setClientFilter(""); setPaymentStatusFilter("all"); setDateFrom(""); setDateTo(""); }}>Reset</Button></div></Card>
+            <Card className="p-6 shadow-sm border-none bg-white">
+              <div className="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-5 gap-6 items-end">
+                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Protocollo</Label><Input placeholder="PRT-..." value={protocolFilter} onChange={e=>setProtocolFilter(e.target.value)} /></div>
+                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Cliente</Label><Input placeholder="Filtra azienda..." value={clientFilter} onChange={e=>setClientFilter(e.target.value)} /></div>
+                
+                {isAdminOrOffice && (
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] uppercase font-black">Consulente Emittente</Label>
+                    <Select value={creatorFilter} onValueChange={setCreatorFilter}>
+                      <SelectTrigger><SelectValue placeholder="Tutti" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">Tutti i consulenti</SelectItem>
+                        {allUsers.filter(u => u.role !== 'ufficio').map(u => (
+                          <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+
+                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Stato Incassi</Label><Select value={paymentStatusFilter} onValueChange={setPaymentStatusFilter}><SelectTrigger><SelectValue placeholder="Tutti" /></SelectTrigger><SelectContent><SelectItem value="all">Tutti</SelectItem><SelectItem value="saldato">Saldato</SelectItem><SelectItem value="da_incassare">Da Incassare</SelectItem><SelectItem value="insoluto">Insoluto</SelectItem></SelectContent></Select></div>
+                <Button variant="ghost" onClick={() => { setProtocolFilter(""); setClientFilter(""); setCreatorFilter("all"); setPaymentStatusFilter("all"); setDateFrom(""); setDateTo(""); }}>Reset</Button>
+              </div>
+            </Card>
             
             <Tabs value={activeListTab} onValueChange={(v: any) => setActiveListTab(v)} className="space-y-6">
               <TabsList className="bg-white border p-1 h-12 shadow-sm rounded-xl">
@@ -653,16 +669,19 @@ export default function ContrattiPage() {
                       <TableRow className="bg-slate-50/50 h-12">
                         <TableHead className="pl-6 uppercase text-[10px]">ID Contratto</TableHead>
                         <TableHead className="uppercase text-[10px]">Cliente</TableHead>
-                        <TableHead className="uppercase text-[10px]">Valore Lordo</TableHead>
+                        <TableHead className="uppercase text-[10px]">Consulente</TableHead>
                         <TableHead className="uppercase text-[10px]">Incassi</TableHead>
-                        <TableHead className="uppercase text-[10px] w-[120px]">Progress</TableHead>
+                        <TableHead className="uppercase text-[10px] w-[150px]">Avanzamento Globale</TableHead>
                         <TableHead className="text-right pr-6 uppercase text-[10px]">Azioni</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {paginatedJobs.map((job) => {
                         const canArchive = job.globalStatus === 'completed' && job.paymentStatus === 'saldato' && job.status !== 'archived';
-                        
+                        const creator = allUsers.find(u => u.id === job.createdBy);
+                        const isTakenInCharge = (job.globalAssignedToIds || []).length > 0;
+
+                        // Calcolo progresso basato su tutte le checklist
                         const totalChecks = (job.globalChecklist?.length || 0) + 
                                            (job.items?.flatMap(i => i.operationalChecklist || []).length || 0);
                         const completedChecks = (job.globalChecklist?.filter(c => c.completed).length || 0) + 
@@ -671,11 +690,40 @@ export default function ContrattiPage() {
 
                         return (
                           <TableRow key={job.id} className="hover:bg-slate-50/50 h-16 group">
-                            <TableCell className="pl-6 font-black text-primary uppercase text-sm">{job.id}</TableCell>
+                            <TableCell className="pl-6">
+                              <div className="flex flex-col">
+                                <span className="font-black text-primary uppercase text-sm">{job.id}</span>
+                                {isTakenInCharge && (
+                                  <Badge variant="outline" className="w-fit bg-blue-50 text-blue-700 border-blue-100 text-[8px] font-black uppercase px-1.5 h-4 mt-1">
+                                    <UserCheck className="h-2 w-2 mr-1" /> Presa in carico
+                                  </Badge>
+                                )}
+                              </div>
+                            </TableCell>
                             <TableCell className="font-bold text-xs uppercase">{allClients.find(c=>c.id===job.clientId)?.name}</TableCell>
-                            <TableCell className="font-black text-slate-800">€{((job.value || 0) * 1.22).toLocaleString('it-IT')}</TableCell>
-                            <TableCell><Badge variant="outline" className={cn("text-[8px] uppercase font-black", job.paymentStatus === 'saldato' ? "bg-green-50 text-green-700" : "bg-slate-50")}>{job.paymentStatus?.replace('_', ' ')}</Badge></TableCell>
-                            <TableCell><Progress value={progress} className="h-1.5" /></TableCell>
+                            <TableCell>
+                              <div className="flex flex-col">
+                                <span className="text-[10px] font-black uppercase text-slate-600">{creator?.name || 'N/D'}</span>
+                                <span className="text-[9px] font-bold text-slate-400 uppercase">{creator?.role}</span>
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex flex-col">
+                                <span className="font-black text-xs text-slate-800">€{((job.value || 0) * 1.22).toLocaleString('it-IT')}</span>
+                                <Badge variant="outline" className={cn("w-fit text-[8px] uppercase font-black h-4 mt-1", job.paymentStatus === 'saldato' ? "bg-green-50 text-green-700 border-green-100" : "bg-slate-50 border-slate-200")}>
+                                  {job.paymentStatus?.replace('_', ' ')}
+                                </Badge>
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <div className="space-y-1.5">
+                                <div className="flex justify-between items-center">
+                                  <span className="text-[9px] font-black uppercase text-slate-400">Completato</span>
+                                  <span className="text-[9px] font-black text-primary">{progress}%</span>
+                                </div>
+                                <Progress value={progress} className="h-1.5 shadow-inner" />
+                              </div>
+                            </TableCell>
                             <TableCell className="text-right pr-6">
                               <div className="flex justify-end gap-1">
                                 <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(job.id)} title="Visualizza Documento"><Eye className="h-4 w-4" /></Button>
@@ -1166,7 +1214,7 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Lavorazione Ufficio (Full Width Horizontal Layout) */}
+        {/* Modal Lavorazione Ufficio */}
         <Dialog open={!!viewingOperationalId} onOpenChange={(open) => !open && setViewingOperationalId(null)}>
           <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
@@ -1183,10 +1231,17 @@ export default function ContrattiPage() {
                   <div className="text-right space-y-1">
                     <p className="text-[9px] font-black uppercase text-slate-400">Avanzamento Globale</p>
                     <div className="flex items-center gap-3">
-                      <Progress value={((selectedOperationalContract?.globalChecklist?.filter(c=>c.completed).length || 0) + (selectedOperationalContract?.items?.reduce((acc, i)=>acc+(i.operationalChecklist?.filter(c=>c.completed).length || 0), 0) || 0)) / ((selectedOperationalContract?.globalChecklist?.length || 0) + (selectedOperationalContract?.items?.reduce((acc, i)=>acc+(i.operationalChecklist?.length || 0), 0) || 1)) * 100} className="h-2 w-32 shadow-inner" />
-                      <span className="text-xs font-black text-blue-600">
-                        {Math.round(((selectedOperationalContract?.globalChecklist?.filter(c=>c.completed).length || 0) + (selectedOperationalContract?.items?.reduce((acc, i)=>acc+(i.operationalChecklist?.filter(c=>c.completed).length || 0), 0) || 0)) / ((selectedOperationalContract?.globalChecklist?.length || 0) + (selectedOperationalContract?.items?.reduce((acc, i)=>acc+(i.operationalChecklist?.length || 0), 0) || 1)) * 100)}%
-                      </span>
+                      {(() => {
+                        const total = (selectedOperationalContract?.globalChecklist?.length || 0) + (selectedOperationalContract?.items?.reduce((acc, i)=>acc+(i.operationalChecklist?.length || 0), 0) || 0);
+                        const done = (selectedOperationalContract?.globalChecklist?.filter(c=>c.completed).length || 0) + (selectedOperationalContract?.items?.reduce((acc, i)=>acc+(i.operationalChecklist?.filter(c=>c.completed).length || 0), 0) || 0);
+                        const perc = total > 0 ? Math.round((done / total) * 100) : 0;
+                        return (
+                          <>
+                            <Progress value={perc} className="h-2 w-32 shadow-inner" />
+                            <span className="text-xs font-black text-blue-600">{perc}%</span>
+                          </>
+                        );
+                      })()}
                     </div>
                   </div>
                 </div>
@@ -1195,7 +1250,6 @@ export default function ContrattiPage() {
             <div className="flex-1 overflow-hidden bg-slate-50/30">
               <ScrollArea className="h-full">
                 <div className="p-10 space-y-8">
-                  {/* Card Assegnazione Team Operativo */}
                   <div className="max-w-5xl mx-auto">
                     <Card className="border-none shadow-md bg-white rounded-[2rem] overflow-hidden">
                       <CardHeader className="bg-slate-50/80 border-b py-4">
@@ -1211,7 +1265,7 @@ export default function ContrattiPage() {
                       </CardHeader>
                       <CardContent className="p-6">
                         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                          {allUsers.filter(u => u.role === 'ufficio' || u.role === 'superadmin').map(u => (
+                          {allUsers.filter(u => u.role === 'ufficio' || u.role === 'superadmin' || u.role === 'capo area').map(u => (
                             <div 
                               key={u.id} 
                               className={cn(
@@ -1232,7 +1286,6 @@ export default function ContrattiPage() {
                     </Card>
                   </div>
 
-                  {/* Checklist Amministrativa (Horizontal Full Width) */}
                   <div className="max-w-5xl mx-auto space-y-6">
                     <div className="flex items-center justify-between border-b pb-3">
                       <h4 className="text-[11px] font-black uppercase text-slate-800 flex items-center gap-2 tracking-widest"><ShieldCheck className="h-4 w-4 text-blue-600" /> Checklist Amministrativa Globale</h4>
@@ -1289,7 +1342,6 @@ export default function ContrattiPage() {
 
                   <Separator className="max-w-5xl mx-auto" />
 
-                  {/* Checklist Tecniche (Horizontal Full Width) */}
                   <div className="max-w-5xl mx-auto space-y-8 pb-20">
                     <div className="flex items-center justify-between border-b pb-3">
                       <h4 className="text-[11px] font-black uppercase text-slate-800 flex items-center gap-2 tracking-widest"><Layers className="h-4 w-4 text-blue-600" /> Checklist Tecniche per Prestazione</h4>
@@ -1409,7 +1461,7 @@ export default function ContrattiPage() {
             </div>
             <DialogFooter className="p-8 bg-slate-50 border-t flex flex-row items-center justify-between">
               <Button variant="ghost" onClick={()=>{setIsSuspensionModalOpen(false); setTargetSuspensionItemIdx(null);}} className="font-bold">Annulla</Button>
-              <Button onClick={handleConfirmSuspension} disabled={!suspensionData.trim()} className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl shadow-lg h-12">Invia Segnalazione</Button>
+              <Button onClick={handleConfirmSuspension} disabled={!suspensionData.trim()} className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl h-12">Invia Segnalazione</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -1445,7 +1497,7 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Wizard Nuovo Contratto / Modifica */}
+        {/* Wizard Nuovo Contratto */}
         <Dialog open={isNewJobOpen} onOpenChange={(open) => { setIsNewJobOpen(open); if(!open) resetWizard(); }}>
           <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
@@ -1476,7 +1528,7 @@ export default function ContrattiPage() {
                             <Card key={c.id} className={cn("p-6 border-2 cursor-pointer transition-all flex items-center justify-between", newContractData.clientId === c.id ? "border-primary bg-primary/5 shadow-md" : "border-transparent bg-white shadow-sm")} onClick={() => setNewContractData({...newContractData, clientId: c.id})}>
                               <div className="min-w-0 pr-4">
                                 <p className="font-black text-xs uppercase truncate">{c.name}</p>
-                                <p className="text-[10px] font-bold text-muted-foreground uppercase">{c.address}, {c.city}</p>
+                                <p className="text-[10px] font-bold text-muted-foreground uppercase">{c.address}, {c.city} ({c.province})</p>
                               </div>
                               {newContractData.clientId === c.id && <CheckCircle2 className="h-5 w-5 text-primary" />}
                             </Card>
