@@ -1247,7 +1247,7 @@ export default function ContrattiPage() {
                       <p className="text-2xl font-black text-green-600">
                         €{((selectedPaymentContract?.initialPayment || 0) + 
                            (selectedPaymentContract?.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
-                           (selectedPaymentContract?.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0)).toLocaleString('it-IT')}
+                           (selectedPaymentContract?.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0)).toLocaleString('it-IT')}
                       </p>
                     </Card>
                     <Card className="p-6 bg-primary text-white border-none shadow-sm text-center space-y-1">
@@ -1256,7 +1256,7 @@ export default function ContrattiPage() {
                         €{Math.max(0, ((selectedPaymentContract?.value || 0) * 1.22) - 
                           ((selectedPaymentContract?.initialPayment || 0) + 
                            (selectedPaymentContract?.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
-                           (selectedPaymentContract?.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0))).toLocaleString('it-IT')}
+                           (selectedPaymentContract?.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0))).toLocaleString('it-IT')}
                       </p>
                     </Card>
                   </div>
@@ -1853,7 +1853,7 @@ export default function ContrattiPage() {
                                   </div>
                                 </div>
                                 <div className="flex gap-2">
-                                  <Button variant="outline" size="sm" className="rounded-lg font-bold text-[10px] uppercase gap-2 border-green-600 text-green-600" onClick={() => traineeExcelInputRef.current?.click()}>
+                                  <Button variant="outline" size="sm" className="rounded-lg font-bold text-[10px] uppercase gap-2 border-green-600 text-green-600" onClick={() => { setTargetTraineeItemIdx(idx); traineeExcelInputRef.current?.click(); }}>
                                     <FileSpreadsheet className="h-3 w-3" /> Importa Excel
                                   </Button>
                                   <Button variant="outline" size="sm" className="rounded-lg font-bold text-[10px] uppercase gap-2 border-primary text-primary" onClick={() => { setTargetTraineeItemIdx(idx); traineeFileInputRef.current?.click(); }} disabled={isScanningTrainees}>
@@ -2117,8 +2117,9 @@ export default function ContrattiPage() {
           ref={traineeExcelInputRef} 
           accept=".xlsx,.xls" 
           onChange={(e) => {
-            const idx = targetTraineeItemIdx ?? 0;
-            handleTraineeExcelImport(e, idx);
+            if (targetTraineeItemIdx !== null) {
+              handleTraineeExcelImport(e, targetTraineeItemIdx);
+            }
           }} 
         />
       </div>
