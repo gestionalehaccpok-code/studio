@@ -270,10 +270,6 @@ export default function ScadenzarioPage() {
       const client = clients.find(c => c.id === job.clientId);
       if (!client) return;
 
-      // Logica di visibilità:
-      // 1. Sono Admin/Ufficio -> vedo tutto
-      // 2. Sono assegnato al cliente (portafoglio)
-      // 3. Ho creato io la pianificazione
       const isMyPortfolio = (client.assignedUserIds || []).some(id => teamIds.includes(id));
       const isMyCreation = teamIds.includes(job.createdBy || "");
       
@@ -866,7 +862,8 @@ export default function ScadenzarioPage() {
                   </div>
                   <div className="p-4 bg-red-50 text-red-600 rounded-2xl"><Ban className="h-8 w-8" /></div>
                 </div>
-              </div>
+              </Card>
+            </div>
 
             <Card className="shadow-sm border-none bg-white p-6">
               <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6 items-end">
@@ -875,7 +872,7 @@ export default function ScadenzarioPage() {
                 <div className="space-y-1.5">
                   <Label className="text-[10px] uppercase font-black">Regione</Label>
                   <Select value={regionFilter} onValueChange={(v) => { setRegionFilter(v); setProvinceFilter("all"); setCityFilter("all"); }}>
-                    <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
+                    <SelectTrigger className="h-10 rounded-xl bg-slate-100 border-none text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
                     <SelectContent><SelectItem value="all">Tutte le regioni</SelectItem>{REGIONS.map(r=>(<SelectItem key={r} value={r}>{r}</SelectItem>))}</SelectContent>
                   </Select>
                 </div>
@@ -883,7 +880,7 @@ export default function ScadenzarioPage() {
                 <div className="space-y-1.5">
                   <Label className="text-[10px] uppercase font-black">Provincia</Label>
                   <Select value={provinceFilter} onValueChange={(v) => { setProvinceFilter(v); setCityFilter("all"); }} disabled={regionFilter === 'all'}>
-                    <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
+                    <SelectTrigger className="h-10 rounded-xl bg-slate-100 border-none text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
                     <SelectContent><SelectItem value="all">Tutte le province</SelectItem>{provincesInSelectedRegion.map(p=>(<SelectItem key={p} value={p}>{p}</SelectItem>))}</SelectContent>
                   </Select>
                 </div>
@@ -891,7 +888,7 @@ export default function ScadenzarioPage() {
                 <div className="space-y-1.5">
                   <Label className="text-[10px] uppercase font-black">Città</Label>
                   <Select value={cityFilter} onValueChange={setCityFilter} disabled={provinceFilter === 'all'}>
-                    <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
+                    <SelectTrigger className="h-10 rounded-xl bg-slate-100 border-none text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
                     <SelectContent><SelectItem value="all">Tutte le città</SelectItem>{citiesInSelectedProvince.map(c=>(<SelectItem key={c} value={c}>{c}</SelectItem>))}</SelectContent>
                   </Select>
                 </div>
@@ -900,7 +897,7 @@ export default function ScadenzarioPage() {
                   <div className="space-y-1.5">
                     <Label className="text-[10px] uppercase font-black">Consulente</Label>
                     <Select value={consultantFilter} onValueChange={setConsultantFilter}>
-                      <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none text-xs"><SelectValue placeholder="Tutti" /></SelectTrigger>
+                      <SelectTrigger className="h-10 rounded-xl bg-slate-100 border-none text-xs"><SelectValue placeholder="Tutti" /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="all">Tutti i consulenti</SelectItem>
                         {users.filter(u => {
@@ -914,24 +911,24 @@ export default function ScadenzarioPage() {
                 )}
 
                 <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Macro Tipologia</Label>
-                  <Select value={typeFilter} onValueChange={(v) => { setTypeFilter(v); setCategoryFilter("all"); setSubcategoryFilter("all"); setSamplingTypeFilter("all"); }}><SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger><SelectContent><SelectItem value="all">Tutte le prestazioni</SelectItem><SelectItem value="service">Servizi Standard</SelectItem><SelectItem value="sampling">Campionamenti Tecnici</SelectItem></SelectContent></Select>
+                  <Select value={typeFilter} onValueChange={(v) => { setTypeFilter(v); setCategoryFilter("all"); setSubcategoryFilter("all"); setSamplingTypeFilter("all"); }}><SelectTrigger className="h-10 rounded-xl bg-slate-100 border-none text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger><SelectContent><SelectItem value="all">Tutte le prestazioni</SelectItem><SelectItem value="service">Servizi Standard</SelectItem><SelectItem value="sampling">Campionamenti Tecnici</SelectItem></SelectContent></Select>
                 </div>
 
                 <div className="space-y-1.5">
                   <Label className="text-[10px] uppercase font-black">Categoria</Label>
                   <Select value={categoryFilter} onValueChange={(v) => { setCategoryFilter(v); setSubcategoryFilter("all"); }} disabled={typeFilter === 'all'}>
-                    <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
+                    <SelectTrigger className="h-10 rounded-xl bg-slate-100 border-none text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
                     <SelectContent><SelectItem value="all">Tutte le categorie</SelectItem>{categoriesInType.map(c=>(<SelectItem key={c} value={c}>{c}</SelectItem>))}</SelectContent>
                   </Select>
                 </div>
 
                 <div className="space-y-1.5">
                   <Label className="text-[10px] uppercase font-black">Stato</Label>
-                  <Select value={statusFilter} onValueChange={setStatusFilter}><SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Tutti gli stati</SelectItem><SelectItem value="pending">In Attesa</SelectItem><SelectItem value="in_progress">In Lavorazione</SelectItem><SelectItem value="completed">Eseguito</SelectItem><SelectItem value="not_renewed">Non Rinnovato</SelectItem></SelectContent></Select>
+                  <Select value={statusFilter} onValueChange={setStatusFilter}><SelectTrigger className="h-10 rounded-xl bg-slate-100 border-none text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Tutti gli stati</SelectItem><SelectItem value="pending">In Attesa</SelectItem><SelectItem value="in_progress">In Lavorazione</SelectItem><SelectItem value="completed">Eseguito</SelectItem><SelectItem value="not_renewed">Non Rinnovato</SelectItem></SelectContent></Select>
                 </div>
 
-                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Dal</Label><Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none text-xs" /></div>
-                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Al</Label><Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none text-xs" /></div>
+                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Dal</Label><Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-100 border-none text-xs" /></div>
+                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Al</Label><Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-100 border-none text-xs" /></div>
                 
                 <Button variant="ghost" onClick={() => { setSearchClient(""); setCityFilter("all"); setStatusFilter("all"); setCategoryFilter("all"); setSubcategoryFilter("all"); setConsultantFilter("all"); setRegionFilter("all"); setProvinceFilter("all"); setTypeFilter("all"); }} className="h-10 uppercase font-black text-[10px] gap-2"><X className="h-3 w-3" /> Reset</Button>
               </div>
@@ -1338,7 +1335,7 @@ export default function ScadenzarioPage() {
           accept=".xlsx,.xls" 
           onChange={(e) => targetTraineeItemId && handleTraineeExcelImport(e, targetTraineeItemId)} 
         />
-      </>
+      </div>
     </DashboardLayout>
   );
 }
