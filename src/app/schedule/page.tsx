@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -234,7 +233,6 @@ export default function ScadenzarioPage() {
     return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
   }, [authUser, users]);
 
-  // Alias System: Tutti gli ID associati alla mail dell'utente loggato
   const myIdentityAliases = useMemo(() => {
     if (!authUser || !users.length) return [];
     const email = authUser.email?.toLowerCase();
@@ -248,7 +246,12 @@ export default function ScadenzarioPage() {
     return currentUserProfile.role === 'superadmin' || currentUserProfile.role === 'ufficio' || currentUserProfile.email === 'vinsystem@chemichal.net';
   }, [currentUserProfile]);
 
-  const isCapoArea = useMemo(() => currentUserProfile?.role === 'capo area', [currentUserProfile]);
+  const isConsultantOrCapo = useMemo(() => {
+    if (!currentUserProfile) return false;
+    return currentUserProfile.role === 'consulente' || currentUserProfile.role === 'capo area';
+  }, [currentUserProfile]);
+
+  const isSuperadmin = useMemo(() => currentUserProfile?.role === 'superadmin', [currentUserProfile]);
 
   const accessibleClients = useMemo(() => {
     if (!currentUserProfile || isClientsLoading || isUsersLoading) return [];

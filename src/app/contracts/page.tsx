@@ -1117,7 +1117,7 @@ export default function ContrattiPage() {
                       <p className="text-2xl font-black text-green-600">
                         €{((selectedPaymentContract?.initialPayment || 0) + 
                            (selectedPaymentContract?.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
-                           (selectedPaymentContract?.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0)).toLocaleString('it-IT')}
+                           (selectedPaymentContract?.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0)).toLocaleString('it-IT')}
                       </p>
                     </Card>
                     <Card className="p-6 bg-primary text-white border-none shadow-sm text-center space-y-1">
@@ -1126,7 +1126,7 @@ export default function ContrattiPage() {
                         €{Math.max(0, ((selectedPaymentContract?.value || 0) * 1.22) - 
                           ((selectedPaymentContract?.initialPayment || 0) + 
                            (selectedPaymentContract?.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
-                           (selectedPaymentContract?.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0))).toLocaleString('it-IT')}
+                           (selectedPaymentContract?.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0))).toLocaleString('it-IT')}
                       </p>
                     </Card>
                   </div>
@@ -1500,7 +1500,7 @@ export default function ContrattiPage() {
             <div className="p-8 space-y-6 bg-white">
               <div className="space-y-3">
                 <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Descrivi l'impedimento tecnico *</Label>
-                <支配Textarea 
+                <Textarea 
                   placeholder="Indica il motivo della sospensione (es. dati mancanti, documenti non pervenuti)..." 
                   className="min-h-[150px] rounded-2xl border-slate-200 bg-slate-50 font-medium" 
                   value={suspensionData} 
@@ -1583,7 +1583,7 @@ export default function ContrattiPage() {
 
                     <div className="space-y-6">
                       <div className="relative">
-                        <支配Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                         <Input placeholder="Cerca cliente esistente (min. 2 lettere)..." className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" value={clientSearch} onChange={e=>setClientSearch(e.target.value)} />
                       </div>
                       {clientSearch.trim().length >= 2 ? (
@@ -1685,7 +1685,7 @@ export default function ContrattiPage() {
                                 <p className="font-black uppercase text-xs text-slate-800 leading-tight">{service.name}</p>
                                 <p className="text-[10px] font-bold text-muted-foreground uppercase">{service.category} {service.subcategory ? `• ${service.subcategory}` : ''}</p>
                               </div>
-                              {newContractData.items?.some(i=>i.serviceId===service.id) ? <CheckCircle2 className="h-5 w-5 text-primary" /> : <ChevronRight className="h-4 w-4 text-slate-300" />}
+                              {newContractData.items?.some(i=>i.serviceId===service.id) ? <CheckCircle2 className="h-5 w-5 text-primary" /> : <ChevronRight className="h-4 w-4" />}
                             </div>
                           </Card>
                         ))}
