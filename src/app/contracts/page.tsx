@@ -69,7 +69,8 @@ import {
   ChevronUp,
   ChevronDown,
   FolderPlus,
-  User
+  User,
+  FileDown
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -122,6 +123,7 @@ export default function ContrattiPage() {
   const { clients: allClients, isLoading: isClientsLoading, addClient } = useClients();
   const { users: allUsers, isLoading: isUsersLoading } = useUsers();
   const { services: catalogServices, categories, checklistTemplates } = useServices();
+  const { quotes } = useQuotes();
   const { addNotification } = useNotifications();
   const { user: authUser } = useUser();
   const storage = useStorage();
@@ -143,6 +145,8 @@ export default function ContrattiPage() {
 
   const [activeListTab, setActiveListTab] = useState<"active" | "drafts" | "archived">("active");
   const [isNewJobOpen, setIsNewJobOpen] = useState(false);
+  const [isAddClientModalOpen, setIsAddClientModalOpen] = useState(false);
+  const [isImportQuoteModalOpen, setIsImportQuoteModalOpen] = useState(false);
   const [viewingContractId, setViewingContractId] = useState<string | null>(null);
   const [editingJobId, setEditingJobId] = useState<string | null>(null);
   const [viewingPaymentsId, setViewingPaymentsId] = useState<string | null>(null);
@@ -174,6 +178,10 @@ export default function ContrattiPage() {
     paymentMethod: "bonifico",
     installmentsCount: 1,
     globalAssignedToIds: []
+  });
+
+  const [wizardNewClientData, setWizardNewClientData] = useState<Partial<Client>>({
+    name: "", vatNumber: "", email: "", assignedUserIds: [], orgChart: [], documents: []
   });
 
   // Payment Management States
@@ -228,7 +236,6 @@ export default function ContrattiPage() {
     if (!isMounted || !currentUserProfile || isJobsLoading || isClientsLoading || isUsersLoading) return [];
     let baseJobs = allJobs;
     
-    // Filtro di visibilità basato sul ruolo: "ogni utente consulente/capoarea visualizza solo i suoi invii"
     if (!isAdminOrOffice) {
       const myIds = myIdentityAliases;
       baseJobs = allJobs.filter(j => myIds.includes(j.createdBy || ""));
@@ -305,6 +312,41 @@ export default function ContrattiPage() {
     setIsNewJobOpen(false); 
     resetWizard(); 
     toast({ title: status === 'active' ? "Contratto Acquisito" : "Bozza Salvata" });
+  };
+
+  const handleSaveWizardNewClient = () => {
+    if (!wizardNewClientData.name || !wizardNewClientData.vatNumber || !wizardNewClientData.email) {
+      toast({ title: "Attenzione", description: "Compila i campi obbligatori.", variant: "destructive" });
+      return;
+    }
+    const clientId = `CLI-${Date.now()}`;
+    const clientData: Client = {
+      ...wizardNewClientData,
+      id: clientId,
+      orgChart: [],
+      documents: [],
+      isArchived: false,
+      createdAt: new Date().toISOString()
+    } as Client;
+
+    addClient(JSON.parse(JSON.stringify(clientData)));
+    setNewContractData({ ...newContractData, clientId: clientId });
+    setIsAddClientModalOpen(false);
+    setWizardNewClientData({ name: "", vatNumber: "", email: "", assignedUserIds: [], orgChart: [], documents: [] });
+    toast({ title: "Cliente Registrato e Selezionato" });
+  };
+
+  const handleImportQuote = (quote: Quote) => {
+    setNewContractData({
+      ...newContractData,
+      clientId: quote.clientId || "",
+      items: quote.items || [],
+      adjustmentType: quote.adjustmentType || 'none',
+      adjustmentPercentage: quote.adjustmentPercentage || 0,
+      officeNotes: quote.notes || ""
+    });
+    setIsImportQuoteModalOpen(false);
+    toast({ title: "Dati importati dal preventivo", description: `Caricate ${quote.items.length} righe servizio.` });
   };
 
   const handleToggleChecklistItem = (contractId: string, itemIdx: number | 'global', checklistId: string) => {
@@ -557,6 +599,7 @@ export default function ContrattiPage() {
     setStep(1); setEditingJobId(null);
     setClientSearch("");
     setNewContractData({ clientId: "", title: "", type: "consulenza", startDate: format(new Date(), 'yyyy-MM-dd'), items: [], clauses: [], value: 0, initialPayment: 0, paymentMethod: "bonifico", installmentsCount: 1, globalAssignedToIds: [] });
+    setWizardNewClientData({ name: "", vatNumber: "", email: "", assignedUserIds: [], orgChart: [], documents: [] });
     setSignatureMethod('grafica'); setHasSignature(false); setOtpSent(false); setEnteredOtp("");
   };
 
@@ -764,7 +807,7 @@ export default function ContrattiPage() {
           </div>
         )}
 
-        {/* Modal Sintesi Contratto (Occhio) */}
+        {/* Modal Sintesi Contratto */}
         <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
           <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
@@ -1517,10 +1560,25 @@ export default function ContrattiPage() {
               {wizardStep === 1 && (
                 <ScrollArea className="h-full p-10">
                   <div className="max-w-4xl mx-auto space-y-10 pb-12">
+                    <div className="flex flex-col md:flex-row gap-4 justify-between items-center bg-white p-6 rounded-3xl shadow-sm border">
+                      <div className="space-y-1">
+                        <h3 className="font-black uppercase text-sm">Opzioni Rapide</h3>
+                        <p className="text-[10px] font-medium text-muted-foreground uppercase">Registra un nuovo cliente o importa dati da un preventivo</p>
+                      </div>
+                      <div className="flex gap-3">
+                        <Button variant="outline" className="rounded-xl font-bold gap-2" onClick={() => setIsAddClientModalOpen(true)}>
+                          <UserPlus className="h-4 w-4" /> Nuovo Cliente
+                        </Button>
+                        <Button variant="outline" className="rounded-xl font-bold gap-2" onClick={() => setIsImportQuoteModalOpen(true)}>
+                          <FileBadge className="h-4 w-4" /> Importa da preventivo
+                        </Button>
+                      </div>
+                    </div>
+
                     <div className="space-y-6">
                       <div className="relative">
                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                        <Input placeholder="Cerca cliente (min. 2 lettere)..." className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" value={clientSearch} onChange={e=>setClientSearch(e.target.value)} />
+                        <Input placeholder="Cerca cliente esistente (min. 2 lettere)..." className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" value={clientSearch} onChange={e=>setClientSearch(e.target.value)} />
                       </div>
                       {clientSearch.trim().length >= 2 ? (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1535,7 +1593,7 @@ export default function ContrattiPage() {
                           ))}
                         </div>
                       ) : (
-                        <div className="text-center py-20 opacity-20"><Search className="h-12 w-12 mx-auto" /><p className="text-sm font-black uppercase mt-2">Digita almeno 2 lettere</p></div>
+                        <div className="text-center py-20 opacity-20"><Search className="h-12 w-12 mx-auto" /><p className="text-sm font-black uppercase mt-2">Digita almeno 2 lettere per la ricerca</p></div>
                       )}
                     </div>
                   </div>
@@ -1683,6 +1741,66 @@ export default function ContrattiPage() {
                   </>
                 )}
               </div>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Nuovo Cliente all'interno del Wizard */}
+        <Dialog open={isAddClientModalOpen} onOpenChange={setIsAddClientModalOpen}>
+          <DialogContent className="sm:max-w-[900px] h-[85vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><UserPlus className="h-8 w-8" /></div>
+                <div>
+                  <DialogTitle className="text-2xl font-black">Registra Nuovo Cliente</DialogTitle>
+                  <p className="text-[10px] font-black uppercase text-primary">Inserimento rapida anagrafica per contratto</p>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="flex-1 overflow-y-auto p-10 bg-slate-50/30">
+              <ClientForm formData={wizardNewClientData} setFormData={setWizardNewClientData} />
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-between">
+              <Button variant="ghost" onClick={() => setIsAddClientModalOpen(false)}>Annulla</Button>
+              <Button onClick={handleSaveWizardNewClient} className="font-black px-10 h-12 bg-primary text-white rounded-xl shadow-lg">Salva e Seleziona Cliente</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Importa da Preventivo */}
+        <Dialog open={isImportQuoteModalOpen} onOpenChange={setIsImportQuoteModalOpen}>
+          <DialogContent className="sm:max-w-[800px] h-[70vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><FileBadge className="h-8 w-8" /></div>
+                <div>
+                  <DialogTitle className="text-2xl font-black">Importa da Preventivo</DialogTitle>
+                  <p className="text-[10px] font-black uppercase text-primary">Seleziona una proposta accettata per generare il contratto</p>
+                </div>
+              </div>
+            </DialogHeader>
+            <ScrollArea className="flex-1 p-6">
+              <div className="grid gap-4">
+                {quotes.filter(q => q.status === 'accepted' || q.status === 'pending').map(q => (
+                  <Card key={q.id} className="p-5 flex items-center justify-between hover:bg-slate-50 transition-colors border-2 hover:border-primary/20 cursor-pointer group" onClick={() => handleImportQuote(q)}>
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-black text-primary uppercase text-sm">{q.id}</span>
+                        <Badge variant="outline" className="text-[8px] font-black uppercase">{q.status}</Badge>
+                      </div>
+                      <p className="font-bold text-slate-700 uppercase">{q.clientName}</p>
+                      <p className="text-[10px] text-muted-foreground uppercase">{q.items.length} servizi • Valore: €{(q.value * 1.22).toLocaleString('it-IT')}</p>
+                    </div>
+                    <ChevronRight className="h-5 w-5 text-slate-300 group-hover:text-primary transition-colors" />
+                  </Card>
+                ))}
+                {quotes.length === 0 && (
+                  <div className="text-center py-20 opacity-30"><FileText className="h-12 w-12 mx-auto" /><p className="text-sm font-bold uppercase mt-2">Nessun preventivo disponibile</p></div>
+                )}
+              </div>
+            </ScrollArea>
+            <DialogFooter className="p-6 border-t bg-slate-50/50">
+              <Button variant="ghost" onClick={() => setIsImportQuoteModalOpen(false)}>Chiudi</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
