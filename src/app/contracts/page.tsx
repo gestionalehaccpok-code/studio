@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -101,6 +102,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { uploadFileToStorage, deleteFileFromStorage } from "@/lib/storage-utils";
 import ClientForm from "@/components/clients/ClientForm";
 import * as XLSX from 'xlsx';
+import { extractTraineeData } from "@/ai/flows/ai-trainee-data-extractor";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -131,6 +133,10 @@ export default function ContrattiPage() {
 
   const [isMounted, setIsMounted] = useState(false);
   
+  // File Refs for Trainees
+  const traineeFileInputRef = useRef<HTMLInputElement>(null);
+  const traineeExcelInputRef = useRef<HTMLInputElement>(null);
+
   // Filters State
   const [protocolFilter, setProtocolFilter] = useState("");
   const [clientFilter, setClientFilter] = useState("");
@@ -151,6 +157,14 @@ export default function ContrattiPage() {
   const [editingJobId, setEditingJobId] = useState<string | null>(null);
   const [viewingPaymentsId, setViewingPaymentsId] = useState<string | null>(null);
   const [viewingOperationalId, setViewingOperationalId] = useState<string | null>(null);
+
+  // Trainee Management States
+  const [isScanningTrainees, setIsScanningTrainees] = useState(false);
+  const [targetTraineeItemIdx, setTargetTraineeItemIdx] = useState<number | null>(null);
+  const [traineeForm, setTraineeForm] = useState<TraineeInfo>({
+    name: "", jobRole: "", birthPlace: "", birthDate: "", email: "", phone: "", isFree: false
+  });
+  const [editingTraineeInfo, setEditingTraineeInfo] = useState<{ itemIdx: number, traineeIdx: number } | null>(null);
 
   // States for Checklist Management
   const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
@@ -352,6 +366,120 @@ export default function ContrattiPage() {
     toast({ title: "Dati importati dal preventivo", description: `Caricate ${quote.items.length} righe servizio.` });
   };
 
+  // Trainee Management Functions
+  const handleTraineeAiScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || targetTraineeItemIdx === null) return;
+
+    setIsScanningTrainees(true);
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      const base64 = event.target?.result as string;
+      try {
+        const result = await extractTraineeData({ imageDataUri: base64 });
+        if (result.trainees && result.trainees.length > 0) {
+          const extracted = result.trainees[0];
+          setTraineeForm({
+            ...traineeForm,
+            name: extracted.name || "",
+            birthPlace: extracted.birthPlace || "",
+            birthDate: extracted.birthDate || "",
+            email: extracted.email || traineeForm.email,
+            phone: extracted.phone || traineeForm.phone,
+          });
+          toast({ title: "Dati Estratti", description: "Verifica i campi compilati automaticamente." });
+        }
+      } catch (err) {
+        toast({ title: "Errore Scansione", variant: "destructive" });
+      } finally {
+        setIsScanningTrainees(false);
+        if (traineeFileInputRef.current) traineeFileInputRef.current.value = "";
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleTraineeExcelImport = (e: React.ChangeEvent<HTMLInputElement>, itemIdx: number) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      const bstr = evt.target?.result;
+      const wb = XLSX.read(bstr, { type: 'binary', cellDates: true });
+      const wsname = wb.SheetNames[0];
+      const ws = wb.Sheets[wsname];
+      const data = XLSX.utils.sheet_to_json(ws);
+      
+      const importedTrainees = data.map((row: any) => {
+        const findKey = (search: string) => 
+          Object.keys(row).find(k => k.toLowerCase().replace(/\s/g, '') === search.toLowerCase().replace(/\s/g, ''));
+        
+        const getName = () => row[findKey('nominativo')] || row[findKey('nome')] || "";
+        const getJob = () => row[findKey('mansione')] || "";
+        const getBirthPlace = () => row[findKey('luogodinascita')] || row[findKey('luogo')] || "";
+        const getBirthDate = () => {
+          const val = row[findKey('datadinascita')] || row[findKey('data')] || "";
+          if (val instanceof Date) return format(val, 'yyyy-MM-dd');
+          return val;
+        };
+        const getEmail = () => row[findKey('email')] || "";
+        const getPhone = () => row[findKey('telefono')] || row[findKey('cellulare')] || "";
+
+        return {
+          id: `T-XLS-${Date.now()}-${Math.random()}`,
+          name: String(getName()),
+          jobRole: String(getJob()),
+          birthPlace: String(getBirthPlace()),
+          birthDate: String(getBirthDate()),
+          email: String(getEmail()),
+          phone: String(getPhone()),
+          isFree: false
+        };
+      }).filter(t => t.name);
+
+      if (importedTrainees.length > 0) {
+        const nextItems = [...(newContractData.items || [])];
+        nextItems[itemIdx].trainees = [...(nextItems[itemIdx].trainees || []), ...importedTrainees];
+        setNewContractData({ ...newContractData, items: nextItems });
+        toast({ title: "Importazione Completata", description: `Caricati ${importedTrainees.length} corsisti.` });
+      }
+    };
+    reader.readAsBinaryString(file);
+    if (traineeExcelInputRef.current) traineeExcelInputRef.current.value = "";
+  };
+
+  const handleAddOrUpdateTrainee = (itemIdx: number) => {
+    if (!traineeForm.name) return;
+    
+    const nextItems = [...(newContractData.items || [])];
+    let trainees = nextItems[itemIdx].trainees || [];
+
+    if (editingTraineeInfo && editingTraineeInfo.itemIdx === itemIdx) {
+      trainees[editingTraineeInfo.traineeIdx] = { ...traineeForm, id: trainees[editingTraineeInfo.traineeIdx].id };
+      setEditingTraineeInfo(null);
+    } else {
+      trainees.push({ ...traineeForm, id: `T-${Date.now()}` });
+    }
+
+    nextItems[itemIdx].trainees = trainees;
+    setNewContractData({ ...newContractData, items: nextItems });
+    setTraineeForm({ name: "", jobRole: "", birthPlace: "", birthDate: "", email: "", phone: "", isFree: false });
+  };
+
+  const allInsertedTrainees = useMemo(() => {
+    const list: TraineeInfo[] = [];
+    const names = new Set();
+    newContractData.items?.forEach(item => {
+      item.trainees?.forEach(t => {
+        if (!names.has(t.name)) {
+          list.push(t);
+          names.add(t.name);
+        }
+      });
+    });
+    return list;
+  }, [newContractData.items]);
+
   const handleToggleChecklistItem = (contractId: string, itemIdx: number | 'global', checklistId: string) => {
     const job = allJobs.find(j => j.id === contractId);
     if (!job || !currentUserProfile) return;
@@ -505,7 +633,7 @@ export default function ContrattiPage() {
     };
     const updatedPayments = [...(job.payments || []), newPayment];
     const totalDue = (job.value || 0) * 1.22;
-    const totalPaid = (job.initialPayment || 0) + updatedPayments.reduce((acc, p) => acc + p.amount, 0) + (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+    const totalPaid = (job.initialPayment || 0) + updatedPayments.reduce((acc, p) => acc + p.amount, 0) + (job.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
     
     let newStatus: PaymentStatus = totalPaid >= totalDue - 0.01 ? 'saldato' : 'parziale';
     updateJob(job.id, { payments: updatedPayments, paymentStatus: newStatus });
@@ -523,7 +651,7 @@ export default function ContrattiPage() {
     nextInstallments[idx] = { ...nextInstallments[idx], paid: isPaid, paidDate: isPaid ? format(new Date(), 'dd-MM-yyyy') : undefined };
 
     const totalDue = (job.value || 0) * 1.22;
-    const totalPaid = (job.initialPayment || 0) + (job.payments || []).reduce((acc, p) => acc + p.amount, 0) + nextInstallments.filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+    const totalPaid = (job.initialPayment || 0) + (job.payments || []).reduce((acc, p) => acc + p.amount, 0) + nextInstallments.filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
     let newStatus: PaymentStatus = totalPaid >= totalDue - 0.01 ? 'saldato' : 'pagamento_rateale';
 
     updateJob(job.id, { installments: nextInstallments, paymentStatus: newStatus });
@@ -537,7 +665,7 @@ export default function ContrattiPage() {
     next[idx] = { ...next[idx], ...updates };
     
     const totalDue = (job.value || 0) * 1.22;
-    const totalPaid = (job.initialPayment || 0) + (job.payments || []).reduce((acc, p) => acc + p.amount, 0) + next.filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+    const totalPaid = (job.initialPayment || 0) + (job.payments || []).reduce((acc, p) => acc + p.amount, 0) + next.filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
     let newStatus: PaymentStatus = totalPaid >= totalDue - 0.01 ? 'saldato' : 'pagamento_rateale';
 
     updateJob(job.id, { installments: next, paymentStatus: newStatus });
@@ -549,7 +677,7 @@ export default function ContrattiPage() {
     const next = job.installments.filter((_, i) => i !== idx);
     
     const totalDue = (job.value || 0) * 1.22;
-    const totalPaid = (job.initialPayment || 0) + (job.payments || []).reduce((acc, p) => acc + p.amount, 0) + next.filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+    const totalPaid = (job.initialPayment || 0) + (job.payments || []).reduce((acc, p) => acc + p.amount, 0) + next.filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
     let newStatus: PaymentStatus = totalPaid >= totalDue - 0.01 ? 'saldato' : (next.length > 0 ? 'pagamento_rateale' : 'da_incassare');
 
     updateJob(job.id, { installments: next, paymentStatus: newStatus });
@@ -607,6 +735,8 @@ export default function ContrattiPage() {
     setSelectedWizardCategory("all");
     setSelectedWizardSubcategory("all");
     setServiceSearch("");
+    setEditingTraineeInfo(null);
+    setTraineeForm({ name: "", jobRole: "", birthPlace: "", birthDate: "", email: "", phone: "", isFree: false });
   };
 
   const selectedPaymentContract = useMemo(() => allJobs.find(j => j.id === viewingPaymentsId), [allJobs, viewingPaymentsId]);
@@ -1515,37 +1645,6 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Selezione Template Checklist */}
-        <Dialog open={isTemplateModalOpen} onOpenChange={setIsTemplateModalOpen}>
-          <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
-            <DialogHeader className="p-8 border-b bg-slate-50/50">
-              <DialogTitle className="text-2xl font-black uppercase flex items-center gap-3"><ListTodo className="h-8 w-8 text-primary" /> Seleziona Template</DialogTitle>
-              <DialogDescription className="font-bold text-[10px] uppercase text-primary">Scegli una checklist predefinita da importare</DialogDescription>
-            </DialogHeader>
-            <div className="p-8 space-y-4 max-h-[60vh] overflow-y-auto">
-              {checklistTemplates.map(tpl => (
-                <Card key={tpl.id} className="p-5 rounded-2xl border-2 border-transparent bg-slate-50/50 hover:bg-white hover:border-primary/20 hover:shadow-md transition-all cursor-pointer group" onClick={() => handleImportChecklistTemplate(tpl)}>
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h4 className="font-black uppercase text-sm text-slate-800">{tpl.name}</h4>
-                      <p className="text-[10px] font-bold text-muted-foreground uppercase">{tpl.items.length} voci incluse</p>
-                    </div>
-                    <Plus className="h-5 w-5 text-slate-300 group-hover:text-primary transition-colors" />
-                  </div>
-                </Card>
-              ))}
-              {checklistTemplates.length === 0 && (
-                <div className="py-10 text-center border-2 border-dashed rounded-2xl bg-slate-50/50">
-                  <p className="text-xs font-black uppercase text-slate-400">Nessun template configurato</p>
-                </div>
-              )}
-            </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50">
-              <Button variant="ghost" onClick={() => setIsTemplateModalOpen(false)} className="font-bold">Annulla</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-
         {/* Wizard Nuovo Contratto */}
         <Dialog open={isNewJobOpen} onOpenChange={(open) => { setIsNewJobOpen(open); if(!open) resetWizard(); }}>
           <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
@@ -1678,7 +1777,7 @@ export default function ContrattiPage() {
                           <Card key={service.id} className={cn("p-5 cursor-pointer border-2 transition-all hover:shadow-md", newContractData.items?.some(i=>i.serviceId===service.id) ? "border-primary bg-primary/5" : "border-transparent bg-white shadow-sm")} onClick={() => {
                             const items = newContractData.items || [];
                             if (items.some(i=>i.serviceId===service.id)) setNewContractData({...newContractData, items: items.filter(i=>i.serviceId!==service.id)});
-                            else setNewContractData({...newContractData, items: [...items, { serviceId: service.id, name: service.name, description: service.description, qty: 1, price: service.price, taxRate: 22, status: 'pending' }]});
+                            else setNewContractData({...newContractData, items: [...items, { serviceId: service.id, name: service.name, description: service.description, qty: 1, price: service.price, taxRate: 22, status: 'pending', trainees: [] }]});
                           }}>
                             <div className="flex justify-between items-center">
                               <div className="space-y-1">
@@ -1697,18 +1796,151 @@ export default function ContrattiPage() {
 
               {wizardStep === 3 && (
                 <ScrollArea className="h-full p-10">
-                  <div className="max-w-4xl mx-auto space-y-6 pb-12">
-                    {newContractData.items?.map((item, idx) => (
-                      <Card key={idx} className="p-8 bg-white border-none shadow-lg rounded-[2rem] flex flex-col md:flex-row items-center justify-between gap-8 relative overflow-hidden group">
-                        <div className="absolute top-0 left-0 w-1.5 h-full bg-primary" />
-                        <div className="flex-1"><p className="font-black uppercase text-sm text-slate-800">{item.name}</p><p className="text-[10px] font-bold text-primary uppercase opacity-70 tracking-widest">{item.serviceId}</p></div>
-                        <div className="flex items-center gap-8">
-                          <div className="space-y-2 text-center"><Label className="text-[10px] font-black uppercase text-slate-400">Quantità</Label><Input type="number" min={1} className="w-20 h-11 text-center font-black rounded-xl bg-slate-50 border-none shadow-inner" value={item.qty} onChange={e => { const next = [...(newContractData.items||[])]; next[idx].qty = parseInt(e.target.value) || 1; setNewContractData({...newContractData, items: next}); }} /></div>
-                          <div className="space-y-2 text-right"><Label className="text-[10px] font-black uppercase text-slate-400">Prezzo Un. (€)</Label><Input type="number" step="0.01" className="w-32 h-11 text-right font-black text-primary rounded-xl bg-slate-50 border-none shadow-inner" value={item.price} onChange={e => { const next = [...(newContractData.items||[])]; next[idx].price = parseFloat(e.target.value) || 0; setNewContractData({...newContractData, items: next}); }} /></div>
-                          <Button variant="ghost" size="icon" className="h-11 w-11 text-destructive hover:bg-red-50 rounded-xl" onClick={() => setNewContractData({...newContractData, items: newContractData.items?.filter((_, i)=>i!==idx)}) }><Trash2 className="h-5 w-5" /></Button>
+                  <div className="max-w-5xl mx-auto space-y-10 pb-12">
+                    {newContractData.items?.map((item, idx) => {
+                      const serviceInfo = catalogServices.find(s => s.id === item.serviceId);
+                      const isTraining = serviceInfo?.type === 'formazione' || item.name.toLowerCase().includes('corso');
+                      
+                      return (
+                        <div key={idx} className="space-y-4">
+                          <Card className="p-8 bg-white border-none shadow-lg rounded-[2rem] flex flex-col md:flex-row items-center justify-between gap-8 relative overflow-hidden group">
+                            <div className="absolute top-0 left-0 w-1.5 h-full bg-primary" />
+                            <div className="flex-1 min-w-0">
+                              <p className="font-black uppercase text-sm text-slate-800">{item.name}</p>
+                              <p className="text-[10px] font-bold text-primary uppercase opacity-70 tracking-widest">{item.serviceId}</p>
+                            </div>
+                            <div className="flex items-center gap-8">
+                              <div className="space-y-2 text-center">
+                                <Label className="text-[10px] font-black uppercase text-slate-400">Quantità</Label>
+                                <Input 
+                                  type="number" 
+                                  min={1} 
+                                  className="w-20 h-11 text-center font-black rounded-xl bg-slate-50 border-none shadow-inner" 
+                                  value={item.qty} 
+                                  onChange={e => {
+                                    const next = [...(newContractData.items||[])];
+                                    next[idx].qty = parseInt(e.target.value) || 1;
+                                    setNewContractData({...newContractData, items: next});
+                                  }} 
+                                />
+                              </div>
+                              <div className="space-y-2 text-right">
+                                <Label className="text-[10px] font-black uppercase text-slate-400">Prezzo Un. (€)</Label>
+                                <Input 
+                                  type="number" 
+                                  step="0.01" 
+                                  className="w-32 h-11 text-right font-black text-primary rounded-xl bg-slate-50 border-none shadow-inner" 
+                                  value={item.price} 
+                                  onChange={e => {
+                                    const next = [...(newContractData.items||[])];
+                                    next[idx].price = parseFloat(e.target.value) || 0;
+                                    setNewContractData({...newContractData, items: next});
+                                  }} 
+                                />
+                              </div>
+                              <Button variant="ghost" size="icon" className="h-11 w-11 text-destructive hover:bg-red-50 rounded-xl" onClick={() => setNewContractData({...newContractData, items: newContractData.items?.filter((_, i)=>i!==idx)}) }><Trash2 className="h-5 w-5" /></Button>
+                            </div>
+                          </Card>
+
+                          {isTraining && (
+                            <Card className="p-8 rounded-[2rem] bg-white shadow-md border-none space-y-6">
+                              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-4">
+                                <div className="flex items-center gap-3">
+                                  <div className="p-2 bg-primary/10 text-primary rounded-xl"><Users className="h-5 w-5" /></div>
+                                  <div>
+                                    <h4 className="text-sm font-black uppercase">Gestione Corsisti ({item.trainees?.length || 0})</h4>
+                                    <p className="text-[10px] text-muted-foreground uppercase font-bold">Configura i partecipanti per {item.name}</p>
+                                  </div>
+                                </div>
+                                <div className="flex gap-2">
+                                  <Button variant="outline" size="sm" className="rounded-lg font-bold text-[10px] uppercase gap-2 border-green-600 text-green-600" onClick={() => traineeExcelInputRef.current?.click()}>
+                                    <FileSpreadsheet className="h-3 w-3" /> Importa Excel
+                                  </Button>
+                                  <Button variant="outline" size="sm" className="rounded-lg font-bold text-[10px] uppercase gap-2 border-primary text-primary" onClick={() => { setTargetTraineeItemIdx(idx); traineeFileInputRef.current?.click(); }} disabled={isScanningTrainees}>
+                                    {isScanningTrainees ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scan className="h-3 w-3" />} Scan AI
+                                  </Button>
+                                  
+                                  {allInsertedTrainees.length > 0 && (
+                                    <Popover>
+                                      <PopoverTrigger asChild>
+                                        <Button variant="outline" size="sm" className="rounded-lg font-bold text-[10px] uppercase gap-2">
+                                          <UserCheck className="h-3 w-3" /> Importa già inseriti
+                                        </Button>
+                                      </PopoverTrigger>
+                                      <PopoverContent className="w-80 p-0" align="end">
+                                        <div className="p-3 border-b bg-slate-50"><p className="text-[10px] font-black uppercase text-slate-500">Seleziona corsisti già presenti in questo contratto</p></div>
+                                        <ScrollArea className="h-[250px]">
+                                          <div className="p-2 space-y-1">
+                                            {allInsertedTrainees.filter(t => !item.trainees?.some(it => it.name === t.name)).map((t, tIdx) => (
+                                              <div key={tIdx} className="flex items-center justify-between p-2 hover:bg-slate-50 rounded-lg cursor-pointer group" onClick={() => {
+                                                const next = [...(newContractData.items || [])];
+                                                next[idx].trainees = [...(next[idx].trainees || []), t];
+                                                setNewContractData({ ...newContractData, items: next });
+                                              }}>
+                                                <div className="flex flex-col">
+                                                  <span className="text-[11px] font-black uppercase">{t.name}</span>
+                                                  <span className="text-[9px] text-muted-foreground">{t.jobRole}</span>
+                                                </div>
+                                                <Plus className="h-3 w-3 text-primary opacity-0 group-hover:opacity-100" />
+                                              </div>
+                                            ))}
+                                            {allInsertedTrainees.filter(t => !item.trainees?.some(it => it.name === t.name)).length === 0 && (
+                                              <p className="p-4 text-center text-[10px] italic text-muted-foreground">Nessun altro corsista disponibile.</p>
+                                            )}
+                                          </div>
+                                        </ScrollArea>
+                                      </PopoverContent>
+                                    </Popover>
+                                  )}
+                                </div>
+                              </div>
+
+                              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                {item.trainees?.map((t, tIdx) => (
+                                  <div key={tIdx} className="p-4 bg-slate-50 rounded-2xl flex items-center justify-between border group transition-all hover:ring-2 ring-primary/10">
+                                    <div className="flex flex-col gap-0.5">
+                                      <div className="flex items-center gap-2">
+                                        <span className="font-black text-xs text-slate-700 uppercase">{t.name}</span>
+                                        {t.isFree && <Badge className="bg-green-600 text-[8px] h-4">OMAGGIO</Badge>}
+                                      </div>
+                                      <p className="text-[9px] font-bold text-muted-foreground uppercase">{t.jobRole} • {t.birthPlace} ({t.birthDate})</p>
+                                    </div>
+                                    <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                      <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => { setTraineeForm(t); setEditingTraineeInfo({ itemIdx: idx, traineeIdx: tIdx }); }}><Edit2 className="h-4 w-4" /></Button>
+                                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => {
+                                        const next = [...(newContractData.items || [])];
+                                        next[idx].trainees = next[idx].trainees?.filter((_, i) => i !== tIdx);
+                                        setNewContractData({ ...newContractData, items: next });
+                                      }}><X className="h-4 w-4" /></Button>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+
+                              <div className={cn("p-6 rounded-3xl border-2 border-dashed space-y-4 transition-colors", editingTraineeInfo?.itemIdx === idx ? "bg-primary/5 border-primary/20" : "bg-slate-50/50 border-slate-200")}>
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                  <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase text-slate-400">Nominativo</Label><Input className="h-10 text-xs font-bold uppercase" value={traineeForm.name} onChange={e=>setTraineeForm({...traineeForm, name: e.target.value})} /></div>
+                                  <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase text-slate-400">Mansione</Label><Input className="h-10 text-xs font-bold" value={traineeForm.jobRole} onChange={e=>setTraineeForm({...traineeForm, jobRole: e.target.value})} /></div>
+                                  <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase text-slate-400">Luogo Nascita</Label><Input className="h-10 text-xs font-bold" value={traineeForm.birthPlace} onChange={e=>setTraineeForm({...traineeForm, birthPlace: e.target.value})} /></div>
+                                  <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase text-slate-400">Data Nascita</Label><Input type="date" className="h-10 text-xs font-bold" value={traineeForm.birthDate} onChange={e=>setTraineeForm({...traineeForm, birthDate: e.target.value})} /></div>
+                                  <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase text-slate-400">Email</Label><Input type="email" className="h-10 text-xs font-bold" value={traineeForm.email} onChange={e=>setTraineeForm({...traineeForm, email: e.target.value})} /></div>
+                                  <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase text-slate-400">Telefono</Label><Input className="h-10 text-xs font-bold" value={traineeForm.phone} onChange={e=>setTraineeForm({...traineeForm, phone: e.target.value})} /></div>
+                                </div>
+                                <div className="flex items-center justify-between gap-4">
+                                  <div className="flex items-center space-x-2">
+                                    <Checkbox id={`free-${idx}`} checked={traineeForm.isFree} onCheckedChange={(v)=>setTraineeForm({...traineeForm, isFree: !!v})} />
+                                    <Label htmlFor={`free-${idx}`} className="text-[10px] font-black uppercase text-green-600 cursor-pointer">Partecipazione in Omaggio</Label>
+                                  </div>
+                                  <Button className="h-11 px-10 rounded-xl font-black gap-2" onClick={() => handleAddOrUpdateTrainee(idx)}>
+                                    {editingTraineeInfo?.itemIdx === idx ? <><Check className="h-4 w-4" /> Aggiorna</> : <><Plus className="h-4 w-4" /> Aggiungi Corsista</>}
+                                  </Button>
+                                </div>
+                              </div>
+                            </Card>
+                          )}
                         </div>
-                      </Card>
-                    ))}
+                      );
+                    })}
                   </div>
                 </ScrollArea>
               )}
@@ -1870,6 +2102,25 @@ export default function ContrattiPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        {/* Hidden inputs for trainee management */}
+        <input 
+          type="file" 
+          className="hidden" 
+          ref={traineeFileInputRef} 
+          accept="image/*" 
+          onChange={handleTraineeAiScan} 
+        />
+        <input 
+          type="file" 
+          className="hidden" 
+          ref={traineeExcelInputRef} 
+          accept=".xlsx,.xls" 
+          onChange={(e) => {
+            const idx = targetTraineeItemIdx ?? 0;
+            handleTraineeExcelImport(e, idx);
+          }} 
+        />
       </div>
     </DashboardLayout>
   );
