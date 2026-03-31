@@ -150,6 +150,12 @@ export default function ContrattiPage() {
   const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
   const [targetTemplateItemIdx, setTargetTemplateItemIdx] = useState<number | 'global' | null>(null);
   const [newCheckLabels, setNewCheckLabels] = useState<Record<string, string>>({});
+  const [editingCheckId, setEditingCheckId] = useState<string | null>(null);
+  const [editingCheckLabel, setEditingCheckLabel] = useState("");
+
+  const [isSuspensionModalOpen, setIsSuspensionModalOpen] = useState(false);
+  const [suspensionData, setSuspensionReason] = useState("");
+  const [targetSuspensionItemIdx, setTargetSuspensionItemIdx] = useState<number | null>(null);
 
   // Wizard State
   const [wizardStep, setStep] = useState(1);
@@ -296,6 +302,14 @@ export default function ContrattiPage() {
     } else {
       const item = updatedItems[itemIdx];
       item.operationalChecklist = (item.operationalChecklist || []).map((chk: any) => chk.id === checklistId ? { ...chk, completed: !chk.completed, completedAt: !chk.completed ? format(new Date(), 'dd/MM/yyyy HH:mm') : null, completedBy: !chk.completed ? currentUserProfile.name : null } : chk);
+      
+      if (item.status !== 'suspended') {
+        const completedCount = item.operationalChecklist.filter((c: any) => c.completed).length;
+        const totalCount = item.operationalChecklist.length;
+        if (completedCount === totalCount && totalCount > 0) item.status = 'completed';
+        else if (completedCount > 0) item.status = 'in_progress';
+        else item.status = 'pending';
+      }
     }
     const all = [...updatedGlobal, ...updatedItems.flatMap((i: any) => i.operationalChecklist || [])];
     const doneCount = all.filter((c: any) => c.completed).length;
@@ -319,6 +333,52 @@ export default function ContrattiPage() {
     setNewCheckLabels({ ...newCheckLabels, [key]: "" });
   };
 
+  const handleRemoveCheckItem = (contractId: string, itemIdx: number | 'global', checkId: string) => {
+    const job = allJobs.find(j => j.id === contractId);
+    if (!job) return;
+    if (itemIdx === 'global') {
+      const nextGlobal = (job.globalChecklist || []).filter(c => c.id !== checkId);
+      updateJob(contractId, { globalChecklist: nextGlobal });
+    } else {
+      const nextItems = JSON.parse(JSON.stringify(job.items));
+      nextItems[itemIdx].operationalChecklist = (nextItems[itemIdx].operationalChecklist || []).filter((c: any) => c.id !== checkId);
+      updateJob(contractId, { items: nextItems });
+    }
+  };
+
+  const handleUpdateCheckLabel = (contractId: string, itemIdx: number | 'global') => {
+    if (!editingCheckId || !editingCheckLabel.trim()) return;
+    const job = allJobs.find(j => j.id === contractId);
+    if (!job) return;
+    if (itemIdx === 'global') {
+      const nextGlobal = (job.globalChecklist || []).map(c => c.id === editingCheckId ? { ...c, label: editingCheckLabel.trim() } : c);
+      updateJob(contractId, { globalChecklist: nextGlobal });
+    } else {
+      const nextItems = JSON.parse(JSON.stringify(job.items));
+      nextItems[itemIdx].operationalChecklist = (nextItems[itemIdx].operationalChecklist || []).map((c: any) => c.id === editingCheckId ? { ...c, label: editingCheckLabel.trim() } : c);
+      updateJob(contractId, { items: nextItems });
+    }
+    setEditingCheckId(null);
+    setEditingCheckLabel("");
+  };
+
+  const moveCheckItem = (contractId: string, itemIdx: number | 'global', checkIdx: number, direction: 'up' | 'down') => {
+    const job = allJobs.find(j => j.id === contractId);
+    if (!job) return;
+    if (itemIdx === 'global') {
+      const list = [...(job.globalChecklist || [])];
+      if (direction === 'up' && checkIdx > 0) [list[checkIdx], list[checkIdx-1]] = [list[checkIdx-1], list[checkIdx]];
+      else if (direction === 'down' && checkIdx < list.length - 1) [list[checkIdx], list[checkIdx+1]] = [list[checkIdx+1], list[checkIdx]];
+      updateJob(contractId, { globalChecklist: list });
+    } else {
+      const nextItems = JSON.parse(JSON.stringify(job.items));
+      const list = nextItems[itemIdx].operationalChecklist || [];
+      if (direction === 'up' && checkIdx > 0) [list[checkIdx], list[checkIdx-1]] = [list[checkIdx-1], list[checkIdx]];
+      else if (direction === 'down' && checkIdx < list.length - 1) [list[checkIdx], list[checkIdx+1]] = [list[checkIdx+1], list[checkIdx]];
+      updateJob(contractId, { items: nextItems });
+    }
+  };
+
   const handleImportChecklistTemplate = (template: ChecklistTemplate) => {
     if (!viewingOperationalId || targetTemplateItemIdx === null) return;
     const job = allJobs.find(j => j.id === viewingOperationalId);
@@ -331,6 +391,44 @@ export default function ContrattiPage() {
       updateJob(viewingOperationalId, { items: nextItems });
     }
     setIsTemplateModalOpen(false); setTargetTemplateItemIdx(null); toast({ title: "Template Importato" });
+  };
+
+  const handleConfirmSuspension = () => {
+    if (!viewingOperationalId || targetSuspensionItemIdx === null || !suspensionData.trim() || !currentUserProfile) return;
+    const job = allJobs.find(j => j.id === viewingOperationalId);
+    if (!job || !job.items) return;
+    const nextItems = JSON.parse(JSON.stringify(job.items));
+    nextItems[targetSuspensionItemIdx] = { 
+      ...nextItems[targetSuspensionItemIdx], 
+      status: 'suspended', 
+      suspensionInfo: { 
+        reason: suspensionData.trim(), 
+        date: format(new Date(), 'dd/MM/yyyy HH:mm'), 
+        authorId: currentUserProfile.id 
+      } 
+    };
+    updateJob(viewingOperationalId, { items: nextItems });
+    
+    const client = allClients.find(c => c.id === job.clientId);
+    addNotification({ 
+      title: "Sospensione Lavorazione", 
+      message: `SEGNALAZIONE SOSPENSIONE:\nProtocollo: ${job.id}\nCliente: ${client?.name || 'N/D'}\nMotivazione: ${suspensionData.trim()}`, 
+      type: 'suspension', 
+      metadata: { 
+        contractId: job.id, 
+        clientId: job.clientId, 
+        clientName: client?.name, 
+        reason: suspensionData.trim(), 
+        authorId: currentUserProfile.id, 
+        authorName: currentUserProfile.name, 
+        consultantId: job.createdBy 
+      } 
+    });
+    
+    setIsSuspensionModalOpen(false); 
+    setTargetSuspensionItemIdx(null); 
+    setSuspensionReason("");
+    toast({ title: "Sospensione Segnalata" });
   };
 
   const handleAddPayment = () => {
@@ -551,13 +649,20 @@ export default function ContrattiPage() {
                     <TableBody>
                       {paginatedJobs.map((job) => {
                         const canArchive = job.globalStatus === 'completed' && job.paymentStatus === 'saldato' && job.status !== 'archived';
+                        
+                        const totalChecks = (job.globalChecklist?.length || 0) + 
+                                           (job.items?.flatMap(i => i.operationalChecklist || []).length || 0);
+                        const completedChecks = (job.globalChecklist?.filter(c => c.completed).length || 0) + 
+                                               (job.items?.flatMap(i => i.operationalChecklist || []).filter(c => c.completed).length || 0);
+                        const progress = totalChecks > 0 ? Math.round((completedChecks / totalChecks) * 100) : 0;
+
                         return (
                           <TableRow key={job.id} className="hover:bg-slate-50/50 h-16 group">
                             <TableCell className="pl-6 font-black text-primary uppercase text-sm">{job.id}</TableCell>
                             <TableCell className="font-bold text-xs uppercase">{allClients.find(c=>c.id===job.clientId)?.name}</TableCell>
                             <TableCell className="font-black text-slate-800">€{((job.value || 0) * 1.22).toLocaleString('it-IT')}</TableCell>
                             <TableCell><Badge variant="outline" className={cn("text-[8px] uppercase font-black", job.paymentStatus === 'saldato' ? "bg-green-50 text-green-700" : "bg-slate-50")}>{job.paymentStatus?.replace('_', ' ')}</Badge></TableCell>
-                            <TableCell><Progress value={((job.globalChecklist?.filter(c=>c.completed).length || 0) + (job.items?.reduce((acc, i)=>acc+(i.operationalChecklist?.filter(c=>c.completed).length || 0), 0) || 0)) / ((job.globalChecklist?.length || 0) + (job.items?.reduce((acc, i)=>acc+(i.operationalChecklist?.filter(c=>c.completed).length || 0), 0) || 1)) * 100} className="h-1.5" /></TableCell>
+                            <TableCell><Progress value={progress} className="h-1.5" /></TableCell>
                             <TableCell className="text-right pr-6">
                               <div className="flex justify-end gap-1">
                                 <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(job.id)} title="Visualizza Documento"><Eye className="h-4 w-4" /></Button>
@@ -877,6 +982,7 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
+        {/* Modal Gestione Finanziaria */}
         <Dialog open={!!viewingPaymentsId} onOpenChange={(open) => !open && setViewingPaymentsId(null)}>
           <DialogContent className="sm:max-w-[1000px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
@@ -1047,34 +1153,217 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
+        {/* Modal Lavorazione Ufficio (Full) */}
         <Dialog open={!!viewingOperationalId} onOpenChange={(open) => !open && setViewingOperationalId(null)}>
-          <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
-            <DialogHeader className="p-8 border-b bg-slate-50/50"><div className="flex items-center justify-between"><div className="flex items-center gap-4"><div className="p-3 bg-blue-100 text-blue-600 rounded-2xl shadow-sm"><ListTodo className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">Lavorazione Ufficio: {selectedOperationalContract?.id}</DialogTitle></div></div></div></DialogHeader>
-            <div className="flex-1 overflow-hidden bg-slate-50/30">
-              <ScrollArea className="h-full p-10"><div className="max-w-5xl mx-auto space-y-10 pb-20">
-                <div className="space-y-6">
-                  <div className="flex items-center justify-between border-b pb-3"><h4 className="text-[11px] font-black uppercase text-primary flex items-center gap-2"><ShieldCheck className="h-4 w-4" /> Checklist Operativa</h4><Button variant="ghost" size="sm" className="h-7 text-[9px] font-black uppercase text-primary hover:bg-primary/10" onClick={() => { setTargetTemplateItemIdx('global'); setIsTemplateModalOpen(true); }}><FolderPlus className="h-3 w-3 mr-1" /> Importa Template</Button></div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {selectedOperationalContract?.globalChecklist?.map(item => (
-                      <Card key={item.id} className={cn("p-4 rounded-2xl border-2 transition-all flex items-center gap-4", item.completed ? "bg-green-50 border-green-100" : "bg-white border-transparent")}>
-                        <Checkbox checked={item.completed} onCheckedChange={()=>handleToggleChecklistItem(viewingOperationalId!, 'global', item.id)} /><p className={cn("text-xs font-bold uppercase flex-1", item.completed && "line-through text-slate-400")}>{item.label}</p>
-                      </Card>
-                    ))}
+          <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <div className="p-3 bg-blue-100 text-blue-600 rounded-2xl shadow-sm"><ListTodo className="h-8 w-8" /></div>
+                  <div>
+                    <DialogTitle className="text-2xl font-black uppercase">Lavorazione Ufficio: {selectedOperationalContract?.id}</DialogTitle>
+                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">{allClients.find(c=>c.id===selectedOperationalContract?.clientId)?.name}</p>
                   </div>
                 </div>
-              </div></ScrollArea>
+                <div className="flex items-center gap-4">
+                  <div className="text-right space-y-1">
+                    <p className="text-[9px] font-black uppercase text-slate-400">Avanzamento Globale</p>
+                    <div className="flex items-center gap-3">
+                      <Progress value={((selectedOperationalContract?.globalChecklist?.filter(c=>c.completed).length || 0) + (selectedOperationalContract?.items?.reduce((acc, i)=>acc+(i.operationalChecklist?.filter(c=>c.completed).length || 0), 0) || 0)) / ((selectedOperationalContract?.globalChecklist?.length || 0) + (selectedOperationalContract?.items?.reduce((acc, i)=>acc+(i.operationalChecklist?.length || 0), 0) || 1)) * 100} className="h-2 w-32" />
+                      <span className="text-xs font-black text-primary">
+                        {Math.round(((selectedOperationalContract?.globalChecklist?.filter(c=>c.completed).length || 0) + (selectedOperationalContract?.items?.reduce((acc, i)=>acc+(i.operationalChecklist?.filter(c=>c.completed).length || 0), 0) || 0)) / ((selectedOperationalContract?.globalChecklist?.length || 0) + (selectedOperationalContract?.items?.reduce((acc, i)=>acc+(i.operationalChecklist?.length || 0), 0) || 1)) * 100)}%
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="flex-1 overflow-hidden bg-slate-50/30">
+              <ScrollArea className="h-full p-10">
+                <div className="max-w-5xl mx-auto space-y-10 pb-20">
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
+                    {/* Checklist Globale */}
+                    <div className="lg:col-span-1 space-y-6">
+                      <div className="flex items-center justify-between border-b pb-3">
+                        <h4 className="text-[11px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><ShieldCheck className="h-4 w-4" /> Checklist Operativa</h4>
+                        <Button variant="ghost" size="sm" className="h-7 text-[9px] font-black uppercase text-primary hover:bg-primary/10" onClick={() => { setTargetTemplateItemIdx('global'); setIsTemplateModalOpen(true); }}>
+                          <FolderPlus className="h-3 w-3 mr-1" /> Importa Template
+                        </Button>
+                      </div>
+                      <div className="space-y-3">
+                        <div className="flex gap-2">
+                          <Input 
+                            placeholder="Nuovo compito globale..." 
+                            className="h-9 text-xs" 
+                            value={newCheckLabels[`${selectedOperationalContract?.id}-global`] || ""} 
+                            onChange={e => setNewCheckLabels({ ...newCheckLabels, [`${selectedOperationalContract?.id}-global`]: e.target.value })} 
+                            onKeyDown={e => e.key === 'Enter' && handleAddCustomCheck(selectedOperationalContract!.id, 'global')}
+                          />
+                          <Button size="sm" className="h-9 font-black" onClick={() => handleAddCustomCheck(selectedOperationalContract!.id, 'global')}>
+                            <Plus className="h-4 w-4" />
+                          </Button>
+                        </div>
+                        {selectedOperationalContract?.globalChecklist?.map((item, cIdx) => (
+                          <div key={item.id} className={cn("flex items-center gap-4 p-4 rounded-2xl border transition-all shadow-sm group", item.completed ? "bg-green-50 border-green-100" : "bg-white border-slate-100")}>
+                            <Checkbox checked={item.completed} onCheckedChange={() => handleToggleChecklistItem(selectedOperationalContract!.id, 'global', item.id)} />
+                            <div className="flex-1">
+                              {editingCheckId === item.id ? (
+                                <div className="flex gap-2">
+                                  <Input className="h-8 text-xs font-bold" value={editingCheckLabel} onChange={e=>setEditingCheckLabel(e.target.value)} autoFocus />
+                                  <Button size="sm" className="h-8 px-2" onClick={() => handleUpdateCheckLabel(selectedOperationalContract!.id, 'global')}><Check className="h-3 w-3" /></Button>
+                                  <Button variant="ghost" size="sm" className="h-8 px-2" onClick={() => setEditingCheckId(null)}><X className="h-3 w-3" /></Button>
+                                </div>
+                              ) : (
+                                <p className={cn("text-xs font-bold uppercase", item.completed && "line-through text-slate-400")}>{item.label}</p>
+                              )}
+                            </div>
+                            <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                              <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400" onClick={() => moveCheckItem(selectedOperationalContract!.id, 'global', cIdx, 'up')}><ChevronUp className="h-3 w-3" /></Button>
+                              <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400" onClick={() => moveCheckItem(selectedOperationalContract!.id, 'global', cIdx, 'down')}><ChevronDown className="h-3 w-3" /></Button>
+                              <Button variant="ghost" size="icon" className="h-7 w-7 text-primary" onClick={() => { setEditingCheckId(item.id); setEditingCheckLabel(item.label); }}><Edit2 className="h-3 w-3" /></Button>
+                              <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleRemoveCheckItem(selectedOperationalContract!.id, 'global', item.id)}><Trash2 className="h-3 w-3" /></Button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Checklist per Prestazione */}
+                    <div className="lg:col-span-2 space-y-6">
+                      <div className="flex items-center justify-between border-b pb-3">
+                        <h4 className="text-[11px] font-black uppercase text-slate-500 flex items-center gap-2 tracking-widest"><Layers className="h-4 w-4" /> Checklist per Prestazione</h4>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        {selectedOperationalContract?.items?.map((item, idx) => (
+                          <Card key={idx} className="border-none shadow-md bg-white rounded-[2rem] overflow-hidden group/item">
+                            <div className="p-5 bg-slate-50 border-b flex items-center justify-between">
+                              <div className="flex flex-col min-w-0 pr-4">
+                                <span className="text-[11px] font-black uppercase text-slate-800 truncate leading-none mb-1">{item.name}</span>
+                                <Button variant="ghost" size="sm" className="h-6 text-[8px] font-black uppercase text-primary p-0 w-fit" onClick={() => { setTargetTemplateItemIdx(idx); setIsTemplateModalOpen(true); }}>
+                                  <FolderPlus className="h-2.5 w-2.5 mr-1" /> Importa Template
+                                </Button>
+                              </div>
+                              <Select value={item.status} onValueChange={(v) => {
+                                if (v === 'suspended') { setTargetSuspensionItemIdx(idx); setIsSuspensionModalOpen(true); }
+                                else { 
+                                  const next = JSON.parse(JSON.stringify(selectedOperationalContract.items)); 
+                                  next[idx].status = v; 
+                                  updateJob(selectedOperationalContract.id, { items: next }); 
+                                }
+                              }}>
+                                <SelectTrigger className="h-8 w-32 text-[9px] font-black uppercase rounded-lg border-none shadow-sm"><SelectValue /></SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="pending">In attesa</SelectItem>
+                                  <SelectItem value="in_progress">In corso</SelectItem>
+                                  <SelectItem value="completed">Eseguito</SelectItem>
+                                  <SelectItem value="suspended" className="text-destructive font-bold">Sospeso</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            <div className="p-6 space-y-4">
+                              <div className="flex gap-2">
+                                <Input 
+                                  placeholder="Agg. compito tecnico..." 
+                                  className="h-8 text-[10px]" 
+                                  value={newCheckLabels[`${selectedOperationalContract.id}-${idx}`] || ""} 
+                                  onChange={e => setNewCheckLabels({ ...newCheckLabels, [`${selectedOperationalContract.id}-${idx}`]: e.target.value })} 
+                                  onKeyDown={e => e.key === 'Enter' && handleAddCustomCheck(selectedOperationalContract.id, idx)}
+                                />
+                                <Button size="sm" className="h-8 font-black" onClick={() => handleAddCustomCheck(selectedOperationalContract.id, idx)}>
+                                  <Plus className="h-3 w-3" />
+                                </Button>
+                              </div>
+                              <div className="space-y-2">
+                                {(item.operationalChecklist || []).map((chk, chkIdx) => (
+                                  <div key={chk.id} className={cn("flex items-center gap-3 p-3 rounded-xl border group/chk transition-all", chk.completed ? "bg-green-50/30 border-green-100" : "bg-white border-slate-100")}>
+                                    <Checkbox checked={chk.completed} onCheckedChange={() => handleToggleChecklistItem(selectedOperationalContract.id, idx, chk.id)} />
+                                    <div className="flex-1">
+                                      {editingCheckId === chk.id ? (
+                                        <div className="flex gap-1">
+                                          <Input className="h-7 text-[10px] font-bold" value={editingCheckLabel} onChange={e=>setEditingCheckLabel(e.target.value)} autoFocus />
+                                          <Button size="sm" className="h-7 px-1.5" onClick={() => handleUpdateCheckLabel(selectedOperationalContract.id, idx)}><Check className="h-3 w-3" /></Button>
+                                        </div>
+                                      ) : (
+                                        <p className={cn("text-[10px] font-black uppercase leading-tight", chk.completed && "line-through text-slate-400")}>{chk.label}</p>
+                                      )}
+                                    </div>
+                                    <div className="flex gap-0.5 opacity-0 group-hover/chk:opacity-100 transition-opacity">
+                                      <Button variant="ghost" size="icon" className="h-6 w-6 text-slate-400" onClick={() => moveCheckItem(selectedOperationalContract.id, idx, chkIdx, 'up')}><ChevronUp className="h-3 w-3" /></Button>
+                                      <Button variant="ghost" size="icon" className="h-6 w-6 text-slate-400" onClick={() => moveCheckItem(selectedOperationalContract.id, idx, chkIdx, 'down')}><ChevronDown className="h-3 w-3" /></Button>
+                                      <Button variant="ghost" size="icon" className="h-6 w-6 text-primary" onClick={() => { setEditingCheckId(chk.id); setEditingCheckLabel(chk.label); }}><Edit2 className="h-3 w-3" /></Button>
+                                      <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => handleRemoveCheckItem(selectedOperationalContract.id, idx, chk.id)}><Trash2 className="h-3 w-3" /></Button>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          </Card>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </ScrollArea>
             </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50"><Button variant="outline" onClick={() => setViewingOperationalId(null)}>Chiudi</Button></DialogFooter>
+            <DialogFooter className="p-8 border-t bg-slate-50/50"><Button variant="outline" onClick={() => setViewingOperationalId(null)} className="font-bold rounded-xl px-10 h-12">Chiudi</Button></DialogFooter>
           </DialogContent>
         </Dialog>
 
+        {/* Modal Sospensione Lavorazione */}
+        <Dialog open={isSuspensionModalOpen} onOpenChange={setIsSuspensionModalOpen}>
+          <DialogContent className="sm:max-w-[450px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 bg-amber-50 border-b border-amber-100">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-amber-100 text-amber-600 rounded-2xl shadow-sm"><AlertTriangle className="h-8 w-8" /></div>
+                <div><DialogTitle className="text-xl font-black text-amber-900">Blocco Lavorazione</DialogTitle></div>
+              </div>
+            </DialogHeader>
+            <div className="p-8 space-y-6 bg-white">
+              <div className="space-y-3">
+                <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Descrivi l'impedimento tecnico *</Label>
+                <Textarea 
+                  placeholder="Indica il motivo della sospensione (es. dati mancanti, documenti non pervenuti)..." 
+                  className="min-h-[150px] rounded-2xl border-slate-200 bg-slate-50 font-medium" 
+                  value={suspensionData} 
+                  onChange={e=>setSuspensionReason(e.target.value)} 
+                />
+              </div>
+            </div>
+            <DialogFooter className="p-8 bg-slate-50 border-t flex flex-row items-center justify-between">
+              <Button variant="ghost" onClick={()=>{setIsSuspensionModalOpen(false); setTargetSuspensionItemIdx(null);}} className="font-bold">Annulla</Button>
+              <Button onClick={handleConfirmSuspension} disabled={!suspensionData.trim()} className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl shadow-lg h-12">Invia Segnalazione</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Selezione Template Checklist */}
         <Dialog open={isTemplateModalOpen} onOpenChange={setIsTemplateModalOpen}>
           <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
-            <DialogHeader className="p-8 border-b bg-slate-50/50"><DialogTitle className="text-2xl font-black uppercase flex items-center gap-3"><ListTodo className="h-8 w-8 text-primary" /> Seleziona Template</DialogTitle></DialogHeader>
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <DialogTitle className="text-2xl font-black uppercase flex items-center gap-3"><ListTodo className="h-8 w-8 text-primary" /> Seleziona Template</DialogTitle>
+              <DialogDescription className="font-bold text-[10px] uppercase text-primary">Scegli una checklist predefinita da importare</DialogDescription>
+            </DialogHeader>
             <div className="p-8 space-y-4 max-h-[60vh] overflow-y-auto">
-              {checklistTemplates.map(tpl => (<Card key={tpl.id} className="p-5 rounded-2xl border-2 border-transparent bg-slate-50/50 hover:bg-white hover:border-primary/20 hover:shadow-md transition-all cursor-pointer group" onClick={() => handleImportChecklistTemplate(tpl)}><div className="flex items-center justify-between"><div><h4 className="font-black uppercase text-sm text-slate-800">{tpl.name}</h4><p className="text-[10px] font-bold text-muted-foreground uppercase">{tpl.items.length} voci</p></div><Plus className="h-5 w-5 text-slate-300 group-hover:text-primary transition-colors" /></div></Card>))}
+              {checklistTemplates.map(tpl => (
+                <Card key={tpl.id} className="p-5 rounded-2xl border-2 border-transparent bg-slate-50/50 hover:bg-white hover:border-primary/20 hover:shadow-md transition-all cursor-pointer group" onClick={() => handleImportChecklistTemplate(tpl)}>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="font-black uppercase text-sm text-slate-800">{tpl.name}</h4>
+                      <p className="text-[10px] font-bold text-muted-foreground uppercase">{tpl.items.length} voci incluse</p>
+                    </div>
+                    <Plus className="h-5 w-5 text-slate-300 group-hover:text-primary transition-colors" />
+                  </div>
+                </Card>
+              ))}
+              {checklistTemplates.length === 0 && (
+                <div className="py-10 text-center border-2 border-dashed rounded-2xl bg-slate-50/50">
+                  <p className="text-xs font-black uppercase text-slate-400">Nessun template configurato</p>
+                </div>
+              )}
             </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50"><Button variant="ghost" onClick={() => setIsTemplateModalOpen(false)}>Annulla</Button></DialogFooter>
+            <DialogFooter className="p-8 border-t bg-slate-50/50">
+              <Button variant="ghost" onClick={() => setIsTemplateModalOpen(false)} className="font-bold">Annulla</Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
 
