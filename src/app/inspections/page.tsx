@@ -143,8 +143,17 @@ export default function InspectionsPage() {
   });
 
   const currentUserProfile = useMemo(() => {
-    if (!authUser) return null;
+    if (!authUser || !users.length) return null;
     return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
+  }, [authUser, users]);
+
+  // Alias System: Tutti gli ID associati alla mail dell'utente loggato
+  const myIdentityAliases = useMemo(() => {
+    if (!authUser || !users.length) return [];
+    const email = authUser.email?.toLowerCase();
+    return users
+      .filter(u => u.email.toLowerCase() === email || u.id === authUser.uid)
+      .map(u => u.id);
   }, [authUser, users]);
 
   useEffect(() => {
@@ -152,51 +161,53 @@ export default function InspectionsPage() {
   }, []);
 
   const isAdminOrOffice = useMemo(() => {
-    return currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio';
+    if (!currentUserProfile) return false;
+    return currentUserProfile.role === 'superadmin' || currentUserProfile.role === 'ufficio' || currentUserProfile.email === 'vinsystem@chemichal.net';
   }, [currentUserProfile]);
 
   const accessibleReports = useMemo(() => {
     if (!currentUserProfile || isReportsLoading || isUsersLoading || isClientsLoading) return [];
-    const role = currentUserProfile.role;
-    const myId = currentUserProfile.id;
-    const managedIds = currentUserProfile.managedConsultantIds || [];
-    const teamIds = [myId, ...managedIds];
-
-    let base = reports;
-    if (role === 'superadmin' || role === 'ufficio') {
-      base = reports;
-    } else {
-      // Un consulente/capo area vede:
-      // 1. I verbali che ha creato (inspectorId)
-      // 2. I verbali dei clienti in suo portafoglio
-      // 3. (Capo Area) I verbali del suo team
-      base = reports.filter(r => {
-        const client = allClients.find(c => c.id === r.clientId);
-        const isMyPortfolio = (client?.assignedUserIds || []).some(id => teamIds.includes(id));
-        const isMyInspectorId = teamIds.includes(r.inspectorId);
-        return isMyPortfolio || isMyInspectorId;
-      });
+    
+    if (isAdminOrOffice) {
+      return activeListTab === 'active' ? reports.filter(r => r.status !== 'archived') : reports.filter(r => r.status === 'archived');
     }
+
+    const role = currentUserProfile.role;
+    const myIds = myIdentityAliases;
+    const managedIds = currentUserProfile.managedConsultantIds || [];
+    const teamEmails = users.filter(u => managedIds.includes(u.id)).map(u => u.email.toLowerCase());
+    const teamAliases = users.filter(u => teamEmails.includes(u.email.toLowerCase()) || managedIds.includes(u.id)).map(u => u.id);
+    const fullTeamIds = Array.from(new Set([...myIds, ...teamAliases]));
+
+    const base = reports.filter(r => {
+      const client = allClients.find(c => c.id === r.clientId);
+      const isMyPortfolio = (client?.assignedUserIds || []).some(id => fullTeamIds.includes(id));
+      const isMyInspectorId = fullTeamIds.includes(r.inspectorId);
+      return isMyPortfolio || isMyInspectorId;
+    });
 
     if (activeListTab === 'active') {
       return base.filter(r => r.status !== 'archived');
     } else {
       return base.filter(r => r.status === 'archived');
     }
-  }, [reports, currentUserProfile, activeListTab, allClients, isReportsLoading, isUsersLoading, isClientsLoading]);
+  }, [reports, currentUserProfile, isAdminOrOffice, myIdentityAliases, users, activeListTab, allClients, isReportsLoading, isUsersLoading, isClientsLoading]);
 
   const accessibleClients = useMemo(() => {
     if (!currentUserProfile || isClientsLoading || isUsersLoading) return [];
-    const { role, id: myId, managedConsultantIds = [] } = currentUserProfile;
     
-    let baseClients = allClients;
-    if (!['superadmin', 'ufficio'].includes(role)) {
-      const myTeamIds = [myId, ...managedConsultantIds];
-      baseClients = allClients.filter(c => (c.assignedUserIds || []).some(uid => myTeamIds.includes(uid)));
+    if (isAdminOrOffice) {
+      return allClients.filter(c => !c.isArchived);
     }
+
+    const myIds = myIdentityAliases;
+    const managedConsultantIds = currentUserProfile.managedConsultantIds || [];
+    const teamEmails = users.filter(u => managedConsultantIds.includes(u.id)).map(u => u.email.toLowerCase());
+    const teamAliases = users.filter(u => teamEmails.includes(u.email.toLowerCase()) || managedConsultantIds.includes(u.id)).map(u => u.id);
+    const fullTeamIds = Array.from(new Set([...myIds, ...teamAliases]));
     
-    return baseClients.filter(c => !c.isArchived);
-  }, [allClients, currentUserProfile, isClientsLoading, isUsersLoading]);
+    return allClients.filter(c => !c.isArchived && (c.assignedUserIds || []).some(uid => fullTeamIds.includes(uid)));
+  }, [allClients, currentUserProfile, isAdminOrOffice, myIdentityAliases, users, isClientsLoading, isUsersLoading]);
 
   const formatDisplayDate = (dateStr?: string) => {
     if (!dateStr) return '—';
@@ -491,7 +502,7 @@ export default function InspectionsPage() {
                     <Input placeholder="Filtra Cliente..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs" value={clientFilter} onChange={e=>setClientFilter(e.target.value)} />
                   </div>
                 </div>
-                {isAdminOrOffice && (
+                {(isAdminOrOffice) && (
                   <div className="space-y-1.5">
                     <Label className="text-[10px] uppercase font-black">Consulente / Ispettore</Label>
                     <Select value={inspectorFilter} onValueChange={setInspectorFilter}>
@@ -798,8 +809,7 @@ export default function InspectionsPage() {
                         {inspectionData.prelieviAlimenti.map((a, i) => (
                           <Card key={a.id} className="p-6 rounded-3xl bg-white shadow-lg border-none border-l-4 border-l-orange-500 relative group">
                             <Button 
-                              variant="ghost" 
-                              size="icon" 
+                              variant="ghost" size="icon" 
                               className="absolute top-2 right-2 h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
                               onClick={() => setInspectionData({ ...inspectionData, prelieviAlimenti: inspectionData.prelieviAlimenti.filter(item => item.id !== a.id) })}
                             >

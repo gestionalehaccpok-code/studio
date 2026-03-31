@@ -159,27 +159,47 @@ export default function ClientsPage() {
   }, []);
 
   const currentUserProfile = useMemo(() => {
-    if (!authUser) return null;
+    if (!authUser || !users.length) return null;
     return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
   }, [authUser, users]);
 
-  const isAdminOrOffice = currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio';
+  // Robust Identity Check: trova tutti gli ID associati all'email dell'utente corrente (gestione migrazione ID)
+  const myIdentityAliases = useMemo(() => {
+    if (!authUser || !users.length) return [];
+    const email = authUser.email?.toLowerCase();
+    return users
+      .filter(u => u.email.toLowerCase() === email || u.id === authUser.uid)
+      .map(u => u.id);
+  }, [authUser, users]);
+
+  const isAdminOrOffice = useMemo(() => {
+    if (!currentUserProfile) return false;
+    return currentUserProfile.role === 'superadmin' || currentUserProfile.role === 'ufficio' || currentUserProfile.email === 'vinsystem@chemichal.net';
+  }, [currentUserProfile]);
 
   const baseAccessibleClients = useMemo(() => {
     if (!currentUserProfile || isClientsLoading || isUsersLoading) return [];
-    const role = currentUserProfile.role;
-    const myId = currentUserProfile.id;
-    const managedIds = currentUserProfile.managedConsultantIds || [];
-
-    if (role === 'superadmin' || role === 'ufficio') {
+    
+    if (isAdminOrOffice) {
       return clients;
-    } else if (role === 'capo area') {
-      const myTeamIds = [myId, ...managedIds];
-      return clients.filter(c => (c.assignedUserIds || []).some(id => myTeamIds.includes(id)));
-    } else {
-      return clients.filter(c => (c.assignedUserIds || []).includes(myId));
     }
-  }, [clients, currentUserProfile, isClientsLoading, isUsersLoading]);
+
+    const role = currentUserProfile.role;
+    const myIds = myIdentityAliases;
+    
+    // Per i Capi Area, recuperiamo gli ID di tutti i consulenti gestiti (incluso se stessi)
+    const managedIds = currentUserProfile.managedConsultantIds || [];
+    const teamEmails = users.filter(u => managedIds.includes(u.id)).map(u => u.email.toLowerCase());
+    const teamAliases = users.filter(u => teamEmails.includes(u.email.toLowerCase()) || managedIds.includes(u.id)).map(u => u.id);
+    const fullTeamIds = Array.from(new Set([...myIds, ...teamAliases]));
+
+    if (role === 'capo area') {
+      return clients.filter(c => (c.assignedUserIds || []).some(id => fullTeamIds.includes(id)));
+    } else {
+      // Consulente semplice
+      return clients.filter(c => (c.assignedUserIds || []).some(id => myIds.includes(id)));
+    }
+  }, [clients, currentUserProfile, isAdminOrOffice, myIdentityAliases, users, isClientsLoading, isUsersLoading]);
 
   const filteredClientsList = useMemo(() => {
     const listByTab = activeTab === 'active' 
@@ -1096,7 +1116,7 @@ export default function ClientsPage() {
                     <ScrollArea className="h-full p-8 bg-slate-50/30">
                       <DocumentSection section="sicurezza" />
                     </ScrollArea>
-                  </TabsContent>
+                  </div>
                 </div>
               </Tabs>
             </div>
@@ -1463,8 +1483,8 @@ export default function ClientsPage() {
                   <div className="grid grid-cols-2 gap-12 mb-12">
                     <div className="space-y-3">
                       <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Azienda Ispezionata</h3>
-                      <p className="text-lg font-black text-slate-800">{selectedClient?.name}</p>
-                      <p className="text-xs text-slate-500 font-medium">{selectedClient?.address}, {selectedClient?.city}</p>
+                      <p className="text-lg font-black text-slate-800">{allClients.find(c=>c.id===viewingReport?.clientId)?.name}</p>
+                      <p className="text-xs text-slate-500 font-medium">{allClients.find(c=>c.id===viewingReport?.clientId)?.address}, {allClients.find(c=>c.id===viewingReport?.clientId)?.city}</p>
                     </div>
                     <div className="space-y-3 text-right">
                       <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Incaricato Tecnico</h3>

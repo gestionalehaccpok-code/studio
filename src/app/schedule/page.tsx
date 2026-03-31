@@ -230,39 +230,55 @@ export default function ScadenzarioPage() {
   };
 
   const currentUserProfile = useMemo(() => {
-    if (!authUser) return null;
+    if (!authUser || !users.length) return null;
     return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
   }, [authUser, users]);
 
-  const isAdminOrOffice = useMemo(() => currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio', [currentUserProfile]);
+  // Alias System: Tutti gli ID associati alla mail dell'utente loggato
+  const myIdentityAliases = useMemo(() => {
+    if (!authUser || !users.length) return [];
+    const email = authUser.email?.toLowerCase();
+    return users
+      .filter(u => u.email.toLowerCase() === email || u.id === authUser.uid)
+      .map(u => u.id);
+  }, [authUser, users]);
+
+  const isAdminOrOffice = useMemo(() => {
+    if (!currentUserProfile) return false;
+    return currentUserProfile.role === 'superadmin' || currentUserProfile.role === 'ufficio' || currentUserProfile.email === 'vinsystem@chemichal.net';
+  }, [currentUserProfile]);
+
   const isCapoArea = useMemo(() => currentUserProfile?.role === 'capo area', [currentUserProfile]);
-  const isConsultantOrCapo = useMemo(() => currentUserProfile?.role === 'consulente' || currentUserProfile?.role === 'capo area', [currentUserProfile]);
-  const isSuperadmin = useMemo(() => currentUserProfile?.role === 'superadmin', [currentUserProfile]);
 
   const accessibleClients = useMemo(() => {
     if (!currentUserProfile || isClientsLoading || isUsersLoading) return [];
-    const role = currentUserProfile.role;
-    const myId = currentUserProfile.id;
-    const managedIds = currentUserProfile.managedConsultantIds || [];
-
-    let baseClients = clients;
-    if (role === 'superadmin' || role === 'ufficio') baseClients = clients;
-    else if (role === 'capo area') {
-      const myTeamIds = [myId, ...managedIds];
-      baseClients = clients.filter(c => (c.assignedUserIds || []).some(id => myTeamIds.includes(id)));
-    } else {
-      baseClients = clients.filter(c => (c.assignedUserIds || []).includes(myId));
+    
+    if (isAdminOrOffice) {
+      return clients.filter(c => !c.isArchived);
     }
-    return baseClients.filter(c => !c.isArchived);
-  }, [clients, currentUserProfile, isClientsLoading, isUsersLoading]);
+
+    const myIds = myIdentityAliases;
+    const managedConsultantIds = currentUserProfile.managedConsultantIds || [];
+    const teamEmails = users.filter(u => managedConsultantIds.includes(u.id)).map(u => u.email.toLowerCase());
+    const teamAliases = users.filter(u => teamEmails.includes(u.email.toLowerCase()) || managedConsultantIds.includes(u.id)).map(u => u.id);
+    const fullTeamIds = Array.from(new Set([...myIds, ...teamAliases]));
+
+    if (currentUserProfile.role === 'capo area') {
+      return clients.filter(c => !c.isArchived && (c.assignedUserIds || []).some(id => fullTeamIds.includes(id)));
+    } else {
+      return clients.filter(c => !c.isArchived && (c.assignedUserIds || []).some(id => myIds.includes(id)));
+    }
+  }, [clients, currentUserProfile, isAdminOrOffice, myIdentityAliases, users, isClientsLoading, isUsersLoading]);
 
   const allPendingItems = useMemo(() => {
     if (!currentUserProfile || !isMounted || isJobsLoading || isClientsLoading || isUsersLoading) return [];
     const items: any[] = [];
-    const role = currentUserProfile.role;
-    const myId = currentUserProfile.id;
-    const managedIds = currentUserProfile.managedConsultantIds || [];
-    const teamIds = role === 'capo area' ? [myId, ...managedIds] : [myId];
+    
+    const myIds = myIdentityAliases;
+    const managedConsultantIds = currentUserProfile.managedConsultantIds || [];
+    const teamEmails = users.filter(u => managedConsultantIds.includes(u.id)).map(u => u.email.toLowerCase());
+    const teamAliases = users.filter(u => teamEmails.includes(u.email.toLowerCase()) || managedConsultantIds.includes(u.id)).map(u => u.id);
+    const fullTeamIds = Array.from(new Set([...myIds, ...teamAliases]));
 
     const scheduledJobs = jobs.filter(job => job.status === 'scheduled');
 
@@ -270,22 +286,24 @@ export default function ScadenzarioPage() {
       const client = clients.find(c => c.id === job.clientId);
       if (!client) return;
 
-      const isMyPortfolio = (client.assignedUserIds || []).some(id => teamIds.includes(id));
-      const isMyCreation = teamIds.includes(job.createdBy || "");
+      const isMyPortfolio = (client.assignedUserIds || []).some(id => fullTeamIds.includes(id));
+      const isMyCreation = fullTeamIds.includes(job.createdBy || "");
       
       const hasVisibility = isAdminOrOffice || isMyPortfolio || isMyCreation;
       if (!hasVisibility) return;
-
-      const consultantId = client.assignedUserIds?.find(id => {
-        const u = users.find(x => x.id === id);
-        return u && (u.role === 'consulente' || u.role === 'capo area');
-      });
-      const consultant = users.find(u => u.id === consultantId);
 
       if (job.items) {
         job.items.forEach((item, index) => {
           if (!item.plannedDeadline) return;
           
+          const isItemAssignedToMe = (item.assignedToIds || []).some(id => fullTeamIds.includes(id));
+          if (!isAdminOrOffice && !isMyPortfolio && !isMyCreation && !isItemAssignedToMe) return;
+
+          const consultantId = client.assignedUserIds?.find(id => {
+            const u = users.find(x => x.id === id);
+            return u && (u.role === 'consulente' || u.role === 'capo area');
+          });
+          const consultant = users.find(u => u.id === consultantId);
           const service = catalogServices.find(s => s.id === item.serviceId);
           const trainee = item.trainees && item.trainees.length > 0 ? item.trainees[0] : null;
 
@@ -317,7 +335,7 @@ export default function ScadenzarioPage() {
       }
     });
     return items;
-  }, [jobs, clients, isMounted, users, catalogServices, isAdminOrOffice, currentUserProfile, isJobsLoading, isClientsLoading, isUsersLoading]);
+  }, [jobs, clients, isMounted, users, catalogServices, isAdminOrOffice, currentUserProfile, myIdentityAliases, isJobsLoading, isClientsLoading, isUsersLoading]);
 
   const provincesInSelectedRegion = useMemo(() => {
     if (regionFilter === "all") return Array.from(new Set(allPendingItems.map(i => i.clientProvince?.toUpperCase()).filter(Boolean))).sort();

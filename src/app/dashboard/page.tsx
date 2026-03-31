@@ -74,42 +74,55 @@ export default function DashboardPage() {
   }, []);
 
   const currentUserProfile = useMemo(() => {
-    if (!authUser) return null;
+    if (!authUser || !users.length) return null;
     return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
   }, [authUser, users]);
 
-  const isSuperadmin = currentUserProfile?.role === 'superadmin';
-  const isOffice = currentUserProfile?.role === 'ufficio';
-  const isConsultant = currentUserProfile?.role === 'consulente' || currentUserProfile?.role === 'capo area';
-  const isAdminOrOffice = isSuperadmin || isOffice;
+  // Alias System: Tutti gli ID associati alla mail dell'utente loggato
+  const myIdentityAliases = useMemo(() => {
+    if (!authUser || !users.length) return [];
+    const email = authUser.email?.toLowerCase();
+    return users
+      .filter(u => u.email.toLowerCase() === email || u.id === authUser.uid)
+      .map(u => u.id);
+  }, [authUser, users]);
+
+  const isAdminOrOffice = useMemo(() => {
+    if (!currentUserProfile) return false;
+    return currentUserProfile.role === 'superadmin' || currentUserProfile.role === 'ufficio' || currentUserProfile.email === 'vinsystem@chemichal.net';
+  }, [currentUserProfile]);
 
   const accessibleData = useMemo(() => {
     if (!currentUserProfile || !isMounted) return { jobs: [], clients: [] };
-    const role = currentUserProfile.role; const myId = currentUserProfile.id; const managedIds = currentUserProfile.managedConsultantIds || [];
-    let filteredJobs = jobs; let filteredClients = clients;
-    if (role === 'superadmin' || role === 'ufficio') {
-      filteredJobs = jobs;
-      filteredClients = clients;
+    
+    if (isAdminOrOffice) {
+      return { jobs, clients };
     }
-    else if (role === 'capo area') {
-      const myTeamIds = [myId, ...managedIds];
-      filteredClients = clients.filter(c => (c.assignedUserIds || []).some(id => myTeamIds.includes(id)));
-      filteredJobs = jobs.filter(j => myTeamIds.includes(j.createdBy || "") || filteredClients.some(c => c.id === j.clientId));
-    } else {
-      filteredClients = clients.filter(c => (c.assignedUserIds || []).includes(myId));
-      filteredJobs = jobs.filter(j => j.createdBy === myId || filteredClients.some(c => c.id === j.clientId));
-    }
+
+    const role = currentUserProfile.role;
+    const myIds = myIdentityAliases;
+    const managedConsultantIds = currentUserProfile.managedConsultantIds || [];
+    const teamEmails = users.filter(u => managedConsultantIds.includes(u.id)).map(u => u.email.toLowerCase());
+    const teamAliases = users.filter(u => teamEmails.includes(u.email.toLowerCase()) || managedConsultantIds.includes(u.id)).map(u => u.id);
+    const fullTeamIds = Array.from(new Set([...myIds, ...teamAliases]));
+
+    let filteredClients = clients.filter(c => (c.assignedUserIds || []).some(id => fullTeamIds.includes(id)));
+    let filteredJobs = jobs.filter(j => 
+      fullTeamIds.includes(j.createdBy || "") || 
+      filteredClients.some(c => c.id === j.clientId)
+    );
+
     return { jobs: filteredJobs, clients: filteredClients };
-  }, [currentUserProfile, jobs, clients, isMounted]);
+  }, [currentUserProfile, isAdminOrOffice, myIdentityAliases, users, jobs, clients, isMounted]);
 
   const officeStats = useMemo(() => {
-    if (!isMounted || !currentUserProfile || (!isOffice && !isSuperadmin)) return null;
+    if (!isMounted || !currentUserProfile || !isAdminOrOffice) return null;
 
     const activeOrScheduled = jobs.filter(j => j.status !== 'draft' && j.status !== 'archived');
     
     const totalOfficeTasks = activeOrScheduled.filter(j => (j.globalAssignedToIds || []).length > 0).length;
-    const myTasks = activeOrScheduled.filter(j => (j.globalAssignedToIds || []).includes(currentUserProfile.id)).length;
-    const myInProgress = activeOrScheduled.filter(j => (j.globalAssignedToIds || []).includes(currentUserProfile.id) && j.globalStatus === 'in_progress').length;
+    const myTasks = activeOrScheduled.filter(j => (j.globalAssignedToIds || []).some(id => myIdentityAliases.includes(id))).length;
+    const myInProgress = activeOrScheduled.filter(j => (j.globalAssignedToIds || []).some(id => myIdentityAliases.includes(id)) && j.globalStatus === 'in_progress').length;
     const officeSuspended = activeOrScheduled.filter(j => (j.globalAssignedToIds || []).length > 0 && (j.items || []).some(item => item.status === 'suspended')).length;
 
     return [
@@ -120,22 +133,20 @@ export default function DashboardPage() {
       { name: "Anagrafica Clienti", value: clients.length.toString(), icon: Building2, color: "text-sidebar-foreground", bg: "bg-slate-100", description: "Totale database aziendale" },
       { name: "Completate", value: activeOrScheduled.filter(j => j.globalStatus === 'completed').length.toString(), icon: CheckCircle2, color: "text-purple-600", bg: "bg-purple-100", description: "Pratiche evase" },
     ];
-  }, [jobs, clients, currentUserProfile, isMounted, isOffice, isSuperadmin]);
+  }, [jobs, clients, currentUserProfile, myIdentityAliases, isMounted, isAdminOrOffice]);
 
   const stats = useMemo(() => {
-    if (!isMounted || !startDate || !endDate || (!isConsultant && !isSuperadmin)) return [];
+    if (!isMounted || !startDate || !endDate || !currentUserProfile) return [];
     
     const start = startOfDay(parseISO(startDate)); 
     const end = endOfDay(parseISO(endDate)); 
     const now = new Date();
     
-    // Filtro contratti per Fatturato: include attivi e archiviati, esclude bozze e movimenti tecnici puri
     const jobsInPeriod = accessibleData.jobs.filter(job => {
       const jobDate = parseISO(job.startDate);
       return (job.status !== 'draft' && job.status !== 'scheduled') && isWithinInterval(jobDate, { start, end });
     });
 
-    // Fatturato Periodo: Imponibile + IVA 22%
     const totalRevenue = jobsInPeriod.reduce((acc, job) => acc + (job.value + (job.value * 0.22)), 0);
     
     let daIncassareTotal = 0; 
@@ -146,7 +157,6 @@ export default function DashboardPage() {
     accessibleData.jobs.forEach(job => {
       if (job.status === 'draft') return;
       
-      // Calcolo residui incassi: include sia i contratti attivi che quelli archiviati
       if (job.status === 'active' || job.status === 'archived') {
         const taxable = job.value || 0;
         const totalLordo = taxable + (taxable * 0.22);
@@ -158,13 +168,9 @@ export default function DashboardPage() {
         if (residual > 0.01) {
           const jobDate = parseISO(job.startDate);
           const daysPassed = differenceInDays(now, jobDate);
-          
-          // Insoluti Globali: a prescindere dal periodo impostato, se stipulati > 60gg fa
           if (daysPassed > 60) {
             insolutiTotal += residual;
           } 
-          
-          // Da Incassare: solo per i contratti stipulati nel periodo di filtro corrente
           if (isWithinInterval(jobDate, { start, end })) {
             daIncassareTotal += residual;
           }
@@ -193,12 +199,11 @@ export default function DashboardPage() {
       { name: "Scadenze Eseguite", value: completedDeadlines.toString(), icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-100", description: "Interventi chiusi nel periodo" },
       { name: "Nuovi Clienti", value: newClients.toString(), icon: UserPlus, color: "text-purple-600", bg: "bg-purple-100", description: "Acquisiti nel periodo" },
     ];
-  }, [accessibleData, startDate, endDate, isMounted, isConsultant, isSuperadmin]);
+  }, [accessibleData, startDate, endDate, isMounted, currentUserProfile]);
 
   const analyticalData = useMemo(() => {
     if (!isMounted) return null;
     
-    // Include anche archiviati nell'analisi statistica dei servizi
     const activeAndArchived = accessibleData.jobs.filter(job => job.status === 'active' || job.status === 'archived');
     const serviceCount: Record<string, number> = {};
     let totalItemsCount = 0;
@@ -270,7 +275,7 @@ export default function DashboardPage() {
           </Card>
         </div>
 
-        {(isOffice || isSuperadmin) && officeStats && (
+        {isAdminOrOffice && officeStats && (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             {officeStats.map((stat) => (
               <Card key={stat.name} className="shadow-sm border-none bg-white hover:ring-2 ring-primary/10 transition-all overflow-hidden">
@@ -289,7 +294,7 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {(isConsultant || isSuperadmin) && (
+        {(currentUserProfile?.role === 'consulente' || currentUserProfile?.role === 'capo area' || isSuperadmin) && (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {stats.map((stat) => (
               <Card key={stat.name} className="shadow-sm border-none bg-card hover:ring-2 ring-primary/10 transition-all cursor-default overflow-hidden">

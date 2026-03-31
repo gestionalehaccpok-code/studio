@@ -264,30 +264,45 @@ export default function ContrattiPage() {
   }, []);
 
   const currentUserProfile = useMemo(() => {
-    if (!authUser) return null;
+    if (!authUser || !allUsers.length) return null;
     return allUsers.find(u => u.id === authUser.uid) || allUsers.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
   }, [authUser, allUsers]);
 
-  const isAdminOrOffice = useMemo(() => currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio', [currentUserProfile]);
+  // Alias System: Tutti gli ID associati alla mail dell'utente loggato
+  const myIdentityAliases = useMemo(() => {
+    if (!authUser || !allUsers.length) return [];
+    const email = authUser.email?.toLowerCase();
+    return allUsers
+      .filter(u => u.email.toLowerCase() === email || u.id === authUser.uid)
+      .map(u => u.id);
+  }, [authUser, allUsers]);
+
+  const isAdminOrOffice = useMemo(() => {
+    if (!currentUserProfile) return false;
+    return currentUserProfile.role === 'superadmin' || currentUserProfile.role === 'ufficio' || currentUserProfile.email === 'vinsystem@chemichal.net';
+  }, [currentUserProfile]);
+
   const isCapoArea = useMemo(() => currentUserProfile?.role === 'capo area', [currentUserProfile]);
 
   const accessibleClientsForSearch = useMemo(() => {
     if (!currentUserProfile || isClientsLoading || isUsersLoading) return [];
-    const role = currentUserProfile.role;
-    const myId = currentUserProfile.id;
-    const managedIds = currentUserProfile.managedConsultantIds || [];
-
-    let baseClients = allClients;
-    if (role === 'superadmin' || role === 'ufficio') {
-      baseClients = allClients;
-    } else if (role === 'capo area') {
-      const myTeamIds = [myId, ...managedIds];
-      baseClients = allClients.filter(c => (c.assignedUserIds || []).some(id => myTeamIds.includes(id)));
-    } else {
-      baseClients = allClients.filter(c => (c.assignedUserIds || []).includes(myId));
+    
+    if (isAdminOrOffice) {
+      return allClients.filter(c => !c.isArchived);
     }
-    return baseClients.filter(c => !c.isArchived);
-  }, [allClients, currentUserProfile, isClientsLoading, isUsersLoading]);
+
+    const myIds = myIdentityAliases;
+    const managedConsultantIds = currentUserProfile.managedConsultantIds || [];
+    const teamEmails = allUsers.filter(u => managedConsultantIds.includes(u.id)).map(u => u.email.toLowerCase());
+    const teamAliases = allUsers.filter(u => teamEmails.includes(u.email.toLowerCase()) || managedConsultantIds.includes(u.id)).map(u => u.id);
+    const fullTeamIds = Array.from(new Set([...myIds, ...teamAliases]));
+
+    if (currentUserProfile.role === 'capo area') {
+      return allClients.filter(c => !c.isArchived && (c.assignedUserIds || []).some(id => fullTeamIds.includes(id)));
+    } else {
+      return allClients.filter(c => !c.isArchived && (c.assignedUserIds || []).some(id => myIds.includes(id)));
+    }
+  }, [allClients, currentUserProfile, isAdminOrOffice, myIdentityAliases, allUsers, isClientsLoading, isUsersLoading]);
 
   const previousTraineesOfClient = useMemo(() => {
     if (!newContractData.clientId) return [];
@@ -320,8 +335,10 @@ export default function ContrattiPage() {
   const accessibleQuotes = useMemo(() => {
     if (!currentUserProfile || !isMounted) return [];
     if (isAdminOrOffice) return quotes;
-    return quotes.filter(q => q.createdBy === currentUserProfile.id);
-  }, [quotes, currentUserProfile, isMounted, isAdminOrOffice]);
+    
+    const myIds = myIdentityAliases;
+    return quotes.filter(q => myIds.includes(q.createdBy));
+  }, [quotes, currentUserProfile, isMounted, isAdminOrOffice, myIdentityAliases]);
 
   const calculateContractValue = (items: ContractLineItem[]) => {
     return items.reduce((acc, item) => {
@@ -347,19 +364,18 @@ export default function ContrattiPage() {
     if (!isMounted || !currentUserProfile || isJobsLoading || isClientsLoading || isUsersLoading) return [];
     
     let baseJobs = allJobs;
-    const role = currentUserProfile.role;
-    const myId = currentUserProfile.id;
-    const managedIds = currentUserProfile.managedConsultantIds || [];
+    
+    if (!isAdminOrOffice) {
+      const myIds = myIdentityAliases;
+      const managedConsultantIds = currentUserProfile.managedConsultantIds || [];
+      const teamEmails = allUsers.filter(u => managedConsultantIds.includes(u.id)).map(u => u.email.toLowerCase());
+      const teamAliases = allUsers.filter(u => teamEmails.includes(u.email.toLowerCase()) || managedConsultantIds.includes(u.id)).map(u => u.id);
+      const fullTeamIds = Array.from(new Set([...myIds, ...teamAliases]));
 
-    // Logica di visibilità: Creator o Client Portfolio
-    if (role === 'superadmin' || role === 'ufficio') {
-      baseJobs = allJobs;
-    } else {
-      const teamIds = role === 'capo area' ? [myId, ...managedIds] : [myId];
       baseJobs = allJobs.filter(j => {
         const client = allClients.find(c => c.id === j.clientId);
-        const isMyPortfolio = (client?.assignedUserIds || []).some(id => teamIds.includes(id));
-        const isMyCreation = teamIds.includes(j.createdBy || "");
+        const isMyPortfolio = (client?.assignedUserIds || []).some(id => fullTeamIds.includes(id));
+        const isMyCreation = fullTeamIds.includes(j.createdBy || "");
         return isMyPortfolio || isMyCreation;
       });
     }
@@ -405,7 +421,7 @@ export default function ContrattiPage() {
 
       return matchesProtocol && matchesClient && matchesCreator && matchesPayment && matchesDate;
     }).sort((a, b) => b.id.localeCompare(a.id));
-  }, [allJobs, allClients, isMounted, protocolFilter, clientFilter, creatorFilter, paymentStatusFilter, dateFrom, dateTo, activeListTab, currentUserProfile, isJobsLoading, isClientsLoading, isUsersLoading]);
+  }, [allJobs, allClients, isMounted, protocolFilter, clientFilter, creatorFilter, paymentStatusFilter, dateFrom, dateTo, activeListTab, currentUserProfile, myIdentityAliases, allUsers, isAdminOrOffice, isJobsLoading, isClientsLoading, isUsersLoading]);
 
   const paginatedJobs = useMemo(() => {
     const startIndex = (currentPage - 1) * pageSize;
@@ -422,11 +438,15 @@ export default function ContrattiPage() {
     if (!currentUserProfile) return [];
     if (isAdminOrOffice) return allUsers.filter(u => u.role !== 'ufficio');
     if (isCapoArea) {
-      const teamIds = [currentUserProfile.id, ...(currentUserProfile.managedConsultantIds || [])];
-      return allUsers.filter(u => teamIds.includes(u.id));
+      const myIds = myIdentityAliases;
+      const managedConsultantIds = currentUserProfile.managedConsultantIds || [];
+      const teamEmails = allUsers.filter(u => managedConsultantIds.includes(u.id)).map(u => u.email.toLowerCase());
+      const teamAliases = allUsers.filter(u => teamEmails.includes(u.email.toLowerCase()) || managedConsultantIds.includes(u.id)).map(u => u.id);
+      const fullTeamIds = Array.from(new Set([...myIds, ...teamAliases]));
+      return allUsers.filter(u => fullTeamIds.includes(u.id));
     }
     return [];
-  }, [allUsers, currentUserProfile, isAdminOrOffice, isCapoArea]);
+  }, [allUsers, currentUserProfile, isAdminOrOffice, isCapoArea, myIdentityAliases]);
 
   const wizardInstallments = useMemo(() => {
     if (!newContractData.installmentsCount || newContractData.installmentsCount <= 1) return [];
@@ -1239,7 +1259,7 @@ export default function ContrattiPage() {
                     </Select>
                   </div>
                 )}
-                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Stato Incasis</Label><Select value={paymentStatusFilter} onValueChange={setPaymentStatusFilter}><SelectTrigger><SelectValue placeholder="Tutti" /></SelectTrigger><SelectContent><SelectItem value="all">Tutti</SelectItem><SelectItem value="saldato">Saldato</SelectItem><SelectItem value="da_incassare">Da Incassare</SelectItem><SelectItem value="insoluto">Insoluto</SelectItem></SelectContent></Select></div>
+                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Stato Incassis</Label><Select value={paymentStatusFilter} onValueChange={setPaymentStatusFilter}><SelectTrigger><SelectValue placeholder="Tutti" /></SelectTrigger><SelectContent><SelectItem value="all">Tutti</SelectItem><SelectItem value="saldato">Saldato</SelectItem><SelectItem value="da_incassare">Da Incassare</SelectItem><SelectItem value="insoluto">Insoluto</SelectItem></SelectContent></Select></div>
                 <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Dal</Label><Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} /></div>
                 <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Al</Label><Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} /></div>
                 <Button variant="ghost" size="sm" onClick={() => { setProtocolFilter(""); setClientFilter(""); setCreatorFilter("all"); setPaymentStatusFilter("all"); setDateFrom(""); setDateTo(""); }} className="text-[10px] font-black uppercase">Reset</Button>
