@@ -379,7 +379,7 @@ export default function OfficeTasksPage() {
           <div className="grid grid-cols-3 gap-4">
             <Card className="bg-white border-none shadow-sm px-6 py-3 flex flex-col items-center justify-center text-center"><span className="text-[10px] font-black uppercase text-slate-400">In Attesa</span><span className="text-2xl font-black">{stats.pending}</span></Card>
             <Card className="bg-white border-none shadow-sm px-6 py-3 flex flex-col items-center justify-center text-center"><span className="text-[10px] font-black uppercase text-blue-400">In Corso</span><span className="text-2xl font-black text-blue-600">{stats.inProgress}</span></Card>
-            <Card className="bg-white border-none shadow-sm px-6 py-3 flex flex-col items-center justify-center text-center"><span className="text-[10px] font-black uppercase text-green-400">Eseguite</span><span className="text-2xl font-black text-green-600">{stats.completed}</span></Card>
+            <Card className="bg-white border-none shadow-sm px-6 py-3 flex flex-col items-center justify-center text-center"><span className="text-[10px] font-black uppercase text-green-400">Completate</span><span className="text-2xl font-black text-green-600">{stats.completed}</span></Card>
           </div>
         </div>
 
