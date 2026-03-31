@@ -97,7 +97,6 @@ export default function OfficeTasksPage() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [consultantFilter, setConsultantFilter] = useState("all");
   const [expandedTasks, setExpandedTasks] = useState<string[]>([]);
-  const [viewingContractId, setViewingContractId] = useState<string | null>(null);
   
   // States for Checklist Management
   const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
@@ -125,16 +124,6 @@ export default function OfficeTasksPage() {
   }, [authUser, users]);
 
   const isAdminOrOffice = useMemo(() => currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio', [currentUserProfile]);
-
-  const formatDisplayDate = (dateStr?: string) => {
-    if (!dateStr || dateStr.trim() === '') return '—';
-    try {
-      if (dateStr.includes('-')) return format(parseISO(dateStr), 'dd/MM/yyyy');
-      return dateStr;
-    } catch (e) {
-      return dateStr;
-    }
-  };
 
   const globalTasks = useMemo(() => {
     if (!currentUserProfile || !isMounted) return [];
@@ -250,6 +239,16 @@ export default function OfficeTasksPage() {
     }
 
     updateJob(contractId, { items: updatedItems, globalChecklist: updatedGlobalChecklist, globalStatus: newGlobalStatus });
+  };
+
+  const toggleAssignment = (contractId: string, userId: string) => {
+    const job = jobs.find(j => j.id === contractId);
+    if (!job) return;
+    const current = job.globalAssignedToIds || [];
+    const next = current.includes(userId) 
+      ? current.filter(id => id !== userId) 
+      : [...current, userId];
+    updateJob(job.id, { globalAssignedToIds: next });
   };
 
   const handleAddCustomCheck = (contractId: string, itemIdx: number | 'global') => {
@@ -422,7 +421,45 @@ export default function OfficeTasksPage() {
                       <TableRow className="bg-slate-50/50">
                         <TableCell colSpan={6} className="p-0">
                           <div className="p-10 border-b border-primary/10 space-y-12 animate-in slide-in-from-top-4 duration-500">
-                            {/* Layout Orizzontale a Bande: Checklist Amministrativa */}
+                            
+                            {/* Card Assegnazione Team Operativo */}
+                            <div className="max-w-5xl">
+                              <Card className="border-none shadow-md bg-white rounded-[2rem] overflow-hidden">
+                                <CardHeader className="bg-slate-50/80 border-b py-4">
+                                  <div className="flex items-center gap-3">
+                                    <div className="p-2 bg-blue-600 text-white rounded-xl shadow-sm">
+                                      <Users className="h-5 w-5" />
+                                    </div>
+                                    <div>
+                                      <CardTitle className="text-sm font-black uppercase tracking-tight">Assegnazione Team Operativo</CardTitle>
+                                      <CardDescription className="text-[10px] font-bold uppercase">Seleziona i membri dell'ufficio incaricati della pratica</CardDescription>
+                                    </div>
+                                  </div>
+                                </CardHeader>
+                                <CardContent className="p-6">
+                                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                                    {users.filter(u => u.role === 'ufficio' || u.role === 'superadmin').map(u => (
+                                      <div 
+                                        key={u.id} 
+                                        className={cn(
+                                          "flex items-center space-x-3 p-3 rounded-xl border transition-all cursor-pointer hover:bg-slate-50",
+                                          (task.globalAssignedToIds || []).includes(u.id) ? "border-blue-600 bg-blue-50 ring-1 ring-blue-100" : "border-slate-100"
+                                        )}
+                                        onClick={() => toggleAssignment(task.id, u.id)}
+                                      >
+                                        <Checkbox checked={(task.globalAssignedToIds || []).includes(u.id)} onCheckedChange={() => toggleAssignment(task.id, u.id)} />
+                                        <div className="flex flex-col min-w-0">
+                                          <span className="text-xs font-black text-slate-700 uppercase truncate">{u.name}</span>
+                                          <span className="text-[8px] font-bold text-muted-foreground uppercase">{u.role}</span>
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </CardContent>
+                              </Card>
+                            </div>
+
+                            {/* Checklist Amministrativa */}
                             <div className="space-y-6 max-w-5xl">
                               <div className="flex items-center justify-between border-b pb-3">
                                 <h4 className="text-[11px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><ShieldCheck className="h-4 w-4" /> Checklist Operativa Globale</h4>
@@ -466,7 +503,7 @@ export default function OfficeTasksPage() {
 
                             <Separator className="max-w-5xl" />
 
-                            {/* Layout Orizzontale a Bande: Checklist per Prestazione */}
+                            {/* Checklist per Prestazione */}
                             <div className="space-y-8 max-w-5xl">
                               <div className="flex items-center justify-between border-b pb-3">
                                 <h4 className="text-[11px] font-black uppercase text-slate-500 flex items-center gap-2 tracking-widest"><Layers className="h-4 w-4" /> Checklist Tecniche per Servizio</h4>
@@ -503,7 +540,7 @@ export default function OfficeTasksPage() {
                                               {editingCheckId === chk.id ? (
                                                 <div className="flex gap-1">
                                                   <Input className="h-7 text-[10px] font-bold" value={editingCheckLabel} onChange={e=>setEditingCheckLabel(e.target.value)} autoFocus />
-                                                  <Button size="sm" className="h-7 px-1.5" onClick={() => handleUpdateCheckLabel(task.id, idx)}><Check className="h-3 w-3" /></Button>
+                                                  <Button size="sm" className="h-7 px-1.5" onClick={handleUpdateCheckLabel ? () => handleUpdateCheckLabel(task.id, idx) : undefined}><Check className="h-3 w-3" /></Button>
                                                 </div>
                                               ) : (
                                                 <div className="space-y-0.5">

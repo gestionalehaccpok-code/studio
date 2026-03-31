@@ -1180,57 +1180,6 @@ export default function ContrattiPage() {
                 </div>
                 
                 <div className="flex items-center gap-6">
-                  <div className="flex flex-col items-end gap-2">
-                    <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Assegnazione Team</Label>
-                    <div className="flex items-center gap-2">
-                      <div className="flex -space-x-2 overflow-hidden mr-2">
-                        {(selectedOperationalContract?.globalAssignedToIds || []).map(uid => {
-                          const u = allUsers.find(x => x.id === uid);
-                          return (
-                            <TooltipProvider key={uid}>
-                              <Tooltip>
-                                <TooltipTrigger asChild>
-                                  <Avatar className="h-8 w-8 border-2 border-white ring-1 ring-slate-100 shadow-sm cursor-help">
-                                    <AvatarFallback className="bg-primary/10 text-primary font-black text-[10px] uppercase">
-                                      {u?.name.substring(0, 2)}
-                                    </AvatarFallback>
-                                  </Avatar>
-                                </TooltipTrigger>
-                                <TooltipContent className="bg-slate-800 text-white border-none p-2 rounded-lg">
-                                  <p className="text-[10px] font-black uppercase">{u?.name}</p>
-                                </TooltipContent>
-                              </Tooltip>
-                            </TooltipProvider>
-                          );
-                        })}
-                      </div>
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <Button variant="outline" size="icon" className="h-8 w-8 rounded-full border-dashed border-2 text-slate-400 hover:text-primary hover:border-primary transition-all">
-                            <Plus className="h-4 w-4" />
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-64 p-4 border-none shadow-2xl rounded-2xl" align="end">
-                          <div className="space-y-4">
-                            <h4 className="text-xs font-black uppercase text-slate-500 border-b pb-2">Gestione Incaricati</h4>
-                            <ScrollArea className="h-[200px]">
-                              <div className="space-y-2 pr-4">
-                                {allUsers.filter(u => u.role === 'ufficio' || u.role === 'superadmin').map(u => (
-                                  <div key={u.id} className="flex items-center space-x-3 p-2 rounded-xl hover:bg-slate-50 transition-colors cursor-pointer" onClick={() => toggleAssignment(u.id)}>
-                                    <Checkbox checked={(selectedOperationalContract?.globalAssignedToIds || []).includes(u.id)} onCheckedChange={() => toggleAssignment(u.id)} />
-                                    <Label className="text-xs font-bold text-slate-700 cursor-pointer uppercase">{u.name}</Label>
-                                  </div>
-                                ))}
-                              </div>
-                            </ScrollArea>
-                          </div>
-                        </PopoverContent>
-                      </Popover>
-                    </div>
-                  </div>
-                  
-                  <Separator orientation="vertical" className="h-10" />
-                  
                   <div className="text-right space-y-1">
                     <p className="text-[9px] font-black uppercase text-slate-400">Avanzamento Globale</p>
                     <div className="flex items-center gap-3">
@@ -1245,7 +1194,44 @@ export default function ContrattiPage() {
             </DialogHeader>
             <div className="flex-1 overflow-hidden bg-slate-50/30">
               <ScrollArea className="h-full">
-                <div className="p-10 space-y-12">
+                <div className="p-10 space-y-8">
+                  {/* Card Assegnazione Team Operativo */}
+                  <div className="max-w-5xl mx-auto">
+                    <Card className="border-none shadow-md bg-white rounded-[2rem] overflow-hidden">
+                      <CardHeader className="bg-slate-50/80 border-b py-4">
+                        <div className="flex items-center gap-3">
+                          <div className="p-2 bg-blue-600 text-white rounded-xl shadow-sm">
+                            <Users className="h-5 w-5" />
+                          </div>
+                          <div>
+                            <CardTitle className="text-sm font-black uppercase tracking-tight">Assegnazione Team Operativo</CardTitle>
+                            <CardDescription className="text-[10px] font-bold uppercase">Seleziona i membri dell'ufficio incaricati della pratica</CardDescription>
+                          </div>
+                        </div>
+                      </CardHeader>
+                      <CardContent className="p-6">
+                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                          {allUsers.filter(u => u.role === 'ufficio' || u.role === 'superadmin').map(u => (
+                            <div 
+                              key={u.id} 
+                              className={cn(
+                                "flex items-center space-x-3 p-3 rounded-xl border transition-all cursor-pointer hover:bg-slate-50",
+                                (selectedOperationalContract?.globalAssignedToIds || []).includes(u.id) ? "border-blue-600 bg-blue-50 ring-1 ring-blue-100" : "border-slate-100"
+                              )}
+                              onClick={() => toggleAssignment(u.id)}
+                            >
+                              <Checkbox checked={(selectedOperationalContract?.globalAssignedToIds || []).includes(u.id)} onCheckedChange={() => toggleAssignment(u.id)} />
+                              <div className="flex flex-col min-w-0">
+                                <span className="text-xs font-black text-slate-700 uppercase truncate">{u.name}</span>
+                                <span className="text-[8px] font-bold text-muted-foreground uppercase">{u.role}</span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+
                   {/* Checklist Amministrativa (Horizontal Full Width) */}
                   <div className="max-w-5xl mx-auto space-y-6">
                     <div className="flex items-center justify-between border-b pb-3">
