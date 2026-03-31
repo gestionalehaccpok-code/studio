@@ -153,6 +153,7 @@ export default function ContrattiPage() {
 
   // Wizard State
   const [wizardStep, setStep] = useState(1);
+  const [clientSearch, setClientSearch] = useState("");
   const [isCreatingNewClient, setIsCreatingNewClient] = useState(false);
   const [newClientData, setNewClientData] = useState<Partial<Client>>({ name: "", vatNumber: "", email: "", city: "", address: "", assignedUserIds: [] });
   const [newContractData, setNewContractData] = useState<Partial<Contract>>({
@@ -450,6 +451,7 @@ export default function ContrattiPage() {
 
   const resetWizard = () => {
     setStep(1); setEditingJobId(null);
+    setClientSearch("");
     setNewContractData({ clientId: "", title: "", type: "consulenza", startDate: format(new Date(), 'yyyy-MM-dd'), items: [], clauses: [], value: 0, initialPayment: 0, paymentMethod: "bonifico", installmentsCount: 1, globalAssignedToIds: [] });
     setSignatureMethod('grafica'); setHasSignature(false); setOtpSent(false); setEnteredOtp("");
   };
@@ -1258,7 +1260,7 @@ export default function ContrattiPage() {
                 ) : (
                   <>
                     <Button variant="outline" className="font-black px-8 rounded-2xl h-14 border-primary text-primary" onClick={() => handleSaveContract('draft')}>Salva in Bozza</Button>
-                    <Button onClick={() => handleSaveContract('active')} disabled={signatureMethod === 'grafica' ? !hasSignature : enteredOtp !== randomOtp} className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-lg shadow-primary/20 gap-2">Finalizza Contratto <CheckCircle2 className="h-5 w-5" /></Button>
+                    <Button onClick={handleSaveContract('active')} disabled={signatureMethod === 'grafica' ? !hasSignature : enteredOtp !== randomOtp} className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-lg shadow-primary/20 gap-2">Finalizza Contratto <CheckCircle2 className="h-5 w-5" /></Button>
                   </>
                 )}
               </div>
