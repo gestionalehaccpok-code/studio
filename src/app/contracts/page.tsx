@@ -334,7 +334,13 @@ export default function ContrattiPage() {
     const job = allJobs.find(j => j.id === viewingPaymentsId);
     if (!job || !newPaymentAmount) return;
 
-    const newPayment: PaymentEntry = { id: `PAY-${Date.now()}`, date: newPaymentDate, amount: parseFloat(newPaymentAmount), method: newPaymentMethod, note: newPaymentNote };
+    const newPayment: PaymentEntry = { 
+      id: `PAY-${Date.now()}`, 
+      date: newPaymentDate, 
+      amount: parseFloat(newPaymentAmount), 
+      method: newPaymentMethod, 
+      note: newPaymentNote 
+    };
     const updatedPayments = [...(job.payments || []), newPayment];
     const totalDue = (job.value || 0) * 1.22;
     const totalPaid = (job.initialPayment || 0) + updatedPayments.reduce((acc, p) => acc + p.amount, 0) + (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
@@ -516,7 +522,7 @@ export default function ContrattiPage() {
                     <div className="space-y-6">
                       <h4 className="text-xs font-black uppercase text-slate-500 border-b pb-2 flex items-center gap-2"><Wallet className="h-4 w-4" /> Registra Incasso Rapido</h4>
                       <Card className="p-6 bg-white border-none shadow-md rounded-[2rem] space-y-4">
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           <div className="space-y-1.5">
                             <Label className="text-[10px] font-black uppercase text-slate-400">Importo (€)</Label>
                             <Input type="number" step="0.01" className="h-11 font-black text-primary" value={newPaymentAmount} onChange={e=>setNewPaymentAmount(e.target.value)} />
@@ -525,9 +531,58 @@ export default function ContrattiPage() {
                             <Label className="text-[10px] font-black uppercase text-slate-400">Data Incasso</Label>
                             <Input type="date" className="h-11" value={newPaymentDate} onChange={e=>setNewPaymentDate(e.target.value)} />
                           </div>
+                          <div className="md:col-span-2 space-y-1.5">
+                            <Label className="text-[10px] font-black uppercase text-slate-400">Metodologia di Pagamento</Label>
+                            <Select value={newPaymentMethod} onValueChange={setNewPaymentMethod}>
+                              <SelectTrigger className="h-11 font-bold">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="contanti">Contanti</SelectItem>
+                                <SelectItem value="assegno">Assegno</SelectItem>
+                                <SelectItem value="bonifico">Bonifico</SelectItem>
+                                <SelectItem value="carta_credito">Carta di Credito</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
                         </div>
                         <Button className="w-full h-12 rounded-xl font-black gap-2" onClick={handleAddPayment} disabled={!newPaymentAmount}><Plus className="h-4 w-4" /> Aggiungi Pagamento</Button>
                       </Card>
+
+                      <div className="space-y-4">
+                        <h4 className="text-xs font-black uppercase text-slate-500 border-b pb-2 flex items-center gap-2"><History className="h-4 w-4" /> Storico Incassi</h4>
+                        {selectedPaymentContract?.payments && selectedPaymentContract.payments.length > 0 ? (
+                          <div className="space-y-2">
+                            {selectedPaymentContract.payments.map((p) => (
+                              <Card key={p.id} className="p-4 bg-white border-none shadow-sm flex items-center justify-between group">
+                                <div className="flex items-center gap-3">
+                                  <div className="p-2 bg-slate-100 rounded-lg text-slate-500">
+                                    <Clock className="h-4 w-4" />
+                                  </div>
+                                  <div>
+                                    <p className="font-black text-sm text-slate-800">€{p.amount.toLocaleString('it-IT')}</p>
+                                    <p className="text-[10px] font-bold text-slate-400 uppercase">{p.date} • {p.method.replace('_', ' ')}</p>
+                                  </div>
+                                </div>
+                                {p.note && (
+                                  <TooltipProvider>
+                                    <Tooltip>
+                                      <TooltipTrigger>
+                                        <Info className="h-4 w-4 text-slate-300" />
+                                      </TooltipTrigger>
+                                      <TooltipContent className="bg-slate-800 text-white border-none p-3 rounded-xl max-w-[200px]">
+                                        <p className="text-[10px] font-medium leading-relaxed">{p.note}</p>
+                                      </TooltipContent>
+                                    </Tooltip>
+                                  </TooltipProvider>
+                                )}
+                              </Card>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-[10px] italic text-muted-foreground text-center py-4">Nessun incasso registrato.</p>
+                        )}
+                      </div>
                     </div>
 
                     <div className="space-y-6">
