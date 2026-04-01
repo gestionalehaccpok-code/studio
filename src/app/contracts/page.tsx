@@ -183,6 +183,12 @@ export default function ContrattiPage() {
     officeNotes: ""
   });
 
+  // Trainee States
+  const [traineeForm, setTraineeForm] = useState<TraineeInfo>({ name: "", jobRole: "", birthPlace: "", birthDate: "", email: "", phone: "", isFree: false });
+  const [editingTraineeId, setEditingTraineeId] = useState<{ itemIdx: number, traineeId: string } | null>(null);
+  const [isScanningTrainees, setIsScanningTrainees] = useState(false);
+  const [targetTraineeItemIdx, setTargetTraineeItemIdx] = useState<number | null>(null);
+
   const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
 
   // Payment Management
@@ -230,10 +236,15 @@ export default function ContrattiPage() {
 
   const accessibleClientsForWizard = useMemo(() => {
     if (!currentUserProfile || isClientsLoading) return [];
+    
+    // Gli utenti amministratori vedono tutti i clienti attivi
     if (isAdminOrOffice) return allClients.filter(c => !c.isArchived);
 
+    const role = currentUserProfile.role;
     const myIds = myIdentityAliases;
     const managedIds = currentUserProfile.managedConsultantIds || [];
+    
+    // Capo Area: vede i propri clienti + quelli del suo team
     const fullTeamIds = Array.from(new Set([...myIds, ...managedIds]));
 
     return allClients.filter(c => 
@@ -349,12 +360,111 @@ export default function ContrattiPage() {
     return list;
   }, [newContractData.installmentsCount, newContractData.initialPayment, grandTotal, newContractData.startDate]);
 
+  // Trainee Handlers
+  const handleTraineeAiScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || targetTraineeItemIdx === null) return;
+
+    setIsScanningTrainees(true);
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      const base64 = event.target?.result as string;
+      try {
+        const result = await extractTraineeData({ imageDataUri: base64 });
+        if (result.trainees && result.trainees.length > 0) {
+          const extracted = result.trainees[0];
+          setTraineeForm({
+            ...traineeForm,
+            name: extracted.name || "",
+            birthPlace: extracted.birthPlace || "",
+            birthDate: extracted.birthDate || "",
+            email: extracted.email || traineeForm.email,
+            phone: extracted.phone || traineeForm.phone,
+          });
+          toast({ title: "Dati Estratti con AI", description: "Verifica e aggiungi il corsista." });
+        }
+      } catch (err) {
+        toast({ title: "Errore Scansione", variant: "destructive" });
+      } finally {
+        setIsScanningTrainees(false);
+        if (traineeFileInputRef.current) traineeFileInputRef.current.value = "";
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleTraineeExcelImport = (e: React.ChangeEvent<HTMLInputElement>, itemIdx: number) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      const bstr = evt.target?.result;
+      const wb = XLSX.read(bstr, { type: 'binary', cellDates: true });
+      const wsname = wb.SheetNames[0];
+      const ws = wb.Sheets[wsname];
+      const data = XLSX.utils.sheet_to_json(ws);
+      
+      const importedTrainees = data.map((row: any) => {
+        const findKey = (search: string) => 
+          Object.keys(row).find(k => k.toLowerCase().replace(/\s/g, '') === search.toLowerCase().replace(/\s/g, ''));
+        
+        const getName = () => row[findKey('nominativo')] || row[findKey('nome')] || "";
+        const getJob = () => row[findKey('mansione')] || "";
+        const getBirthPlace = () => row[findKey('luogodinascita')] || row[findKey('luogo')] || "";
+        const getBirthDate = () => {
+          const val = row[findKey('datadinascita')] || row[findKey('data')] || "";
+          if (val instanceof Date) return format(val, 'yyyy-MM-dd');
+          return val;
+        };
+        const getEmail = () => row[findKey('email')] || "";
+        const getPhone = () => row[findKey('telefono')] || row[findKey('cellulare')] || "";
+
+        return {
+          id: `TRN-XLS-${Date.now()}-${Math.random()}`,
+          name: String(getName()),
+          jobRole: String(getJob()),
+          birthPlace: String(getBirthPlace()),
+          birthDate: String(getBirthDate()),
+          email: String(getEmail()),
+          phone: String(getPhone()),
+          isFree: false
+        };
+      }).filter(t => t.name);
+
+      if (importedTrainees.length > 0) {
+        const nextItems = [...(newContractData.items || [])];
+        nextItems[itemIdx].trainees = [...(nextItems[itemIdx].trainees || []), ...importedTrainees];
+        setNewContractData({ ...newContractData, items: nextItems });
+        toast({ title: "Importazione Completata", description: `Caricati ${importedTrainees.length} corsisti.` });
+      }
+    };
+    reader.readAsBinaryString(file);
+    if (traineeExcelInputRef.current) traineeExcelInputRef.current.value = "";
+  };
+
+  const handleAddOrUpdateTrainee = (itemIdx: number) => {
+    if (!traineeForm.name) return;
+    const nextItems = [...(newContractData.items || [])];
+    const currentItem = nextItems[itemIdx];
+    let nextTrainees = currentItem.trainees || [];
+
+    if (editingTraineeId && editingTraineeId.itemIdx === itemIdx) {
+      nextTrainees = nextTrainees.map(t => t.id === editingTraineeId.traineeId ? { ...traineeForm, id: t.id } : t);
+      setEditingTraineeId(null);
+    } else {
+      nextTrainees = [...nextTrainees, { ...traineeForm, id: `T-${Date.now()}` }];
+    }
+
+    nextItems[itemIdx].trainees = nextTrainees;
+    setNewContractData({ ...newContractData, items: nextItems });
+    setTraineeForm({ name: "", birthPlace: "", birthDate: "", jobRole: "", email: "", phone: "", isFree: false });
+  };
+
   const handleSaveContract = async (status: 'active' | 'draft') => {
     if (!currentUserProfile) return;
 
     let targetClientId = newContractData.clientId;
 
-    // Se è un nuovo cliente manuale, lo creiamo prima
     if (clientCreationMode === 'manual' && !editingJobId) {
       const newId = `CLI-${Date.now()}`;
       const clientPayload: Client = {
@@ -383,7 +493,7 @@ export default function ContrattiPage() {
     const finalContract: Contract = { 
       ...newContractData, 
       id: uniqueId, 
-      clientId: targetClientId,
+      clientId: targetClientId!,
       status, 
       value: adjustedTotal, 
       createdBy: newContractData.createdBy || currentUserProfile.id, 
@@ -408,6 +518,8 @@ export default function ContrattiPage() {
     setNewClientData({ name: "", vatNumber: "", email: "", city: "", address: "", province: "", assignedUserIds: [] });
     setNewContractData({ clientId: "", title: "", type: "consulenza", startDate: format(new Date(), 'yyyy-MM-dd'), items: [], clauses: [], value: 0, initialPayment: 0, paymentMethod: "bonifico", installmentsCount: 1, globalAssignedToIds: [], attachments: [], officeNotes: "", adjustmentType: 'none', adjustmentPercentage: 0 });
     setSignatureMethod('grafica'); setHasSignature(false); setOtpSent(false); setEnteredOtp("");
+    setTraineeForm({ name: "", jobRole: "", birthPlace: "", birthDate: "", email: "", phone: "", isFree: false });
+    setEditingTraineeId(null);
   };
 
   const handleNextStep = () => {
@@ -741,22 +853,87 @@ export default function ContrattiPage() {
                 <ScrollArea className="h-full p-10">
                   <div className="max-w-4xl mx-auto space-y-6 pb-12">
                     <h3 className="text-xl font-black uppercase tracking-tight px-2 flex items-center gap-2"><Layers className="h-5 w-5 text-primary" /> Configurazione Righe Pratica</h3>
-                    {(newContractData.items || []).map((item, idx) => (
-                      <Card key={idx} className="p-8 bg-white border-none shadow-lg rounded-[2rem] flex flex-col md:flex-row items-center justify-between gap-8 relative overflow-hidden">
-                        <div className="absolute top-0 left-0 w-1.5 h-full bg-primary" />
-                        <div className="flex-1 min-w-0">
-                          <p className="font-black uppercase text-base text-slate-800 leading-tight mb-1">{item.name}</p>
-                          <p className="text-[10px] font-bold text-primary uppercase opacity-70 tracking-widest">{item.serviceId}</p>
-                        </div>
-                        <div className="flex items-center gap-8 shrink-0">
-                          <div className="space-y-2 text-center"><Label className="text-[10px] font-black uppercase text-slate-400">Quantità</Label><Input type="number" min={1} className="w-20 h-11 text-center font-black rounded-xl bg-slate-50 border-none shadow-inner" value={item.qty} onChange={e => { const next = [...(newContractData.items||[])]; next[idx].qty = parseInt(e.target.value) || 1; setNewContractData({...newContractData, items: next}); }} /></div>
-                          <div className="space-y-2 text-right"><Label className="text-[10px] font-black uppercase text-slate-400">Prezzo Un. (€)</Label><div className="relative"><Euro className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" /><Input type="number" step="0.01" className="w-32 h-11 text-right font-black text-primary rounded-xl bg-slate-50 border-none shadow-inner pl-9" value={item.price} onChange={e => { const next = [...(newContractData.items||[])]; next[idx].price = parseFloat(e.target.value) || 0; setNewContractData({...newContractData, items: next}); }} /></div></div>
-                          <Button variant="ghost" size="icon" className="h-11 w-11 text-destructive hover:bg-red-50 rounded-xl" onClick={() => setNewContractData({...newContractData, items: newContractData.items?.filter((_, i)=>i!==idx)})}>
-                            <Trash2 className="h-5 w-5" />
-                          </Button>
-                        </div>
-                      </Card>
-                    ))}
+                    {(newContractData.items || []).map((item, idx) => {
+                      const serviceInfo = catalogServices.find(s => s.id === item.serviceId);
+                      const isFormazione = serviceInfo?.type === 'formazione' || item.name.toLowerCase().includes('corso');
+                      const isEditingCurrent = editingTraineeId?.itemIdx === idx;
+
+                      return (
+                        <Card key={idx} className="p-8 bg-white border-none shadow-lg rounded-[2rem] flex flex-col gap-8 relative overflow-hidden">
+                          <div className="absolute top-0 left-0 w-1.5 h-full bg-primary" />
+                          <div className="flex flex-col md:flex-row items-center justify-between gap-8">
+                            <div className="flex-1 min-w-0">
+                              <p className="font-black uppercase text-base text-slate-800 leading-tight mb-1">{item.name}</p>
+                              <p className="text-[10px] font-bold text-primary uppercase opacity-70 tracking-widest">{item.serviceId}</p>
+                            </div>
+                            <div className="flex items-center gap-8 shrink-0">
+                              <div className="space-y-2 text-center"><Label className="text-[10px] font-black uppercase text-slate-400">Quantità</Label><Input type="number" min={1} className="w-20 h-11 text-center font-black rounded-xl bg-slate-50 border-none shadow-inner" value={item.qty} onChange={e => { const next = [...(newContractData.items||[])]; next[idx].qty = parseInt(e.target.value) || 1; setNewContractData({...newContractData, items: next}); }} /></div>
+                              <div className="space-y-2 text-right"><Label className="text-[10px] font-black uppercase text-slate-400">Prezzo Un. (€)</Label><div className="relative"><Euro className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" /><Input type="number" step="0.01" className="w-32 h-11 text-right font-black text-primary rounded-xl bg-slate-50 border-none shadow-inner pl-9" value={item.price} onChange={e => { const next = [...(newContractData.items||[])]; next[idx].price = parseFloat(e.target.value) || 0; setNewContractData({...newContractData, items: next}); }} /></div></div>
+                              <Button variant="ghost" size="icon" className="h-11 w-11 text-destructive hover:bg-red-50 rounded-xl" onClick={() => setNewContractData({...newContractData, items: newContractData.items?.filter((_, i)=>i!==idx)})}>
+                                <Trash2 className="h-5 w-5" />
+                              </Button>
+                            </div>
+                          </div>
+
+                          {isFormazione && (
+                            <div className="pt-6 border-t border-dashed space-y-6">
+                              <div className="flex items-center justify-between">
+                                <h5 className="text-[10px] font-black uppercase text-primary flex items-center gap-2"><Users className="h-4 w-4" /> Gestione Corsisti ({item.trainees?.length || 0})</h5>
+                                <div className="flex gap-2">
+                                  <Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-green-600 text-green-600" onClick={() => { setTargetTraineeItemIdx(idx); traineeExcelInputRef.current?.click(); }}>
+                                    <FileSpreadsheet className="h-3 w-3" /> Importa Excel
+                                  </Button>
+                                  <Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-primary text-primary" onClick={() => { setTargetTraineeItemIdx(idx); traineeFileInputRef.current?.click(); }} disabled={isScanningTrainees}>
+                                    {isScanningTrainees ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scan className="h-3 w-3" />} Scan AI ID/PDF
+                                  </Button>
+                                </div>
+                              </div>
+                              
+                              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                {item.trainees?.map((t, tIdx) => (
+                                  <div key={t.id || tIdx} className="p-4 bg-slate-50 rounded-2xl flex items-center justify-between border group/t transition-all hover:ring-2 ring-primary/10">
+                                    <div className="min-w-0 pr-2">
+                                      <div className="flex items-center gap-2">
+                                        <p className="text-xs font-black uppercase truncate">{t.name}</p>
+                                        {t.isFree && <Badge className="bg-green-600 text-[7px] h-4">OMAGGIO</Badge>}
+                                      </div>
+                                      <p className="text-[9px] font-bold text-muted-foreground uppercase">{t.jobRole} • {t.birthPlace} ({t.birthDate})</p>
+                                    </div>
+                                    <div className="flex gap-1 opacity-0 group-hover/t:opacity-100 transition-opacity">
+                                      <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => { setTraineeForm({...t}); setEditingTraineeId({ itemIdx: idx, traineeId: t.id! }); }}><Edit2 className="h-4 w-4" /></Button>
+                                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => { 
+                                        const nextItems = [...(newContractData.items || [])];
+                                        nextItems[idx].trainees = nextItems[idx].trainees?.filter((_, ti)=>ti!==tIdx); 
+                                        setNewContractData({ ...newContractData, items: nextItems });
+                                      }}><X className="h-4 w-4" /></Button>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+
+                              <div className={cn("p-6 rounded-3xl border border-dashed space-y-4 transition-colors", isEditingCurrent ? "bg-primary/5 border-primary/30" : "bg-slate-50/50 border-slate-200")}>
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Nominativo</Label><Input className="h-9 text-xs" value={traineeForm.name} onChange={e=>setTraineeForm({...traineeForm, name:e.target.value})} /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Mansione</Label><Input className="h-9 text-xs" value={traineeForm.jobRole} onChange={e=>setTraineeForm({...traineeForm, jobRole:e.target.value})} /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Luogo Nascita</Label><Input className="h-9 text-xs" value={traineeForm.birthPlace} onChange={e=>setTraineeForm({...traineeForm, birthPlace:e.target.value})} /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Data Nascita</Label><Input type="date" className="h-9 text-xs" value={traineeForm.birthDate} onChange={e=>setTraineeForm({...traineeForm, birthDate:e.target.value})} /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Email</Label><Input type="email" className="h-9 text-xs" value={traineeForm.email} onChange={e=>setTraineeForm({...traineeForm, email:e.target.value})} /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Telefono</Label><Input className="h-9 text-xs" value={traineeForm.phone} onChange={e=>setTraineeForm({...traineeForm, phone:e.target.value})} /></div>
+                                </div>
+                                <div className="flex items-center space-x-2 py-2">
+                                  <Checkbox id={`free-${idx}`} checked={traineeForm.isFree} onCheckedChange={(val)=>setTraineeForm({...traineeForm, isFree: !!val})} />
+                                  <Label htmlFor={`free-${idx}`} className="text-[10px] font-black uppercase cursor-pointer">Partecipazione a titolo gratuito (Omaggio)</Label>
+                                </div>
+                                <Button variant={isEditingCurrent ? "default" : "outline"} className="w-full h-10 font-bold gap-2" onClick={() => handleAddOrUpdateTrainee(idx)}>
+                                  {isEditingCurrent ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />} 
+                                  {isEditingCurrent ? "Salva Modifiche" : "Aggiungi Corsista"}
+                                </Button>
+                              </div>
+                            </div>
+                          )}
+                        </Card>
+                      );
+                    })}
                   </div>
                 </ScrollArea>
               )}
@@ -784,7 +961,7 @@ export default function ContrattiPage() {
                             </div>
                           )}
 
-                          <Separator />
+                          <Separator className="bg-slate-100" />
 
                           <div className="space-y-4">
                             <div className="grid grid-cols-2 gap-4">
@@ -801,7 +978,7 @@ export default function ContrattiPage() {
                       </Card>
 
                       <div className="p-10 rounded-[2.5rem] bg-primary text-white shadow-2xl space-y-10 flex flex-col justify-center animate-in slide-in-from-right-4 duration-500">
-                        <p className="text-[10px] font-black uppercase opacity-70 tracking-widest text-center">Analisi Finanziaria Proposta</p>
+                        <p className="text-[10px] font-black uppercase opacity-70 tracking-widest text-center">Riepilogo Proposta Economica</p>
                         <div className="space-y-8">
                           <div className="flex justify-between items-end border-b border-white/20 pb-4">
                             <div><p className="text-[9px] font-bold uppercase opacity-60">Imponibile Rettificato</p><p className="text-3xl font-bold">€{adjustedTotal.toLocaleString('it-IT')}</p></div>
@@ -858,7 +1035,7 @@ export default function ContrattiPage() {
                         {(newContractData.attachments || []).map((file, i) => (
                           <div key={i} className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl border border-slate-100 group">
                             <div className="flex items-center gap-3 min-w-0">
-                              <div className="p-2 bg-white rounded-lg border shadow-sm text-primary"><FileText className="h-5 w-5" /></div>
+                              <div className="p-2 bg-white rounded-lg border shadow-sm text-primary"><FileText className="h-4 w-4" /></div>
                               <div className="flex flex-col min-w-0"><span className="text-xs font-bold truncate">{file.name}</span><span className="text-[9px] font-black text-slate-400 uppercase">{file.size}</span></div>
                             </div>
                             <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => setNewContractData({...newContractData, attachments: newContractData.attachments?.filter((_, idx)=>idx!==i)})}>
@@ -923,7 +1100,7 @@ export default function ContrattiPage() {
                               else {
                                 if (mailSettings?.enabled && targetEmail) {
                                   setIsSendingMail(true);
-                                  try { await sendOtpEmail(mailSettings, targetEmail, code, 'contratto'); toast({ title: "Email Inviata" }); }
+                                  try { await sendOtpEmail(mailSettings, targetEmail!, code, 'contratto'); toast({ title: "Email Inviata" }); }
                                   catch (err) { window.location.href = `mailto:${targetEmail}?subject=Codice Validazione&body=${encodeURIComponent(msg)}`; }
                                   finally { setIsSendingMail(false); }
                                 } else if (targetEmail) window.location.href = `mailto:${targetEmail}?subject=Codice Validazione&body=${encodeURIComponent(msg)}`;
@@ -964,7 +1141,7 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* MODALE VISUALIZZAZIONE CONTRATTO (OCCHIO) */}
+        {/* MODALE VISUALIZZAZIONE CONTRATTO */}
         <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
           <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
@@ -1090,8 +1267,8 @@ export default function ContrattiPage() {
                             </div>
                           </div>
                           <div className="text-right space-y-1">
-                            <h1 className="text-3xl font-black tracking-tighter uppercase text-slate-900">Contratto Servizi</h1>
-                            <p className="text-sm font-black text-primary">Protocollo: {selectedViewContract?.id}</p>
+                            <h1 className="text-3xl font-black tracking-tighter uppercase text-slate-900 leading-none">Contratto Servizi</h1>
+                            <p className="text-sm font-black text-primary uppercase">Protocollo: {selectedViewContract?.id}</p>
                             <p className="text-[10px] font-bold text-slate-400">Data Sottoscrizione: {selectedViewContract?.startDate ? format(parseISO(selectedViewContract.startDate), 'dd-MM-yyyy') : 'N/D'}</p>
                           </div>
                         </div>
@@ -1504,8 +1681,20 @@ export default function ContrattiPage() {
         </Dialog>
 
         {/* Hidden Inputs */}
-        <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*,.pdf" onChange={() => {}} />
-        <input type="file" className="hidden" ref={traineeExcelInputRef} accept=".xlsx,.xls" onChange={() => {}} />
+        <input 
+          type="file" 
+          className="hidden" 
+          ref={traineeFileInputRef} 
+          accept="image/*,.pdf" 
+          onChange={handleTraineeAiScan} 
+        />
+        <input 
+          type="file" 
+          className="hidden" 
+          ref={traineeExcelInputRef} 
+          accept=".xlsx,.xls" 
+          onChange={(e) => targetTraineeItemIdx !== null && handleTraineeExcelImport(e, targetTraineeItemIdx)} 
+        />
         <input type="file" className="hidden" ref={attachmentInputRef} onChange={handleUploadAttachment} />
       </div>
     </DashboardLayout>
