@@ -261,6 +261,9 @@ export interface Quote {
   expiryDate: string;
   notes?: string;
   createdBy: string;
+  validityMonths?: number;
+  deliveryTerms?: string;
+  paymentTerms?: string;
 }
 
 export interface WorkOrder {

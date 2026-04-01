@@ -35,7 +35,10 @@ import {
   ListFilter,
   ChevronDown,
   Pencil,
-  Loader2
+  Loader2,
+  ShieldCheck,
+  CreditCard,
+  Truck
 } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { useQuotes } from "@/lib/contexts/QuotesContext";
@@ -45,7 +48,7 @@ import { useUsers } from "@/lib/contexts/UsersContext";
 import { useNotifications } from "@/lib/contexts/NotificationsContext";
 import { useUser } from "@/firebase";
 import { useToast } from "@/hooks/use-toast";
-import { format, addDays, parseISO, startOfDay, endOfDay, isWithinInterval } from "date-fns";
+import { format, addDays, addMonths, parseISO, startOfDay, endOfDay, isWithinInterval } from "date-fns";
 import { Quote, ContractLineItem, Service, Client } from "@/lib/types";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { 
@@ -120,7 +123,10 @@ export default function QuotesPage() {
     items: [],
     adjustmentType: 'none',
     adjustmentPercentage: 0,
-    notes: ""
+    notes: "",
+    validityMonths: 1,
+    deliveryTerms: "Da concordare post accettazione",
+    paymentTerms: "Bonifico Bancario / Assegno circolare"
   });
 
   const [newClientData, setNewClientData] = useState<Partial<Client>>({
@@ -238,11 +244,14 @@ export default function QuotesPage() {
   const handleSaveQuote = () => {
     if (!currentUserProfile) return;
 
+    const expiryDate = format(addMonths(new Date(), formData.validityMonths || 1), 'yyyy-MM-dd');
+
     if (editingQuoteId) {
       const updatedQuote = {
         ...formData,
         value: adjustedTotal,
-        items: formData.items || []
+        items: formData.items || [],
+        expiryDate
       };
       updateQuote(editingQuoteId, updatedQuote);
       toast({ title: "Preventivo Aggiornato" });
@@ -253,7 +262,7 @@ export default function QuotesPage() {
         status: 'pending',
         value: adjustedTotal,
         createdAt: new Date().toISOString(),
-        expiryDate: format(addDays(new Date(), 30), 'yyyy-MM-dd'),
+        expiryDate,
         createdBy: currentUserProfile.id,
         items: formData.items || []
       } as Quote;
@@ -304,7 +313,10 @@ export default function QuotesPage() {
       items: [],
       adjustmentType: 'none',
       adjustmentPercentage: 0,
-      notes: ""
+      notes: "",
+      validityMonths: 1,
+      deliveryTerms: "Da concordare post accettazione",
+      paymentTerms: "Bonifico Bancario / Assegno circolare"
     });
     setNewClientData({ name: "", vatNumber: "", email: "", city: "", address: "", province: "", assignedUserIds: [] });
     setClientSearch("");
@@ -345,11 +357,22 @@ export default function QuotesPage() {
               .no-print { display: none !important; }
               body { -webkit-print-color-adjust: exact; }
               tr { page-break-inside: avoid; }
+              .card-no-break { page-break-inside: avoid; }
             }
           </style>
         </head>
         <body>
-          ${content.outerHTML}
+          <div class="p-10 flex flex-col items-center">
+            ${content.outerHTML}
+          </div>
+          <script>
+            window.onload = () => {
+              setTimeout(() => {
+                window.print();
+                window.close();
+              }, 500);
+            };
+          </script>
         </body>
       </html>
     `);
@@ -541,10 +564,10 @@ export default function QuotesPage() {
                 </div>
                 <div>
                   <DialogTitle className="text-2xl font-black">{editingQuoteId ? 'Modifica Preventivo' : 'Emissione Proposta Commerciale'}</DialogTitle>
-                  <p className="text-xs text-primary font-bold uppercase">Step {wizardStep} di 4</p>
+                  <p className="text-xs text-primary font-bold uppercase">Step {wizardStep} di 5</p>
                 </div>
               </div>
-              <div className="flex gap-1.5">{[1,2,3,4].map(s => (<div key={s} className={cn("h-2 w-10 rounded-full transition-all duration-500", s <= wizardStep ? "bg-primary" : "bg-slate-200")} />))}</div>
+              <div className="flex gap-1.5">{[1,2,3,4,5].map(s => (<div key={s} className={cn("h-2 w-10 rounded-full transition-all duration-500", s <= wizardStep ? "bg-primary" : "bg-slate-200")} />))}</div>
             </DialogHeader>
 
             <div className="flex-1 overflow-hidden bg-slate-50/30">
@@ -761,6 +784,69 @@ export default function QuotesPage() {
 
               {wizardStep === 4 && (
                 <ScrollArea className="h-full p-10">
+                  <div className="max-w-4xl mx-auto space-y-8 pb-12">
+                    <div className="space-y-2 px-2">
+                      <h3 className="text-xl font-black uppercase tracking-tight flex items-center gap-2">
+                        <Truck className="h-5 w-5 text-primary" /> Condizioni di Fornitura
+                      </h3>
+                      <p className="text-xs text-muted-foreground font-medium">Definisci i termini temporali e le modalità della proposta.</p>
+                    </div>
+
+                    <Card className="p-8 rounded-[2.5rem] bg-white border-none shadow-lg space-y-8">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <div className="space-y-3">
+                          <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Validità Offerta</Label>
+                          <Select value={formData.validityMonths?.toString()} onValueChange={v => setFormData({...formData, validityMonths: parseInt(v)})}>
+                            <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold">
+                              <SelectValue placeholder="Seleziona..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="1">1 Mese (Standard)</SelectItem>
+                              <SelectItem value="2">2 Mesi</SelectItem>
+                              <SelectItem value="3">3 Mesi</SelectItem>
+                              <SelectItem value="6">6 Mesi</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-3">
+                          <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Tempi di Erogazione</Label>
+                          <Input 
+                            placeholder="es. Entro 15gg lavorativi..." 
+                            className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold"
+                            value={formData.deliveryTerms}
+                            onChange={e => setFormData({...formData, deliveryTerms: e.target.value})}
+                          />
+                        </div>
+                      </div>
+                      <div className="space-y-3">
+                        <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Modalità di Pagamento</Label>
+                        <Input 
+                          placeholder="es. Bonifico Bancario / Assegno..." 
+                          className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold"
+                          value={formData.paymentTerms}
+                          onChange={e => setFormData({...formData, paymentTerms: e.target.value})}
+                        />
+                      </div>
+                    </Card>
+
+                    <div className="bg-blue-50 border border-blue-100 p-6 rounded-[2rem] flex items-start gap-4">
+                      <div className="p-2 bg-white rounded-xl shadow-sm text-primary">
+                        <Info className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <p className="text-xs font-black text-blue-800 uppercase mb-1">Informazione</p>
+                        <p className="text-[11px] text-blue-600 leading-relaxed font-medium">
+                          Queste clausole verranno riportate testualmente nella sezione "Condizioni di Fornitura" del documento finale. 
+                          La data di scadenza del preventivo verrà calcolata automaticamente sommando i mesi di validità alla data odierna.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </ScrollArea>
+              )}
+
+              {wizardStep === 5 && (
+                <ScrollArea className="h-full p-10">
                   <div className="max-w-4xl mx-auto space-y-10 pb-20">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
                       <Card className="p-8 rounded-[2.5rem] bg-white border-none shadow-xl space-y-8">
@@ -801,7 +887,7 @@ export default function QuotesPage() {
                         <MessageSquare className="h-4 w-4" />
                         <Label className="text-[11px] font-black uppercase tracking-widest">Note e Condizioni Particolari</Label>
                       </div>
-                      <Textarea value={formData.notes} onChange={e=>setFormData({...formData, notes: e.target.value})} placeholder="Specifica validità temporale, tempi di erogazione o esclusioni..." className="min-h-[120px] rounded-[1.5rem] border-none bg-slate-50 shadow-inner p-6 text-base font-medium" />
+                      <Textarea value={formData.notes} onChange={e=>setFormData({...formData, notes: e.target.value})} placeholder="Specifica ulteriori dettagli non inclusi negli step precedenti..." className="min-h-[120px] rounded-[1.5rem] border-none bg-slate-50 shadow-inner p-6 text-base font-medium" />
                     </Card>
                   </div>
                 </ScrollArea>
@@ -813,7 +899,7 @@ export default function QuotesPage() {
                 {wizardStep === 1 ? "Annulla" : "Indietro"}
               </Button>
               <div className="flex gap-3">
-                {wizardStep < 4 ? (
+                {wizardStep < 5 ? (
                   <Button onClick={handleNextStep} className="font-black h-12 px-12 rounded-xl gap-2 shadow-lg">
                     Prosegui <ArrowRight className="h-4 w-4" />
                   </Button>
@@ -931,11 +1017,11 @@ export default function QuotesPage() {
                   <div className="grid grid-cols-2 gap-12 mb-16" style={{ pageBreakInside: 'avoid' }}>
                     <div className="space-y-4">
                       <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Condizioni di Fornitura</h3>
-                      <div className="p-5 bg-slate-50 rounded-2xl border border-slate-200 text-[10px] leading-relaxed text-slate-600">
-                        <p>• La presente offerta ha validità di 30 giorni dalla data di emissione.</p>
-                        <p>• I prezzi indicati sono al netto di IVA 22%.</p>
-                        <p>• Tempi di erogazione: da concordare post accettazione della proposta.</p>
-                        <p>• Modalità di pagamento: Bonifico Bancario / Assegno circolare.</p>
+                      <div className="p-5 bg-slate-50 rounded-2xl border border-slate-200 text-[10px] leading-relaxed text-slate-600 space-y-2">
+                        <p>• <strong>Validità Offerta:</strong> {viewingQuote?.validityMonths || 1} Mese/i dalla data di emissione.</p>
+                        <p>• <strong>Tempi di Erogazione:</strong> {viewingQuote?.deliveryTerms || 'Da concordare'}.</p>
+                        <p>• <strong>Modalità di Pagamento:</strong> {viewingQuote?.paymentTerms || 'Bonifico Bancario / Assegno'}.</p>
+                        <p>• <strong>Regime Fiscale:</strong> I prezzi si intendono al netto di IVA 22%.</p>
                         {viewingQuote?.notes && (
                           <div className="mt-4 pt-4 border-t border-dashed border-slate-300">
                             <p className="font-black text-slate-800 mb-1 uppercase text-[9px]">Note Specifiche:</p>
@@ -950,7 +1036,7 @@ export default function QuotesPage() {
                         <span>€{viewingQuote?.value?.toLocaleString('it-IT')}</span>
                       </div>
                       <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-                        <span>IVA 22%</span>
+                        <span>IVA (22%)</span>
                         <span>€{(viewingQuote?.value! * 0.22).toLocaleString('it-IT')}</span>
                       </div>
                       <div className="h-px bg-slate-300 my-2"></div>
