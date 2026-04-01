@@ -73,7 +73,8 @@ import {
   FileDown,
   Smartphone,
   CalendarDays,
-  StickyNote
+  StickyNote,
+  CopyPlus
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -189,6 +190,10 @@ export default function ContrattiPage() {
   const [isScanningTrainees, setIsScanningTrainees] = useState(false);
   const [targetTraineeItemIdx, setTargetTraineeItemIdx] = useState<number | null>(null);
 
+  // Copy trainees dialog
+  const [isImportTraineesOpen, setIsImportTraineesOpen] = useState(false);
+  const [targetItemIdxForImport, setTargetItemIdxForImport] = useState<number | null>(null);
+
   const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
 
   // Payment Management
@@ -245,7 +250,7 @@ export default function ContrattiPage() {
     const managedIds = currentUserProfile.managedConsultantIds || [];
     
     // Capo Area: vede i propri clienti + quelli del suo team
-    const fullTeamIds = Array.from(new Set([...myIds, ...managedIds]));
+    const fullTeamIds = Array.from(new Set([...myIds, ...teamAliases]));
 
     return allClients.filter(c => 
       !c.isArchived && 
@@ -433,7 +438,9 @@ export default function ContrattiPage() {
 
       if (importedTrainees.length > 0) {
         const nextItems = [...(newContractData.items || [])];
-        nextItems[itemIdx].trainees = [...(nextItems[itemIdx].trainees || []), ...importedTrainees];
+        const nextTrainees = [...(nextItems[itemIdx].trainees || []), ...importedTrainees];
+        nextItems[itemIdx].trainees = nextTrainees;
+        nextItems[itemIdx].qty = nextTrainees.length; // Auto sync qty
         setNewContractData({ ...newContractData, items: nextItems });
         toast({ title: "Importazione Completata", description: `Caricati ${importedTrainees.length} corsisti.` });
       }
@@ -456,8 +463,32 @@ export default function ContrattiPage() {
     }
 
     nextItems[itemIdx].trainees = nextTrainees;
+    nextItems[itemIdx].qty = nextTrainees.length; // Auto sync qty
     setNewContractData({ ...newContractData, items: nextItems });
     setTraineeForm({ name: "", birthPlace: "", birthDate: "", jobRole: "", email: "", phone: "", isFree: false });
+  };
+
+  const handleCopyTrainees = (sourceItemIdx: number, targetItemIdx: number) => {
+    const nextItems = [...(newContractData.items || [])];
+    const sourceTrainees = nextItems[sourceItemIdx].trainees || [];
+    
+    if (sourceTrainees.length === 0) {
+      toast({ title: "Attenzione", description: "Nessun corsista da importare da questa riga.", variant: "destructive" });
+      return;
+    }
+
+    // Copia i corsisti generando nuovi ID per evitare conflitti
+    const copiedTrainees = sourceTrainees.map(t => ({
+      ...t,
+      id: `T-COPY-${Date.now()}-${Math.random()}`
+    }));
+
+    nextItems[targetItemIdx].trainees = [...(nextItems[targetItemIdx].trainees || []), ...copiedTrainees];
+    nextItems[targetItemIdx].qty = nextItems[targetItemIdx].trainees.length; // Auto sync qty
+    setNewContractData({ ...newContractData, items: nextItems });
+    
+    setIsImportTraineesOpen(false);
+    toast({ title: "Corsisti Importati", description: `Copiati ${copiedTrainees.length} nominativi.` });
   };
 
   const handleSaveContract = async (status: 'active' | 'draft') => {
@@ -518,8 +549,10 @@ export default function ContrattiPage() {
     setNewClientData({ name: "", vatNumber: "", email: "", city: "", address: "", province: "", assignedUserIds: [] });
     setNewContractData({ clientId: "", title: "", type: "consulenza", startDate: format(new Date(), 'yyyy-MM-dd'), items: [], clauses: [], value: 0, initialPayment: 0, paymentMethod: "bonifico", installmentsCount: 1, globalAssignedToIds: [], attachments: [], officeNotes: "", adjustmentType: 'none', adjustmentPercentage: 0 });
     setSignatureMethod('grafica'); setHasSignature(false); setOtpSent(false); setEnteredOtp("");
-    setTraineeForm({ name: "", jobRole: "", birthPlace: "", birthDate: "", email: "", phone: "", isFree: false });
+    setTraineeForm({ name: "", birthPlace: "", birthDate: "", jobRole: "", email: "", phone: "", isFree: false });
     setEditingTraineeId(null);
+    setTargetItemIdxForImport(null);
+    setIsImportTraineesOpen(false);
   };
 
   const handleNextStep = () => {
@@ -867,7 +900,20 @@ export default function ContrattiPage() {
                               <p className="text-[10px] font-bold text-primary uppercase opacity-70 tracking-widest">{item.serviceId}</p>
                             </div>
                             <div className="flex items-center gap-8 shrink-0">
-                              <div className="space-y-2 text-center"><Label className="text-[10px] font-black uppercase text-slate-400">Quantità</Label><Input type="number" min={1} className="w-20 h-11 text-center font-black rounded-xl bg-slate-50 border-none shadow-inner" value={item.qty} onChange={e => { const next = [...(newContractData.items||[])]; next[idx].qty = parseInt(e.target.value) || 1; setNewContractData({...newContractData, items: next}); }} /></div>
+                              <div className="space-y-2 text-center">
+                                <Label className="text-[10px] font-black uppercase text-slate-400">Quantità</Label>
+                                <Input 
+                                  type="number" 
+                                  min={1} 
+                                  className="w-20 h-11 text-center font-black rounded-xl bg-slate-50 border-none shadow-inner" 
+                                  value={item.qty} 
+                                  onChange={e => { 
+                                    const next = [...(newContractData.items||[])]; 
+                                    next[idx].qty = parseInt(e.target.value) || 1; 
+                                    setNewContractData({...newContractData, items: next}); 
+                                  }} 
+                                />
+                              </div>
                               <div className="space-y-2 text-right"><Label className="text-[10px] font-black uppercase text-slate-400">Prezzo Un. (€)</Label><div className="relative"><Euro className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" /><Input type="number" step="0.01" className="w-32 h-11 text-right font-black text-primary rounded-xl bg-slate-50 border-none shadow-inner pl-9" value={item.price} onChange={e => { const next = [...(newContractData.items||[])]; next[idx].price = parseFloat(e.target.value) || 0; setNewContractData({...newContractData, items: next}); }} /></div></div>
                               <Button variant="ghost" size="icon" className="h-11 w-11 text-destructive hover:bg-red-50 rounded-xl" onClick={() => setNewContractData({...newContractData, items: newContractData.items?.filter((_, i)=>i!==idx)})}>
                                 <Trash2 className="h-5 w-5" />
@@ -880,6 +926,9 @@ export default function ContrattiPage() {
                               <div className="flex items-center justify-between">
                                 <h5 className="text-[10px] font-black uppercase text-primary flex items-center gap-2"><Users className="h-4 w-4" /> Gestione Corsisti ({item.trainees?.length || 0})</h5>
                                 <div className="flex gap-2">
+                                  <Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-primary text-primary" onClick={() => { setTargetItemIdxForImport(idx); setIsImportTraineesOpen(true); }}>
+                                    <CopyPlus className="h-3 w-3" /> Importa Nominativi
+                                  </Button>
                                   <Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-green-600 text-green-600" onClick={() => { setTargetTraineeItemIdx(idx); traineeExcelInputRef.current?.click(); }}>
                                     <FileSpreadsheet className="h-3 w-3" /> Importa Excel
                                   </Button>
@@ -903,7 +952,9 @@ export default function ContrattiPage() {
                                       <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => { setTraineeForm({...t}); setEditingTraineeId({ itemIdx: idx, traineeId: t.id! }); }}><Edit2 className="h-4 w-4" /></Button>
                                       <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => { 
                                         const nextItems = [...(newContractData.items || [])];
-                                        nextItems[idx].trainees = nextItems[idx].trainees?.filter((_, ti)=>ti!==tIdx); 
+                                        const nextTrainees = nextItems[idx].trainees?.filter((_, ti)=>ti!==tIdx) || [];
+                                        nextItems[idx].trainees = nextTrainees; 
+                                        nextItems[idx].qty = nextTrainees.length; // Auto sync qty
                                         setNewContractData({ ...newContractData, items: nextItems });
                                       }}><X className="h-4 w-4" /></Button>
                                     </div>
@@ -1137,6 +1188,46 @@ export default function ContrattiPage() {
               >
                 {wizardStep < 6 ? "Prosegui" : (editingJobId ? "Salva Modifiche" : "Acquisisci Contratto")} {wizardStep < 6 ? <ChevronRight className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" />}
               </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Selezione Riga per Import Corsisti */}
+        <Dialog open={isImportTraineesOpen} onOpenChange={setIsImportTraineesOpen}>
+          <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><CopyPlus className="h-8 w-8" /></div>
+                <div>
+                  <DialogTitle className="text-xl font-black">Importa Nominativi</DialogTitle>
+                  <p className="text-[10px] font-black uppercase text-primary mt-1">Copia l'elenco corsisti da un'altra riga</p>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="p-8 space-y-4 max-h-[60vh] overflow-y-auto">
+              {newContractData.items?.filter((_, i) => i !== targetItemIdxForImport && (newContractData.items?.[i].trainees?.length || 0) > 0).map((item, idx) => (
+                <Card 
+                  key={idx} 
+                  className="p-5 rounded-2xl border-2 border-transparent bg-slate-50/50 hover:bg-white hover:border-primary/20 hover:shadow-md transition-all cursor-pointer group"
+                  onClick={() => targetItemIdxForImport !== null && handleCopyTrainees(newContractData.items!.indexOf(item), targetItemIdxForImport)}
+                >
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="font-black uppercase text-sm text-slate-800">{item.name}</h4>
+                      <p className="text-[10px] font-bold text-muted-foreground uppercase">{item.trainees?.length || 0} corsisti da copiare</p>
+                    </div>
+                    <ChevronRight className="h-5 w-5 text-slate-300 group-hover:text-primary transition-colors" />
+                  </div>
+                </Card>
+              ))}
+              {newContractData.items?.filter((_, i) => i !== targetItemIdxForImport && (newContractData.items?.[i].trainees?.length || 0) > 0).length === 0 && (
+                <div className="text-center py-10 opacity-50">
+                  <p className="text-sm font-bold uppercase text-slate-400">Nessun'altra riga con corsisti inseriti.</p>
+                </div>
+              )}
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50">
+              <Button variant="ghost" onClick={() => setIsImportTraineesOpen(false)} className="font-bold">Annulla</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
