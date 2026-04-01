@@ -192,6 +192,7 @@ export default function ContrattiPage() {
     title: "",
     type: "consulenza",
     startDate: format(new Date(), 'yyyy-MM-dd'),
+    firstInstallmentDate: format(new Date(), 'yyyy-MM-dd'),
     items: [],
     clauses: [],
     value: 0,
@@ -224,6 +225,7 @@ export default function ContrattiPage() {
   const [newPaymentMethod, setNewPaymentMethod] = useState<string>("bonifico");
   const [newPaymentNote, setNewPaymentNote] = useState<string>("");
   const [genInstallmentsCount, setGenInstallmentsCount] = useState("3");
+  const [genFirstInstallmentDate, setGenFirstInstallmentDate] = useState(format(new Date(), 'yyyy-MM-dd'));
 
   // Signature States
   const [signatureMethod, setSignatureMethod] = useState<'grafica' | 'otp' | 'email_otp'>('grafica');
@@ -369,7 +371,7 @@ export default function ContrattiPage() {
     const residual = grandTotal - (newContractData.initialPayment || 0);
     const amountPerInst = parseFloat((residual / newContractData.installmentsCount).toFixed(2));
     const list: Installment[] = [];
-    let currentStartDate = parseISO(newContractData.startDate || format(new Date(), 'yyyy-MM-dd'));
+    let currentStartDate = parseISO(newContractData.firstInstallmentDate || newContractData.startDate || format(new Date(), 'yyyy-MM-dd'));
     for (let i = 0; i < newContractData.installmentsCount; i++) {
       list.push({ 
         date: format(currentStartDate, 'dd-MM-yyyy'), 
@@ -379,7 +381,7 @@ export default function ContrattiPage() {
       currentStartDate = addMonths(currentStartDate, 1);
     }
     return list;
-  }, [newContractData.installmentsCount, newContractData.initialPayment, grandTotal, newContractData.startDate]);
+  }, [newContractData.installmentsCount, newContractData.initialPayment, grandTotal, newContractData.startDate, newContractData.firstInstallmentDate]);
 
   // Trainee Handlers
   const handleTraineeAiScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -738,7 +740,7 @@ export default function ContrattiPage() {
   const resetWizard = () => {
     setStep(1); setEditingJobId(null); setClientSearch(""); setClientCreationMode("existing");
     setNewClientData({ name: "", vatNumber: "", email: "", city: "", address: "", province: "", assignedUserIds: [] });
-    setNewContractData({ clientId: "", title: "", type: "consulenza", startDate: format(new Date(), 'yyyy-MM-dd'), items: [], clauses: [], value: 0, initialPayment: 0, paymentMethod: "bonifico", installmentsCount: 1, globalAssignedToIds: [], attachments: [], officeNotes: "", adjustmentType: 'none', adjustmentPercentage: 0, technicalDeadline: format(addWorkingDays(new Date(), 15), 'yyyy-MM-dd') });
+    setNewContractData({ clientId: "", title: "", type: "consulenza", startDate: format(new Date(), 'yyyy-MM-dd'), firstInstallmentDate: format(new Date(), 'yyyy-MM-dd'), items: [], clauses: [], value: 0, initialPayment: 0, paymentMethod: "bonifico", installmentsCount: 1, globalAssignedToIds: [], attachments: [], officeNotes: "", adjustmentType: 'none', adjustmentPercentage: 0, technicalDeadline: format(addWorkingDays(new Date(), 15), 'yyyy-MM-dd') });
     setSignatureMethod('grafica'); setHasSignature(false); setOtpSent(false); setEnteredOtp("");
     setTraineeForm({ name: "", birthPlace: "", birthDate: "", jobRole: "", email: "", phone: "", isFree: false });
     setEditingTraineeId(null);
@@ -1212,8 +1214,20 @@ export default function ContrattiPage() {
                                 <Select value={newContractData.paymentMethod} onValueChange={v=>setNewContractData({...newContractData, paymentMethod:v})}><SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="bonifico">Bonifico</SelectItem><SelectItem value="assegno">Assegno</SelectItem><SelectItem value="contanti">Contanti</SelectItem><SelectItem value="carta">Carta</SelectItem></SelectContent></Select>
                               </div>
                             </div>
-                            <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">N. Rate Residue</Label>
-                              <Select value={newContractData.installmentsCount?.toString()} onValueChange={v=>setNewContractData({...newContractData, installmentsCount: parseInt(v)||1})}><SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="1">Saldo Unico</SelectItem><SelectItem value="2">2 Rate Mensili</SelectItem><SelectItem value="3">3 Rate Mensili</SelectItem><SelectItem value="4">4 Rate Mensili</SelectItem><SelectItem value="6">6 Rate Mensili</SelectItem><SelectItem value="12">12 Rate Mensili</SelectItem></SelectContent></Select>
+                            <div className="grid grid-cols-2 gap-4">
+                              <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">N. Rate Residue</Label>
+                                <Select value={newContractData.installmentsCount?.toString()} onValueChange={v=>setNewContractData({...newContractData, installmentsCount: parseInt(v)||1})}>
+                                  <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold"><SelectValue /></SelectTrigger>
+                                  <SelectContent>
+                                    {[1,2,3,4,5,6,7,8,9,10,11,12].map(n => (
+                                      <SelectItem key={n} value={n.toString()}>{n === 1 ? 'Saldo Unico' : `${n} Rate Mensili`}</SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                              <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Data Prima Rata</Label>
+                                <Input type="date" value={newContractData.firstInstallmentDate} onChange={e=>setNewContractData({...newContractData, firstInstallmentDate: e.target.value})} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" />
+                              </div>
                             </div>
                           </div>
                         </div>
@@ -1972,12 +1986,23 @@ export default function ContrattiPage() {
                 </div>
 
                 <div className="space-y-6">
-                  <div className="flex items-center justify-between border-b pb-2">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between border-b pb-4 gap-4">
                     <h4 className="text-[11px] font-black uppercase text-slate-500 tracking-widest flex items-center gap-2"><CalendarDays className="h-4 w-4" /> Piano di Ammortamento Rateale</h4>
-                    <div className="flex items-center gap-2">
-                      <p className="text-[10px] font-black uppercase text-slate-400">Rateizza residuo (€{paymentStats.residual.toLocaleString('it-IT')}):</p>
-                      <Select value={genInstallmentsCount} onValueChange={setGenInstallmentsCount}><SelectTrigger className="h-8 w-24 text-[10px] font-black uppercase rounded-lg"><SelectValue /></SelectTrigger><SelectContent>{[2,3,4,6,8,10,12].map(n => <SelectItem key={n} value={n.toString()}>{n} Rate</SelectItem>)}</SelectContent></Select>
-                      <Button variant="outline" size="sm" className="h-8 rounded-lg text-[9px] font-black uppercase" onClick={() => {
+                    <div className="flex flex-wrap items-center gap-3">
+                      <div className="space-y-1">
+                        <Label className="text-[9px] font-black uppercase text-slate-400 ml-1">Data Inizio</Label>
+                        <Input type="date" value={genFirstInstallmentDate} onChange={e=>setGenFirstInstallmentDate(e.target.value)} className="h-8 w-36 text-[10px] font-bold rounded-lg border-none bg-slate-50 shadow-inner" />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[9px] font-black uppercase text-slate-400 ml-1">N. Rate</Label>
+                        <Select value={genInstallmentsCount} onValueChange={setGenInstallmentsCount}>
+                          <SelectTrigger className="h-8 w-24 text-[10px] font-black uppercase rounded-lg"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            {[1,2,3,4,5,6,7,8,9,10,11,12].map(n => <SelectItem key={n} value={n.toString()}>{n} Rate</SelectItem>)}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <Button variant="outline" size="sm" className="h-8 rounded-lg text-[9px] font-black uppercase mt-auto" onClick={() => {
                         const job = allJobs.find(j => j.id === viewingPaymentsId);
                         if (!job) return;
                         const count = parseInt(genInstallmentsCount);
@@ -1985,7 +2010,7 @@ export default function ContrattiPage() {
                         if (residual <= 0.01) return;
                         const amountPerInst = parseFloat((residual / count).toFixed(2));
                         const newInstallments: Installment[] = [];
-                        let currentStartDate = new Date();
+                        let currentStartDate = parseISO(genFirstInstallmentDate);
                         for (let i = 0; i < count; i++) {
                           newInstallments.push({ 
                             date: format(currentStartDate, 'dd-MM-yyyy'), 
@@ -2000,29 +2025,57 @@ export default function ContrattiPage() {
                       }}>Genera Piano</Button>
                     </div>
                   </div>
+                  
+                  <div className="flex justify-between items-center px-2">
+                    <p className="text-[10px] font-black uppercase text-primary tracking-widest">Rate Pianificate</p>
+                    <Button variant="ghost" size="sm" className="h-7 text-[9px] font-black uppercase text-primary gap-1.5" onClick={() => {
+                      const job = allJobs.find(j => j.id === viewingPaymentsId);
+                      if (!job) return;
+                      const next = [...(job.installments || []), { date: format(new Date(), 'dd-MM-yyyy'), amount: 0, paid: false }];
+                      updateJob(job.id, { installments: next });
+                    }}><Plus className="h-3 w-3" /> Aggiungi Rata Singola</Button>
+                  </div>
+
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {selectedPaymentContract?.installments?.map((inst, idx) => (
-                      <Card key={idx} className={cn("p-5 rounded-2xl border transition-all group", inst.paid ? "bg-green-50/50 border-green-200" : "bg-white border-slate-100 shadow-sm")}>
-                        <div className="flex items-center justify-between mb-4"><span className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Rata {idx + 1}</span><Checkbox checked={inst.paid} onCheckedChange={() => {
-                          const job = allJobs.find(j => j.id === viewingPaymentsId);
-                          if (!job || !job.installments) return;
-                          const next = [...job.installments];
-                          next[idx] = { ...next[idx], paid: !next[idx].paid, paidDate: !next[idx].paid ? format(new Date(), 'dd-MM-yyyy') : undefined };
-                          const totalDue = (job.value || 0) * 1.22;
-                          const totalPaid = (job.initialPayment || 0) + (job.payments || []).reduce((acc, p) => acc + p.amount, 0) + next.filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
-                          updateJob(job.id, { installments: next, paymentStatus: totalPaid >= totalDue - 0.01 ? 'saldato' : 'pagamento_rateale' });
-                        }} /></div>
+                      <Card key={idx} className={cn("p-5 rounded-2xl border transition-all group relative overflow-hidden", inst.paid ? "bg-green-50/50 border-green-200" : "bg-white border-slate-100 shadow-sm")}>
+                        <div className="flex items-center justify-between mb-4">
+                          <span className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Rata {idx + 1}</span>
+                          <div className="flex items-center gap-2">
+                            <Checkbox checked={inst.paid} onCheckedChange={() => {
+                              const job = allJobs.find(j => j.id === viewingPaymentsId);
+                              if (!job || !job.installments) return;
+                              const next = [...job.installments];
+                              next[idx] = { ...next[idx], paid: !next[idx].paid, paidDate: !next[idx].paid ? format(new Date(), 'dd-MM-yyyy') : undefined };
+                              const totalDue = (job.value || 0) * 1.22;
+                              const totalPaid = (job.initialPayment || 0) + (job.payments || []).reduce((acc, p) => acc + p.amount, 0) + next.filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+                              updateJob(job.id, { installments: next, paymentStatus: totalPaid >= totalDue - 0.01 ? 'saldato' : 'pagamento_rateale' });
+                            }} />
+                            <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => {
+                              const job = allJobs.find(j => j.id === viewingPaymentsId);
+                              if (!job || !job.installments) return;
+                              const next = job.installments.filter((_, i) => i !== idx);
+                              updateJob(job.id, { installments: next });
+                            }}><Trash2 className="h-3 w-3" /></Button>
+                          </div>
+                        </div>
                         <div className="grid grid-cols-2 gap-2">
-                          <Input value={inst.date} onChange={(e) => {
-                            const job = allJobs.find(j => j.id === viewingPaymentsId);
-                            if (!job || !job.installments) return;
-                            const next = [...job.installments]; next[idx].date = e.target.value; updateJob(job.id, { installments: next });
-                          }} className="h-8 text-[10px] font-bold rounded-lg border-none bg-slate-50 shadow-inner" />
-                          <Input type="number" value={inst.amount} onChange={(e) => {
-                            const job = allJobs.find(j => j.id === viewingPaymentsId);
-                            if (!job || !job.installments) return;
-                            const next = [...job.installments]; next[idx].amount = parseFloat(e.target.value) || 0; updateJob(job.id, { installments: next });
-                          }} className="h-8 text-[10px] font-black rounded-lg border-none bg-slate-50 shadow-inner text-primary" />
+                          <div className="space-y-1">
+                            <Label className="text-[8px] uppercase font-black ml-1 text-slate-400">Scadenza</Label>
+                            <Input value={inst.date} onChange={(e) => {
+                              const job = allJobs.find(j => j.id === viewingPaymentsId);
+                              if (!job || !job.installments) return;
+                              const next = [...job.installments]; next[idx].date = e.target.value; updateJob(job.id, { installments: next });
+                            }} className="h-8 text-[10px] font-bold rounded-lg border-none bg-slate-50 shadow-inner" />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-[8px] uppercase font-black ml-1 text-slate-400">Importo (€)</Label>
+                            <Input type="number" value={inst.amount} onChange={(e) => {
+                              const job = allJobs.find(j => j.id === viewingPaymentsId);
+                              if (!job || !job.installments) return;
+                              const next = [...job.installments]; next[idx].amount = parseFloat(e.target.value) || 0; updateJob(job.id, { installments: next });
+                            }} className="h-8 text-[10px] font-black rounded-lg border-none bg-slate-50 shadow-inner text-primary" />
+                          </div>
                         </div>
                       </Card>
                     ))}
