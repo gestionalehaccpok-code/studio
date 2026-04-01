@@ -2031,82 +2031,114 @@ export default function ContrattiPage() {
 
         {/* Modal Selezione Fonte per Import Corsisti */}
         <Dialog open={isImportTraineesOpen} onOpenChange={setIsImportTraineesOpen}>
-          <DialogContent className="sm:max-w-[550px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
+          <DialogContent className="sm:max-w-[550px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
               <div className="flex items-center gap-4">
                 <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><CopyPlus className="h-8 w-8" /></div>
                 <div>
-                  <DialogTitle className="text-xl font-black uppercase">Importa Nominativi</DialogTitle>
-                  <p className="text-[10px] font-black uppercase text-primary mt-1">Recupera elenco corsisti da fonti esistenti</p>
+                  <DialogTitle className="text-2xl font-black uppercase">Importa Nominativi</DialogTitle>
+                  <p className="text-[10px] font-black uppercase text-primary mt-1">Recupera partecipanti da fonti esistenti</p>
                 </div>
               </div>
             </DialogHeader>
-            <div className="p-8 space-y-6 max-h-[60vh] overflow-y-auto bg-slate-50/30">
-              
-              {/* Opzione 1: Organigramma Cliente */}
-              <div className="space-y-3">
-                <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">Dati Anagrafici Cliente</h4>
-                {(() => {
-                  const client = allClients.find(c => c.id === newContractData.clientId);
-                  const hasOrgChart = client?.orgChart && client.orgChart.length > 0;
-                  return (
-                    <Card 
-                      className={cn(
-                        "p-5 rounded-2xl border-2 transition-all cursor-pointer group",
-                        hasOrgChart ? "border-transparent bg-white hover:border-primary/20 hover:shadow-md" : "opacity-50 cursor-not-allowed bg-slate-100"
-                      )}
-                      onClick={() => hasOrgChart && targetItemIdxForImport !== null && handleImportFromOrgChart(targetItemIdxForImport)}
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-4">
-                          <div className="p-2 bg-blue-50 text-blue-600 rounded-xl group-hover:bg-blue-600 group-hover:text-white transition-colors">
-                            <Users className="h-5 w-5" />
-                          </div>
-                          <div>
-                            <h4 className="font-black uppercase text-sm text-slate-800">Organigramma Aziendale</h4>
-                            <p className="text-[10px] font-bold text-muted-foreground uppercase">{client?.orgChart?.length || 0} membri registrati</p>
-                          </div>
-                        </div>
-                        {hasOrgChart && <ChevronRight className="h-5 w-5 text-slate-300 group-hover:text-primary transition-colors" />}
-                      </div>
-                    </Card>
-                  );
-                })()}
-              </div>
+            <ScrollArea className="max-h-[60vh] bg-slate-50/30">
+              <div className="p-8 space-y-8">
+                
+                {/* Opzione 1: Nominativi in altre righe (SINGOLI) */}
+                <div className="space-y-4">
+                  <h4 className="text-[11px] font-black uppercase text-slate-400 tracking-widest px-2">Nominativi presenti in altre righe</h4>
+                  <div className="grid grid-cols-1 gap-2">
+                    {(() => {
+                      const currentTraineesNames = new Set(newContractData.items?.[targetItemIdxForImport!]?.trainees?.map(t => t.name.toLowerCase().trim()) || []);
+                      const otherTrainees: TraineeInfo[] = [];
+                      const seenNames = new Set();
 
-              {/* Opzione 2: Altre righe del contratto */}
-              <div className="space-y-3">
-                <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">Altre Righe del Contratto</h4>
-                {newContractData.items?.map((item, idx) => {
-                  if (idx === targetItemIdxForImport || !item.trainees || item.trainees.length === 0) return null;
-                  return (
-                    <Card 
-                      key={idx} 
-                      className="p-5 rounded-2xl border-2 border-transparent bg-white hover:border-primary/20 hover:shadow-md transition-all cursor-pointer group"
-                      onClick={() => targetItemIdxForImport !== null && handleCopyTrainees(idx, targetItemIdxForImport)}
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-4">
-                          <div className="p-2 bg-slate-100 text-slate-500 rounded-xl group-hover:bg-primary group-hover:text-white transition-colors">
-                            <Layers className="h-5 w-5" />
-                          </div>
-                          <div>
-                            <h4 className="font-black uppercase text-sm text-slate-800">{item.name}</h4>
-                            <p className="text-[10px] font-bold text-muted-foreground uppercase">{item.trainees?.length || 0} corsisti da copiare</p>
-                          </div>
+                      newContractData.items?.forEach((item, idx) => {
+                        if (idx === targetItemIdxForImport) return;
+                        item.trainees?.forEach(t => {
+                          const normalized = t.name.toLowerCase().trim();
+                          if (!seenNames.has(normalized)) {
+                            otherTrainees.push(t);
+                            seenNames.add(normalized);
+                          }
+                        });
+                      });
+
+                      if (otherTrainees.length === 0) return (
+                        <div className="text-center py-8 bg-white/50 rounded-2xl border border-dashed">
+                          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tight">Nessun nominativo inserito in altre righe</p>
                         </div>
-                        <ChevronRight className="h-5 w-5 text-slate-300 group-hover:text-primary transition-colors" />
-                      </div>
-                    </Card>
-                  );
-                })}
-                {newContractData.items?.filter((_, i) => i !== targetItemIdxForImport && (newContractData.items?.[i].trainees?.length || 0) > 0).length === 0 && (
-                  <p className="text-center py-4 text-[10px] font-bold text-slate-400 uppercase bg-white/50 rounded-2xl border border-dashed">Nessun'altra riga con corsisti</p>
-                )}
+                      );
+
+                      return otherTrainees.map((t, idx) => {
+                        const alreadyIn = currentTraineesNames.has(t.name.toLowerCase().trim());
+                        return (
+                          <div key={idx} className={cn("p-4 rounded-2xl border flex items-center justify-between transition-all", alreadyIn ? "bg-slate-50 border-slate-100 opacity-60" : "bg-white border-transparent shadow-sm hover:shadow-md")}>
+                            <div className="flex flex-col min-w-0 pr-4">
+                              <span className="text-sm font-black uppercase truncate">{t.name}</span>
+                              <span className="text-[10px] font-bold text-muted-foreground uppercase">{t.jobRole || 'Corsista'}</span>
+                            </div>
+                            <Button 
+                              variant={alreadyIn ? "ghost" : "outline"} 
+                              size="sm" 
+                              className={cn("h-9 rounded-xl font-black text-[10px] uppercase gap-2 shrink-0", !alreadyIn && "border-primary text-primary hover:bg-primary hover:text-white")}
+                              disabled={alreadyIn}
+                              onClick={() => {
+                                const nextItems = [...(newContractData.items || [])];
+                                const currentTrainees = [...(nextItems[targetItemIdxForImport!].trainees || [])];
+                                currentTrainees.push({ ...t, id: `T-COPY-${Date.now()}-${idx}` });
+                                nextItems[targetItemIdxForImport!].trainees = currentTrainees;
+                                nextItems[targetItemIdxForImport!].qty = currentTrainees.length;
+                                setNewContractData({ ...newContractData, items: nextItems });
+                                toast({ title: "Nominativo Aggiunto" });
+                              }}
+                            >
+                              {alreadyIn ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />} 
+                              {alreadyIn ? "Già presente" : "Aggiungi"}
+                            </Button>
+                          </div>
+                        );
+                      });
+                    })()}
+                  </div>
+                </div>
+
+                <Separator className="bg-slate-200" />
+
+                {/* Opzione 2: Organigramma Cliente (GRUPPO) */}
+                <div className="space-y-4">
+                  <h4 className="text-[11px] font-black uppercase text-slate-400 tracking-widest px-2">Organigramma Aziendale</h4>
+                  {(() => {
+                    const client = allClients.find(c => c.id === newContractData.clientId);
+                    const hasOrgChart = client?.orgChart && client.orgChart.length > 0;
+                    return (
+                      <Card 
+                        className={cn(
+                          "p-6 rounded-[2rem] border-2 transition-all cursor-pointer group",
+                          hasOrgChart ? "border-transparent bg-white hover:border-primary/20 hover:shadow-xl" : "opacity-50 cursor-not-allowed bg-slate-100"
+                        )}
+                        onClick={() => hasOrgChart && targetItemIdxForImport !== null && handleImportFromOrgChart(targetItemIdxForImport)}
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-4">
+                            <div className="p-3 bg-blue-50 text-blue-600 rounded-2xl group-hover:bg-blue-600 group-hover:text-white transition-colors border border-blue-100 shadow-sm">
+                              <Users className="h-6 w-6" />
+                            </div>
+                            <div>
+                              <h4 className="font-black uppercase text-slate-800">Importa Tutto l'Organigramma</h4>
+                              <p className="text-[10px] font-bold text-muted-foreground uppercase">{client?.orgChart?.length || 0} membri registrati</p>
+                            </div>
+                          </div>
+                          {hasOrgChart && <ArrowRight className="h-5 w-5 text-slate-300 group-hover:text-primary transition-colors" />}
+                        </div>
+                      </Card>
+                    );
+                  })()}
+                </div>
               </div>
-            </div>
+            </ScrollArea>
             <DialogFooter className="p-8 border-t bg-slate-50/50">
-              <Button variant="ghost" onClick={() => setIsImportTraineesOpen(false)} className="font-bold uppercase text-xs">Annulla</Button>
+              <Button variant="outline" onClick={() => setIsImportTraineesOpen(false)} className="font-black uppercase text-[10px] rounded-xl px-10 h-12">Chiudi</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
