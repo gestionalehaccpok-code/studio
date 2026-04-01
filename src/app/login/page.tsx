@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { FlaskConical, Loader2, AlertCircle, LockKeyhole, Eye, EyeOff } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { doc, getDoc, setDoc, collection, query, where, getDocs, deleteDoc, updateDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc, collection, query, where, getDocs, deleteDoc, updateDoc, writeBatch } from "firebase/firestore";
 
 const SUPERADMIN_EMAIL = 'vinsystem@chemichal.net';
 
@@ -49,40 +49,42 @@ export default function LoginPage() {
       try {
         await initiateEmailSignIn(auth, cleanEmail, password);
       } catch (authErr: any) {
-        // 2. Se l'utente non esiste su Firebase Auth o le credenziali non sono valide (per Firebase)
-        // Verifichiamo se l'utente è il Superadmin principale (Bootstrap)
-        if (cleanEmail === SUPERADMIN_EMAIL && (authErr.code === 'auth/user-not-found' || authErr.code === 'auth/invalid-credential')) {
-          try {
-            await initiateEmailSignUp(auth, cleanEmail, password);
-            toast({ title: "Superadmin Inizializzato", description: "Benvenuto nel sistema Vinsystem." });
-          } catch (signUpErr: any) {
-            if (signUpErr.code === 'auth/weak-password') {
-              throw new Error("La password del Superadmin deve essere di almeno 6 caratteri.");
-            }
-            throw authErr;
-          }
-        } 
-        // 3. Altrimenti verifichiamo se è un utente pre-caricato in Firestore dal Superadmin
-        else if (authErr.code === 'auth/invalid-credential' || authErr.code === 'auth/user-not-found') {
-          if (firestore) {
-            const usersRef = collection(firestore, 'users');
-            const q = query(usersRef, where('email', '==', cleanEmail));
-            const querySnapshot = await getDocs(q);
-            
-            if (!querySnapshot.empty) {
-              const userData = querySnapshot.docs[0].data();
-              
-              // Se la password corrisponde a quella assegnata dall'admin (Plain text check per provisioning)
-              if (userData.password === password) {
-                // Eseguiamo l'auto-provisioning dell'account Auth
-                await initiateEmailSignUp(auth, cleanEmail, password);
-                toast({ title: "Account Attivato", description: "Il tuo profilo è stato configurato correttamente." });
-                // Non facciamo return qui, lasciamo che prosegua per la migrazione del documento sotto
-              } else {
-                throw new Error("Password errata. Verifica le credenziali fornite dall'amministratore.");
+        // 2. Se l'utente non esiste su Firebase Auth
+        if (authErr.code === 'auth/user-not-found' || authErr.code === 'auth/invalid-credential') {
+          // Verifichiamo se l'utente è il Superadmin principale (Bootstrap)
+          if (cleanEmail === SUPERADMIN_EMAIL) {
+            try {
+              await initiateEmailSignUp(auth, cleanEmail, password);
+              toast({ title: "Superadmin Inizializzato", description: "Benvenuto nel sistema Vinsystem." });
+            } catch (signUpErr: any) {
+              if (signUpErr.code === 'auth/weak-password') {
+                throw new Error("La password del Superadmin deve essere di almeno 6 caratteri.");
               }
-            } else {
-              throw new Error("Utente non censito nel sistema. Contatta il Superadmin.");
+              throw authErr;
+            }
+          } 
+          // 3. Altrimenti verifichiamo se è un utente pre-caricato in Firestore dal Superadmin
+          else {
+            if (firestore) {
+              const usersRef = collection(firestore, 'users');
+              const q = query(usersRef, where('email', '==', cleanEmail));
+              const querySnapshot = await getDocs(q);
+              
+              if (!querySnapshot.empty) {
+                // Prendiamo il primo documento trovato (segnaposto)
+                const userData = querySnapshot.docs[0].data();
+                
+                // Se la password corrisponde a quella assegnata dall'admin
+                if (userData.password === password) {
+                  // Eseguiamo l'auto-provisioning dell'account Auth
+                  await initiateEmailSignUp(auth, cleanEmail, password);
+                  toast({ title: "Account Attivato", description: "Il tuo profilo è stato configurato correttamente." });
+                } else {
+                  throw new Error("Password errata. Verifica le credenziali fornite dall'amministratore.");
+                }
+              } else {
+                throw new Error("Utente non censito nel sistema. Contatta il Superadmin.");
+              }
             }
           }
         } else {
@@ -92,100 +94,104 @@ export default function LoginPage() {
       
       // 4. Verifica/Inizializzazione profilo utente su Firestore post-login
       if (firestore && auth.currentUser) {
-        const userDocRef = doc(firestore, 'users', auth.currentUser.uid);
+        const newUid = auth.currentUser.uid;
+        const userDocRef = doc(firestore, 'users', newUid);
         const userDoc = await getDoc(userDocRef);
         
         const isSuper = cleanEmail === SUPERADMIN_EMAIL;
         
-        // Se il documento con l'UID di Auth non esiste, dobbiamo crearlo o migrare quello esistente
-        if (!userDoc.exists()) {
-          // Cerchiamo se esiste un documento segnaposto con ID diverso ma stessa email
-          const usersRef = collection(firestore, 'users');
-          const q = query(usersRef, where('email', '==', cleanEmail));
-          const querySnapshot = await getDocs(q);
-          
-          if (!querySnapshot.empty) {
-            // Trovato documento segnaposto (creato da Settings)
-            const oldDoc = querySnapshot.docs[0];
-            const oldDocId = oldDoc.id;
-            const existingData = oldDoc.data();
-            const newUid = auth.currentUser.uid;
-            
-            // Creiamo il nuovo documento con l'ID corretto (Auth UID)
-            await setDoc(userDocRef, { 
-              ...existingData, 
-              id: newUid,
-              emailVerified: true // Marcato come verificato al primo login riuscito
-            });
-            
-            // MIGRAZIONE RIFERIMENTI IN TUTTO IL DATABASE
-            if (oldDocId !== newUid) {
-              // A. Aggiorna assegnazioni Clienti
-              const clientsRef = collection(firestore, 'clients');
-              const qClients = query(clientsRef, where('assignedUserIds', 'array-contains', oldDocId));
-              const clientsSnap = await getDocs(qClients);
-              for (const cDoc of clientsSnap.docs) {
-                const cData = cDoc.data();
-                const updatedIds = (cData.assignedUserIds || []).map((id: string) => id === oldDocId ? newUid : id);
-                await updateDoc(doc(firestore, 'clients', cDoc.id), { assignedUserIds: updatedIds });
-              }
+        // Cerchiamo TUTTI i documenti associati a questa email per gestire duplicati e segnaposto
+        const usersRef = collection(firestore, 'users');
+        const qEmail = query(usersRef, where('email', '==', cleanEmail));
+        const emailSnapshot = await getDocs(qEmail);
+        
+        // Se il documento con l'UID di Auth non esiste, o se abbiamo trovato altri documenti con la stessa email
+        if (!userDoc.exists() || emailSnapshot.size > 1) {
+          let baseProfileData: any = {};
+          const oldIdsToMigrate: string[] = [];
 
-              // B. Aggiorna riferimenti in Contratti
-              const contractsRef = collection(firestore, 'contracts');
-              // Aggiorna creato da
-              const qCreated = query(contractsRef, where('createdBy', '==', oldDocId));
-              const createdSnap = await getDocs(qCreated);
-              for (const jDoc of createdSnap.docs) {
-                await updateDoc(doc(firestore, 'contracts', jDoc.id), { createdBy: newUid });
-              }
-              // Aggiorna assegnati ufficio
-              const qAssigned = query(contractsRef, where('globalAssignedToIds', 'array-contains', oldDocId));
-              const assignedSnap = await getDocs(qAssigned);
-              for (const jDoc of assignedSnap.docs) {
-                const jData = jDoc.data();
-                const updatedAss = (jData.globalAssignedToIds || []).map((id: string) => id === oldDocId ? newUid : id);
-                await updateDoc(doc(firestore, 'contracts', jDoc.id), { globalAssignedToIds: updatedAss });
-              }
-
-              // C. Aggiorna Verbali (ispettore)
-              const reportsRef = collection(firestore, 'reports');
-              const qReports = query(reportsRef, where('inspectorId', '==', oldDocId));
-              const reportsSnap = await getDocs(qReports);
-              for (const rDoc of reportsSnap.docs) {
-                await updateDoc(doc(firestore, 'reports', rDoc.id), { inspectorId: newUid });
-              }
-
-              // D. Aggiorna Notifiche
-              const notifRef = collection(firestore, 'notifications');
-              const qNotifA = query(notifRef, where('metadata.authorId', '==', oldDocId));
-              const notifASnap = await getDocs(qNotifA);
-              for (const nDoc of notifASnap.docs) {
-                await updateDoc(doc(firestore, 'notifications', nDoc.id), { 'metadata.authorId': newUid });
-              }
-              const qNotifC = query(notifRef, where('metadata.consultantId', '==', oldDocId));
-              const notifCSnap = await getDocs(qNotifC);
-              for (const nDoc of notifCSnap.docs) {
-                await updateDoc(doc(firestore, 'notifications', nDoc.id), { 'metadata.consultantId': newUid });
-              }
-
-              // ELIMINIAMO finalmente il vecchio documento segnaposto
-              await deleteDoc(doc(firestore, 'users', oldDocId));
+          // Analizziamo tutti i documenti trovati per recuperare i dati e segnare quelli da eliminare
+          emailSnapshot.docs.forEach(d => {
+            if (d.id !== newUid) {
+              // Questo è un duplicato o un segnaposto (USR-...)
+              baseProfileData = { ...baseProfileData, ...d.data() };
+              oldIdsToMigrate.push(d.id);
             }
-          } else if (isSuper) {
-            // Caso bootstrap Superadmin
-            const profile = {
-              id: auth.currentUser.uid,
+          });
+
+          // Se è il superadmin e non avevamo dati, inizializziamo il profilo base
+          if (isSuper && Object.keys(baseProfileData).length === 0) {
+            baseProfileData = {
               name: "Superadmin Vinsystem",
-              email: cleanEmail,
               role: 'superadmin',
               canViewSchedule: true,
-              managedConsultantIds: [],
-              emailVerified: true
+              managedConsultantIds: []
             };
-            await setDoc(userDocRef, profile);
-          } else {
-            setError("Profilo utente non configurato. Contatta l'amministratore.");
-            return;
+          }
+
+          // Creiamo/Aggiorniamo il documento definitivo con l'ID corretto (Auth UID)
+          const finalProfile = {
+            ...baseProfileData,
+            id: newUid,
+            email: cleanEmail,
+            emailVerified: true
+          };
+          
+          // Rimuoviamo il campo password dal documento Firestore per sicurezza dopo il primo login
+          if (finalProfile.password) delete finalProfile.password;
+
+          await setDoc(userDocRef, finalProfile, { merge: true });
+
+          // MIGRAZIONE RIFERIMENTI IN TUTTO IL DATABASE per ogni vecchio ID trovato
+          for (const oldId of oldIdsToMigrate) {
+            // A. Aggiorna assegnazioni Clienti
+            const clientsRef = collection(firestore, 'clients');
+            const qClients = query(clientsRef, where('assignedUserIds', 'array-contains', oldId));
+            const clientsSnap = await getDocs(qClients);
+            for (const cDoc of clientsSnap.docs) {
+              const updatedIds = (cDoc.data().assignedUserIds || []).map((id: string) => id === oldId ? newUid : id);
+              await updateDoc(doc(firestore, 'clients', cDoc.id), { assignedUserIds: updatedIds });
+            }
+
+            // B. Aggiorna riferimenti in Contratti
+            const contractsRef = collection(firestore, 'contracts');
+            // Aggiorna creato da
+            const qCreated = query(contractsRef, where('createdBy', '==', oldId));
+            const createdSnap = await getDocs(qCreated);
+            for (const jDoc of createdSnap.docs) {
+              await updateDoc(doc(firestore, 'contracts', jDoc.id), { createdBy: newUid });
+            }
+            // Aggiorna assegnati ufficio
+            const qAssigned = query(contractsRef, where('globalAssignedToIds', 'array-contains', oldId));
+            const assignedSnap = await getDocs(qAssigned);
+            for (const jDoc of assignedSnap.docs) {
+              const updatedAss = (jDoc.data().globalAssignedToIds || []).map((id: string) => id === oldId ? newUid : id);
+              await updateDoc(doc(firestore, 'contracts', jDoc.id), { globalAssignedToIds: updatedAss });
+            }
+
+            // C. Aggiorna Verbali (ispettore)
+            const reportsRef = collection(firestore, 'reports');
+            const qReports = query(reportsRef, where('inspectorId', '==', oldId));
+            const reportsSnap = await getDocs(qReports);
+            for (const rDoc of reportsSnap.docs) {
+              await updateDoc(doc(firestore, 'reports', rDoc.id), { inspectorId: newUid });
+            }
+
+            // D. Aggiorna Notifiche
+            const notifRef = collection(firestore, 'notifications');
+            const qNotifA = query(notifRef, where('metadata.authorId', '==', oldId));
+            const notifASnap = await getDocs(qNotifA);
+            for (const nDoc of notifASnap.docs) {
+              await updateDoc(doc(firestore, 'notifications', nDoc.id), { 'metadata.authorId': newUid });
+            }
+            const qNotifC = query(notifRef, where('metadata.consultantId', '==', oldId));
+            const notifCSnap = await getDocs(qNotifC);
+            for (const nDoc of notifCSnap.docs) {
+              await updateDoc(doc(firestore, 'notifications', nDoc.id), { 'metadata.consultantId': newUid });
+            }
+
+            // ELIMINIAMO il vecchio documento segnaposto/duplicato
+            await deleteDoc(doc(firestore, 'users', oldId));
           }
         }
       }
@@ -197,8 +203,6 @@ export default function LoginPage() {
         message = "Email o password errati. Verifica i dati inseriti.";
       } else if (err.code === 'auth/network-request-failed') {
         message = "Errore di connessione. Controlla la tua rete.";
-      } else if (err.code === 'auth/weak-password') {
-        message = "La password inserita è troppo semplice (minimo 6 caratteri).";
       }
       setError(message);
     } finally {
