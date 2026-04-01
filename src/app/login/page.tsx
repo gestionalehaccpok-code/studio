@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { FlaskConical, Loader2, AlertCircle, LockKeyhole, Eye, EyeOff } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { doc, getDoc, setDoc, collection, query, where, getDocs } from "firebase/firestore";
+import { doc, getDoc, setDoc, collection, query, where, getDocs, deleteDoc } from "firebase/firestore";
 
 const SUPERADMIN_EMAIL = 'vinsystem@chemichal.net';
 
@@ -36,7 +36,7 @@ export default function LoginPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !password) return;
+    if (!email || !password || loading) return;
 
     setLoading(true);
     setError(null);
@@ -76,7 +76,7 @@ export default function LoginPage() {
                 // Eseguiamo l'auto-provisioning dell'account Auth
                 await initiateEmailSignUp(auth, cleanEmail, password);
                 toast({ title: "Account Attivato", description: "Il tuo profilo è stato configurato correttamente." });
-                return;
+                // Non facciamo return qui, lasciamo che prosegua per la migrazione del documento sotto
               } else {
                 throw new Error("Password errata. Verifica le credenziali fornite dall'amministratore.");
               }
@@ -96,27 +96,42 @@ export default function LoginPage() {
         
         const isSuper = cleanEmail === SUPERADMIN_EMAIL;
         
-        if (!userDoc.exists() && isSuper) {
-          const profile = {
-            id: auth.currentUser.uid,
-            name: "Superadmin Vinsystem",
-            email: cleanEmail,
-            role: 'superadmin',
-            canViewSchedule: true,
-            managedConsultantIds: [],
-            emailVerified: true
-          };
-          await setDoc(userDocRef, profile);
-        } else if (!userDoc.exists()) {
-          // Se l'account Auth esiste ma non c'è il documento Firestore (es. creato manualmente da console)
-          // Tenta di recuperare i dati dall'email
+        // Se il documento con l'UID di Auth non esiste, dobbiamo crearlo o migrare quello esistente
+        if (!userDoc.exists()) {
+          // Cerchiamo se esiste un documento segnaposto con ID diverso ma stessa email
           const usersRef = collection(firestore, 'users');
           const q = query(usersRef, where('email', '==', cleanEmail));
           const querySnapshot = await getDocs(q);
+          
           if (!querySnapshot.empty) {
-            const existingData = querySnapshot.docs[0].data();
-            // Migra il vecchio ID a quello di Auth
-            await setDoc(userDocRef, { ...existingData, id: auth.currentUser.uid });
+            // Trovato documento segnaposto (creato da Settings)
+            const oldDoc = querySnapshot.docs[0];
+            const oldDocId = oldDoc.id;
+            const existingData = oldDoc.data();
+            
+            // Creiamo il nuovo documento con l'ID corretto (Auth UID)
+            await setDoc(userDocRef, { 
+              ...existingData, 
+              id: auth.currentUser.uid,
+              emailVerified: true // Marcato come verificato al primo login riuscito
+            });
+            
+            // ELIMINIAMO il vecchio documento segnaposto per evitare duplicati
+            if (oldDocId !== auth.currentUser.uid) {
+              await deleteDoc(doc(firestore, 'users', oldDocId));
+            }
+          } else if (isSuper) {
+            // Caso bootstrap Superadmin
+            const profile = {
+              id: auth.currentUser.uid,
+              name: "Superadmin Vinsystem",
+              email: cleanEmail,
+              role: 'superadmin',
+              canViewSchedule: true,
+              managedConsultantIds: [],
+              emailVerified: true
+            };
+            await setDoc(userDocRef, profile);
           } else {
             setError("Profilo utente non configurato. Contatta l'amministratore.");
             return;
