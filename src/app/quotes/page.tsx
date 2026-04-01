@@ -34,7 +34,9 @@ import {
   ArrowLeft,
   MessageSquare,
   ListFilter,
-  ChevronDown
+  ChevronDown,
+  Pencil,
+  Loader2
 } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { useQuotes } from "@/lib/contexts/QuotesContext";
@@ -89,6 +91,7 @@ export default function QuotesPage() {
   const [isMounted, setIsMounted] = useState(false);
   const [isNewQuoteOpen, setIsNewQuoteOpen] = useState(false);
   const [viewingQuote, setViewingQuote] = useState<Quote | null>(null);
+  const [editingQuoteId, setEditingQuoteId] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   
   // Filters State
@@ -104,6 +107,7 @@ export default function QuotesPage() {
   const [clientType, setClientCreationMode] = useState<"existing" | "manual">("existing");
   const [clientSearch, setClientSearch] = useState("");
   const [selectedWizardCategory, setSelectedWizardCategory] = useState<string>("all");
+  const [selectedWizardSubcategory, setSelectedWizardSubcategory] = useState<string>("all");
   const [serviceSearch, setServiceSearch] = useState("");
 
   const [formData, setFormData] = useState<Partial<Quote>>({
@@ -152,7 +156,6 @@ export default function QuotesPage() {
     } else {
       baseClients = clients.filter(c => (c.assignedUserIds || []).includes(myId));
     }
-    // Escludiamo i clienti archiviati dalla ricerca per nuovi preventivi
     return baseClients.filter(c => !c.isArchived);
   }, [clients, currentUserProfile]);
 
@@ -236,33 +239,43 @@ export default function QuotesPage() {
   const handleSaveQuote = () => {
     if (!currentUserProfile) return;
 
-    const newQuote: Quote = {
-      ...formData,
-      id: `PRV-${Date.now()}`,
-      status: 'pending',
-      value: adjustedTotal,
-      createdAt: new Date().toISOString(),
-      expiryDate: format(addDays(new Date(), 30), 'yyyy-MM-dd'),
-      createdBy: currentUserProfile.id,
-      items: formData.items || []
-    } as Quote;
+    if (editingQuoteId) {
+      const updatedQuote = {
+        ...formData,
+        value: adjustedTotal,
+        items: formData.items || []
+      };
+      updateQuote(editingQuoteId, updatedQuote);
+      toast({ title: "Preventivo Aggiornato" });
+    } else {
+      const newQuote: Quote = {
+        ...formData,
+        id: `PRV-${Date.now()}`,
+        status: 'pending',
+        value: adjustedTotal,
+        createdAt: new Date().toISOString(),
+        expiryDate: format(addDays(new Date(), 30), 'yyyy-MM-dd'),
+        createdBy: currentUserProfile.id,
+        items: formData.items || []
+      } as Quote;
 
-    addQuote(JSON.parse(JSON.stringify(newQuote)));
+      addQuote(JSON.parse(JSON.stringify(newQuote)));
 
-    addNotification({
-      title: "Nuovo Preventivo Emesso",
-      message: `Emessa nuova proposta commerciale ${newQuote.id} per il cliente ${newQuote.clientName}.`,
-      type: 'system',
-      metadata: {
-        authorId: currentUserProfile.id,
-        authorName: currentUserProfile.name,
-        clientName: newQuote.clientName
-      }
-    });
+      addNotification({
+        title: "Nuovo Preventivo Emesso",
+        message: `Emessa nuova proposta commerciale ${newQuote.id} per il cliente ${newQuote.clientName}.`,
+        type: 'system',
+        metadata: {
+          authorId: currentUserProfile.id,
+          authorName: currentUserProfile.name,
+          clientName: newQuote.clientName
+        }
+      });
+      toast({ title: "Preventivo Emesso" });
+    }
 
     setIsNewQuoteOpen(false);
     resetWizard();
-    toast({ title: "Preventivo Emesso", description: "La proposta è stata salvata correttamente." });
   };
 
   const handleUpdateStatus = (id: string, status: Quote['status']) => {
@@ -270,8 +283,17 @@ export default function QuotesPage() {
     toast({ title: "Stato Aggiornato", description: `Il preventivo è ora ${status.replace('_', ' ')}.` });
   };
 
+  const handleEditQuote = (quote: Quote) => {
+    setEditingQuoteId(quote.id);
+    setFormData({ ...quote });
+    setClientCreationMode('existing');
+    setIsNewQuoteOpen(true);
+    setStep(1);
+  };
+
   const resetWizard = () => {
     setStep(1);
+    setEditingQuoteId(null);
     setFormData({
       clientName: "",
       email: "",
@@ -288,6 +310,8 @@ export default function QuotesPage() {
     setNewClientData({ name: "", vatNumber: "", email: "", city: "", address: "", province: "", assignedUserIds: [] });
     setClientSearch("");
     setClientCreationMode("existing");
+    setSelectedWizardCategory("all");
+    setSelectedWizardSubcategory("all");
   };
 
   const getStatusBadge = (status: Quote['status']) => {
@@ -312,7 +336,7 @@ export default function QuotesPage() {
             <h1 className="text-3xl font-black tracking-tighter mb-2">Gestione Preventivi</h1>
             <p className="text-muted-foreground font-medium text-sm">Monitoraggio commerciale e proposte di servizio.</p>
           </div>
-          <Button onClick={() => setIsNewQuoteOpen(true)} className="gap-2 rounded-xl shadow-lg h-11 px-6">
+          <Button onClick={() => { resetWizard(); setIsNewQuoteOpen(true); }} className="gap-2 rounded-xl shadow-lg h-11 px-6">
             <Plus className="h-4 w-4" /> Nuovo Preventivo
           </Button>
         </div>
@@ -415,6 +439,9 @@ export default function QuotesPage() {
                           <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingQuote(q)}>
                             <Eye className="h-4 w-4" />
                           </Button>
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-600" onClick={() => handleEditQuote(q)} title="Modifica">
+                            <Pencil className="h-4 w-4" />
+                          </Button>
                           {(isAdminOrOffice || isOwner) && (
                             <AlertDialog>
                               <AlertDialogTrigger asChild>
@@ -432,7 +459,12 @@ export default function QuotesPage() {
                                 </AlertDialogHeader>
                                 <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-[2.5rem] border-t flex gap-2">
                                   <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
-                                  <AlertDialogAction onClick={() => deleteQuote(q.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina</AlertDialogAction>
+                                  <AlertDialogAction 
+                                    onClick={() => deleteQuote(q.id)} 
+                                    className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8"
+                                  >
+                                    Elimina
+                                  </AlertDialogAction>
                                 </AlertDialogFooter>
                               </AlertDialogContent>
                             </AlertDialog>
@@ -457,14 +489,16 @@ export default function QuotesPage() {
           </CardContent>
         </Card>
 
-        {/* Wizard Nuovo Preventivo */}
+        {/* Wizard Nuovo/Modifica Preventivo */}
         <Dialog open={isNewQuoteOpen} onOpenChange={(open) => { setIsNewQuoteOpen(open); if(!open) resetWizard(); }}>
           <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
               <div className="flex items-center gap-4">
-                <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><PlusCircle className="h-8 w-8" /></div>
+                <div className="p-3 bg-primary text-white rounded-2xl shadow-lg">
+                  {editingQuoteId ? <Pencil className="h-8 w-8" /> : <PlusCircle className="h-8 w-8" />}
+                </div>
                 <div>
-                  <DialogTitle className="text-2xl font-black">Emissione Proposta Commerciale</DialogTitle>
+                  <DialogTitle className="text-2xl font-black">{editingQuoteId ? 'Modifica Preventivo' : 'Emissione Proposta Commerciale'}</DialogTitle>
                   <p className="text-xs text-primary font-bold uppercase">Step {wizardStep} di 4</p>
                 </div>
               </div>
@@ -549,8 +583,8 @@ export default function QuotesPage() {
                       <div className="space-y-1 pr-4">
                         <Button 
                           variant={selectedWizardCategory === 'all' ? 'default' : 'ghost'} 
-                          className="w-full justify-start text-xs font-bold rounded-xl h-auto py-3 text-left leading-tight" 
-                          onClick={() => setSelectedWizardCategory('all')}
+                          className="w-full justify-start text-xs font-bold rounded-xl h-auto py-3 text-left leading-tight whitespace-normal" 
+                          onClick={() => { setSelectedWizardCategory('all'); setSelectedWizardSubcategory('all'); }}
                         >
                           Tutte le categorie
                         </Button>
@@ -558,8 +592,8 @@ export default function QuotesPage() {
                           <Button 
                             key={cat.id} 
                             variant={selectedWizardCategory === cat.name ? 'default' : 'ghost'} 
-                            className="w-full justify-start text-xs font-bold rounded-xl h-auto py-3 text-left leading-tight" 
-                            onClick={() => setSelectedWizardCategory(cat.name)}
+                            className="w-full justify-start text-xs font-bold rounded-xl h-auto py-3 text-left leading-tight whitespace-normal" 
+                            onClick={() => { setSelectedWizardCategory(cat.name); setSelectedWizardSubcategory('all'); }}
                           >
                             {cat.name}
                           </Button>
@@ -568,16 +602,41 @@ export default function QuotesPage() {
                     </ScrollArea>
                   </div>
                   <div className="flex-1 flex flex-col min-h-0">
-                    <div className="p-6 border-b bg-white">
+                    <div className="p-6 border-b bg-white space-y-4">
                       <div className="relative">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                         <Input placeholder="Cerca prestazione o servizio..." className="pl-9 h-11 rounded-xl border-none bg-slate-50 shadow-inner font-medium" value={serviceSearch} onChange={e=>setServiceSearch(e.target.value)} />
                       </div>
+                      
+                      {selectedWizardCategory !== 'all' && (
+                        <div className="flex flex-wrap gap-2">
+                          <Button 
+                            variant={selectedWizardSubcategory === 'all' ? 'default' : 'outline'} 
+                            size="sm" 
+                            onClick={() => setSelectedWizardSubcategory('all')} 
+                            className="h-7 text-[9px] font-black uppercase rounded-full"
+                          >
+                            Tutte le Sottocategorie
+                          </Button>
+                          {categories.find(c => c.name === selectedWizardCategory)?.subcategories.map((sub, idx) => (
+                            <Button 
+                              key={idx} 
+                              variant={selectedWizardSubcategory === sub ? 'default' : 'outline'} 
+                              size="sm" 
+                              onClick={() => setSelectedWizardSubcategory(sub)} 
+                              className="h-7 text-[9px] font-black uppercase rounded-full"
+                            >
+                              {sub}
+                            </Button>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                    <ScrollArea className="flex-1 p-8">
+                    <ScrollArea className="flex-1 p-8 bg-slate-50/30">
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {catalogServices.filter(s => 
                           (selectedWizardCategory === 'all' || s.category === selectedWizardCategory) &&
+                          (selectedWizardSubcategory === 'all' || s.subcategory === selectedWizardSubcategory) &&
                           s.name.toLowerCase().includes(serviceSearch.toLowerCase())
                         ).map(service => (
                           <Card key={service.id} className={cn("p-5 cursor-pointer border-2 transition-all hover:shadow-md rounded-3xl", formData.items?.some(i=>i.serviceId===service.id) ? "border-primary bg-primary/5" : "border-transparent bg-white shadow-sm")} onClick={() => {
@@ -718,7 +777,7 @@ export default function QuotesPage() {
                   </Button>
                 ) : (
                   <Button onClick={handleSaveQuote} className="font-black h-12 px-12 rounded-xl bg-primary text-white shadow-xl shadow-primary/20 gap-2 hover:scale-105 transition-transform">
-                    Emetti Proposta <CheckCircle2 className="h-4 w-4" />
+                    {editingQuoteId ? 'Salva Modifiche' : 'Emetti Proposta'} <CheckCircle2 className="h-4 w-4" />
                   </Button>
                 )}
               </div>
@@ -735,7 +794,7 @@ export default function QuotesPage() {
                   <div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><FileText className="h-8 w-8" /></div>
                   <div>
                     <DialogTitle className="text-2xl font-black tracking-tight uppercase">{viewingQuote?.id}</DialogTitle>
-                    <DialogDescription className="font-bold text-[10px] uppercase text-primary tracking-widest mt-1">Proposta Commerciale Prestazione Servizi</DialogDescription>
+                    <DialogDescription className="font-bold text-[10px] uppercase text-primary mt-1 tracking-widest">Proposta Commerciale Prestazione Servizi</DialogDescription>
                   </div>
                 </div>
                 <div className="flex gap-3">
