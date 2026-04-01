@@ -1001,6 +1001,16 @@ export default function ContrattiPage() {
     toast({ title: "Sospensione Segnalata" });
   };
 
+  const toggleAssignment = (contractId: string, userId: string) => {
+    const job = allJobs.find(j => j.id === contractId);
+    if (!job) return;
+    const current = job.globalAssignedToIds || [];
+    const next = current.includes(userId) 
+      ? current.filter(id => id !== userId) 
+      : [...current, userId];
+    updateJob(job.id, { globalAssignedToIds: next });
+  };
+
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
 
   if (!isMounted) return null;
@@ -1077,6 +1087,9 @@ export default function ContrattiPage() {
                         const doneChecks = (job.globalChecklist?.filter(c => c.completed).length || 0) + (job.items?.flatMap(i => i.operationalChecklist || []).filter(c => c.completed).length || 0);
                         const progress = totalChecks > 0 ? Math.round((doneChecks / totalChecks) * 100) : 0;
                         const isSuspended = job.items?.some(i => i.status === 'suspended');
+                        
+                        // Condizione per archiviazione: eseguito e pagato
+                        const canArchive = job.status === 'active' && job.globalStatus === 'completed' && job.paymentStatus === 'saldato';
 
                         return (
                           <TableRow 
@@ -1108,6 +1121,12 @@ export default function ContrattiPage() {
                                     <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => setViewingPaymentsId(job.id)} title="Incassi"><Banknote className="h-4 w-4" /></Button>
                                     <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-600" onClick={() => { setEditingJobId(job.id); setNewContractData({...job}); setIsNewJobOpen(true); }} title="Modifica"><Pencil className="h-4 w-4" /></Button>
                                     
+                                    {canArchive && (
+                                      <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-700 hover:bg-blue-50" onClick={() => updateJob(job.id, { status: 'archived' })} title="Archivia Pratica">
+                                        <Archive className="h-4 w-4" />
+                                      </Button>
+                                    )}
+
                                     {isSuperadmin && (
                                       <>
                                         <AlertDialog>
@@ -1580,6 +1599,46 @@ export default function ContrattiPage() {
             </DialogHeader>
             <ScrollArea className="flex-1 bg-slate-50/30">
               <div className="p-10 space-y-12">
+                
+                {/* Sezione Assegnazione Team (Richiesta) */}
+                <div className="max-w-5xl animate-in slide-in-from-top-2">
+                  <Card className="border-none shadow-md bg-white rounded-[2rem] overflow-hidden border-l-4 border-l-blue-600">
+                    <CardHeader className="bg-slate-50/80 border-b py-4">
+                      <div className="flex items-center gap-3">
+                        <div className="p-2 bg-blue-600 text-white rounded-xl shadow-sm">
+                          <Users className="h-5 w-5" />
+                        </div>
+                        <div>
+                          <CardTitle className="text-sm font-black uppercase tracking-tight">Assegnazione Team Operativo</CardTitle>
+                          <CardDescription className="text-[10px] font-bold uppercase">Seleziona i membri dell'ufficio incaricati della pratica</CardDescription>
+                        </div>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="p-6">
+                      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                        {allUsers.filter(u => u.role === 'ufficio' || u.role === 'superadmin').map(u => (
+                          <div 
+                            key={u.id} 
+                            className={cn(
+                              "flex items-center space-x-3 p-3 rounded-xl border transition-all cursor-pointer hover:bg-slate-50",
+                              (selectedOperationalContract?.globalAssignedToIds || []).includes(u.id) ? "border-blue-600 bg-blue-50 ring-1 ring-blue-100" : "border-slate-100"
+                            )}
+                            onClick={() => toggleAssignment(selectedOperationalContract!.id, u.id)}
+                          >
+                            <Checkbox checked={(selectedOperationalContract?.globalAssignedToIds || []).includes(u.id)} onCheckedChange={() => toggleAssignment(selectedOperationalContract!.id, u.id)} />
+                            <div className="flex flex-col min-w-0">
+                              <span className="text-xs font-black text-slate-700 uppercase truncate">{u.name}</span>
+                              <span className="text-[8px] font-bold text-muted-foreground uppercase">{u.role}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+                </div>
+
+                <Separator />
+
                 {/* Checklist Globale */}
                 <div className="space-y-6">
                   <div className="flex items-center justify-between border-b pb-3">
