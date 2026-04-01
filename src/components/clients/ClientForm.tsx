@@ -72,7 +72,7 @@ export default function ClientForm({ formData, setFormData, isEdit = false, hide
         console.error(err);
         toast({
           title: "Errore Scansione",
-          description: "L'AI non è riuscita ad analizzare il documento. Riprova con una foto più nitida.",
+          description: "L'AI non è riuscita ad analizzare il documento. Riprova con un file più leggibile.",
           variant: "destructive"
         });
       } finally {
@@ -105,7 +105,7 @@ export default function ClientForm({ formData, setFormData, isEdit = false, hide
             </div>
             <div>
               <h4 className="font-black text-sm uppercase tracking-tight">Compilazione Rapida AI</h4>
-              <p className="text-xs text-muted-foreground font-medium">Carica una foto del biglietto da visita o di un documento per compilare i dati automaticamente.</p>
+              <p className="text-xs text-muted-foreground font-medium">Carica una foto o un PDF (biglietto da visita, fattura o documento) per compilare i dati automaticamente.</p>
             </div>
           </div>
           <Button 
@@ -114,13 +114,13 @@ export default function ClientForm({ formData, setFormData, isEdit = false, hide
             onClick={() => fileInputRef.current?.click()}
             disabled={isScanning}
           >
-            {isScanning ? "Analisi in corso..." : "Scansiona Documento"}
+            {isScanning ? "Analisi in corso..." : "Scansiona File / Foto"}
           </Button>
           <input 
             type="file" 
             className="hidden" 
             ref={fileInputRef} 
-            accept="image/*" 
+            accept="image/*,.pdf" 
             onChange={handleAiScan} 
           />
         </div>
@@ -341,7 +341,7 @@ export default function ClientForm({ formData, setFormData, isEdit = false, hide
       {!isConsultant && !hideAssignment && (
         <div className="space-y-4">
           <h3 className="text-sm font-bold uppercase tracking-widest text-muted-foreground border-b pb-2 flex items-center gap-2">
-            <Users className="h-4 w-4" /> Assegnazione Team
+            <span className="p-1 bg-primary/10 rounded-md"><Users className="h-4 w-4 text-primary" /></span> Assegnazione Team
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-muted/20 p-4 rounded-lg">
             {internalStaff.map(user => (
