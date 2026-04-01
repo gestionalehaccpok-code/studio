@@ -176,6 +176,10 @@ export default function ClientsPage() {
     return currentUserProfile.role === 'superadmin' || currentUserProfile.role === 'ufficio' || currentUserProfile.email === 'vinsystem@chemichal.net';
   }, [currentUserProfile]);
 
+  const isSuperadmin = useMemo(() => {
+    return currentUserProfile?.role === 'superadmin';
+  }, [currentUserProfile]);
+
   const baseAccessibleClients = useMemo(() => {
     if (!currentUserProfile || isClientsLoading || isUsersLoading) return [];
     
@@ -844,9 +848,24 @@ export default function ClientsPage() {
                         return (
                           <TableRow key={client.id} className="hover:bg-slate-50/50 transition-colors group">
                             <TableCell className="pl-6">
-                              <span className="text-xs font-bold text-slate-600">
-                                {client.createdAt ? format(parseISO(client.createdAt), 'dd-MM-yyyy') : '—'}
-                              </span>
+                              {isSuperadmin ? (
+                                <Input 
+                                  type="date" 
+                                  value={client.createdAt ? client.createdAt.split('T')[0] : ""} 
+                                  onChange={(e) => {
+                                    const newDate = e.target.value;
+                                    if (newDate) {
+                                      const isoDate = new Date(newDate).toISOString();
+                                      updateClient(client.id, { createdAt: isoDate });
+                                    }
+                                  }}
+                                  className="h-8 w-[130px] text-xs font-bold bg-slate-50 border-none shadow-inner rounded-lg"
+                                />
+                              ) : (
+                                <span className="text-xs font-bold text-slate-600">
+                                  {client.createdAt ? format(parseISO(client.createdAt), 'dd-MM-yyyy') : '—'}
+                                </span>
+                              )}
                             </TableCell>
                             <TableCell>
                               <div className="flex flex-col py-2">
@@ -1114,7 +1133,7 @@ export default function ClientsPage() {
                   </TabsContent>
                   <TabsContent value="servizi" className="m-0 h-full">
                     <ScrollArea className="h-full p-8 bg-slate-50/30">
-                      <div className="max-w-5xl mx-auto">
+                      <div className="max-w-5xl auto">
                         <ServicesTab />
                       </div>
                     </ScrollArea>
