@@ -182,6 +182,7 @@ export default function ContrattiPage() {
   const [clientCreationMode, setClientCreationMode] = useState<"existing" | "manual">("existing");
   const [clientSearch, setClientSearch] = useState("");
   const [selectedWizardCategory, setSelectedWizardCategory] = useState<string>("all");
+  const [selectedWizardSubcategory, setSelectedWizardSubcategory] = useState<string>("all");
   const [serviceSearch, setServiceSearch] = useState("");
   
   const [newClientData, setNewClientData] = useState<Partial<Client>>({
@@ -764,6 +765,8 @@ export default function ContrattiPage() {
     setEditingTraineeId(null);
     setTargetItemIdxForImport(null);
     setIsImportTraineesOpen(false);
+    setSelectedWizardCategory("all");
+    setSelectedWizardSubcategory("all");
   };
 
   const handleNextStep = () => {
@@ -1239,16 +1242,49 @@ export default function ContrattiPage() {
                     <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">Categorie Catalogo</Label>
                     <ScrollArea className="h-full">
                       <div className="space-y-1 pr-4">
-                        <Button variant={selectedWizardCategory === 'all' ? 'default' : 'ghost'} className="w-full justify-start text-xs font-bold rounded-xl h-auto py-3 text-left leading-tight" onClick={() => setSelectedWizardCategory('all')}>Tutte le categorie</Button>
-                        {categories.map(cat => (<Button key={cat.id} variant={selectedWizardCategory === cat.name ? 'default' : 'ghost'} className="w-full justify-start text-xs font-bold rounded-xl h-auto py-3 text-left leading-tight" onClick={() => setSelectedWizardCategory(cat.name)}>{cat.name}</Button>))}
+                        <Button variant={selectedWizardCategory === 'all' ? 'default' : 'ghost'} className="w-full justify-start text-xs font-bold rounded-xl h-auto py-3 text-left leading-tight whitespace-normal" onClick={() => { setSelectedWizardCategory('all'); setSelectedWizardSubcategory('all'); }}>Tutte le categorie</Button>
+                        {categories.map(cat => (<Button key={cat.id} variant={selectedWizardCategory === cat.name ? 'default' : 'ghost'} className="w-full justify-start text-xs font-bold rounded-xl h-auto py-3 text-left leading-tight whitespace-normal" onClick={() => { setSelectedWizardCategory(cat.name); setSelectedWizardSubcategory('all'); }}>{cat.name}</Button>))}
                       </div>
                     </ScrollArea>
                   </div>
                   <div className="flex-1 flex flex-col min-h-0 bg-white">
-                    <div className="p-6 border-b"><div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Cerca prestazione o servizio..." className="pl-9 h-11 rounded-xl border-none bg-slate-50 shadow-inner" value={serviceSearch} onChange={e=>setServiceSearch(e.target.value)} /></div></div>
+                    <div className="p-6 border-b space-y-4">
+                      <div className="relative">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input placeholder="Cerca prestazione o servizio..." className="pl-9 h-11 rounded-xl border-none bg-slate-50 shadow-inner" value={serviceSearch} onChange={e=>setServiceSearch(e.target.value)} />
+                      </div>
+                      
+                      {selectedWizardCategory !== 'all' && (
+                        <div className="flex flex-wrap gap-2">
+                          <Button 
+                            variant={selectedWizardSubcategory === 'all' ? 'default' : 'outline'} 
+                            size="sm" 
+                            onClick={() => setSelectedWizardSubcategory('all')} 
+                            className="h-7 text-[9px] font-black uppercase rounded-full"
+                          >
+                            Tutte le Sottocategorie
+                          </Button>
+                          {categories.find(c => c.name === selectedWizardCategory)?.subcategories.map((sub, idx) => (
+                            <Button 
+                              key={idx} 
+                              variant={selectedWizardSubcategory === sub ? 'default' : 'outline'} 
+                              size="sm" 
+                              onClick={() => setSelectedWizardSubcategory(sub)} 
+                              className="h-7 text-[9px] font-black uppercase rounded-full"
+                            >
+                              {sub}
+                            </Button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                     <ScrollArea className="flex-1 p-8 bg-slate-50/30">
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {catalogServices.filter(s => (selectedWizardCategory === 'all' || s.category === selectedWizardCategory) && s.name.toLowerCase().includes(serviceSearch.toLowerCase())).map(service => (
+                        {catalogServices.filter(s => 
+                          (selectedWizardCategory === 'all' || s.category === selectedWizardCategory) && 
+                          (selectedWizardSubcategory === 'all' || s.subcategory === selectedWizardSubcategory) &&
+                          s.name.toLowerCase().includes(serviceSearch.toLowerCase())
+                        ).map(service => (
                           <Card key={service.id} className={cn("p-5 cursor-pointer border-2 transition-all hover:shadow-md rounded-3xl", (newContractData.items || []).some(i=>i.serviceId===service.id) ? "border-primary bg-primary/5" : "border-transparent bg-white shadow-sm")} onClick={() => {
                             const items = newContractData.items || [];
                             if (items.some(i=>i.serviceId===service.id)) setNewContractData({...newContractData, items: items.filter(i=>i.serviceId!==service.id)});
