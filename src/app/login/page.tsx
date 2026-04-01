@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from "react";
@@ -11,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { FlaskConical, Loader2, AlertCircle, LockKeyhole, Eye, EyeOff } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { doc, getDoc, setDoc, collection, query, where, getDocs, deleteDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc, collection, query, where, getDocs, deleteDoc, updateDoc } from "firebase/firestore";
 
 const SUPERADMIN_EMAIL = 'vinsystem@chemichal.net';
 
@@ -108,16 +109,66 @@ export default function LoginPage() {
             const oldDoc = querySnapshot.docs[0];
             const oldDocId = oldDoc.id;
             const existingData = oldDoc.data();
+            const newUid = auth.currentUser.uid;
             
             // Creiamo il nuovo documento con l'ID corretto (Auth UID)
             await setDoc(userDocRef, { 
               ...existingData, 
-              id: auth.currentUser.uid,
+              id: newUid,
               emailVerified: true // Marcato come verificato al primo login riuscito
             });
             
-            // ELIMINIAMO il vecchio documento segnaposto per evitare duplicati
-            if (oldDocId !== auth.currentUser.uid) {
+            // MIGRAZIONE RIFERIMENTI IN TUTTO IL DATABASE
+            if (oldDocId !== newUid) {
+              // A. Aggiorna assegnazioni Clienti
+              const clientsRef = collection(firestore, 'clients');
+              const qClients = query(clientsRef, where('assignedUserIds', 'array-contains', oldDocId));
+              const clientsSnap = await getDocs(qClients);
+              for (const cDoc of clientsSnap.docs) {
+                const cData = cDoc.data();
+                const updatedIds = (cData.assignedUserIds || []).map((id: string) => id === oldDocId ? newUid : id);
+                await updateDoc(doc(firestore, 'clients', cDoc.id), { assignedUserIds: updatedIds });
+              }
+
+              // B. Aggiorna riferimenti in Contratti
+              const contractsRef = collection(firestore, 'contracts');
+              // Aggiorna creato da
+              const qCreated = query(contractsRef, where('createdBy', '==', oldDocId));
+              const createdSnap = await getDocs(qCreated);
+              for (const jDoc of createdSnap.docs) {
+                await updateDoc(doc(firestore, 'contracts', jDoc.id), { createdBy: newUid });
+              }
+              // Aggiorna assegnati ufficio
+              const qAssigned = query(contractsRef, where('globalAssignedToIds', 'array-contains', oldDocId));
+              const assignedSnap = await getDocs(qAssigned);
+              for (const jDoc of assignedSnap.docs) {
+                const jData = jDoc.data();
+                const updatedAss = (jData.globalAssignedToIds || []).map((id: string) => id === oldDocId ? newUid : id);
+                await updateDoc(doc(firestore, 'contracts', jDoc.id), { globalAssignedToIds: updatedAss });
+              }
+
+              // C. Aggiorna Verbali (ispettore)
+              const reportsRef = collection(firestore, 'reports');
+              const qReports = query(reportsRef, where('inspectorId', '==', oldDocId));
+              const reportsSnap = await getDocs(qReports);
+              for (const rDoc of reportsSnap.docs) {
+                await updateDoc(doc(firestore, 'reports', rDoc.id), { inspectorId: newUid });
+              }
+
+              // D. Aggiorna Notifiche
+              const notifRef = collection(firestore, 'notifications');
+              const qNotifA = query(notifRef, where('metadata.authorId', '==', oldDocId));
+              const notifASnap = await getDocs(qNotifA);
+              for (const nDoc of notifASnap.docs) {
+                await updateDoc(doc(firestore, 'notifications', nDoc.id), { 'metadata.authorId': newUid });
+              }
+              const qNotifC = query(notifRef, where('metadata.consultantId', '==', oldDocId));
+              const notifCSnap = await getDocs(qNotifC);
+              for (const nDoc of notifCSnap.docs) {
+                await updateDoc(doc(firestore, 'notifications', nDoc.id), { 'metadata.consultantId': newUid });
+              }
+
+              // ELIMINIAMO finalmente il vecchio documento segnaposto
               await deleteDoc(doc(firestore, 'users', oldDocId));
             }
           } else if (isSuper) {

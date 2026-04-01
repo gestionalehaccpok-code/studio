@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -261,8 +262,18 @@ export default function ClientsPage() {
       toast({ title: "Attenzione", description: "Compila i campi obbligatori.", variant: "destructive" });
       return;
     }
+
+    // Logica di auto-assegnazione: se è un nuovo inserimento da parte di un consulente/capo area, lo aggiungiamo agli assegnati
+    let finalAssignedIds = [...(formData.assignedUserIds || [])];
+    if (!selectedClient && currentUserProfile && (currentUserProfile.role === 'consulente' || currentUserProfile.role === 'capo area')) {
+      if (!finalAssignedIds.includes(currentUserProfile.id)) {
+        finalAssignedIds.push(currentUserProfile.id);
+      }
+    }
+
     const clientData: Client = {
       ...formData,
+      assignedUserIds: finalAssignedIds,
       id: selectedClient?.id || `CLI-${Date.now()}`,
       orgChart: formData.orgChart || [],
       documents: formData.documents || [],
