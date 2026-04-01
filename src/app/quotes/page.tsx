@@ -342,34 +342,67 @@ export default function QuotesPage() {
           <title>Preventivo - ${viewingQuote?.id}</title>
           ${styles}
           <style>
-            body { background: white !important; padding: 0 !important; margin: 0 !important; font-family: serif; }
+            @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&family=PT+Sans:wght@400;700&display=swap');
+            
+            body { 
+              background: #f1f5f9 !important; 
+              padding: 20mm 0 !important; 
+              margin: 0 !important; 
+              font-family: 'PT Sans', serif;
+              -webkit-print-color-adjust: exact;
+            }
+            
             #quote-preview-pdf { 
-              box-shadow: none !important; 
+              background: white !important;
+              box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1) !important; 
               border: none !important; 
               margin: 0 auto !important; 
               width: 210mm !important; 
-              padding: 10mm !important; 
+              padding: 15mm !important; 
               box-sizing: border-box !important; 
               min-height: 297mm !important;
+              display: flex;
+              flex-direction: column;
             }
-            @page { size: A4; margin: 0; }
+
+            @page { 
+              size: A4; 
+              margin: 15mm; 
+            }
+
             @media print {
+              body { background: white !important; padding: 0 !important; }
+              #quote-preview-pdf { 
+                box-shadow: none !important; 
+                margin: 0 !important; 
+                width: 100% !important; 
+                padding: 0 !important;
+              }
               .no-print { display: none !important; }
-              body { -webkit-print-color-adjust: exact; }
-              tr { page-break-inside: avoid; }
-              .card-no-break { page-break-inside: avoid; }
+              
+              tr { page-break-inside: avoid !important; }
+              thead { display: table-header-group; }
+              tfoot { display: table-footer-group; }
+              
+              .page-break-avoid { page-break-inside: avoid !important; }
+              h1, h2, h3, h4 { page-break-after: avoid !important; }
             }
+
+            table { width: 100%; border-collapse: collapse; }
+            th, td { border-bottom: 1px solid #e2e8f0; }
+            .font-serif { font-family: 'PT Sans', serif; }
+            .font-sans { font-family: 'Inter', sans-serif; }
           </style>
         </head>
         <body>
-          <div class="p-10 flex flex-col items-center">
+          <div class="flex flex-col items-center">
             ${content.outerHTML}
           </div>
           <script>
             window.onload = () => {
               setTimeout(() => {
-                window.print();
-                window.close();
+                // Non forziamo la chiusura immediata per permettere all'utente di vedere l'anteprima
+                // window.print();
               }, 500);
             };
           </script>
@@ -1014,7 +1047,7 @@ export default function QuotesPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-12 mb-16" style={{ pageBreakInside: 'avoid' }}>
+                  <div className="grid grid-cols-2 gap-12 mb-16 page-break-avoid">
                     <div className="space-y-4">
                       <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Condizioni di Fornitura</h3>
                       <div className="p-5 bg-slate-50 rounded-2xl border border-slate-200 text-[10px] leading-relaxed text-slate-600 space-y-2">
@@ -1047,7 +1080,7 @@ export default function QuotesPage() {
                     </div>
                   </div>
 
-                  <div className="mt-auto pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-200" style={{ pageBreakInside: 'avoid' }}>
+                  <div className="mt-auto pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-200 page-break-avoid">
                     <div className="flex-1">
                       <p className="text-[9px] font-black uppercase text-slate-400 mb-16 tracking-widest text-center">Il Cliente (Per Accettazione)</p>
                       <div className="h-px w-full bg-slate-200" />
