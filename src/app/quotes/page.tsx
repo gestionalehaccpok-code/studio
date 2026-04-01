@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -312,6 +311,49 @@ export default function QuotesPage() {
     setClientCreationMode("existing");
     setSelectedWizardCategory("all");
     setSelectedWizardSubcategory("all");
+  };
+
+  const handleGenerateQuoteDocument = () => {
+    const content = document.getElementById('quote-preview-pdf');
+    if (!content) return;
+
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) return;
+
+    const styles = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
+      .map(style => style.outerHTML)
+      .join('');
+
+    printWindow.document.write(`
+      <html>
+        <head>
+          <title>Preventivo - ${viewingQuote?.id}</title>
+          ${styles}
+          <style>
+            body { background: white !important; padding: 0 !important; margin: 0 !important; font-family: serif; }
+            #quote-preview-pdf { 
+              box-shadow: none !important; 
+              border: none !important; 
+              margin: 0 auto !important; 
+              width: 210mm !important; 
+              padding: 10mm !important; 
+              box-sizing: border-box !important; 
+              min-height: 297mm !important;
+            }
+            @page { size: A4; margin: 0; }
+            @media print {
+              .no-print { display: none !important; }
+              body { -webkit-print-color-adjust: exact; }
+              tr { page-break-inside: avoid; }
+            }
+          </style>
+        </head>
+        <body>
+          ${content.outerHTML}
+        </body>
+      </html>
+    `);
+    printWindow.document.close();
   };
 
   const getStatusBadge = (status: Quote['status']) => {
@@ -798,8 +840,8 @@ export default function QuotesPage() {
                   </div>
                 </div>
                 <div className="flex gap-3">
-                  <Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10 px-5 shadow-sm bg-white" onClick={() => viewingQuote && downloadPdf('quote-preview-pdf', `Preventivo_${viewingQuote.id}.pdf`)}>
-                    <Printer className="h-4 w-4" /> Stampa PDF
+                  <Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10 px-5 shadow-sm bg-white" onClick={handleGenerateQuoteDocument}>
+                    <FileText className="h-4 w-4" /> Genera Documento
                   </Button>
                   <Badge className="bg-orange-600 text-white font-black uppercase text-[10px] px-4 py-1.5 rounded-full flex items-center shadow-sm">{viewingQuote?.status}</Badge>
                 </div>
