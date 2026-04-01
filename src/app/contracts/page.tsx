@@ -117,7 +117,6 @@ const IBAN_CHEMICHAL = "IT26T0542441990000000155732";
 
 const DEFAULT_GLOBAL_CHECKLIST: OperationalChecklistItem[] = [];
 
-// Funzione helper per aggiungere giorni lavorativi (escludendo Sabato e Domenica)
 function addWorkingDays(date: Date, days: number): Date {
   let result = new Date(date);
   let added = 0;
@@ -171,6 +170,11 @@ export default function ContrattiPage() {
   // Template Import States
   const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
   const [targetTemplateItemIdx, setTargetTemplateItemIdx] = useState<number | 'global' | null>(null);
+
+  // Checklist labels and states
+  const [newCheckLabels, setNewCheckLabels] = useState<Record<string, string>>({});
+  const [editingCheckId, setEditingCheckId] = useState<string | null>(null);
+  const [editingCheckLabel, setEditingCheckLabel] = useState("");
 
   // Wizard State
   const [wizardStep, setStep] = useState(1);
@@ -502,6 +506,136 @@ export default function ContrattiPage() {
     toast({ title: "Corsisti Importati", description: `Copiati ${copiedTrainees.length} nominativi.` });
   };
 
+  // Checklist Management
+  const handleToggleChecklistItem = (contractId: string, itemIdx: number | 'global', checklistId: string) => {
+    const job = allJobs.find(j => j.id === contractId);
+    if (!job || !currentUserProfile) return;
+
+    let updatedItems = job.items ? JSON.parse(JSON.stringify(job.items)) : [];
+    let updatedGlobalChecklist = job.globalChecklist ? JSON.parse(JSON.stringify(job.globalChecklist)) : [];
+
+    if (itemIdx === 'global') {
+      updatedGlobalChecklist = updatedGlobalChecklist.map((chk: any) => {
+        if (chk.id === checklistId) {
+          const isDone = !chk.completed;
+          return { 
+            ...chk, 
+            completed: isDone,
+            completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : null,
+            completedBy: isDone ? currentUserProfile.name : null
+          };
+        }
+        return chk;
+      });
+    } else {
+      const item = updatedItems[itemIdx];
+      const subList = item.operationalChecklist ? [...item.operationalChecklist] : [];
+      const cIdx = subList.findIndex(c => c.id === checklistId);
+      if (cIdx !== -1) {
+        const isDone = !subList[cIdx].completed;
+        subList[cIdx] = { 
+          ...subList[cIdx], 
+          completed: isDone,
+          completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : null,
+          completedBy: isDone ? currentUserProfile.name : null
+        };
+        item.operationalChecklist = subList;
+
+        if (item.status !== 'suspended') {
+          const completedCount = subList.filter((c: any) => c.completed).length;
+          const totalCount = subList.length;
+          if (completedCount === totalCount && totalCount > 0) item.status = 'completed';
+          else if (completedCount > 0) item.status = 'in_progress';
+          else item.status = 'pending';
+        }
+      }
+    }
+
+    const allChecklistItems = [...updatedGlobalChecklist, ...updatedItems.flatMap((i: any) => i.operationalChecklist || [])];
+    let newGlobalStatus: 'pending' | 'in_progress' | 'completed' = job.globalStatus || 'pending';
+    
+    if (allChecklistItems.length > 0) {
+      const completedCount = allChecklistItems.filter((c: any) => c.completed).length;
+      if (completedCount === allChecklistItems.length) newGlobalStatus = 'completed';
+      else if (completedCount > 0) newGlobalStatus = 'in_progress';
+      else newGlobalStatus = 'pending';
+    }
+
+    updateJob(contractId, { items: updatedItems, globalChecklist: updatedGlobalChecklist, globalStatus: newGlobalStatus });
+  };
+
+  const handleAddCustomCheck = (contractId: string, itemIdx: number | 'global') => {
+    const key = `${contractId}-${itemIdx}`;
+    const label = newCheckLabels[key];
+    if (!label?.trim()) return;
+
+    const job = allJobs.find(j => j.id === contractId);
+    if (!job) return;
+
+    const newCheck: OperationalChecklistItem = { id: `CHK-${Date.now()}`, label: label.trim(), completed: false };
+
+    if (itemIdx === 'global') {
+      const nextGlobal = [...(job.globalChecklist || []), newCheck];
+      updateJob(contractId, { globalChecklist: nextGlobal });
+    } else {
+      const nextItems = JSON.parse(JSON.stringify(job.items));
+      nextItems[itemIdx].operationalChecklist = [...(nextItems[itemIdx].operationalChecklist || []), newCheck];
+      updateJob(contractId, { items: nextItems });
+    }
+
+    setNewCheckLabels({ ...newCheckLabels, [key]: "" });
+  };
+
+  const handleRemoveCheckItem = (contractId: string, itemIdx: number | 'global', checkId: string) => {
+    const job = allJobs.find(j => j.id === contractId);
+    if (!job) return;
+
+    if (itemIdx === 'global') {
+      const nextGlobal = (job.globalChecklist || []).filter(c => c.id !== checkId);
+      updateJob(contractId, { globalChecklist: nextGlobal });
+    } else {
+      const nextItems = JSON.parse(JSON.stringify(job.items));
+      nextItems[itemIdx].operationalChecklist = (nextItems[itemIdx].operationalChecklist || []).filter((c: any) => c.id !== checkId);
+      updateJob(contractId, { items: nextItems });
+    }
+  };
+
+  const handleUpdateCheckLabel = (contractId: string, itemIdx: number | 'global') => {
+    if (!editingCheckId || !editingCheckLabel.trim()) return;
+    const job = allJobs.find(j => j.id === contractId);
+    if (!job) return;
+
+    if (itemIdx === 'global') {
+      const nextGlobal = (job.globalChecklist || []).map(c => c.id === editingCheckId ? { ...c, label: editingCheckLabel.trim() } : c);
+      updateJob(contractId, { globalChecklist: nextGlobal });
+    } else {
+      const nextItems = JSON.parse(JSON.stringify(job.items));
+      nextItems[itemIdx].operationalChecklist = (nextItems[itemIdx].operationalChecklist || []).map((c: any) => c.id === editingCheckId ? { ...c, label: editingCheckLabel.trim() } : c);
+      updateJob(contractId, { items: nextItems });
+    }
+
+    setEditingCheckId(null);
+    setEditingCheckLabel("");
+  };
+
+  const moveCheckItem = (contractId: string, itemIdx: number | 'global', checkIdx: number, direction: 'up' | 'down') => {
+    const job = allJobs.find(j => j.id === contractId);
+    if (!job) return;
+
+    if (itemIdx === 'global') {
+      const list = [...(job.globalChecklist || [])];
+      if (direction === 'up' && checkIdx > 0) [list[checkIdx], list[checkIdx-1]] = [list[checkIdx-1], list[checkIdx]];
+      else if (direction === 'down' && checkIdx < list.length - 1) [list[checkIdx], list[checkIdx+1]] = [list[checkIdx+1], list[checkIdx]];
+      updateJob(contractId, { globalChecklist: list });
+    } else {
+      const nextItems = JSON.parse(JSON.stringify(job.items));
+      const list = nextItems[itemIdx].operationalChecklist || [];
+      if (direction === 'up' && checkIdx > 0) [list[checkIdx], list[checkIdx-1]] = [list[checkIdx-1], list[checkIdx]];
+      else if (direction === 'down' && checkIdx < list.length - 1) [list[checkIdx], list[checkIdx+1]] = [list[checkIdx+1], list[checkIdx]];
+      updateJob(contractId, { items: nextItems });
+    }
+  };
+
   const handleSaveContract = async (status: 'active' | 'draft') => {
     if (!currentUserProfile) return;
 
@@ -554,7 +688,6 @@ export default function ContrattiPage() {
     } else {
       addJob(cleanData);
       
-      // Invia notifica per nuovo contratto acquisito
       if (status === 'active') {
         const client = allClients.find(c => c.id === targetClientId) || newClientData;
         addNotification({
@@ -1026,7 +1159,7 @@ export default function ContrattiPage() {
                                   <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Mansione</Label><Input className="h-9 text-xs" value={traineeForm.jobRole} onChange={e=>setTraineeForm({...traineeForm, jobRole:e.target.value})} /></div>
                                   <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Luogo Nascita</Label><Input className="h-9 text-xs" value={traineeForm.birthPlace} onChange={e=>setTraineeForm({...traineeForm, birthPlace:e.target.value})} /></div>
                                   <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Data Nascita</Label><Input type="date" className="h-9 text-xs" value={traineeForm.birthDate} onChange={e=>setTraineeForm({...traineeForm, birthDate:e.target.value})} /></div>
-                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Email</Label><Input type="email" className="h-9 text-xs" value={traineeForm.email} onChange={e=>setUserForm({...traineeForm, email:e.target.value})} /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Email</Label><Input type="email" className="h-9 text-xs" value={traineeForm.email} onChange={e=>setTraineeForm({...traineeForm, email:e.target.value})} /></div>
                                   <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Telefono</Label><Input className="h-9 text-xs" value={traineeForm.phone} onChange={e=>setTraineeForm({...traineeForm, phone:e.target.value})} /></div>
                                 </div>
                                 <div className="flex items-center space-x-2 py-2">
@@ -1695,24 +1828,35 @@ export default function ContrattiPage() {
                     <h4 className="text-[11px] font-black uppercase text-primary tracking-widest flex items-center gap-2"><ShieldCheck className="h-4 w-4" /> Checklist Operativa Globale</h4>
                     <Button variant="ghost" size="sm" className="h-7 text-[9px] font-black uppercase text-primary hover:bg-primary/10" onClick={() => { setTargetTemplateItemIdx('global'); setIsTemplateModalOpen(true); }}><FolderPlus className="h-3 w-3 mr-1" /> Importa Template</Button>
                   </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {selectedOperationalContract?.globalChecklist?.map((item, cIdx) => (
-                      <div key={item.id} className={cn("flex items-center gap-4 p-4 rounded-2xl border transition-all group relative", item.completed ? "bg-green-50/50 border-green-100" : "bg-white border-slate-100 shadow-sm")}>
-                        <Checkbox checked={item.completed} onCheckedChange={() => {
-                          const nextGlobal = selectedOperationalContract!.globalChecklist!.map(c => c.id === item.id ? { ...c, completed: !c.completed } : c);
-                          updateJob(selectedOperationalContract!.id, { globalChecklist: nextGlobal });
-                        }} />
-                        <div className="flex-1">
-                          <p className={cn("text-xs font-bold uppercase", item.completed && "line-through text-slate-400")}>{item.label}</p>
+                  
+                  <div className="space-y-3">
+                    <div className="flex gap-2 max-w-2xl">
+                      <Input placeholder="Nuovo compito amministrativo..." className="h-10 text-xs shadow-inner" value={newCheckLabels[`${viewingOperationalId}-global`] || ""} onChange={e => setNewCheckLabels({ ...newCheckLabels, [`${viewingOperationalId}-global`]: e.target.value })} />
+                      <Button size="sm" className="h-10 w-10 p-0 font-black" onClick={() => handleAddCustomCheck(viewingOperationalId!, 'global')}><Plus className="h-4 w-4" /></Button>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {selectedOperationalContract?.globalChecklist?.map((item, cIdx) => (
+                        <div key={item.id} className={cn("flex items-center gap-4 p-4 rounded-2xl border transition-all group relative overflow-hidden", item.completed ? "bg-green-50/50 border-green-100" : "bg-white border-slate-100 shadow-sm")}>
+                          <Checkbox checked={item.completed} onCheckedChange={() => handleToggleChecklistItem(viewingOperationalId!, 'global', item.id)} />
+                          <div className="flex-1">
+                            {editingCheckId === item.id ? (
+                              <div className="flex gap-2">
+                                <Input className="h-8 text-xs font-bold" value={editingCheckLabel} onChange={e=>setEditingCheckLabel(e.target.value)} autoFocus />
+                                <Button size="sm" className="h-8 px-2" onClick={() => handleUpdateCheckLabel(viewingOperationalId!, 'global')}><Check className="h-3 w-3" /></Button>
+                              </div>
+                            ) : (
+                              <p className={cn("text-xs font-bold uppercase", item.completed && "line-through text-slate-400")}>{item.label}</p>
+                            )}
+                          </div>
+                          <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400" onClick={() => moveCheckItem(viewingOperationalId!, 'global', cIdx, 'up')}><ChevronUp className="h-3 w-3" /></Button>
+                            <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400" onClick={() => moveCheckItem(viewingOperationalId!, 'global', cIdx, 'down')}><ChevronDown className="h-3 w-3" /></Button>
+                            <Button variant="ghost" size="icon" className="h-7 w-7 text-primary" onClick={() => { setEditingCheckId(item.id); setEditingCheckLabel(item.label); }}><Edit2 className="h-3 w-3" /></Button>
+                            <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleRemoveCheckItem(viewingOperationalId!, 'global', item.id)}><Trash2 className="h-3 w-3" /></Button>
+                          </div>
                         </div>
-                        {isAdminOrOffice && (
-                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive opacity-0 group-hover:opacity-100" onClick={() => {
-                            const nextGlobal = selectedOperationalContract!.globalChecklist!.filter(c => c.id !== item.id);
-                            updateJob(selectedOperationalContract!.id, { globalChecklist: nextGlobal });
-                          }}><Trash2 className="h-3 w-3" /></Button>
-                        )}
-                      </div>
-                    ))}
+                      ))}
+                    </div>
                   </div>
                 </div>
 
@@ -1733,22 +1877,30 @@ export default function ContrattiPage() {
                         }}><SelectTrigger className="h-9 w-40 text-[10px] font-black uppercase rounded-xl"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="pending">In attesa</SelectItem><SelectItem value="in_progress">In corso</SelectItem><SelectItem value="completed">Eseguito</SelectItem><SelectItem value="suspended">Sospeso</SelectItem></SelectContent></Select>
                       </div>
                       <div className="p-8 space-y-6">
+                        <div className="flex gap-2 max-w-xl">
+                          <Input placeholder="Nuovo compito tecnico..." className="h-10 text-xs shadow-inner" value={newCheckLabels[`${viewingOperationalId}-${idx}`] || ""} onChange={e => setNewCheckLabels({ ...newCheckLabels, [`${viewingOperationalId}-${idx}`]: e.target.value })} />
+                          <Button size="sm" className="h-10 w-10 p-0 font-black" onClick={() => handleAddCustomCheck(viewingOperationalId!, idx)}><Plus className="h-4 w-4" /></Button>
+                        </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           {item.operationalChecklist?.map((chk, chkIdx) => (
                             <div key={chk.id} className={cn("flex items-center gap-3 p-4 rounded-2xl border transition-all group relative", chk.completed ? "bg-green-50/20 border-green-100" : "bg-white border-slate-100 shadow-sm")}>
-                              <Checkbox checked={chk.completed} onCheckedChange={() => {
-                                const nextItems = [...selectedOperationalContract!.items!];
-                                nextItems[idx].operationalChecklist = item.operationalChecklist!.map(c => c.id === chk.id ? { ...c, completed: !c.completed } : c);
-                                updateJob(selectedOperationalContract!.id, { items: nextItems });
-                              }} />
-                              <div className="flex-1"><p className={cn("text-[10px] font-black uppercase", chk.completed && "line-through text-slate-400")}>{chk.label}</p></div>
-                              {isAdminOrOffice && (
-                                <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive opacity-0 group-hover:opacity-100" onClick={() => {
-                                  const nextItems = [...selectedOperationalContract!.items!];
-                                  nextItems[idx].operationalChecklist = item.operationalChecklist!.filter(c => c.id !== chk.id);
-                                  updateJob(selectedOperationalContract!.id, { items: nextItems });
-                                }}><Trash2 className="h-3 w-3" /></Button>
-                              )}
+                              <Checkbox checked={chk.completed} onCheckedChange={() => handleToggleChecklistItem(viewingOperationalId!, idx, chk.id)} />
+                              <div className="flex-1">
+                                {editingCheckId === chk.id ? (
+                                  <div className="flex gap-2">
+                                    <Input className="h-8 text-xs font-bold" value={editingCheckLabel} onChange={e=>setEditingCheckLabel(e.target.value)} autoFocus />
+                                    <Button size="sm" className="h-8 px-2" onClick={() => handleUpdateCheckLabel(viewingOperationalId!, idx)}><Check className="h-3 w-3" /></Button>
+                                  </div>
+                                ) : (
+                                  <p className={cn("text-[10px] font-black uppercase", chk.completed && "line-through text-slate-400")}>{chk.label}</p>
+                                )}
+                              </div>
+                              <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <Button variant="ghost" size="icon" className="h-6 w-6 text-slate-400" onClick={() => moveCheckItem(viewingOperationalId!, idx, chkIdx, 'up')}><ChevronUp className="h-3 w-3" /></Button>
+                                <Button variant="ghost" size="icon" className="h-6 w-6 text-slate-400" onClick={() => moveCheckItem(viewingOperationalId!, idx, chkIdx, 'down')}><ChevronDown className="h-3 w-3" /></Button>
+                                <Button variant="ghost" size="icon" className="h-6 w-6 text-primary" onClick={() => { setEditingCheckId(chk.id); setEditingCheckLabel(chk.label); }}><Edit2 className="h-3 w-3" /></Button>
+                                <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => handleRemoveCheckItem(viewingOperationalId!, idx, chk.id)}><Trash2 className="h-3 w-3" /></Button>
+                              </div>
                             </div>
                           ))}
                         </div>
