@@ -115,7 +115,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 
 const IBAN_CHEMICHAL = "IT26T0542441990000000155732";
 
-// Rimossa checklist di default per lasciare la lista globale vuota all'inizio
 const DEFAULT_GLOBAL_CHECKLIST: OperationalChecklistItem[] = [];
 
 export default function ContrattiPage() {
@@ -245,6 +244,20 @@ export default function ContrattiPage() {
     if (!currentUserProfile) return false;
     return currentUserProfile.role === 'superadmin' || currentUserProfile.role === 'ufficio' || currentUserProfile.email === 'vinsystem@chemichal.net';
   }, [currentUserProfile]);
+
+  const accessibleClientsForWizard = useMemo(() => {
+    if (!currentUserProfile || isClientsLoading) return [];
+    if (isAdminOrOffice) return allClients.filter(c => !c.isArchived);
+
+    const myIds = myIdentityAliases;
+    const managedIds = currentUserProfile.managedConsultantIds || [];
+    const fullTeamIds = Array.from(new Set([...myIds, ...managedIds]));
+
+    return allClients.filter(c => 
+      !c.isArchived && 
+      (c.assignedUserIds || []).some(uid => fullTeamIds.includes(uid))
+    );
+  }, [allClients, currentUserProfile, isAdminOrOffice, myIdentityAliases, isClientsLoading]);
 
   const adjustedTotal = useMemo(() => {
     const base = (newContractData.items || []).reduce((acc, item) => {
@@ -1436,11 +1449,11 @@ export default function ContrattiPage() {
                     <div className="space-y-6">
                       <div className="relative">
                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                        <Input placeholder="Cerca cliente esistente (min. 2 lettere)..." className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" value={clientSearch} onChange={e=>setClientSearch(e.target.value)} />
+                        <Input placeholder="Cerca cliente (min. 2 lettere)..." className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" value={clientSearch} onChange={e=>setClientSearch(e.target.value)} />
                       </div>
                       {clientSearch.trim().length >= 2 ? (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          {allClients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).slice(0, 6).map(c => (
+                          {accessibleClientsForWizard.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase()) || (c.vatNumber && c.vatNumber.includes(clientSearch))).slice(0, 6).map(c => (
                             <Card key={c.id} className={cn("p-6 border-2 cursor-pointer transition-all flex items-center justify-between", newContractData.clientId === c.id ? "border-primary bg-primary/5 shadow-md" : "border-transparent bg-white shadow-sm")} onClick={() => setNewContractData({...newContractData, clientId: c.id})}>
                               <div className="min-w-0 pr-4">
                                 <p className="font-black text-xs uppercase truncate">{c.name}</p>
