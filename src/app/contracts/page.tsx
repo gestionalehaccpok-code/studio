@@ -804,7 +804,8 @@ export default function ContrattiPage() {
           <title>Stampa Contratto - ${selectedViewContract?.id}</title>
           ${styles}
           <style>
-            body { background: white !important; padding: 0 !important; margin: 0 !important; font-family: serif; }
+            @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&family=PT+Sans:wght@400;700&display=swap');
+            body { background: white !important; padding: 0 !important; margin: 0 !important; font-family: 'PT Sans', serif; }
             #contract-graphical-view { 
               box-shadow: none !important; 
               border: none !important; 
@@ -814,12 +815,22 @@ export default function ContrattiPage() {
               box-sizing: border-box !important; 
               min-height: 297mm !important;
             }
-            @page { size: A4; margin: 0; }
+            @page { size: A4; margin: 10mm; }
             @media print {
               .no-print { display: none !important; }
-              body { -webkit-print-color-adjust: exact; }
-              tr { page-break-inside: avoid; }
-              .card-no-break { page-break-inside: avoid; }
+              body { -webkit-print-color-adjust: exact; background: white !important; }
+              tr { page-break-inside: avoid !important; }
+              thead { display: table-header-group; }
+              tfoot { display: table-footer-group; }
+              .page-break-before { page-break-before: always; }
+              .card-no-break { page-break-inside: avoid !important; }
+              #contract-graphical-view { 
+                box-shadow: none !important; 
+                border: none !important; 
+                margin: 0 !important; 
+                width: 100% !important;
+                padding: 0 !important;
+              }
             }
           </style>
         </head>
@@ -1725,7 +1736,7 @@ export default function ContrattiPage() {
                             <span className="text-sm font-black uppercase text-slate-800 leading-none">{item.name}</span>
                             <div className="flex gap-2 mt-1">
                               <Button variant="ghost" size="sm" className="h-6 text-[8px] font-black uppercase text-blue-600 p-0" onClick={() => { setTargetTemplateContractId(selectedOperationalContract!.id); setTargetTemplateItemIdx(idx); setIsTemplateModalOpen(true); }}>
-                                <FolderPlus className="h-2.5 w-2.5 mr-1" /> Importa Template
+                                <FolderPlus className="h-2.5 w-2.5 mr-1" /> Importa Template Tecnico
                               </Button>
                             </div>
                           </div>
@@ -2348,7 +2359,7 @@ export default function ContrattiPage() {
             </div>
             <DialogFooter className="p-8 bg-slate-50 border-t flex flex-row items-center justify-between">
               <Button variant="ghost" onClick={()=>{setIsSuspensionModalOpen(false); setTargetSuspensionContractId(null);}} className="font-bold">Annulla</Button>
-              <Button onClick={handleConfirmSuspension} disabled={!suspensionData.trim()} className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl shadow-lg h-12">Invia Segnalazione</Button>
+              <Button onClick={handleConfirmSuspension} disabled={!suspensionData.trim()} className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl h-12 shadow-lg shadow-amber-200">{isScanningTrainees ? <Loader2 className="h-4 w-4 animate-spin" /> : "Invia Segnalazione"}</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
