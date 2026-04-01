@@ -97,9 +97,9 @@ export default function OfficeTasksPage() {
   
   const [isMounted, setIsMounted] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
   const [consultantFilter, setConsultantFilter] = useState("all");
   const [expandedTasks, setExpandedTasks] = useState<string[]>([]);
+  const [activeTab, setActiveTab] = useState<string>("in_progress");
   
   // Detail modal state
   const [viewingContractId, setViewingContractId] = useState<string | null>(null);
@@ -161,6 +161,7 @@ export default function OfficeTasksPage() {
         const completedChecks = (job.globalChecklist?.filter(c => c.completed).length || 0) + 
                                (job.items?.flatMap(i => i.operationalChecklist || []).filter(c => c.completed).length || 0);
         const progress = totalChecks > 0 ? Math.round((completedChecks / totalChecks) * 100) : 0;
+        const isSuspended = job.items?.some(i => i.status === 'suspended');
 
         return {
           id: job.id,
@@ -168,6 +169,7 @@ export default function OfficeTasksPage() {
           clientName: client?.name || "N/D",
           deadline: job.technicalDeadline || job.startDate,
           status: job.globalStatus || 'pending',
+          isSuspended,
           globalChecklist: job.globalChecklist || [],
           items: job.items || [],
           createdBy: job.createdBy,
@@ -186,17 +188,24 @@ export default function OfficeTasksPage() {
   const filteredTasks = useMemo(() => {
     return globalTasks.filter(t => {
       const matchesSearch = t.clientName.toLowerCase().includes(searchQuery.toLowerCase()) || t.id.toLowerCase().includes(searchQuery.toLowerCase());
-      const matchesStatus = statusFilter === "all" || t.status === statusFilter;
       const matchesConsultant = consultantFilter === "all" || t.createdBy === consultantFilter;
-      return matchesSearch && matchesStatus && matchesConsultant;
+      return matchesSearch && matchesConsultant;
     });
-  }, [globalTasks, searchQuery, statusFilter, consultantFilter]);
+  }, [globalTasks, searchQuery, consultantFilter]);
+
+  const tasksByTab = useMemo(() => ({
+    pending: filteredTasks.filter(t => t.status === 'pending' && !t.isSuspended),
+    in_progress: filteredTasks.filter(t => t.status === 'in_progress' && !t.isSuspended),
+    suspended: filteredTasks.filter(t => t.isSuspended),
+    completed: filteredTasks.filter(t => t.status === 'completed' && !t.isSuspended),
+  }), [filteredTasks]);
 
   const stats = useMemo(() => ({
-    pending: filteredTasks.filter(t => t.status === 'pending').length,
-    inProgress: filteredTasks.filter(t => t.status === 'in_progress').length,
-    completed: filteredTasks.filter(t => t.status === 'completed').length,
-  }), [filteredTasks]);
+    pending: tasksByTab.pending.length,
+    inProgress: tasksByTab.in_progress.length,
+    suspended: tasksByTab.suspended.length,
+    completed: tasksByTab.completed.length,
+  }), [tasksByTab]);
 
   const selectedViewContract = useMemo(() => jobs.find(j => j.id === viewingContractId), [jobs, viewingContractId]);
   const selectedViewClient = useMemo(() => clients.find(c => c.id === selectedViewContract?.clientId), [clients, selectedViewContract]);
@@ -468,6 +477,211 @@ export default function OfficeTasksPage() {
 
   if (!isMounted) return null;
 
+  const renderTable = (tasks: any[]) => (
+    <Table>
+      <TableHeader><TableRow className="bg-slate-50/50 h-14"><TableHead className="font-black uppercase text-[10px] pl-6 w-[180px]">Stato Operativo</TableHead><TableHead className="font-black uppercase text-[10px]">Protocollo / Azienda</TableHead><TableHead className="font-black uppercase text-[10px] w-[150px]">Avanzamento</TableHead><TableHead className="font-black uppercase text-[10px]">Mittente</TableHead><TableHead className="font-black uppercase text-[10px]">Scadenza Tecnica</TableHead><TableHead className="text-right font-black uppercase text-[10px] pr-6">Azioni</TableHead></TableRow></TableHeader>
+      <TableBody>
+        {tasks.map((task) => {
+          return (
+            <React.Fragment key={task.id}>
+              <TableRow className={cn(
+                "hover:bg-slate-50/50 transition-colors h-24 border-b group", 
+                expandedTasks.includes(task.id) && "bg-primary/[0.02]",
+                task.isSuspended && "bg-orange-50/80 hover:bg-orange-100/80 border-orange-200 ring-1 ring-inset ring-orange-200"
+              )}>
+                <TableCell className="pl-6">{getStatusBadge(task.isSuspended ? 'suspended' : task.status)}</TableCell>
+                <TableCell>
+                  <div className="flex flex-col">
+                    <div className="flex items-center gap-2">
+                      <span className="font-black text-sm text-primary uppercase">{task.id}</span>
+                      {task.isSuspended && <AlertTriangle className="h-3.5 w-3.5 text-orange-600 animate-bounce" />}
+                      {task.officeNotes && <MessageSquare className="h-3.5 w-3.5 text-amber-500 animate-pulse" />}
+                    </div>
+                    <span className="font-black text-xs text-slate-800 uppercase truncate max-w-[250px]">{task.clientName}</span>
+                    <button onClick={() => setExpandedTasks(prev => prev.includes(task.id) ? prev.filter(id => id !== task.id) : [...prev, task.id])} className="text-[9px] font-black text-primary uppercase flex items-center gap-1.5 mt-2 hover:bg-primary/5 w-fit px-2 py-1 rounded-md transition-all border border-primary/10">
+                      {expandedTasks.includes(task.id) ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                      GESTISCI COMPITI ({task.completedChecks}/{task.totalChecks})
+                    </button>
+                  </div>
+                </TableCell>
+                <TableCell><div className="space-y-2"><div className="flex justify-between items-center text-[9px] font-black uppercase text-slate-400"><span>Progress</span><span className="text-primary font-bold">{task.progress}%</span></div><Progress value={task.progress} className="h-1.5 shadow-inner" /></div></TableCell>
+                <TableCell><span className="text-[10px] font-black uppercase text-slate-500 tracking-widest">{task.creatorName}</span></TableCell>
+                <TableCell><div className="flex items-center gap-2"><Calendar className="h-3.5 w-3.5 text-slate-400" /><span className="text-xs font-black text-slate-700">{task.deadline ? format(parseISO(task.deadline), 'dd/MM/yyyy') : '—'}</span></div></TableCell>
+                <TableCell className="text-right pr-6"><Button variant="ghost" size="icon" className="h-10 w-10 text-primary rounded-xl" onClick={() => setViewingContractId(task.id)} title="Dettagli Pratica"><Eye className="h-5 w-5" /></Button></TableCell>
+              </TableRow>
+              
+              {expandedTasks.includes(task.id) && (
+                <TableRow className="bg-slate-50/50">
+                  <TableCell colSpan={6} className="p-0">
+                    <div className="p-10 border-b border-primary/10 space-y-12 animate-in slide-in-from-top-4 duration-500">
+                      
+                      <div className="max-w-5xl">
+                        <Card className="border-none shadow-md bg-white rounded-[2rem] overflow-hidden">
+                          <CardHeader className="bg-slate-50/80 border-b py-4">
+                            <div className="flex items-center gap-3">
+                              <div className="p-2 bg-blue-600 text-white rounded-xl shadow-sm"><Users className="h-5 w-5" /></div>
+                              <div>
+                                <CardTitle className="text-sm font-black uppercase tracking-tight">Assegnazione Team Operativo</CardTitle>
+                                <CardDescription className="text-[10px] font-bold uppercase">Seleziona i membri dell'ufficio incaricati della pratica</CardDescription>
+                              </div>
+                            </div>
+                          </CardHeader>
+                          <CardContent className="p-6">
+                            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                              {users.filter(u => u.role === 'ufficio' || u.role === 'superadmin').map(u => (
+                                <div 
+                                  key={u.id} 
+                                  className={cn(
+                                    "flex items-center space-x-3 p-3 rounded-xl border transition-all cursor-pointer hover:bg-slate-50",
+                                    (task.globalAssignedToIds || []).includes(u.id) ? "border-blue-600 bg-blue-50 ring-1 ring-blue-100" : "border-slate-100"
+                                  )}
+                                  onClick={() => toggleAssignment(task.id, u.id)}
+                                >
+                                  <Checkbox checked={(task.globalAssignedToIds || []).includes(u.id)} onCheckedChange={() => toggleAssignment(task.id, u.id)} />
+                                  <div className="flex flex-col min-w-0">
+                                    <span className="text-xs font-black text-slate-700 uppercase truncate">{u.name}</span>
+                                    <span className="text-[8px] font-bold text-muted-foreground uppercase">{u.role}</span>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </CardContent>
+                        </Card>
+                      </div>
+
+                      <div className="space-y-6 max-w-5xl">
+                        <div className="flex items-center justify-between border-b pb-3">
+                          <h4 className="text-[11px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><ShieldCheck className="h-4 w-4" /> Checklist Operativa Globale</h4>
+                          <Button variant="ghost" size="sm" className="h-7 text-[9px] font-black uppercase text-primary hover:bg-primary/10" onClick={() => { setTargetTemplateContractId(task.id); setTargetTemplateItemIdx('global'); setIsTemplateModalOpen(true); }}><FolderPlus className="h-3 w-3 mr-1" /> Importa Template</Button>
+                        </div>
+                        <div className="space-y-3">
+                          <div className="flex gap-2 max-w-2xl">
+                            <Input placeholder="Nuovo compito amministrativo..." className="h-10 text-xs shadow-inner" value={newCheckLabels[`${task.id}-global`] || ""} onChange={e => setNewCheckLabels({ ...newCheckLabels, [`${task.id}-global`]: e.target.value })} />
+                            <Button size="sm" className="h-10 w-10 p-0 font-black" onClick={() => handleAddCustomCheck(task.id, 'global')}><Plus className="h-4 w-4" /></Button>
+                          </div>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {task.globalChecklist.map((item: any, cIdx: number) => (
+                              <div key={item.id} className={cn("flex items-center gap-4 p-4 rounded-2xl border transition-all shadow-sm group relative overflow-hidden", item.completed ? "bg-green-50/50 border-green-100" : "bg-white border-slate-100")}>
+                                <Checkbox checked={item.completed} onCheckedChange={() => handleToggleChecklistItem(task.id, 'global', item.id)} />
+                                <div className="flex-1">
+                                  {editingCheckId === item.id ? (
+                                    <div className="flex gap-2">
+                                      <Input className="h-8 text-xs font-bold" value={editingCheckLabel} onChange={e=>setEditingCheckLabel(e.target.value)} autoFocus />
+                                      <Button size="sm" className="h-8 px-2" onClick={() => handleUpdateCheckLabel(task.id, 'global')}><Check className="h-3 w-3" /></Button>
+                                    </div>
+                                  ) : (
+                                    <div className="space-y-0.5">
+                                      <p className={cn("text-xs font-bold uppercase", item.completed && "line-through text-slate-400")}>{item.label}</p>
+                                      {item.completed && item.completedAt && (
+                                        <p className="text-[8px] font-black text-green-600 uppercase flex items-center gap-1"><CheckCircle className="h-2.5 w-2.5" /> {item.completedBy} • {item.completedAt}</p>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                                <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                  <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400" onClick={() => moveCheckItem(task.id, 'global', cIdx, 'up')}><ChevronUp className="h-3 w-3" /></Button>
+                                  <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400" onClick={() => moveCheckItem(task.id, 'global', cIdx, 'down')}><ChevronDown className="h-3 w-3" /></Button>
+                                  <Button variant="ghost" size="icon" className="h-7 w-7 text-primary" onClick={() => { setEditingCheckId(item.id); setEditingCheckLabel(item.label); }}><Edit2 className="h-3 w-3" /></Button>
+                                  <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleRemoveCheckItem(task.id, 'global', item.id)}><Trash2 className="h-3 w-3" /></Button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      <Separator className="max-w-5xl" />
+
+                      <div className="space-y-8 max-w-5xl">
+                        <div className="flex items-center justify-between border-b pb-3">
+                          <h4 className="text-[11px] font-black uppercase text-slate-500 flex items-center gap-2 tracking-widest"><Layers className="h-4 w-4" /> Checklist Tecniche per Servizio</h4>
+                        </div>
+                        <div className="space-y-8">
+                          {task.items.map((item: any, idx: number) => (
+                            <Card key={idx} className="border-none shadow-md bg-white rounded-[2rem] overflow-hidden group/item border-l-4 border-l-primary/20">
+                              <div className="p-5 bg-slate-50/80 border-b flex items-center justify-between">
+                                <div className="flex items-center gap-4 min-w-0 pr-4">
+                                  <div className="p-2 bg-white rounded-xl border text-primary"><Briefcase className="h-5 w-5" /></div>
+                                  <div className="flex flex-col min-w-0">
+                                    <span className="text-sm font-black uppercase text-slate-800 truncate leading-none mb-1">{item.name}</span>
+                                    <Button variant="ghost" size="sm" className="h-6 text-[8px] font-black uppercase text-primary p-0 w-fit" onClick={() => { setTargetTemplateContractId(task.id); setTargetTemplateItemIdx(idx); setIsTemplateModalOpen(true); }}><FolderPlus className="h-2.5 w-2.5 mr-1" /> Importa Template Tecnico</Button>
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-4">
+                                  {getStatusBadge(item.status || 'pending')}
+                                  <Select value={item.status} onValueChange={(v) => {
+                                    if (v === 'suspended') { 
+                                      setTargetContractId(task.id); 
+                                      setTargetItemIdx(idx); 
+                                      setIsSuspensionModalOpen(true); 
+                                    }
+                                    else { 
+                                      const next = JSON.parse(JSON.stringify(task.items)); 
+                                      next[idx].status = v; 
+                                      updateJob(task.id, { items: next }); 
+                                    }
+                                  }}>
+                                    <SelectTrigger className="h-9 w-40 text-[10px] font-black uppercase rounded-xl border-none bg-white shadow-sm ring-1 ring-slate-200"><SelectValue /></SelectTrigger>
+                                    <SelectContent><SelectItem value="pending">In attesa</SelectItem><SelectItem value="in_progress">In corso</SelectItem><SelectItem value="completed" className="text-green-600 font-bold">Eseguito</SelectItem><SelectItem value="suspended" className="text-destructive font-bold">Sospeso</SelectItem></SelectContent>
+                                  </Select>
+                                </div>
+                              </div>
+                              <div className="p-8 space-y-6">
+                                <div className="flex gap-2 max-w-xl">
+                                  <Input placeholder="Aggiungi compito tecnico per questo servizio..." className="h-10 text-xs shadow-inner" value={newCheckLabels[`${task.id}-${idx}`] || ""} onChange={e => setNewCheckLabels({ ...newCheckLabels, [`${task.id}-${idx}`]: e.target.value })} />
+                                  <Button size="sm" className="h-10 w-10 p-0 font-black" onClick={() => handleAddCustomCheck(task.id, idx)}><Plus className="h-4 w-4" /></Button>
+                                </div>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                  {(item.operationalChecklist || []).map((chk: any, chkIdx: number) => (
+                                    <div key={chk.id} className={cn("flex items-center gap-3 p-4 rounded-2xl border group/chk transition-all", chk.completed ? "bg-green-50/20 border-green-100" : "bg-white border-slate-100 shadow-sm")}>
+                                      <Checkbox checked={chk.completed} onCheckedChange={() => handleToggleChecklistItem(task.id, idx, chk.id)} />
+                                      <div className="flex-1">
+                                        {editingCheckId === chk.id ? (
+                                          <div className="flex gap-1">
+                                            <Input className="h-7 text-[10px] font-bold" value={editingCheckLabel} onChange={e=>setEditingCheckLabel(e.target.value)} autoFocus />
+                                            <Button size="sm" className="h-7 px-1.5" onClick={() => handleUpdateCheckLabel(task.id, idx)}><Check className="h-3 w-3" /></Button>
+                                          </div>
+                                        ) : (
+                                          <div className="space-y-0.5">
+                                            <p className={cn("text-[10px] font-black uppercase leading-tight", chk.completed && "line-through text-slate-400")}>{chk.label}</p>
+                                            {chk.completed && chk.completedAt && (
+                                              <p className="text-[7px] font-bold text-green-600 uppercase italic">Eseguito il {chk.completedAt}</p>
+                                            )}
+                                          </div>
+                                        )}
+                                      </div>
+                                      <div className="flex gap-0.5 opacity-0 group-hover/chk:opacity-100 transition-opacity">
+                                        <Button variant="ghost" size="icon" className="h-6 w-6 text-slate-400" onClick={() => moveCheckItem(task.id, idx, chkIdx, 'up')}><ChevronUp className="h-3 w-3" /></Button>
+                                        <Button variant="ghost" size="icon" className="h-6 w-6 text-slate-400" onClick={() => moveCheckItem(task.id, idx, chkIdx, 'down')}><ChevronDown className="h-3 w-3" /></Button>
+                                        <Button variant="ghost" size="icon" className="h-6 w-6 text-primary" onClick={() => { setEditingCheckId(chk.id); setEditingCheckLabel(chk.label); }}><Edit2 className="h-3 w-3" /></Button>
+                                        <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => handleRemoveCheckItem(task.id, idx, chk.id)}><Trash2 className="h-3 w-3" /></Button>
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            </Card>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              )}
+            </React.Fragment>
+          );
+        })}
+        {tasks.length === 0 && (
+          <TableRow>
+            <TableCell colSpan={6} className="h-48 text-center text-muted-foreground italic">
+              Nessuna lavorazione presente in questa sezione.
+            </TableCell>
+          </TableRow>
+        )}
+      </TableBody>
+    </Table>
+  );
+
   return (
     <DashboardLayout>
       <div className="space-y-8">
@@ -475,11 +689,6 @@ export default function OfficeTasksPage() {
           <div className="space-y-1">
             <h1 className="text-3xl font-black tracking-tighter">Le mie Lavorazioni</h1>
             <p className="text-muted-foreground font-medium text-sm flex items-center gap-2"><ClipboardList className="h-4 w-4 text-primary" />Monitoraggio operativo commesse assegnate.</p>
-          </div>
-          <div className="grid grid-cols-3 gap-4">
-            <Card className="bg-white border-none shadow-sm px-6 py-3 flex flex-col items-center justify-center text-center"><span className="text-[10px] font-black uppercase text-slate-400">In Attesa</span><span className="text-2xl font-black">{stats.pending}</span></Card>
-            <Card className="bg-white border-none shadow-sm px-6 py-3 flex flex-col items-center justify-center text-center"><span className="text-[10px] font-black uppercase text-blue-400">In Corso</span><span className="text-2xl font-black text-blue-600">{stats.inProgress}</span></Card>
-            <Card className="bg-white border-none shadow-sm px-6 py-3 flex flex-col items-center justify-center text-center"><span className="text-[10px] font-black uppercase text-green-400">Completate</span><span className="text-2xl font-black text-green-600">{stats.completed}</span></Card>
           </div>
         </div>
 
@@ -489,212 +698,34 @@ export default function OfficeTasksPage() {
               <div className="flex flex-1 flex-wrap items-center gap-6">
                 <div className="relative flex-1 min-w-[250px]"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Cerca azienda o protocollo..." className="pl-9 h-11 border-none bg-white shadow-inner rounded-xl text-sm font-bold" value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} /></div>
                 <div className="flex items-center gap-4 border-l pl-6"><div className="flex items-center space-x-2"><Label htmlFor="toggle-all" className="text-[10px] font-black uppercase text-slate-500 cursor-pointer">Visualizza Carico Totale Ufficio</Label><Switch id="toggle-all" disabled={!isAdminOrOffice} checked={showAllOfficeTasks} onCheckedChange={setShowAllOfficeTasks} /></div></div>
-                <div className="w-[180px]"><Select value={statusFilter} onValueChange={setStatusFilter}><SelectTrigger className="h-11 rounded-xl bg-white border-none shadow-inner text-sm font-bold"><SelectValue placeholder="Filtra Stato" /></SelectTrigger><SelectContent><SelectItem value="all">Tutti gli stati</SelectItem><SelectItem value="pending">In attesa</SelectItem><SelectItem value="in_progress">In lavorazione</SelectItem><SelectItem value="completed">Completati</SelectItem></SelectContent></Select></div>
+                <div className="w-[180px]"><Select value={consultantFilter} onValueChange={setConsultantFilter}><SelectTrigger className="h-11 rounded-xl bg-white border-none shadow-inner text-sm font-bold"><SelectValue placeholder="Filtra Consulente" /></SelectTrigger><SelectContent><SelectItem value="all">Tutti i consulenti</SelectItem>{users.filter(u => u.role !== 'ufficio').map(u => (<SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>))}</SelectContent></Select></div>
               </div>
             </div>
           </CardHeader>
           <CardContent className="p-0">
-            <Table>
-              <TableHeader><TableRow className="bg-slate-50/50 h-14"><TableHead className="font-black uppercase text-[10px] pl-6 w-[180px]">Stato Operativo</TableHead><TableHead className="font-black uppercase text-[10px]">Protocollo / Azienda</TableHead><TableHead className="font-black uppercase text-[10px] w-[150px]">Avanzamento</TableHead><TableHead className="font-black uppercase text-[10px]">Mittente</TableHead><TableHead className="font-black uppercase text-[10px]">Scadenza Tecnica</TableHead><TableHead className="text-right font-black uppercase text-[10px] pr-6">Azioni</TableHead></TableRow></TableHeader>
-              <TableBody>
-                {filteredTasks.map((task) => {
-                  const isSuspended = task.items?.some(i => i.status === 'suspended');
-                  return (
-                    <React.Fragment key={task.id}>
-                      <TableRow className={cn(
-                        "hover:bg-slate-50/50 transition-colors h-24 border-b group", 
-                        expandedTasks.includes(task.id) && "bg-primary/[0.02]",
-                        isSuspended && "bg-orange-50/80 hover:bg-orange-100/80 border-orange-200 ring-1 ring-inset ring-orange-200"
-                      )}>
-                        <TableCell className="pl-6">{getStatusBadge(task.status)}</TableCell>
-                        <TableCell>
-                          <div className="flex flex-col">
-                            <div className="flex items-center gap-2">
-                              <span className="font-black text-sm text-primary uppercase">{task.id}</span>
-                              {isSuspended && <AlertTriangle className="h-3.5 w-3.5 text-orange-600 animate-bounce" />}
-                              {task.officeNotes && <MessageSquare className="h-3.5 w-3.5 text-amber-500 animate-pulse" />}
-                            </div>
-                            <span className="font-black text-xs text-slate-800 uppercase truncate max-w-[250px]">{task.clientName}</span>
-                            <button onClick={() => setExpandedTasks(prev => prev.includes(task.id) ? prev.filter(id => id !== task.id) : [...prev, task.id])} className="text-[9px] font-black text-primary uppercase flex items-center gap-1.5 mt-2 hover:bg-primary/5 w-fit px-2 py-1 rounded-md transition-all border border-primary/10">
-                              {expandedTasks.includes(task.id) ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-                              GESTISCI COMPITI ({task.completedChecks}/{task.totalChecks})
-                            </button>
-                          </div>
-                        </TableCell>
-                        <TableCell><div className="space-y-2"><div className="flex justify-between items-center text-[9px] font-black uppercase text-slate-400"><span>Progress</span><span className="text-primary font-bold">{task.progress}%</span></div><Progress value={task.progress} className="h-1.5 shadow-inner" /></div></TableCell>
-                        <TableCell><span className="text-[10px] font-black uppercase text-slate-500 tracking-widest">{task.creatorName}</span></TableCell>
-                        <TableCell><div className="flex items-center gap-2"><Calendar className="h-3.5 w-3.5 text-slate-400" /><span className="text-xs font-black text-slate-700">{task.deadline ? format(parseISO(task.deadline), 'dd/MM/yyyy') : '—'}</span></div></TableCell>
-                        <TableCell className="text-right pr-6"><Button variant="ghost" size="icon" className="h-10 w-10 text-primary rounded-xl" onClick={() => setViewingContractId(task.id)} title="Dettagli Pratica"><Eye className="h-5 w-5" /></Button></TableCell>
-                      </TableRow>
-                      
-                      {expandedTasks.includes(task.id) && (
-                        <TableRow className="bg-slate-50/50">
-                          <TableCell colSpan={6} className="p-0">
-                            <div className="p-10 border-b border-primary/10 space-y-12 animate-in slide-in-from-top-4 duration-500">
-                              
-                              {/* Card Assegnazione Team Operativo */}
-                              <div className="max-w-5xl">
-                                <Card className="border-none shadow-md bg-white rounded-[2rem] overflow-hidden">
-                                  <CardHeader className="bg-slate-50/80 border-b py-4">
-                                    <div className="flex items-center gap-3">
-                                      <div className="p-2 bg-blue-600 text-white rounded-xl shadow-sm">
-                                        <Users className="h-5 w-5" />
-                                      </div>
-                                      <div>
-                                        <CardTitle className="text-sm font-black uppercase tracking-tight">Assegnazione Team Operativo</CardTitle>
-                                        <CardDescription className="text-[10px] font-bold uppercase">Seleziona i membri dell'ufficio incaricati della pratica</CardDescription>
-                                      </div>
-                                    </div>
-                                  </CardHeader>
-                                  <CardContent className="p-6">
-                                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                                      {users.filter(u => u.role === 'ufficio' || u.role === 'superadmin').map(u => (
-                                        <div 
-                                          key={u.id} 
-                                          className={cn(
-                                            "flex items-center space-x-3 p-3 rounded-xl border transition-all cursor-pointer hover:bg-slate-50",
-                                            (task.globalAssignedToIds || []).includes(u.id) ? "border-blue-600 bg-blue-50 ring-1 ring-blue-100" : "border-slate-100"
-                                          )}
-                                          onClick={() => toggleAssignment(task.id, u.id)}
-                                        >
-                                          <Checkbox checked={(task.globalAssignedToIds || []).includes(u.id)} onCheckedChange={() => toggleAssignment(task.id, u.id)} />
-                                          <div className="flex flex-col min-w-0">
-                                            <span className="text-xs font-black text-slate-700 uppercase truncate">{u.name}</span>
-                                            <span className="text-[8px] font-bold text-muted-foreground uppercase">{u.role}</span>
-                                          </div>
-                                        </div>
-                                      ))}
-                                    </div>
-                                  </CardContent>
-                                </Card>
-                              </div>
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+              <div className="px-6 border-b bg-white">
+                <TabsList className="bg-transparent border-none p-0 h-14 gap-8">
+                  <TabsTrigger value="pending" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-2 font-black text-[10px] uppercase tracking-widest gap-2">
+                    In Attesa <Badge variant="secondary" className="h-5 px-1.5 text-[9px] font-black">{stats.pending}</Badge>
+                  </TabsTrigger>
+                  <TabsTrigger value="in_progress" className="data-[state=active]:border-b-2 border-blue-600 rounded-none h-14 px-2 font-black text-[10px] uppercase tracking-widest gap-2">
+                    In Lavorazione <Badge variant="secondary" className="h-5 px-1.5 text-[9px] font-black bg-blue-50 text-blue-600">{stats.inProgress}</Badge>
+                  </TabsTrigger>
+                  <TabsTrigger value="suspended" className="data-[state=active]:border-b-2 border-orange-600 rounded-none h-14 px-2 font-black text-[10px] uppercase tracking-widest gap-2">
+                    Sospese <Badge variant="secondary" className="h-5 px-1.5 text-[9px] font-black bg-orange-50 text-orange-600">{stats.suspended}</Badge>
+                  </TabsTrigger>
+                  <TabsTrigger value="completed" className="data-[state=active]:border-b-2 border-green-600 rounded-none h-14 px-2 font-black text-[10px] uppercase tracking-widest gap-2">
+                    Completate <Badge variant="secondary" className="h-5 px-1.5 text-[9px] font-black bg-green-50 text-green-600">{stats.completed}</Badge>
+                  </TabsTrigger>
+                </TabsList>
+              </div>
 
-                              {/* Checklist Amministrativa */}
-                              <div className="space-y-6 max-w-5xl">
-                                <div className="flex items-center justify-between border-b pb-3">
-                                  <h4 className="text-[11px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><ShieldCheck className="h-4 w-4" /> Checklist Operativa Globale</h4>
-                                  <Button variant="ghost" size="sm" className="h-7 text-[9px] font-black uppercase text-primary hover:bg-primary/10" onClick={() => { setTargetTemplateContractId(task.id); setTargetTemplateItemIdx('global'); setIsTemplateModalOpen(true); }}><FolderPlus className="h-3 w-3 mr-1" /> Importa Template</Button>
-                                </div>
-                                <div className="space-y-3">
-                                  <div className="flex gap-2 max-w-2xl">
-                                    <Input placeholder="Nuovo compito amministrativo..." className="h-10 text-xs shadow-inner" value={newCheckLabels[`${task.id}-global`] || ""} onChange={e => setNewCheckLabels({ ...newCheckLabels, [`${task.id}-global`]: e.target.value })} />
-                                    <Button size="sm" className="h-10 w-10 p-0 font-black" onClick={() => handleAddCustomCheck(task.id, 'global')}><Plus className="h-4 w-4" /></Button>
-                                  </div>
-                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    {task.globalChecklist.map((item: any, cIdx: number) => (
-                                      <div key={item.id} className={cn("flex items-center gap-4 p-4 rounded-2xl border transition-all shadow-sm group relative overflow-hidden", item.completed ? "bg-green-50/50 border-green-100" : "bg-white border-slate-100")}>
-                                        <Checkbox checked={item.completed} onCheckedChange={() => handleToggleChecklistItem(task.id, 'global', item.id)} />
-                                        <div className="flex-1">
-                                          {editingCheckId === item.id ? (
-                                            <div className="flex gap-2">
-                                              <Input className="h-8 text-xs font-bold" value={editingCheckLabel} onChange={e=>setEditingCheckLabel(e.target.value)} autoFocus />
-                                              <Button size="sm" className="h-8 px-2" onClick={() => handleUpdateCheckLabel(task.id, 'global')}><Check className="h-3 w-3" /></Button>
-                                            </div>
-                                          ) : (
-                                            <div className="space-y-0.5">
-                                              <p className={cn("text-xs font-bold uppercase", item.completed && "line-through text-slate-400")}>{item.label}</p>
-                                              {item.completed && item.completedAt && (
-                                                <p className="text-[8px] font-black text-green-600 uppercase flex items-center gap-1"><CheckCircle className="h-2.5 w-2.5" /> {item.completedBy} • {item.completedAt}</p>
-                                              )}
-                                            </div>
-                                          )}
-                                        </div>
-                                        <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                          <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400" onClick={() => moveCheckItem(task.id, 'global', cIdx, 'up')}><ChevronUp className="h-3 w-3" /></Button>
-                                          <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400" onClick={() => moveCheckItem(task.id, 'global', cIdx, 'down')}><ChevronDown className="h-3 w-3" /></Button>
-                                          <Button variant="ghost" size="icon" className="h-7 w-7 text-primary" onClick={() => { setEditingCheckId(item.id); setEditingCheckLabel(item.label); }}><Edit2 className="h-3 w-3" /></Button>
-                                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleRemoveCheckItem(task.id, 'global', item.id)}><Trash2 className="h-3 w-3" /></Button>
-                                        </div>
-                                      </div>
-                                    ))}
-                                  </div>
-                                </div>
-                              </div>
-
-                              <Separator className="max-w-5xl" />
-
-                              {/* Checklist per Prestazione */}
-                              <div className="space-y-8 max-w-5xl">
-                                <div className="flex items-center justify-between border-b pb-3">
-                                  <h4 className="text-[11px] font-black uppercase text-slate-500 flex items-center gap-2 tracking-widest"><Layers className="h-4 w-4" /> Checklist Tecniche per Servizio</h4>
-                                </div>
-                                <div className="space-y-8">
-                                  {task.items.map((item: any, idx: number) => (
-                                    <Card key={idx} className="border-none shadow-md bg-white rounded-[2rem] overflow-hidden group/item border-l-4 border-l-primary/20">
-                                      <div className="p-5 bg-slate-50/80 border-b flex items-center justify-between">
-                                        <div className="flex items-center gap-4 min-w-0 pr-4">
-                                          <div className="p-2 bg-white rounded-xl border text-primary"><Briefcase className="h-5 w-5" /></div>
-                                          <div className="flex flex-col min-w-0">
-                                            <span className="text-sm font-black uppercase text-slate-800 truncate leading-none mb-1">{item.name}</span>
-                                            <Button variant="ghost" size="sm" className="h-6 text-[8px] font-black uppercase text-primary p-0 w-fit" onClick={() => { setTargetTemplateContractId(task.id); setTargetTemplateItemIdx(idx); setIsTemplateModalOpen(true); }}><FolderPlus className="h-2.5 w-2.5 mr-1" /> Importa Template Tecnico</Button>
-                                          </div>
-                                        </div>
-                                        <div className="flex items-center gap-4">
-                                          {getStatusBadge(item.status || 'pending')}
-                                          <Select value={item.status} onValueChange={(v) => {
-                                            if (v === 'suspended') { 
-                                              setTargetContractId(task.id); 
-                                              setTargetItemIdx(idx); 
-                                              setIsSuspensionModalOpen(true); 
-                                            }
-                                            else { 
-                                              const next = JSON.parse(JSON.stringify(task.items)); 
-                                              next[idx].status = v; 
-                                              updateJob(task.id, { items: next }); 
-                                            }
-                                          }}>
-                                            <SelectTrigger className="h-9 w-40 text-[10px] font-black uppercase rounded-xl border-none bg-white shadow-sm ring-1 ring-slate-200"><SelectValue /></SelectTrigger>
-                                            <SelectContent><SelectItem value="pending">In attesa</SelectItem><SelectItem value="in_progress">In corso</SelectItem><SelectItem value="completed" className="text-green-600 font-bold">Eseguito</SelectItem><SelectItem value="suspended" className="text-destructive font-bold">Sospeso</SelectItem></SelectContent>
-                                          </Select>
-                                        </div>
-                                      </div>
-                                      <div className="p-8 space-y-6">
-                                        <div className="flex gap-2 max-w-xl">
-                                          <Input placeholder="Aggiungi compito tecnico per questo servizio..." className="h-10 text-xs shadow-inner" value={newCheckLabels[`${task.id}-${idx}`] || ""} onChange={e => setNewCheckLabels({ ...newCheckLabels, [`${task.id}-${idx}`]: e.target.value })} />
-                                          <Button size="sm" className="h-10 w-10 p-0 font-black" onClick={() => handleAddCustomCheck(task.id, idx)}><Plus className="h-4 w-4" /></Button>
-                                        </div>
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                          {(item.operationalChecklist || []).map((chk: any, chkIdx: number) => (
-                                            <div key={chk.id} className={cn("flex items-center gap-3 p-4 rounded-2xl border group/chk transition-all", chk.completed ? "bg-green-50/20 border-green-100" : "bg-white border-slate-100 shadow-sm")}>
-                                              <Checkbox checked={chk.completed} onCheckedChange={() => handleToggleChecklistItem(task.id, idx, chk.id)} />
-                                              <div className="flex-1">
-                                                {editingCheckId === chk.id ? (
-                                                  <div className="flex gap-1">
-                                                    <Input className="h-7 text-[10px] font-bold" value={editingCheckLabel} onChange={e=>setEditingCheckLabel(e.target.value)} autoFocus />
-                                                    <Button size="sm" className="h-7 px-1.5" onClick={() => handleUpdateCheckLabel(task.id, idx)}><Check className="h-3 w-3" /></Button>
-                                                  </div>
-                                                ) : (
-                                                  <div className="space-y-0.5">
-                                                    <p className={cn("text-[10px] font-black uppercase leading-tight", chk.completed && "line-through text-slate-400")}>{chk.label}</p>
-                                                    {chk.completed && chk.completedAt && (
-                                                      <p className="text-[7px] font-bold text-green-600 uppercase italic">Eseguito il {chk.completedAt}</p>
-                                                    )}
-                                                  </div>
-                                                )}
-                                              </div>
-                                              <div className="flex gap-0.5 opacity-0 group-hover/chk:opacity-100 transition-opacity">
-                                                <Button variant="ghost" size="icon" className="h-6 w-6 text-slate-400" onClick={() => moveCheckItem(task.id, idx, chkIdx, 'up')}><ChevronUp className="h-3 w-3" /></Button>
-                                                <Button variant="ghost" size="icon" className="h-6 w-6 text-slate-400" onClick={() => moveCheckItem(task.id, idx, chkIdx, 'down')}><ChevronDown className="h-3 w-3" /></Button>
-                                                <Button variant="ghost" size="icon" className="h-6 w-6 text-primary" onClick={() => { setEditingCheckId(chk.id); setEditingCheckLabel(chk.label); }}><Edit2 className="h-3 w-3" /></Button>
-                                                <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => handleRemoveCheckItem(task.id, idx, chk.id)}><Trash2 className="h-3 w-3" /></Button>
-                                              </div>
-                                            </div>
-                                          ))}
-                                        </div>
-                                      </div>
-                                    </Card>
-                                  ))}
-                                </div>
-                              </div>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      )}
-                    </React.Fragment>
-                  );
-                })}
-              </TableBody>
-            </Table>
+              <TabsContent value="pending" className="m-0 border-none p-0">{renderTable(tasksByTab.pending)}</TabsContent>
+              <TabsContent value="in_progress" className="m-0 border-none p-0">{renderTable(tasksByTab.in_progress)}</TabsContent>
+              <TabsContent value="suspended" className="m-0 border-none p-0">{renderTable(tasksByTab.suspended)}</TabsContent>
+              <TabsContent value="completed" className="m-0 border-none p-0">{renderTable(tasksByTab.completed)}</TabsContent>
+            </Tabs>
           </CardContent>
         </Card>
 
