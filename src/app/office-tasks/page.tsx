@@ -68,6 +68,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Progress } from "@/components/ui/progress";
@@ -540,7 +541,7 @@ export default function OfficeTasksPage() {
                                               {editingCheckId === chk.id ? (
                                                 <div className="flex gap-1">
                                                   <Input className="h-7 text-[10px] font-bold" value={editingCheckLabel} onChange={e=>setEditingCheckLabel(e.target.value)} autoFocus />
-                                                  <Button size="sm" className="h-7 px-1.5" onClick={handleUpdateCheckLabel ? () => handleUpdateCheckLabel(task.id, idx) : undefined}><Check className="h-3 w-3" /></Button>
+                                                  <Button size="sm" className="h-7 px-1.5" onClick={() => handleUpdateCheckLabel(task.id, idx)}><Check className="h-3 w-3" /></Button>
                                                 </div>
                                               ) : (
                                                 <div className="space-y-0.5">
