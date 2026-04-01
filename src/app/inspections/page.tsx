@@ -345,8 +345,11 @@ export default function InspectionsPage() {
       };
     }
 
+    // Generazione ID univoco basato su timestamp per evitare sovrascritture in ambienti multi-utente
+    const uniqueId = `VRB-${format(new Date(), 'yyyyMMdd-HHmmss')}`;
+
     const newReport: any = {
-      id: `VRB-${format(new Date(), 'yyyy')}-${(reports.length + 1).toString().padStart(3, '0')}`,
+      id: uniqueId,
       clientId: selectedClientId,
       contractId: selectedContractId || "GENERIC",
       date: format(new Date(), 'dd-MM-yyyy'),
@@ -598,8 +601,11 @@ export default function InspectionsPage() {
                       ))}
                       {paginatedReports.length === 0 && (
                         <TableRow>
-                          <TableCell colSpan={5} className="h-48 text-center text-muted-foreground italic">
-                            Nessun verbale trovato per i criteri selezionati.
+                          <TableCell colSpan={5} className="h-48 text-center">
+                            <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground italic">
+                              <CheckCircle2 className="h-10 w-10 opacity-10 mb-2" />
+                              <p>Nessun verbale trovato per i criteri selezionati.</p>
+                            </div>
                           </TableCell>
                         </TableRow>
                       )}

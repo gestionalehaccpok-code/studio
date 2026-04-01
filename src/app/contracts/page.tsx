@@ -223,9 +223,7 @@ export default function ContrattiPage() {
 
   useEffect(() => {
     setIsMounted(true);
-    const now = new Date();
-    setDateFrom(format(startOfMonth(now), 'yyyy-MM-dd'));
-    setDateTo(format(endOfMonth(now), 'yyyy-MM-dd'));
+    // Rimosso il caricamento automatico delle date del mese corrente per mostrare tutto lo storico per default
   }, []);
 
   const currentUserProfile = useMemo(() => {
@@ -286,7 +284,9 @@ export default function ContrattiPage() {
     if (!isAdminOrOffice) {
       const myIds = myIdentityAliases;
       const managedIds = currentUserProfile.managedConsultantIds || [];
-      const fullTeamIds = Array.from(new Set([...myIds, ...managedIds]));
+      const teamEmails = allUsers.filter(u => managedIds.includes(u.id)).map(u => u.email.toLowerCase());
+      const teamAliases = allUsers.filter(u => teamEmails.includes(u.email.toLowerCase()) || managedIds.includes(u.id)).map(u => u.id);
+      const fullTeamIds = Array.from(new Set([...myIds, ...teamAliases]));
 
       baseJobs = allJobs.filter(j => {
         const client = allClients.find(c => c.id === j.clientId);
@@ -359,9 +359,12 @@ export default function ContrattiPage() {
     if (signatureMethod === 'grafica' && hasSignature) finalSignature = { method: 'grafica', data: canvasRef.current?.toDataURL('image/png') };
     else if ((signatureMethod === 'otp' || signatureMethod === 'email_otp') && enteredOtp === randomOtp) finalSignature = { method: signatureMethod, otpDetails: { code: randomOtp, timestamp: new Date().toISOString() } };
     
+    // Generazione ID univoco basato su timestamp per evitare collisioni multi-utente
+    const uniqueId = editingJobId || `PRT-${format(new Date(), 'yyyyMMdd-HHmmss')}`;
+
     const finalContract: Contract = { 
       ...newContractData, 
-      id: editingJobId || `PRT-${format(new Date(), 'yyyy')}-${(allJobs.length + 1).toString().padStart(4, '0')}`, 
+      id: uniqueId, 
       status, 
       value: adjustedTotal, 
       createdBy: newContractData.createdBy || currentUserProfile.id, 
@@ -702,7 +705,10 @@ export default function ContrattiPage() {
       <div className="space-y-8">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div><h1 className="text-3xl font-black tracking-tighter mb-2">Gestione Contratti</h1><p className="text-muted-foreground font-medium">Gestione ed archiviazione delle commesse contrattuali.</p></div>
-          <Button onClick={() => { resetWizard(); setIsNewJobOpen(true); }} className="gap-2 rounded-xl shadow-lg h-11 px-6"><Plus className="h-4 w-4" /> Nuovo Contratto</Button>
+          <div className="flex gap-2">
+            <Button variant="outline" className="rounded-xl h-11 px-6 gap-2" onClick={() => { setProtocolFilter(""); setClientFilter(""); setCreatorFilter("all"); setPaymentStatusFilter("all"); setDateFrom(""); setDateTo(""); }}><RefreshCw className="h-4 w-4" /> Visualizza Tutto</Button>
+            <Button onClick={() => { resetWizard(); setIsNewJobOpen(true); }} className="gap-2 rounded-xl shadow-lg h-11 px-6"><Plus className="h-4 w-4" /> Nuovo Contratto</Button>
+          </div>
         </div>
 
         {isJobsLoading ? <div className="flex items-center justify-center h-64 bg-white rounded-3xl"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div> : (
@@ -740,9 +746,8 @@ export default function ContrattiPage() {
                     setClientFilter(""); 
                     setCreatorFilter("all"); 
                     setPaymentStatusFilter("all"); 
-                    const now = new Date();
-                    setDateFrom(format(startOfMonth(now), 'yyyy-MM-dd'));
-                    setDateTo(format(endOfMonth(now), 'yyyy-MM-dd'));
+                    setDateFrom("");
+                    setDateTo("");
                   }}>
                     <X className="h-3 w-3" /> Reset Filtri
                   </Button>
