@@ -366,12 +366,40 @@ export default function OfficeTasksPage() {
     if (targetContractId === null || targetItemIdx === null || !suspensionData.trim() || !currentUserProfile) return;
     const job = jobs.find(j => j.id === targetContractId);
     if (!job || !job.items) return;
+    
     const nextItems = JSON.parse(JSON.stringify(job.items));
-    nextItems[targetItemIdx] = { ...nextItems[targetItemIdx], status: 'suspended', suspensionInfo: { reason: suspensionData.trim(), date: format(new Date(), 'dd/MM/yyyy HH:mm'), authorId: currentUserProfile.id } };
+    nextItems[targetItemIdx] = { 
+      ...nextItems[targetItemIdx], 
+      status: 'suspended', 
+      suspensionInfo: { 
+        reason: suspensionData.trim(), 
+        date: format(new Date(), 'dd/MM/yyyy HH:mm'), 
+        authorId: currentUserProfile.id 
+      } 
+    };
+    
     updateJob(targetContractId, { items: nextItems });
+    
     const client = clients.find(c => c.id === job.clientId);
-    addNotification({ title: "Sospensione Lavorazione", message: `SEGNALAZIONE SOSPENSIONE:\nProtocollo: ${job.id}\nCliente: ${client?.name || 'N/D'}\nMotivazione: ${suspensionData.trim()}`, type: 'suspension', metadata: { contractId: job.id, clientId: job.clientId, clientName: client?.name, reason: suspensionData.trim(), authorId: currentUserProfile.id, authorName: currentUserProfile.name, consultantId: job.createdBy } });
-    setIsSuspensionModalOpen(false); setTargetContractId(null); setTargetItemIdx(null); setSuspensionReason("");
+    addNotification({ 
+      title: "Sospensione Lavorazione", 
+      message: `SEGNALAZIONE SOSPENSIONE:\nProtocollo: ${job.id}\nCliente: ${client?.name || 'N/D'}\nMotivazione: ${suspensionData.trim()}`, 
+      type: 'suspension', 
+      metadata: { 
+        contractId: job.id, 
+        clientId: job.clientId, 
+        clientName: client?.name, 
+        reason: suspensionData.trim(), 
+        authorId: currentUserProfile.id, 
+        authorName: currentUserProfile.name, 
+        consultantId: job.createdBy 
+      } 
+    });
+    
+    setIsSuspensionModalOpen(false); 
+    setTargetContractId(null); 
+    setTargetItemIdx(null); 
+    setSuspensionReason("");
     toast({ title: "Sospensione Segnalata" });
   };
 
@@ -591,8 +619,16 @@ export default function OfficeTasksPage() {
                                         </div>
                                       </div>
                                       <Select value={item.status} onValueChange={(v) => {
-                                        if (v === 'suspended') { setTargetContractId(task.id); setTargetItemIdx(idx); setIsSuspensionModalOpen(true); }
-                                        else { const next = JSON.parse(JSON.stringify(task.items)); next[idx].status = v; updateJob(task.id, { items: next }); }
+                                        if (v === 'suspended') { 
+                                          setTargetContractId(task.id); 
+                                          setTargetItemIdx(idx); 
+                                          setIsSuspensionModalOpen(true); 
+                                        }
+                                        else { 
+                                          const next = JSON.parse(JSON.stringify(task.items)); 
+                                          next[idx].status = v; 
+                                          updateJob(task.id, { items: next }); 
+                                        }
                                       }}>
                                         <SelectTrigger className="h-9 w-40 text-[10px] font-black uppercase rounded-xl border-none bg-white shadow-sm ring-1 ring-slate-200"><SelectValue /></SelectTrigger>
                                         <SelectContent><SelectItem value="pending">In attesa</SelectItem><SelectItem value="in_progress">In corso</SelectItem><SelectItem value="completed" className="text-green-600 font-bold">Eseguito</SelectItem><SelectItem value="suspended" className="text-destructive font-bold">Sospeso</SelectItem></SelectContent>
