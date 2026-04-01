@@ -511,17 +511,66 @@ export default function ContrattiPage() {
       return;
     }
 
-    const copiedTrainees = sourceTrainees.map(t => ({
-      ...t,
-      id: `T-COPY-${Date.now()}-${Math.random()}`
-    }));
+    const currentTrainees = nextItems[targetItemIdx].trainees || [];
+    const currentNames = new Set(currentTrainees.map(t => t.name.toLowerCase().trim()));
 
-    nextItems[targetItemIdx].trainees = [...(nextItems[targetItemIdx].trainees || []), ...copiedTrainees];
+    const newTrainees = sourceTrainees
+      .filter(t => !currentNames.has(t.name.toLowerCase().trim()))
+      .map(t => ({
+        ...t,
+        id: `T-COPY-${Date.now()}-${Math.random()}`
+      }));
+
+    if (newTrainees.length === 0) {
+      toast({ title: "Info", description: "Tutti i nominativi sono già presenti in questa riga." });
+      setIsImportTraineesOpen(false);
+      return;
+    }
+
+    nextItems[targetItemIdx].trainees = [...currentTrainees, ...newTrainees];
     nextItems[targetItemIdx].qty = nextItems[targetItemIdx].trainees.length;
     setNewContractData({ ...newContractData, items: nextItems });
     
     setIsImportTraineesOpen(false);
-    toast({ title: "Corsisti Importati", description: `Copiati ${copiedTrainees.length} nominativi.` });
+    toast({ title: "Corsisti Importati", description: `Aggiunti ${newTrainees.length} nominativi.` });
+  };
+
+  const handleImportFromOrgChart = (targetItemIdx: number) => {
+    const client = allClients.find(c => c.id === newContractData.clientId);
+    if (!client || !client.orgChart || client.orgChart.length === 0) {
+      toast({ title: "Attenzione", description: "Nessun nominativo nell'organigramma di questo cliente.", variant: "destructive" });
+      return;
+    }
+
+    const nextItems = [...(newContractData.items || [])];
+    const currentTrainees = nextItems[targetItemIdx].trainees || [];
+    const currentNames = new Set(currentTrainees.map(t => t.name.toLowerCase().trim()));
+
+    const newTrainees = client.orgChart
+      .filter(m => !currentNames.has(m.name.toLowerCase().trim()))
+      .map(m => ({
+        id: `T-ORG-${Date.now()}-${Math.random()}`,
+        name: m.name,
+        jobRole: m.role,
+        birthPlace: "",
+        birthDate: "",
+        email: m.email || "",
+        phone: m.phone || "",
+        isFree: false
+      }));
+
+    if (newTrainees.length === 0) {
+      toast({ title: "Info", description: "Tutti i membri dell'organigramma sono già inseriti." });
+      setIsImportTraineesOpen(false);
+      return;
+    }
+
+    nextItems[targetItemIdx].trainees = [...currentTrainees, ...newTrainees];
+    nextItems[targetItemIdx].qty = nextItems[targetItemIdx].trainees.length;
+    setNewContractData({ ...newContractData, items: nextItems });
+    
+    setIsImportTraineesOpen(false);
+    toast({ title: "Importati da Organigramma", description: `Aggiunti ${newTrainees.length} nominativi.` });
   };
 
   // Checklist Management
@@ -1444,7 +1493,7 @@ export default function ContrattiPage() {
                             <div className="grid grid-cols-2 gap-4">
                               <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-primary">Acconto Iniziale (€)</Label><Input type="number" step="0.01" value={newContractData.initialPayment} onChange={e=>setNewContractData({...newContractData, initialPayment: parseFloat(e.target.value)||0})} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-black text-primary" /></div>
                               <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Metodo Pagamento</Label>
-                                <Select value={newContractData.paymentMethod} onValueChange={v=>setNewContractData({...newContractData, paymentMethod:v})}><SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="bonifico">Bonifico</SelectItem><SelectItem value="assegno">Assegno</SelectItem><SelectItem value="contanti">Contanti</SelectItem><SelectItem value="carta">Carta</SelectItem></SelectContent></Select>
+                                <Select value={newContractData.paymentMethod} onValueChange={v=>setNewContractData({...newContractData, paymentMethod:v})}><SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="bonifico">Bonifico Bancario</SelectItem><SelectItem value="assegno">Assegno</SelectItem><SelectItem value="contanti">Contanti</SelectItem><SelectItem value="carta">Carta di Credito</SelectItem></SelectContent></Select>
                               </div>
                             </div>
                             <div className="grid grid-cols-2 gap-4">
@@ -1652,9 +1701,7 @@ export default function ContrattiPage() {
                   <Card className="border-none shadow-md bg-white rounded-[2rem] overflow-hidden border-l-4 border-l-blue-600">
                     <CardHeader className="bg-slate-50/80 border-b py-4">
                       <div className="flex items-center gap-3">
-                        <div className="p-2 bg-blue-600 text-white rounded-xl shadow-sm">
-                          <Users className="h-5 w-5" />
-                        </div>
+                        <div className="p-2 bg-blue-600 text-white rounded-xl shadow-sm"><Users className="h-5 w-5" /></div>
                         <div>
                           <CardTitle className="text-sm font-black uppercase tracking-tight">Assegnazione Team Operativo</CardTitle>
                           <CardDescription className="text-[10px] font-bold uppercase">Seleziona i membri dell'ufficio incaricati della pratica</CardDescription>
@@ -1982,42 +2029,84 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Selezione Riga per Import Corsisti */}
+        {/* Modal Selezione Fonte per Import Corsisti */}
         <Dialog open={isImportTraineesOpen} onOpenChange={setIsImportTraineesOpen}>
-          <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
+          <DialogContent className="sm:max-w-[550px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
               <div className="flex items-center gap-4">
                 <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><CopyPlus className="h-8 w-8" /></div>
                 <div>
-                  <DialogTitle className="text-xl font-black">Importa Nominativi</DialogTitle>
-                  <p className="text-[10px] font-black uppercase text-primary mt-1">Copia l'elenco corsisti da un'altra riga</p>
+                  <DialogTitle className="text-xl font-black uppercase">Importa Nominativi</DialogTitle>
+                  <p className="text-[10px] font-black uppercase text-primary mt-1">Recupera elenco corsisti da fonti esistenti</p>
                 </div>
               </div>
             </DialogHeader>
-            <div className="p-8 space-y-4 max-h-[60vh] overflow-y-auto">
-              {newContractData.items?.filter((_, i) => i !== targetItemIdxForImport && (newContractData.items?.[i].trainees?.length || 0) > 0).map((item, idx) => (
-                <Card 
-                  key={idx} 
-                  className="p-5 rounded-2xl border-2 border-transparent bg-slate-50/50 hover:bg-white hover:border-primary/20 hover:shadow-md transition-all cursor-pointer group"
-                  onClick={() => targetItemIdxForImport !== null && handleCopyTrainees(newContractData.items!.indexOf(item), targetItemIdxForImport)}
-                >
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h4 className="font-black uppercase text-sm text-slate-800">{item.name}</h4>
-                      <p className="text-[10px] font-bold text-muted-foreground uppercase">{item.trainees?.length || 0} corsisti da copiare</p>
-                    </div>
-                    <ChevronRight className="h-5 w-5 text-slate-300 group-hover:text-primary transition-colors" />
-                  </div>
-                </Card>
-              ))}
-              {newContractData.items?.filter((_, i) => i !== targetItemIdxForImport && (newContractData.items?.[i].trainees?.length || 0) > 0).length === 0 && (
-                <div className="text-center py-10 opacity-50">
-                  <p className="text-sm font-bold uppercase text-slate-400">Nessun'altra riga con corsisti inseriti.</p>
-                </div>
-              )}
+            <div className="p-8 space-y-6 max-h-[60vh] overflow-y-auto bg-slate-50/30">
+              
+              {/* Opzione 1: Organigramma Cliente */}
+              <div className="space-y-3">
+                <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">Dati Anagrafici Cliente</h4>
+                {(() => {
+                  const client = allClients.find(c => c.id === newContractData.clientId);
+                  const hasOrgChart = client?.orgChart && client.orgChart.length > 0;
+                  return (
+                    <Card 
+                      className={cn(
+                        "p-5 rounded-2xl border-2 transition-all cursor-pointer group",
+                        hasOrgChart ? "border-transparent bg-white hover:border-primary/20 hover:shadow-md" : "opacity-50 cursor-not-allowed bg-slate-100"
+                      )}
+                      onClick={() => hasOrgChart && targetItemIdxForImport !== null && handleImportFromOrgChart(targetItemIdxForImport)}
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-4">
+                          <div className="p-2 bg-blue-50 text-blue-600 rounded-xl group-hover:bg-blue-600 group-hover:text-white transition-colors">
+                            <Users className="h-5 w-5" />
+                          </div>
+                          <div>
+                            <h4 className="font-black uppercase text-sm text-slate-800">Organigramma Aziendale</h4>
+                            <p className="text-[10px] font-bold text-muted-foreground uppercase">{client?.orgChart?.length || 0} membri registrati</p>
+                          </div>
+                        </div>
+                        {hasOrgChart && <ChevronRight className="h-5 w-5 text-slate-300 group-hover:text-primary transition-colors" />}
+                      </div>
+                    </Card>
+                  );
+                })()}
+              </div>
+
+              {/* Opzione 2: Altre righe del contratto */}
+              <div className="space-y-3">
+                <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">Altre Righe del Contratto</h4>
+                {newContractData.items?.map((item, idx) => {
+                  if (idx === targetItemIdxForImport || !item.trainees || item.trainees.length === 0) return null;
+                  return (
+                    <Card 
+                      key={idx} 
+                      className="p-5 rounded-2xl border-2 border-transparent bg-white hover:border-primary/20 hover:shadow-md transition-all cursor-pointer group"
+                      onClick={() => targetItemIdxForImport !== null && handleCopyTrainees(idx, targetItemIdxForImport)}
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-4">
+                          <div className="p-2 bg-slate-100 text-slate-500 rounded-xl group-hover:bg-primary group-hover:text-white transition-colors">
+                            <Layers className="h-5 w-5" />
+                          </div>
+                          <div>
+                            <h4 className="font-black uppercase text-sm text-slate-800">{item.name}</h4>
+                            <p className="text-[10px] font-bold text-muted-foreground uppercase">{item.trainees?.length || 0} corsisti da copiare</p>
+                          </div>
+                        </div>
+                        <ChevronRight className="h-5 w-5 text-slate-300 group-hover:text-primary transition-colors" />
+                      </div>
+                    </Card>
+                  );
+                })}
+                {newContractData.items?.filter((_, i) => i !== targetItemIdxForImport && (newContractData.items?.[i].trainees?.length || 0) > 0).length === 0 && (
+                  <p className="text-center py-4 text-[10px] font-bold text-slate-400 uppercase bg-white/50 rounded-2xl border border-dashed">Nessun'altra riga con corsisti</p>
+                )}
+              </div>
             </div>
             <DialogFooter className="p-8 border-t bg-slate-50/50">
-              <Button variant="ghost" onClick={() => setIsImportTraineesOpen(false)} className="font-bold">Annulla</Button>
+              <Button variant="ghost" onClick={() => setIsImportTraineesOpen(false)} className="font-bold uppercase text-xs">Annulla</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
