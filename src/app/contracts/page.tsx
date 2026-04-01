@@ -169,6 +169,7 @@ export default function ContrattiPage() {
 
   // Template Import States
   const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
+  const [targetTemplateContractId, setTargetTemplateContractId] = useState<string | null>(null);
   const [targetTemplateItemIdx, setTargetTemplateItemIdx] = useState<number | 'global' | null>(null);
 
   // Checklist labels and states
@@ -386,6 +387,16 @@ export default function ContrattiPage() {
     }
     return list;
   }, [newContractData.installmentsCount, newContractData.initialPayment, grandTotal, newContractData.startDate, newContractData.firstInstallmentDate]);
+
+  // Helper per badge stato in modale lavorazione
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case 'completed': return <Badge className="bg-green-600 uppercase text-[9px] font-black px-3 h-6">Completato</Badge>;
+      case 'in_progress': return <Badge variant="outline" className="text-blue-600 border-blue-200 bg-blue-50 uppercase text-[9px] font-black px-3 h-6">In Lavorazione</Badge>;
+      case 'suspended': return <Badge variant="outline" className="text-orange-600 border-orange-200 bg-orange-50 uppercase text-[9px] font-black px-3 h-6">Sospeso</Badge>;
+      default: return <Badge variant="outline" className="text-slate-500 border-slate-200 bg-slate-50 uppercase text-[9px] font-black px-3 h-6">In Attesa</Badge>;
+    }
+  };
 
   // Trainee Handlers
   const handleTraineeAiScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -717,7 +728,7 @@ export default function ContrattiPage() {
   };
 
   const handleImportChecklistTemplate = (template: ChecklistTemplate) => {
-    const targetId = viewingOperationalId || targetTemplateItemIdx !== null ? viewingOperationalId : null;
+    const targetId = viewingOperationalId || targetTemplateContractId;
     if (!targetId) return;
     
     const job = allJobs.find(j => j.id === targetId);
@@ -740,6 +751,7 @@ export default function ContrattiPage() {
 
     setIsTemplateModalOpen(false);
     setTargetTemplateItemIdx(null);
+    setTargetTemplateContractId(null);
     toast({ title: "Template Importato", description: `Aggiunte ${newItems.length} voci alla checklist.` });
   };
 
@@ -1593,8 +1605,8 @@ export default function ContrattiPage() {
                           )}
                         </div>
                         <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400" onClick={() => moveCheckItem(selectedOperationalContract!.id, 'global', cIdx, 'up')}><ChevronUp className="h-3.5 w-3.5" /></Button>
-                          <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400" onClick={() => moveCheckItem(selectedOperationalContract!.id, 'global', cIdx, 'down')}><ChevronDown className="h-3.5 w-3.5" /></Button>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400" onClick={() => moveCheckItem(selectedOperationalContract!.id, 'global', cIdx, 'up')}><ChevronUp className="h-3 w-3" /></Button>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400" onClick={() => moveCheckItem(selectedOperationalContract!.id, 'global', cIdx, 'down')}><ChevronDown className="h-3 w-3" /></Button>
                           <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleRemoveCheckItem(selectedOperationalContract!.id, 'global', item.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
                         </div>
                       </div>
@@ -1664,7 +1676,7 @@ export default function ContrattiPage() {
                               <div className="flex gap-0.5 opacity-0 group-hover/chk:opacity-100 transition-opacity">
                                 <Button variant="ghost" size="icon" className="h-6 w-6 text-slate-400" onClick={() => moveCheckItem(selectedOperationalContract!.id, idx, chkIdx, 'up')}><ChevronUp className="h-3 w-3" /></Button>
                                 <Button variant="ghost" size="icon" className="h-6 w-6 text-slate-400" onClick={() => moveCheckItem(selectedOperationalContract!.id, idx, chkIdx, 'down')}><ChevronDown className="h-3 w-3" /></Button>
-                                <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => handleRemoveCheckItem(selectedOperationalContract!.id, idx, chk.id)}><Trash2 className="h-3 w-3" /></Button>
+                                <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => handleRemoveCheckItem(selectedOperationalContract!.id, idx, chk.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
                               </div>
                             </div>
                           ))}
@@ -2122,7 +2134,7 @@ export default function ContrattiPage() {
 
                               {selectedViewContract?.installments && selectedViewContract.installments.length > 0 && (
                                 <div className="mt-4 pt-4 border-t border-dashed border-slate-300 space-y-2">
-                                  <p className="text-[9px] font-black uppercase text-slate-400">Piano di Ammortamento Rateale</p>
+                                  <p className="text-[9px] font-black uppercase text-slate-500">Piano di Ammortamento Rateale</p>
                                   {selectedViewContract.installments.map((inst, i) => (
                                     <div key={i} className="flex justify-between text-[10px] font-medium text-slate-600">
                                       <span>Rata {i+1} ({inst.date})</span>
