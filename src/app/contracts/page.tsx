@@ -117,6 +117,19 @@ const IBAN_CHEMICHAL = "IT26T0542441990000000155732";
 
 const DEFAULT_GLOBAL_CHECKLIST: OperationalChecklistItem[] = [];
 
+// Funzione helper per aggiungere giorni lavorativi (escludendo Sabato e Domenica)
+function addWorkingDays(date: Date, days: number): Date {
+  let result = new Date(date);
+  let added = 0;
+  while (added < days) {
+    result.setDate(result.getDate() + 1);
+    if (result.getDay() !== 0 && result.getDay() !== 6) {
+      added++;
+    }
+  }
+  return result;
+}
+
 export default function ContrattiPage() {
   const { jobs: allJobs, isLoading: isJobsLoading, addJob, updateJob, deleteJob } = useJobs();
   const { clients: allClients, isLoading: isClientsLoading, addClient } = useClients();
@@ -155,6 +168,10 @@ export default function ContrattiPage() {
   const [viewingOperationalId, setViewingOperationalId] = useState<string | null>(null);
   const [editingJobId, setEditingJobId] = useState<string | null>(null);
 
+  // Template Import States
+  const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
+  const [targetTemplateItemIdx, setTargetTemplateItemIdx] = useState<number | 'global' | null>(null);
+
   // Wizard State
   const [wizardStep, setStep] = useState(1);
   const [clientCreationMode, setClientCreationMode] = useState<"existing" | "manual">("existing");
@@ -181,7 +198,8 @@ export default function ContrattiPage() {
     installmentsCount: 1,
     globalAssignedToIds: [],
     attachments: [],
-    officeNotes: ""
+    officeNotes: "",
+    technicalDeadline: format(addWorkingDays(new Date(), 15), 'yyyy-MM-dd')
   });
 
   // Trainee States
@@ -242,21 +260,19 @@ export default function ContrattiPage() {
   const accessibleClientsForWizard = useMemo(() => {
     if (!currentUserProfile || isClientsLoading) return [];
     
-    // Gli utenti amministratori vedono tutti i clienti attivi
     if (isAdminOrOffice) return allClients.filter(c => !c.isArchived);
 
-    const role = currentUserProfile.role;
     const myIds = myIdentityAliases;
-    const managedIds = currentUserProfile.managedConsultantIds || [];
-    
-    // Capo Area: vede i propri clienti + quelli del suo team
+    const managedConsultantIds = currentUserProfile.managedConsultantIds || [];
+    const teamEmails = allUsers.filter(u => managedConsultantIds.includes(u.id)).map(u => u.email.toLowerCase());
+    const teamAliases = allUsers.filter(u => teamEmails.includes(u.email.toLowerCase()) || managedConsultantIds.includes(u.id)).map(u => u.id);
     const fullTeamIds = Array.from(new Set([...myIds, ...teamAliases]));
 
     return allClients.filter(c => 
       !c.isArchived && 
       (c.assignedUserIds || []).some(uid => fullTeamIds.includes(uid))
     );
-  }, [allClients, currentUserProfile, isAdminOrOffice, myIdentityAliases, isClientsLoading]);
+  }, [allClients, currentUserProfile, isAdminOrOffice, myIdentityAliases, allUsers, isClientsLoading]);
 
   const selectedOperationalContract = useMemo(() => allJobs.find(j => j.id === viewingOperationalId), [allJobs, viewingOperationalId]);
   const selectedPaymentContract = useMemo(() => allJobs.find(j => j.id === viewingPaymentsId), [allJobs, viewingPaymentsId]);
@@ -343,10 +359,6 @@ export default function ContrattiPage() {
   }, [filteredJobs, currentPage, pageSize]);
 
   const totalPages = Math.ceil(filteredJobs.length / pageSize);
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [protocolFilter, clientFilter, creatorFilter, paymentStatusFilter, dateFrom, dateTo, activeListTab, pageSize]);
 
   const wizardInstallments = useMemo(() => {
     if (!newContractData.installmentsCount || newContractData.installmentsCount <= 1) return [];
@@ -440,7 +452,7 @@ export default function ContrattiPage() {
         const nextItems = [...(newContractData.items || [])];
         const nextTrainees = [...(nextItems[itemIdx].trainees || []), ...importedTrainees];
         nextItems[itemIdx].trainees = nextTrainees;
-        nextItems[itemIdx].qty = nextTrainees.length; // Auto sync qty
+        nextItems[itemIdx].qty = nextTrainees.length;
         setNewContractData({ ...newContractData, items: nextItems });
         toast({ title: "Importazione Completata", description: `Caricati ${importedTrainees.length} corsisti.` });
       }
@@ -463,7 +475,7 @@ export default function ContrattiPage() {
     }
 
     nextItems[itemIdx].trainees = nextTrainees;
-    nextItems[itemIdx].qty = nextTrainees.length; // Auto sync qty
+    nextItems[itemIdx].qty = nextTrainees.length;
     setNewContractData({ ...newContractData, items: nextItems });
     setTraineeForm({ name: "", birthPlace: "", birthDate: "", jobRole: "", email: "", phone: "", isFree: false });
   };
@@ -477,14 +489,13 @@ export default function ContrattiPage() {
       return;
     }
 
-    // Copia i corsisti generando nuovi ID per evitare conflitti
     const copiedTrainees = sourceTrainees.map(t => ({
       ...t,
       id: `T-COPY-${Date.now()}-${Math.random()}`
     }));
 
     nextItems[targetItemIdx].trainees = [...(nextItems[targetItemIdx].trainees || []), ...copiedTrainees];
-    nextItems[targetItemIdx].qty = nextItems[targetItemIdx].trainees.length; // Auto sync qty
+    nextItems[targetItemIdx].qty = nextItems[targetItemIdx].trainees.length;
     setNewContractData({ ...newContractData, items: nextItems });
     
     setIsImportTraineesOpen(false);
@@ -536,18 +547,65 @@ export default function ContrattiPage() {
       globalAssignedToIds: newContractData.globalAssignedToIds || [] 
     } as Contract;
     
-    if (editingJobId) updateJob(editingJobId, JSON.parse(JSON.stringify(finalContract)));
-    else addJob(JSON.parse(JSON.stringify(finalContract)));
+    const cleanData = JSON.parse(JSON.stringify(finalContract));
+
+    if (editingJobId) {
+      updateJob(editingJobId, cleanData);
+    } else {
+      addJob(cleanData);
+      
+      // Invia notifica per nuovo contratto acquisito
+      if (status === 'active') {
+        const client = allClients.find(c => c.id === targetClientId) || newClientData;
+        addNotification({
+          title: "Nuova Pratica Acquisita",
+          message: `È stato acquisito un nuovo contratto (${uniqueId}) per il cliente ${client?.name}. Verificare la pianificazione e l'assegnazione ufficio.`,
+          type: 'system',
+          metadata: {
+            contractId: uniqueId,
+            clientId: targetClientId,
+            clientName: client?.name,
+            authorId: currentUserProfile.id,
+            authorName: currentUserProfile.name
+          }
+        });
+      }
+    }
     
     setIsNewJobOpen(false); 
     resetWizard(); 
     toast({ title: status === 'active' ? "Contratto Salvato" : "Bozza Salvata" });
   };
 
+  const handleImportChecklistTemplate = (template: ChecklistTemplate) => {
+    if (!viewingOperationalId || targetTemplateItemIdx === null) return;
+    const job = allJobs.find(j => j.id === viewingOperationalId);
+    if (!job) return;
+
+    const newItems = template.items.map(label => ({ 
+      id: `CHK-TPL-${Math.random()}-${Date.now()}`, 
+      label, 
+      completed: false 
+    } as OperationalChecklistItem));
+
+    if (targetTemplateItemIdx === 'global') {
+      const nextGlobal = [...(job.globalChecklist || []), ...newItems];
+      updateJob(viewingOperationalId, { globalChecklist: nextGlobal });
+    } else {
+      const nextItems = JSON.parse(JSON.stringify(job.items));
+      nextItems[targetTemplateItemIdx].operationalChecklist = [...(nextItems[targetTemplateItemIdx].operationalChecklist || []), ...newItems];
+      updateJob(viewingOperationalId, { items: nextItems });
+    }
+
+    setIsTemplateModalOpen(false);
+    setTargetTemplateItemIdx(null);
+    toast({ title: "Template Importato", description: `Aggiunte ${newItems.length} voci alla checklist.` });
+  };
+
   const resetWizard = () => {
     setStep(1); setEditingJobId(null); setClientSearch(""); setClientCreationMode("existing");
     setNewClientData({ name: "", vatNumber: "", email: "", city: "", address: "", province: "", assignedUserIds: [] });
-    setNewContractData({ clientId: "", title: "", type: "consulenza", startDate: format(new Date(), 'yyyy-MM-dd'), items: [], clauses: [], value: 0, initialPayment: 0, paymentMethod: "bonifico", installmentsCount: 1, globalAssignedToIds: [], attachments: [], officeNotes: "", adjustmentType: 'none', adjustmentPercentage: 0 });
+    setNewContractData({ clientId: "", title: "", type: "consulenza", startDate: format(new Date(), 'yyyy-MM-dd'), items: [], clauses: [], value: 0, initialPayment: 0, paymentMethod: "bonifico", installmentsCount: 1, globalAssignedToIds: [], attachments: [], officeNotes: "", adjustmentType: 'none', adjustmentPercentage: 0, technicalDeadline: format(addWorkingDays(new Date(), 15), 'yyyy-MM-dd') });
     setSignatureMethod('grafica'); setHasSignature(false); setOtpSent(false); setEnteredOtp("");
     setTraineeForm({ name: "", birthPlace: "", birthDate: "", jobRole: "", email: "", phone: "", isFree: false });
     setEditingTraineeId(null);
@@ -954,7 +1012,7 @@ export default function ContrattiPage() {
                                         const nextItems = [...(newContractData.items || [])];
                                         const nextTrainees = nextItems[idx].trainees?.filter((_, ti)=>ti!==tIdx) || [];
                                         nextItems[idx].trainees = nextTrainees; 
-                                        nextItems[idx].qty = nextTrainees.length; // Auto sync qty
+                                        nextItems[idx].qty = nextTrainees.length; 
                                         setNewContractData({ ...newContractData, items: nextItems });
                                       }}><X className="h-4 w-4" /></Button>
                                     </div>
@@ -968,7 +1026,7 @@ export default function ContrattiPage() {
                                   <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Mansione</Label><Input className="h-9 text-xs" value={traineeForm.jobRole} onChange={e=>setTraineeForm({...traineeForm, jobRole:e.target.value})} /></div>
                                   <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Luogo Nascita</Label><Input className="h-9 text-xs" value={traineeForm.birthPlace} onChange={e=>setTraineeForm({...traineeForm, birthPlace:e.target.value})} /></div>
                                   <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Data Nascita</Label><Input type="date" className="h-9 text-xs" value={traineeForm.birthDate} onChange={e=>setTraineeForm({...traineeForm, birthDate:e.target.value})} /></div>
-                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Email</Label><Input type="email" className="h-9 text-xs" value={traineeForm.email} onChange={e=>setTraineeForm({...traineeForm, email:e.target.value})} /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Email</Label><Input type="email" className="h-9 text-xs" value={traineeForm.email} onChange={e=>setUserForm({...traineeForm, email:e.target.value})} /></div>
                                   <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Telefono</Label><Input className="h-9 text-xs" value={traineeForm.phone} onChange={e=>setTraineeForm({...traineeForm, phone:e.target.value})} /></div>
                                 </div>
                                 <div className="flex items-center space-x-2 py-2">
@@ -1192,6 +1250,42 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
+        {/* Modal Selezione Template Checklist */}
+        <Dialog open={isTemplateModalOpen} onOpenChange={setIsTemplateModalOpen}>
+          <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><ListTodo className="h-8 w-8" /></div>
+                <div>
+                  <DialogTitle className="text-xl font-black">Seleziona Template</DialogTitle>
+                  <p className="text-[10px] font-black uppercase text-primary mt-1">Importa checklist predefinita</p>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="p-8 space-y-4 max-h-[60vh] overflow-y-auto">
+              {checklistTemplates.map(tpl => (
+                <Card key={tpl.id} className="p-5 rounded-2xl border-2 border-transparent bg-slate-50/50 hover:bg-white hover:border-primary/20 hover:shadow-md transition-all cursor-pointer group" onClick={() => handleImportChecklistTemplate(tpl)}>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="font-black uppercase text-sm text-slate-800">{tpl.name}</h4>
+                      <p className="text-[10px] font-bold text-muted-foreground uppercase">{tpl.items.length} voci incluse</p>
+                    </div>
+                    <Plus className="h-5 w-5 text-slate-300 group-hover:text-primary transition-colors" />
+                  </div>
+                </Card>
+              ))}
+              {checklistTemplates.length === 0 && (
+                <div className="text-center py-10 opacity-50">
+                  <p className="text-sm font-bold uppercase text-slate-400">Nessun template configurato.</p>
+                </div>
+              )}
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50">
+              <Button variant="ghost" onClick={() => setIsTemplateModalOpen(false)} className="font-bold">Annulla</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
         {/* Modal Selezione Riga per Import Corsisti */}
         <Dialog open={isImportTraineesOpen} onOpenChange={setIsImportTraineesOpen}>
           <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
@@ -1277,6 +1371,19 @@ export default function ContrattiPage() {
                           <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><History className="h-3 w-3" /> Timeline Pratica</h4>
                           <div className="grid grid-cols-1 gap-4">
                             <div><p className="text-[9px] font-black text-slate-400 uppercase">Data di Stipula</p><p className="font-bold text-xs">{selectedViewContract?.startDate ? format(parseISO(selectedViewContract.startDate), 'dd-MM-yyyy') : 'N/D'}</p></div>
+                            <div>
+                              <p className="text-[9px] font-black text-primary uppercase">Scadenza Tecnica Lavorazione</p>
+                              {isSuperadmin ? (
+                                <Input 
+                                  type="date" 
+                                  className="h-8 w-40 text-xs font-black bg-slate-50" 
+                                  value={selectedViewContract?.technicalDeadline || ""} 
+                                  onChange={(e) => updateJob(selectedViewContract!.id, { technicalDeadline: e.target.value })}
+                                />
+                              ) : (
+                                <p className="font-black text-xs text-red-600">{selectedViewContract?.technicalDeadline ? format(parseISO(selectedViewContract.technicalDeadline), 'dd-MM-yyyy') : 'NON DEFINITA'}</p>
+                              )}
+                            </div>
                             <div><p className="text-[9px] font-black text-slate-400 uppercase">Creato Da</p><p className="font-bold text-xs uppercase text-primary">{allUsers.find(u=>u.id===selectedViewContract?.createdBy)?.name}</p></div>
                           </div>
                         </Card>
@@ -1586,6 +1693,7 @@ export default function ContrattiPage() {
                 <div className="space-y-6">
                   <div className="flex items-center justify-between border-b pb-3">
                     <h4 className="text-[11px] font-black uppercase text-primary tracking-widest flex items-center gap-2"><ShieldCheck className="h-4 w-4" /> Checklist Operativa Globale</h4>
+                    <Button variant="ghost" size="sm" className="h-7 text-[9px] font-black uppercase text-primary hover:bg-primary/10" onClick={() => { setTargetTemplateItemIdx('global'); setIsTemplateModalOpen(true); }}><FolderPlus className="h-3 w-3 mr-1" /> Importa Template</Button>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {selectedOperationalContract?.globalChecklist?.map((item, cIdx) => (
@@ -1615,7 +1723,10 @@ export default function ContrattiPage() {
                       <div className="p-5 bg-slate-50 border-b flex items-center justify-between">
                         <div className="flex items-center gap-4">
                           <div className="p-2 bg-white rounded-xl border text-primary"><Briefcase className="h-5 w-5" /></div>
-                          <span className="text-sm font-black uppercase text-slate-800">{item.name}</span>
+                          <div className="flex flex-col">
+                            <span className="text-sm font-black uppercase text-slate-800">{item.name}</span>
+                            <Button variant="ghost" size="sm" className="h-6 text-[8px] font-black uppercase text-primary p-0 w-fit" onClick={() => { setTargetTemplateItemIdx(idx); setIsTemplateModalOpen(true); }}><FolderPlus className="h-2.5 w-2.5 mr-1" /> Importa Template Tecnico</Button>
+                          </div>
                         </div>
                         <Select value={item.status} onValueChange={(v) => {
                           const next = [...selectedOperationalContract!.items!]; next[idx].status = v as any; updateJob(selectedOperationalContract!.id, { items: next });
