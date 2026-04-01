@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -987,9 +988,9 @@ export default function ScadenzarioPage() {
                             {isSuperadmin && (
                               <AlertDialog>
                                 <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger>
-                                <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                                <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl">
                                   <AlertDialogHeader><div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div><AlertDialogTitle className="text-2xl font-black">Elimina Movimento</AlertDialogTitle><AlertDialogDescription>Sei sicuro di voler rimuovere definitivamente questa scadenza?</AlertDialogDescription></AlertDialogHeader>
-                                  <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2"><AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel><AlertDialogAction onClick={() => handleDeleteItem(item.jobId, item.itemIndex)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina</AlertDialogAction></AlertDialogFooter>
+                                  <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-[2.5rem] border-t flex gap-2"><AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel><AlertDialogAction onClick={() => handleDeleteItem(item.jobId, item.itemIndex)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina</AlertDialogAction></AlertDialogFooter>
                                 </AlertDialogContent>
                               </AlertDialog>
                             )}
@@ -1033,7 +1034,7 @@ export default function ScadenzarioPage() {
                     {clientSearch.trim().length >= 2 ? (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-in slide-in-from-top-4">
                         {accessibleClients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).slice(0, 6).map(c => (
-                          <Card key={c.id} className="p-6 border-2 cursor-pointer transition-all hover:border-primary flex items-center justify-between group" onClick={() => handleSelectClient(c.id)}>
+                          <Card key={c.id} className="p-6 border-2 cursor-pointer transition-all hover:border-primary flex items-center justify-between group rounded-3xl" onClick={() => handleSelectClient(c.id)}>
                             <div><p className="font-black uppercase text-slate-800">{c.name}</p><p className="text-[10px] font-bold text-muted-foreground">{c.address}, {c.city}</p></div><ChevronRight className="h-5 w-5 text-slate-300 group-hover:text-primary transition-colors" />
                           </Card>
                         ))}
@@ -1111,7 +1112,7 @@ export default function ScadenzarioPage() {
                           (selectedWizardSubcategory === 'all' || s.subcategory === selectedWizardSubcategory) &&
                           s.name.toLowerCase().includes(serviceSearch.toLowerCase())
                         ).map(service => (
-                          <Card key={service.id} className="p-5 cursor-pointer hover:border-primary transition-all shadow-sm bg-white group flex items-center justify-between" onClick={() => handleAddService(service)}>
+                          <Card key={service.id} className="p-5 cursor-pointer hover:border-primary transition-all shadow-sm bg-white group flex items-center justify-between rounded-3xl" onClick={() => handleAddService(service)}>
                             <div className="space-y-1">
                               <p className="font-black uppercase text-xs text-slate-800 leading-tight">{service.name}</p>
                               <div className="flex items-center gap-2">
@@ -1135,7 +1136,7 @@ export default function ScadenzarioPage() {
                     const isEditingCurrent = editingTraineeId?.itemId === item.id;
 
                     return (
-                      <Card key={item.id} className="p-8 rounded-3xl bg-white space-y-6 relative overflow-hidden shadow-sm group">
+                      <Card key={item.id} className="p-8 rounded-[2rem] bg-white space-y-6 relative overflow-hidden shadow-sm group">
                         <div className="absolute top-0 left-0 w-1.5 h-full bg-primary" />
                         <div className="flex items-center justify-between gap-4">
                           <div>
@@ -1215,12 +1216,12 @@ export default function ScadenzarioPage() {
                 </div>
               )}
             </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => wizardStep > 1 ? setStep(wizardStep - 1) : setIsNewDeadlineOpen(false)}>{wizardStep === 1 ? "Annulla" : "Indietro"}</Button><Button onClick={() => wizardStep < 3 ? setStep(wizardStep + 1) : handleFinalizeSchedule()} disabled={(wizardStep === 1 && !selectedClientId) || (wizardStep === 2 && plannedItems.length === 0)} className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-lg shadow-primary/20 gap-2">{wizardStep === 3 ? "Conferma" : "Prosegui"} <ChevronRight className="h-5 w-5" /></Button></DialogFooter>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => wizardStep > 1 ? setStep(wizardStep - 1) : setIsNewDeadlineOpen(false)}>{wizardStep === 1 ? "Annulla" : "Indietro"}</Button><Button onClick={() => wizardStep < 3 ? setStep(wizardStep + 1) : handleFinalizeSchedule()} disabled={(wizardStep === 1 && !selectedClientId) || (wizardStep === 2 && plannedItems.length === 0)} className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-lg shadow-primary/20 gap-2">{wizardStep === 3 ? "Conferma" : "Prosegui"} <ChevronRight className="h-5 w-5" /></Button></DialogFooter>
           </DialogContent>
         </Dialog>
 
         <Dialog open={isSamplingModalOpen} onOpenChange={setIsSamplingModalOpen}>
-          <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
+          <DialogContent className="sm:max-w-[500px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-8 border-b bg-blue-50/50"><DialogTitle className="text-2xl font-black uppercase flex items-center gap-3"><Beaker className="h-8 w-8 text-blue-600" /> Campionamento Tecnico</DialogTitle></DialogHeader>
             <div className="p-8 space-y-8 bg-white">
               <div className="space-y-3"><Label className="text-[10px] font-black uppercase text-slate-400">Matrice</Label><Tabs value={samplingType} onValueChange={(v:any)=>setSamplingType(v)}><TabsList className="grid grid-cols-3 bg-slate-100 p-1 rounded-xl h-12"><TabsTrigger value="tamponi" className="font-bold text-[10px] uppercase">Tamponi</TabsTrigger><TabsTrigger value="acqua" className="font-bold text-[10px] uppercase">Acqua</TabsTrigger><TabsTrigger value="alimenti" className="font-bold text-[10px] uppercase">Alimenti</TabsTrigger></TabsList></Tabs></div>
@@ -1229,13 +1230,13 @@ export default function ScadenzarioPage() {
                 <SelectContent>{(inspectionSettings[samplingType] || []).map(a => (<SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>))}</SelectContent>
               </Select></div>
             </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-between"><Button variant="ghost" onClick={()=>setIsSamplingModalOpen(false)} className="font-bold">Chiudi</Button><Button onClick={handleAddSampling} disabled={!samplingAnalysisId} className="bg-blue-600 hover:bg-blue-700 text-white font-black px-10 rounded-xl h-12">Aggiungi</Button></DialogFooter>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-between shrink-0"><Button variant="ghost" onClick={()=>setIsSamplingModalOpen(false)} className="font-bold">Chiudi</Button><Button onClick={handleAddSampling} disabled={!samplingAnalysisId} className="bg-blue-600 hover:bg-blue-700 text-white font-black px-10 rounded-xl h-12">Aggiungi</Button></DialogFooter>
           </DialogContent>
         </Dialog>
 
         <Dialog open={isManageModalOpen} onOpenChange={setIsManageModalOpen}>
-          <DialogContent className="sm:max-w-[750px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
-            <DialogHeader className="p-8 border-b bg-slate-50/50"><div className="flex items-center gap-4"><div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><FileEdit className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">Gestione Scadenza</DialogTitle><p className="text-[10px] font-black uppercase text-primary mt-1">{selectedManageItem?.jobId} • {selectedManageItem?.clientName}</p></div></div></DialogHeader>
+          <DialogContent className="sm:max-w-[750px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0"><div className="flex items-center gap-4"><div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><FileEdit className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">Gestione Scadenza</DialogTitle><p className="text-[10px] font-black uppercase text-primary mt-1">{selectedManageItem?.jobId} • {selectedManageItem?.clientName}</p></div></div></DialogHeader>
             <ScrollArea className="max-h-[70vh]">
               <div className="p-8 space-y-8 bg-white">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
@@ -1331,15 +1332,15 @@ export default function ScadenzarioPage() {
                 )}
               </div>
             </ScrollArea>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsManageModalOpen(false)}>Chiudi</Button><Button onClick={handleSaveManagement} className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-lg shadow-primary/20">Applica Modifiche</Button></DialogFooter>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsManageModalOpen(false)}>Chiudi</Button><Button onClick={handleSaveManagement} className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-lg shadow-primary/20">Applica Modifiche</Button></DialogFooter>
           </DialogContent>
         </Dialog>
 
         <Dialog open={isRectifyModalOpen} onOpenChange={setIsRectifyModalOpen}>
-          <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
-            <DialogHeader className="p-8 border-b bg-amber-50/50"><DialogTitle className="text-2xl font-black uppercase tracking-tight flex items-center gap-3"><Edit2 className="h-8 w-8 text-amber-600" /> Richiedi Rettifica Scadenza</DialogTitle></DialogHeader>
+          <DialogContent className="sm:max-w-[500px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-amber-50/50 shrink-0"><DialogTitle className="text-2xl font-black uppercase tracking-tight flex items-center gap-3"><Edit2 className="h-8 w-8 text-amber-600" /> Richiedi Rettifica Scadenza</DialogTitle></DialogHeader>
             <div className="p-8 space-y-6 bg-white"><div className="space-y-3"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Motivazione della Variazione *</Label><Textarea placeholder="Descrivi qui il motivo dello spostamento data o della modifica prezzo..." className="min-h-[150px] border-none bg-slate-50 shadow-inner rounded-xl p-4 font-medium" value={rectifyReason} onChange={e=>setRectifyReason(e.target.value)} /></div></div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsRectifyModalOpen(false)}>Annulla</Button><Button onClick={handleSendRectification} disabled={!rectifyReason.trim() || isSendingRectify} className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl h-12 shadow-lg shadow-amber-200">{isSendingRectify ? <Loader2 className="h-4 w-4 animate-spin" /> : "Invia Richiesta"}</Button></DialogFooter>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsRectifyModalOpen(false)}>Annulla</Button><Button onClick={handleSendRectification} disabled={!rectifyReason.trim() || isSendingRectify} className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl h-12 shadow-lg shadow-amber-200">{isSendingRectify ? <Loader2 className="h-4 w-4 animate-spin" /> : "Invia Richiesta"}</Button></DialogFooter>
           </DialogContent>
         </Dialog>
 

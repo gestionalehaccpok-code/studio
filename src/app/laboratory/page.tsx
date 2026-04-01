@@ -628,7 +628,7 @@ export default function LaboratoryPage() {
                                   <Trash2 className="h-4 w-4" />
                                 </Button>
                               </AlertDialogTrigger>
-                              <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                              <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl">
                                 <AlertDialogHeader>
                                   <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
                                   <AlertDialogTitle className="text-2xl font-black">Elimina Lista</AlertDialogTitle>
@@ -636,7 +636,7 @@ export default function LaboratoryPage() {
                                     Sei sicuro di voler eliminare definitivamente la lista <strong>{list.id}</strong>? I campioni torneranno nello stato pendente.
                                   </AlertDialogDescription>
                                 </AlertDialogHeader>
-                                <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
+                                <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-[2.5rem] border-t flex gap-2">
                                   <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
                                   <AlertDialogAction onClick={() => deleteShipmentList(list.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina</AlertDialogAction>
                                 </AlertDialogFooter>
@@ -662,7 +662,7 @@ export default function LaboratoryPage() {
 
         {/* Modal Gestisci Spedizione */}
         <Dialog open={isListModalOpen} onOpenChange={setIsListModalOpen}>
-          <DialogContent className="sm:max-w-[500px] rounded-3xl overflow-hidden p-0 border-none shadow-2xl">
+          <DialogContent className="sm:max-w-[500px] rounded-[2.5rem] overflow-hidden p-0 border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
               <div className="flex items-center gap-4">
                 <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><PackagePlus className="h-8 w-8" /></div>
@@ -977,7 +977,7 @@ export default function LaboratoryPage() {
                 </TabsContent>
               </Tabs>
             </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0">
               <Button variant="ghost" onClick={() => {
                 if (selectedList) {
                   deleteShipmentList(selectedList.id);

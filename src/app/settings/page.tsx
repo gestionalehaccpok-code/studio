@@ -835,7 +835,7 @@ export default function SettingsPage() {
 
         {/* Modal Gestione Checklist Template */}
         <Dialog open={isChecklistModalOpen} onOpenChange={setIsChecklistModalOpen}>
-          <DialogContent className="sm:max-w-[600px] h-auto max-h-[90vh] flex flex-col rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
+          <DialogContent className="sm:max-w-[600px] h-auto max-h-[90vh] flex flex-col rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
               <div className="flex items-center gap-4">
                 <div className="p-3 bg-primary text-white rounded-2xl shadow-lg">
@@ -927,7 +927,7 @@ export default function SettingsPage() {
 
         {/* Modal Gestione Utente */}
         <Dialog open={isUserModalOpen} onOpenChange={setIsUserModalOpen}>
-          <DialogContent className="sm:max-w-[600px] h-auto max-h-[90vh] flex flex-col rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
+          <DialogContent className="sm:max-w-[600px] h-auto max-h-[90vh] flex flex-col rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
               <div className="flex items-center gap-4">
                 <div className="p-3 bg-primary text-white rounded-2xl shadow-lg">

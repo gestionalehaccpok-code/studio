@@ -420,7 +420,7 @@ export default function QuotesPage() {
                               <AlertDialogTrigger asChild>
                                 <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"><Trash2 className="h-4 w-4" /></Button>
                               </AlertDialogTrigger>
-                              <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                              <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl">
                                 <AlertDialogHeader>
                                   <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
                                   <AlertDialogTitle className="text-2xl font-black">Elimina Preventivo</AlertDialogTitle>
@@ -430,7 +430,7 @@ export default function QuotesPage() {
                                     </div>
                                   </AlertDialogDescription>
                                 </AlertDialogHeader>
-                                <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
+                                <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-[2.5rem] border-t flex gap-2">
                                   <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
                                   <AlertDialogAction onClick={() => deleteQuote(q.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina</AlertDialogAction>
                                 </AlertDialogFooter>
@@ -461,16 +461,14 @@ export default function QuotesPage() {
         <Dialog open={isNewQuoteOpen} onOpenChange={(open) => { setIsNewQuoteOpen(open); if(!open) resetWizard(); }}>
           <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                  <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><PlusCircle className="h-8 w-8" /></div>
-                  <div>
-                    <DialogTitle className="text-2xl font-black">Emissione Proposta Commerciale</DialogTitle>
-                    <p className="text-xs text-primary font-bold uppercase">Step {wizardStep} di 4</p>
-                  </div>
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><PlusCircle className="h-8 w-8" /></div>
+                <div>
+                  <DialogTitle className="text-2xl font-black">Emissione Proposta Commerciale</DialogTitle>
+                  <p className="text-xs text-primary font-bold uppercase">Step {wizardStep} di 4</p>
                 </div>
-                <div className="flex gap-1.5">{[1,2,3,4].map(s => (<div key={s} className={cn("h-2 w-10 rounded-full transition-all duration-500", s <= wizardStep ? "bg-primary" : "bg-slate-200")} />))}</div>
               </div>
+              <div className="flex gap-1.5">{[1,2,3,4].map(s => (<div key={s} className={cn("h-2 w-10 rounded-full transition-all duration-500", s <= wizardStep ? "bg-primary" : "bg-slate-200")} />))}</div>
             </DialogHeader>
 
             <div className="flex-1 overflow-hidden bg-slate-50/30">
@@ -478,7 +476,7 @@ export default function QuotesPage() {
                 <ScrollArea className="h-full p-10">
                   <div className="max-w-4xl mx-auto space-y-10 pb-12">
                     <RadioGroup value={clientType} onValueChange={(v:any)=>setClientCreationMode(v)} className="grid grid-cols-2 gap-6">
-                      <Card className={cn("p-8 cursor-pointer border-2 transition-all shadow-sm hover:shadow-md", clientType === 'existing' ? "border-primary bg-primary/5" : "bg-white border-transparent")} onClick={()=>setClientCreationMode('existing')}>
+                      <Card className={cn("p-8 cursor-pointer border-2 transition-all shadow-sm hover:shadow-md rounded-[2rem]", clientType === 'existing' ? "border-primary bg-primary/5" : "bg-white border-transparent")} onClick={()=>setClientCreationMode('existing')}>
                         <div className="flex flex-col items-center text-center gap-4">
                           <div className={cn("p-4 rounded-2xl", clientType === 'existing' ? "bg-primary text-white" : "bg-slate-100 text-slate-400")}><Building2 className="h-8 w-8" /></div>
                           <div className="space-y-1">
@@ -487,7 +485,7 @@ export default function QuotesPage() {
                           </div>
                         </div>
                       </Card>
-                      <Card className={cn("p-8 cursor-pointer border-2 transition-all shadow-sm hover:shadow-md", clientType === 'manual' ? "border-primary bg-primary/5" : "bg-white border-transparent")} onClick={()=>setClientCreationMode('manual')}>
+                      <Card className={cn("p-8 cursor-pointer border-2 transition-all shadow-sm hover:shadow-md rounded-[2rem]", clientType === 'manual' ? "border-primary bg-primary/5" : "bg-white border-transparent")} onClick={()=>setClientCreationMode('manual')}>
                         <div className="flex flex-col items-center text-center gap-4">
                           <div className={cn("p-4 rounded-2xl", clientType === 'manual' ? "bg-primary text-white" : "bg-slate-100 text-slate-400")}><UserPlus className="h-8 w-8" /></div>
                           <div className="space-y-1">
@@ -514,7 +512,7 @@ export default function QuotesPage() {
                         {clientSearch.trim().length >= 2 ? (
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             {accessibleClientsForSearch.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase()) || (c.vatNumber && c.vatNumber.includes(clientSearch))).slice(0, 8).map(c => (
-                              <Card key={c.id} className={cn("p-6 border-2 cursor-pointer transition-all flex items-center justify-between", formData.clientId === c.id ? "border-primary bg-primary/5 ring-2 ring-primary/10" : "border-transparent bg-white shadow-sm")} onClick={() => setFormData({...formData, clientId: c.id, clientName: c.name, vatNumber: c.vatNumber, email: c.email, phone: c.phone, address: c.address, city: c.city, province: c.province})}>
+                              <Card key={c.id} className={cn("p-6 border-2 cursor-pointer transition-all flex items-center justify-between rounded-3xl", formData.clientId === c.id ? "border-primary bg-primary/5 ring-2 ring-primary/10" : "border-transparent bg-white shadow-sm")} onClick={() => setFormData({...formData, clientId: c.id, clientName: c.name, vatNumber: c.vatNumber, email: c.email, phone: c.phone, address: c.address, city: c.city, province: c.province})}>
                                 <div className="min-w-0 pr-4">
                                   <p className="font-black text-xs uppercase truncate">{c.name}</p>
                                   <p className="text-[10px] font-bold text-muted-foreground uppercase">{c.address}, {c.city} ({c.province})</p>
@@ -582,7 +580,7 @@ export default function QuotesPage() {
                           (selectedWizardCategory === 'all' || s.category === selectedWizardCategory) &&
                           s.name.toLowerCase().includes(serviceSearch.toLowerCase())
                         ).map(service => (
-                          <Card key={service.id} className={cn("p-5 cursor-pointer border-2 transition-all hover:shadow-md", formData.items?.some(i=>i.serviceId===service.id) ? "border-primary bg-primary/5" : "border-transparent bg-white shadow-sm")} onClick={() => {
+                          <Card key={service.id} className={cn("p-5 cursor-pointer border-2 transition-all hover:shadow-md rounded-3xl", formData.items?.some(i=>i.serviceId===service.id) ? "border-primary bg-primary/5" : "border-transparent bg-white shadow-sm")} onClick={() => {
                             const items = formData.items || [];
                             if (items.some(i=>i.serviceId===service.id)) {
                               setFormData({...formData, items: items.filter(i=>i.serviceId!==service.id)});
@@ -709,7 +707,7 @@ export default function QuotesPage() {
               )}
             </div>
 
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0">
               <Button variant="ghost" onClick={() => wizardStep > 1 ? setStep(wizardStep - 1) : setIsNewQuoteOpen(false)} className="font-bold h-12 px-8 rounded-xl">
                 {wizardStep === 1 ? "Annulla" : "Indietro"}
               </Button>
@@ -883,7 +881,7 @@ export default function QuotesPage() {
               </div>
               <ScrollBar orientation="vertical" />
             </ScrollArea>
-            <DialogFooter className="p-8 border-t bg-slate-50/50">
+            <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0">
               <Button variant="outline" className="font-black rounded-2xl px-10 h-12 uppercase text-[10px] tracking-widest" onClick={() => setViewingQuote(null)}>Chiudi Anteprima</Button>
             </DialogFooter>
           </DialogContent>

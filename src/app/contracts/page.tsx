@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -1671,7 +1672,13 @@ export default function ContrattiPage() {
         <Dialog open={isTemplateModalOpen} onOpenChange={setIsTemplateModalOpen}>
           <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
-              <DialogTitle className="text-2xl font-black uppercase flex items-center gap-3"><ListTodo className="h-8 w-8 text-primary" /> Seleziona Template</DialogTitle>
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><ListTodo className="h-8 w-8" /></div>
+                <div>
+                  <DialogTitle className="text-2xl font-black uppercase tracking-tight">Seleziona Template</DialogTitle>
+                  <DialogDescription className="font-bold text-[10px] uppercase text-primary mt-1">Scegli una checklist predefinita</DialogDescription>
+                </div>
+              </div>
             </DialogHeader>
             <div className="p-8 space-y-4 max-h-[60vh] overflow-y-auto">
               {checklistTemplates.map(tpl => (
@@ -1690,6 +1697,9 @@ export default function ContrattiPage() {
                 </Card>
               ))}
             </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50">
+              <Button variant="ghost" onClick={() => setIsTemplateModalOpen(false)} className="font-bold">Annulla</Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
 
@@ -1697,7 +1707,13 @@ export default function ContrattiPage() {
         <Dialog open={isSuspensionModalOpen} onOpenChange={setIsSuspensionModalOpen}>
           <DialogContent className="sm:max-w-[450px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-8 bg-amber-50 border-b border-amber-100">
-              <div className="flex items-center gap-4"><div className="p-3 bg-amber-100 text-amber-600 rounded-2xl shadow-sm"><AlertTriangle className="h-8 w-8" /></div><DialogTitle className="text-xl font-black text-amber-900">Blocco Lavorazione</DialogTitle></div>
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-amber-100 text-amber-600 rounded-2xl shadow-sm"><AlertTriangle className="h-8 w-8" /></div>
+                <div>
+                  <DialogTitle className="text-xl font-black text-amber-900">Blocco Lavorazione</DialogTitle>
+                  <DialogDescription className="font-bold text-[10px] uppercase text-amber-700 mt-1">Indica il motivo del blocco</DialogDescription>
+                </div>
+              </div>
             </DialogHeader>
             <div className="p-8 space-y-6 bg-white"><div className="space-y-3"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Descrizione Impedimento *</Label><Textarea placeholder="Indica il motivo..." className="min-h-[150px] rounded-2xl border-slate-200 bg-slate-50" value={suspensionData} onChange={e=>setSuspensionReason(e.target.value)} /></div></div>
             <DialogFooter className="p-8 bg-slate-50 border-t flex flex-row items-center justify-between"><Button variant="ghost" onClick={()=>setIsSuspensionModalOpen(false)} className="font-bold">Annulla</Button><Button onClick={() => {
@@ -1714,7 +1730,15 @@ export default function ContrattiPage() {
         {/* MODAL NUOVO CLIENTE (DA WIZARD) */}
         <Dialog open={isAddClientModalOpen} onOpenChange={setIsAddClientModalOpen}>
           <DialogContent className="sm:max-w-[900px] h-[85vh] flex flex-col p-0 rounded-[2.5rem] border-none shadow-2xl overflow-hidden">
-            <DialogHeader className="p-8 border-b bg-slate-50/50"><div className="flex items-center gap-4"><div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><UserPlus className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">Registra Nuovo Cliente</DialogTitle></div></div></DialogHeader>
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><UserPlus className="h-8 w-8" /></div>
+                <div>
+                  <DialogTitle className="text-2xl font-black">Registra Nuovo Cliente</DialogTitle>
+                  <DialogDescription className="font-bold text-[10px] uppercase text-primary mt-1">Inserimento rapido anagrafica</DialogDescription>
+                </div>
+              </div>
+            </DialogHeader>
             <div className="flex-1 overflow-y-auto p-10 bg-slate-50/30"><ClientForm formData={wizardNewClientData} setFormData={setWizardNewClientData} /></div>
             <DialogFooter className="p-8 border-t bg-slate-50/50"><Button onClick={handleSaveWizardNewClient} className="font-black px-10 h-12 bg-primary text-white rounded-xl">Salva e Seleziona</Button></DialogFooter>
           </DialogContent>
@@ -1723,7 +1747,15 @@ export default function ContrattiPage() {
         {/* MODAL IMPORTA PREVENTIVO */}
         <Dialog open={isImportQuoteModalOpen} onOpenChange={setIsImportQuoteModalOpen}>
           <DialogContent className="sm:max-w-[800px] h-[70vh] flex flex-col p-0 rounded-[2.5rem] border-none shadow-2xl overflow-hidden">
-            <DialogHeader className="p-8 border-b bg-slate-50/50"><div className="flex items-center gap-4"><div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><FileBadge className="h-8 w-8" /></div><DialogTitle className="text-2xl font-black">Importa da Preventivo</DialogTitle></div></DialogHeader>
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><FileBadge className="h-8 w-8" /></div>
+                <div>
+                  <DialogTitle className="text-2xl font-black">Importa da Preventivo</DialogTitle>
+                  <DialogDescription className="font-bold text-[10px] uppercase text-primary mt-1">Carica righe da offerta commerciale</DialogDescription>
+                </div>
+              </div>
+            </DialogHeader>
             <ScrollArea className="flex-1 p-6"><div className="grid gap-4">{quotes.filter(q => q.status === 'accepted' || q.status === 'pending').map(q => (<Card key={q.id} className="p-5 flex items-center justify-between hover:bg-slate-50 cursor-pointer group" onClick={() => handleImportQuote(q)}><div className="space-y-1"><span className="font-black text-primary uppercase text-sm">{q.id}</span><p className="font-bold text-slate-700 uppercase">{q.clientName}</p></div><ChevronRight className="h-5 w-5 text-slate-300 group-hover:text-primary" /></Card>))}</div></ScrollArea>
           </DialogContent>
         </Dialog>

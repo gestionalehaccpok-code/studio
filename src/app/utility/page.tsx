@@ -252,7 +252,7 @@ export default function UtilityPage() {
                                 <Trash2 className="h-4.5 w-4.5" />
                               </Button>
                             </AlertDialogTrigger>
-                            <AlertDialogContent className="rounded-2xl border-none shadow-2xl">
+                            <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl">
                               <AlertDialogHeader>
                                 <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4">
                                   <Trash2 className="h-8 w-8" />
@@ -262,7 +262,7 @@ export default function UtilityPage() {
                                   Sei sicuro di voler rimuovere il file <strong>{file.name}</strong>? Non sarà più disponibile per il download.
                                 </AlertDialogDescription>
                               </AlertDialogHeader>
-                              <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-2xl border-t flex gap-2">
+                              <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-[2.5rem] border-t flex gap-2">
                                 <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
                                 <AlertDialogAction 
                                   className="bg-red-600 hover:bg-red-700 text-white rounded-xl font-black px-6"
@@ -297,22 +297,22 @@ export default function UtilityPage() {
 
         {/* Modal Upload File */}
         <Dialog open={isUploadOpen} onOpenChange={setIsNewUploadOpen}>
-          <DialogContent className="sm:max-w-[500px] rounded-2xl overflow-hidden p-0 border-none shadow-2xl">
-            <DialogHeader className="p-6 border-b bg-slate-50/50">
-              <div className="flex items-center gap-3">
-                <div className="p-3 bg-primary/10 text-primary rounded-xl">
-                  <Upload className="h-6 w-6" />
+          <DialogContent className="sm:max-w-[500px] rounded-[2.5rem] overflow-hidden p-0 border-none shadow-2xl">
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-primary text-white rounded-2xl shadow-lg">
+                  <Upload className="h-8 w-8" />
                 </div>
                 <div>
-                  <DialogTitle className="text-xl font-black tracking-tight">Carica Nuovo Documento</DialogTitle>
-                  <DialogDescription className="font-medium text-xs">Supporta PDF, Excel, Word e Immagini.</DialogDescription>
+                  <DialogTitle className="text-2xl font-black tracking-tight">Carica Documento</DialogTitle>
+                  <DialogDescription className="font-bold text-[10px] uppercase text-primary mt-1">Archiviazione Repository Utility</DialogDescription>
                 </div>
               </div>
             </DialogHeader>
 
-            <div className="p-6 space-y-6">
+            <div className="p-8 space-y-6">
               <div 
-                className="border-2 border-dashed rounded-2xl p-10 flex flex-col items-center justify-center bg-slate-50/50 hover:bg-slate-50 transition-colors cursor-pointer group"
+                className="border-2 border-dashed rounded-[2rem] p-10 flex flex-col items-center justify-center bg-slate-50/50 hover:bg-slate-50 transition-colors cursor-pointer group"
                 onClick={() => !isUploading && fileInputRef.current?.click()}
               >
                 {isUploading ? (
@@ -354,12 +354,12 @@ export default function UtilityPage() {
               </Alert>
             </div>
 
-            <DialogFooter className="p-6 border-t bg-slate-50/50 flex flex-row items-center justify-between">
-              <Button variant="ghost" onClick={() => setIsNewUploadOpen(false)} className="font-bold rounded-xl px-6" disabled={isUploading}>Annulla</Button>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
+              <Button variant="ghost" onClick={() => setIsNewUploadOpen(false)} className="font-bold rounded-xl h-12 px-6" disabled={isUploading}>Annulla</Button>
               <Button 
                 onClick={handleUpload} 
                 disabled={!selectedFile || isUploading}
-                className="bg-primary hover:bg-primary/90 text-white font-black px-10 rounded-xl shadow-lg shadow-primary/20 gap-2"
+                className="bg-primary hover:bg-primary/90 text-white font-black px-10 rounded-xl h-14 shadow-lg shadow-primary/20 gap-2"
               >
                 {isUploading ? "Caricamento..." : "Carica Ora"} {!isUploading && <Check className="h-4 w-4" />}
               </Button>
