@@ -559,7 +559,7 @@ export default function ContrattiPage() {
     const isPaid = !next[idx].paid;
     next[idx] = { ...next[idx], paid: isPaid, paidDate: isPaid ? format(new Date(), 'dd-MM-yyyy') : undefined };
     const totalDue = (job.value || 0) * 1.22;
-    const totalPaid = (job.initialPayment || 0) + (job.payments || []).reduce((acc, p) => acc + p.amount, 0) + next.filter(i => i.paid).reduce((acc, i) => i.amount, 0);
+    const totalPaid = (job.initialPayment || 0) + (job.payments || []).reduce((acc, p) => acc + p.amount, 0) + next.filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
     updateJob(job.id, { installments: next, paymentStatus: totalPaid >= totalDue - 0.01 ? 'saldato' : 'pagamento_rateale' });
   };
 
@@ -581,7 +581,7 @@ export default function ContrattiPage() {
     const totalDue = (job.value || 0) * 1.22;
     const alreadyPaid = (job.initialPayment || 0) + 
                         (job.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
-                        (job.installments || []).filter(i => i.paid).reduce((acc, i) => i.amount, 0);
+                        (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
     
     const residual = Math.max(0, totalDue - alreadyPaid);
     if (residual <= 0.01) {
@@ -668,6 +668,17 @@ export default function ContrattiPage() {
   const selectedViewContract = useMemo(() => allJobs.find(j => j.id === viewingContractId), [allJobs, viewingContractId]);
   const selectedOperationalContract = useMemo(() => allJobs.find(j => j.id === viewingOperationalId), [allJobs, viewingOperationalId]);
   const selectedPaymentContract = useMemo(() => allJobs.find(j => j.id === viewingPaymentsId), [allJobs, viewingPaymentsId]);
+
+  const paymentStats = useMemo(() => {
+    if (!selectedPaymentContract) return { total: 0, paid: 0, residual: 0 };
+    const total = (selectedPaymentContract.value || 0) * 1.22;
+    const initial = selectedPaymentContract.initialPayment || 0;
+    const directPayments = (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0);
+    const installmentsPaid = (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+    const paid = initial + directPayments + installmentsPaid;
+    const residual = Math.max(0, total - paid);
+    return { total, paid, residual };
+  }, [selectedPaymentContract]);
 
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
 
@@ -1281,9 +1292,19 @@ export default function ContrattiPage() {
                     <DialogDescription className="font-bold text-[10px] uppercase text-green-700 mt-1">Controllo Pagamenti e Rateizzazioni</DialogDescription>
                   </div>
                 </div>
-                <div className="text-right bg-white px-6 py-2 rounded-2xl shadow-sm border border-green-100">
-                  <p className="text-[10px] font-black uppercase text-slate-400">Totale Contratto</p>
-                  <p className="text-2xl font-black text-slate-800">€{((selectedPaymentContract?.value || 0) * 1.22).toLocaleString('it-IT')}</p>
+                <div className="flex gap-4">
+                  <div className="text-right bg-white px-4 py-2 rounded-2xl shadow-sm border border-slate-100">
+                    <p className="text-[9px] font-black uppercase text-slate-400">Totale Contratto</p>
+                    <p className="text-lg font-black text-slate-800">€{paymentStats.total.toLocaleString('it-IT')}</p>
+                  </div>
+                  <div className="text-right bg-white px-4 py-2 rounded-2xl shadow-sm border border-green-100">
+                    <p className="text-[9px] font-black uppercase text-green-500">Totale Pagato</p>
+                    <p className="text-lg font-black text-green-600">€{paymentStats.paid.toLocaleString('it-IT')}</p>
+                  </div>
+                  <div className="text-right bg-white px-4 py-2 rounded-2xl shadow-sm border border-red-100">
+                    <p className="text-[9px] font-black uppercase text-red-500">Totale Residuo</p>
+                    <p className="text-lg font-black text-red-600">€{paymentStats.residual.toLocaleString('it-IT')}</p>
+                  </div>
                 </div>
               </div>
             </DialogHeader>
@@ -1331,6 +1352,7 @@ export default function ContrattiPage() {
                       <CalendarDays className="h-4 w-4" /> Piano di Ammortamento Rateale
                     </h4>
                     <div className="flex items-center gap-2">
+                      <p className="text-[10px] font-black uppercase text-slate-400 mr-2">Rateizza residuo (€{paymentStats.residual.toLocaleString('it-IT')}):</p>
                       <Select value={genInstallmentsCount} onValueChange={setGenInstallmentsCount}>
                         <SelectTrigger className="h-8 w-24 text-[10px] font-black uppercase rounded-lg">
                           <SelectValue />
