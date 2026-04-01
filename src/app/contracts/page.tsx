@@ -246,6 +246,10 @@ export default function ContrattiPage() {
     return currentUserProfile.role === 'superadmin' || currentUserProfile.role === 'ufficio' || currentUserProfile.email === 'vinsystem@chemichal.net';
   }, [currentUserProfile]);
 
+  const isSuperadmin = useMemo(() => {
+    return currentUserProfile?.role === 'superadmin';
+  }, [currentUserProfile]);
+
   const accessibleClientsForWizard = useMemo(() => {
     if (!currentUserProfile || isClientsLoading) return [];
     if (isAdminOrOffice) return allClients.filter(c => !c.isArchived);
@@ -281,7 +285,15 @@ export default function ContrattiPage() {
     
     if (!isAdminOrOffice) {
       const myIds = myIdentityAliases;
-      baseJobs = allJobs.filter(j => myIds.includes(j.createdBy || ""));
+      const managedIds = currentUserProfile.managedConsultantIds || [];
+      const fullTeamIds = Array.from(new Set([...myIds, ...managedIds]));
+
+      baseJobs = allJobs.filter(j => {
+        const client = allClients.find(c => c.id === j.clientId);
+        const isCreator = fullTeamIds.includes(j.createdBy || "");
+        const isClientOwner = (client?.assignedUserIds || []).some(uid => fullTeamIds.includes(uid));
+        return isCreator || isClientOwner;
+      });
     }
 
     baseJobs = baseJobs.filter(j => j.status !== 'scheduled');
@@ -787,28 +799,30 @@ export default function ContrattiPage() {
                                     <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => setViewingPaymentsId(job.id)} title="Incassi"><Banknote className="h-4 w-4" /></Button>
                                     <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-600" onClick={() => { setEditingJobId(job.id); setNewContractData({...job}); setIsNewJobOpen(true); }} title="Modifica"><Pencil className="h-4 w-4" /></Button>
                                     
-                                    {isArchivable && (
+                                    {isArchivable && isSuperadmin && (
                                       <Button variant="ghost" size="icon" className="h-8 w-8 text-amber-600" onClick={() => handleArchiveContract(job.id)} title="Archivia Pratica"><Archive className="h-4 w-4" /></Button>
                                     )}
 
-                                    <AlertDialog>
-                                      <AlertDialogTrigger asChild>
-                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" title="Elimina Contratto"><Trash2 className="h-4 w-4" /></Button>
-                                      </AlertDialogTrigger>
-                                      <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
-                                        <AlertDialogHeader>
-                                          <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
-                                          <AlertDialogTitle className="text-2xl font-black">Elimina Pratica</AlertDialogTitle>
-                                          <AlertDialogDescription>
-                                            Stai per eliminare definitivamente il contratto <strong>{job.id}</strong>. Questa azione non può essere annullata. Confermi?
-                                          </AlertDialogDescription>
-                                        </AlertDialogHeader>
-                                        <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
-                                          <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
-                                          <AlertDialogAction onClick={() => handleDeleteContract(job.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina Definitivamente</AlertDialogAction>
-                                        </AlertDialogFooter>
-                                      </AlertDialogContent>
-                                    </AlertDialog>
+                                    {isSuperadmin && (
+                                      <AlertDialog>
+                                        <AlertDialogTrigger asChild>
+                                          <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" title="Elimina Contratto"><Trash2 className="h-4 w-4" /></Button>
+                                        </AlertDialogTrigger>
+                                        <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                                          <AlertDialogHeader>
+                                            <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
+                                            <AlertDialogTitle className="text-2xl font-black">Elimina Pratica</AlertDialogTitle>
+                                            <AlertDialogDescription>
+                                              Stai per eliminare definitivamente il contratto <strong>{job.id}</strong>. Questa azione non può essere annullata. Confermi?
+                                            </AlertDialogDescription>
+                                          </AlertDialogHeader>
+                                          <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2">
+                                            <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
+                                            <AlertDialogAction onClick={() => handleDeleteContract(job.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina Definitivamente</AlertDialogAction>
+                                          </AlertDialogFooter>
+                                        </AlertDialogContent>
+                                      </AlertDialog>
+                                    )}
                                   </>
                                 )}
                               </div>
