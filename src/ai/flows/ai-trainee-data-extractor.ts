@@ -1,9 +1,9 @@
 'use server';
 /**
- * @fileOverview AI agent for extracting trainee personal data from images of documents (IDs) or lists.
+ * @fileOverview AI agent for extracting trainee personal data from images of documents (IDs), lists, or PDFs.
  *
  * - extractTraineeData - Handles the extraction process.
- * - ExtractTraineeDataInput - Input containing image data.
+ * - ExtractTraineeDataInput - Input containing image or PDF data.
  * - ExtractTraineeDataOutput - Extracted trainee info.
  */
 
@@ -11,7 +11,7 @@ import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const ExtractTraineeDataInputSchema = z.object({
-  imageDataUri: z.string().describe("A photo of an ID document or a list of people as a data URI. Expected format: 'data:<mimetype>;base64,<encoded_data>'."),
+  imageDataUri: z.string().describe("A photo or a PDF of an ID document or a list of people as a data URI. Expected format: 'data:<mimetype>;base64,<encoded_data>'."),
 });
 export type ExtractTraineeDataInput = z.infer<typeof ExtractTraineeDataInputSchema>;
 
@@ -36,8 +36,8 @@ const prompt = ai.definePrompt({
   name: 'extractTraineeDataPrompt',
   input: {schema: ExtractTraineeDataInputSchema},
   output: {schema: ExtractTraineeDataOutputSchema},
-  prompt: `Sei un esperto assistente amministrativo italiano specializzato nell'analisi di documenti d'identità e liste di personale. 
-Il tuo compito è analizzare l'immagine fornita (Carta d'Identità italiana, Patente o lista corsisti) ed estrarre i dati anagrafici necessari.
+  prompt: `Sei un esperto assistente amministrativo italiano specializzato nell'analisi di documenti d'identità, liste di personale e documenti PDF. 
+Il tuo compito è analizzare l'immagine o il documento PDF fornito (Carta d'Identità italiana, Patente o lista corsisti) ed estrarre i dati anagrafici necessari.
 
 Focalizzati sull'estrazione dei seguenti campi per ogni persona trovata:
 - Nominativo: Estrai Cognome e Nome e combinali nel campo 'name'.
@@ -45,12 +45,12 @@ Focalizzati sull'estrazione dei seguenti campi per ogni persona trovata:
 - Data di Nascita: Convertila rigorosamente nel formato YYYY-MM-DD e mappala su 'birthDate'.
 - Contatti: Se presenti, estrai 'email' e 'phone'.
 
-Foto del documento: {{media url=imageDataUri}}
+Documento fornito: {{media url=imageDataUri}}
 
 Istruzioni per l'estrazione:
 1. Se il documento è una Carta d'Identità o Patente, estrai chiaramente le generalità della persona.
 2. Assicurati che la data di nascita sia nel formato ISO (YYYY-MM-DD).
-3. Se l'immagine contiene un elenco di più persone, estraile singolarmente nella lista dei corsisti.
+3. Se il documento contiene un elenco di più persone, estraile singolarmente nella lista dei corsisti.
 4. Se un dato non è chiaramente leggibile o è mancante, lascia il relativo campo vuoto.`,
 });
 

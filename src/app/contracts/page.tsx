@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -834,7 +833,7 @@ export default function ContrattiPage() {
                             <TableCell className="font-bold text-xs uppercase">{allClients.find(c=>c.id===job.clientId)?.name}</TableCell>
                             <TableCell><div className="flex flex-col"><span className="text-[10px] font-black uppercase text-slate-600">{creator?.name}</span><span className="text-[9px] font-bold text-slate-400 uppercase">{creator?.role}</span></div></TableCell>
                             <TableCell><div className="flex flex-col"><span className="font-black text-xs text-slate-800">€{((job.value || 0) * 1.22).toLocaleString('it-IT')}</span><Badge variant="outline" className={cn("w-fit text-[8px] uppercase font-black h-4 mt-1", job.paymentStatus === 'saldato' ? "bg-green-50 text-green-700" : "bg-slate-50")}>{job.paymentStatus?.replace('_', ' ')}</Badge></div></TableCell>
-                            <TableCell><div className="space-y-2"><div className="flex justify-between items-center"><span className="text-[9px] font-black uppercase text-slate-400">Status</span><span className="text-[9px] font-black text-primary">{progress}%</span></div><Progress value={progress} className="h-1.5 shadow-inner" /></div></TableCell>
+                            <TableCell><div className="space-y-2"><div className="flex justify-between items-center text-[9px] font-black uppercase text-slate-400"><span>Status</span><span className="text-primary font-bold">{progress}%</span></div><Progress value={progress} className="h-1.5 shadow-inner" /></div></TableCell>
                             <TableCell className="text-right pr-6">
                               <div className="flex justify-end gap-1">
                                 <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(job.id)} title="Visualizza"><Eye className="h-4 w-4" /></Button>
@@ -1660,7 +1659,7 @@ export default function ContrattiPage() {
                                 <div className="flex items-center gap-3"><div className="p-2 bg-primary/10 text-primary rounded-xl"><Users className="h-5 w-5" /></div><div><h4 className="text-sm font-black uppercase">Gestione Corsisti ({item.trainees?.length || 0})</h4><p className="text-[10px] text-muted-foreground uppercase font-bold">Partecipanti per {item.name}</p></div></div>
                                 <div className="flex gap-2">
                                   <Button variant="outline" size="sm" className="rounded-lg font-bold text-[10px] uppercase gap-2 border-green-600 text-green-600" onClick={() => { setTargetTraineeItemIdx(idx); traineeExcelInputRef.current?.click(); }}><FileSpreadsheet className="h-3 w-3" /> Importa Excel</Button>
-                                  <Button variant="outline" size="sm" className="rounded-lg font-bold text-[10px] uppercase gap-2 border-primary text-primary" onClick={() => { setTargetTraineeItemIdx(idx); traineeFileInputRef.current?.click(); }} disabled={isScanningTrainees}>{isScanningTrainees ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scan className="h-3 w-3" />} Scan AI</Button>
+                                  <Button variant="outline" size="sm" className="rounded-lg font-bold text-[10px] uppercase gap-2 border-primary text-primary" onClick={() => { setTargetTraineeItemIdx(idx); traineeFileInputRef.current?.click(); }} disabled={isScanningTrainees}>{isScanningTrainees ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scan className="h-3 w-3" />} Scan AI ID/PDF</Button>
                                 </div>
                               </div>
                               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1743,7 +1742,7 @@ export default function ContrattiPage() {
                             <div key={idx} className="p-4 bg-slate-50 rounded-2xl border flex items-center justify-between group animate-in zoom-in-95">
                               <div className="flex items-center gap-3 overflow-hidden">
                                 <div className="p-2 bg-white rounded-lg border shadow-sm text-primary">
-                                  <FileText className="h-5 w-5" />
+                                  <FileText className="h-4 w-4" />
                                 </div>
                                 <div className="flex flex-col overflow-hidden">
                                   <span className="text-xs font-bold text-slate-700 truncate">{file.name}</span>
@@ -1931,7 +1930,7 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*" onChange={handleTraineeAiScan} />
+        <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*,.pdf" onChange={handleTraineeAiScan} />
         <input type="file" className="hidden" ref={traineeExcelInputRef} accept=".xlsx,.xls" onChange={(e) => targetTraineeItemIdx !== null && handleTraineeExcelImport(e, targetTraineeItemIdx)} />
         <input type="file" className="hidden" ref={paymentProofInputRef} onChange={async (e) => {
           const file = e.target.files?.[0]; if (!file) return; setIsUploadingProof(true);

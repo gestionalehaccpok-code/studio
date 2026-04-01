@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -1169,7 +1168,7 @@ export default function ScadenzarioPage() {
                                   <FileSpreadsheet className="h-3 w-3" /> Importa Excel
                                 </Button>
                                 <Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-primary text-primary" onClick={() => { setTargetTraineeItemId(item.id); traineeFileInputRef.current?.click(); }} disabled={isScanningTrainees}>
-                                  {isScanningTrainees ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scan className="h-3 w-3" />} Scan AI ID
+                                  {isScanningTrainees ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scan className="h-3 w-3" />} Scan AI ID/PDF
                                 </Button>
                               </div>
                             </div>
@@ -1349,7 +1348,7 @@ export default function ScadenzarioPage() {
           type="file" 
           className="hidden" 
           ref={traineeFileInputRef} 
-          accept="image/*" 
+          accept="image/*,.pdf" 
           onChange={handleTraineeAiScan} 
         />
         <input 
