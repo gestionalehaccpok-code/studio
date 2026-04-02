@@ -2311,7 +2311,7 @@ export default function ContrattiPage() {
                           <div className="space-y-3 text-right">
                             <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Incaricato</h3>
                             {(() => {
-                              const creator = users.find(u => u.id === selectedViewContract?.createdBy);
+                              const creator = allUsers.find(u => u.id === selectedViewContract?.createdBy);
                               return (
                                 <>
                                   <p className="text-sm font-black text-slate-800 uppercase">{creator?.name}</p>
