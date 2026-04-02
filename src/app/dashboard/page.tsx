@@ -187,16 +187,16 @@ export default function DashboardPage() {
     });
 
     // Scadenze Tecniche (Pianificate nel periodo)
-    let pendingDeadlines = 0;
-    let completedDeadlines = 0;
+    let pendingDeadlinesCount = 0;
+    let completedDeadlinesCount = 0;
 
     accessibleData.jobs.filter(j => j.status === 'scheduled').forEach(job => {
       job.items?.forEach(item => {
         if (!item.plannedDeadline) return;
         const itemDate = parseISO(item.plannedDeadline);
         if (isWithinInterval(itemDate, { start, end })) {
-          if (item.status === 'completed') completedDeadlines++;
-          else pendingDeadlines++;
+          if (item.status === 'completed') completedDeadlinesCount++;
+          else pendingDeadlinesCount++;
         }
       });
     });
@@ -208,7 +208,8 @@ export default function DashboardPage() {
       { name: "Residui Diretti", value: `€${residuiDiretti.toLocaleString('it-IT')}`, icon: Wallet, color: "text-blue-600", bg: "bg-blue-100", description: "Da acquisire (entro 60gg)" },
       { name: "Residuo Rateale", value: `€${residuoRateale.toLocaleString('it-IT')}`, icon: Receipt, color: "text-purple-600", bg: "bg-purple-100", description: "Totale piani di ammortamento" },
       { name: "Totale Insoluti", value: `€${totaleInsoluti.toLocaleString('it-IT')}`, icon: AlertTriangle, color: "text-red-600", bg: "bg-red-100", description: "Oltre 60gg senza piano" },
-      { name: "Scadenze Tecniche", value: (pendingDeadlines + completedDeadlines).toString(), icon: Clock, color: "text-orange-600", bg: "bg-orange-100", description: `In attesa: ${pendingDeadlines}` },
+      { name: "Scadenze in Attesa", value: pendingDeadlinesCount.toString(), icon: Clock, color: "text-orange-600", bg: "bg-orange-100", description: "Pianificate da eseguire" },
+      { name: "Scadenze Eseguite", value: completedDeadlinesCount.toString(), icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-100", description: "Attività completate" },
       { name: "Nuovi Clienti", value: newClients.toString(), icon: UserPlus, color: "text-slate-600", bg: "bg-slate-100", description: "Acquisiti nel periodo" },
     ];
   }, [accessibleData, startDate, endDate, isMounted, currentUserProfile]);
@@ -307,7 +308,7 @@ export default function DashboardPage() {
         )}
 
         {(currentUserProfile?.role === 'consulente' || currentUserProfile?.role === 'capo area' || isSuperadmin) && (
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {stats.map((stat) => (
               <Card key={stat.name} className="shadow-sm border-none bg-card hover:ring-2 ring-primary/10 transition-all cursor-default overflow-hidden">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
