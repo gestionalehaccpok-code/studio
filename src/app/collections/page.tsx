@@ -28,7 +28,9 @@ import {
   Trash2,
   Check,
   CalendarDays,
-  Loader2
+  Loader2,
+  MapPin,
+  Globe
 } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { useJobs } from "@/lib/contexts/JobsContext";
@@ -48,6 +50,31 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Installment, PaymentEntry, PaymentStatus } from "@/lib/types";
 
+const PROVINCE_TO_REGION: Record<string, string> = {
+  'CH': 'Abruzzo', 'AQ': 'Abruzzo', 'PE': 'Abruzzo', 'TE': 'Abruzzo',
+  'MT': 'Basilicata', 'PZ': 'Basilicata',
+  'CZ': 'Calabria', 'CS': 'Calabria', 'KR': 'Calabria', 'RC': 'Calabria', 'VV': 'Calabria',
+  'AV': 'Campania', 'BN': 'Campania', 'CE': 'Campania', 'NA': 'Campania', 'SA': 'Campania',
+  'BO': 'Emilia-Romagna', 'FE': 'Emilia-Romagna', 'FC': 'Emilia-Romagna', 'MO': 'Emilia-Romagna', 'PR': 'Emilia-Romagna', 'PC': 'Emilia-Romagna', 'RA': 'Emilia-Romagna', 'RE': 'Emilia-Romagna', 'RN': 'Emilia-Romagna',
+  'GO': 'Friuli-Venezia Giulia', 'PN': 'Friuli-Venezia Giulia', 'TS': 'Friuli-Venezia Giulia', 'UD': 'Friuli-Venezia Giulia',
+  'FR': 'Lazio', 'LT': 'Lazio', 'RI': 'Lazio', 'RM': 'Lazio', 'VT': 'Lazio',
+  'GE': 'Liguria', 'IM': 'Liguria', 'SP': 'Liguria', 'SV': 'Liguria',
+  'BG': 'Lombardia', 'BS': 'Lombardia', 'CO': 'Lombardia', 'CR': 'Lombardia', 'LC': 'Lombardia', 'LO': 'Lombardia', 'MN': 'Lombardia', 'MI': 'Lombardia', 'MB': 'Lombardia', 'PV': 'Lombardia', 'SO': 'Lombardia', 'VA': 'Lombardia',
+  'AN': 'Marche', 'AP': 'Marche', 'FM': 'Marche', 'MC': 'Marche', 'PU': 'Marche',
+  'CB': 'Molise', 'IS': 'Molise',
+  'AL': 'Piemonte', 'AT': 'Piemonte', 'BI': 'Piemonte', 'CN': 'Piemonte', 'NO': 'Piemonte', 'TO': 'Piemonte', 'VB': 'Piemonte', 'VC': 'Piemonte',
+  'BA': 'Puglia', 'BT': 'Puglia', 'BR': 'Puglia', 'FG': 'Puglia', 'LE': 'Puglia', 'TA': 'Puglia',
+  'CA': 'Sardegna', 'NU': 'Sardegna', 'OR': 'Sardegna', 'SS': 'Sardegna', 'SU': 'Sardegna',
+  'AG': 'Sicilia', 'CL': 'Sicilia', 'CT': 'Sicilia', 'EN': 'Sicilia', 'ME': 'Sicilia', 'PA': 'Sicilia', 'RG': 'Sicilia', 'SR': 'Sicilia', 'TP': 'Sicilia',
+  'AR': 'Toscana', 'FI': 'Toscana', 'GR': 'Toscana', 'LI': 'Toscana', 'LU': 'Toscana', 'MS': 'Toscana', 'PI': 'Toscana', 'PT': 'Toscana', 'PO': 'Toscana', 'SI': 'Toscana',
+  'BZ': 'Trentino-Alto Adige', 'TN': 'Trentino-Alto Adige',
+  'PG': 'Umbria', 'TR': 'Umbria',
+  'AO': 'Valle d\'Aosta',
+  'BL': 'Veneto', 'PD': 'Veneto', 'RO': 'Veneto', 'TV': 'Veneto', 'VE': 'Veneto', 'VR': 'Veneto', 'VI': 'Veneto',
+};
+
+const REGIONS = Object.values(PROVINCE_TO_REGION).filter((v, i, a) => a.indexOf(v) === i).sort();
+
 export default function CollectionsPage() {
   const { jobs, updateJob, isLoading: isJobsLoading } = useJobs();
   const { clients, isLoading: isClientsLoading } = useClients();
@@ -57,7 +84,13 @@ export default function CollectionsPage() {
 
   const [isMounted, setIsMounted] = useState(false);
   const [activeTab, setActiveTab] = useState<"pending" | "overdue">("pending");
+  
+  // Filtri State
   const [searchQuery, setSearchQuery] = useState("");
+  const [regionFilter, setRegionFilter] = useState("all");
+  const [provinceFilter, setProvinceFilter] = useState("all");
+  const [cityFilter, setCityFilter] = useState("all");
+  const [userFilter, setUserFilter] = useState("all");
   
   // Financial Modal State
   const [viewingPaymentsId, setViewingPaymentsId] = useState<string | null>(null);
@@ -95,7 +128,7 @@ export default function CollectionsPage() {
     
     let baseJobs = jobs.filter(j => j.status === 'active' || j.status === 'archived');
     
-    // Visibility Filtering
+    // Visibility Filtering basata su Ruolo
     if (!isAdminOrOffice) {
       const myIds = myIdentityAliases;
       const managedIds = currentUserProfile.managedConsultantIds || [];
@@ -129,22 +162,50 @@ export default function CollectionsPage() {
       return {
         ...j,
         clientName: client?.name || "N/D",
+        clientCity: client?.city || "",
+        clientProvince: client?.province?.toUpperCase() || "",
         totalLordo,
         collected,
         residual,
         isOverdue
       };
-    }).filter(j => j.residual > 0.01); // Mostra solo chi deve ancora pagare
+    }).filter(j => j.residual > 0.01);
   }, [jobs, clients, isMounted, currentUserProfile, myIdentityAliases, users, isAdminOrOffice]);
+
+  // Logica filtri geografici collegati
+  const availableProvinces = useMemo(() => {
+    let filtered = accessibleCollections;
+    if (regionFilter !== "all") {
+      filtered = filtered.filter(c => PROVINCE_TO_REGION[c.clientProvince] === regionFilter);
+    }
+    return Array.from(new Set(filtered.map(c => c.clientProvince))).sort();
+  }, [accessibleCollections, regionFilter]);
+
+  const availableCities = useMemo(() => {
+    let filtered = accessibleCollections;
+    if (regionFilter !== "all") {
+      filtered = filtered.filter(c => PROVINCE_TO_REGION[c.clientProvince] === regionFilter);
+    }
+    if (provinceFilter !== "all") {
+      filtered = filtered.filter(c => c.clientProvince === provinceFilter);
+    }
+    return Array.from(new Set(filtered.map(c => c.clientCity))).sort();
+  }, [accessibleCollections, regionFilter, provinceFilter]);
 
   const filteredCollections = useMemo(() => {
     return accessibleCollections.filter(c => {
       const matchesTab = activeTab === 'pending' ? !c.isOverdue : c.isOverdue;
       const matchesSearch = c.id.toLowerCase().includes(searchQuery.toLowerCase()) || 
                            c.clientName.toLowerCase().includes(searchQuery.toLowerCase());
-      return matchesTab && matchesSearch;
+      
+      const matchesRegion = regionFilter === "all" || PROVINCE_TO_REGION[c.clientProvince] === regionFilter;
+      const matchesProvince = provinceFilter === "all" || c.clientProvince === provinceFilter;
+      const matchesCity = cityFilter === "all" || c.clientCity === cityFilter;
+      const matchesUser = userFilter === "all" || c.createdBy === userFilter;
+
+      return matchesTab && matchesSearch && matchesRegion && matchesProvince && matchesCity && matchesUser;
     }).sort((a, b) => b.startDate.localeCompare(a.startDate));
-  }, [accessibleCollections, activeTab, searchQuery]);
+  }, [accessibleCollections, activeTab, searchQuery, regionFilter, provinceFilter, cityFilter, userFilter]);
 
   const stats = useMemo(() => {
     return {
@@ -153,7 +214,6 @@ export default function CollectionsPage() {
     };
   }, [accessibleCollections]);
 
-  // Financial Modal Handlers (Copied from Contracts for consistency)
   const selectedPaymentContract = useMemo(() => jobs.find(j => j.id === viewingPaymentsId), [jobs, viewingPaymentsId]);
   
   const paymentStats = useMemo(() => {
@@ -272,7 +332,7 @@ export default function CollectionsPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-black tracking-tighter mb-2">Gestione Incassi</h1>
-            <p className="text-muted-foreground font-medium text-sm">Monitoraggio dei flussi finanziari e gestione degli insoluti.</p>
+            <p className="text-muted-foreground font-medium text-sm">Monitoraggio finanziario e gestione insoluti.</p>
           </div>
         </div>
 
@@ -300,14 +360,68 @@ export default function CollectionsPage() {
         </div>
 
         <Card className="shadow-sm border-none bg-white p-6">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input 
-              placeholder="Cerca per protocollo o cliente..." 
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              className="pl-9 h-12 border-none bg-slate-50 shadow-inner rounded-xl font-bold"
-            />
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Search className="h-3 w-3" /> Cerca</Label>
+              <Input 
+                placeholder="Protocollo o cliente..." 
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+                className="h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs font-bold"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Globe className="h-3 w-3" /> Regione</Label>
+              <Select value={regionFilter} onValueChange={(v) => { setRegionFilter(v); setProvinceFilter("all"); setCityFilter("all"); }}>
+                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none text-xs font-bold"><SelectValue placeholder="Tutte" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tutte</SelectItem>
+                  {REGIONS.map(r => <SelectItem key={r} value={r}>{r}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><MapPin className="h-3 w-3" /> Provincia</Label>
+              <Select value={provinceFilter} onValueChange={(v) => { setProvinceFilter(v); setCityFilter("all"); }} disabled={regionFilter === 'all'}>
+                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none text-xs font-bold"><SelectValue placeholder="Tutte" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tutte</SelectItem>
+                  {availableProvinces.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Building2 className="h-3 w-3" /> Città</Label>
+              <Select value={cityFilter} onValueChange={setCityFilter} disabled={provinceFilter === 'all'}>
+                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none text-xs font-bold"><SelectValue placeholder="Tutte" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tutte</SelectItem>
+                  {availableCities.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {isAdminOrOffice ? (
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><User className="h-3 w-3" /> Consulente</Label>
+                <Select value={userFilter} onValueChange={setUserFilter}>
+                  <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none text-xs font-bold"><SelectValue placeholder="Tutti" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tutti</SelectItem>
+                    {users.filter(u => u.role !== 'ufficio').map(u => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : (
+              <div className="flex items-end h-full">
+                <Button variant="ghost" size="sm" onClick={() => { setRegionFilter("all"); setProvinceFilter("all"); setCityFilter("all"); setSearchQuery(""); }} className="text-[10px] font-black uppercase gap-2">
+                  <X className="h-3 w-3" /> Reset
+                </Button>
+              </div>
+            )}
           </div>
         </Card>
 
@@ -329,6 +443,7 @@ export default function CollectionsPage() {
                     <TableHead className="pl-6 uppercase text-[10px]">Data Stipula</TableHead>
                     <TableHead className="uppercase text-[10px]">Protocollo</TableHead>
                     <TableHead className="uppercase text-[10px]">Committente</TableHead>
+                    <TableHead className="uppercase text-[10px]">Località</TableHead>
                     <TableHead className="uppercase text-[10px]">Valore Lordo</TableHead>
                     <TableHead className="uppercase text-[10px]">Residuo</TableHead>
                     <TableHead className="text-right pr-6 uppercase text-[10px]">Azioni</TableHead>
@@ -342,6 +457,12 @@ export default function CollectionsPage() {
                       </TableCell>
                       <TableCell className="font-black text-primary uppercase text-sm">{c.id}</TableCell>
                       <TableCell className="font-bold text-xs uppercase text-slate-700">{c.clientName}</TableCell>
+                      <TableCell>
+                        <div className="flex flex-col">
+                          <span className="text-[10px] font-black text-slate-500 uppercase">{c.clientCity}</span>
+                          <span className="text-[9px] font-bold text-slate-400">({c.clientProvince})</span>
+                        </div>
+                      </TableCell>
                       <TableCell className="font-black text-slate-400 text-xs">€{c.totalLordo.toLocaleString('it-IT')}</TableCell>
                       <TableCell>
                         <span className={cn("font-black text-sm", activeTab === 'overdue' ? "text-red-600" : "text-slate-800")}>
@@ -363,8 +484,8 @@ export default function CollectionsPage() {
                   ))}
                   {filteredCollections.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={6} className="h-48 text-center text-muted-foreground italic">
-                        Nessun incasso {activeTab === 'overdue' ? 'insoluto' : 'pendente'} trovato.
+                      <TableCell colSpan={7} className="h-48 text-center text-muted-foreground italic">
+                        Nessun incasso {activeTab === 'overdue' ? 'insoluto' : 'pendente'} trovato con i filtri attuali.
                       </TableCell>
                     </TableRow>
                   )}
@@ -374,7 +495,7 @@ export default function CollectionsPage() {
           </Card>
         </Tabs>
 
-        {/* FINANCIAL MODAL (Sola lettura per consulenti) */}
+        {/* FINANCIAL MODAL */}
         <Dialog open={!!viewingPaymentsId} onOpenChange={(open) => !open && setViewingPaymentsId(null)}>
           <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-green-50/50 shrink-0">
