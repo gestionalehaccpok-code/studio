@@ -1173,10 +1173,10 @@ export default function ContrattiPage() {
                             <TableCell className="text-right pr-6">
                               <div className="flex justify-end gap-1">
                                 <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(job.id)} title="Visualizza Dettaglio"><Eye className="h-4 w-4" /></Button>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => setViewingPaymentsId(job.id)} title="Incassi"><Banknote className="h-4 w-4" /></Button>
                                 {isAdminOrOffice && (
                                   <>
                                     <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" onClick={() => setViewingOperationalId(job.id)} title="Lavorazione"><ListTodo className="h-4 w-4" /></Button>
-                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => setViewingPaymentsId(job.id)} title="Incassi"><Banknote className="h-4 w-4" /></Button>
                                     <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-600" onClick={() => { setEditingJobId(job.id); setNewContractData({...job}); setIsNewJobOpen(true); }} title="Modifica"><Pencil className="h-4 w-4" /></Button>
                                     
                                     {canArchive && (
@@ -1878,42 +1878,45 @@ export default function ContrattiPage() {
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
-                  {/* Registrazione Pagamenti */}
+                  {/* Registrazione Pagamenti - Solo Admin/Office */}
                   <div className="space-y-6">
                     <h4 className="text-sm font-black uppercase text-slate-800 flex items-center gap-2 border-b pb-3">
-                      <Wallet className="h-5 w-5 text-green-600" /> Registra Nuovo Incasso
+                      <Wallet className="h-5 w-5 text-green-600" /> Storico Incassi e Registrazione
                     </h4>
-                    <Card className="p-6 rounded-[2rem] bg-white border-none shadow-md space-y-4">
-                      <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <Label className="text-[10px] font-black uppercase ml-1">Importo (€)</Label>
-                          <Input type="number" step="0.01" value={newPaymentAmount} onChange={e=>setNewPaymentAmount(e.target.value)} className="h-11 rounded-xl bg-slate-50 font-black text-green-600" />
+                    
+                    {isAdminOrOffice && (
+                      <Card className="p-6 rounded-[2rem] bg-white border-none shadow-md space-y-4">
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="space-y-2">
+                            <Label className="text-[10px] font-black uppercase ml-1">Importo (€)</Label>
+                            <Input type="number" step="0.01" value={newPaymentAmount} onChange={e=>setNewPaymentAmount(e.target.value)} className="h-11 rounded-xl bg-slate-50 font-black text-green-600" />
+                          </div>
+                          <div className="space-y-2">
+                            <Label className="text-[10px] font-black uppercase ml-1">Data</Label>
+                            <Input type="date" value={newPaymentDate} onChange={e=>setNewPaymentDate(e.target.value)} className="h-11 rounded-xl bg-slate-50" />
+                          </div>
                         </div>
                         <div className="space-y-2">
-                          <Label className="text-[10px] font-black uppercase ml-1">Data</Label>
-                          <Input type="date" value={newPaymentDate} onChange={e=>setNewPaymentDate(e.target.value)} className="h-11 rounded-xl bg-slate-50" />
+                          <Label className="text-[10px] font-black uppercase ml-1">Metodo</Label>
+                          <Select value={newPaymentMethod} onValueChange={setNewPaymentMethod}>
+                            <SelectTrigger className="h-11 rounded-xl font-bold uppercase text-xs"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="bonifico">Bonifico Bancario</SelectItem>
+                              <SelectItem value="assegno">Assegno</SelectItem>
+                              <SelectItem value="contanti">Contanti</SelectItem>
+                              <SelectItem value="carta">Carta di Credito</SelectItem>
+                            </SelectContent>
+                          </Select>
                         </div>
-                      </div>
-                      <div className="space-y-2">
-                        <Label className="text-[10px] font-black uppercase ml-1">Metodo</Label>
-                        <Select value={newPaymentMethod} onValueChange={setNewPaymentMethod}>
-                          <SelectTrigger className="h-11 rounded-xl font-bold uppercase text-xs"><SelectValue /></SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="bonifico">Bonifico Bancario</SelectItem>
-                            <SelectItem value="assegno">Assegno</SelectItem>
-                            <SelectItem value="contanti">Contanti</SelectItem>
-                            <SelectItem value="carta">Carta di Credito</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="space-y-2">
-                        <Label className="text-[10px] font-black uppercase ml-1">Note Incasso</Label>
-                        <Input value={newPaymentNote} onChange={e=>setNewPaymentNote(e.target.value)} placeholder="es. Acconto per servizio X..." className="h-11 rounded-xl bg-slate-50" />
-                      </div>
-                      <Button onClick={handleAddPaymentEntry} disabled={!newPaymentAmount} className="w-full h-12 bg-green-600 hover:bg-green-700 text-white font-black rounded-xl gap-2 shadow-lg">
-                        <Plus className="h-5 w-5" /> Registra Pagamento
-                      </Button>
-                    </Card>
+                        <div className="space-y-2">
+                          <Label className="text-[10px] font-black uppercase ml-1">Note Incasso</Label>
+                          <Input value={newPaymentNote} onChange={e=>setNewPaymentNote(e.target.value)} placeholder="es. Acconto per servizio X..." className="h-11 rounded-xl bg-slate-50" />
+                        </div>
+                        <Button onClick={handleAddPaymentEntry} disabled={!newPaymentAmount} className="w-full h-12 bg-green-600 hover:bg-green-700 text-white font-black rounded-xl gap-2 shadow-lg">
+                          <Plus className="h-5 w-5" /> Registra Pagamento
+                        </Button>
+                      </Card>
+                    )}
 
                     <div className="space-y-3">
                       <h5 className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">Storico Movimenti</h5>
@@ -1933,9 +1936,11 @@ export default function ContrattiPage() {
                               <p className="text-xs font-black text-slate-700 uppercase">€{p.amount.toLocaleString('it-IT')} - {p.method}</p>
                               <p className="text-[9px] font-bold text-slate-400">{p.date} {p.note && `• ${p.note}`}</p>
                             </div>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100" onClick={() => handleRemovePaymentEntry(p.id)}>
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
+                            {isAdminOrOffice && (
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100" onClick={() => handleRemovePaymentEntry(p.id)}>
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            )}
                           </div>
                         ))}
                         {(!selectedPaymentContract?.payments || selectedPaymentContract.payments.length === 0) && !selectedPaymentContract?.initialPayment && (
@@ -1951,24 +1956,26 @@ export default function ContrattiPage() {
                       <h4 className="text-sm font-black uppercase text-slate-800 flex items-center gap-2">
                         <CalendarDays className="h-5 w-5 text-green-600" /> Piano di Ammortamento
                       </h4>
-                      <Button variant="ghost" size="sm" className="h-8 text-[10px] font-black uppercase text-green-600 hover:bg-green-50" onClick={handleAddInstallment}>
-                        <Plus className="h-3.5 w-3.5 mr-1.5" /> Aggiungi Rata
-                      </Button>
+                      {isAdminOrOffice && (
+                        <Button variant="ghost" size="sm" className="h-8 text-[10px] font-black uppercase text-green-600 hover:bg-green-50" onClick={handleAddInstallment}>
+                          <Plus className="h-3.5 w-3.5 mr-1.5" /> Aggiungi Rata
+                        </Button>
+                      )}
                     </div>
                     <div className="space-y-4">
                       {selectedPaymentContract?.installments?.map((inst, idx) => (
                         <Card key={idx} className={cn("p-5 rounded-[1.5rem] border-2 transition-all group", inst.paid ? "bg-green-50/50 border-green-200" : "bg-white border-transparent shadow-sm")}>
                           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                             <div className="flex items-center gap-4">
-                              <Checkbox checked={inst.paid} onCheckedChange={() => handleToggleInstallmentPaid(idx)} />
+                              <Checkbox checked={inst.paid} onCheckedChange={() => isAdminOrOffice && handleToggleInstallmentPaid(idx)} disabled={!isAdminOrOffice} />
                               <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-1">
                                   <Label className="text-[8px] font-black uppercase text-slate-400">Scadenza</Label>
-                                  <Input type="text" value={inst.date} onChange={e => handleUpdateInstallment(idx, { date: e.target.value })} className="h-8 w-28 text-[10px] font-bold p-2 bg-slate-50 border-none" />
+                                  <Input type="text" value={inst.date} onChange={e => handleUpdateInstallment(idx, { date: e.target.value })} disabled={!isAdminOrOffice} className="h-8 w-28 text-[10px] font-bold p-2 bg-slate-50 border-none" />
                                 </div>
                                 <div className="space-y-1">
                                   <Label className="text-[8px] font-black uppercase text-slate-400">Importo (€)</Label>
-                                  <Input type="number" step="0.01" value={inst.amount} onChange={e => handleUpdateInstallment(idx, { amount: parseFloat(e.target.value)||0 })} className="h-8 w-24 text-[10px] font-black p-2 bg-slate-50 border-none text-green-600" />
+                                  <Input type="number" step="0.01" value={inst.amount} onChange={e => handleUpdateInstallment(idx, { amount: parseFloat(e.target.value)||0 })} disabled={!isAdminOrOffice} className="h-8 w-24 text-[10px] font-black p-2 bg-slate-50 border-none text-green-600" />
                                 </div>
                               </div>
                             </div>
@@ -1979,9 +1986,11 @@ export default function ContrattiPage() {
                                   <p className="text-[10px] font-bold text-slate-600">{inst.paidDate}</p>
                                 </div>
                               )}
-                              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100" onClick={() => handleRemoveInstallment(idx)}>
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
+                              {isAdminOrOffice && (
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100" onClick={() => handleRemoveInstallment(idx)}>
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              )}
                             </div>
                           </div>
                         </Card>
@@ -2302,7 +2311,7 @@ export default function ContrattiPage() {
                           <div className="space-y-3 text-right">
                             <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Incaricato</h3>
                             {(() => {
-                              const creator = allUsers.find(u => u.id === selectedViewContract?.createdBy);
+                              const creator = users.find(u => u.id === selectedViewContract?.createdBy);
                               return (
                                 <>
                                   <p className="text-sm font-black text-slate-800 uppercase">{creator?.name}</p>
