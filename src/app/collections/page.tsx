@@ -30,7 +30,8 @@ import {
   CalendarDays,
   Loader2,
   MapPin,
-  Globe
+  Globe,
+  ReceiptItalianLira
 } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { useJobs } from "@/lib/contexts/JobsContext";
@@ -83,7 +84,7 @@ export default function CollectionsPage() {
   const { toast } = useToast();
 
   const [isMounted, setIsMounted] = useState(false);
-  const [activeTab, setActiveTab] = useState<"pending" | "overdue">("pending");
+  const [activeTab, setActiveTab] = useState<"pending" | "overdue" | "installments">("pending");
   
   // Filtri State
   const [searchQuery, setSearchQuery] = useState("");
@@ -194,7 +195,17 @@ export default function CollectionsPage() {
 
   const filteredCollections = useMemo(() => {
     return accessibleCollections.filter(c => {
-      const matchesTab = activeTab === 'pending' ? !c.isOverdue : c.isOverdue;
+      let matchesTab = false;
+      const hasPlan = c.installments && c.installments.length > 0;
+
+      if (activeTab === 'pending') {
+        matchesTab = !c.isOverdue && !hasPlan;
+      } else if (activeTab === 'overdue') {
+        matchesTab = c.isOverdue && !hasPlan;
+      } else if (activeTab === 'installments') {
+        matchesTab = hasPlan;
+      }
+
       const matchesSearch = c.id.toLowerCase().includes(searchQuery.toLowerCase()) || 
                            c.clientName.toLowerCase().includes(searchQuery.toLowerCase());
       
@@ -209,8 +220,9 @@ export default function CollectionsPage() {
 
   const stats = useMemo(() => {
     return {
-      pending: accessibleCollections.filter(c => !c.isOverdue).reduce((acc, c) => acc + c.residual, 0),
-      overdue: accessibleCollections.filter(c => c.isOverdue).reduce((acc, c) => acc + c.residual, 0),
+      pending: accessibleCollections.filter(c => !c.isOverdue && (!c.installments || c.installments.length === 0)).reduce((acc, c) => acc + c.residual, 0),
+      overdue: accessibleCollections.filter(c => c.isOverdue && (!c.installments || c.installments.length === 0)).reduce((acc, c) => acc + c.residual, 0),
+      installments: accessibleCollections.filter(c => c.installments && c.installments.length > 0).reduce((acc, c) => acc + c.residual, 0),
     };
   }, [accessibleCollections]);
 
@@ -336,13 +348,13 @@ export default function CollectionsPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <Card className="bg-white border-none shadow-sm overflow-hidden group">
             <div className="p-6 flex items-center justify-between">
               <div className="space-y-1">
-                <p className="text-[10px] font-black uppercase text-blue-600 tracking-widest">Residui da Acquisire</p>
+                <p className="text-[10px] font-black uppercase text-blue-600 tracking-widest">Residui Diretti</p>
                 <p className="text-3xl font-black text-slate-800">€{stats.pending.toLocaleString('it-IT')}</p>
-                <p className="text-[10px] font-bold text-slate-400 uppercase">Entro 60 giorni dalla stipula</p>
+                <p className="text-[10px] font-bold text-slate-400 uppercase">Da acquisire (no rate)</p>
               </div>
               <div className="p-4 bg-blue-50 text-blue-600 rounded-2xl shadow-sm"><Wallet className="h-8 w-8" /></div>
             </div>
@@ -350,9 +362,19 @@ export default function CollectionsPage() {
           <Card className="bg-white border-none shadow-sm overflow-hidden group">
             <div className="p-6 flex items-center justify-between">
               <div className="space-y-1">
+                <p className="text-[10px] font-black uppercase text-purple-600 tracking-widest">Residuo Rateale</p>
+                <p className="text-3xl font-black text-slate-800">€{stats.installments.toLocaleString('it-IT')}</p>
+                <p className="text-[10px] font-bold text-slate-400 uppercase">Totale piani attivi</p>
+              </div>
+              <div className="p-4 bg-purple-50 text-purple-600 rounded-2xl shadow-sm"><ReceiptItalianLira className="h-8 w-8" /></div>
+            </div>
+          </Card>
+          <Card className="bg-white border-none shadow-sm overflow-hidden group">
+            <div className="p-6 flex items-center justify-between">
+              <div className="space-y-1">
                 <p className="text-[10px] font-black uppercase text-red-600 tracking-widest">Totale Insoluti</p>
                 <p className="text-3xl font-black text-slate-800">€{stats.overdue.toLocaleString('it-IT')}</p>
-                <p className="text-[10px] font-bold text-slate-400 uppercase">Oltre 60 giorni dalla stipula</p>
+                <p className="text-[10px] font-bold text-slate-400 uppercase">Oltre 60gg dalla stipula</p>
               </div>
               <div className="p-4 bg-red-50 text-red-600 rounded-2xl shadow-sm"><AlertTriangle className="h-8 w-8" /></div>
             </div>
@@ -430,6 +452,9 @@ export default function CollectionsPage() {
             <TabsTrigger value="pending" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
               <Clock className="h-4 w-4" /> Da Acquisire
             </TabsTrigger>
+            <TabsTrigger value="installments" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-purple-600 data-[state=active]:text-white">
+              <ReceiptItalianLira className="h-4 w-4" /> Piani Rateali
+            </TabsTrigger>
             <TabsTrigger value="overdue" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-red-600 data-[state=active]:text-white">
               <AlertTriangle className="h-4 w-4" /> Insoluti
             </TabsTrigger>
@@ -455,7 +480,12 @@ export default function CollectionsPage() {
                       <TableCell className="pl-6 text-xs font-bold text-slate-500">
                         {format(parseISO(c.startDate), 'dd-MM-yyyy')}
                       </TableCell>
-                      <TableCell className="font-black text-primary uppercase text-sm">{c.id}</TableCell>
+                      <TableCell className="font-black text-primary uppercase text-sm">
+                        <div className="flex items-center gap-2">
+                          {c.id}
+                          {c.installments && c.installments.length > 0 && <Badge variant="secondary" className="bg-purple-50 text-purple-700 text-[8px] h-4">PLAN</Badge>}
+                        </div>
+                      </TableCell>
                       <TableCell className="font-bold text-xs uppercase text-slate-700">{c.clientName}</TableCell>
                       <TableCell>
                         <div className="flex flex-col">
@@ -465,7 +495,12 @@ export default function CollectionsPage() {
                       </TableCell>
                       <TableCell className="font-black text-slate-400 text-xs">€{c.totalLordo.toLocaleString('it-IT')}</TableCell>
                       <TableCell>
-                        <span className={cn("font-black text-sm", activeTab === 'overdue' ? "text-red-600" : "text-slate-800")}>
+                        <span className={cn(
+                          "font-black text-sm", 
+                          activeTab === 'overdue' ? "text-red-600" : 
+                          activeTab === 'installments' ? "text-purple-600" : 
+                          "text-slate-800"
+                        )}>
                           €{c.residual.toLocaleString('it-IT')}
                         </span>
                       </TableCell>
@@ -485,7 +520,7 @@ export default function CollectionsPage() {
                   {filteredCollections.length === 0 && (
                     <TableRow>
                       <TableCell colSpan={7} className="h-48 text-center text-muted-foreground italic">
-                        Nessun incasso {activeTab === 'overdue' ? 'insoluto' : 'pendente'} trovato con i filtri attuali.
+                        Nessun incasso trovato in questa sezione.
                       </TableCell>
                     </TableRow>
                   )}
