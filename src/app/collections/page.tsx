@@ -31,7 +31,7 @@ import {
   Loader2,
   MapPin,
   Globe,
-  ReceiptItalianLira
+  Receipt
 } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { useJobs } from "@/lib/contexts/JobsContext";
@@ -366,7 +366,7 @@ export default function CollectionsPage() {
                 <p className="text-3xl font-black text-slate-800">€{stats.installments.toLocaleString('it-IT')}</p>
                 <p className="text-[10px] font-bold text-slate-400 uppercase">Totale piani attivi</p>
               </div>
-              <div className="p-4 bg-purple-50 text-purple-600 rounded-2xl shadow-sm"><ReceiptItalianLira className="h-8 w-8" /></div>
+              <div className="p-4 bg-purple-50 text-purple-600 rounded-2xl shadow-sm"><Receipt className="h-8 w-8" /></div>
             </div>
           </Card>
           <Card className="bg-white border-none shadow-sm overflow-hidden group">
@@ -430,7 +430,7 @@ export default function CollectionsPage() {
               <div className="space-y-1.5">
                 <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><User className="h-3 w-3" /> Consulente</Label>
                 <Select value={userFilter} onValueChange={setUserFilter}>
-                  <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none text-xs font-bold"><SelectValue placeholder="Tutti" /></SelectTrigger>
+                  <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold"><SelectValue placeholder="Tutti" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">Tutti</SelectItem>
                     {users.filter(u => u.role !== 'ufficio').map(u => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}
@@ -453,7 +453,7 @@ export default function CollectionsPage() {
               <Clock className="h-4 w-4" /> Da Acquisire
             </TabsTrigger>
             <TabsTrigger value="installments" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-purple-600 data-[state=active]:text-white">
-              <ReceiptItalianLira className="h-4 w-4" /> Piani Rateali
+              <Receipt className="h-4 w-4" /> Piani Rateali
             </TabsTrigger>
             <TabsTrigger value="overdue" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-red-600 data-[state=active]:text-white">
               <AlertTriangle className="h-4 w-4" /> Insoluti
