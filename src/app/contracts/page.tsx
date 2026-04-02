@@ -1367,7 +1367,11 @@ export default function ContrattiPage() {
                           <div className="flex flex-col md:flex-row items-center justify-between gap-8">
                             <div className="flex-1 min-w-0">
                               <p className="font-black uppercase text-base text-slate-800 leading-tight mb-1">{item.name}</p>
-                              <p className="text-[10px] font-bold text-primary uppercase opacity-70 tracking-widest">{item.serviceId}</p>
+                              <div className="flex flex-wrap gap-2 items-center">
+                                <Badge variant="outline" className="text-[8px] font-black uppercase bg-primary/5 text-primary border-primary/10">{serviceInfo?.category || 'Altro'}</Badge>
+                                {serviceInfo?.subcategory && <span className="text-[9px] font-bold text-muted-foreground uppercase opacity-50">• {serviceInfo.subcategory}</span>}
+                                <span className="text-[9px] font-bold text-slate-300 uppercase ml-auto">ID: {item.serviceId}</span>
+                              </div>
                             </div>
                             <div className="flex items-center gap-8 shrink-0">
                               <div className="space-y-2 text-center">
@@ -2251,7 +2255,7 @@ export default function ContrattiPage() {
                                     <div key={tIdx} className="p-4 bg-slate-50 rounded-2xl flex flex-col gap-1 border border-slate-100">
                                       <div className="flex items-center justify-between"><span className="font-black text-xs text-slate-700 uppercase">{t.name}</span>{t.isFree && <Badge className="bg-green-600 text-[8px] h-4">OMAGGIO</Badge>}</div>
                                       <div className="grid grid-cols-2 gap-2 text-[9px] font-bold text-slate-500 uppercase"><span>Mansione: {t.jobRole || 'N/D'}</span><span className="text-right">{t.birthPlace}, {t.birthDate}</span></div>
-                                      <div className="pt-1 mt-1 border-t border-slate-200 flex items-center gap-3">{t.email && <span className="text-[9px] flex items-center gap-1 lowercase"><Mail className="h-2.5 w-2.5" /> {t.email}</span>}{t.phone && <span className="text-[9px] flex items-center gap-1"><Phone className="h-2.5 w-2.5" /> {t.phone}</span>}</div>
+                                      <div className="pt-1 mt-1 border-t border-slate-200 flex items-center gap-3">{t.email && <span className="text-[9px] font-medium flex items-center gap-1 lowercase"><Mail className="h-2.5 w-2.5" /> {t.email}</span>}{t.phone && <span className="text-[9px] font-medium flex items-center gap-1"><Phone className="h-2.5 w-2.5" /> {t.phone}</span>}</div>
                                     </div>
                                   ))}
                                 </div>
