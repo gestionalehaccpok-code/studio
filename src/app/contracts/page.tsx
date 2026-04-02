@@ -389,7 +389,6 @@ export default function ContrattiPage() {
     return list;
   }, [newContractData.installmentsCount, newContractData.initialPayment, grandTotal, newContractData.startDate, newContractData.firstInstallmentDate]);
 
-  // Helper per badge stato in modale lavorazione
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'completed': return <Badge className="bg-green-600 uppercase text-[9px] font-black px-3 h-6">Completato</Badge>;
@@ -1074,6 +1073,78 @@ export default function ContrattiPage() {
     updateJob(job.id, { globalAssignedToIds: next });
   };
 
+  const handleAddCustomCheck = (contractId: string, itemIdx: number | 'global') => {
+    const key = `${contractId}-${itemIdx}`;
+    const label = newCheckLabels[key];
+    if (!label?.trim()) return;
+
+    const job = allJobs.find(j => j.id === contractId);
+    if (!job) return;
+
+    const newCheck: OperationalChecklistItem = { id: `CHK-${Date.now()}`, label: label.trim(), completed: false };
+
+    if (itemIdx === 'global') {
+      const nextGlobal = [...(job.globalChecklist || []), newCheck];
+      updateJob(contractId, { globalChecklist: nextGlobal });
+    } else {
+      const nextItems = JSON.parse(JSON.stringify(job.items));
+      nextItems[itemIdx].operationalChecklist = [...(nextItems[itemIdx].operationalChecklist || []), newCheck];
+      updateJob(contractId, { items: nextItems });
+    }
+
+    setNewCheckLabels({ ...newCheckLabels, [key]: "" });
+  };
+
+  const handleRemoveCheckItem = (contractId: string, itemIdx: number | 'global', checkId: string) => {
+    const job = allJobs.find(j => j.id === contractId);
+    if (!job) return;
+
+    if (itemIdx === 'global') {
+      const nextGlobal = (job.globalChecklist || []).filter(c => c.id !== checkId);
+      updateJob(contractId, { globalChecklist: nextGlobal });
+    } else {
+      const nextItems = JSON.parse(JSON.stringify(job.items));
+      nextItems[itemIdx].operationalChecklist = (nextItems[itemIdx].operationalChecklist || []).filter((c: any) => c.id !== checkId);
+      updateJob(contractId, { items: nextItems });
+    }
+  };
+
+  const handleUpdateCheckLabel = (contractId: string, itemIdx: number | 'global') => {
+    if (!editingCheckId || !editingCheckLabel.trim()) return;
+    const job = allJobs.find(j => j.id === contractId);
+    if (!job) return;
+
+    if (itemIdx === 'global') {
+      const nextGlobal = (job.globalChecklist || []).map(c => c.id === editingCheckId ? { ...c, label: editingCheckLabel.trim() } : c);
+      updateJob(contractId, { globalChecklist: nextGlobal });
+    } else {
+      const nextItems = JSON.parse(JSON.stringify(job.items));
+      nextItems[itemIdx].operationalChecklist = (nextItems[itemIdx].operationalChecklist || []).map((c: any) => c.id === editingCheckId ? { ...c, label: editingCheckLabel.trim() } : c);
+      updateJob(contractId, { items: nextItems });
+    }
+
+    setEditingCheckId(null);
+    setEditingCheckLabel("");
+  };
+
+  const moveCheckItem = (contractId: string, itemIdx: number | 'global', checkIdx: number, direction: 'up' | 'down') => {
+    const job = allJobs.find(j => j.id === contractId);
+    if (!job) return;
+
+    if (itemIdx === 'global') {
+      const list = [...(job.globalChecklist || [])];
+      if (direction === 'up' && checkIdx > 0) [list[checkIdx], list[checkIdx-1]] = [list[checkIdx-1], list[checkIdx]];
+      else if (direction === 'down' && checkIdx < list.length - 1) [list[checkIdx], list[checkIdx+1]] = [list[checkIdx+1], list[checkIdx]];
+      updateJob(contractId, { globalChecklist: list });
+    } else {
+      const nextItems = JSON.parse(JSON.stringify(job.items));
+      const list = nextItems[itemIdx].operationalChecklist || [];
+      if (direction === 'up' && checkIdx > 0) [list[checkIdx], list[checkIdx-1]] = [list[checkIdx-1], list[checkIdx]];
+      else if (direction === 'down' && checkIdx < list.length - 1) [list[checkIdx], list[checkIdx+1]] = [list[checkIdx+1], list[checkIdx]];
+      updateJob(contractId, { items: nextItems });
+    }
+  };
+
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
 
   if (!isMounted) return null;
@@ -1151,7 +1222,6 @@ export default function ContrattiPage() {
                         const progress = totalChecks > 0 ? Math.round((doneChecks / totalChecks) * 100) : 0;
                         const isSuspended = job.items?.some(i => i.status === 'suspended');
                         
-                        // Condizione per archiviazione: eseguito e pagato
                         const canArchive = job.status === 'active' && job.globalStatus === 'completed' && job.paymentStatus === 'saldato';
 
                         return (
@@ -1918,20 +1988,31 @@ export default function ContrattiPage() {
 
                     <div className="space-y-3">
                       <h5 className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">Storico Movimenti</h5>
-                      {selectedPaymentContract?.payments?.map(p => (
-                        <div key={p.id} className="flex items-center justify-between p-4 bg-white rounded-2xl border border-slate-100 shadow-sm group">
-                          <div>
-                            <p className="text-xs font-black text-slate-700 uppercase">€{p.amount.toLocaleString('it-IT')} - {p.method}</p>
-                            <p className="text-[9px] font-bold text-slate-400">{p.date} {p.note && `• ${p.note}`}</p>
+                      <div className="space-y-2">
+                        {selectedPaymentContract?.initialPayment && selectedPaymentContract.initialPayment > 0 && (
+                          <div className="flex items-center justify-between p-4 bg-green-50/50 rounded-2xl border border-green-100 shadow-sm">
+                            <div>
+                              <p className="text-xs font-black text-green-700 uppercase">€{selectedPaymentContract.initialPayment.toLocaleString('it-IT')} - Acconto alla stipula</p>
+                              <p className="text-[9px] font-bold text-slate-400">{selectedPaymentContract.startDate}</p>
+                            </div>
+                            <CheckCircle className="h-4 w-4 text-green-600" />
                           </div>
-                          <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100" onClick={() => handleRemovePaymentEntry(p.id)}>
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      ))}
-                      {(!selectedPaymentContract?.payments || selectedPaymentContract.payments.length === 0) && (
-                        <p className="text-center py-6 text-xs italic text-slate-400">Nessun pagamento extra registrato.</p>
-                      )}
+                        )}
+                        {selectedPaymentContract?.payments?.map(p => (
+                          <div key={p.id} className="flex items-center justify-between p-4 bg-white rounded-2xl border border-slate-100 shadow-sm group">
+                            <div>
+                              <p className="text-xs font-black text-slate-700 uppercase">€{p.amount.toLocaleString('it-IT')} - {p.method}</p>
+                              <p className="text-[9px] font-bold text-slate-400">{p.date} {p.note && `• ${p.note}`}</p>
+                            </div>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100" onClick={() => handleRemovePaymentEntry(p.id)}>
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        ))}
+                        {(!selectedPaymentContract?.payments || selectedPaymentContract.payments.length === 0) && !selectedPaymentContract?.initialPayment && (
+                          <p className="text-center py-6 text-xs italic text-slate-400">Nessun incasso registrato.</p>
+                        )}
+                      </div>
                     </div>
                   </div>
 
