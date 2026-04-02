@@ -269,6 +269,15 @@ export default function ContrattiPage() {
     return currentUserProfile?.role === 'superadmin';
   }, [currentUserProfile]);
 
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case 'completed': return <Badge className="bg-green-600 uppercase text-[9px] font-black px-3 h-6">Completato</Badge>;
+      case 'in_progress': return <Badge variant="outline" className="text-blue-600 border-blue-200 bg-blue-50 uppercase text-[9px] font-black px-3 h-6">In Lavorazione</Badge>;
+      case 'suspended': return <Badge variant="outline" className="text-orange-600 border-orange-200 bg-orange-50 uppercase text-[9px] font-black px-3 h-6">Sospeso</Badge>;
+      default: return <Badge variant="outline" className="text-slate-500 border-slate-200 bg-slate-50 uppercase text-[9px] font-black px-3 h-6">In Attesa</Badge>;
+    }
+  };
+
   const accessibleClientsForWizard = useMemo(() => {
     if (!currentUserProfile || isClientsLoading) return [];
     
@@ -389,16 +398,6 @@ export default function ContrattiPage() {
     return list;
   }, [newContractData.installmentsCount, newContractData.initialPayment, grandTotal, newContractData.startDate, newContractData.firstInstallmentDate]);
 
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'completed': return <Badge className="bg-green-600 uppercase text-[9px] font-black px-3 h-6">Completato</Badge>;
-      case 'in_progress': return <Badge variant="outline" className="text-blue-600 border-blue-200 bg-blue-50 uppercase text-[9px] font-black px-3 h-6">In Lavorazione</Badge>;
-      case 'suspended': return <Badge variant="outline" className="text-orange-600 border-orange-200 bg-orange-50 uppercase text-[9px] font-black px-3 h-6">Sospeso</Badge>;
-      default: return <Badge variant="outline" className="text-slate-500 border-slate-200 bg-slate-50 uppercase text-[9px] font-black px-3 h-6">In Attesa</Badge>;
-    }
-  };
-
-  // Trainee Handlers
   const handleTraineeAiScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || targetTraineeItemIdx === null) return;
@@ -951,8 +950,8 @@ export default function ContrattiPage() {
                       nextPayments.reduce((acc, p) => acc + p.amount, 0) + 
                       (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
     
-    const grandTotal = (selectedPaymentContract.value || 0) * 1.22;
-    const newStatus = totalPaid >= grandTotal - 0.01 ? 'saldato' : 'parziale';
+    const currentGrandTotal = (selectedPaymentContract.value || 0) * 1.22;
+    const newStatus = totalPaid >= currentGrandTotal - 0.01 ? 'saldato' : 'parziale';
 
     updateJob(selectedPaymentContract.id, { 
       payments: nextPayments,
@@ -980,8 +979,8 @@ export default function ContrattiPage() {
                       (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
                       nextInst.filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
     
-    const grandTotal = (selectedPaymentContract.value || 0) * 1.22;
-    const newStatus = totalPaid >= grandTotal - 0.01 ? 'saldato' : 'parziale';
+    const currentGrandTotal = (selectedPaymentContract.value || 0) * 1.22;
+    const newStatus = totalPaid >= currentGrandTotal - 0.01 ? 'saldato' : 'parziale';
 
     updateJob(selectedPaymentContract.id, { 
       installments: nextInst,
@@ -998,8 +997,8 @@ export default function ContrattiPage() {
                       nextPayments.reduce((acc, p) => acc + p.amount, 0) + 
                       (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
     
-    const grandTotal = (selectedPaymentContract.value || 0) * 1.22;
-    const newStatus = totalPaid >= grandTotal - 0.01 ? 'saldato' : totalPaid > 0 ? 'parziale' : 'da_incassare';
+    const currentGrandTotal = (selectedPaymentContract.value || 0) * 1.22;
+    const newStatus = totalPaid >= currentGrandTotal - 0.01 ? 'saldato' : totalPaid > 0 ? 'parziale' : 'da_incassare';
 
     updateJob(selectedPaymentContract.id, { 
       payments: nextPayments,
@@ -1692,7 +1691,7 @@ export default function ContrattiPage() {
             <ScrollArea className="flex-1 bg-slate-50/30">
               <div className="p-10 space-y-12">
                 
-                {/* Sezione Assegnazione Team (Richiesta) */}
+                {/* Sezione Assegnazione Team */}
                 <div className="max-w-5xl animate-in slide-in-from-top-2">
                   <Card className="border-none shadow-md bg-white rounded-[2rem] overflow-hidden border-l-4 border-l-blue-600">
                     <CardHeader className="bg-slate-50/80 border-b py-4">
@@ -2051,7 +2050,7 @@ export default function ContrattiPage() {
             <ScrollArea className="max-h-[60vh] bg-slate-50/30">
               <div className="p-8 space-y-8">
                 
-                {/* Opzione 1: Nominativi in altre righe (SINGOLI) */}
+                {/* Opzione 1: Nominativi in altre righe */}
                 <div className="space-y-4">
                   <h4 className="text-[11px] font-black uppercase text-slate-400 tracking-widest px-2">Nominativi presenti in altre righe</h4>
                   <div className="grid grid-cols-1 gap-2">
@@ -2112,7 +2111,7 @@ export default function ContrattiPage() {
 
                 <Separator className="bg-slate-200" />
 
-                {/* Opzione 2: Organigramma Cliente (GRUPPO) */}
+                {/* Opzione 2: Organigramma Cliente */}
                 <div className="space-y-4">
                   <h4 className="text-[11px] font-black uppercase text-slate-400 tracking-widest px-2">Organigramma Aziendale</h4>
                   {(() => {
@@ -2150,7 +2149,7 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* MODALE VISUALIZZAZIONE CONTRATTO (OCCHIO) */}
+        {/* MODALE VISUALIZZAZIONE CONTRATTO */}
         <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
           <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
@@ -2473,7 +2472,7 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Sospensione (Mandatorio motivazione) */}
+        {/* Modal Sospensione */}
         <Dialog open={isSuspensionModalOpen} onOpenChange={setIsSuspensionModalOpen}>
           <DialogContent className="sm:max-w-[450px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-8 bg-amber-50 border-b border-amber-100">
