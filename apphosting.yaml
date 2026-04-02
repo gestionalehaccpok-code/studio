@@ -1,7 +1,21 @@
+
 # Settings to manage and configure a Firebase App Hosting backend.
 # https://firebase.google.com/docs/app-hosting/configure
 
 runConfig:
   # Increase this value if you'd like to automatically spin up
   # more instances in response to increased traffic.
-  maxInstances: 1
+  maxInstances: 2
+  minInstances: 0
+  memoryMiB: 1024
+  cpu: 1
+
+env:
+  - variable: NODE_VERSION
+    value: 20
+
+# Se utilizzi segreti (es. chiavi API), assicurati di averli creati nella console di Firebase
+# e di elencarli qui sotto se servono lato server (SSR/Genkit).
+# secrets:
+#   - variable: GOOGLE_GENAI_API_KEY
+#     secret: gemini_api_key_secret_name
