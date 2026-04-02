@@ -3,7 +3,7 @@
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { 
   Search, 
@@ -48,7 +48,8 @@ import {
   Users,
   Check,
   MapPin,
-  Copy
+  Copy,
+  AlertTriangle
 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -201,13 +202,23 @@ export default function ClientsPage() {
     }
   }, [clients, currentUserProfile, isAdminOrOffice, myIdentityAliases, users, isClientsLoading, isUsersLoading]);
 
+  // Contatori per l'header
+  const clientStats = useMemo(() => {
+    return {
+      active: baseAccessibleClients.filter(c => !c.isArchived).length,
+      archived: baseAccessibleClients.filter(c => c.isArchived).length
+    };
+  }, [baseAccessibleClients]);
+
   const filteredClientsList = useMemo(() => {
     const listByTab = activeTab === 'active' 
       ? baseAccessibleClients.filter(c => !c.isArchived)
       : baseAccessibleClients.filter(c => c.isArchived);
 
+    const term = searchQuery.toLowerCase().trim();
+
     return listByTab.filter(c => {
-      const matchesSearch = c.name.toLowerCase().includes(searchQuery.toLowerCase()) || (c.vatNumber || "").includes(searchQuery);
+      const matchesSearch = !term || c.name.toLowerCase().includes(term) || (c.vatNumber || "").includes(term);
       const matchesGroup = !groupFilter || (c.groupName || "").toLowerCase().includes(groupFilter.toLowerCase());
       const matchesCity = !cityFilter || (c.city || "").toLowerCase().includes(cityFilter.toLowerCase());
       const clientRegion = PROVINCE_TO_REGION[c.province?.toUpperCase()] || "";
@@ -247,7 +258,7 @@ export default function ClientsPage() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, groupFilter, cityFilter, userFilter, regionFilter, provinceFilter, serviceFilter, dateFrom, dateTo, activeTab, pageSize]);
+  }, [searchQuery, groupFilter, cityFilter, userFilter, regionFilter, provinceFilter, serviceFilter, activeTab, pageSize]);
 
   const uniqueProvinces = useMemo(() => {
     let filtered = baseAccessibleClients;
@@ -263,7 +274,22 @@ export default function ClientsPage() {
 
   const handleSaveClient = () => {
     if (!formData.name || !formData.vatNumber || !formData.email) {
-      toast({ title: "Attenzione", description: "Compila i campi obbligatori.", variant: "destructive" });
+      toast({ title: "Attenzione", description: "Compila i campi obbligatori (Nome, P.IVA, Email).", variant: "destructive" });
+      return;
+    }
+
+    // Controllo Duplicati P.IVA / C.F.
+    const duplicate = clients.find(c => 
+      c.vatNumber === formData.vatNumber && 
+      c.id !== selectedClient?.id
+    );
+
+    if (duplicate) {
+      toast({ 
+        title: "Errore: Duplicato rilevato", 
+        description: `Esiste già un cliente (${duplicate.name}) registrato con questa P.IVA/Codice Fiscale.`, 
+        variant: "destructive" 
+      });
       return;
     }
 
@@ -289,11 +315,11 @@ export default function ClientsPage() {
 
     if (selectedClient) {
       updateClient(selectedClient.id, cleanData);
-      toast({ title: "Anagrafica Aggiornata" });
+      toast({ title: "Anagrafica Aggiornata", description: `I dati di ${formData.name} sono stati salvati.` });
       setIsManageModalOpen(false);
     } else {
       addClient(cleanData);
-      toast({ title: "Cliente Registrato" });
+      toast({ title: "Cliente Registrato", description: "Nuova anagrafica inserita correttamente." });
       setIsAddModalOpen(false);
     }
     setSelectedClient(null);
@@ -308,13 +334,14 @@ export default function ClientsPage() {
       createdAt: new Date().toISOString(),
       contractIds: [], 
       documents: [], 
-      isArchived: false
+      isArchived: false,
+      vatNumber: "" // Forziamo la rimozione della P.IVA per evitare il blocco duplicati immediato
     };
 
     addClient(JSON.parse(JSON.stringify(duplicatedClient)));
     toast({ 
       title: "Cliente Duplicato", 
-      description: `Creata una copia anagrafica di ${client.name}.` 
+      description: `Creata una copia anagrafica di ${client.name}. Inserire nuova P.IVA.` 
     });
   };
 
@@ -703,6 +730,28 @@ export default function ClientsPage() {
           </Button>
         </div>
 
+        {/* Client Stats Summary */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <Card className="bg-white border-none shadow-sm overflow-hidden group">
+            <div className="p-6 flex items-center justify-between">
+              <div className="space-y-1">
+                <p className="text-[10px] font-black uppercase text-blue-600 tracking-widest">Clienti Attivi</p>
+                <p className="text-3xl font-black text-slate-800">{clientStats.active}</p>
+              </div>
+              <div className="p-4 bg-blue-50 text-blue-600 rounded-2xl shadow-sm"><Building2 className="h-8 w-8" /></div>
+            </div>
+          </Card>
+          <Card className="bg-white border-none shadow-sm overflow-hidden group">
+            <div className="p-6 flex items-center justify-between">
+              <div className="space-y-1">
+                <p className="text-[10px] font-black uppercase text-slate-500 tracking-widest">Archivio Storico</p>
+                <p className="text-3xl font-black text-slate-800">{clientStats.archived}</p>
+              </div>
+              <div className="p-4 bg-slate-50 text-slate-500 rounded-2xl shadow-sm"><Archive className="h-8 w-8" /></div>
+            </div>
+          </Card>
+        </div>
+
         {isClientsLoading || isUsersLoading ? (
           <div className="flex items-center justify-center h-64 bg-white rounded-3xl shadow-sm">
             <div className="flex flex-col items-center gap-4">
@@ -719,7 +768,7 @@ export default function ClientsPage() {
                   <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Cerca Cliente</Label>
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input placeholder="Ragione sociale o P.IVA..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs" value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} />
+                    <Input placeholder="Ragione sociale o P.IVA..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs font-bold" value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} />
                   </div>
                 </div>
 
@@ -807,10 +856,10 @@ export default function ClientsPage() {
             <Tabs value={activeTab} onValueChange={(v: any) => setActiveTab(v)} className="space-y-6">
               <TabsList className="bg-white border p-1 h-12 shadow-sm rounded-xl">
                 <TabsTrigger value="active" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
-                  <Building2 className="h-4 w-4" /> Clienti Attivi
+                  <Building2 className="h-4 w-4" /> Clienti Attivi ({clientStats.active})
                 </TabsTrigger>
                 <TabsTrigger value="archived" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
-                  <Archive className="h-4 w-4" /> Archivio Storico
+                  <Archive className="h-4 w-4" /> Archivio Storico ({clientStats.archived})
                 </TabsTrigger>
               </TabsList>
 
@@ -1147,7 +1196,7 @@ export default function ClientsPage() {
                     <ScrollArea className="h-full p-8 bg-slate-50/30">
                       <DocumentSection section="sicurezza" />
                     </ScrollArea>
-                  </TabsContent>
+                  </div>
                 </div>
               </Tabs>
             </div>
