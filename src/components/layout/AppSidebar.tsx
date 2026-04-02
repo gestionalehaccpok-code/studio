@@ -1,3 +1,4 @@
+
 "use client";
 
 import {
@@ -15,7 +16,8 @@ import {
   Target,
   Bell,
   FileBadge,
-  Sparkles
+  Sparkles,
+  Banknote
 } from "lucide-react";
 import {
   Sidebar,
@@ -70,6 +72,7 @@ export function AppSidebar() {
       { name: "Clienti", href: "/clients", icon: Users, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
       { name: "Preventivi", href: "/quotes", icon: FileBadge, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
       { name: "Contratti", href: "/contracts", icon: FileText, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
+      { name: "Incassi", href: "/collections", icon: Banknote, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
       { 
         name: "Scadenzario", 
         href: "/schedule", 
