@@ -33,7 +33,8 @@ import {
   Search,
   Filter,
   ChevronRight,
-  LayoutGrid
+  LayoutGrid,
+  Receipt
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -142,8 +143,9 @@ export default function DashboardPage() {
     
     const start = startOfDay(parseISO(startDate)); 
     const end = endOfDay(parseISO(endDate)); 
-    const now = new Date();
+    const now = startOfDay(new Date());
     
+    // Fatturato Periodo: Solo contratti stipulati nell'intervallo
     const jobsInPeriod = accessibleData.jobs.filter(job => {
       const jobDate = parseISO(job.startDate);
       return (job.status !== 'draft' && job.status !== 'scheduled') && isWithinInterval(jobDate, { start, end });
@@ -151,13 +153,13 @@ export default function DashboardPage() {
 
     const totalRevenue = jobsInPeriod.reduce((acc, job) => acc + (job.value + (job.value * 0.22)), 0);
     
-    let daIncassareTotal = 0; 
-    let insolutiTotal = 0;
-    let pendingDeadlines = 0;
-    let completedDeadlines = 0;
+    // Contatori Incassi (Globali sul portafoglio accessibile)
+    let residuiDiretti = 0;
+    let residuoRateale = 0;
+    let totaleInsoluti = 0;
 
     accessibleData.jobs.forEach(job => {
-      if (job.status === 'draft') return;
+      if (job.status === 'draft' || job.status === 'scheduled') return;
       
       if (job.status === 'active' || job.status === 'archived') {
         const taxable = job.value || 0;
@@ -168,38 +170,46 @@ export default function DashboardPage() {
         const residual = Math.max(0, totalLordo - (initial + extraPayments + paidInstallments));
 
         if (residual > 0.01) {
+          const hasPlan = job.installments && job.installments.length > 0;
           const jobDate = parseISO(job.startDate);
           const daysPassed = differenceInDays(now, jobDate);
-          if (daysPassed > 60) {
-            insolutiTotal += residual;
-          } 
-          if (isWithinInterval(jobDate, { start, end })) {
-            daIncassareTotal += residual;
+          const isOverdue = daysPassed > 60;
+
+          if (hasPlan) {
+            residuoRateale += residual;
+          } else if (isOverdue) {
+            totaleInsoluti += residual;
+          } else {
+            residuiDiretti += residual;
           }
         }
       }
+    });
 
-      if (job.status === 'scheduled') {
-        job.items?.forEach(item => {
-          if (!item.plannedDeadline) return;
-          const itemDate = parseISO(item.plannedDeadline);
-          if (isWithinInterval(itemDate, { start, end })) {
-            if (item.status === 'completed') completedDeadlines++;
-            else pendingDeadlines++;
-          }
-        });
-      }
+    // Scadenze Tecniche (Pianificate nel periodo)
+    let pendingDeadlines = 0;
+    let completedDeadlines = 0;
+
+    accessibleData.jobs.filter(j => j.status === 'scheduled').forEach(job => {
+      job.items?.forEach(item => {
+        if (!item.plannedDeadline) return;
+        const itemDate = parseISO(item.plannedDeadline);
+        if (isWithinInterval(itemDate, { start, end })) {
+          if (item.status === 'completed') completedDeadlines++;
+          else pendingDeadlines++;
+        }
+      });
     });
 
     const newClients = accessibleData.clients.filter(client => client.createdAt && isWithinInterval(parseISO(client.createdAt), { start, end })).length;
 
     return [
-      { name: "Fatturato Periodo", value: `€${totalRevenue.toLocaleString('it-IT')}`, icon: Euro, color: "text-green-600", bg: "bg-green-100", description: "Imponibile + IVA (Attivi + Archiviati)" },
-      { name: "Da Incassare (Periodo)", value: `€${daIncassareTotal.toLocaleString('it-IT')}`, icon: Wallet, color: "text-blue-600", bg: "bg-blue-100", description: "Residui contratti periodo" },
-      { name: "Insoluti Globali", value: `€${insolutiTotal.toLocaleString('it-IT')}`, icon: AlertTriangle, color: "text-red-600", bg: "bg-red-100", description: "Oltre 60gg dalla stipula (Totale)" },
-      { name: "Scadenze in Attesa", value: pendingDeadlines.toString(), icon: Clock, color: "text-orange-600", bg: "bg-orange-100", description: "Pianificazioni nel periodo" },
-      { name: "Scadenze Eseguite", value: completedDeadlines.toString(), icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-100", description: "Interventi chiusi nel periodo" },
-      { name: "Nuovi Clienti", value: newClients.toString(), icon: UserPlus, color: "text-purple-600", bg: "bg-purple-100", description: "Acquisiti nel periodo" },
+      { name: "Fatturato Periodo", value: `€${totalRevenue.toLocaleString('it-IT')}`, icon: Euro, color: "text-green-600", bg: "bg-green-100", description: "Imponibile + IVA del periodo" },
+      { name: "Residui Diretti", value: `€${residuiDiretti.toLocaleString('it-IT')}`, icon: Wallet, color: "text-blue-600", bg: "bg-blue-100", description: "Da acquisire (entro 60gg)" },
+      { name: "Residuo Rateale", value: `€${residuoRateale.toLocaleString('it-IT')}`, icon: Receipt, color: "text-purple-600", bg: "bg-purple-100", description: "Totale piani di ammortamento" },
+      { name: "Totale Insoluti", value: `€${totaleInsoluti.toLocaleString('it-IT')}`, icon: AlertTriangle, color: "text-red-600", bg: "bg-red-100", description: "Oltre 60gg senza piano" },
+      { name: "Scadenze Tecniche", value: (pendingDeadlines + completedDeadlines).toString(), icon: Clock, color: "text-orange-600", bg: "bg-orange-100", description: `In attesa: ${pendingDeadlines}` },
+      { name: "Nuovi Clienti", value: newClients.toString(), icon: UserPlus, color: "text-slate-600", bg: "bg-slate-100", description: "Acquisiti nel periodo" },
     ];
   }, [accessibleData, startDate, endDate, isMounted, currentUserProfile]);
 
