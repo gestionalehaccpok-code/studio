@@ -277,21 +277,6 @@ export default function ClientsPage() {
       return;
     }
 
-    // Controllo Duplicati P.IVA / C.F.
-    const duplicate = clients.find(c => 
-      c.vatNumber === formData.vatNumber && 
-      c.id !== selectedClient?.id
-    );
-
-    if (duplicate) {
-      toast({ 
-        title: "Errore: Duplicato rilevato", 
-        description: `Esiste già un cliente (${duplicate.name}) registrato con questa P.IVA/Codice Fiscale.`, 
-        variant: "destructive" 
-      });
-      return;
-    }
-
     // Logica di auto-assegnazione: se è un nuovo inserimento da parte di un consulente/capo area, lo aggiungiamo agli assegnati
     let finalAssignedIds = [...(formData.assignedUserIds || [])];
     if (!selectedClient && currentUserProfile && (currentUserProfile.role === 'consulente' || currentUserProfile.role === 'capo area')) {
@@ -334,13 +319,12 @@ export default function ClientsPage() {
       contractIds: [], 
       documents: [], 
       isArchived: false,
-      vatNumber: "" // Forziamo la rimozione della P.IVA per evitare il blocco duplicati immediato
     };
 
     addClient(JSON.parse(JSON.stringify(duplicatedClient)));
     toast({ 
       title: "Cliente Duplicato", 
-      description: `Creata una copia anagrafica di ${client.name}. Inserire nuova P.IVA.` 
+      description: `Creata una copia anagrafica di ${client.name}.` 
     });
   };
 
@@ -894,7 +878,7 @@ export default function ClientsPage() {
                         const categoryNames = Object.keys(servicesByCategory).sort();
                         
                         return (
-                          <TableRow key={client.id} className="hover:bg-slate-50/50 transition-colors group">
+                          <TableRow key={client.id} className="hover:bg-slate-50/50 transition-colors h-16 group">
                             <TableCell className="pl-6">
                               <span className="text-xs font-bold text-slate-600">
                                 {client.createdAt ? format(parseISO(client.createdAt), 'dd-MM-yyyy') : '—'}
