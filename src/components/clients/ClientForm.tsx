@@ -4,7 +4,22 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
-import { Building2, User, MapPin, Fingerprint, Hash, Mail, Phone, Users, Scan, Loader2, Link2, ShieldCheck } from "lucide-react";
+import { 
+  Building2, 
+  User, 
+  MapPin, 
+  Fingerprint, 
+  Hash, 
+  Mail, 
+  Phone, 
+  Users, 
+  Scan, 
+  Loader2, 
+  Link2, 
+  ShieldCheck, 
+  Calendar,
+  Settings2
+} from "lucide-react";
 import { Client, User as SystemUser } from "@/lib/types";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +27,7 @@ import { useRef, useState, useMemo } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { extractClientData } from "@/ai/flows/ai-client-data-extractor";
 import { useUser } from "@/firebase";
+import { Separator } from "@/components/ui/separator";
 
 interface ClientFormProps {
   formData: Partial<Client>;
@@ -32,6 +48,7 @@ export default function ClientForm({ formData, setFormData, isEdit = false, hide
     return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
   }, [authUser, users]);
 
+  const isAdmin = currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio';
   const isConsultant = currentUserProfile?.role === 'consulente';
 
   const handleInputChange = (field: keyof Client, value: any) => {
@@ -337,7 +354,38 @@ export default function ClientForm({ formData, setFormData, isEdit = false, hide
         </div>
       </div>
 
-      {/* Sezione 5: Assegnazione Team - Nascosta per i Consulenti o se richiesto */}
+      {/* Sezione 5: Dati di Sistema (Solo Superadmin in Modifica) */}
+      {isEdit && isAdmin && (
+        <div className="space-y-4">
+          <h3 className="text-sm font-bold uppercase tracking-widest text-primary border-b pb-2 flex items-center gap-2">
+            <Settings2 className="h-4 w-4" /> Dati di Sistema
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-primary/5 p-6 rounded-2xl border border-primary/10">
+            <div className="space-y-2">
+              <Label htmlFor="createdAt">Data di Inserimento</Label>
+              <div className="relative">
+                <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-primary" />
+                <Input 
+                  id="createdAt" 
+                  type="date"
+                  className="pl-10 h-11 rounded-xl bg-white border-none shadow-sm font-black text-primary"
+                  value={formData.createdAt ? formData.createdAt.split('T')[0] : ""}
+                  onChange={(e) => {
+                    const newDate = e.target.value;
+                    if (newDate) {
+                      const isoDate = new Date(newDate).toISOString();
+                      handleInputChange('createdAt', isoDate);
+                    }
+                  }}
+                />
+              </div>
+              <p className="text-[10px] text-muted-foreground italic px-1">Questa data determina la posizione del cliente nello scadenzario storico.</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Sezione 6: Assegnazione Team - Nascosta per i Consulenti o se richiesto */}
       {!isConsultant && !hideAssignment && (
         <div className="space-y-4">
           <h3 className="text-sm font-bold uppercase tracking-widest text-muted-foreground border-b pb-2 flex items-center gap-2">

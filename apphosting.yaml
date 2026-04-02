@@ -1,11 +1,9 @@
-
 # Settings to manage and configure a Firebase App Hosting backend.
 # https://firebase.google.com/docs/app-hosting/configure
 
 runConfig:
-  # Aumentato a 2GB per supportare il build di Next.js 15
   maxInstances: 2
-  minInstances: 0
+  minInstances: 1
   memoryMiB: 2048
   cpu: 1
 
@@ -15,8 +13,6 @@ env:
   - variable: NEXT_TELEMETRY_DISABLED
     value: "1"
 
-# Se utilizzi segreti (es. chiavi API), assicurati di averli creati nella console di Firebase
-# e di elencarli qui sotto se servono lato server (SSR/Genkit).
 # secrets:
 #   - variable: GOOGLE_GENAI_API_KEY
-#     secret: gemini_api_key_secret_name
+#     secret: gemini_api_key

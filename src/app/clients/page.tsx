@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -308,7 +307,7 @@ export default function ClientsPage() {
       orgChart: formData.orgChart || [],
       documents: formData.documents || [],
       isArchived: selectedClient?.isArchived || false,
-      createdAt: selectedClient?.createdAt || new Date().toISOString()
+      createdAt: formData.createdAt || selectedClient?.createdAt || new Date().toISOString()
     } as Client;
 
     const cleanData = JSON.parse(JSON.stringify(clientData));
@@ -791,7 +790,7 @@ export default function ClientsPage() {
                 {/* RIGA 2: Geografia e Assegnazione */}
                 <div className="space-y-1.5">
                   <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Regione</Label>
-                  <Select value={regionFilter} onValueChange={(v) => { setRegionFilter(v); setProvinceFilter("all"); }}>
+                  <Select value={regionFilter} onValueChange={(v) => { setRegionFilter(v); setProvinceFilter("all"); setCityFilter("all"); }}>
                     <SelectTrigger className="h-10 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">Tutte le regioni</SelectItem>
@@ -897,24 +896,9 @@ export default function ClientsPage() {
                         return (
                           <TableRow key={client.id} className="hover:bg-slate-50/50 transition-colors group">
                             <TableCell className="pl-6">
-                              {isSuperadmin ? (
-                                <Input 
-                                  type="date" 
-                                  value={client.createdAt ? client.createdAt.split('T')[0] : ""} 
-                                  onChange={(e) => {
-                                    const newDate = e.target.value;
-                                    if (newDate) {
-                                      const isoDate = new Date(newDate).toISOString();
-                                      updateClient(client.id, { createdAt: isoDate });
-                                    }
-                                  }}
-                                  className="h-8 w-[130px] text-xs font-bold bg-slate-50 border-none shadow-inner rounded-lg"
-                                />
-                              ) : (
-                                <span className="text-xs font-bold text-slate-600">
-                                  {client.createdAt ? format(parseISO(client.createdAt), 'dd-MM-yyyy') : '—'}
-                                </span>
-                              )}
+                              <span className="text-xs font-bold text-slate-600">
+                                {client.createdAt ? format(parseISO(client.createdAt), 'dd-MM-yyyy') : '—'}
+                              </span>
                             </TableCell>
                             <TableCell>
                               <div className="flex flex-col py-2">
@@ -1196,7 +1180,7 @@ export default function ClientsPage() {
                     <ScrollArea className="h-full p-8 bg-slate-50/30">
                       <DocumentSection section="sicurezza" />
                     </ScrollArea>
-                  </div>
+                  </TabsContent>
                 </div>
               </Tabs>
             </div>
@@ -1516,7 +1500,7 @@ export default function ClientsPage() {
               </Tabs>
             </div>
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-end">
-              <Button variant="outline" className="font-black rounded-2xl px-10 h-12" onClick={() => setViewingContractId(null)}>Chiudi</Button>
+              <Button variant="outline" onClick={() => setViewingContractId(null)} className="font-bold rounded-2xl px-10 h-12">Chiudi</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
