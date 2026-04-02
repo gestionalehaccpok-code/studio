@@ -5,9 +5,11 @@ const nextConfig: NextConfig = {
   /* config options here */
   output: 'standalone',
   typescript: {
+    // Ignoriamo gli errori di tipo durante il build per velocizzare il deployment su App Hosting
     ignoreBuildErrors: true,
   },
   eslint: {
+    // Ignoriamo i warning di linting durante il build
     ignoreDuringBuilds: true,
   },
   images: {
