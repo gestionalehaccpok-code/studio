@@ -572,7 +572,6 @@ export default function ContrattiPage() {
     toast({ title: "Importati da Organigramma", description: `Aggiunti ${newTrainees.length} nominativi.` });
   };
 
-  // Checklist Management
   const handleToggleChecklistItem = (contractId: string, itemIdx: number | 'global', checklistId: string) => {
     const job = allJobs.find(j => j.id === contractId);
     if (!job || !currentUserProfile) return;
@@ -700,6 +699,16 @@ export default function ContrattiPage() {
       else if (direction === 'down' && checkIdx < list.length - 1) [list[checkIdx], list[checkIdx+1]] = [list[checkIdx+1], list[checkIdx]];
       updateJob(contractId, { items: nextItems });
     }
+  };
+
+  const toggleAssignment = (contractId: string, userId: string) => {
+    const job = allJobs.find(j => j.id === contractId);
+    if (!job) return;
+    const current = job.globalAssignedToIds || [];
+    const next = current.includes(userId) 
+      ? current.filter(id => id !== userId) 
+      : [...current, userId];
+    updateJob(job.id, { globalAssignedToIds: next });
   };
 
   const handleSaveContract = async (status: 'active' | 'draft') => {
@@ -1021,7 +1030,6 @@ export default function ContrattiPage() {
     updateJob(selectedPaymentContract.id, { installments: nextInst });
   };
 
-  // Suspension Logic
   const handleConfirmSuspension = () => {
     if (targetSuspensionContractId === null || targetSuspensionItemIdx === null || !suspensionData.trim() || !currentUserProfile) return;
     const job = allJobs.find(j => j.id === targetSuspensionContractId);
@@ -1061,88 +1069,6 @@ export default function ContrattiPage() {
     setTargetSuspensionItemIdx(null); 
     setSuspensionReason("");
     toast({ title: "Sospensione Segnalata" });
-  };
-
-  const toggleAssignment = (contractId: string, userId: string) => {
-    const job = allJobs.find(j => j.id === contractId);
-    if (!job) return;
-    const current = job.globalAssignedToIds || [];
-    const next = current.includes(userId) 
-      ? current.filter(id => id !== userId) 
-      : [...current, userId];
-    updateJob(job.id, { globalAssignedToIds: next });
-  };
-
-  const handleAddCustomCheck = (contractId: string, itemIdx: number | 'global') => {
-    const key = `${contractId}-${itemIdx}`;
-    const label = newCheckLabels[key];
-    if (!label?.trim()) return;
-
-    const job = allJobs.find(j => j.id === contractId);
-    if (!job) return;
-
-    const newCheck: OperationalChecklistItem = { id: `CHK-${Date.now()}`, label: label.trim(), completed: false };
-
-    if (itemIdx === 'global') {
-      const nextGlobal = [...(job.globalChecklist || []), newCheck];
-      updateJob(contractId, { globalChecklist: nextGlobal });
-    } else {
-      const nextItems = JSON.parse(JSON.stringify(job.items));
-      nextItems[itemIdx].operationalChecklist = [...(nextItems[itemIdx].operationalChecklist || []), newCheck];
-      updateJob(contractId, { items: nextItems });
-    }
-
-    setNewCheckLabels({ ...newCheckLabels, [key]: "" });
-  };
-
-  const handleRemoveCheckItem = (contractId: string, itemIdx: number | 'global', checkId: string) => {
-    const job = allJobs.find(j => j.id === contractId);
-    if (!job) return;
-
-    if (itemIdx === 'global') {
-      const nextGlobal = (job.globalChecklist || []).filter(c => c.id !== checkId);
-      updateJob(contractId, { globalChecklist: nextGlobal });
-    } else {
-      const nextItems = JSON.parse(JSON.stringify(job.items));
-      nextItems[itemIdx].operationalChecklist = (nextItems[itemIdx].operationalChecklist || []).filter((c: any) => c.id !== checkId);
-      updateJob(contractId, { items: nextItems });
-    }
-  };
-
-  const handleUpdateCheckLabel = (contractId: string, itemIdx: number | 'global') => {
-    if (!editingCheckId || !editingCheckLabel.trim()) return;
-    const job = allJobs.find(j => j.id === contractId);
-    if (!job) return;
-
-    if (itemIdx === 'global') {
-      const nextGlobal = (job.globalChecklist || []).map(c => c.id === editingCheckId ? { ...c, label: editingCheckLabel.trim() } : c);
-      updateJob(contractId, { globalChecklist: nextGlobal });
-    } else {
-      const nextItems = JSON.parse(JSON.stringify(job.items));
-      nextItems[itemIdx].operationalChecklist = (nextItems[itemIdx].operationalChecklist || []).map((c: any) => c.id === editingCheckId ? { ...c, label: editingCheckLabel.trim() } : c);
-      updateJob(contractId, { items: nextItems });
-    }
-
-    setEditingCheckId(null);
-    setEditingCheckLabel("");
-  };
-
-  const moveCheckItem = (contractId: string, itemIdx: number | 'global', checkIdx: number, direction: 'up' | 'down') => {
-    const job = allJobs.find(j => j.id === contractId);
-    if (!job) return;
-
-    if (itemIdx === 'global') {
-      const list = [...(job.globalChecklist || [])];
-      if (direction === 'up' && checkIdx > 0) [list[checkIdx], list[checkIdx-1]] = [list[checkIdx-1], list[checkIdx]];
-      else if (direction === 'down' && checkIdx < list.length - 1) [list[checkIdx], list[checkIdx+1]] = [list[checkIdx+1], list[checkIdx]];
-      updateJob(contractId, { globalChecklist: list });
-    } else {
-      const nextItems = JSON.parse(JSON.stringify(job.items));
-      const list = nextItems[itemIdx].operationalChecklist || [];
-      if (direction === 'up' && checkIdx > 0) [list[checkIdx], list[checkIdx-1]] = [list[checkIdx-1], list[checkIdx]];
-      else if (direction === 'down' && checkIdx < list.length - 1) [list[checkIdx], list[checkIdx+1]] = [list[checkIdx+1], list[checkIdx]];
-      updateJob(contractId, { items: nextItems });
-    }
   };
 
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
