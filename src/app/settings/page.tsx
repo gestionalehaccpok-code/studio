@@ -278,6 +278,18 @@ export default function SettingsPage() {
     }
   };
 
+  const handleAddAnalysis = (type: keyof InspectionSettings) => {
+    const input = document.getElementById(`add-${type}`) as HTMLInputElement;
+    const val = input?.value.trim();
+    if (!val) return;
+    
+    const newId = `AN-${Date.now()}`;
+    const next = { ...inspectionSettings, [type]: [...(inspectionSettings[type] || []), { id: newId, name: val }] };
+    setInspectionSettings(next);
+    if (input) input.value = "";
+    toast({ title: "Voce aggiunta" });
+  };
+
   const currentCategoryObj = categories.find(c => c.name === serviceForm.category);
   const availableSubcategories = currentCategoryObj?.subcategories || [];
 
@@ -509,7 +521,7 @@ export default function SettingsPage() {
                               placeholder="Agg. sottocategoria..." 
                               className="h-8 text-[10px] rounded-lg bg-white border-none shadow-sm"
                               value={newSubcategoryName[cat.id] || ""}
-                              onChange={e => setNewSubcategoryName({ ...newSubcategoryName, [cat.id]: e.target.value })}
+                              onChange={e => setNewSubcategoryName({ ...newSubcategoryName, [catId]: e.target.value })}
                               onKeyDown={e => e.key === 'Enter' && handleAddSubcategory(cat.id)}
                             />
                             <Button variant="outline" size="icon" className="h-8 w-8 p-0 shrink-0" onClick={() => handleAddSubcategory(cat.id)}>
@@ -636,23 +648,22 @@ export default function SettingsPage() {
                   <CardContent className="p-6 space-y-6">
                     <div className="flex gap-2">
                       <Input 
+                        id={`add-${type}`}
                         placeholder={`Agg. tipo ${type}...`} 
                         className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" 
                         onKeyDown={e => {
                           if (e.key === 'Enter') {
-                            const val = (e.target as HTMLInputElement).value;
-                            if (!val) return;
-                            const newId = `AN-${Date.now()}`;
-                            const next = { ...inspectionSettings, [type]: [...inspectionSettings[type], { id: newId, name: val }] };
-                            setInspectionSettings(next);
-                            (e.target as HTMLInputElement).value = "";
-                            toast({ title: "Analisi aggiunta" });
+                            e.preventDefault();
+                            handleAddAnalysis(type);
                           }
                         }}
                       />
+                      <Button size="icon" className="h-10 w-10 shrink-0" onClick={() => handleAddAnalysis(type)}>
+                        <Plus className="h-4 w-4" />
+                      </Button>
                     </div>
                     <div className="space-y-2">
-                      {inspectionSettings[type].map(item => (
+                      {(inspectionSettings[type] || []).map(item => (
                         <div key={item.id} className="flex items-center justify-between p-3 bg-white border rounded-xl group hover:border-primary/30 transition-all">
                           <span className="text-xs font-bold text-slate-700 uppercase">{item.name}</span>
                           <Button 
