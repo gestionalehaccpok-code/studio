@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -91,6 +92,7 @@ import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useNotifications } from "@/lib/contexts/NotificationsContext";
+import { useQuotes } from "@/lib/contexts/QuotesContext";
 import { useUser, useStorage } from "@/firebase";
 import { cn } from "@/lib/utils";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
@@ -133,6 +135,7 @@ export default function ContrattiPage() {
   const { jobs: allJobs, isLoading: isJobsLoading, addJob, updateJob, deleteJob } = useJobs();
   const { clients: allClients, isLoading: isClientsLoading, addClient } = useClients();
   const { users: allUsers, isLoading: isUsersLoading } = useUsers();
+  const { quotes } = useQuotes();
   const { services: catalogServices, categories, checklistTemplates, mailSettings } = useServices();
   const { addNotification } = useNotifications();
   const { user: authUser } = useUser();
@@ -179,8 +182,9 @@ export default function ContrattiPage() {
 
   // Wizard State
   const [wizardStep, setStep] = useState(1);
-  const [clientCreationMode, setClientCreationMode] = useState<"existing" | "manual">("existing");
+  const [clientCreationMode, setClientCreationMode] = useState<"existing" | "manual" | "quote">("existing");
   const [clientSearch, setClientSearch] = useState("");
+  const [quoteSearch, setQuoteSearch] = useState("");
   const [selectedWizardCategory, setSelectedWizardCategory] = useState<string>("all");
   const [selectedWizardSubcategory, setSelectedWizardSubcategory] = useState<string>("all");
   const [serviceSearch, setServiceSearch] = useState("");
@@ -820,8 +824,41 @@ export default function ContrattiPage() {
     toast({ title: "Template Importato", description: `Aggiunte ${newItems.length} voci alla checklist.` });
   };
 
+  const handleImportFromQuote = (quote: Quote) => {
+    if (quote.clientId) {
+      setClientCreationMode('existing');
+      setNewContractData({
+        ...newContractData,
+        clientId: quote.clientId,
+        items: quote.items,
+        adjustmentType: quote.adjustmentType,
+        adjustmentPercentage: quote.adjustmentPercentage
+      });
+    } else {
+      setClientCreationMode('manual');
+      setNewClientData({
+        name: quote.clientName,
+        vatNumber: quote.vatNumber || "",
+        email: quote.email || "",
+        phone: quote.phone || "",
+        address: quote.address || "",
+        city: quote.city || "",
+        province: quote.province || "",
+        assignedUserIds: [currentUserProfile?.id || ""]
+      });
+      setNewContractData({
+        ...newContractData,
+        items: quote.items,
+        adjustmentType: quote.adjustmentType,
+        adjustmentPercentage: quote.adjustmentPercentage
+      });
+    }
+    toast({ title: "Dati Importati", description: `Caricato preventivo ${quote.id}` });
+    setStep(2);
+  };
+
   const resetWizard = () => {
-    setStep(1); setEditingJobId(null); setClientSearch(""); setClientCreationMode("existing");
+    setStep(1); setEditingJobId(null); setClientSearch(""); setQuoteSearch(""); setClientCreationMode("existing");
     setNewClientData({ name: "", vatNumber: "", email: "", city: "", address: "", province: "", assignedUserIds: [] });
     setNewContractData({ clientId: "", title: "", type: "consulenza", startDate: format(new Date(), 'yyyy-MM-dd'), firstInstallmentDate: format(new Date(), 'yyyy-MM-dd'), items: [], clauses: [], value: 0, initialPayment: 0, paymentMethod: "bonifico", installmentsCount: 1, globalAssignedToIds: [], attachments: [], officeNotes: "", adjustmentType: 'none', adjustmentPercentage: 0, technicalDeadline: format(addWorkingDays(new Date(), 15), 'yyyy-MM-dd') });
     setSignatureMethod('grafica'); setHasSignature(false); setOtpSent(false); setEnteredOtp("");
@@ -939,7 +976,6 @@ export default function ContrattiPage() {
     }
   };
 
-  // Payment Logic for Incassi Modal
   const handleAddPaymentEntry = () => {
     if (!selectedPaymentContract || !newPaymentAmount) return;
     const amount = parseFloat(newPaymentAmount);
@@ -985,7 +1021,7 @@ export default function ContrattiPage() {
 
     const totalPaid = (selectedPaymentContract.initialPayment || 0) + 
                       (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
-                      nextInst.filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+                      nextInst.filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
     
     const currentGrandTotal = (selectedPaymentContract.value || 0) * 1.22;
     const newStatus = totalPaid >= currentGrandTotal - 0.01 ? 'saldato' : 'parziale';
@@ -1089,7 +1125,7 @@ export default function ContrattiPage() {
           <div><h1 className="text-3xl font-black tracking-tighter mb-2">Gestione Contratti</h1><p className="text-muted-foreground font-medium text-sm">Gestione ed archiviazione delle commesse contrattuali.</p></div>
           <div className="flex gap-2">
             <Button variant="outline" className="rounded-xl h-11 px-6 gap-2" onClick={() => { setProtocolFilter(""); setClientFilter(""); setCreatorFilter("all"); setPaymentStatusFilter("all"); setStartDateFrom(""); setDateTo(""); }}><RefreshCw className="h-4 w-4" /> Visualizza Tutto</Button>
-            <Button onClick={() => { resetWizard(); setIsNewJobOpen(true); }} className="gap-2 rounded-xl shadow-lg h-11 px-6"><Plus className="h-4 w-4" /> Nuovo Contratto</Button>
+            <Button onClick={() => { resetWizard(); setIsNewJobOpen(true); }} className="gap-2 rounded-xl shadow-lg h-11 px-6"><PlusCircle className="h-4 w-4" /> Nuovo Contratto</Button>
           </div>
         </div>
 
@@ -1241,7 +1277,7 @@ export default function ContrattiPage() {
               {wizardStep === 1 && (
                 <ScrollArea className="h-full p-10">
                   <div className="max-w-4xl mx-auto space-y-10 pb-12">
-                    <RadioGroup value={clientCreationMode} onValueChange={(v:any)=>setClientCreationMode(v)} className="grid grid-cols-2 gap-6">
+                    <RadioGroup value={clientCreationMode} onValueChange={(v:any)=>setClientCreationMode(v)} className="grid grid-cols-1 md:grid-cols-3 gap-6">
                       <Card className={cn("p-8 cursor-pointer border-2 transition-all shadow-sm hover:shadow-md rounded-[2rem]", clientCreationMode === 'existing' ? "border-primary bg-primary/5" : "bg-white border-transparent")} onClick={()=>setClientCreationMode('existing')}>
                         <div className="flex flex-col items-center text-center gap-4">
                           <div className={cn("p-4 rounded-2xl", clientCreationMode === 'existing' ? "bg-primary text-white" : "bg-slate-100 text-slate-400")}><Building2 className="h-8 w-8" /></div>
@@ -1260,12 +1296,21 @@ export default function ContrattiPage() {
                           </div>
                         </div>
                       </Card>
+                      <Card className={cn("p-8 cursor-pointer border-2 transition-all shadow-sm hover:shadow-md rounded-[2rem]", clientCreationMode === 'quote' ? "border-primary bg-primary/5" : "bg-white border-transparent")} onClick={()=>setClientCreationMode('quote')}>
+                        <div className="flex flex-col items-center text-center gap-4">
+                          <div className={cn("p-4 rounded-2xl", clientCreationMode === 'quote' ? "bg-primary text-white" : "bg-slate-100 text-slate-400")}><FileBadge className="h-8 w-8" /></div>
+                          <div className="space-y-1">
+                            <Label className="font-black uppercase text-sm cursor-pointer">Importa da Preventivo</Label>
+                            <p className="text-[10px] text-muted-foreground font-medium uppercase">Usa dati di un'offerta esistente</p>
+                          </div>
+                        </div>
+                      </Card>
                     </RadioGroup>
 
                     <Separator />
 
-                    {clientCreationMode === 'existing' ? (
-                      <div className="space-y-6">
+                    {clientCreationMode === 'existing' && (
+                      <div className="space-y-6 animate-in fade-in">
                         <div className="relative">
                           <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                           <Input placeholder="Cerca tra i tuoi clienti gestiti..." className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" value={clientSearch} onChange={e => setClientSearch(e.target.value)} />
@@ -1286,13 +1331,46 @@ export default function ContrattiPage() {
                           </div>
                         )}
                       </div>
-                    ) : (
+                    )}
+
+                    {clientCreationMode === 'manual' && (
                       <div className="bg-white p-10 rounded-[2.5rem] shadow-xl space-y-8 animate-in fade-in zoom-in-95">
                         <div className="flex items-center gap-3 border-b pb-4">
                           <div className="p-2 bg-primary/10 text-primary rounded-lg"><UserPlus className="h-5 w-5" /></div>
                           <h4 className="text-sm font-black uppercase text-slate-800">Anagrafica Nuovo Cliente</h4>
                         </div>
                         <ClientForm formData={newClientData} setFormData={setNewClientData} hideAssignment />
+                      </div>
+                    )}
+
+                    {clientCreationMode === 'quote' && (
+                      <div className="space-y-6 animate-in fade-in">
+                        <div className="relative">
+                          <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                          <Input placeholder="Cerca preventivo per cliente o protocollo..." className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" value={quoteSearch} onChange={e => setQuoteSearch(e.target.value)} />
+                        </div>
+                        <div className="grid grid-cols-1 gap-4">
+                          {quotes.filter(q => q.status === 'pending' && (q.clientName.toLowerCase().includes(quoteSearch.toLowerCase()) || q.id.toLowerCase().includes(quoteSearch.toLowerCase()))).map(q => (
+                            <Card key={q.id} className="p-6 border-2 border-transparent bg-white shadow-sm hover:border-primary cursor-pointer transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 rounded-3xl group" onClick={() => handleImportFromQuote(q)}>
+                              <div className="flex-1">
+                                <div className="flex items-center gap-2 mb-1">
+                                  <span className="font-black text-primary uppercase text-sm">{q.id}</span>
+                                  {!q.clientId && <Badge variant="outline" className="text-[8px] h-4 uppercase border-amber-200 bg-amber-50 text-amber-700">Prospect</Badge>}
+                                </div>
+                                <p className="font-black text-slate-800 uppercase text-base">{q.clientName}</p>
+                                <p className="text-[10px] font-bold text-muted-foreground uppercase">{q.items.length} prestazioni • Valore Lordo: €{(q.value * 1.22).toLocaleString('it-IT')}</p>
+                              </div>
+                              <Button className="rounded-xl font-black uppercase text-[10px] gap-2 h-10 px-6 shadow-sm opacity-0 group-hover:opacity-100 transition-opacity">
+                                <Import className="h-4 w-4" /> Importa Dati
+                              </Button>
+                            </Card>
+                          ))}
+                          {quotes.filter(q => q.status === 'pending').length === 0 && (
+                            <div className="text-center py-20 bg-white/50 rounded-3xl border border-dashed border-slate-200">
+                              <p className="text-xs font-bold text-slate-400 uppercase">Nessun preventivo in attesa disponibile.</p>
+                            </div>
+                          )}
+                        </div>
                       </div>
                     )}
                   </div>
