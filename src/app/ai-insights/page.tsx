@@ -25,13 +25,15 @@ import {
   Wallet,
   Clock,
   FlaskConical,
-  Target
+  Target,
+  Library
 } from "lucide-react";
 import { useState, useMemo, useRef, useEffect } from "react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
+import { useUtility } from "@/lib/contexts/UtilityContext";
 import { useUser } from "@/firebase";
 import { analyzeBusinessData } from "@/ai/flows/ai-data-assistant";
 import { cn } from "@/lib/utils";
@@ -49,13 +51,14 @@ export default function AiInsightsPage() {
   const { clients } = useClients();
   const { users } = useUsers();
   const { services, inspectionSettings } = useServices();
+  const { files } = useUtility();
   const { user: authUser } = useUser();
   const { toast } = useToast();
   
   const [messages, setMessages] = useState<Message[]>([
     {
       role: 'assistant',
-      content: "Buongiorno! Sono l'Assistente Analitico di Vinsystem. Posso analizzare l'Anagrafica Clienti e lo Scadenzario Centrale per monitorare l'attività tecnica, i flussi finanziari e le performance del tuo portafoglio. Come posso aiutarti oggi?",
+      content: "Buongiorno! Sono l'Assistente Analitico di Vinsystem. Posso analizzare l'Anagrafica Clienti, lo Scadenzario e la documentazione Utility per monitorare l'attività tecnica e i flussi aziendali. Come posso aiutarti oggi?",
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     }
   ]);
@@ -77,7 +80,7 @@ export default function AiInsightsPage() {
 
   // Calcola i dati accessibili in base al ruolo
   const accessibleData = useMemo(() => {
-    if (!currentUserProfile) return { clients: [], jobs: [], users: [] };
+    if (!currentUserProfile) return { clients: [], jobs: [], users: [], utility: [] };
     
     const role = currentUserProfile.role;
     const myId = currentUserProfile.id;
@@ -87,16 +90,13 @@ export default function AiInsightsPage() {
     let filteredUsers = users;
 
     if (role === 'superadmin' || role === 'ufficio') {
-      // Accesso totale
       filteredClients = clients;
       filteredUsers = users;
     } else if (role === 'capo area') {
-      // Accesso a se stesso + team gestito
       const teamIds = [myId, ...managedIds];
       filteredClients = clients.filter(c => (c.assignedUserIds || []).some(uid => teamIds.includes(uid)));
       filteredUsers = users.filter(u => teamIds.includes(u.id));
     } else {
-      // Consulente: solo i propri dati
       filteredClients = clients.filter(c => (c.assignedUserIds || []).includes(myId));
       filteredUsers = users.filter(u => u.id === myId);
     }
@@ -104,7 +104,6 @@ export default function AiInsightsPage() {
     const clientIdsSet = new Set(filteredClients.map(c => c.id));
     const teamIdsSet = role === 'capo area' ? new Set([myId, ...managedIds]) : new Set([myId]);
 
-    // Filtra i jobs (contratti/scadenze) in base alla visibilità clienti o creazione
     const filteredJobs = jobs.filter(j => {
       if (role === 'superadmin' || role === 'ufficio') return true;
       return teamIdsSet.has(j.createdBy || "") || clientIdsSet.has(j.clientId);
@@ -113,9 +112,10 @@ export default function AiInsightsPage() {
     return {
       clients: filteredClients,
       jobs: filteredJobs,
-      users: filteredUsers
+      users: filteredUsers,
+      utility: files
     };
-  }, [clients, jobs, users, currentUserProfile]);
+  }, [clients, jobs, users, files, currentUserProfile]);
 
   // Crea uno snapshot leggero ma completo dei dati per il contesto AI
   const dataSnapshot = useMemo(() => {
@@ -129,7 +129,6 @@ export default function AiInsightsPage() {
     }));
     const compactUsers = accessibleData.users.map(u => ({ id: u.id, n: u.name, r: u.role }));
     
-    // Includiamo i jobs accessibili filtrando le bozze
     const compactJobs = accessibleData.jobs.filter(j => j.status !== 'draft').map(j => {
       const client = accessibleData.clients.find(c => c.id === j.clientId);
       return {
@@ -163,6 +162,13 @@ export default function AiInsightsPage() {
       f: inspectionSettings.alimenti.map(a => a.name)
     };
 
+    const compactUtility = accessibleData.utility.map(f => ({
+      id: f.id,
+      n: f.name,
+      by: f.uploadedBy,
+      at: f.uploadedAt
+    }));
+
     return JSON.stringify({
       ts: new Date().toISOString(),
       role: currentUserProfile?.role,
@@ -170,7 +176,8 @@ export default function AiInsightsPage() {
       cli: compactClients,
       usr: compactUsers,
       jobs: compactJobs.slice(0, 1000),
-      samp_cfg: compactSamplingSettings
+      samp_cfg: compactSamplingSettings,
+      util: compactUtility
     });
   }, [accessibleData, services, inspectionSettings, currentUserProfile]);
 
@@ -213,11 +220,11 @@ export default function AiInsightsPage() {
   };
 
   const suggestedQuestions = [
+    "Quali documenti sono disponibili nell'area Utility?",
     "Quanti clienti abbiamo in provincia di Matera?",
     "Mostrami tutti i clienti appartenenti a gruppi aziendali.",
     "Quali sono le lavorazioni ufficio scadute ad oggi?",
     "Quanti servizi ha completato l'ufficio questo mese?",
-    "Mostrami il fatturato prodotto dai miei clienti questo mese.",
     "Elenca i campionamenti effettuati per i miei clienti nell'ultimo trimestre.",
     "Analizza la produttività delle mie lavorazioni in ufficio."
   ];
@@ -232,7 +239,7 @@ export default function AiInsightsPage() {
             </div>
             <div>
               <h1 className="text-3xl font-black tracking-tighter">AI Insights</h1>
-              <p className="text-muted-foreground font-medium text-sm">Analisi su anagrafica, portafoglio, scadenze e performance del team.</p>
+              <p className="text-muted-foreground font-medium text-sm">Analisi su anagrafica, portafoglio, scadenze e documentazione aziendale.</p>
             </div>
           </div>
           <div className="flex gap-2">
@@ -316,7 +323,7 @@ export default function AiInsightsPage() {
                 <div className="relative flex-1">
                   <MessageSquare className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
                   <Input 
-                    placeholder="Chiedi all'AI: es. 'Quali sono i clienti del gruppo Rossi?'"
+                    placeholder="Chiedi all'AI: es. 'Quali template abbiamo per l'HACCP?'"
                     className="h-14 pl-12 rounded-[1.5rem] bg-white border-none shadow-inner text-base font-medium focus-visible:ring-primary"
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
@@ -358,12 +365,12 @@ export default function AiInsightsPage() {
             <Card className="border-none shadow-lg rounded-[2rem] bg-gradient-to-br from-primary to-[#61B9ED] text-white overflow-hidden">
               <CardContent className="p-6 space-y-4">
                 <div className="bg-white/20 p-2.5 rounded-xl w-fit">
-                  <Target className="h-6 w-6" />
+                  <Library className="h-6 w-6" />
                 </div>
                 <div className="space-y-1">
-                  <h4 className="font-black uppercase text-sm tracking-tight">Focus: Produttività</h4>
+                  <h4 className="font-black uppercase text-sm tracking-tight">Repository Utility</h4>
                   <p className="text-[10px] text-white/80 leading-relaxed font-medium">
-                    Analisi del lavorato personalizzata basata sul tuo portafoglio clienti e sulle assegnazioni ufficio.
+                    L'AI ha accesso all'elenco dei {accessibleData.utility.length} file caricati nell'area Utility.
                   </p>
                 </div>
                 <Separator className="bg-white/20" />
@@ -373,8 +380,8 @@ export default function AiInsightsPage() {
                     <p className="text-lg font-black">{accessibleData.clients.length}</p>
                   </div>
                   <div className="space-y-1">
-                    <p className="text-[10px] font-black uppercase text-white/60">Righe Totali</p>
-                    <p className="text-lg font-black">{accessibleData.jobs.length}</p>
+                    <p className="text-[10px] font-black uppercase text-white/60">Utility Files</p>
+                    <p className="text-lg font-black">{accessibleData.utility.length}</p>
                   </div>
                 </div>
               </CardContent>
