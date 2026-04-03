@@ -295,15 +295,61 @@ export default function QuotesPage() {
     resetWizard();
   };
 
-  const handleUpdateStatus = (id: string, status: Quote['status']) => {
-    updateQuote(id, { status });
-    toast({ title: "Stato Aggiornato", description: `Il preventivo è ora ${status.replace('_', ' ')}.` });
+  const handleUpdateStatus = async (id: string, status: Quote['status']) => {
+    const quote = quotes.find(q => q.id === id);
+    if (!quote) return;
+
+    if (status === 'converted' && !quote.clientId) {
+      // Create the client in the master data if it was a prospect
+      const newId = `CLI-${Date.now()}`;
+      const clientPayload: Client = {
+        id: newId,
+        name: quote.clientName,
+        vatNumber: quote.vatNumber || "",
+        email: quote.email || "",
+        phone: quote.phone || "",
+        address: quote.address || "",
+        city: quote.city || "",
+        province: quote.province || "",
+        assignedUserIds: [currentUserProfile?.id || ""],
+        createdAt: new Date().toISOString(),
+        contractIds: [],
+        documents: [],
+        orgChart: [],
+        isArchived: false,
+        isLegalSameAsOperating: true,
+        legalRepresentative: ""
+      } as Client;
+      
+      await addClient(JSON.parse(JSON.stringify(clientPayload)));
+      updateQuote(id, { status, clientId: newId });
+      toast({ title: "Preventivo Convertito", description: "Cliente registrato in anagrafica e preventivo convertito." });
+    } else {
+      updateQuote(id, { status });
+      toast({ title: "Stato Aggiornato", description: `Il preventivo è ora ${status.replace('_', ' ')}.` });
+    }
   };
 
   const handleEditQuote = (quote: Quote) => {
     setEditingQuoteId(quote.id);
     setFormData({ ...quote });
-    setClientCreationMode('existing');
+    
+    if (quote.clientId) {
+      setClientCreationMode('existing');
+    } else {
+      setClientCreationMode('manual');
+      setNewClientData({
+        name: quote.clientName,
+        vatNumber: quote.vatNumber,
+        email: quote.email,
+        phone: quote.phone,
+        address: quote.address,
+        city: quote.city,
+        province: quote.province,
+        assignedUserIds: []
+      });
+    }
+    
     setIsNewQuoteOpen(true);
     setStep(1);
   };
@@ -520,7 +566,12 @@ export default function QuotesPage() {
                   
                   return (
                     <TableRow key={q.id} className="hover:bg-slate-50/50 transition-colors h-16 group">
-                      <TableCell className="pl-6 font-black text-primary uppercase text-sm">{q.id}</TableCell>
+                      <TableCell className="pl-6 font-black text-primary uppercase text-sm">
+                        <div className="flex flex-col">
+                          {q.id}
+                          {!q.clientId && <Badge variant="outline" className="w-fit text-[7px] h-3.5 px-1 uppercase border-amber-200 bg-amber-50 text-amber-700">Prospect</Badge>}
+                        </div>
+                      </TableCell>
                       <TableCell className="text-xs font-medium">{format(parseISO(q.createdAt), 'dd-MM-yyyy')}</TableCell>
                       <TableCell className="font-bold text-sm uppercase text-slate-700">{q.clientName}</TableCell>
                       <TableCell className="text-[10px] font-black uppercase text-slate-500">{creator?.name || 'N/D'}</TableCell>
@@ -528,14 +579,21 @@ export default function QuotesPage() {
                       <TableCell>
                         <div className="flex items-center gap-2">
                           {getStatusBadge(q.status)}
-                          {isOwner && q.status === 'pending' && (
+                          {isOwner && (
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
                                 <Button variant="ghost" size="icon" className="h-6 w-6"><ChevronDown className="h-3 w-3" /></Button>
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end">
-                                <DropdownMenuItem className="text-xs font-bold uppercase text-green-600" onClick={() => handleUpdateStatus(q.id, 'accepted')}><Check className="h-3 w-3 mr-2" /> Segna come Accettato</DropdownMenuItem>
-                                <DropdownMenuItem className="text-xs font-bold uppercase text-red-600" onClick={() => handleUpdateStatus(q.id, 'rejected')}><X className="h-3 w-3 mr-2" /> Segna come Rifiutato</DropdownMenuItem>
+                                {q.status === 'pending' && (
+                                  <>
+                                    <DropdownMenuItem className="text-xs font-bold uppercase text-green-600" onClick={() => handleUpdateStatus(q.id, 'accepted')}><Check className="h-3 w-3 mr-2" /> Segna come Accettato</DropdownMenuItem>
+                                    <DropdownMenuItem className="text-xs font-bold uppercase text-red-600" onClick={() => handleUpdateStatus(q.id, 'rejected')}><X className="h-3 w-3 mr-2" /> Segna come Rifiutato</DropdownMenuItem>
+                                  </>
+                                )}
+                                {q.status === 'accepted' && (
+                                  <DropdownMenuItem className="text-xs font-bold uppercase text-blue-600" onClick={() => handleUpdateStatus(q.id, 'converted')}><ArrowRight className="h-3 w-3 mr-2" /> Converti in Cliente</DropdownMenuItem>
+                                )}
                               </DropdownMenuContent>
                             </DropdownMenu>
                           )}
