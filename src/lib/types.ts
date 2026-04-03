@@ -167,6 +167,7 @@ export interface ContractLineItem {
   serviceId: string;
   name: string;
   description?: string;
+  itemNotes?: string;
   qty: number;
   price: number;
   taxRate: number;

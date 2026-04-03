@@ -500,6 +500,14 @@ export default function ContrattiPage() {
     setTraineeForm({ name: "", birthPlace: "", birthDate: "", jobRole: "", email: "", phone: "", isFree: false });
   };
 
+  const handleDuplicateItem = (idx: number) => {
+    const next = [...(newContractData.items || [])];
+    const itemToDuplicate = JSON.parse(JSON.stringify(next[idx]));
+    next.splice(idx + 1, 0, itemToDuplicate);
+    setNewContractData({ ...newContractData, items: next });
+    toast({ title: "Riga Duplicata" });
+  };
+
   const handleCopyTrainees = (sourceItemIdx: number, targetItemIdx: number) => {
     const nextItems = [...(newContractData.items || [])];
     const sourceTrainees = nextItems[sourceItemIdx].trainees || [];
@@ -1266,7 +1274,7 @@ export default function ContrattiPage() {
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             {accessibleClientsForWizard.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).map(c => (
                               <Card key={c.id} className={cn("p-6 border-2 cursor-pointer transition-all flex items-center justify-between rounded-3xl", newContractData.clientId === c.id ? "border-primary bg-primary/5 ring-2 ring-primary/10" : "border-transparent bg-white shadow-sm")} onClick={() => setNewContractData({...newContractData, clientId: c.id})}>
-                                <div><p className="font-black uppercase text-slate-800">{c.name}</p><p className="text-[10px] font-bold text-muted-foreground uppercase">{c.address}, {c.city}</p></div>
+                                <div><p className="font-black uppercase text-slate-800">{c.name}</p><p className="text-[10px] font-bold text-muted-foreground uppercase">{c.address}, {c.city} ({c.province})</p></div>
                                 {newContractData.clientId === c.id && <CheckCircle2 className="h-5 w-5 text-primary" />}
                               </Card>
                             ))}
@@ -1389,10 +1397,29 @@ export default function ContrattiPage() {
                                 />
                               </div>
                               <div className="space-y-2 text-right"><Label className="text-[10px] font-black uppercase text-slate-400">Prezzo Un. (€)</Label><div className="relative"><Euro className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" /><Input type="number" step="0.01" className="w-32 h-11 text-right font-black text-primary rounded-xl bg-slate-50 border-none shadow-inner pl-9" value={item.price} onChange={e => { const next = [...(newContractData.items||[])]; next[idx].price = parseFloat(e.target.value) || 0; setNewContractData({...newContractData, items: next}); }} /></div></div>
-                              <Button variant="ghost" size="icon" className="h-11 w-11 text-destructive hover:bg-red-50 rounded-xl" onClick={() => setNewContractData({...newContractData, items: newContractData.items?.filter((_, i)=>i!==idx)})}>
-                                <Trash2 className="h-5 w-5" />
-                              </Button>
+                              <div className="flex gap-1">
+                                <Button variant="ghost" size="icon" className="h-11 w-11 text-primary hover:bg-primary/5 rounded-xl" onClick={() => handleDuplicateItem(idx)} title="Duplica riga">
+                                  <Copy className="h-5 w-5" />
+                                </Button>
+                                <Button variant="ghost" size="icon" className="h-11 w-11 text-destructive hover:bg-red-50 rounded-xl" onClick={() => setNewContractData({...newContractData, items: newContractData.items?.filter((_, i)=>i!==idx)})} title="Rimuovi riga">
+                                  <Trash2 className="h-5 w-5" />
+                                </Button>
+                              </div>
                             </div>
+                          </div>
+
+                          <div className="space-y-3">
+                            <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Note aggiuntive per questa prestazione</Label>
+                            <Textarea 
+                              placeholder="Inserisci dettagli specifici per questa voce..." 
+                              className="min-h-[80px] rounded-xl bg-slate-50 border-none shadow-inner text-xs font-medium"
+                              value={item.itemNotes || ""}
+                              onChange={e => {
+                                const next = [...(newContractData.items || [])];
+                                next[idx].itemNotes = e.target.value;
+                                setNewContractData({ ...newContractData, items: next });
+                              }}
+                            />
                           </div>
 
                           {isFormazione && (
@@ -1476,7 +1503,7 @@ export default function ContrattiPage() {
                           <RadioGroup value={newContractData.adjustmentType} onValueChange={(v:any)=>setNewContractData({...newContractData, adjustmentType: v})} className="grid grid-cols-3 gap-4">
                             <div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center transition-all", newContractData.adjustmentType === 'none' ? "bg-primary text-white border-primary shadow-lg" : "bg-slate-50 border-transparent")} onClick={()=>setNewContractData({...newContractData, adjustmentType:'none', adjustmentPercentage:0})}><Label className="text-[9px] font-black uppercase cursor-pointer">Nessuna</Label></div>
                             <div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center transition-all", newContractData.adjustmentType === 'discount' ? "bg-green-600 text-white border-green-600 shadow-lg" : "bg-slate-50 border-transparent")} onClick={()=>setNewContractData({...newContractData, adjustmentType:'discount'})}><Label className="text-[9px] font-black uppercase cursor-pointer">Sconto %</Label></div>
-                            <div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center transition-all", newContractData.adjustmentType === 'surcharge' ? "bg-orange-600 text-white border-orange-600 shadow-lg" : "bg-slate-50 border-transparent")} onClick={()=>setNewContractData({...newContractData, adjustmentType:'surcharge'})}><Label className="text-[9px] font-black uppercase cursor-pointer">Maggior. %</Label></div>
+                            <div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center transition-all", newContractData.adjustmentType === 'surcharge' ? "bg-orange-600 text-white border-orange-600 shadow-lg" : "bg-slate-50 border-transparent")} onClick={()=>setNewContractData({...newContractType:'surcharge'})}><Label className="text-[9px] font-black uppercase cursor-pointer">Maggior. %</Label></div>
                           </RadioGroup>
                           
                           {newContractData.adjustmentType !== 'none' && (
@@ -2253,7 +2280,13 @@ export default function ContrattiPage() {
                         {selectedViewContract?.items?.map((item, idx) => (
                           <Card key={idx} className="bg-white border-none shadow-sm rounded-3xl overflow-hidden">
                             <div className="p-6 bg-slate-50/50 flex items-center justify-between border-b">
-                              <div><p className="font-black text-sm text-slate-800 uppercase">{item.name}</p><p className="text-[9px] font-bold text-muted-foreground uppercase">Quantità: {item.qty} • Prezzo: €{item.price.toLocaleString('it-IT')}</p></div>
+                              <div>
+                                <p className="font-black text-sm text-slate-800 uppercase">{item.name}</p>
+                                <p className="text-[9px] font-bold text-muted-foreground uppercase">Quantità: {item.qty} • Prezzo: €{item.price.toLocaleString('it-IT')}</p>
+                                {item.itemNotes && (
+                                  <p className="text-[10px] text-slate-500 italic mt-2 border-l-2 border-slate-200 pl-2">{item.itemNotes}</p>
+                                )}
+                              </div>
                               <Badge variant="outline" className="font-black text-[9px] uppercase">{item.status}</Badge>
                             </div>
                             {item.trainees && item.trainees.length > 0 && (
@@ -2264,7 +2297,7 @@ export default function ContrattiPage() {
                                     <div key={tIdx} className="p-4 bg-slate-50 rounded-2xl flex flex-col gap-1 border border-slate-100">
                                       <div className="flex items-center justify-between"><span className="font-black text-xs text-slate-700 uppercase">{t.name}</span>{t.isFree && <Badge className="bg-green-600 text-[8px] h-4">OMAGGIO</Badge>}</div>
                                       <div className="grid grid-cols-2 gap-2 text-[9px] font-bold text-slate-500 uppercase"><span>Mansione: {t.jobRole || 'N/D'}</span><span className="text-right">{t.birthPlace}, {t.birthDate}</span></div>
-                                      <div className="pt-1 mt-1 border-t border-slate-200 flex items-center gap-3">{t.email && <span className="text-[9px] font-medium flex items-center gap-1 lowercase"><Mail className="h-2.5 w-2.5" /> {t.email}</span>}{t.phone && <span className="text-[9px] font-medium flex items-center gap-1"><Phone className="h-2.5 w-2.5" /> {t.phone}</span>}</div>
+                                      <div className="pt-1 mt-1 border-t border-slate-200 flex items-center gap-3">{t.email && <span className="text-[9px] flex items-center gap-1 lowercase"><Mail className="h-2.5 w-2.5" /> {t.email}</span>}{t.phone && <span className="text-[9px] flex items-center gap-1"><Phone className="h-2.5 w-2.5" /> {t.phone}</span>}</div>
                                     </div>
                                   ))}
                                 </div>
@@ -2347,6 +2380,9 @@ export default function ContrattiPage() {
                                       <TableCell className="py-4">
                                         <p className="font-black text-[11px] uppercase text-slate-800 leading-tight mb-1">{item.name}</p>
                                         <p className="text-[8px] text-primary font-bold uppercase">{serviceInfo?.category} • {serviceInfo?.subcategory}</p>
+                                        {item.itemNotes && (
+                                          <p className="text-[8px] text-slate-500 italic mt-1">{item.itemNotes}</p>
+                                        )}
                                       </TableCell>
                                       <TableCell className="text-center font-bold text-xs">{item.qty}</TableCell>
                                       <TableCell className="text-right font-medium text-xs">€{item.price.toLocaleString('it-IT')}</TableCell>

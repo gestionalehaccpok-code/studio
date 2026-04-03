@@ -38,7 +38,8 @@ import {
   Loader2,
   ShieldCheck,
   CreditCard,
-  Truck
+  Truck,
+  Copy
 } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { useQuotes } from "@/lib/contexts/QuotesContext";
@@ -209,6 +210,14 @@ export default function QuotesPage() {
     if (formData.adjustmentType === 'surcharge') return base * (1 + perc / 100);
     return base;
   }, [formData.items, formData.adjustmentType, formData.adjustmentPercentage]);
+
+  const handleDuplicateItem = (idx: number) => {
+    const next = [...(formData.items || [])];
+    const itemToDuplicate = JSON.parse(JSON.stringify(next[idx]));
+    next.splice(idx + 1, 0, itemToDuplicate);
+    setFormData({ ...formData, items: next });
+    toast({ title: "Riga Duplicata" });
+  };
 
   const handleNextStep = () => {
     if (wizardStep === 1) {
@@ -764,50 +773,71 @@ export default function QuotesPage() {
                       <Layers className="h-5 w-5 text-primary" /> Configurazione Righe Preventivo
                     </h3>
                     {formData.items?.map((item, idx) => (
-                      <Card key={idx} className="p-8 bg-white border-none shadow-lg rounded-[2rem] flex flex-col md:flex-row items-start md:items-center justify-between gap-8 relative overflow-hidden group">
+                      <Card key={idx} className="p-8 bg-white border-none shadow-lg rounded-[2rem] flex flex-col gap-6 relative overflow-hidden group">
                         <div className="absolute top-0 left-0 w-1.5 h-full bg-primary" />
-                        <div className="flex-1 min-w-0">
-                          <p className="font-black uppercase text-base text-slate-800 leading-tight mb-1">{item.name}</p>
-                          <p className="text-[10px] font-bold text-primary uppercase opacity-70 tracking-widest">{item.serviceId}</p>
-                          {item.description && (
-                            <p className="text-[11px] text-muted-foreground mt-2 line-clamp-2 italic">{item.description}</p>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-8 shrink-0">
-                          <div className="space-y-2 text-center">
-                            <Label className="text-[10px] font-black uppercase text-slate-400">Quantità</Label>
-                            <Input 
-                              type="number" 
-                              min={1} 
-                              className="w-20 h-11 text-center font-black rounded-xl bg-slate-50 border-none shadow-inner" 
-                              value={item.qty} 
-                              onChange={e => {
-                                const next = [...(formData.items||[])];
-                                next[idx].qty = parseInt(e.target.value) || 1;
-                                setFormData({...formData, items: next});
-                              }}
-                            />
+                        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-8">
+                          <div className="flex-1 min-w-0">
+                            <p className="font-black uppercase text-base text-slate-800 leading-tight mb-1">{item.name}</p>
+                            <p className="text-[10px] font-bold text-primary uppercase opacity-70 tracking-widest">{item.serviceId}</p>
+                            {item.description && (
+                              <p className="text-[11px] text-muted-foreground mt-2 line-clamp-2 italic">{item.description}</p>
+                            )}
                           </div>
-                          <div className="space-y-2 text-right">
-                            <Label className="text-[10px] font-black uppercase text-slate-400">Prezzo Un. (€)</Label>
-                            <div className="relative">
-                              <Euro className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                          <div className="flex items-center gap-8 shrink-0">
+                            <div className="space-y-2 text-center">
+                              <Label className="text-[10px] font-black uppercase text-slate-400">Quantità</Label>
                               <Input 
                                 type="number" 
-                                step="0.01"
-                                className="w-32 h-11 text-right font-black text-primary rounded-xl bg-slate-50 border-none shadow-inner pl-9" 
-                                value={item.price} 
+                                min={1} 
+                                className="w-20 h-11 text-center font-black rounded-xl bg-slate-50 border-none shadow-inner" 
+                                value={item.qty} 
                                 onChange={e => {
                                   const next = [...(formData.items||[])];
-                                  next[idx].price = parseFloat(e.target.value) || 0;
+                                  next[idx].qty = parseInt(e.target.value) || 1;
                                   setFormData({...formData, items: next});
                                 }}
                               />
                             </div>
+                            <div className="space-y-2 text-right">
+                              <Label className="text-[10px] font-black uppercase text-slate-400">Prezzo Un. (€)</Label>
+                              <div className="relative">
+                                <Euro className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                                <Input 
+                                  type="number" 
+                                  step="0.01"
+                                  className="w-32 h-11 text-right font-black text-primary rounded-xl bg-slate-50 border-none shadow-inner pl-9" 
+                                  value={item.price} 
+                                  onChange={e => {
+                                    const next = [...(formData.items||[])];
+                                    next[idx].price = parseFloat(e.target.value) || 0;
+                                    setFormData({...formData, items: next});
+                                  }}
+                                />
+                              </div>
+                            </div>
+                            <div className="flex gap-1">
+                              <Button variant="ghost" size="icon" className="h-11 w-11 text-primary hover:bg-primary/5 rounded-xl" onClick={() => handleDuplicateItem(idx)} title="Duplica riga">
+                                <Copy className="h-5 w-5" />
+                              </Button>
+                              <Button variant="ghost" size="icon" className="h-11 w-11 text-destructive hover:bg-red-50 rounded-xl" onClick={() => setFormData({...formData, items: formData.items?.filter((_, i)=>i!==idx)})} title="Rimuovi riga">
+                                <Trash2 className="h-5 w-5" />
+                              </Button>
+                            </div>
                           </div>
-                          <Button variant="ghost" size="icon" className="h-11 w-11 text-destructive hover:bg-red-50 rounded-xl" onClick={() => setFormData({...formData, items: formData.items?.filter((_, i)=>i!==idx)})}>
-                            <Trash2 className="h-5 w-5" />
-                          </Button>
+                        </div>
+                        
+                        <div className="space-y-3 pt-2">
+                          <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Note / Dettagli riga</Label>
+                          <Textarea 
+                            placeholder="Specifica dettagli o varianti per questa voce..." 
+                            className="min-h-[80px] rounded-xl bg-slate-50 border-none shadow-inner text-xs font-medium"
+                            value={item.itemNotes || ""}
+                            onChange={e => {
+                              const next = [...(formData.items || [])];
+                              next[idx].itemNotes = e.target.value;
+                              setFormData({ ...formData, items: next });
+                            }}
+                          />
                         </div>
                       </Card>
                     ))}
@@ -1032,8 +1062,11 @@ export default function QuotesPage() {
                               <TableRow key={idx} className="border-b border-slate-100" style={{ pageBreakInside: 'avoid' }}>
                                 <TableCell className="py-4">
                                   <p className="font-black text-[11px] uppercase text-slate-800 leading-tight mb-1">{item.name}</p>
-                                  {item.description && (
-                                    <p className="text-[9px] text-slate-500 italic leading-relaxed">{item.description}</p>
+                                  {(item.description || item.itemNotes) && (
+                                    <div className="space-y-1">
+                                      {item.description && <p className="text-[9px] text-slate-500 italic leading-relaxed">{item.description}</p>}
+                                      {item.itemNotes && <p className="text-[9px] text-primary font-bold leading-relaxed">{item.itemNotes}</p>}
+                                    </div>
                                   )}
                                 </TableCell>
                                 <TableCell className="text-center font-bold text-xs">{item.qty}</TableCell>
