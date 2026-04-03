@@ -1021,7 +1021,7 @@ export default function ContrattiPage() {
 
     const totalPaid = (selectedPaymentContract.initialPayment || 0) + 
                       (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
-                      nextInst.filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
+                      nextInst.filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
     
     const currentGrandTotal = (selectedPaymentContract.value || 0) * 1.22;
     const newStatus = totalPaid >= currentGrandTotal - 0.01 ? 'saldato' : 'parziale';
@@ -1350,7 +1350,15 @@ export default function ContrattiPage() {
                           <Input placeholder="Cerca preventivo per cliente o protocollo..." className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" value={quoteSearch} onChange={e => setQuoteSearch(e.target.value)} />
                         </div>
                         <div className="grid grid-cols-1 gap-4">
-                          {quotes.filter(q => q.status === 'pending' && (q.clientName.toLowerCase().includes(quoteSearch.toLowerCase()) || q.id.toLowerCase().includes(quoteSearch.toLowerCase()))).map(q => (
+                          {quotes.filter(q => {
+                            // Solo preventivi in attesa
+                            if (q.status !== 'pending') return false;
+                            // Filtro visibilità per ruolo
+                            if (!isAdminOrOffice && !myIdentityAliases.includes(q.createdBy)) return false;
+                            // Filtro ricerca testuale
+                            const matchesSearch = q.clientName.toLowerCase().includes(quoteSearch.toLowerCase()) || q.id.toLowerCase().includes(quoteSearch.toLowerCase());
+                            return matchesSearch;
+                          }).map(q => (
                             <Card key={q.id} className="p-6 border-2 border-transparent bg-white shadow-sm hover:border-primary cursor-pointer transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 rounded-3xl group" onClick={() => handleImportFromQuote(q)}>
                               <div className="flex-1">
                                 <div className="flex items-center gap-2 mb-1">
@@ -1365,7 +1373,7 @@ export default function ContrattiPage() {
                               </Button>
                             </Card>
                           ))}
-                          {quotes.filter(q => q.status === 'pending').length === 0 && (
+                          {quotes.filter(q => q.status === 'pending' && (isAdminOrOffice || myIdentityAliases.includes(q.createdBy))).length === 0 && (
                             <div className="text-center py-20 bg-white/50 rounded-3xl border border-dashed border-slate-200">
                               <p className="text-xs font-bold text-slate-400 uppercase">Nessun preventivo in attesa disponibile.</p>
                             </div>
@@ -2015,7 +2023,7 @@ export default function ContrattiPage() {
                         </div>
                         <div className="space-y-2">
                           <Label className="text-[10px] font-black uppercase ml-1">Note Incasso</Label>
-                          <Input value={newPaymentNote} onChange={e=>setNewPaymentNote(e.target.value)} placeholder="es. Acconto per servizio X..." className="h-11 rounded-xl bg-slate-50" />
+                          <Input value={newPaymentNote} onChange={e=>setNewPaymentNote(e.target.value)} placeholder="es. Saldo fattura..." className="h-11 rounded-xl bg-slate-50" />
                         </div>
                         <Button onClick={handleAddPaymentEntry} disabled={!newPaymentAmount} className="w-full h-12 bg-green-600 hover:bg-green-700 text-white font-black rounded-xl gap-2 shadow-lg">
                           <Plus className="h-5 w-5" /> Registra Pagamento
@@ -2048,9 +2056,6 @@ export default function ContrattiPage() {
                             )}
                           </div>
                         ))}
-                        {(!selectedPaymentContract?.payments || selectedPaymentContract.payments.length === 0) && !selectedPaymentContract?.initialPayment && (
-                          <p className="text-center py-6 text-xs italic text-slate-400">Nessun incasso registrato.</p>
-                        )}
                       </div>
                     </div>
                   </div>
@@ -2100,12 +2105,6 @@ export default function ContrattiPage() {
                           </div>
                         </Card>
                       ))}
-                      {(!selectedPaymentContract?.installments || selectedPaymentContract.installments.length === 0) && (
-                        <div className="text-center py-12 bg-white rounded-3xl border border-dashed border-slate-200">
-                          <CalendarDays className="h-10 w-10 text-slate-200 mx-auto mb-2" />
-                          <p className="text-xs font-bold text-slate-400 uppercase">Nessun piano rateale attivo</p>
-                        </div>
-                      )}
                     </div>
                   </div>
                 </div>
