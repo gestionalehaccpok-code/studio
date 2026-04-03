@@ -1049,7 +1049,7 @@ export default function SettingsPage() {
                 </div>
                 <div>
                   <DialogTitle className="text-2xl font-black tracking-tight">{editingService ? 'Modifica Servizio' : 'Nuovo Servizio Catalogo'}</DialogTitle>
-                  <DialogDescription className="font-bold text-[10px] uppercase text-primary mt-1 tracking-widest">Configura i parametri della prestazione</DialogDescription>
+                  <p className="font-bold text-[10px] uppercase text-primary mt-1 tracking-widest">Configura i parametri della prestazione</p>
                 </div>
               </div>
             </DialogHeader>
@@ -1135,10 +1135,10 @@ export default function SettingsPage() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="srvCheck" className="text-[10px] font-black uppercase text-primary ml-1">Checklist Predefinita</Label>
-                  <Select value={serviceForm.defaultChecklistId} onValueChange={v => setServiceForm({...serviceForm, defaultChecklistId: v})}>
+                  <Select value={serviceForm.defaultChecklistId || "none"} onValueChange={v => setServiceForm({...serviceForm, defaultChecklistId: v === 'none' ? "" : v})}>
                     <SelectTrigger id="srvCheck" className="h-11 rounded-xl bg-primary/5 border-none shadow-inner font-bold"><SelectValue placeholder="Nessuna" /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="">Nessuna checklist</SelectItem>
+                      <SelectItem value="none">Nessuna checklist</SelectItem>
                       {checklistTemplates.map(tpl => <SelectItem key={tpl.id} value={tpl.id}>{tpl.name}</SelectItem>)}
                     </SelectContent>
                   </Select>
