@@ -611,7 +611,7 @@ export default function ContrattiPage() {
         const isDone = !subList[cIdx].completed;
         subList[cIdx] = { 
           ...subList[cIdx], 
-          completed: isDone,
+          completed: isDone, 
           completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : null,
           completedBy: isDone ? currentUserProfile.name : null
         };
@@ -1112,6 +1112,22 @@ export default function ContrattiPage() {
     setTargetSuspensionItemIdx(null); 
     setSuspensionReason("");
     toast({ title: "Sospensione Segnalata" });
+  };
+
+  const startDrawing = (e: any) => { setIsDrawing(true); draw(e); };
+  const stopDrawing = () => { setIsDrawing(false); };
+  const draw = (e: any) => {
+    if (!isDrawing || !canvasRef.current) return;
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const rect = canvas.getBoundingClientRect();
+    const clientX = e.clientX || (e.touches && e.touches[0] ? e.touches[0].clientX : 0);
+    const clientY = e.clientY || (e.touches && e.touches[0] ? e.touches[0].clientY : 0);
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.strokeStyle = '#000';
+    ctx.lineTo(x, y); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x, y); setHasSignature(true);
   };
 
   const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
@@ -1723,14 +1739,19 @@ export default function ContrattiPage() {
                       {signatureMethod === 'grafica' ? (
                         <div className="space-y-4 flex flex-col items-center">
                           <div className="bg-slate-50 border-2 border-dashed rounded-3xl w-full h-[250px] overflow-hidden shadow-inner">
-                            <canvas ref={canvasRef} width={500} height={250} onMouseDown={()=>{setIsDrawing(true)}} onMouseMove={(e)=>{
-                              if(!isDrawing || !canvasRef.current) return;
-                              const ctx = canvasRef.current.getContext('2d');
-                              if(!ctx) return;
-                              const rect = canvasRef.current.getBoundingClientRect();
-                              ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.strokeStyle = '#000';
-                              ctx.lineTo(e.clientX - rect.left, e.clientY - rect.top); ctx.stroke(); ctx.beginPath(); ctx.moveTo(e.clientX - rect.left, e.clientY - rect.top); setHasSignature(true);
-                            }} onMouseUp={()=>setIsDrawing(false)} className="w-full cursor-crosshair touch-none" />
+                            <canvas 
+                              ref={canvasRef} 
+                              width={500} 
+                              height={250} 
+                              onMouseDown={startDrawing} 
+                              onMouseMove={draw} 
+                              onMouseUp={stopDrawing}
+                              onMouseLeave={stopDrawing}
+                              onTouchStart={startDrawing}
+                              onTouchMove={draw}
+                              onTouchEnd={stopDrawing}
+                              className="w-full cursor-crosshair touch-none" 
+                            />
                           </div>
                           <Button variant="ghost" onClick={()=>{const ctx=canvasRef.current?.getContext('2d');ctx?.clearRect(0,0,500,250);setHasSignature(false);}} className="text-[10px] font-black uppercase text-destructive">Pulisci Area Firma</Button>
                         </div>

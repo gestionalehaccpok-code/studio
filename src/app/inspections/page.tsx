@@ -404,10 +404,10 @@ export default function InspectionsPage() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     const rect = canvas.getBoundingClientRect();
-    const x = (e.clientX || e.touches?.[0]?.clientX) - rect.left;
-    const y = (e.clientY || e.touches?.[0]?.clientY) - rect.top;
+    const clientX = e.clientX || (e.touches && e.touches[0] ? e.touches[0].clientX : 0);
+    const clientY = e.clientY || (e.touches && e.touches[0] ? e.touches[0].clientY : 0);
     ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.strokeStyle = '#000';
-    ctx.lineTo(x, y); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x, y); setHasSignature(true);
+    ctx.lineTo(clientX - rect.left, clientY - rect.top); ctx.stroke(); ctx.beginPath(); ctx.moveTo(clientX - rect.left, clientY - rect.top); setHasSignature(true);
   };
 
   const handlePrintReport = () => {
@@ -835,7 +835,7 @@ export default function InspectionsPage() {
                               </div>
                               <div className="space-y-1.5">
                                 <Label className="text-[9px] uppercase font-black ml-1">Ora Prelievo</Label>
-                                <Input type="time" value={a.time} onChange={(e) => { const nl = [...inspectionData.prelieviAlimenti]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, prelieviAlimenti: nl }); }} className="rounded-xl bg-slate-50 border-none shadow-inner" />
+                                <Input type="time" value={a.time} onChange={(e) => { const nl = [...inspectionData.prelieviAlimenti]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, alimenti: nl }); }} className="rounded-xl bg-slate-50 border-none shadow-inner" />
                               </div>
                             </div>
                           </Card>
@@ -874,7 +874,19 @@ export default function InspectionsPage() {
                       {signatureMethod === 'grafica' ? (
                         <div className="space-y-4 flex flex-col items-center">
                           <div className="bg-slate-50 border-2 border-dashed rounded-3xl w-full h-[250px] overflow-hidden shadow-inner">
-                            <canvas ref={canvasRef} width={500} height={250} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={()=>setIsDrawing(false)} className="w-full cursor-crosshair touch-none" />
+                            <canvas 
+                              ref={canvasRef} 
+                              width={500} 
+                              height={250} 
+                              onMouseDown={startDrawing} 
+                              onMouseMove={draw} 
+                              onMouseUp={stopDrawing} 
+                              onMouseLeave={stopDrawing}
+                              onTouchStart={startDrawing}
+                              onTouchMove={draw}
+                              onTouchEnd={stopDrawing}
+                              className="w-full cursor-crosshair touch-none" 
+                            />
                           </div>
                           <Button variant="ghost" onClick={()=>{const ctx=canvasRef.current?.getContext('2d');ctx?.clearRect(0,0,500,250);setHasSignature(false);}} className="text-[10px] font-black uppercase text-destructive">Pulisci Area Firma</Button>
                         </div>
