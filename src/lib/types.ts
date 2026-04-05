@@ -323,6 +323,7 @@ export interface LabSample {
   refertoCheck?: LabCheck;
   uploadCheck?: LabCheck;
   invioCheck?: LabCheck;
+  operationalChecklist?: OperationalChecklistItem[];
 }
 
 export interface ShipmentList {
@@ -331,6 +332,7 @@ export interface ShipmentList {
   date: string;
   samples: LabSample[];
   status: ListStatus;
+  globalChecklist?: OperationalChecklistItem[];
 }
 
 export type ServiceType = 'visita ispettiva' | 'formazione' | 'servizio standard';

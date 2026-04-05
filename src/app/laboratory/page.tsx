@@ -4,7 +4,7 @@
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Beaker, FlaskConical, Droplets, Pizza, Search, Plus, ListChecks, Save, Trash2, Eye, Calendar, MapPin, Clock, Thermometer, AlertCircle, FileText, Loader2, Share2, Archive, History, Filter, X, CheckCircle2, Send, FileDown, MessageSquare, ChevronRight, LayoutGrid, PackagePlus, User, Building2, Printer, RotateCcw } from "lucide-react";
+import { Beaker, FlaskConical, Droplets, Pizza, Search, Plus, ListChecks, Save, Trash2, Eye, Calendar, MapPin, Clock, Thermometer, AlertCircle, FileText, Loader2, Share2, Archive, History, Filter, X, CheckCircle2, Send, FileDown, MessageSquare, ChevronRight, LayoutGrid, PackagePlus, User, Building2, Printer, RotateCcw, ShieldCheck, FolderPlus, ChevronUp, ChevronDown, CheckCircle, ListTodo } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
@@ -23,8 +23,9 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useLab } from "@/lib/contexts/LabContext";
 import { useInspections } from "@/lib/contexts/InspectionsContext";
+import { useServices } from "@/lib/contexts/ServicesContext";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { LabSample, ShipmentList, AnalysisType, ListStatus, InspectionReport } from "@/lib/types";
+import { LabSample, ShipmentList, AnalysisType, ListStatus, InspectionReport, OperationalChecklistItem, ChecklistTemplate } from "@/lib/types";
 import Image from "next/image";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
@@ -40,6 +41,7 @@ export default function LaboratoryPage() {
   const { user: authUser } = useUser();
   const { shipmentLists, addShipmentList, updateShipmentList, deleteShipmentList, addSamplesToList } = useLab();
   const { reports, updateReport } = useInspections();
+  const { checklistTemplates } = useServices();
   const { toast } = useToast();
   const router = useRouter();
   
@@ -49,6 +51,11 @@ export default function LaboratoryPage() {
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const [selectedList, setSelectedList] = useState<ShipmentList | null>(null);
   const [isExporting, setIsExporting] = useState(false);
+
+  // Checklist States
+  const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
+  const [targetTemplateSampleId, setTargetTemplateSampleId] = useState<string | 'global' | null>(null);
+  const [newCheckLabels, setNewCheckLabels] = useState<Record<string, string>>({});
 
   // Filters State
   const [searchClient, setSearchClient] = useState("");
@@ -164,7 +171,8 @@ export default function LaboratoryPage() {
         type: activeAnalysisTab,
         date: format(new Date(), 'dd-MM-yyyy'),
         samples: samplesToShip,
-        status: 'aperta'
+        status: 'aperta',
+        globalChecklist: []
       };
       addShipmentList(newList);
       toast({ title: "Lista Spedizione Creata", description: `Aggiunti ${samplesToShip.length} campioni alla nuova lista ${newList.id}` });
@@ -287,26 +295,138 @@ export default function LaboratoryPage() {
     setInspectorFilter("all");
   };
 
-  const handleToggleSampleFlag = (sampleId: string, flag: 'stuartCheck' | 'refertoCheck' | 'uploadCheck' | 'invioCheck', value: boolean) => {
+  const handleToggleChecklistItem = (targetId: string | 'global', checkId: string) => {
     if (!selectedList || !currentUserProfile) return;
     
-    const updatedSamples = selectedList.samples.map(s => {
-      if (s.id === sampleId) {
-        return { 
-          ...s, 
-          [flag]: { 
-            checked: value, 
-            at: value ? format(new Date(), 'dd-MM-yyyy HH:mm') : null,
-            by: value ? currentUserProfile.name : null
-          } 
-        };
-      }
-      return s;
-    });
-    
-    const updatedList = { ...selectedList, samples: updatedSamples };
+    let nextGlobal = selectedList.globalChecklist ? [...selectedList.globalChecklist] : [];
+    let nextSamples = [...selectedList.samples];
+
+    if (targetId === 'global') {
+      nextGlobal = nextGlobal.map(c => {
+        if (c.id === checkId) {
+          const isDone = !c.completed;
+          return { ...c, completed: isDone, completedAt: isDone ? format(new Date(), 'dd-MM-yyyy HH:mm') : undefined, completedBy: isDone ? currentUserProfile.name : undefined };
+        }
+        return c;
+      });
+    } else {
+      nextSamples = nextSamples.map(s => {
+        if (s.id === targetId) {
+          const nextList = (s.operationalChecklist || []).map(c => {
+            if (c.id === checkId) {
+              const isDone = !c.completed;
+              return { ...c, completed: isDone, completedAt: isDone ? format(new Date(), 'dd-MM-yyyy HH:mm') : undefined, completedBy: isDone ? currentUserProfile.name : undefined };
+            }
+            return c;
+          });
+          return { ...s, operationalChecklist: nextList };
+        }
+        return s;
+      });
+    }
+
+    const updatedList = { ...selectedList, globalChecklist: nextGlobal, samples: nextSamples };
     setSelectedList(updatedList);
-    updateShipmentList(selectedList.id, { samples: updatedSamples });
+    updateShipmentList(selectedList.id, { globalChecklist: nextGlobal, samples: nextSamples });
+  };
+
+  const handleAddCustomCheck = (targetId: string | 'global') => {
+    if (!selectedList) return;
+    const label = newCheckLabels[targetId];
+    if (!label?.trim()) return;
+
+    const newCheck: OperationalChecklistItem = { id: `CHK-${Date.now()}`, label: label.trim(), completed: false };
+
+    let nextGlobal = selectedList.globalChecklist ? [...selectedList.globalChecklist] : [];
+    let nextSamples = [...selectedList.samples];
+
+    if (targetId === 'global') {
+      nextGlobal.push(newCheck);
+    } else {
+      nextSamples = nextSamples.map(s => {
+        if (s.id === targetId) return { ...s, operationalChecklist: [...(s.operationalChecklist || []), newCheck] };
+        return s;
+      });
+    }
+
+    const updatedList = { ...selectedList, globalChecklist: nextGlobal, samples: nextSamples };
+    setSelectedList(updatedList);
+    updateShipmentList(selectedList.id, { globalChecklist: nextGlobal, samples: nextSamples });
+    setNewCheckLabels({ ...newCheckLabels, [targetId]: "" });
+  };
+
+  const handleRemoveCheckItem = (targetId: string | 'global', checkId: string) => {
+    if (!selectedList) return;
+
+    let nextGlobal = selectedList.globalChecklist ? [...selectedList.globalChecklist] : [];
+    let nextSamples = [...selectedList.samples];
+
+    if (targetId === 'global') {
+      nextGlobal = nextGlobal.filter(c => c.id !== checkId);
+    } else {
+      nextSamples = nextSamples.map(s => {
+        if (s.id === targetId) return { ...s, operationalChecklist: (s.operationalChecklist || []).filter(c => c.id !== checkId) };
+        return s;
+      });
+    }
+
+    const updatedList = { ...selectedList, globalChecklist: nextGlobal, samples: nextSamples };
+    setSelectedList(updatedList);
+    updateShipmentList(selectedList.id, { globalChecklist: nextGlobal, samples: nextSamples });
+  };
+
+  const moveCheckItem = (targetId: string | 'global', checkIdx: number, direction: 'up' | 'down') => {
+    if (!selectedList) return;
+
+    let nextGlobal = selectedList.globalChecklist ? [...selectedList.globalChecklist] : [];
+    let nextSamples = [...selectedList.samples];
+
+    if (targetId === 'global') {
+      const list = [...nextGlobal];
+      if (direction === 'up' && checkIdx > 0) [list[checkIdx], list[checkIdx-1]] = [list[checkIdx-1], list[checkIdx]];
+      else if (direction === 'down' && checkIdx < list.length - 1) [list[checkIdx], list[checkIdx+1]] = [list[checkIdx+1], list[checkIdx]];
+      nextGlobal = list;
+    } else {
+      nextSamples = nextSamples.map(s => {
+        if (s.id === targetId) {
+          const list = [...(s.operationalChecklist || [])];
+          if (direction === 'up' && checkIdx > 0) [list[checkIdx], list[checkIdx-1]] = [list[checkIdx-1], list[checkIdx]];
+          else if (direction === 'down' && checkIdx < list.length - 1) [list[checkIdx], list[checkIdx+1]] = [list[checkIdx+1], list[checkIdx]];
+          return { ...s, operationalChecklist: list };
+        }
+        return s;
+      });
+    }
+
+    const updatedList = { ...selectedList, globalChecklist: nextGlobal, samples: nextSamples };
+    setSelectedList(updatedList);
+    updateShipmentList(selectedList.id, { globalChecklist: nextGlobal, samples: nextSamples });
+  };
+
+  const handleImportChecklistTemplate = (template: ChecklistTemplate) => {
+    if (!selectedList || !targetTemplateSampleId) return;
+
+    const newItems = template.items.map(label => ({ id: `CHK-TPL-${Math.random()}-${Date.now()}`, label, completed: false } as OperationalChecklistItem));
+
+    let nextGlobal = selectedList.globalChecklist ? [...selectedList.globalChecklist] : [];
+    let nextSamples = [...selectedList.samples];
+
+    if (targetTemplateSampleId === 'global') {
+      nextGlobal = [...nextGlobal, ...newItems];
+    } else {
+      nextSamples = nextSamples.map(s => {
+        if (s.id === targetTemplateSampleId) return { ...s, operationalChecklist: [...(s.operationalChecklist || []), ...newItems] };
+        return s;
+      });
+    }
+
+    const updatedList = { ...selectedList, globalChecklist: nextGlobal, samples: nextSamples };
+    setSelectedList(updatedList);
+    updateShipmentList(selectedList.id, { globalChecklist: nextGlobal, samples: nextSamples });
+    
+    setIsTemplateModalOpen(false);
+    setTargetTemplateSampleId(null);
+    toast({ title: "Template Importato", description: `Aggiunte ${newItems.length} voci alla checklist.` });
   };
 
   const handleArchiveList = (id: string, archive: boolean) => {
@@ -660,7 +780,7 @@ export default function LaboratoryPage() {
           </TabsContent>
         </Tabs>
 
-        {/* Modal Gestisci Spedizione */}
+        {/* Modal Gestione Spedizione */}
         <Dialog open={isListModalOpen} onOpenChange={setIsListModalOpen}>
           <DialogContent className="sm:max-w-[500px] rounded-[2.5rem] overflow-hidden p-0 border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
@@ -748,7 +868,7 @@ export default function LaboratoryPage() {
         {/* Modal Dettagli Lista */}
         <Dialog open={isDetailsOpen} onOpenChange={setIsDetailsOpen}>
           <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
-            <DialogHeader className="p-8 border-b bg-slate-50/50">
+            <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
               <div className="flex items-center justify-between">
                 <div>
                   <DialogTitle className="text-2xl font-black tracking-tight flex items-center gap-3 uppercase">
@@ -799,76 +919,102 @@ export default function LaboratoryPage() {
                     </div>
                   </div>
                   <ScrollArea className="flex-1 p-8">
-                    <div className="max-w-4xl mx-auto space-y-4">
-                      {selectedList?.samples.map((s, idx) => (
-                        <Card key={idx} className="p-6 rounded-3xl border-none shadow-sm bg-white flex flex-col gap-5 group hover:ring-2 ring-primary/5 transition-all">
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-4">
-                              <div className="bg-slate-50 p-3.5 rounded-2xl text-primary border group-hover:border-primary/20 transition-colors">
-                                {s.type === 'tampone' ? <FlaskConical className="h-7 w-7" /> :
-                                 s.type === 'acqua' ? <Droplets className="h-7 w-7 text-blue-500" /> :
-                                 <Pizza className="h-7 w-7 text-orange-500" />}
-                              </div>
-                              <div>
-                                <p className="font-black text-lg text-slate-800 uppercase leading-none mb-2">{s.clientName}</p>
-                                <div className="flex items-center gap-3 text-[10px] font-black text-muted-foreground uppercase">
-                                  <Badge variant="outline" className="bg-primary/5 text-primary border-primary/10 font-black h-5 text-[9px]">{s.analysis}</Badge>
-                                  <span className="opacity-30">•</span>
-                                  <span className="flex items-center gap-1.5"><MapPin className="h-3 w-3 text-primary" /> {s.point}</span>
+                    <div className="max-w-5xl mx-auto space-y-10">
+                      {/* Global Checklist for the whole Shipment List */}
+                      <div className="space-y-6">
+                        <div className="flex items-center justify-between border-b pb-3">
+                          <h4 className="text-[11px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><ShieldCheck className="h-4 w-4" /> Checklist Spedizione Globale</h4>
+                          <Button variant="ghost" size="sm" className="h-7 text-[9px] font-black uppercase text-primary hover:bg-primary/10" onClick={() => { setTargetTemplateSampleId('global'); setIsTemplateModalOpen(true); }}><FolderPlus className="h-3 w-3 mr-1" /> Importa Template</Button>
+                        </div>
+                        <div className="space-y-3">
+                          <div className="flex gap-2 max-w-2xl">
+                            <Input placeholder="Nuovo compito amministrativo..." className="h-10 text-xs shadow-inner border-none bg-white" value={newCheckLabels['global'] || ""} onChange={e => setNewCheckLabels({ ...newCheckLabels, global: e.target.value })} />
+                            <Button size="sm" className="h-10 w-10 p-0 font-black" onClick={() => handleAddCustomCheck('global')}><Plus className="h-4 w-4" /></Button>
+                          </div>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {(selectedList?.globalChecklist || []).map((item, cIdx) => (
+                              <div key={item.id} className={cn("flex items-center gap-4 p-4 rounded-2xl border transition-all shadow-sm group relative overflow-hidden", item.completed ? "bg-green-50/50 border-green-100" : "bg-white border-slate-100")}>
+                                <Checkbox checked={item.completed} onCheckedChange={() => handleToggleChecklistItem('global', item.id)} />
+                                <div className="flex-1">
+                                  <p className={cn("text-xs font-bold uppercase", item.completed && "line-through text-slate-400")}>{item.label}</p>
+                                  {item.completed && item.completedAt && (
+                                    <p className="text-[8px] font-black text-green-600 uppercase flex items-center gap-1"><CheckCircle className="h-2.5 w-2.5" /> {item.completedBy} • {item.completedAt}</p>
+                                  )}
+                                </div>
+                                <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                  <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400" onClick={() => moveCheckItem('global', cIdx, 'up')}><ChevronUp className="h-3 w-3" /></Button>
+                                  <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400" onClick={() => moveCheckItem('global', cIdx, 'down')}><ChevronDown className="h-3 w-3" /></Button>
+                                  <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleRemoveCheckItem('global', item.id)}><Trash2 className="h-3 w-3" /></Button>
                                 </div>
                               </div>
-                            </div>
-                            <div className="text-right flex flex-col items-end gap-1.5">
-                              <span className="font-mono text-[10px] font-black text-slate-400 bg-slate-50 px-2 py-1 rounded-lg border uppercase tracking-wider">{s.id}</span>
-                              <span className="text-[10px] font-bold text-slate-400 flex items-center gap-1.5"><Calendar className="h-3 w-3" /> {s.date} <span className="opacity-30">|</span> <Clock className="h-3 w-3" /> {s.time}</span>
-                            </div>
+                            ))}
                           </div>
-                          
-                          <Separator className="bg-slate-100" />
-                          
-                          <div className="flex flex-wrap gap-x-10 gap-y-6 px-2">
-                            <div className="flex flex-col gap-1">
-                              <div className="flex items-center space-x-2.5">
-                                <Checkbox id={`stuart-${s.id}`} checked={s.stuartCheck?.checked || false} onCheckedChange={(checked) => handleToggleSampleFlag(s.id, 'stuartCheck', !!checked)} />
-                                <Label htmlFor={`stuart-${s.id}`} className="text-[10px] font-black uppercase cursor-pointer text-slate-600 tracking-tight">Presenza Stuart/Tampone</Label>
-                              </div>
-                              {s.stuartCheck?.checked && s.stuartCheck.at && (
-                                <span className="text-[8px] font-black text-green-600 uppercase ml-6.5">OK il {s.stuartCheck.at} da {s.stuartCheck.by}</span>
-                              )}
-                            </div>
+                        </div>
+                      </div>
 
-                            <div className="flex flex-col gap-1">
-                              <div className="flex items-center space-x-2.5">
-                                <Checkbox id={`referto-${s.id}`} checked={s.refertoCheck?.checked || false} onCheckedChange={(checked) => handleToggleSampleFlag(s.id, 'refertoCheck', !!checked)} />
-                                <Label htmlFor={`referto-${s.id}`} className="text-[10px] font-black uppercase cursor-pointer text-slate-600 tracking-tight">Referto</Label>
-                              </div>
-                              {s.refertoCheck?.checked && s.refertoCheck.at && (
-                                <span className="text-[8px] font-black text-green-600 uppercase ml-6.5">OK il {s.refertoCheck.at} da {s.refertoCheck.by}</span>
-                              )}
-                            </div>
+                      <Separator />
 
-                            <div className="flex flex-col gap-1">
-                              <div className="flex items-center space-x-2.5">
-                                <Checkbox id={`upload-${s.id}`} checked={s.uploadCheck?.checked || false} onCheckedChange={(checked) => handleToggleSampleFlag(s.id, 'uploadCheck', !!checked)} />
-                                <Label htmlFor={`upload-${s.id}`} className="text-[10px] font-black uppercase cursor-pointer text-slate-600 tracking-tight">Upload App</Label>
+                      <div className="space-y-6">
+                        <h4 className="text-[11px] font-black uppercase text-slate-500 tracking-widest">Compiti per Singolo Campione</h4>
+                        <div className="grid grid-cols-1 gap-6">
+                          {selectedList?.samples.map((s, idx) => (
+                            <Card key={idx} className="p-6 rounded-3xl border-none shadow-sm bg-white flex flex-col gap-6 group hover:ring-2 ring-primary/5 transition-all">
+                              <div className="flex items-center justify-between border-b pb-4">
+                                <div className="flex items-center gap-4">
+                                  <div className="bg-slate-50 p-2.5 rounded-2xl text-primary border border-slate-100">
+                                    {s.type === 'tampone' ? <FlaskConical className="h-6 w-6" /> :
+                                     s.type === 'acqua' ? <Droplets className="h-6 w-6 text-blue-500" /> :
+                                     <Pizza className="h-6 w-6 text-orange-500" />}
+                                  </div>
+                                  <div>
+                                    <p className="font-black text-base text-slate-800 uppercase leading-none mb-1">{s.clientName}</p>
+                                    <div className="flex items-center gap-3 text-[9px] font-black text-muted-foreground uppercase">
+                                      <Badge variant="outline" className="bg-primary/5 text-primary border-primary/10 font-black h-4 px-1.5 text-[8px]">{s.analysis}</Badge>
+                                      <span className="opacity-30">•</span>
+                                      <span className="flex items-center gap-1"><MapPin className="h-2.5 w-2.5 text-primary" /> {s.point}</span>
+                                    </div>
+                                  </div>
+                                </div>
+                                <div className="flex gap-2">
+                                  <Button variant="ghost" size="sm" className="h-8 text-[9px] font-black uppercase text-primary border border-primary/10 hover:bg-primary/5 px-3 rounded-lg" onClick={() => { setTargetTemplateSampleId(s.id); setIsTemplateModalOpen(true); }}>
+                                    <FolderPlus className="h-3 w-3 mr-1.5" /> Importa Template
+                                  </Button>
+                                </div>
                               </div>
-                              {s.uploadCheck?.checked && s.uploadCheck.at && (
-                                <span className="text-[8px] font-black text-green-600 uppercase ml-6.5">OK il {s.uploadCheck.at} da {s.uploadCheck.by}</span>
-                              )}
-                            </div>
-
-                            <div className="flex flex-col gap-1">
-                              <div className="flex items-center space-x-2.5">
-                                <Checkbox id={`invio-${s.id}`} checked={s.invioCheck?.checked || false} onCheckedChange={(checked) => handleToggleSampleFlag(s.id, 'invioCheck', !!checked)} />
-                                <Label htmlFor={`invio-${s.id}`} className="text-[10px] font-black uppercase cursor-pointer text-slate-600 tracking-tight">Invio Cliente</Label>
+                              
+                              <div className="space-y-4">
+                                <div className="flex gap-2 max-w-xl">
+                                  <Input placeholder="Aggiungi compito per questo campione..." className="h-9 text-[10px] shadow-inner border-none bg-slate-50" value={newCheckLabels[s.id] || ""} onChange={e => setNewCheckLabels({ ...newCheckLabels, [s.id]: e.target.value })} />
+                                  <Button size="sm" className="h-9 w-9 p-0 font-black rounded-lg" onClick={() => handleAddCustomCheck(s.id)}><Plus className="h-4 w-4" /></Button>
+                                </div>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                  {(s.operationalChecklist || []).map((chk, chkIdx) => (
+                                    <div key={chk.id} className={cn("flex items-center gap-3 p-3 rounded-2xl border transition-all shadow-sm group/chk", chk.completed ? "bg-green-50/30 border-green-100" : "bg-slate-50/30 border-slate-100")}>
+                                      <Checkbox checked={chk.completed} onCheckedChange={() => handleToggleChecklistItem(s.id, chk.id)} />
+                                      <div className="flex-1">
+                                        <p className={cn("text-[10px] font-black uppercase leading-tight", chk.completed && "line-through text-slate-400")}>{chk.label}</p>
+                                        {chk.completed && chk.completedAt && (
+                                          <p className="text-[7px] font-bold text-green-600 uppercase mt-0.5">Eseguito il {chk.completedAt}</p>
+                                        )}
+                                      </div>
+                                      <div className="flex gap-0.5 opacity-0 group-hover/chk:opacity-100 transition-opacity">
+                                        <Button variant="ghost" size="icon" className="h-6 w-6 text-slate-400" onClick={() => moveCheckItem(s.id, chkIdx, 'up')}><ChevronUp className="h-3 w-3" /></Button>
+                                        <Button variant="ghost" size="icon" className="h-6 w-6 text-slate-400" onClick={() => moveCheckItem(s.id, chkIdx, 'down')}><ChevronDown className="h-3 w-3" /></Button>
+                                        <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => handleRemoveCheckItem(s.id, chk.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                                      </div>
+                                    </div>
+                                  ))}
+                                  {(s.operationalChecklist || []).length === 0 && (
+                                    <div className="col-span-full py-4 text-center border-2 border-dashed border-slate-100 rounded-2xl bg-slate-50/30">
+                                      <p className="text-[9px] font-black uppercase text-slate-400 tracking-tighter italic">Nessun compito specifico assegnato</p>
+                                    </div>
+                                  )}
+                                </div>
                               </div>
-                              {s.invioCheck?.checked && s.invioCheck.at && (
-                                <span className="text-[8px] font-black text-green-600 uppercase ml-6.5">OK il {s.invioCheck.at} da {s.invioCheck.by}</span>
-                              )}
-                            </div>
-                          </div>
-                        </Card>
-                      ))}
+                            </Card>
+                          ))}
+                        </div>
+                      </div>
                     </div>
                   </ScrollArea>
                 </TabsContent>
@@ -988,6 +1134,37 @@ export default function LaboratoryPage() {
                 <Trash2 className="h-4 w-4" /> Elimina Lista
               </Button>
               <Button variant="outline" onClick={() => setIsDetailsOpen(false)} className="font-bold rounded-xl px-10 h-12">Chiudi Dettaglio</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Selezione Template Checklist */}
+        <Dialog open={isTemplateModalOpen} onOpenChange={setIsTemplateModalOpen}>
+          <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <DialogTitle className="text-2xl font-black uppercase flex items-center gap-3"><ListTodo className="h-8 w-8 text-primary" /> Seleziona Template</DialogTitle>
+              <DialogDescription className="font-bold text-[10px] uppercase text-primary">Scegli una checklist predefinita da importare</DialogDescription>
+            </DialogHeader>
+            <div className="p-8 space-y-4 max-h-[60vh] overflow-y-auto">
+              {checklistTemplates.map(tpl => (
+                <Card key={tpl.id} className="p-5 rounded-2xl border-2 border-transparent bg-slate-50/50 hover:bg-white hover:border-primary/20 hover:shadow-md transition-all cursor-pointer group" onClick={() => handleImportChecklistTemplate(tpl)}>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="font-black uppercase text-sm text-slate-800">{tpl.name}</h4>
+                      <p className="text-[10px] font-bold text-muted-foreground uppercase">{tpl.items.length} voci incluse</p>
+                    </div>
+                    <Plus className="h-5 w-5 text-slate-300 group-hover:text-primary transition-colors" />
+                  </div>
+                </Card>
+              ))}
+              {checklistTemplates.length === 0 && (
+                <div className="text-center py-10 opacity-50">
+                  <p className="text-sm font-bold uppercase text-slate-400">Nessun template configurato.</p>
+                </div>
+              )}
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-end">
+              <Button variant="ghost" onClick={() => setIsTemplateModalOpen(false)} className="font-bold">Annulla</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
