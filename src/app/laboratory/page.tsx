@@ -296,8 +296,8 @@ export default function LaboratoryPage() {
           ...s, 
           [flag]: { 
             checked: value, 
-            at: value ? format(new Date(), 'dd-MM-yyyy HH:mm') : undefined,
-            by: value ? currentUserProfile.name : undefined
+            at: value ? format(new Date(), 'dd-MM-yyyy HH:mm') : null,
+            by: value ? currentUserProfile.name : null
           } 
         };
       }

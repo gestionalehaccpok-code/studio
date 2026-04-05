@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { createContext, useContext, useMemo } from 'react';
@@ -32,11 +33,12 @@ export function LabProvider({ children }: { children: React.ReactNode }) {
   const addShipmentList = (list: ShipmentList) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'shipment_lists', list.id);
-    setDoc(docRef, list).catch(async () => {
+    const cleanData = JSON.parse(JSON.stringify(list));
+    setDoc(docRef, cleanData).catch(async () => {
       errorEmitter.emit('permission-error', new FirestorePermissionError({
         path: docRef.path,
         operation: 'create',
-        requestResourceData: list,
+        requestResourceData: cleanData,
       }));
     });
   };
@@ -44,11 +46,12 @@ export function LabProvider({ children }: { children: React.ReactNode }) {
   const updateShipmentList = (id: string, updates: Partial<ShipmentList>) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'shipment_lists', id);
-    updateDoc(docRef, updates).catch(async () => {
+    const cleanUpdates = JSON.parse(JSON.stringify(updates));
+    updateDoc(docRef, cleanUpdates).catch(async () => {
       errorEmitter.emit('permission-error', new FirestorePermissionError({
         path: docRef.path,
         operation: 'update',
-        requestResourceData: updates,
+        requestResourceData: cleanUpdates,
       }));
     });
   };
@@ -67,8 +70,9 @@ export function LabProvider({ children }: { children: React.ReactNode }) {
   const addSamplesToList = (listId: string, samples: LabSample[]) => {
     if (!firestore) return;
     const docRef = doc(firestore, 'shipment_lists', listId);
+    const cleanSamples = JSON.parse(JSON.stringify(samples));
     updateDoc(docRef, {
-      samples: arrayUnion(...samples)
+      samples: arrayUnion(...cleanSamples)
     }).catch(async () => {
       errorEmitter.emit('permission-error', new FirestorePermissionError({
         path: docRef.path,
