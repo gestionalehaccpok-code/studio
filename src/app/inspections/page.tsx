@@ -398,6 +398,7 @@ export default function InspectionsPage() {
   };
 
   const startDrawing = (e: any) => { setIsDrawing(true); draw(e); };
+  const stopDrawing = () => { setIsDrawing(false); };
   const draw = (e: any) => {
     if (!isDrawing || !canvasRef.current) return;
     const canvas = canvasRef.current;
