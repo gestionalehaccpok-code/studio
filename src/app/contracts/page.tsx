@@ -385,6 +385,10 @@ export default function ContrattiPage() {
 
   const totalPages = Math.ceil(filteredJobs.length / pageSize);
 
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [protocolFilter, clientFilter, creatorFilter, paymentStatusFilter, dateFrom, dateTo, activeListTab, pageSize]);
+
   const wizardInstallments = useMemo(() => {
     if (!newContractData.installmentsCount || newContractData.installmentsCount <= 1) return [];
     const residual = grandTotal - (newContractData.initialPayment || 0);
@@ -1265,6 +1269,35 @@ export default function ContrattiPage() {
                       })}
                     </TableBody>
                   </Table>
+                  <div className="p-6 border-t bg-slate-50/30 flex flex-col md:flex-row items-center justify-between gap-4">
+                    <div className="flex items-center gap-4">
+                      <div className="text-xs font-bold text-slate-500">
+                        Mostrati {paginatedJobs.length} di {filteredJobs.length} contratti
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Label className="text-[10px] uppercase font-black text-slate-400">Pagine:</Label>
+                        <Select value={pageSize.toString()} onValueChange={(v) => { setPageSize(parseInt(v)); setCurrentPage(1); }}>
+                          <SelectTrigger className="h-8 w-20 bg-white border-none shadow-sm font-bold text-xs"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="20">20</SelectItem>
+                            <SelectItem value="50">50</SelectItem>
+                            <SelectItem value="100">100</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(1)} disabled={currentPage === 1}><ChevronsLeft className="h-4 w-4" /></Button>
+                      <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))} disabled={currentPage === 1}><ChevronLeft className="h-4 w-4" /></Button>
+                      <div className="flex items-center gap-1 mx-2">
+                        <span className="text-xs font-black text-primary">{currentPage}</span>
+                        <span className="text-xs font-bold text-slate-400">/</span>
+                        <span className="text-xs font-bold text-slate-400">{totalPages || 1}</span>
+                      </div>
+                      <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))} disabled={currentPage === totalPages || totalPages === 0}><ChevronRight className="h-4 w-4" /></Button>
+                      <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages || totalPages === 0}><ChevronsRight className="h-4 w-4" /></Button>
+                    </div>
+                  </div>
                 </CardContent>
               </Card>
             </Tabs>
@@ -1890,7 +1923,7 @@ export default function ContrattiPage() {
                             <p className="text-[8px] font-black text-green-600 uppercase mt-0.5">{item.completedBy} • {item.completedAt}</p>
                           )}
                         </div>
-                        <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <div className="flex gap-1 opacity-0 group-hover/opacity-100 transition-opacity">
                           <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400" onClick={() => moveCheckItem(selectedOperationalContract!.id, 'global', cIdx, 'up')}><ChevronUp className="h-3 w-3" /></Button>
                           <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400" onClick={() => moveCheckItem(selectedOperationalContract!.id, 'global', cIdx, 'down')}><ChevronDown className="h-3 w-3" /></Button>
                           <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleRemoveCheckItem(selectedOperationalContract!.id, 'global', item.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
@@ -2633,7 +2666,7 @@ export default function ContrattiPage() {
             </div>
             <DialogFooter className="p-8 bg-slate-50 border-t flex flex-row items-center justify-between">
               <Button variant="ghost" onClick={()=>{setIsSuspensionModalOpen(false); setTargetSuspensionContractId(null);}} className="font-bold">Annulla</Button>
-              <Button onClick={handleConfirmSuspension} disabled={!suspensionData.trim()} className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl h-12 shadow-lg shadow-amber-200">{isScanningTrainees ? <Loader2 className="h-4 w-4 animate-spin" /> : "Invia Segnalazione"}</Button>
+              <Button onClick={handleConfirmSuspension} disabled={!suspensionData.trim()} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina Tutto Definitivamente</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
