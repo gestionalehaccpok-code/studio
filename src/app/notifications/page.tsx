@@ -27,30 +27,57 @@ import {
   Briefcase,
   Send,
   MessageCircle,
-  CornerDownRight
+  CornerDownRight,
+  CalendarClock,
+  Settings2,
+  Euro,
+  RefreshCw
 } from "lucide-react";
 import { useNotifications } from "@/lib/contexts/NotificationsContext";
 import { useUser } from "@/firebase";
 import { useUsers } from "@/lib/contexts/UsersContext";
+import { useJobs } from "@/lib/contexts/JobsContext";
+import { useClients } from "@/lib/contexts/ClientsContext";
+import { useServices } from "@/lib/contexts/ServicesContext";
 import { useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
-import { Notification } from "@/lib/types";
+import { Notification, Installment, PaymentStatus, OperationalChecklistItem } from "@/lib/types";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { format, parseISO, addMonths, isValid } from "date-fns";
 
 export default function NotificationsPage() {
   const { notifications, updateStatus, deleteNotification, markAsRead, markAllAsRead, clearAll, addReply } = useNotifications();
   const { user: authUser } = useUser();
   const { users } = useUsers();
+  const { jobs, updateJob } = useJobs();
+  const { clients } = useClients();
+  const { services: catalogServices } = useServices();
   const { toast } = useToast();
   
   const [activeTab, setActiveTab] = useState<'pending' | 'completed' | 'archived'>('pending');
   const [searchQuery, setSearchQuery] = useState("");
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [replyText, setReplyText] = useState("");
+
+  // Management Modal State (copied from Schedule)
+  const [isManageModalOpen, setIsManageModalOpen] = useState(false);
+  const [selectedManageItem, setSelectedManageItem] = useState<any>(null);
+  const [newStatus, setNewStatus] = useState<string>("");
+  const [nonRenewalReason, setNonRenewalReason] = useState<string>("");
+  const [editDeadline, setEditDeadline] = useState("");
+  const [editPrice, setEditPrice] = useState("");
+  const [editDuration, setEditDuration] = useState("12");
+  const [editNotes, setEditNotes] = useState("");
+  const [editSuggestedPoint, setEditSuggestedPoint] = useState("");
+  const [syncFuture, setSyncFuture] = useState(true);
 
   const currentUserProfile = useMemo(() => {
     if (!authUser) return null;
@@ -88,6 +115,139 @@ export default function NotificationsPage() {
     setReplyingTo(null);
     toast({ title: "Risposta Inviata", description: "La comunicazione è stata aggiornata." });
   };
+
+  const openManageModal = (n: Notification) => {
+    const contractId = n.metadata?.contractId;
+    if (!contractId) return;
+
+    const job = jobs.find(j => j.id === contractId);
+    if (!job || !job.items) {
+      toast({ title: "Errore", description: "Pratica non trovata o non più disponibile.", variant: "destructive" });
+      return;
+    }
+
+    // Ricerca del movimento specifico basata su nome servizio e data scadenza dai metadati
+    const itemIdx = job.items.findIndex(it => 
+      it.name === n.metadata?.serviceName && 
+      it.plannedDeadline === n.metadata?.deadline
+    );
+
+    if (itemIdx === -1) {
+      toast({ title: "Attenzione", description: "Scadenza specifica non individuata nella pratica. Potrebbe essere già stata modificata.", variant: "destructive" });
+      return;
+    }
+
+    const item = job.items[itemIdx];
+    const client = clients.find(c => c.id === job.clientId);
+    const consultantId = client?.assignedUserIds?.find(id => {
+      const u = users.find(x => x.id === id);
+      return u && (u.role === 'consulente' || u.role === 'capo area');
+    });
+    const consultant = users.find(u => u.id === consultantId);
+    const service = catalogServices.find(s => s.id === item.serviceId);
+    const trainee = item.trainees && item.trainees.length > 0 ? item.trainees[0] : null;
+
+    const manageItem = {
+      uniqueId: `${job.id}-${itemIdx}`,
+      jobId: job.id, 
+      itemIndex: itemIdx,
+      clientId: job.clientId,
+      clientName: client?.name || "N/D",
+      clientProvince: client?.province || "",
+      clientCity: client?.city || "",
+      consultantId: consultantId,
+      consultantName: consultant?.name || "Non assegnato",
+      serviceName: item.name, 
+      serviceId: item.serviceId,
+      category: service?.category || "Altro",
+      subcategory: service?.subcategory || "Altra",
+      deadline: item.plannedDeadline, 
+      status: item.status || 'pending',
+      createdBy: job.createdBy,
+      price: item.price || 0,
+      traineeName: trainee?.name || null,
+      traineeDetails: trainee,
+      assignmentNotes: item.assignmentNotes || "",
+      suggestedPoint: item.suggestedPoint || "",
+      originalItem: item
+    };
+
+    setSelectedManageItem(manageItem);
+    setNewStatus(manageItem.status);
+    setEditDeadline(manageItem.deadline);
+    setEditPrice(manageItem.price.toString());
+    const movementDuration = item.duration?.toString() || (service?.duration && service.duration !== 'none' ? service.duration : "12");
+    setEditDuration(movementDuration);
+    setEditNotes(manageItem.assignmentNotes || "");
+    setEditSuggestedPoint(manageItem.suggestedPoint || "");
+    setNonRenewalReason("");
+    setSyncFuture(true);
+    setIsManageModalOpen(true);
+  };
+
+  const handleSaveManagement = () => {
+    if (!selectedManageItem || !currentUserProfile) return;
+    const job = jobs.find(j => j.id === selectedManageItem.jobId);
+    if (!job || !job.items) return;
+
+    let nextItems = JSON.parse(JSON.stringify(job.items));
+    const itemIdx = selectedManageItem.itemIndex;
+    const currentItem = nextItems[itemIdx];
+    
+    const traineeId = currentItem.trainees?.[0]?.id;
+    const serviceId = currentItem.serviceId;
+    const currentDeadlineStr = currentItem.plannedDeadline;
+
+    if (newStatus === 'not_renewed') {
+      if (!nonRenewalReason.trim()) return;
+      currentItem.status = 'not_renewed';
+      currentItem.nonRenewalReason = nonRenewalReason.trim();
+      
+      nextItems = nextItems.filter((it: any, idx: number) => {
+        if (idx === itemIdx) return true;
+        const isSameService = it.serviceId === serviceId;
+        const isSameTrainee = (!traineeId && (!it.trainees || it.trainees.length === 0)) || 
+                             (traineeId && it.trainees?.[0]?.id === traineeId);
+        const isFuture = it.plannedDeadline > currentDeadlineStr;
+        const isPending = it.status === 'pending';
+        return !(isSameService && isSameTrainee && isFuture && isPending);
+      });
+    } else {
+      currentItem.status = newStatus as any;
+    }
+
+    currentItem.assignmentNotes = editNotes;
+    currentItem.suggestedPoint = editSuggestedPoint;
+    currentItem.duration = parseInt(editDuration) || 12;
+
+    if (isAdminOrOffice) {
+      currentItem.plannedDeadline = editDeadline;
+      currentItem.price = parseFloat(editPrice) || 0;
+      if (syncFuture && job.status === 'scheduled' && newStatus !== 'not_renewed') {
+        const duration = parseInt(editDuration) || 12;
+        const newBaseDate = parseISO(editDeadline);
+        let occurrenceCount = 1;
+        for (let i = 0; i < nextItems.length; i++) {
+          if (i <= itemIdx) continue;
+          if (nextItems[i].serviceId === currentItem.serviceId && (!traineeId || nextItems[i].trainees?.[0]?.id === traineeId) && nextItems[i].status === 'pending') {
+            nextItems[i] = { 
+              ...nextItems[i], 
+              plannedDeadline: format(addMonths(newBaseDate, duration * occurrenceCount), 'yyyy-MM-dd'), 
+              suggestedPoint: editSuggestedPoint,
+              duration: duration
+            };
+            occurrenceCount++;
+          }
+        }
+      }
+    }
+    
+    updateJob(job.id, { items: nextItems });
+    setIsManageModalOpen(false);
+    toast({ title: "Scadenza Aggiornata", description: "Le modifiche sono state applicate correttamente." });
+  };
+
+  const FREQUENCY_OPTIONS = useMemo(() => Array.from({ length: 60 }, (_, i) => i + 1), []);
 
   return (
     <DashboardLayout>
@@ -177,6 +337,17 @@ export default function NotificationsPage() {
                     </div>
                     
                     <div className="flex gap-2">
+                      {n.type === 'rectification' && isAdminOrOffice && (
+                        <Button 
+                          size="sm" 
+                          variant="outline" 
+                          className="h-8 rounded-lg font-black text-[9px] uppercase border-primary text-primary hover:bg-primary/5"
+                          onClick={() => openManageModal(n)}
+                        >
+                          <CalendarClock className="h-3 w-3 mr-1" /> Gestisci Scadenza
+                        </Button>
+                      )}
+
                       {!n.read && (
                         <Button 
                           size="sm" 
@@ -298,6 +469,92 @@ export default function NotificationsPage() {
             </div>
           )}
         </div>
+
+        {/* MODALE GESTIONE SCADENZA (Integrata da Scadenzario) */}
+        <Dialog open={isManageModalOpen} onOpenChange={setIsManageModalOpen}>
+          <DialogContent className="sm:max-w-[750px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><Settings2 className="h-8 w-8" /></div>
+                <div>
+                  <DialogTitle className="text-2xl font-black">Gestione Scadenza Oggetto di Rettifica</DialogTitle>
+                  <p className="text-[10px] font-black uppercase text-primary mt-1">{selectedManageItem?.jobId} • {selectedManageItem?.clientName}</p>
+                </div>
+              </div>
+            </DialogHeader>
+            <ScrollArea className="max-h-[70vh]">
+              <div className="p-8 space-y-8 bg-white">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                  <div className="space-y-6">
+                    <h4 className="text-[10px] font-black uppercase text-slate-400 border-b pb-2 tracking-widest">Informazioni Operative</h4>
+                    <div className="space-y-4">
+                      <div className="space-y-1"><Label className="text-[10px] uppercase">Prestazione</Label><p className="font-bold text-slate-800 uppercase text-sm leading-tight">{selectedManageItem?.serviceName}</p></div>
+                      <div className="space-y-2">
+                        <Label className="text-[10px] uppercase text-slate-400">Data Scadenza Rettificata</Label>
+                        <Input type="date" value={editDeadline} onChange={e=>setEditDeadline(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" />
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="text-[10px] uppercase text-slate-400">Costo (€)</Label>
+                        <Input type="number" value={editPrice} onChange={e=>setEditPrice(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-black text-primary" />
+                      </div>
+                      {selectedManageItem?.serviceId && ['TAMPONI', 'ACQUA', 'ALIMENTI'].includes(selectedManageItem.serviceId) && (
+                        <div className="space-y-2">
+                          <Label className="text-[10px] uppercase text-blue-600">Punto Suggerito</Label>
+                          <Input value={editSuggestedPoint} onChange={e=>setEditSuggestedPoint(e.target.value)} className="h-11 rounded-xl bg-blue-50/50 border-none shadow-inner font-medium" />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <div className="space-y-6">
+                    <h4 className="text-[10px] font-black uppercase text-slate-400 border-b pb-2 tracking-widest">Stato e Note</h4>
+                    <div className="space-y-4">
+                      <div className="space-y-2">
+                        <Label className="text-[10px] uppercase text-slate-400">Stato Operativo</Label>
+                        <Select value={newStatus} onValueChange={setNewStatus}>
+                          <SelectTrigger className="h-11 rounded-xl font-bold"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="pending" className="font-bold uppercase text-xs">In Attesa</SelectItem>
+                            <SelectItem value="in_progress" className="font-bold uppercase text-xs">In Lavorazione</SelectItem>
+                            <SelectItem value="completed" className="font-bold uppercase text-xs text-emerald-600">Eseguito</SelectItem>
+                            <SelectItem value="not_renewed" className="font-bold uppercase text-xs text-destructive">Non Rinnovato</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      
+                      {newStatus === 'not_renewed' && (
+                        <div className="space-y-4 animate-in slide-in-from-top-2">
+                          <Label className="text-[10px] font-black uppercase text-red-600">Motivo Mancato Rinnovo *</Label>
+                          <Textarea value={nonRenewalReason} onChange={e => setNonRenewalReason(e.target.value)} placeholder="Motivazione obbligatoria..." className="min-h-[100px] border-red-100 bg-red-50/30 rounded-xl" />
+                        </div>
+                      )}
+
+                      <div className="space-y-2">
+                        <Label className="text-[10px] uppercase text-slate-400">Note / Istruzioni Ufficio</Label>
+                        <Textarea value={editNotes} onChange={e=>setEditNotes(e.target.value)} placeholder="Annotazioni per la lavorazione..." className="min-h-[120px] bg-slate-50 border-none shadow-inner rounded-xl" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-6 bg-primary/5 rounded-[2rem] border border-primary/10 space-y-4">
+                  <div className="flex items-center justify-between"><div className="flex items-center gap-2 text-primary font-black uppercase text-[10px] tracking-widest"><RefreshCw className="h-4 w-4" /> Auto-Rinnovo Ricorsivo</div><Switch checked={syncFuture} onCheckedChange={setSyncFuture} /></div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-in fade-in">
+                    <div className="space-y-2"><Label className="text-[9px] font-black uppercase text-slate-400">Prossimo Intervallo (Mesi)</Label>
+                      <Select value={editDuration} onValueChange={setEditDuration}>
+                        <SelectTrigger className="h-10 rounded-xl bg-white"><SelectValue /></SelectTrigger>
+                        <SelectContent><ScrollArea className="h-64">{FREQUENCY_OPTIONS.map(m => (<SelectItem key={m} value={m.toString()}>{m} Mesi</SelectItem>))}</ScrollArea></SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </ScrollArea>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0">
+              <Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsManageModalOpen(false)}>Annulla</Button>
+              <Button onClick={handleSaveManagement} className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-lg shadow-primary/20">Conferma Rettifica</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </DashboardLayout>
   );
