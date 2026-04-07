@@ -1194,7 +1194,7 @@ export default function ContrattiPage() {
                   <Table>
                     <TableHeader>
                       <TableRow className="bg-slate-50/50 h-12">
-                        <TableHead className="pl-6 uppercase text-[10px]">ID Contratto</TableHead>
+                        <TableHead className="font-bold uppercase text-[10px] pl-6">ID Contratto</TableHead>
                         <TableHead className="uppercase text-[10px]">Cliente</TableHead>
                         <TableHead className="uppercase text-[10px]">Consulente</TableHead>
                         <TableHead className="uppercase text-[10px]">Incassi</TableHead>
@@ -1238,11 +1238,17 @@ export default function ContrattiPage() {
                               <div className="flex justify-end gap-1">
                                 <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(job.id)} title="Visualizza Dettaglio"><Eye className="h-4 w-4" /></Button>
                                 <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => setViewingPaymentsId(job.id)} title="Incassi"><Banknote className="h-4 w-4" /></Button>
+                                
+                                {isAdminOrOffice && (
+                                  <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" onClick={() => setViewingOperationalId(job.id)} title="Lavorazione"><ListTodo className="h-4 w-4" /></Button>
+                                )}
+
+                                {(isAdminOrOffice || (job.status === 'draft' && (currentUserProfile?.role === 'consulente' || currentUserProfile?.role === 'capo area'))) && (
+                                  <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-600" onClick={() => { setEditingJobId(job.id); setNewContractData({...job}); setIsNewJobOpen(true); }} title="Modifica"><Pencil className="h-4 w-4" /></Button>
+                                )}
+                                
                                 {isAdminOrOffice && (
                                   <>
-                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" onClick={() => setViewingOperationalId(job.id)} title="Lavorazione"><ListTodo className="h-4 w-4" /></Button>
-                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-600" onClick={() => { setEditingJobId(job.id); setNewContractData({...job}); setIsNewJobOpen(true); }} title="Modifica"><Pencil className="h-4 w-4" /></Button>
-                                    
                                     {canArchive && (
                                       <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-700 hover:bg-blue-50" onClick={() => updateJob(job.id, { status: 'archived' })} title="Archivia Pratica">
                                         <Archive className="h-4 w-4" />
@@ -2329,7 +2335,7 @@ export default function ContrattiPage() {
                   <div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><Briefcase className="h-8 w-8" /></div>
                   <div>
                     <DialogTitle className="text-2xl font-black tracking-tight">{selectedViewContract?.id}</DialogTitle>
-                    <DialogDescription className="font-bold text-[10px] uppercase text-primary tracking-widest mt-1">Dettaglio Pratica Contrattuale</DialogDescription>
+                    <DialogDescription className="font-bold text-[10px] uppercase text-primary mt-1 tracking-widest">Dettaglio Pratica Contrattuale</DialogDescription>
                   </div>
                 </div>
                 <div className="flex gap-3">
@@ -2494,7 +2500,7 @@ export default function ContrattiPage() {
                             <Table>
                               <TableHeader className="bg-slate-50">
                                 <TableRow>
-                                  <TableHead className="font-black text-[9px] uppercase text-slate-700 py-4">Descrizione Servizio / Area</TableHead>
+                                  <TableHead className="font-black text-[9px] uppercase text-slate-700 py-4">Descrizione Servizio / Prestazione</TableHead>
                                   <TableHead className="font-black text-[9px] uppercase text-center text-slate-700">Quantità</TableHead>
                                   <TableHead className="font-black text-[9px] uppercase text-right text-slate-700">Prezzo Un.</TableHead>
                                   <TableHead className="font-black text-[9px] uppercase text-right text-slate-700 pr-6">Totale Riga</TableHead>
