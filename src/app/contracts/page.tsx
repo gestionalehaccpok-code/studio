@@ -597,7 +597,7 @@ export default function ContrattiPage() {
           return { 
             ...chk, 
             completed: isDone,
-            completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : null,
+            completedAt: isDone ? format(new Date(), 'dd-MM-yyyy HH:mm') : null,
             completedBy: isDone ? currentUserProfile.name : null
           };
         }
@@ -612,7 +612,7 @@ export default function ContrattiPage() {
         subList[cIdx] = { 
           ...subList[cIdx], 
           completed: isDone, 
-          completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : null,
+          completedAt: isDone ? format(new Date(), 'dd-MM-yyyy HH:mm') : null,
           completedBy: isDone ? currentUserProfile.name : null
         };
         item.operationalChecklist = subList;
@@ -1084,7 +1084,7 @@ export default function ContrattiPage() {
       status: 'suspended', 
       suspensionInfo: { 
         reason: suspensionData.trim(), 
-        date: format(new Date(), 'dd/MM/yyyy HH:mm'), 
+        date: format(new Date(), 'dd-MM-yyyy HH:mm'), 
         authorId: currentUserProfile.id 
       } 
     };
@@ -2071,7 +2071,7 @@ export default function ContrattiPage() {
                               <p className="text-[9px] font-bold text-slate-400">{p.date} {p.note && `• ${p.note}`}</p>
                             </div>
                             {isAdminOrOffice && (
-                              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100" onClick={() => handleRemovePaymentEntry(p.id)}>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleRemovePaymentEntry(p.id)}>
                                 <Trash2 className="h-4 w-4" />
                               </Button>
                             )}
@@ -2118,7 +2118,7 @@ export default function ContrattiPage() {
                                 </div>
                               )}
                               {isAdminOrOffice && (
-                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100" onClick={() => handleRemoveInstallment(idx)}>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleRemoveInstallment(idx)}>
                                   <Trash2 className="h-4 w-4" />
                                 </Button>
                               )}

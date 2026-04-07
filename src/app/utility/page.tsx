@@ -93,7 +93,7 @@ export default function UtilityPage() {
         name: selectedFile.name,
         size: (selectedFile.size / 1024).toFixed(1) + " KB",
         url: downloadURL,
-        uploadedAt: format(new Date(), 'dd/MM/yyyy HH:mm'),
+        uploadedAt: format(new Date(), 'dd-MM-yyyy HH:mm'),
         uploadedBy: currentUserProfile.name
       };
 

@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -224,7 +225,7 @@ export default function OfficeTasksPage() {
           return { 
             ...chk, 
             completed: isDone,
-            completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : null,
+            completedAt: isDone ? format(new Date(), 'dd-MM-yyyy HH:mm') : null,
             completedBy: isDone ? currentUserProfile.name : null
           };
         }
@@ -239,13 +240,13 @@ export default function OfficeTasksPage() {
         subList[cIdx] = { 
           ...subList[cIdx], 
           completed: isDone,
-          completedAt: isDone ? format(new Date(), 'dd/MM/yyyy HH:mm') : null,
+          completedAt: isDone ? format(new Date(), 'dd-MM-yyyy HH:mm') : null,
           completedBy: isDone ? currentUserProfile.name : null
         };
         item.operationalChecklist = subList;
 
         if (item.status !== 'suspended') {
-          const completedCount = subList.filter((c: any) => c.completed).length;
+          const completedCount = subList.filter((c: any) => i.completed).length;
           const totalCount = subList.length;
           if (completedCount === totalCount && totalCount > 0) item.status = 'completed';
           else if (completedCount > 0) item.status = 'in_progress';
@@ -382,7 +383,7 @@ export default function OfficeTasksPage() {
       status: 'suspended', 
       suspensionInfo: { 
         reason: suspensionData.trim(), 
-        date: format(new Date(), 'dd/MM/yyyy HH:mm'), 
+        date: format(new Date(), 'dd-MM-yyyy HH:mm'), 
         authorId: currentUserProfile.id 
       } 
     };
@@ -506,7 +507,7 @@ export default function OfficeTasksPage() {
                 </TableCell>
                 <TableCell><div className="space-y-2"><div className="flex justify-between items-center text-[9px] font-black uppercase text-slate-400"><span>Progress</span><span className="text-primary font-bold">{task.progress}%</span></div><Progress value={task.progress} className="h-1.5 shadow-inner" /></div></TableCell>
                 <TableCell><span className="text-[10px] font-black uppercase text-slate-500 tracking-widest">{task.creatorName}</span></TableCell>
-                <TableCell><div className="flex items-center gap-2"><Calendar className="h-3.5 w-3.5 text-slate-400" /><span className="text-xs font-black text-slate-700">{task.deadline ? format(parseISO(task.deadline), 'dd/MM/yyyy') : '—'}</span></div></TableCell>
+                <TableCell><div className="flex items-center gap-2"><Calendar className="h-3.5 w-3.5 text-slate-400" /><span className="text-xs font-black text-slate-700">{task.deadline ? format(parseISO(task.deadline), 'dd-MM-yyyy') : '—'}</span></div></TableCell>
                 <TableCell className="text-right pr-6"><Button variant="ghost" size="icon" className="h-10 w-10 text-primary rounded-xl" onClick={() => setViewingContractId(task.id)} title="Dettagli Pratica"><Eye className="h-5 w-5" /></Button></TableCell>
               </TableRow>
               
@@ -654,7 +655,7 @@ export default function OfficeTasksPage() {
                                         <Button variant="ghost" size="icon" className="h-6 w-6 text-slate-400" onClick={() => moveCheckItem(task.id, idx, chkIdx, 'up')}><ChevronUp className="h-3 w-3" /></Button>
                                         <Button variant="ghost" size="icon" className="h-6 w-6 text-slate-400" onClick={() => moveCheckItem(task.id, idx, chkIdx, 'down')}><ChevronDown className="h-3 w-3" /></Button>
                                         <Button variant="ghost" size="icon" className="h-6 w-6 text-primary" onClick={() => { setEditingCheckId(chk.id); setEditingCheckLabel(chk.label); }}><Edit2 className="h-3 w-3" /></Button>
-                                        <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => handleRemoveCheckItem(task.id, idx, chk.id)}><Trash2 className="h-3 w-3" /></Button>
+                                        <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => handleRemoveCheckItem(task.id, idx, chk.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
                                       </div>
                                     </div>
                                   ))}
