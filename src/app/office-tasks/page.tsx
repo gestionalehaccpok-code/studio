@@ -246,7 +246,7 @@ export default function OfficeTasksPage() {
         item.operationalChecklist = subList;
 
         if (item.status !== 'suspended') {
-          const completedCount = subList.filter((c: any) => i.completed).length;
+          const completedCount = subList.filter((c: any) => c.completed).length;
           const totalCount = subList.length;
           if (completedCount === totalCount && totalCount > 0) item.status = 'completed';
           else if (completedCount > 0) item.status = 'in_progress';
@@ -824,7 +824,7 @@ export default function OfficeTasksPage() {
                               <p className="text-[9px] font-black text-primary uppercase">Scadenza Tecnica Lavorazione</p>
                               <p className="font-black text-xs text-red-600">{selectedViewContract?.technicalDeadline ? format(parseISO(selectedViewContract.technicalDeadline), 'dd-MM-yyyy') : 'NON DEFINITA'}</p>
                             </div>
-                            <div><p className="text-[9px] font-black text-slate-400 uppercase">Creato Da</p><p className="font-bold text-xs uppercase text-primary">{users.find(u=>u.id===selectedViewContract?.createdBy)?.name}</p></div>
+                            <div><p className="text-[9px] font-black text-slate-400 uppercase">Creato Da</p><p className="font-bold text-xs uppercase text-primary">{allUsers.find(u=>u.id===selectedViewContract?.createdBy)?.name}</p></div>
                           </div>
                         </Card>
                       </div>
@@ -876,7 +876,7 @@ export default function OfficeTasksPage() {
                                   {item.trainees.map((t, tIdx) => (
                                     <div key={tIdx} className="p-4 bg-slate-50 rounded-2xl flex flex-col gap-1 border border-slate-100">
                                       <div className="flex items-center justify-between"><span className="font-black text-xs text-slate-700 uppercase">{t.name}</span>{t.isFree && <Badge className="bg-green-600 text-[8px] h-4">OMAGGIO</Badge>}</div>
-                                      <div className="grid grid-cols-2 gap-2 text-[9px] font-bold text-slate-500 uppercase"><span>Mansione: {t.jobRole || 'N/D'}</span><span className="text-right">{t.birthPlace}, {t.birthDate}</span></div>
+                                      <div className="grid grid-cols-2 gap-2 text-[9px] font-bold text-slate-500 uppercase"><span>Mansione: {t.jobRole || 'N/D'}</span><span className="text-right">{t.birthPlace}, {t.birthDate ? format(parseISO(t.birthDate), 'dd-MM-yyyy') : '—'}</span></div>
                                       <div className="pt-1 mt-1 border-t border-slate-200 flex items-center gap-3">{t.email && <span className="text-[9px] flex items-center gap-1 lowercase"><Mail className="h-2.5 w-2.5" /> {t.email}</span>}{t.phone && <span className="text-[9px] flex items-center gap-1"><Phone className="h-2.5 w-2.5" /> {t.phone}</span>}</div>
                                     </div>
                                   ))}
@@ -1038,7 +1038,7 @@ export default function OfficeTasksPage() {
                           </div>
                           <div className="flex-1 text-right">
                             <p className="text-[9px] font-black uppercase text-slate-400 mb-12 tracking-widest">Per Accettazione Chemichal S.p.A.</p>
-                            <p className="text-sm font-black text-slate-800 uppercase">{users.find(u => u.id === selectedViewContract?.createdBy)?.name}</p>
+                            <p className="text-sm font-black text-slate-800 uppercase">{allUsers.find(u => u.id === selectedViewContract?.createdBy)?.name}</p>
                           </div>
                         </div>
 
@@ -1069,7 +1069,7 @@ export default function OfficeTasksPage() {
                                     {item.trainees?.map((t, tIdx) => (
                                       <TableRow key={tIdx} className="border-b border-slate-100">
                                         <TableCell className="font-black text-[10px] uppercase py-3">{t.name} {t.isFree && <span className="ml-2 text-[7px] text-green-600">(OMAGGIO)</span>}</TableCell>
-                                        <TableCell className="text-[9px] font-medium text-slate-600 uppercase">{t.birthPlace}, {t.birthDate}</TableCell>
+                                        <TableCell className="text-[9px] font-medium text-slate-600 uppercase">{t.birthPlace}, {t.birthDate ? format(parseISO(t.birthDate), 'dd-MM-yyyy') : '—'}</TableCell>
                                         <TableCell className="text-[9px] font-bold text-slate-700 uppercase">{t.jobRole}</TableCell>
                                         <TableCell>
                                           <div className="flex flex-col text-[8px] text-slate-500 gap-0.5">

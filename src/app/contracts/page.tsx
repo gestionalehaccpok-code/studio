@@ -611,7 +611,7 @@ export default function ContrattiPage() {
         const isDone = !subList[cIdx].completed;
         subList[cIdx] = { 
           ...subList[cIdx], 
-          completed: isDone, 
+          completed: isDone,
           completedAt: isDone ? format(new Date(), 'dd-MM-yyyy HH:mm') : null,
           completedBy: isDone ? currentUserProfile.name : null
         };
@@ -1549,7 +1549,7 @@ export default function ContrattiPage() {
                                         <p className="text-xs font-black uppercase truncate">{t.name}</p>
                                         {t.isFree && <Badge className="bg-green-600 text-[8px] h-4">OMAGGIO</Badge>}
                                       </div>
-                                      <p className="text-[9px] font-bold text-muted-foreground uppercase">{t.jobRole} • {t.birthPlace} ({t.birthDate})</p>
+                                      <p className="text-[9px] font-bold text-muted-foreground uppercase">{t.jobRole} • {t.birthPlace} ({t.birthDate ? format(parseISO(t.birthDate), 'dd-MM-yyyy') : '—'})</p>
                                     </div>
                                     <div className="flex gap-1 opacity-0 group-hover/t:opacity-100 transition-opacity">
                                       <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => { setTraineeForm({...t}); setEditingTraineeId({ itemIdx: idx, traineeId: t.id! }); }}><Edit2 className="h-4 w-4" /></Button>
@@ -2394,7 +2394,7 @@ export default function ContrattiPage() {
                                   {item.trainees.map((t, tIdx) => (
                                     <div key={tIdx} className="p-4 bg-slate-50 rounded-2xl flex flex-col gap-1 border border-slate-100">
                                       <div className="flex items-center justify-between"><span className="font-black text-xs text-slate-700 uppercase">{t.name}</span>{t.isFree && <Badge className="bg-green-600 text-[8px] h-4">OMAGGIO</Badge>}</div>
-                                      <div className="grid grid-cols-2 gap-2 text-[9px] font-bold text-slate-500 uppercase"><span>Mansione: {t.jobRole || 'N/D'}</span><span className="text-right">{t.birthPlace}, {t.birthDate}</span></div>
+                                      <div className="grid grid-cols-2 gap-2 text-[9px] font-bold text-slate-500 uppercase"><span>Mansione: {t.jobRole || 'N/D'}</span><span className="text-right">{t.birthPlace}, {t.birthDate ? format(parseISO(t.birthDate), 'dd-MM-yyyy') : '—'}</span></div>
                                       <div className="pt-1 mt-1 border-t border-slate-200 flex items-center gap-3">{t.email && <span className="text-[9px] flex items-center gap-1 lowercase"><Mail className="h-2.5 w-2.5" /> {t.email}</span>}{t.phone && <span className="text-[9px] flex items-center gap-1"><Phone className="h-2.5 w-2.5" /> {t.phone}</span>}</div>
                                     </div>
                                   ))}
@@ -2590,7 +2590,7 @@ export default function ContrattiPage() {
                                     {item.trainees?.map((t, tIdx) => (
                                       <TableRow key={tIdx} className="border-b border-slate-100">
                                         <TableCell className="font-black text-[10px] uppercase py-3">{t.name} {t.isFree && <span className="ml-2 text-[7px] text-green-600">(OMAGGIO)</span>}</TableCell>
-                                        <TableCell className="text-[9px] font-medium text-slate-600 uppercase">{t.birthPlace}, {t.birthDate}</TableCell>
+                                        <TableCell className="text-[9px] font-medium text-slate-600 uppercase">{t.birthPlace}, {t.birthDate ? format(parseISO(t.birthDate), 'dd-MM-yyyy') : '—'}</TableCell>
                                         <TableCell className="text-[9px] font-bold text-slate-700 uppercase">{t.jobRole}</TableCell>
                                         <TableCell>
                                           <div className="flex flex-col text-[8px] text-slate-500 gap-0.5">

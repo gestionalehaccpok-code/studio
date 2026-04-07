@@ -524,6 +524,7 @@ export default function ScadenzarioPage() {
           toast({ title: "Dati Estratti con AI", description: "Verifica e aggiungi il corsista." });
         }
       } catch (err) {
+        console.error(err);
         toast({ title: "Errore Scansione", variant: "destructive" });
       } finally {
         setIsScanningTrainees(false);
@@ -1181,7 +1182,7 @@ export default function ScadenzarioPage() {
                                     <div className="flex items-center gap-2">
                                       <p className="text-xs font-black uppercase truncate">{t.name}</p>
                                     </div>
-                                    <p className="text-[9px] font-bold text-muted-foreground uppercase">{t.jobRole} • {t.birthPlace} ({t.birthDate})</p>
+                                    <p className="text-[9px] font-bold text-muted-foreground uppercase">{t.jobRole} • {t.birthPlace} ({t.birthDate ? format(parseISO(t.birthDate), 'dd-MM-yyyy') : '—'})</p>
                                   </div>
                                   <div className="flex gap-1 opacity-0 group-hover/t:opacity-100 transition-opacity">
                                     <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => startEditTrainee(item.id, t)}><Edit2 className="h-4 w-4" /></Button>
@@ -1296,7 +1297,7 @@ export default function ScadenzarioPage() {
                       <div className="space-y-1">
                         <Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Luogo e Data Nascita</Label>
                         <p className="text-xs font-medium uppercase text-slate-600">
-                          {selectedManageItem.traineeDetails.birthPlace || 'N/D'} • {selectedManageItem.traineeDetails.birthDate || 'N/D'}
+                          {selectedManageItem.traineeDetails.birthPlace || 'N/D'} • {selectedManageItem.traineeDetails.birthDate ? format(parseISO(selectedManageItem.traineeDetails.birthDate), 'dd-MM-yyyy') : 'N/D'}
                         </p>
                       </div>
                       <div className="space-y-1">
