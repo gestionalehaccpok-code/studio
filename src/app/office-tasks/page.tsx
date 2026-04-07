@@ -470,7 +470,7 @@ export default function OfficeTasksPage() {
       case 'completed': return <Badge className="bg-green-600 uppercase text-[9px] font-black px-3 h-6">Completato</Badge>;
       case 'in_progress': return <Badge variant="outline" className="text-blue-600 border-blue-200 bg-blue-50 uppercase text-[9px] font-black px-3 h-6">In Lavorazione</Badge>;
       case 'suspended': return <Badge variant="outline" className="text-orange-600 border-orange-200 bg-orange-50 uppercase text-[9px] font-black px-3 h-6">Sospeso</Badge>;
-      default: return <Badge variant="outline" className="text-slate-500 border-slate-200 bg-slate-50 uppercase text-[9px] font-black px-3 h-6">In Attesa</Badge>;
+      default: return <Badge variant="outline" className="text-slate-500 border-sidebar-border bg-slate-50 uppercase text-[9px] font-black px-3 h-6">In Attesa</Badge>;
     }
   };
 
@@ -583,7 +583,7 @@ export default function OfficeTasksPage() {
                                   <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400" onClick={() => moveCheckItem(task.id, 'global', cIdx, 'up')}><ChevronUp className="h-3 w-3" /></Button>
                                   <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400" onClick={() => moveCheckItem(task.id, 'global', cIdx, 'down')}><ChevronDown className="h-3 w-3" /></Button>
                                   <Button variant="ghost" size="icon" className="h-7 w-7 text-primary" onClick={() => { setEditingCheckId(item.id); setEditingCheckLabel(item.label); }}><Edit2 className="h-3 w-3" /></Button>
-                                  <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleRemoveCheckItem(task.id, 'global', item.id)}><Trash2 className="h-3 w-3" /></Button>
+                                  <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleRemoveCheckItem(task.id, 'global', item.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
                                 </div>
                               </div>
                             ))}
@@ -698,7 +698,7 @@ export default function OfficeTasksPage() {
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="flex flex-1 flex-wrap items-center gap-6">
                 <div className="relative flex-1 min-w-[250px]"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Cerca azienda o protocollo..." className="pl-9 h-11 border-none bg-white shadow-inner rounded-xl text-sm font-bold" value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} /></div>
-                <div className="flex items-center gap-4 border-l pl-6"><div className="flex items-center space-x-2"><Label htmlFor="toggle-all" className="text-[10px] font-black uppercase text-slate-500 cursor-pointer">Visualizza Carico Totale Ufficio</Label><Switch id="toggle-all" disabled={!isAdminOrOffice} checked={showAllOfficeTasks} onCheckedChange={setShowAllOfficeTasks} /></div></div>
+                <div className="flex items-center gap-4 border-l pl-6"><div className="flex items-center space-x-2"><Label htmlFor="toggle-all" className="text-[10px] font-black uppercase text-sidebar-foreground cursor-pointer">Visualizza Carico Totale Ufficio</Label><Switch id="toggle-all" disabled={!isAdminOrOffice} checked={showAllOfficeTasks} onCheckedChange={setShowAllOfficeTasks} /></div></div>
                 <div className="w-[180px]"><Select value={consultantFilter} onValueChange={setConsultantFilter}><SelectTrigger className="h-11 rounded-xl bg-white border-none shadow-inner text-sm font-bold"><SelectValue placeholder="Filtra Consulente" /></SelectTrigger><SelectContent><SelectItem value="all">Tutti i consulenti</SelectItem>{users.filter(u => u.role !== 'ufficio').map(u => (<SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>))}</SelectContent></Select></div>
               </div>
             </div>
@@ -824,7 +824,7 @@ export default function OfficeTasksPage() {
                               <p className="text-[9px] font-black text-primary uppercase">Scadenza Tecnica Lavorazione</p>
                               <p className="font-black text-xs text-red-600">{selectedViewContract?.technicalDeadline ? format(parseISO(selectedViewContract.technicalDeadline), 'dd-MM-yyyy') : 'NON DEFINITA'}</p>
                             </div>
-                            <div><p className="text-[9px] font-black text-slate-400 uppercase">Creato Da</p><p className="font-bold text-xs uppercase text-primary">{allUsers.find(u=>u.id===selectedViewContract?.createdBy)?.name}</p></div>
+                            <div><p className="text-[9px] font-black text-slate-400 uppercase">Creato Da</p><p className="font-bold text-xs uppercase text-primary">{users.find(u=>u.id===selectedViewContract?.createdBy)?.name}</p></div>
                           </div>
                         </Card>
                       </div>
@@ -1038,7 +1038,7 @@ export default function OfficeTasksPage() {
                           </div>
                           <div className="flex-1 text-right">
                             <p className="text-[9px] font-black uppercase text-slate-400 mb-12 tracking-widest">Per Accettazione Chemichal S.p.A.</p>
-                            <p className="text-sm font-black text-slate-800 uppercase">{allUsers.find(u => u.id === selectedViewContract?.createdBy)?.name}</p>
+                            <p className="text-sm font-black text-slate-800 uppercase">{users.find(u => u.id === selectedViewContract?.createdBy)?.name}</p>
                           </div>
                         </div>
 
