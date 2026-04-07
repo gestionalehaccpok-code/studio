@@ -86,7 +86,7 @@ import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import { format, parseISO, addMonths, addDays, differenceInDays, isWithinInterval, startOfDay, endOfDay, isValid, startOfMonth, endOfMonth } from "date-fns";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Contract, Client, TraineeInfo, ContractLineItem, Service, Installment, PaymentEntry, PaymentStatus, OperationalChecklistItem, User as SystemUser, Quote, TaxDocument, ChecklistTemplate } from "@/lib/types";
+import { Contract, Client, TraineeInfo, ContractLineItem, Service, Installment, PaymentEntry, PaymentStatus, OperationalChecklistItem, SystemUser, Quote, TaxDocument, ChecklistTemplate } from "@/lib/types";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
@@ -1254,18 +1254,18 @@ export default function ContrattiPage() {
                                         <Archive className="h-4 w-4" />
                                       </Button>
                                     )}
+                                  </>
+                                )}
 
-                                    {isSuperadmin && (
-                                      <>
-                                        <AlertDialog>
-                                          <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger>
-                                          <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl">
-                                            <AlertDialogHeader><div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div><AlertDialogTitle className="text-2xl font-black">Elimina Pratica</AlertDialogTitle><AlertDialogDescription>Stai per eliminare definitivamente il contratto <strong>{job.id}</strong>. Azione irreversibile.</AlertDialogDescription></AlertDialogHeader>
-                                            <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-[2.5rem] border-t flex gap-2"><AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel><AlertDialogAction onClick={() => deleteJob(job.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina</AlertDialogAction></AlertDialogFooter>
-                                          </AlertDialogContent>
-                                        </AlertDialog>
-                                      </>
-                                    )}
+                                {(isAdminOrOffice || (job.status === 'draft' && (currentUserProfile?.role === 'consulente' || currentUserProfile?.role === 'capo area'))) && (
+                                  <>
+                                    <AlertDialog>
+                                      <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger>
+                                      <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl">
+                                        <AlertDialogHeader><div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div><AlertDialogTitle className="text-2xl font-black">Elimina Pratica</AlertDialogTitle><AlertDialogDescription>Stai per eliminare definitivamente il contratto <strong>{job.id}</strong>. Azione irreversibile.</AlertDialogDescription></AlertDialogHeader>
+                                        <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-[2.5rem] border-t flex gap-2"><AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel><AlertDialogAction onClick={() => deleteJob(job.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina</AlertDialogAction></AlertDialogFooter>
+                                      </AlertDialogContent>
+                                    </AlertDialog>
                                   </>
                                 )}
                               </div>
@@ -1406,11 +1406,8 @@ export default function ContrattiPage() {
                         </div>
                         <div className="grid grid-cols-1 gap-4">
                           {quotes.filter(q => {
-                            // Solo preventivi in attesa
                             if (q.status !== 'pending') return false;
-                            // Filtro visibilità per ruolo
                             if (!isAdminOrOffice && !myIdentityAliases.includes(q.createdBy)) return false;
-                            // Filtro ricerca testuale
                             const matchesSearch = q.clientName.toLowerCase().includes(quoteSearch.toLowerCase()) || q.id.toLowerCase().includes(quoteSearch.toLowerCase());
                             return matchesSearch;
                           }).map(q => (
@@ -1912,7 +1909,7 @@ export default function ContrattiPage() {
                       <ShieldCheck className="h-5 w-5 text-blue-600" /> Checklist Amministrativa Globale
                     </h4>
                     <Button variant="ghost" size="sm" className="h-8 text-[10px] font-black uppercase text-blue-600 hover:bg-blue-50" onClick={() => { setTargetTemplateContractId(selectedOperationalContract!.id); setTargetTemplateItemIdx('global'); setIsTemplateModalOpen(true); }}>
-                      <FolderPlus className="h-3.5 w-3.5 mr-1.5" /> Importa Template
+                      <FolderPlus className="h-3 w-3 mr-1.5" /> Importa Template
                     </Button>
                   </div>
                   <div className="grid gap-3">
@@ -2034,7 +2031,6 @@ export default function ContrattiPage() {
             </DialogHeader>
             <ScrollArea className="flex-1 bg-slate-50/30">
               <div className="p-10 space-y-10">
-                {/* Stats Finanziarie */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                   <Card className="p-6 bg-white border-none shadow-sm rounded-3xl">
                     <p className="text-[10px] font-black uppercase text-slate-400 mb-1">Totale Contratto (Lordo)</p>
@@ -2051,7 +2047,6 @@ export default function ContrattiPage() {
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
-                  {/* Registrazione Pagamenti - Solo Admin/Office */}
                   <div className="space-y-6">
                     <h4 className="text-sm font-black uppercase text-slate-800 flex items-center gap-2 border-b pb-3">
                       <Wallet className="h-5 w-5 text-green-600" /> Storico Incassi e Registrazione
@@ -2120,7 +2115,6 @@ export default function ContrattiPage() {
                     </div>
                   </div>
 
-                  {/* Piano Rateale */}
                   <div className="space-y-6">
                     <div className="flex items-center justify-between border-b pb-3">
                       <h4 className="text-sm font-black uppercase text-slate-800 flex items-center gap-2">
