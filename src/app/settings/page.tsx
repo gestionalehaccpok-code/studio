@@ -1125,8 +1125,8 @@ export default function SettingsPage() {
                       id="srvIva"
                       type="number" 
                       className="h-11 pl-9 rounded-xl bg-primary/5 border-none shadow-inner font-black text-primary" 
-                      value={serviceForm.taxRate || 22} 
-                      onChange={e => setServiceForm({...serviceForm, taxRate: parseInt(e.target.value) || 0})} 
+                      value={serviceForm.taxRate ?? 22} 
+                      onChange={e => setServiceForm({...serviceForm, taxRate: parseInt(e.target.value) ?? 0})} 
                     />
                   </div>
                 </div>
