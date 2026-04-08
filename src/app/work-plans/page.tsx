@@ -131,6 +131,15 @@ export default function WorkPlansPage() {
     return workPlans.filter(p => p.createdBy === currentUserProfile.id);
   }, [workPlans, currentUserProfile, isAdminOrOffice]);
 
+  // Set of uniqueIds present in any active work plan
+  const plannedItemIdsSet = useMemo(() => {
+    const set = new Set<string>();
+    workPlans.filter(p => p.status !== 'completed').forEach(plan => {
+      plan.itemIds?.forEach(id => set.add(id));
+    });
+    return set;
+  }, [workPlans]);
+
   const availableMovements = useMemo(() => {
     if (!isMounted || isJobsLoading) return [];
     const items: any[] = [];
@@ -158,6 +167,7 @@ export default function WorkPlansPage() {
           if (!item.plannedDeadline || item.status === 'completed' || item.status === 'not_renewed') return;
           
           const uniqueId = `${job.id}-${index}`;
+          // Se la scadenza è già in QUESTO piano, non mostrarla nel browser di destra
           if (activePlan?.itemIds?.includes(uniqueId)) return;
 
           const isSampling = ['TAMPONI', 'ACQUA', 'ALIMENTI'].includes(item.serviceId);
@@ -197,9 +207,14 @@ export default function WorkPlansPage() {
     if (!activePlan || !activePlan.itemIds || activePlan.itemIds.length === 0) return [];
     const resolvedItems: any[] = [];
     activePlan.itemIds.forEach(uniqueId => {
-      const parts = uniqueId.split('-');
-      const job = jobs.find(j => j.id === parts[0]);
-      const itemIdx = parseInt(parts[1]);
+      // FIX: Il protocollo contratto può contenere trattini, usiamo lastIndexOf
+      const lastDashIndex = uniqueId.lastIndexOf('-');
+      if (lastDashIndex === -1) return;
+
+      const jobId = uniqueId.substring(0, lastDashIndex);
+      const itemIdx = parseInt(uniqueId.substring(lastDashIndex + 1));
+      
+      const job = jobs.find(j => j.id === jobId);
       if (job?.items?.[itemIdx]) {
         const item = job.items[itemIdx];
         const client = clients.find(c => c.id === job.clientId);
@@ -220,9 +235,14 @@ export default function WorkPlansPage() {
     if (!viewingPlan || !viewingPlan.itemIds || viewingPlan.itemIds.length === 0) return [];
     const resolvedItems: any[] = [];
     viewingPlan.itemIds.forEach(uniqueId => {
-      const parts = uniqueId.split('-');
-      const job = jobs.find(j => j.id === parts[0]);
-      const itemIdx = parseInt(parts[1]);
+      // FIX: Il protocollo contratto può contenere trattini, usiamo lastIndexOf
+      const lastDashIndex = uniqueId.lastIndexOf('-');
+      if (lastDashIndex === -1) return;
+
+      const jobId = uniqueId.substring(0, lastDashIndex);
+      const itemIdx = parseInt(uniqueId.substring(lastDashIndex + 1));
+
+      const job = jobs.find(j => j.id === jobId);
       if (job?.items?.[itemIdx]) {
         const item = job.items[itemIdx];
         const client = clients.find(c => c.id === job.clientId);
@@ -311,7 +331,7 @@ export default function WorkPlansPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8 pb-12 animate-in fade-in slide-in-from-bottom-4">
           {accessiblePlans.map(plan => (
             <Card key={plan.id} className="p-8 rounded-[2.5rem] bg-white border-none shadow-xl hover:shadow-2xl transition-all group flex flex-col gap-6 relative overflow-hidden">
-              <div className="absolute top-0 left-0 w-full h-1.5 bg-primary/10"><div className="h-full bg-primary" style={{ width: `${plan.itemIds?.length ? Math.round(((plan.completedItemIds?.length || 0) / plan.itemIds.length) * 100) : 0}%` }} /></div>
+              <div className="absolute top-0 left-0 w-full h-1.5 bg-slate-100"><div className="h-full bg-primary" style={{ width: `${plan.itemIds?.length ? Math.round(((plan.completedItemIds?.length || 0) / plan.itemIds.length) * 100) : 0}%` }} /></div>
               <div className="flex items-center justify-between">
                 <div className="p-3 bg-slate-50 text-primary rounded-2xl border"><CalendarRange className="h-6 w-6" /></div>
                 <Badge variant="outline" className="text-[9px] font-black uppercase border-primary/20 bg-primary/5 text-primary">{plan.status}</Badge>
@@ -325,7 +345,7 @@ export default function WorkPlansPage() {
                 <div className="flex gap-2">
                   <Button variant="ghost" size="icon" className="h-10 w-10 text-destructive rounded-xl hover:bg-red-50" onClick={() => deleteWorkPlan(plan.id)}><Trash2 className="h-5 w-5" /></Button>
                   <Button variant="ghost" size="icon" className="h-10 w-10 text-primary rounded-xl border border-primary/10 hover:bg-primary/5" onClick={() => setViewPlanId(plan.id)} title="Esegui Piano"><Eye className="h-5 w-5" /></Button>
-                  <Button variant="outline" size="icon" className="h-10 w-10 rounded-xl shadow-sm" onClick={() => setActivePlanId(plan.id)} title="Modifica Composizione"><Settings2 className="h-5 w-5" /></Button>
+                  <Button variant="outline" size="icon" className="h-10 w-10 rounded-xl shadow-sm" onClick={() => setActivePlanId(plan.id)} title="Gestisci Composizione"><Settings2 className="h-5 w-5" /></Button>
                 </div>
               </div>
             </Card>
@@ -338,51 +358,68 @@ export default function WorkPlansPage() {
             <DialogHeader className="p-8 border-b bg-slate-50/50">
               <div className="flex items-center gap-4">
                 <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><Plus className="h-8 w-8" /></div>
-                <div><DialogTitle className="text-2xl font-black">Aggiungi allo Scadenzario</DialogTitle><p className="text-[10px] font-black uppercase text-primary mt-1">Configura il piano: {activePlan?.title}</p></div>
+                <div><DialogTitle className="text-2xl font-black">Composizione Piano di Lavoro</DialogTitle><p className="text-[10px] font-black uppercase text-primary mt-1">Configura il piano: {activePlan?.title}</p></div>
               </div>
             </DialogHeader>
             <div className="flex-1 flex overflow-hidden">
               <div className="w-[450px] border-r bg-white flex flex-col">
-                <div className="p-6 border-b bg-slate-50/30 flex justify-between items-center"><h4 className="text-xs font-black uppercase text-slate-500">Sequenza Selezionata</h4><Badge className="bg-primary text-[10px]">{activePlanItems.length}</Badge></div>
+                <div className="p-6 border-b bg-slate-50/30 flex justify-between items-center"><h4 className="text-xs font-black uppercase text-slate-500">Sequenza Lavorazioni</h4><Badge className="bg-primary text-[10px]">{activePlanItems.length}</Badge></div>
                 <ScrollArea className="flex-1">
                   <div className="p-6 space-y-3">
                     {activePlanItems.map((item, idx) => (
-                      <div key={item.uniqueId} className="p-4 bg-white border-2 rounded-2xl flex items-center gap-4 group">
+                      <div key={item.uniqueId} className="p-4 bg-white border-2 rounded-2xl flex items-center gap-4 group hover:ring-2 ring-primary/5 transition-all">
                         <div className="flex flex-col gap-0.5 shrink-0 bg-slate-50 p-1 rounded-lg border">
                           <Button variant="ghost" size="icon" className="h-6 w-6" disabled={idx === 0} onClick={() => moveItem(idx, 'up')}><ChevronUp className="h-4 w-4" /></Button>
                           <Button variant="ghost" size="icon" className="h-6 w-6" disabled={idx === activePlanItems.length - 1} onClick={() => moveItem(idx, 'down')}><ChevronDown className="h-4 w-4" /></Button>
                         </div>
                         <div className="flex-1 min-w-0">
                           <p className="font-black text-xs text-slate-800 uppercase truncate">{item.clientName}</p>
-                          <p className="text-[10px] font-bold text-muted-foreground uppercase truncate">{item.serviceName}</p>
+                          <p className="text-[10px] font-bold text-muted-foreground uppercase truncate leading-tight">{item.serviceName}</p>
+                          <div className="flex items-center gap-3 mt-2 text-[9px] font-black uppercase">
+                            <span className="text-primary bg-primary/5 px-1.5 rounded">{safeFormatDate(item.deadline)}</span>
+                            <span className="text-slate-400">{item.city}</span>
+                          </div>
                         </div>
                         <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100" onClick={() => removeItemFromPlan(item.uniqueId)}><Trash2 className="h-4 w-4" /></Button>
                       </div>
                     ))}
+                    {activePlanItems.length === 0 && (
+                      <div className="py-20 text-center text-muted-foreground italic text-xs uppercase font-bold opacity-30">Nessuna lavorazione inserita</div>
+                    )}
                   </div>
                 </ScrollArea>
               </div>
               <div className="flex-1 flex flex-col bg-slate-50/30">
                 <div className="p-6 border-b bg-white space-y-4">
-                  <div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Filtra scadenze..." className="pl-9 h-11 rounded-xl bg-slate-50 border-none" value={browserSearch} onChange={e=>setBrowserSearch(e.target.value)} /></div>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Dal</Label><Input type="date" className="h-9" value={browserDateFrom} onChange={e=>setBrowserDateFrom(e.target.value)} /></div>
-                    <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Al</Label><Input type="date" className="h-9" value={browserDateTo} onChange={e=>setBrowserDateTo(e.target.value)} /></div>
+                  <div className="flex items-center justify-between"><h4 className="text-xs font-black uppercase text-slate-500">Aggiungi dallo Scadenzario</h4><Badge variant="outline" className="text-[10px] font-black">{availableMovements.length} Disponibili</Badge></div>
+                  <div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Cerca azienda o servizio..." className="pl-9 h-11 rounded-xl bg-slate-50 border-none shadow-inner" value={browserSearch} onChange={e=>setBrowserSearch(e.target.value)} /></div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Dal</Label><Input type="date" className="h-9 rounded-lg" value={browserDateFrom} onChange={e=>setBrowserDateFrom(e.target.value)} /></div>
+                    <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Al</Label><Input type="date" className="h-9 rounded-lg" value={browserDateTo} onChange={e=>setBrowserDateTo(e.target.value)} /></div>
+                    <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Tipo</Label>
+                      <Select value={browserTypeFilter} onValueChange={setBrowserTypeFilter}>
+                        <SelectTrigger className="h-9 rounded-lg"><SelectValue /></SelectTrigger>
+                        <SelectContent><SelectItem value="all">Tutti</SelectItem><SelectItem value="service">Servizi</SelectItem><SelectItem value="sampling">Campionamenti</SelectItem></SelectContent>
+                      </Select>
+                    </div>
                   </div>
                 </div>
                 <ScrollArea className="flex-1">
                   <div className="p-6 grid grid-cols-1 gap-3">
                     {availableMovements.map(m => (
-                      <Card key={m.uniqueId} className="p-4 rounded-2xl hover:border-primary cursor-pointer transition-all bg-white group flex items-center justify-between" onClick={() => addItemToPlan(m.uniqueId)}>
-                        <div><p className="font-black text-[11px] uppercase text-slate-800">{m.clientName}</p><p className="text-[10px] font-bold text-muted-foreground uppercase">{m.serviceName}</p><div className="flex items-center gap-2 mt-2"><span className="text-[9px] font-black text-primary bg-primary/5 px-1.5 py-0.5 rounded">{safeFormatDate(m.deadline)}</span><span className="text-[9px] font-bold text-slate-400 uppercase">{m.city}</span></div></div>
-                        <div className="h-10 w-10 rounded-xl bg-slate-50 border flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-all"><Plus className="h-5 w-5" /></div>
+                      <Card key={m.uniqueId} className="p-5 rounded-3xl hover:border-primary cursor-pointer transition-all bg-white group flex items-center justify-between border-2 border-transparent shadow-sm" onClick={() => addItemToPlan(m.uniqueId)}>
+                        <div><p className="font-black text-xs uppercase text-slate-800 leading-tight">{m.clientName}</p><p className="text-[10px] font-bold text-muted-foreground uppercase mt-1">{m.serviceName}</p><div className="flex items-center gap-3 mt-3"><span className="text-[9px] font-black text-primary bg-primary/5 px-2 py-0.5 rounded-full">{safeFormatDate(m.deadline)}</span><span className="text-[9px] font-black text-slate-400 uppercase flex items-center gap-1"><MapPin className="h-3 w-3" /> {m.city}</span></div></div>
+                        <div className="h-12 w-12 rounded-2xl bg-slate-50 border flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-all shadow-sm"><Plus className="h-6 w-6" /></div>
                       </Card>
                     ))}
+                    {availableMovements.length === 0 && (
+                      <div className="py-20 text-center text-muted-foreground opacity-40 uppercase font-black text-xs">Nessuna scadenza trovata per i filtri impostati</div>
+                    )}
                   </div>
                 </ScrollArea>
               </div>
             </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50"><Button onClick={()=>setActivePlanId(null)} className="font-black px-12 h-12 rounded-xl">Chiudi Configurazione</Button></DialogFooter>
+            <DialogFooter className="p-8 border-t bg-slate-50/50"><Button onClick={()=>setActivePlanId(null)} className="font-black px-12 h-12 rounded-xl bg-primary text-white shadow-lg">Chiudi Configurazione</Button></DialogFooter>
           </DialogContent>
         </Dialog>
 
@@ -429,14 +466,14 @@ export default function WorkPlansPage() {
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pt-6 border-t border-slate-100">
                           <div className="space-y-1"><p className="text-[9px] font-black uppercase text-slate-400">Ubicazione</p><div className="flex items-start gap-2"><MapPin className="h-4 w-4 text-primary mt-0.5 shrink-0" /><p className="text-xs font-bold text-slate-600 uppercase leading-tight">{item.address}, {item.city}</p></div></div>
                           <div className="space-y-1"><p className="text-[9px] font-black uppercase text-slate-400">Contatti</p><div className="flex flex-col gap-1">{item.phone && <div className="flex items-center gap-2 text-xs font-bold text-slate-600"><Phone className="h-3.5 w-3.5 text-primary" /> {item.phone}</div>}{item.email && <div className="flex items-center gap-2 text-xs font-bold text-slate-600"><Mail className="h-3.5 w-3.5 text-primary" /> {item.email}</div>}</div></div>
-                          <div className="flex items-end justify-end"><Button variant="outline" size="sm" className="rounded-xl font-black text-[10px] uppercase h-10 px-5 gap-2" onClick={() => router.push(`/clients?id=${item.clientId}`)}>Vai a Scheda Cliente <ArrowUpRight className="h-4 w-4" /></Button></div>
+                          <div className="flex items-end justify-end"><Button variant="outline" size="sm" className="rounded-xl font-black text-[10px] uppercase h-10 px-5 gap-2" onClick={() => router.push(`/clients?id=${item.clientId}`)}>Scheda Cliente <ArrowUpRight className="h-4 w-4" /></Button></div>
                         </div>
                       </div>
                     </div>
                   </Card>
                 ))}
                 {viewingPlanItems.length === 0 && (
-                  <div className="py-20 text-center text-muted-foreground italic">Nessuna attività inserita in questo piano.</div>
+                  <div className="py-20 text-center text-muted-foreground italic uppercase font-black text-xs opacity-20">Nessuna attività inserita in questo piano.</div>
                 )}
               </div>
             </ScrollArea>
