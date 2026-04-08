@@ -173,13 +173,13 @@ export default function CollectionsPage() {
     }).filter(j => j.residual > 0.01);
   }, [jobs, clients, isMounted, currentUserProfile, myIdentityAliases, users, isAdminOrOffice]);
 
-  // Logica filtri geografici collegati
+  // Logica filtri geografici collegati con protezione contro valori vuoti
   const availableProvinces = useMemo(() => {
     let filtered = accessibleCollections;
     if (regionFilter !== "all") {
       filtered = filtered.filter(c => PROVINCE_TO_REGION[c.clientProvince] === regionFilter);
     }
-    return Array.from(new Set(filtered.map(c => c.clientProvince))).sort();
+    return Array.from(new Set(filtered.map(c => c.clientProvince).filter(Boolean))).sort();
   }, [accessibleCollections, regionFilter]);
 
   const availableCities = useMemo(() => {
@@ -190,7 +190,7 @@ export default function CollectionsPage() {
     if (provinceFilter !== "all") {
       filtered = filtered.filter(c => c.clientProvince === provinceFilter);
     }
-    return Array.from(new Set(filtered.map(c => c.clientCity))).sort();
+    return Array.from(new Set(filtered.map(c => c.clientCity).filter(Boolean))).sort();
   }, [accessibleCollections, regionFilter, provinceFilter]);
 
   const filteredCollections = useMemo(() => {
@@ -284,7 +284,7 @@ export default function CollectionsPage() {
 
     const totalPaid = (selectedPaymentContract.initialPayment || 0) + 
                       (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
-                      nextInst.filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+                      nextInst.filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
     
     const currentGrandTotal = (selectedPaymentContract.value || 0) * 1.22;
     const newStatus = totalPaid >= currentGrandTotal - 0.01 ? 'saldato' : 'parziale';
@@ -666,7 +666,7 @@ export default function CollectionsPage() {
                                 </div>
                               )}
                               {isAdminOrOffice && (
-                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100" onClick={() => handleRemoveInstallment(idx)}>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleRemoveInstallment(idx)}>
                                   <Trash2 className="h-4 w-4" />
                                 </Button>
                               )}
