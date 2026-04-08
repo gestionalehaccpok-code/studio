@@ -153,7 +153,7 @@ export default function CollectionsPage() {
       const totalLordo = taxable * 1.22;
       const collected = (j.initialPayment || 0) + 
                         (j.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
-                        (j.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+                        (j.installments || []).filter(i => i.paid).reduce((iAcc, i) => iAcc + i.amount, 0);
       const residual = Math.max(0, totalLordo - collected);
       
       const jobDate = parseISO(j.startDate);
@@ -179,7 +179,7 @@ export default function CollectionsPage() {
     if (regionFilter !== "all") {
       filtered = filtered.filter(c => PROVINCE_TO_REGION[c.clientProvince] === regionFilter);
     }
-    return Array.from(new Set(filtered.map(c => c.clientProvince).filter(Boolean))).sort();
+    return Array.from(new Set(filtered.map(c => c.clientProvince).filter(p => p && p.trim() !== ""))).sort();
   }, [accessibleCollections, regionFilter]);
 
   const availableCities = useMemo(() => {
@@ -190,7 +190,7 @@ export default function CollectionsPage() {
     if (provinceFilter !== "all") {
       filtered = filtered.filter(c => c.clientProvince === provinceFilter);
     }
-    return Array.from(new Set(filtered.map(c => c.clientCity).filter(Boolean))).sort();
+    return Array.from(new Set(filtered.map(c => c.clientCity).filter(p => p && p.trim() !== ""))).sort();
   }, [accessibleCollections, regionFilter, provinceFilter]);
 
   const filteredCollections = useMemo(() => {
@@ -233,7 +233,7 @@ export default function CollectionsPage() {
     const total = (selectedPaymentContract.value || 0) * 1.22;
     const initial = selectedPaymentContract.initialPayment || 0;
     const directPayments = (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0);
-    const installmentsPaid = (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+    const installmentsPaid = (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((iAcc, i) => iAcc + i.amount, 0);
     const paid = initial + directPayments + installmentsPaid;
     const residual = Math.max(0, total - paid);
     return { total, paid, residual };
@@ -255,7 +255,7 @@ export default function CollectionsPage() {
     const nextPayments = [...(selectedPaymentContract.payments || []), newEntry];
     const totalPaid = (selectedPaymentContract.initialPayment || 0) + 
                       nextPayments.reduce((acc, p) => acc + p.amount, 0) + 
-                      (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+                      (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((iAcc, i) => iAcc + i.amount, 0);
     
     const currentGrandTotal = (selectedPaymentContract.value || 0) * 1.22;
     const newStatus = totalPaid >= currentGrandTotal - 0.01 ? 'saldato' : 'parziale';
@@ -284,7 +284,7 @@ export default function CollectionsPage() {
 
     const totalPaid = (selectedPaymentContract.initialPayment || 0) + 
                       (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
-                      nextInst.filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
+                      nextInst.filter(i => i.paid).reduce((iAcc, i) => iAcc + i.amount, 0);
     
     const currentGrandTotal = (selectedPaymentContract.value || 0) * 1.22;
     const newStatus = totalPaid >= currentGrandTotal - 0.01 ? 'saldato' : 'parziale';
@@ -302,7 +302,7 @@ export default function CollectionsPage() {
     
     const totalPaid = (selectedPaymentContract.initialPayment || 0) + 
                       nextPayments.reduce((acc, p) => acc + p.amount, 0) + 
-                      (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+                      (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((iAcc, i) => iAcc + i.amount, 0);
     
     const currentGrandTotal = (selectedPaymentContract.value || 0) * 1.22;
     const newStatus = totalPaid >= currentGrandTotal - 0.01 ? 'saldato' : totalPaid > 0 ? 'parziale' : 'da_incassare';
@@ -620,7 +620,7 @@ export default function CollectionsPage() {
                               <p className="text-[9px] font-bold text-slate-400">{p.date} {p.note && `• ${p.note}`}</p>
                             </div>
                             {isAdminOrOffice && (
-                              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100" onClick={() => handleRemovePaymentEntry(p.id)}>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleRemovePaymentEntry(p.id)}>
                                 <Trash2 className="h-4 w-4" />
                               </Button>
                             )}
