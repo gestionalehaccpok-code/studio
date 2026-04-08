@@ -367,7 +367,7 @@ export default function WorkPlansPage() {
   };
 
   const handleSaveManagement = () => {
-    if (!selectedManageItem || !currentUserProfile) return;
+    if (!selectedManageItem || !currentUserProfile || !isAdminOrOffice) return;
     const job = jobs.find(j => j.id === selectedManageItem.jobId);
     if (!job || !job.items) return;
 
@@ -615,7 +615,7 @@ export default function WorkPlansPage() {
               <div className="flex-1 flex flex-col bg-slate-50/30">
                 <div className="p-6 border-b bg-white space-y-4">
                   <div className="flex items-center justify-between"><h4 className="text-xs font-black uppercase text-slate-500">Aggiungi dallo Scadenzario</h4><Badge variant="outline" className="text-[10px] font-black">{availableMovements.length} Disponibili</Badge></div>
-                  <div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Cerca azienda o servizio..." className="pl-9 h-11 rounded-xl bg-slate-50 border-none shadow-inner" value={browserSearch} onChange={e=>setBrowserSearch(e.target.value)} /></div>
+                  <div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 text-muted-foreground" /><Input placeholder="Cerca azienda o servizio..." className="pl-9 h-11 rounded-xl bg-slate-50 border-none shadow-inner" value={browserSearch} onChange={e=>setBrowserSearch(e.target.value)} /></div>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Dal</Label><Input type="date" className="h-9 rounded-lg" value={browserDateFrom} onChange={e=>setBrowserDateFrom(e.target.value)} /></div>
                     <div className="space-y-1"><Label className="text-[9px] font-black uppercase text-slate-400">Al</Label><Input type="date" className="h-9 rounded-lg" value={browserDateTo} onChange={e=>setBrowserDateTo(e.target.value)} /></div>
@@ -736,7 +736,7 @@ export default function WorkPlansPage() {
           </DialogContent>
         </Dialog>
 
-        {/* MODALE GESTIONE SCADENZA (IDENTICA ALLO SCADENZARIO) */}
+        {/* MODALE GESTIONE SCADENZA (SOLA LETTURA PER CAPOAREA E CONSULENTI) */}
         <Dialog open={isManageModalOpen} onOpenChange={setIsManageModalOpen}>
           <DialogContent className="sm:max-w-[750px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
@@ -779,11 +779,11 @@ export default function WorkPlansPage() {
                       {newStatus === 'not_renewed' && (
                         <div className="space-y-4 animate-in slide-in-from-top-2">
                           <Label className="text-[10px] font-black uppercase text-red-600">Motivo Mancato Rinnovo *</Label>
-                          <Textarea value={nonRenewalReason} onChange={e => setNonRenewalReason(e.target.value)} placeholder="Motivazione obbligatoria..." className="min-h-[100px] border-red-100 bg-red-50/30 rounded-xl" />
+                          <Textarea disabled={!isAdminOrOffice} value={nonRenewalReason} onChange={e => setNonRenewalReason(e.target.value)} placeholder="Motivazione obbligatoria..." className="min-h-[100px] border-red-100 bg-red-50/30 rounded-xl" />
                         </div>
                       )}
 
-                      <div className="space-y-2"><Label className="text-[10px] uppercase text-slate-400">Note / Istruzioni</Label><Textarea value={editNotes} onChange={e=>setEditNotes(e.target.value)} placeholder="Annotazioni..." className="min-h-[120px] bg-slate-50 border-none shadow-inner rounded-xl" /></div>
+                      <div className="space-y-2"><Label className="text-[10px] uppercase text-slate-400">Note / Istruzioni</Label><Textarea disabled={!isAdminOrOffice} value={editNotes} onChange={e=>setEditNotes(e.target.value)} placeholder="Annotazioni..." className="min-h-[120px] bg-slate-50 border-none shadow-inner rounded-xl" /></div>
                     </div>
                   </div>
                 </div>
@@ -829,10 +829,10 @@ export default function WorkPlansPage() {
 
                 {isAdminOrOffice && newStatus !== 'not_renewed' && (
                   <div className="p-6 bg-primary/5 rounded-[2rem] border border-primary/10 space-y-4">
-                    <div className="flex items-center justify-between"><div className="flex items-center gap-2 text-primary font-black uppercase text-[10px] tracking-widest"><RefreshCw className="h-4 w-4" /> Auto-Rinnovo Ricorsivo</div><Switch checked={syncFuture} onCheckedChange={setSyncFuture} /></div>
+                    <div className="flex items-center justify-between"><div className="flex items-center gap-2 text-primary font-black uppercase text-[10px] tracking-widest"><RefreshCw className="h-4 w-4" /> Auto-Rinnovo Ricorsivo</div><Switch checked={syncFuture} onCheckedChange={setSyncFuture} disabled={!isAdminOrOffice} /></div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-in fade-in">
                       <div className="space-y-2"><Label className="text-[9px] font-black uppercase text-slate-400">Prossimo Intervallo (Mesi)</Label>
-                        <Select value={editDuration} onValueChange={setEditDuration}>
+                        <Select value={editDuration} onValueChange={setEditDuration} disabled={!isAdminOrOffice}>
                           <SelectTrigger className="h-10 rounded-xl bg-white"><SelectValue /></SelectTrigger>
                           <SelectContent><ScrollArea className="h-64">{FREQUENCY_OPTIONS.map(m => (<SelectItem key={m} value={m.toString()}>{m} Mesi</SelectItem>))}</ScrollArea></SelectContent>
                         </Select>
@@ -843,8 +843,10 @@ export default function WorkPlansPage() {
               </div>
             </ScrollArea>
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0">
-              <Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsManageModalOpen(false)}>Annulla</Button>
-              <Button onClick={handleSaveManagement} className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-lg shadow-primary/20">Applica Modifiche</Button>
+              <Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsManageModalOpen(false)}>{isAdminOrOffice ? "Annulla" : "Chiudi"}</Button>
+              {isAdminOrOffice && (
+                <Button onClick={handleSaveManagement} className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-lg shadow-primary/20">Applica Modifiche</Button>
+              )}
             </DialogFooter>
           </DialogContent>
         </Dialog>
