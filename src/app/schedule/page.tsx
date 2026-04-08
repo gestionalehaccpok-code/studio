@@ -59,7 +59,8 @@ import {
   FileSpreadsheet,
   Scan,
   ArrowRight,
-  ClipboardCheck
+  ClipboardCheck,
+  CalendarPlus
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -113,6 +114,8 @@ const PROVINCE_TO_REGION: Record<string, string> = {
 
 const REGIONS = Object.values(PROVINCE_TO_REGION).filter((v, i, a) => a.indexOf(v) === i).sort();
 
+const FREQUENCY_OPTIONS = Array.from({ length: 60 }, (_, i) => i + 1);
+
 interface PlannedItem {
   id: string;
   name: string;
@@ -132,9 +135,9 @@ interface PlannedItem {
 
 export default function ScadenzarioPage() {
   const { jobs, isLoading: isJobsLoading, addJob, updateJob } = useJobs();
-  const { clients, isLoading: isClientsLoading, addClient } = useClients();
+  const { clients, isLoading: isClientsLoading } = useClients();
   const { users, isLoading: isUsersLoading } = useUsers();
-  const { workPlans } = useWorkPlans();
+  const { workPlans, updateWorkPlan } = useWorkPlans();
   const { addNotification } = useNotifications();
   const { services: catalogServices, categories, inspectionSettings } = useServices();
   const { user: authUser } = useUser();
@@ -194,6 +197,9 @@ export default function ScadenzarioPage() {
   const [editSuggestedPoint, setEditSuggestedPoint] = useState("");
   const [syncFuture, setSyncFuture] = useState(true);
 
+  // Plan Selection State
+  const [itemToPlan, setItemToPlan] = useState<any>(null);
+
   // Trainee Forms State (Wizard)
   const [traineeForm, setTraineeForm] = useState<TraineeInfo>({
     name: "",
@@ -213,8 +219,6 @@ export default function ScadenzarioPage() {
   const [rectifyReason, setRectifyReason] = useState("");
   const [targetRectifyItem, setTargetRectifyItem] = useState<any>(null);
   const [isSendingRectify, setIsSendingRectify] = useState(false);
-
-  const FREQUENCY_OPTIONS = useMemo(() => Array.from({ length: 60 }, (_, i) => i + 1), []);
 
   useEffect(() => {
     setIsMounted(true);
@@ -790,6 +794,26 @@ export default function ScadenzarioPage() {
     }
   };
 
+  const handleAddToPlan = (planId: string) => {
+    if (!itemToPlan) return;
+    const plan = workPlans.find(p => p.id === planId);
+    if (!plan) return;
+    
+    const currentIds = plan.itemIds || [];
+    if (currentIds.includes(itemToPlan.uniqueId)) {
+      toast({ 
+        title: "Già presente", 
+        description: "Questa scadenza è già inserita nel piano selezionato.", 
+        variant: "destructive" 
+      });
+      return;
+    }
+    
+    updateWorkPlan(planId, { itemIds: [...currentIds, itemToPlan.uniqueId] });
+    setItemToPlan(null);
+    toast({ title: "Scadenza Aggiunta", description: `Inserita nel piano: ${plan.title}` });
+  };
+
   const handleDeleteItem = (jobId: string, itemIndex: number) => {
     const job = jobs.find(j => j.id === jobId);
     if (!job || !job.items) return;
@@ -829,6 +853,10 @@ export default function ScadenzarioPage() {
     setTraineeForm({ name: "", birthPlace: "", birthDate: "", jobRole: "", email: "", phone: "", isFree: false });
     setEditingTraineeId(null);
   };
+
+  const activePlans = useMemo(() => 
+    workPlans.filter(p => p.status !== 'completed' && (isAdminOrOffice || p.createdBy === currentUserProfile?.id))
+  , [workPlans, isAdminOrOffice, currentUserProfile]);
 
   if (!isMounted) return null;
 
@@ -985,6 +1013,17 @@ export default function ScadenzarioPage() {
                         <TableCell><span className="text-xs font-black text-slate-700">€{item.price.toLocaleString('it-IT')}</span></TableCell>
                         <TableCell className="text-right pr-6">
                           <div className="flex justify-end gap-1">
+                            {item.status === 'pending' && (
+                              <Button 
+                                variant="ghost" 
+                                size="icon" 
+                                className="h-8 w-8 text-purple-600 hover:bg-purple-50" 
+                                onClick={() => setItemToPlan(item)} 
+                                title="Pianifica Intervento"
+                              >
+                                <CalendarPlus className="h-4 w-4" />
+                              </Button>
+                            )}
                             <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => openManageModal(item)} title="Gestisci"><Settings2 className="h-4 w-4" /></Button>
                             {isConsultantOrCapo && <Button variant="ghost" size="icon" className="h-8 w-8 text-amber-600" onClick={() => { setTargetRectifyItem(item); setIsRectifyModalOpen(true); }} title="Rettifica"><FileEdit className="h-4 w-4" /></Button>}
                             {isSuperadmin && (
@@ -1035,7 +1074,7 @@ export default function ScadenzarioPage() {
                     </div>
                     {clientSearch.trim().length >= 2 ? (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-in slide-in-from-top-4">
-                        {accessibleClients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).slice(0, 6).map(c => (
+                        {clients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).slice(0, 6).map(c => (
                           <Card key={c.id} className="p-6 border-2 cursor-pointer transition-all hover:border-primary flex items-center justify-between group rounded-3xl" onClick={() => handleSelectClient(c.id)}>
                             <div><p className="font-black uppercase text-slate-800">{c.name}</p><p className="text-[10px] font-bold text-muted-foreground">{c.address}, {c.city}</p></div><ChevronRight className="h-5 w-5 text-slate-300 group-hover:text-primary transition-colors" />
                           </Card>
@@ -1325,10 +1364,10 @@ export default function ScadenzarioPage() {
 
                 {isAdminOrOffice && newStatus !== 'not_renewed' && (
                   <div className="p-6 bg-primary/5 rounded-[2rem] border border-primary/10 space-y-4">
-                    <div className="flex items-center justify-between"><div className="flex items-center gap-2 text-primary font-black uppercase text-[10px] tracking-widest"><RefreshCw className="h-4 w-4" /> Auto-Rinnovo Ricorsivo</div><Switch checked={syncFuture} onCheckedChange={setSyncFuture} /></div>
+                    <div className="flex items-center justify-between"><div className="flex items-center gap-2 text-primary font-black uppercase text-[10px] tracking-widest"><RefreshCw className="h-4 w-4" /> Auto-Rinnovo Ricorsivo</div><Switch checked={syncFuture} onCheckedChange={setSyncFuture} disabled={!isAdminOrOffice} /></div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-in fade-in">
                       <div className="space-y-2"><Label className="text-[9px] font-black uppercase text-slate-400">Prossimo Intervallo (Mesi)</Label>
-                        <Select value={editDuration} onValueChange={setEditDuration}>
+                        <Select value={editDuration} onValueChange={setEditDuration} disabled={!isAdminOrOffice}>
                           <SelectTrigger className="h-10 rounded-xl bg-white"><SelectValue /></SelectTrigger>
                           <SelectContent><ScrollArea className="h-64">{FREQUENCY_OPTIONS.map(m => (<SelectItem key={m} value={m.toString()}>{m} Mesi</SelectItem>))}</ScrollArea></SelectContent>
                         </Select>
@@ -1338,7 +1377,7 @@ export default function ScadenzarioPage() {
                 )}
               </div>
             </ScrollArea>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsManageModalOpen(false)}>Chiudi</Button><Button onClick={handleSaveManagement} className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-lg shadow-primary/20">Applica Modifiche</Button></DialogFooter>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsManageModalOpen(false)}>{isAdminOrOffice ? "Annulla" : "Chiudi"}</Button>{isAdminOrOffice && (<Button onClick={handleSaveManagement} className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-lg shadow-primary/20">Applica Modifiche</Button>)}</DialogFooter>
           </DialogContent>
         </Dialog>
 
@@ -1347,6 +1386,53 @@ export default function ScadenzarioPage() {
             <DialogHeader className="p-8 border-b bg-amber-50/50 shrink-0"><DialogTitle className="text-2xl font-black uppercase tracking-tight flex items-center gap-3"><Edit2 className="h-8 w-8 text-amber-600" /> Richiedi Rettifica Scadenza</DialogTitle></DialogHeader>
             <div className="p-8 space-y-6 bg-white"><div className="space-y-3"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Motivazione della Variazione *</Label><Textarea placeholder="Descrivi qui il motivo dello spostamento data o della modifica prezzo..." className="min-h-[150px] border-none bg-slate-50 shadow-inner rounded-xl p-4 font-medium" value={rectifyReason} onChange={e=>setRectifyReason(e.target.value)} /></div></div>
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsRectifyModalOpen(false)}>Annulla</Button><Button onClick={handleSendRectification} disabled={!rectifyReason.trim() || isSendingRectify} className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl h-12 shadow-lg shadow-amber-200">{isSendingRectify ? <Loader2 className="h-4 w-4 animate-spin" /> : "Invia Richiesta"}</Button></DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Selezione Piano di Lavoro per Inserimento */}
+        <Dialog open={!!itemToPlan} onOpenChange={(open) => !open && setItemToPlan(null)}>
+          <DialogContent className="sm:max-w-[450px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-purple-50/50">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-purple-600 text-white rounded-2xl shadow-lg">
+                  <CalendarPlus className="h-8 w-8" />
+                </div>
+                <div>
+                  <DialogTitle className="text-xl font-black">Pianifica Intervento</DialogTitle>
+                  <p className="text-[10px] font-bold uppercase text-purple-600 mt-1">Seleziona il piano di destinazione</p>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="p-8 space-y-4 bg-white max-h-[60vh] overflow-y-auto">
+              {activePlans.length > 0 ? (
+                <div className="grid gap-3">
+                  {activePlans.map(plan => (
+                    <Button 
+                      key={plan.id} 
+                      variant="outline" 
+                      className="justify-between h-auto py-4 rounded-2xl px-5 border-slate-100 hover:border-purple-600 hover:bg-purple-50 group text-left"
+                      onClick={() => handleAddToPlan(plan.id)}
+                    >
+                      <div className="flex flex-col min-w-0 pr-4">
+                        <span className="font-black text-xs uppercase text-slate-800 group-hover:text-purple-700 truncate">{plan.title}</span>
+                        <span className="text-[9px] font-bold text-slate-400 uppercase mt-1">{plan.startDate} — {plan.endDate}</span>
+                      </div>
+                      <ChevronRight className="h-4 w-4 text-slate-300 group-hover:text-purple-600 transition-all shrink-0" />
+                    </Button>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-10 space-y-4">
+                  <div className="p-4 bg-slate-50 rounded-full w-fit mx-auto">
+                    <CalendarRange className="h-8 w-8 text-slate-200" />
+                  </div>
+                  <p className="text-xs font-bold text-slate-400 uppercase px-6 leading-relaxed">Nessun piano di lavoro attivo trovato. Crea un piano nella sezione dedicata.</p>
+                </div>
+              )}
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-center shrink-0">
+              <Button variant="ghost" onClick={() => setItemToPlan(null)} className="font-black text-xs uppercase rounded-xl h-10 px-8">Annulla</Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
 
