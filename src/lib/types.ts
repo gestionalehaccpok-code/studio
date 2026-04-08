@@ -317,6 +317,7 @@ export interface WorkPlan {
   createdBy: string;
   createdAt: string;
   itemIds: string[]; // uniqueIds: jobId-itemIndex
+  completedItemIds?: string[]; // IDs of items completed within this plan
   status: 'draft' | 'active' | 'completed';
 }
 
