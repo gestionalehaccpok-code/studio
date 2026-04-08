@@ -38,7 +38,10 @@ import {
   Mail,
   Phone,
   ArrowUpRight,
-  Users
+  Users,
+  Printer,
+  FileText,
+  EyeOff
 } from "lucide-react";
 import { useWorkPlans } from "@/lib/contexts/WorkPlansContext";
 import { useJobs } from "@/lib/contexts/JobsContext";
@@ -47,25 +50,28 @@ import { useUsers } from "@/lib/contexts/UsersContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useUser } from "@/firebase";
 import { useMemo, useState, useEffect } from "react";
-import { format, parseISO, isValid, startOfDay, endOfDay, isWithinInterval } from "date-fns";
+import { format, parseISO, isValid, startOfDay, endOfDay, isWithinInterval, addMonths } from "date-fns";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
-import { WorkPlan } from "@/lib/types";
+import { WorkPlan, Installment } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Separator } from "@/components/ui/separator";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useRouter } from "next/navigation";
+import { PlaceHolderImages } from "@/lib/placeholder-images";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
 
 export default function WorkPlansPage() {
   const { workPlans, addWorkPlan, updateWorkPlan, deleteWorkPlan, isLoading: isPlansLoading } = useWorkPlans();
-  const { jobs, isLoading: isJobsLoading } = useJobs();
+  const { jobs, updateJob, isLoading: isJobsLoading } = useJobs();
   const { clients } = useClients();
   const { users } = useUsers();
-  const { services: catalogServices } = useServices();
+  const { services: catalogServices, categories, inspectionSettings } = useServices();
   const { user: authUser } = useUser();
   const { toast } = useToast();
   const router = useRouter();
@@ -85,6 +91,21 @@ export default function WorkPlansPage() {
   const [browserDateFrom, setBrowserDateFrom] = useState("");
   const [browserDateTo, setBrowserDateTo] = useState("");
   const [browserTypeFilter, setBrowserTypeFilter] = useState("all");
+
+  // Management Modal State (Replicated from Schedule)
+  const [isManageModalOpen, setIsManageModalOpen] = useState(false);
+  const [selectedManageItem, setSelectedManageItem] = useState<any>(null);
+  const [newStatus, setNewStatus] = useState<string>("");
+  const [nonRenewalReason, setNonRenewalReason] = useState<string>("");
+  const [editDeadline, setEditDeadline] = useState("");
+  const [editPrice, setEditPrice] = useState("");
+  const [editDuration, setEditDuration] = useState("12");
+  const [editNotes, setEditNotes] = useState("");
+  const [editSuggestedPoint, setEditSuggestedPoint] = useState("");
+  const [syncFuture, setSyncFuture] = useState(true);
+  const [showPassword, setShowPassword] = useState(false);
+
+  const FREQUENCY_OPTIONS = useMemo(() => Array.from({ length: 60 }, (_, i) => i + 1), []);
 
   useEffect(() => {
     setIsMounted(true);
@@ -236,24 +257,44 @@ export default function WorkPlansPage() {
       if (job?.items?.[itemIdx]) {
         const item = job.items[itemIdx];
         const client = clients.find(c => c.id === job.clientId);
+        const consultantId = client?.assignedUserIds?.find(id => {
+          const u = users.find(x => x.id === id);
+          return u && (u.role === 'consulente' || u.role === 'capo area');
+        });
+        const consultant = users.find(u => u.id === consultantId);
+        const service = catalogServices.find(s => s.id === item.serviceId);
+
         resolvedItems.push({
-          uniqueId, jobId: job.id, itemIndex: itemIdx,
+          uniqueId, 
+          jobId: job.id, 
+          itemIndex: itemIdx,
           clientId: job.clientId,
           clientName: client?.name || "N/D",
           serviceName: item.name,
+          serviceId: item.serviceId,
+          category: service?.category || "Altro",
+          subcategory: service?.subcategory || "Altra",
           deadline: item.plannedDeadline || "",
           status: item.status,
           city: client?.city || "",
+          province: client?.province || "",
           address: client?.address || "",
           phone: client?.phone || "",
           email: client?.email || "",
-          trainee: item.trainees && item.trainees.length > 0 ? item.trainees[0].name : null,
+          consultantId,
+          consultantName: consultant?.name || "Non assegnato",
+          price: item.price || 0,
+          traineeName: item.trainees && item.trainees.length > 0 ? item.trainees[0].name : null,
+          traineeDetails: item.trainees && item.trainees.length > 0 ? item.trainees[0] : null,
+          assignmentNotes: item.assignmentNotes || "",
+          suggestedPoint: item.suggestedPoint || "",
+          originalItem: item,
           isCompletedInPlan: viewingPlan.completedItemIds?.includes(uniqueId)
         });
       }
     });
     return resolvedItems;
-  }, [viewingPlan, jobs, clients]);
+  }, [viewingPlan, jobs, clients, users, catalogServices]);
 
   const handleCreatePlan = () => {
     if (!newPlan.title || !currentUserProfile) return;
@@ -308,6 +349,197 @@ export default function WorkPlansPage() {
     toast({ title: currentCompleted.includes(uniqueId) ? "Attività riaperta" : "Attività smarcata" });
   };
 
+  const openManageModal = (item: any) => {
+    setSelectedManageItem(item);
+    setNewStatus(item.status);
+    setEditDeadline(item.deadline);
+    setEditPrice(item.price.toString());
+    
+    const service = catalogServices.find(s => s.id === item.serviceId);
+    const movementDuration = item.originalItem?.duration?.toString() || (service?.duration && service.duration !== 'none' ? service.duration : "12");
+    
+    setEditDuration(movementDuration);
+    setEditNotes(item.assignmentNotes || "");
+    setEditSuggestedPoint(item.suggestedPoint || "");
+    setNonRenewalReason("");
+    setSyncFuture(true);
+    setIsManageModalOpen(true);
+  };
+
+  const handleSaveManagement = () => {
+    if (!selectedManageItem || !currentUserProfile) return;
+    const job = jobs.find(j => j.id === selectedManageItem.jobId);
+    if (!job || !job.items) return;
+
+    let nextItems = JSON.parse(JSON.stringify(job.items));
+    const itemIdx = selectedManageItem.itemIndex;
+    const currentItem = nextItems[itemIdx];
+    
+    const traineeId = currentItem.trainees?.[0]?.id;
+    const serviceId = currentItem.serviceId;
+    const currentDeadlineStr = currentItem.plannedDeadline;
+
+    if (newStatus === 'not_renewed') {
+      if (!nonRenewalReason.trim()) return;
+      currentItem.status = 'not_renewed';
+      currentItem.nonRenewalReason = nonRenewalReason.trim();
+      
+      nextItems = nextItems.filter((it: any, idx: number) => {
+        if (idx === itemIdx) return true;
+        const isSameService = it.serviceId === serviceId;
+        const isSameTrainee = (!traineeId && (!it.trainees || it.trainees.length === 0)) || 
+                             (traineeId && it.trainees?.[0]?.id === traineeId);
+        const isFuture = it.plannedDeadline > currentDeadlineStr;
+        const isPending = it.status === 'pending';
+        return !(isSameService && isSameTrainee && isFuture && isPending);
+      });
+    } else {
+      currentItem.status = newStatus as any;
+    }
+
+    currentItem.assignmentNotes = editNotes;
+    currentItem.suggestedPoint = editSuggestedPoint;
+    currentItem.duration = parseInt(editDuration) || 12;
+
+    if (newStatus === 'completed' && selectedManageItem.status !== 'completed') {
+      const duration = parseInt(editDuration) || 12;
+      const nextDate = addMonths(parseISO(currentItem.plannedDeadline!), duration);
+
+      const hasExistingPending = jobs
+        .filter(j => j.clientId === selectedManageItem.clientId && j.status === 'scheduled')
+        .some(j => {
+          const itemsToSearch = j.id === job.id ? nextItems : (j.items || []);
+          return itemsToSearch.some(it => 
+            it.status === 'pending' && 
+            it.serviceId === currentItem.serviceId &&
+            ((!traineeId && (!it.trainees || it.trainees.length === 0)) || 
+             (traineeId && it.trainees?.[0]?.id === traineeId))
+          );
+        });
+
+      if (!hasExistingPending) {
+        nextItems.push({ 
+          ...currentItem, 
+          status: 'pending', 
+          plannedDeadline: format(nextDate, 'yyyy-MM-dd'), 
+          completionNotes: null, 
+          completionAttachments: null, 
+          suspensionInfo: null, 
+          assignmentNotes: editNotes,
+          suggestedPoint: editSuggestedPoint
+        });
+      }
+    }
+
+    if (isAdminOrOffice) {
+      currentItem.plannedDeadline = editDeadline;
+      currentItem.price = parseFloat(editPrice) || 0;
+      if (syncFuture && job.status === 'scheduled' && newStatus !== 'not_renewed') {
+        const duration = parseInt(editDuration) || 12;
+        const newBaseDate = parseISO(editDeadline);
+        let occurrenceCount = 1;
+        for (let i = 0; i < nextItems.length; i++) {
+          if (i <= itemIdx) continue;
+          if (nextItems[i].serviceId === currentItem.serviceId && (!traineeId || nextItems[i].trainees?.[0]?.id === traineeId) && nextItems[i].status === 'pending') {
+            nextItems[i] = { 
+              ...nextItems[i], 
+              plannedDeadline: format(addMonths(newBaseDate, duration * occurrenceCount), 'yyyy-MM-dd'), 
+              suggestedPoint: editSuggestedPoint,
+              duration: duration
+            };
+            occurrenceCount++;
+          }
+        }
+      }
+    }
+    
+    updateJob(job.id, { items: nextItems });
+    setIsManageModalOpen(false);
+    toast({ title: "Dati scadenze aggiornati" });
+  };
+
+  const handlePrintPlan = () => {
+    if (!viewingPlan) return;
+    
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) return;
+
+    const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
+    const itemsHtml = viewingPlanItems.map((item, idx) => `
+      <tr style="border-bottom: 1px solid #e2e8f0;">
+        <td style="padding: 12px; font-size: 10px; font-weight: bold;">#${idx + 1}</td>
+        <td style="padding: 12px;">
+          <div style="font-weight: 900; font-size: 11px; text-transform: uppercase;">${item.clientName}</div>
+          <div style="font-size: 9px; color: #64748b; text-transform: uppercase;">${item.address}, ${item.city}</div>
+        </td>
+        <td style="padding: 12px;">
+          <div style="font-weight: bold; font-size: 10px; text-transform: uppercase; color: #456BB8;">${item.serviceName}</div>
+          ${item.traineeName ? `<div style="font-size: 9px; color: #64748b;">Corsista: ${item.traineeName}</div>` : ''}
+        </td>
+        <td style="padding: 12px; font-size: 10px; font-weight: bold; text-align: center;">${safeFormatDate(item.deadline)}</td>
+        <td style="padding: 12px; font-size: 9px; color: #64748b; font-style: italic;">${item.assignmentNotes || '—'}</td>
+        <td style="padding: 12px; text-align: center; width: 40px;"><div style="width: 18px; height: 18px; border: 2px solid #cbd5e1; margin: 0 auto; border-radius: 4px;"></div></td>
+      </tr>
+    `).join('');
+
+    printWindow.document.write(`
+      <html>
+        <head>
+          <title>Stampa Piano di Lavoro - ${viewingPlan.title}</title>
+          <style>
+            @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&family=PT+Sans:wght@400;700&display=swap');
+            body { font-family: 'PT Sans', sans-serif; padding: 20px; color: #1e293b; background: white; }
+            .header { display: flex; justify-content: space-between; align-items: start; border-bottom: 2px solid #456BB8; padding-bottom: 20px; margin-bottom: 30px; }
+            .logo { height: 60px; object-contain: fit; }
+            .title-box { text-align: right; }
+            h1 { font-weight: 900; text-transform: uppercase; margin: 0; font-size: 24px; color: #0f172a; }
+            .meta { font-size: 10px; font-weight: bold; color: #64748b; text-transform: uppercase; margin-top: 5px; }
+            table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+            th { background: #f8fafc; text-align: left; padding: 12px; font-size: 10px; font-weight: 900; text-transform: uppercase; border-bottom: 2px solid #e2e8f0; }
+            @page { size: A4 landscape; margin: 15mm; }
+            .footer { margin-top: 50px; display: flex; justify-content: space-between; font-size: 10px; border-top: 1px dashed #e2e8f0; pt: 20px; }
+            .signature { width: 250px; border-top: 1px solid #000; text-align: center; padding-top: 5px; margin-top: 40px; }
+          </style>
+        </head>
+        <body onload="window.print()">
+          <div class="header">
+            <img src="${logo?.imageUrl}" class="logo" />
+            <div class="title-box">
+              <h1>Piano di Lavoro Tecnico</h1>
+              <div class="meta">${viewingPlan.title}</div>
+              <div class="meta">Periodo: ${viewingPlan.startDate} — ${viewingPlan.endDate}</div>
+            </div>
+          </div>
+          
+          <table>
+            <thead>
+              <tr>
+                <th>Ord.</th>
+                <th>Azienda / Ubicazione</th>
+                <th>Servizio / Corsista</th>
+                <th style="text-align: center;">Scadenza</th>
+                <th>Note Operative</th>
+                <th style="text-align: center;">OK</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${itemsHtml}
+            </tbody>
+          </table>
+
+          <div class="footer">
+            <div>Generato il ${format(new Date(), 'dd-MM-yyyy HH:mm')} - Chemichal S.p.A.</div>
+            <div style="display: flex; gap: 50px;">
+              <div class="signature">Firma dell'Incaricato</div>
+              <div class="signature">Firma per Presa Visione</div>
+            </div>
+          </div>
+        </body>
+      </html>
+    `);
+    printWindow.document.close();
+  };
+
   return (
     <DashboardLayout>
       <div className="space-y-8">
@@ -343,6 +575,7 @@ export default function WorkPlansPage() {
           ))}
         </div>
 
+        {/* Modal Gestione Composizione Piano */}
         <Dialog open={!!activePlanId} onOpenChange={(open) => !open && setActivePlanId(null)}>
           <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
@@ -413,6 +646,7 @@ export default function WorkPlansPage() {
           </DialogContent>
         </Dialog>
 
+        {/* Modal Vista Operativa Piano (Occhio) */}
         <Dialog open={!!viewPlanId} onOpenChange={(open) => !open && setViewPlanId(null)}>
           <DialogContent className="sm:max-w-[1000px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-primary text-white shrink-0">
@@ -421,9 +655,14 @@ export default function WorkPlansPage() {
                   <div className="p-3 bg-white/20 text-white rounded-2xl"><Eye className="h-8 w-8" /></div>
                   <div><DialogTitle className="text-2xl font-black uppercase">{viewingPlan?.title}</DialogTitle><p className="text-[10px] font-bold uppercase opacity-70 tracking-widest">{viewingPlan?.startDate} — {viewingPlan?.endDate}</p></div>
                 </div>
-                <div className="text-right">
-                  <p className="text-3xl font-black">{viewingPlan?.completedItemIds?.length || 0}<span className="text-lg opacity-40 mx-1">/</span>{viewingPlan?.itemIds?.length || 0}</p>
-                  <p className="text-[9px] font-black uppercase opacity-60">Completati</p>
+                <div className="flex items-center gap-6">
+                  <div className="text-right">
+                    <p className="text-3xl font-black">{viewingPlan?.completedItemIds?.length || 0}<span className="text-lg opacity-40 mx-1">/</span>{viewingPlan?.itemIds?.length || 0}</p>
+                    <p className="text-[9px] font-black uppercase opacity-60">Completati</p>
+                  </div>
+                  <Button variant="outline" onClick={handlePrintPlan} className="bg-white/10 hover:bg-white/20 border-white/30 text-white font-black uppercase text-[10px] h-11 px-6 rounded-xl gap-2">
+                    <Printer className="h-4 w-4" /> Stampa Piano
+                  </Button>
                 </div>
               </div>
             </DialogHeader>
@@ -444,7 +683,7 @@ export default function WorkPlansPage() {
                             <h4 className={cn("text-xl font-black uppercase text-slate-800 tracking-tight", item.isCompletedInPlan && "line-through")}>{item.clientName}</h4>
                             <div className="flex flex-wrap gap-2">
                               <Badge variant="outline" className="bg-primary/5 text-primary border-primary/10 font-black text-[10px] uppercase h-6 px-3">{item.serviceName}</Badge>
-                              {item.trainee && <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-100 font-black text-[10px] uppercase h-6 px-3 flex items-center gap-1.5"><Users className="h-3 w-3" /> {item.trainee}</Badge>}
+                              {item.traineeName && <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-100 font-black text-[10px] uppercase h-6 px-3 flex items-center gap-1.5"><Users className="h-3 w-3" /> {item.traineeName}</Badge>}
                             </div>
                           </div>
                           <div className="text-right">
@@ -455,7 +694,11 @@ export default function WorkPlansPage() {
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pt-6 border-t border-slate-100">
                           <div className="space-y-1"><p className="text-[9px] font-black uppercase text-slate-400">Ubicazione</p><div className="flex items-start gap-2"><MapPin className="h-4 w-4 text-primary mt-0.5 shrink-0" /><p className="text-xs font-bold text-slate-600 uppercase leading-tight">{item.address}, {item.city}</p></div></div>
                           <div className="space-y-1"><p className="text-[9px] font-black uppercase text-slate-400">Contatti</p><div className="flex flex-col gap-1">{item.phone && <div className="flex items-center gap-2 text-xs font-bold text-slate-600"><Phone className="h-3.5 w-3.5 text-primary" /> {item.phone}</div>}{item.email && <div className="flex items-center gap-2 text-xs font-bold text-slate-600"><Mail className="h-3.5 w-3.5 text-primary" /> {item.email}</div>}</div></div>
-                          <div className="flex items-end justify-end"><Button variant="outline" size="sm" className="rounded-xl font-black text-[10px] uppercase h-10 px-5 gap-2" onClick={() => router.push(`/clients?id=${item.clientId}`)}>Scheda Cliente <ArrowUpRight className="h-4 w-4" /></Button></div>
+                          <div className="flex items-end justify-end">
+                            <Button variant="outline" size="sm" className="rounded-xl font-black text-[10px] uppercase h-10 px-5 gap-2" onClick={() => openManageModal(item)}>
+                              Dettaglio Scadenza <Settings2 className="h-4 w-4" />
+                            </Button>
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -470,6 +713,7 @@ export default function WorkPlansPage() {
           </DialogContent>
         </Dialog>
 
+        {/* Modal Creazione Piano */}
         <Dialog open={isCreateModalOpen} onOpenChange={setIsCreateModalOpen}>
           <DialogContent className="sm:max-w-[500px] rounded-[3rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-10 border-b bg-slate-50/50">
@@ -488,6 +732,119 @@ export default function WorkPlansPage() {
             <DialogFooter className="p-10 border-t bg-slate-50/50 flex flex-row items-center justify-between">
               <Button variant="ghost" onClick={() => setIsCreateModalOpen(false)} className="font-black uppercase text-xs rounded-2xl h-12 px-8">Annulla</Button>
               <Button onClick={handleCreatePlan} disabled={!newPlan.title} className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-2xl shadow-primary/30 gap-2 transform hover:scale-105 transition-all">Crea Piano Lavoro <ArrowRight className="h-5 w-5" /></Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* MODALE GESTIONE SCADENZA (IDENTICA ALLO SCADENZARIO) */}
+        <Dialog open={isManageModalOpen} onOpenChange={setIsManageModalOpen}>
+          <DialogContent className="sm:max-w-[750px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><Settings2 className="h-8 w-8" /></div>
+                <div>
+                  <DialogTitle className="text-2xl font-black">Gestione Scadenza</DialogTitle>
+                  <p className="text-[10px] font-black uppercase text-primary mt-1">{selectedManageItem?.jobId} • {selectedManageItem?.clientName}</p>
+                </div>
+              </div>
+            </DialogHeader>
+            <ScrollArea className="max-h-[70vh]">
+              <div className="p-8 space-y-8 bg-white">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                  <div className="space-y-6">
+                    <h4 className="text-[10px] font-black uppercase text-slate-400 border-b pb-2 tracking-widest">Informazioni Operative</h4>
+                    <div className="space-y-4">
+                      <div className="space-y-1"><Label className="text-[10px] uppercase">Prestazione</Label><p className="font-bold text-slate-800 uppercase text-sm leading-tight">{selectedManageItem?.serviceName}</p></div>
+                      {isAdminOrOffice ? (
+                        <>
+                          <div className="space-y-2"><Label className="text-[10px] uppercase text-slate-400">Data Scadenza</Label><Input type="date" value={editDeadline} onChange={e=>setEditDeadline(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" /></div>
+                          <div className="space-y-2"><Label className="text-[10px] uppercase text-slate-400">Costo (€)</Label><Input type="number" value={editPrice} onChange={e=>setEditPrice(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-black text-primary" /></div>
+                          {selectedManageItem?.serviceId && ['TAMPONI', 'ACQUA', 'ALIMENTI'].includes(selectedManageItem.serviceId) && (
+                            <div className="space-y-2">
+                              <Label className="text-[10px] uppercase text-blue-600">Punto Suggerito</Label>
+                              <Input value={editSuggestedPoint} onChange={e=>setEditSuggestedPoint(e.target.value)} className="h-11 rounded-xl bg-blue-50/50 border-none shadow-inner font-medium" />
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        <div className="space-y-1"><Label className="text-[10px] uppercase">Data Prevista</Label><p className="font-black text-primary text-sm">{safeFormatDate(selectedManageItem?.deadline)}</p></div>
+                      )}
+                    </div>
+                  </div>
+                  <div className="space-y-6">
+                    <h4 className="text-[10px] font-black uppercase text-slate-400 border-b pb-2 tracking-widest">Stato e Note</h4>
+                    <div className="space-y-4">
+                      <div className="space-y-2"><Label className="text-[10px] uppercase text-slate-400">Stato Operativo</Label><Select value={newStatus} onValueChange={setNewStatus} disabled={!isAdminOrOffice}><SelectTrigger className="h-11 rounded-xl font-bold"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="pending" className="font-bold uppercase text-xs">In Attesa</SelectItem><SelectItem value="in_progress" className="font-bold uppercase text-xs">In Lavorazione</SelectItem><SelectItem value="completed" className="font-bold uppercase text-xs text-emerald-600">Eseguito</SelectItem><SelectItem value="not_renewed" className="font-bold uppercase text-xs text-destructive">Non Rinnovato</SelectItem></SelectContent></Select></div>
+                      
+                      {newStatus === 'not_renewed' && (
+                        <div className="space-y-4 animate-in slide-in-from-top-2">
+                          <Label className="text-[10px] font-black uppercase text-red-600">Motivo Mancato Rinnovo *</Label>
+                          <Textarea value={nonRenewalReason} onChange={e => setNonRenewalReason(e.target.value)} placeholder="Motivazione obbligatoria..." className="min-h-[100px] border-red-100 bg-red-50/30 rounded-xl" />
+                        </div>
+                      )}
+
+                      <div className="space-y-2"><Label className="text-[10px] uppercase text-slate-400">Note / Istruzioni</Label><Textarea value={editNotes} onChange={e=>setEditNotes(e.target.value)} placeholder="Annotazioni..." className="min-h-[120px] bg-slate-50 border-none shadow-inner rounded-xl" /></div>
+                    </div>
+                  </div>
+                </div>
+
+                {selectedManageItem?.traineeDetails && (
+                  <div className="space-y-4 pt-4 border-t border-dashed">
+                    <h4 className="text-[10px] font-black uppercase text-primary flex items-center gap-2 tracking-widest">
+                      <Users className="h-3 w-3" /> Dati Anagrafici Corsista
+                    </h4>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-6 rounded-[2rem] border border-slate-100 shadow-inner">
+                      <div className="space-y-1">
+                        <Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Nominativo</Label>
+                        <p className="text-sm font-black uppercase text-slate-800">{selectedManageItem.traineeDetails.name}</p>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Mansione</Label>
+                        <p className="text-xs font-bold uppercase text-slate-600">{selectedManageItem.traineeDetails.jobRole || 'N/D'}</p>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Luogo e Data Nascita</Label>
+                        <p className="text-xs font-medium uppercase text-slate-600">
+                          {selectedManageItem.traineeDetails.birthPlace || 'N/D'} • {selectedManageItem.traineeDetails.birthDate ? format(parseISO(selectedManageItem.traineeDetails.birthDate), 'dd-MM-yyyy') : 'N/D'}
+                        </p>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Contatti</Label>
+                        <div className="flex flex-col gap-1 mt-1">
+                          {selectedManageItem.traineeDetails.email && (
+                            <span className="text-[10px] font-medium flex items-center gap-1.5 text-primary lowercase">
+                              <Mail className="h-3 w-3" /> {selectedManageItem.traineeDetails.email}
+                            </span>
+                          )}
+                          {selectedManageItem.traineeDetails.phone && (
+                            <span className="text-[10px] font-medium flex items-center gap-1.5 text-slate-600">
+                              <Phone className="h-3 w-3" /> {selectedManageItem.traineeDetails.phone}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {isAdminOrOffice && newStatus !== 'not_renewed' && (
+                  <div className="p-6 bg-primary/5 rounded-[2rem] border border-primary/10 space-y-4">
+                    <div className="flex items-center justify-between"><div className="flex items-center gap-2 text-primary font-black uppercase text-[10px] tracking-widest"><RefreshCw className="h-4 w-4" /> Auto-Rinnovo Ricorsivo</div><Switch checked={syncFuture} onCheckedChange={setSyncFuture} /></div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-in fade-in">
+                      <div className="space-y-2"><Label className="text-[9px] font-black uppercase text-slate-400">Prossimo Intervallo (Mesi)</Label>
+                        <Select value={editDuration} onValueChange={setEditDuration}>
+                          <SelectTrigger className="h-10 rounded-xl bg-white"><SelectValue /></SelectTrigger>
+                          <SelectContent><ScrollArea className="h-64">{FREQUENCY_OPTIONS.map(m => (<SelectItem key={m} value={m.toString()}>{m} Mesi</SelectItem>))}</ScrollArea></SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </ScrollArea>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0">
+              <Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsManageModalOpen(false)}>Annulla</Button>
+              <Button onClick={handleSaveManagement} className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-lg shadow-primary/20">Applica Modifiche</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
