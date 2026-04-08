@@ -437,6 +437,115 @@ export default function WorkPlansPage() {
     toast({ title: currentCompleted.includes(uniqueId) ? "Attività riaperta" : "Attività completata nel piano" });
   };
 
+  const openManageModal = (item: any) => {
+    setSelectedManageItem(item);
+    setNewStatus(item.status);
+    setEditDeadline(item.deadline);
+    setEditPrice(item.price.toString());
+    
+    const service = catalogServices.find(s => s.id === item.serviceId);
+    const movementDuration = item.originalItem?.duration?.toString() || (service?.duration && service.duration !== 'none' ? service.duration : "12");
+    
+    setEditDuration(movementDuration);
+    setEditNotes(item.assignmentNotes || "");
+    setEditSuggestedPoint(item.suggestedPoint || "");
+    setNonRenewalReason("");
+    setSyncFuture(true);
+    setIsManageModalOpen(true);
+  };
+
+  const handleSaveManagement = () => {
+    if (!selectedManageItem || !currentUserProfile) return;
+    const job = jobs.find(j => j.id === selectedManageItem.jobId);
+    if (!job || !job.items) return;
+
+    let nextItems = JSON.parse(JSON.stringify(job.items));
+    const itemIdx = selectedManageItem.itemIndex;
+    const currentItem = nextItems[itemIdx];
+    
+    const traineeId = currentItem.trainees?.[0]?.id;
+    const serviceId = currentItem.serviceId;
+    const currentDeadlineStr = currentItem.plannedDeadline;
+
+    if (newStatus === 'not_renewed') {
+      if (!nonRenewalReason.trim()) return;
+      currentItem.status = 'not_renewed';
+      currentItem.nonRenewalReason = nonRenewalReason.trim();
+      
+      nextItems = nextItems.filter((it: any, idx: number) => {
+        if (idx === itemIdx) return true;
+        const isSameService = it.serviceId === serviceId;
+        const isSameTrainee = (!traineeId && (!it.trainees || it.trainees.length === 0)) || 
+                             (traineeId && it.trainees?.[0]?.id === traineeId);
+        const isFuture = it.plannedDeadline > currentDeadlineStr;
+        const isPending = it.status === 'pending';
+        return !(isSameService && isSameTrainee && isFuture && isPending);
+      });
+    } else {
+      currentItem.status = newStatus as any;
+    }
+
+    currentItem.assignmentNotes = editNotes;
+    currentItem.suggestedPoint = editSuggestedPoint;
+    currentItem.duration = parseInt(editDuration) || 12;
+
+    if (newStatus === 'completed' && selectedManageItem.status !== 'completed') {
+      const duration = parseInt(editDuration) || 12;
+      const nextDate = addMonths(parseISO(currentItem.plannedDeadline!), duration);
+
+      const hasExistingPending = jobs
+        .filter(j => j.clientId === selectedManageItem.clientId && j.status === 'scheduled')
+        .some(j => {
+          const itemsToSearch = j.id === job.id ? nextItems : (j.items || []);
+          return itemsToSearch.some(it => 
+            it.status === 'pending' && 
+            it.serviceId === currentItem.serviceId &&
+            ((!traineeId && (!it.trainees || it.trainees.length === 0)) || 
+             (traineeId && it.trainees?.[0]?.id === traineeId))
+          );
+        });
+
+      if (!hasExistingPending) {
+        nextItems.push({ 
+          ...currentItem, 
+          status: 'pending', 
+          plannedDeadline: format(nextDate, 'yyyy-MM-dd'), 
+          completionNotes: null, 
+          completionAttachments: null, 
+          suspensionInfo: null, 
+          assignmentNotes: editNotes,
+          suggestedPoint: editSuggestedPoint
+        });
+      }
+    }
+
+    if (isAdminOrOffice) {
+      currentItem.plannedDeadline = editDeadline;
+      currentItem.price = parseFloat(editPrice) || 0;
+      if (syncFuture && job.status === 'scheduled' && newStatus !== 'not_renewed') {
+        const duration = parseInt(editDuration) || 12;
+        const newBaseDate = parseISO(editDeadline);
+        let occurrenceCount = 1;
+        for (let i = 0; i < nextItems.length; i++) {
+          if (i <= itemIdx) continue;
+          if (nextItems[i].serviceId === currentItem.serviceId && (!traineeId || nextItems[i].trainees?.[0]?.id === traineeId) && nextItems[i].status === 'pending') {
+            nextItems[i] = { 
+              ...nextItems[i], 
+              plannedDeadline: format(addMonths(newBaseDate, duration * occurrenceCount), 'yyyy-MM-dd'), 
+              suggestedPoint: editSuggestedPoint,
+              duration: duration
+            };
+            occurrenceCount++;
+          }
+        }
+      }
+    }
+    
+    updateJob(job.id, { items: nextItems });
+    setIsManageModalOpen(false);
+    toast({ title: "Scadenza Aggiornata" });
+  };
+
   const handlePrintPlan = () => {
     if (!viewingPlan) return;
     const printWindow = window.open('', '_blank');
@@ -470,7 +579,7 @@ export default function WorkPlansPage() {
         h1 { font-weight: 900; text-transform: uppercase; margin: 0; font-size: 24px; color: #0f172a; }
         .meta { font-size: 10px; font-weight: bold; color: #64748b; text-transform: uppercase; margin-top: 5px; }
         table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-        th { background: #f8fafc; text-align: left; padding: 12px; font-size: 10px; font-weight: 900; text-transform: uppercase; border-bottom: 2px solid #e2e8f0; }
+        th { background: #f8fafc; text-align: left; padding: 12px; font-size: 10px; font-weight: 900; text-transform: uppercase; border-bottom: 20px solid #e2e8f0; }
         @page { size: A4 landscape; margin: 15mm; }
         .signature { width: 250px; border-top: 1px solid #000; text-align: center; padding-top: 5px; margin-top: 40px; }
       </style></head>
@@ -825,6 +934,22 @@ export default function WorkPlansPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        {/* Hidden Inputs for Wizard File Management */}
+        <input 
+          type="file" 
+          className="hidden" 
+          ref={traineeFileInputRef} 
+          accept="image/*,.pdf" 
+          onChange={handleTraineeAiScan} 
+        />
+        <input 
+          type="file" 
+          className="hidden" 
+          ref={traineeExcelInputRef} 
+          accept=".xlsx,.xls" 
+          onChange={(e) => targetTraineeItemId && handleTraineeExcelImport(e, targetTraineeItemId)} 
+        />
       </div>
     </DashboardLayout>
   );
