@@ -82,6 +82,15 @@ export default function WorkPlansPage() {
     setIsMounted(true);
   }, []);
 
+  const safeFormatDate = (dateStr: string) => {
+    if (!dateStr || !isValid(parseISO(dateStr))) return "—";
+    try {
+      return format(parseISO(dateStr), "dd-MM-yyyy");
+    } catch (e) {
+      return "—";
+    }
+  };
+
   const currentUserProfile = useMemo(() => {
     if (!authUser || !users.length) return null;
     return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
@@ -332,7 +341,7 @@ export default function WorkPlansPage() {
                         <div className="flex items-center gap-4 mt-3">
                           <div className="flex items-center gap-1.5 text-[10px] font-black text-primary uppercase">
                             <Clock className="h-3.5 w-3.5" /> 
-                            {format(parseISO(item.deadline), 'dd-MM-yyyy')}
+                            {safeFormatDate(item.deadline)}
                           </div>
                           <div className="flex items-center gap-1.5 text-[10px] font-black text-slate-400 uppercase">
                             <MapPin className="h-3.5 w-3.5" /> 
