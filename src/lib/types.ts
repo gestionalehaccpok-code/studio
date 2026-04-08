@@ -13,6 +13,15 @@ export interface User {
   emailVerified?: boolean;
 }
 
+export interface ResolutionEntry {
+  id: string;
+  message: string;
+  files: Array<{ name: string, size: string, url: string }>;
+  authorId: string;
+  authorName: string;
+  createdAt: string;
+}
+
 export interface Notification {
   id: string;
   title: string;
@@ -241,6 +250,7 @@ export interface Contract {
   globalAssignedToIds?: string[];
   globalChecklist?: OperationalChecklistItem[];
   globalStatus?: 'pending' | 'in_progress' | 'completed';
+  resolutions?: ResolutionEntry[];
 }
 
 export interface Quote {

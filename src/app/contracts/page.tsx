@@ -75,7 +75,8 @@ import {
   Smartphone,
   CalendarDays,
   StickyNote,
-  CopyPlus
+  CopyPlus,
+  PlayCircle
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -2174,13 +2175,8 @@ export default function ContrattiPage() {
         <Dialog open={isTemplateModalOpen} onOpenChange={setIsTemplateModalOpen}>
           <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
-              <div className="flex items-center gap-4">
-                <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><ListTodo className="h-8 w-8" /></div>
-                <div>
-                  <DialogTitle className="text-xl font-black">Seleziona Template</DialogTitle>
-                  <p className="text-[10px] font-black uppercase text-primary mt-1">Importa checklist predefinita</p>
-                </div>
-              </div>
+              <DialogTitle className="text-2xl font-black uppercase flex items-center gap-3"><ListTodo className="h-8 w-8 text-primary" /> Seleziona Template</DialogTitle>
+              <DialogDescription className="font-bold text-[10px] uppercase text-primary">Scegli una checklist predefinita da importare</DialogDescription>
             </DialogHeader>
             <div className="p-8 space-y-4 max-h-[60vh] overflow-y-auto">
               {checklistTemplates.map(tpl => (
@@ -2194,128 +2190,9 @@ export default function ContrattiPage() {
                   </div>
                 </Card>
               ))}
-              {checklistTemplates.length === 0 && (
-                <div className="text-center py-10 opacity-50">
-                  <p className="text-sm font-bold uppercase text-slate-400">Nessun template configurato.</p>
-                </div>
-              )}
             </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50">
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-end">
               <Button variant="ghost" onClick={() => setIsTemplateModalOpen(false)} className="font-bold">Annulla</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-
-        {/* Modal Selezione Fonte per Import Corsisti */}
-        <Dialog open={isImportTraineesOpen} onOpenChange={setIsImportTraineesOpen}>
-          <DialogContent className="sm:max-w-[550px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
-            <DialogHeader className="p-8 border-b bg-slate-50/50">
-              <div className="flex items-center gap-4">
-                <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><CopyPlus className="h-8 w-8" /></div>
-                <div>
-                  <DialogTitle className="text-2xl font-black uppercase">Importa Nominativi</DialogTitle>
-                  <p className="text-[10px] font-black uppercase text-primary mt-1">Recupera partecipanti da fonti esistenti</p>
-                </div>
-              </div>
-            </DialogHeader>
-            <ScrollArea className="max-h-[60vh] bg-slate-50/30">
-              <div className="p-8 space-y-8">
-                
-                {/* Opzione 1: Nominativi in altre righe */}
-                <div className="space-y-4">
-                  <h4 className="text-[11px] font-black uppercase text-slate-400 tracking-widest px-2">Nominativi presenti in altre righe</h4>
-                  <div className="grid grid-cols-1 gap-2">
-                    {(() => {
-                      const currentTraineesNames = new Set(newContractData.items?.[targetItemIdxForImport!]?.trainees?.map(t => t.name.toLowerCase().trim()) || []);
-                      const otherTrainees: TraineeInfo[] = [];
-                      const seenNames = new Set();
-
-                      newContractData.items?.forEach((item, idx) => {
-                        if (idx === targetItemIdxForImport) return;
-                        item.trainees?.forEach(t => {
-                          const normalized = t.name.toLowerCase().trim();
-                          if (!seenNames.has(normalized)) {
-                            otherTrainees.push(t);
-                            seenNames.add(normalized);
-                          }
-                        });
-                      });
-
-                      if (otherTrainees.length === 0) return (
-                        <div className="text-center py-8 bg-white/50 rounded-2xl border border-dashed">
-                          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tight">Nessun nominativo inserito in altre righe</p>
-                        </div>
-                      );
-
-                      return otherTrainees.map((t, idx) => {
-                        const alreadyIn = currentTraineesNames.has(t.name.toLowerCase().trim());
-                        return (
-                          <div key={idx} className={cn("p-4 rounded-2xl border flex items-center justify-between transition-all", alreadyIn ? "bg-slate-50 border-slate-100 opacity-60" : "bg-white border-transparent shadow-sm hover:shadow-md")}>
-                            <div className="flex flex-col min-w-0 pr-4">
-                              <span className="text-sm font-black uppercase truncate">{t.name}</span>
-                              <span className="text-[10px] font-bold text-muted-foreground uppercase">{t.jobRole || 'Corsista'}</span>
-                            </div>
-                            <Button 
-                              variant={alreadyIn ? "ghost" : "outline"} 
-                              size="sm" 
-                              className={cn("h-9 rounded-xl font-black text-[10px] uppercase gap-2 shrink-0", !alreadyIn && "border-primary text-primary hover:bg-primary hover:text-white")}
-                              disabled={alreadyIn}
-                              onClick={() => {
-                                const nextItems = [...(newContractData.items || [])];
-                                const currentTrainees = [...(nextItems[targetItemIdxForImport!].trainees || [])];
-                                currentTrainees.push({ ...t, id: `T-COPY-${Date.now()}-${idx}` });
-                                nextItems[targetItemIdxForImport!].trainees = currentTrainees;
-                                nextItems[targetItemIdxForImport!].qty = currentTrainees.length;
-                                setNewContractData({ ...newContractData, items: nextItems });
-                                toast({ title: "Nominativo Aggiunto" });
-                              }}
-                            >
-                              {alreadyIn ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />} 
-                              {alreadyIn ? "Già presente" : "Aggiungi"}
-                            </Button>
-                          </div>
-                        );
-                      });
-                    })()}
-                  </div>
-                </div>
-
-                <Separator className="bg-slate-200" />
-
-                {/* Opzione 2: Organigramma Cliente */}
-                <div className="space-y-4">
-                  <h4 className="text-[11px] font-black uppercase text-slate-400 tracking-widest px-2">Organigramma Aziendale</h4>
-                  {(() => {
-                    const client = allClients.find(c => c.id === newContractData.clientId);
-                    const hasOrgChart = client?.orgChart && client.orgChart.length > 0;
-                    return (
-                      <Card 
-                        className={cn(
-                          "p-6 rounded-[2rem] border-2 transition-all cursor-pointer group",
-                          hasOrgChart ? "border-transparent bg-white hover:border-primary/20 hover:shadow-xl" : "opacity-50 cursor-not-allowed bg-slate-100"
-                        )}
-                        onClick={() => hasOrgChart && targetItemIdxForImport !== null && handleImportFromOrgChart(targetItemIdxForImport)}
-                      >
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-4">
-                            <div className="p-3 bg-blue-50 text-blue-600 rounded-2xl group-hover:bg-blue-600 group-hover:text-white transition-colors border border-blue-100 shadow-sm">
-                              <Users className="h-6 w-6" />
-                            </div>
-                            <div>
-                              <h4 className="font-black uppercase text-slate-800">Importa Tutto l'Organigramma</h4>
-                              <p className="text-[10px] font-bold text-muted-foreground uppercase">{client?.orgChart?.length || 0} membri registrati</p>
-                            </div>
-                          </div>
-                          {hasOrgChart && <ArrowRight className="h-5 w-5 text-slate-300 group-hover:text-primary transition-colors" />}
-                        </div>
-                      </Card>
-                    );
-                  })()}
-                </div>
-              </div>
-            </ScrollArea>
-            <DialogFooter className="p-8 border-t bg-slate-50/50">
-              <Button variant="outline" onClick={() => setIsImportTraineesOpen(false)} className="font-black uppercase text-[10px] rounded-xl px-10 h-12">Chiudi</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -2377,30 +2254,74 @@ export default function ContrattiPage() {
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                         <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
                           <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><MessageSquare className="h-3 w-3" /> Note Comunicazioni Ufficio</h4>
-                          <div className="p-4 bg-slate-50 rounded-2xl border border-dashed text-xs font-medium text-slate-600 italic whitespace-pre-wrap">
-                            {selectedViewContract?.officeNotes || "Nessuna nota aggiuntiva acquisita."}
+                          <div className="space-y-4">
+                            <div className="p-4 bg-slate-50 rounded-2xl border border-dashed text-xs font-medium text-slate-600 italic whitespace-pre-wrap">
+                              {selectedViewContract?.officeNotes || "Nessuna nota aggiuntiva acquisita."}
+                            </div>
+                            {selectedViewContract?.resolutions && selectedViewContract.resolutions.length > 0 && (
+                              <div className="space-y-3">
+                                <p className="text-[9px] font-black uppercase text-primary tracking-widest flex items-center gap-2">
+                                  <PlayCircle className="h-3 w-3" /> Risoluzioni Sospensioni
+                                </p>
+                                {selectedViewContract.resolutions.map((res) => (
+                                  <div key={res.id} className="p-4 bg-green-50/30 rounded-2xl border border-green-100/50 space-y-2">
+                                    <div className="flex justify-between items-center">
+                                      <span className="text-[9px] font-black text-green-700 uppercase">{res.authorName}</span>
+                                      <span className="text-[8px] font-bold text-slate-400">{res.createdAt}</span>
+                                    </div>
+                                    <p className="text-xs font-medium text-slate-700 italic">"{res.message}"</p>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
                           </div>
                         </Card>
                         <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
                           <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><Paperclip className="h-3 w-3" /> Documenti Allegati</h4>
-                          <div className="space-y-2">
-                            {selectedViewContract?.attachments && selectedViewContract.attachments.length > 0 ? (
-                              selectedViewContract.attachments.map((file, i) => (
-                                <div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer group" onClick={() => file.url && window.open(file.url, '_blank')}>
-                                  <div className="flex items-center gap-3">
-                                    <div className="p-2 bg-white rounded-lg border text-primary">
-                                      <FileText className="h-4 w-4" />
+                          <div className="space-y-6">
+                            <div className="space-y-2">
+                              {selectedViewContract?.attachments && selectedViewContract.attachments.length > 0 ? (
+                                selectedViewContract.attachments.map((file, i) => (
+                                  <div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer group" onClick={() => file.url && window.open(file.url, '_blank')}>
+                                    <div className="flex items-center gap-3">
+                                      <div className="p-2 bg-white rounded-lg border text-primary">
+                                        <FileText className="h-4 w-4" />
+                                      </div>
+                                      <div className="flex flex-col">
+                                        <span className="text-xs font-bold text-slate-700 truncate max-w-[150px]">{file.name}</span>
+                                        <span className="text-[9px] font-black text-slate-400 uppercase">{file.size}</span>
+                                      </div>
                                     </div>
-                                    <div className="flex flex-col">
-                                      <span className="text-xs font-bold text-slate-700 truncate max-w-[150px]">{file.name}</span>
-                                      <span className="text-[9px] font-black text-slate-400 uppercase">{file.size}</span>
-                                    </div>
+                                    <Download className="h-4 w-4 text-slate-400 group-hover:text-primary" />
                                   </div>
-                                  <Download className="h-4 w-4 text-slate-400 group-hover:text-primary" />
+                                ))
+                              ) : (
+                                <p className="text-[10px] italic text-muted-foreground text-center py-4">Nessun allegato presente.</p>
+                              )}
+                            </div>
+
+                            {selectedViewContract?.resolutions?.some(res => res.files && res.files.length > 0) && (
+                              <div className="space-y-3">
+                                <p className="text-[9px] font-black uppercase text-primary tracking-widest flex items-center gap-2">
+                                  <Upload className="h-3 w-3" /> Integrazioni Post-Sospensione
+                                </p>
+                                <div className="space-y-2">
+                                  {selectedViewContract.resolutions.flatMap(res => res.files).map((file, i) => (
+                                    <div key={i} className="flex items-center justify-between p-3 bg-blue-50/30 rounded-xl hover:bg-blue-100/30 transition-colors cursor-pointer group" onClick={() => window.open(file.url, '_blank')}>
+                                      <div className="flex items-center gap-3">
+                                        <div className="p-2 bg-white rounded-lg border text-blue-600">
+                                          <FileText className="h-4 w-4" />
+                                        </div>
+                                        <div className="flex flex-col">
+                                          <span className="text-xs font-bold text-slate-700 truncate max-w-[150px]">{file.name}</span>
+                                          <span className="text-[9px] font-black text-slate-400 uppercase">{file.size}</span>
+                                        </div>
+                                      </div>
+                                      <Download className="h-4 w-4 text-slate-400 group-hover:text-blue-600" />
+                                    </div>
+                                  ))}
                                 </div>
-                              ))
-                            ) : (
-                              <p className="text-[10px] italic text-muted-foreground text-center py-4">Nessun allegato presente.</p>
+                              </div>
                             )}
                           </div>
                         </Card>
@@ -2494,7 +2415,7 @@ export default function ContrattiPage() {
                             <Table>
                               <TableHeader className="bg-slate-50">
                                 <TableRow>
-                                  <TableHead className="font-black text-[9px] uppercase text-slate-700 py-4">Descrizione Servizio / Prestazione</TableHead>
+                                  <TableHead className="font-black text-[9px] uppercase text-slate-700 py-4">Descrizione Servizio / Area</TableHead>
                                   <TableHead className="font-black text-[9px] uppercase text-center text-slate-700">Quantità</TableHead>
                                   <TableHead className="font-black text-[9px] uppercase text-right text-slate-700">Prezzo Un.</TableHead>
                                   <TableHead className="font-black text-[9px] uppercase text-right text-slate-700 pr-6">Totale Riga</TableHead>
@@ -2511,9 +2432,6 @@ export default function ContrattiPage() {
                                       <TableCell className="py-4">
                                         <p className="font-black text-[11px] uppercase text-slate-800 leading-tight mb-1">{item.name}</p>
                                         <p className="text-[8px] text-primary font-bold uppercase">{serviceInfo?.category} • {serviceInfo?.subcategory}</p>
-                                        {item.itemNotes && (
-                                          <p className="text-[8px] text-slate-500 italic mt-1">{item.itemNotes}</p>
-                                        )}
                                       </TableCell>
                                       <TableCell className="text-center font-bold text-xs">{item.qty}</TableCell>
                                       <TableCell className="text-right font-medium text-xs">€{item.price.toLocaleString('it-IT')}</TableCell>
@@ -2547,7 +2465,7 @@ export default function ContrattiPage() {
 
                               {selectedViewContract?.installments && selectedViewContract.installments.length > 0 && (
                                 <div className="mt-4 pt-4 border-t border-dashed border-slate-300 space-y-2">
-                                  <p className="text-[9px] font-black uppercase text-slate-500">Piano di Ammortamento Rateale</p>
+                                  <p className="text-[9px] font-black uppercase text-slate-400">Piano di Ammortamento Rateale</p>
                                   {selectedViewContract.installments.map((inst, i) => (
                                     <div key={i} className="flex justify-between text-[10px] font-medium text-slate-600">
                                       <span>Rata {i+1} ({inst.date})</span>
@@ -2651,40 +2569,6 @@ export default function ContrattiPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
-
-        {/* Modal Sospensione */}
-        <Dialog open={isSuspensionModalOpen} onOpenChange={setIsSuspensionModalOpen}>
-          <DialogContent className="sm:max-w-[450px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
-            <DialogHeader className="p-8 bg-amber-50 border-b border-amber-100">
-              <div className="flex items-center gap-4"><div className="p-3 bg-amber-100 text-amber-600 rounded-2xl shadow-sm"><AlertTriangle className="h-8 w-8" /></div><div><DialogTitle className="text-xl font-black text-amber-900">Blocco Lavorazione</DialogTitle></div></div>
-            </DialogHeader>
-            <div className="p-8 space-y-6 bg-white">
-              <div className="space-y-3">
-                <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Descrivi l'impedimento tecnico *</Label>
-                <Textarea placeholder="Indica il motivo..." className="min-h-[150px] rounded-2xl border-slate-200 bg-slate-50 font-medium" value={suspensionData} onChange={e=>setSuspensionReason(e.target.value)} />
-              </div>
-            </div>
-            <DialogFooter className="p-8 bg-slate-50 border-t flex flex-row items-center justify-between">
-              <Button variant="ghost" onClick={()=>{setIsSuspensionModalOpen(false); setTargetSuspensionContractId(null);}} className="font-bold">Annulla</Button>
-              <Button onClick={handleConfirmSuspension} disabled={!suspensionData.trim()} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina Tutto Definitivamente</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-
-        <input 
-          type="file" 
-          className="hidden" 
-          ref={traineeFileInputRef} 
-          accept="image/*,.pdf" 
-          onChange={handleTraineeAiScan} 
-        />
-        <input 
-          type="file" 
-          className="hidden" 
-          ref={traineeExcelInputRef} 
-          accept=".xlsx,.xls" 
-          onChange={(e) => targetTraineeItemIdx !== null && handleTraineeExcelImport(e, targetTraineeItemIdx)} 
-        />
       </div>
     </DashboardLayout>
   );

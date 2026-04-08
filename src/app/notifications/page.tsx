@@ -31,17 +31,22 @@ import {
   CalendarClock,
   Settings2,
   Euro,
-  RefreshCw
+  RefreshCw,
+  PlayCircle,
+  Upload,
+  FileText,
+  Loader2,
+  Paperclip
 } from "lucide-react";
 import { useNotifications } from "@/lib/contexts/NotificationsContext";
-import { useUser } from "@/firebase";
+import { useUser, useStorage } from "@/firebase";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useRef } from "react";
 import { cn } from "@/lib/utils";
-import { Notification, Installment, PaymentStatus, OperationalChecklistItem } from "@/lib/types";
+import { Notification, Installment, PaymentStatus, OperationalChecklistItem, ResolutionEntry } from "@/lib/types";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
@@ -52,6 +57,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { format, parseISO, addMonths, isValid } from "date-fns";
+import { uploadFileToStorage } from "@/lib/storage-utils";
 
 export default function NotificationsPage() {
   const { notifications, updateStatus, deleteNotification, markAsRead, markAllAsRead, clearAll, addReply } = useNotifications();
@@ -60,6 +66,7 @@ export default function NotificationsPage() {
   const { jobs, updateJob } = useJobs();
   const { clients } = useClients();
   const { services: catalogServices } = useServices();
+  const storage = useStorage();
   const { toast } = useToast();
   
   const [activeTab, setActiveTab] = useState<'pending' | 'completed' | 'archived'>('pending');
@@ -67,7 +74,7 @@ export default function NotificationsPage() {
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [replyText, setReplyText] = useState("");
 
-  // Management Modal State (copied from Schedule)
+  // Management Modal State
   const [isManageModalOpen, setIsManageModalOpen] = useState(false);
   const [selectedManageItem, setSelectedManageItem] = useState<any>(null);
   const [newStatus, setNewStatus] = useState<string>("");
@@ -78,6 +85,14 @@ export default function NotificationsPage() {
   const [editNotes, setEditNotes] = useState("");
   const [editSuggestedPoint, setEditSuggestedPoint] = useState("");
   const [syncFuture, setSyncFuture] = useState(true);
+
+  // Resolution Modal State
+  const [isResolveModalOpen, setIsResolveModalOpen] = useState(false);
+  const [targetResolveNotif, setTargetResolveNotif] = useState<Notification | null>(null);
+  const [resolveMessage, setResolveMessage] = useState("");
+  const [resolveFiles, setResolveFiles] = useState<Array<{ name: string, size: string, file: File }>>([]);
+  const [isResolving, setIsResolving] = useState(false);
+  const resolutionFileInputRef = useRef<HTMLInputElement>(null);
 
   const currentUserProfile = useMemo(() => {
     if (!authUser) return null;
@@ -114,6 +129,77 @@ export default function NotificationsPage() {
     setReplyText("");
     setReplyingTo(null);
     toast({ title: "Risposta Inviata", description: "La comunicazione è stata aggiornata." });
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files) return;
+    const newList = [...resolveFiles];
+    for (let i = 0; i < files.length; i++) {
+      newList.push({
+        name: files[i].name,
+        size: (files[i].size / 1024).toFixed(1) + " KB",
+        file: files[i]
+      });
+    }
+    setResolveFiles(newList);
+  };
+
+  const handleConfirmResolution = async () => {
+    if (!targetResolveNotif || !resolveMessage.trim() || !currentUserProfile) return;
+    const contractId = targetResolveNotif.metadata?.contractId;
+    if (!contractId) return;
+
+    setIsResolving(true);
+    try {
+      const job = jobs.find(j => j.id === contractId);
+      if (!job) throw new Error("Contratto non trovato");
+
+      // 1. Upload files
+      const uploadedFiles = [];
+      for (const item of resolveFiles) {
+        const path = `resolutions/${contractId}/${Date.now()}_${item.name}`;
+        const url = await uploadFileToStorage(storage, item.file, path);
+        uploadedFiles.push({ name: item.name, size: item.size, url });
+      }
+
+      // 2. Create resolution entry
+      const resolution: ResolutionEntry = {
+        id: `RES-${Date.now()}`,
+        message: resolveMessage.trim(),
+        files: uploadedFiles,
+        authorId: currentUserProfile.id,
+        authorName: currentUserProfile.name,
+        createdAt: format(new Date(), 'dd-MM-yyyy HH:mm')
+      };
+
+      // 3. Update contract items from suspended to in_progress
+      const nextItems = (job.items || []).map(it => {
+        if (it.status === 'suspended') return { ...it, status: 'in_progress' as const };
+        return it;
+      });
+
+      const nextResolutions = [...(job.resolutions || []), resolution];
+
+      updateJob(contractId, { 
+        items: nextItems, 
+        resolutions: nextResolutions,
+        globalStatus: job.globalStatus === 'pending' ? 'in_progress' : job.globalStatus
+      });
+
+      // 4. Update notification
+      updateStatus(targetResolveNotif.id, 'completed');
+      markAsRead(targetResolveNotif.id);
+
+      toast({ title: "Sospensione Risolta", description: "La pratica è stata riportata in lavorazione." });
+      setIsResolveModalOpen(false);
+      setResolveMessage("");
+      setResolveFiles([]);
+    } catch (err) {
+      toast({ title: "Errore", description: "Impossibile risolvere la sospensione.", variant: "destructive" });
+    } finally {
+      setIsResolving(false);
+    }
   };
 
   const openManageModal = (n: Notification) => {
@@ -247,8 +333,6 @@ export default function NotificationsPage() {
     toast({ title: "Scadenza Aggiornata", description: "Le modifiche sono state applicate correttamente." });
   };
 
-  const FREQUENCY_OPTIONS = useMemo(() => Array.from({ length: 60 }, (_, i) => i + 1), []);
-
   return (
     <DashboardLayout>
       <div className="space-y-8">
@@ -345,6 +429,17 @@ export default function NotificationsPage() {
                           onClick={() => openManageModal(n)}
                         >
                           <CalendarClock className="h-3 w-3 mr-1" /> Gestisci Scadenza
+                        </Button>
+                      )}
+
+                      {n.type === 'suspension' && n.status === 'pending' && (
+                        <Button 
+                          size="sm" 
+                          variant="default" 
+                          className="h-8 rounded-lg font-black text-[9px] uppercase shadow-md shadow-primary/20"
+                          onClick={() => { setTargetResolveNotif(n); setIsResolveModalOpen(true); }}
+                        >
+                          <PlayCircle className="h-3 w-3 mr-1" /> Risolvi Sospensione
                         </Button>
                       )}
 
@@ -470,7 +565,7 @@ export default function NotificationsPage() {
           )}
         </div>
 
-        {/* MODALE GESTIONE SCADENZA (Integrata da Scadenzario) */}
+        {/* MODALE GESTIONE SCADENZA */}
         <Dialog open={isManageModalOpen} onOpenChange={setIsManageModalOpen}>
           <DialogContent className="sm:max-w-[750px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
@@ -552,6 +647,96 @@ export default function NotificationsPage() {
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0">
               <Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsManageModalOpen(false)}>Annulla</Button>
               <Button onClick={handleSaveManagement} className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-lg shadow-primary/20">Conferma Rettifica</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* MODALE RISOLUZIONE SOSPENSIONE */}
+        <Dialog open={isResolveModalOpen} onOpenChange={setIsResolveModalOpen}>
+          <DialogContent className="sm:max-w-[650px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-green-50/50">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-green-600 text-white rounded-2xl shadow-lg">
+                  <PlayCircle className="h-8 w-8" />
+                </div>
+                <div>
+                  <DialogTitle className="text-2xl font-black">Risolvi Sospensione</DialogTitle>
+                  <p className="text-[10px] font-black uppercase text-green-600 mt-1">
+                    Protocollo: {targetResolveNotif?.metadata?.contractId} • Cliente: {targetResolveNotif?.metadata?.clientName}
+                  </p>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="p-8 space-y-6 bg-white">
+              <div className="space-y-3">
+                <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Relazione di Sblocco e Comunicazioni Ufficio *</Label>
+                <Textarea 
+                  placeholder="Descrivi come è stata risolta la sospensione e fornisci indicazioni per la ripresa dei lavori..."
+                  className="min-h-[150px] rounded-2xl border-none bg-slate-50 shadow-inner p-4 font-medium"
+                  value={resolveMessage}
+                  onChange={e => setResolveMessage(e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Documentazione Integrativa</Label>
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    className="h-8 rounded-lg font-black text-[9px] uppercase border-primary text-primary gap-2"
+                    onClick={() => resolutionFileInputRef.current?.click()}
+                  >
+                    <Upload className="h-3 w-3" /> Aggiungi File
+                  </Button>
+                  <input 
+                    type="file" 
+                    multiple 
+                    className="hidden" 
+                    ref={resolutionFileInputRef} 
+                    onChange={handleFileChange}
+                    accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 gap-2">
+                  {resolveFiles.map((f, i) => (
+                    <div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl border border-slate-100">
+                      <div className="flex items-center gap-3">
+                        <FileText className="h-4 w-4 text-primary" />
+                        <div className="flex flex-col">
+                          <span className="text-xs font-bold text-slate-700 truncate max-w-[200px]">{f.name}</span>
+                          <span className="text-[9px] font-black text-slate-400 uppercase">{f.size}</span>
+                        </div>
+                      </div>
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        className="h-7 w-7 text-destructive"
+                        onClick={() => setResolveFiles(prev => prev.filter((_, idx) => idx !== i))}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  ))}
+                  {resolveFiles.length === 0 && (
+                    <div className="p-6 border-2 border-dashed rounded-2xl text-center bg-slate-50/50">
+                      <p className="text-[10px] font-bold text-slate-400 uppercase">Nessun file allegato</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
+              <Button variant="ghost" onClick={() => setIsResolveModalOpen(false)} className="font-bold rounded-xl h-12 px-8">Annulla</Button>
+              <Button 
+                onClick={handleConfirmResolution} 
+                disabled={!resolveMessage.trim() || isResolving}
+                className="font-black px-12 rounded-xl h-14 bg-green-600 text-white shadow-lg shadow-green-200 gap-2"
+              >
+                {isResolving ? <Loader2 className="h-5 w-5 animate-spin" /> : <PlayCircle className="h-5 w-5" />}
+                Conferma Risoluzione
+              </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
