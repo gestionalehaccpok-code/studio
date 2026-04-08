@@ -521,7 +521,7 @@ export default function SettingsPage() {
                               placeholder="Agg. sottocategoria..." 
                               className="h-8 text-[10px] rounded-lg bg-white border-none shadow-sm"
                               value={newSubcategoryName[cat.id] || ""}
-                              onChange={e => setNewSubcategoryName({ ...newSubcategoryName, [catId]: e.target.value })}
+                              onChange={e => setNewSubcategoryName({ ...newSubcategoryName, [cat.id]: e.target.value })}
                               onKeyDown={e => e.key === 'Enter' && handleAddSubcategory(cat.id)}
                             />
                             <Button variant="outline" size="icon" className="h-8 w-8 p-0 shrink-0" onClick={() => handleAddSubcategory(cat.id)}>
@@ -1178,7 +1178,7 @@ export default function SettingsPage() {
         <Dialog open={!!viewingCategory} onOpenChange={v => !v && setViewingCategory(null)}>
           <DialogContent className="sm:max-w-[900px] h-[80vh] flex flex-col p-0 rounded-[2.5rem] border-none shadow-2xl overflow-hidden">
             <DialogHeader className="p-10 border-b bg-slate-50/50 shrink-0">
-              <div className="flex items-center justify-between">
+              <div className="space-y-6">
                 <div className="flex items-center gap-4">
                   <div className="p-4 bg-primary text-white rounded-3xl shadow-xl">
                     <Layers className="h-8 w-8" />
@@ -1188,11 +1188,12 @@ export default function SettingsPage() {
                     <DialogDescription className="font-black text-[10px] uppercase text-primary tracking-[0.2em] mt-1">Elenco Prestazioni Collegate</DialogDescription>
                   </div>
                 </div>
-                <div className="flex bg-white p-1 rounded-xl shadow-inner border border-slate-100">
+                
+                <div className="flex flex-wrap items-center gap-2 bg-white p-1.5 rounded-2xl shadow-inner border border-slate-100">
                   <Button 
                     variant={activeSubFilter === 'all' ? 'default' : 'ghost'} 
                     size="sm" 
-                    className="rounded-lg text-[10px] font-black uppercase px-4"
+                    className="rounded-xl text-[10px] font-black uppercase px-4 h-8"
                     onClick={() => setActiveSubFilter('all')}
                   >Tutti</Button>
                   {viewingCategory?.subcategories.map(sub => (
@@ -1200,7 +1201,7 @@ export default function SettingsPage() {
                       key={sub}
                       variant={activeSubFilter === sub ? 'default' : 'ghost'} 
                       size="sm" 
-                      className="rounded-lg text-[10px] font-black uppercase px-4"
+                      className="rounded-xl text-[10px] font-black uppercase px-4 h-8"
                       onClick={() => setActiveSubFilter(sub)}
                     >{sub}</Button>
                   ))}
