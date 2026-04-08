@@ -46,7 +46,9 @@ import {
   RefreshCw,
   Banknote,
   Euro,
-  Receipt
+  Receipt,
+  Scan,
+  FileSpreadsheet
 } from "lucide-react";
 import { useWorkPlans } from "@/lib/contexts/WorkPlansContext";
 import { useJobs } from "@/lib/contexts/JobsContext";
@@ -54,14 +56,14 @@ import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useUser } from "@/firebase";
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState, useEffect, useRef } from "react";
 import { format, parseISO, isValid, startOfDay, endOfDay, isWithinInterval, addMonths, parse } from "date-fns";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
-import { WorkPlan, Installment, ContractLineItem, Contract } from "@/lib/types";
+import { WorkPlan, Installment, ContractLineItem, Contract, TraineeInfo } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Separator } from "@/components/ui/separator";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -70,6 +72,8 @@ import { useRouter } from "next/navigation";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import * as XLSX from 'xlsx';
+import { extractTraineeData } from "@/ai/flows/ai-trainee-data-extractor";
 
 export default function WorkPlansPage() {
   const { workPlans, addWorkPlan, updateWorkPlan, deleteWorkPlan, isLoading: isPlansLoading } = useWorkPlans();
@@ -86,6 +90,10 @@ export default function WorkPlansPage() {
   const [viewPlanId, setViewPlanId] = useState<string | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   
+  // Refs per file upload
+  const traineeFileInputRef = useRef<HTMLInputElement>(null);
+  const traineeExcelInputRef = useRef<HTMLInputElement>(null);
+
   const [newPlan, setNewPlan] = useState({
     title: "",
     startDate: format(new Date(), 'yyyy-MM-dd'),
@@ -108,6 +116,20 @@ export default function WorkPlansPage() {
   const [editNotes, setEditNotes] = useState("");
   const [editSuggestedPoint, setEditSuggestedPoint] = useState("");
   const [syncFuture, setSyncFuture] = useState(true);
+
+  // Trainee Forms State (Wizard)
+  const [traineeForm, setTraineeForm] = useState<TraineeInfo>({
+    name: "",
+    jobRole: "",
+    birthPlace: "",
+    birthDate: "",
+    email: "",
+    phone: "",
+    isFree: false
+  });
+  const [editingTraineeId, setEditingTraineeId] = useState<{ itemId: string, traineeId: string } | null>(null);
+  const [isScanningTrainees, setIsScanningTrainees] = useState(false);
+  const [targetTraineeItemId, setTargetTraineeItemId] = useState<string | null>(null);
 
   const FREQUENCY_OPTIONS = useMemo(() => Array.from({ length: 60 }, (_, i) => i + 1), []);
 
@@ -242,7 +264,6 @@ export default function WorkPlansPage() {
         }
 
         if (matchesDate) {
-          // Normalize date for sorting
           const normalizedDeadline = format(parse(inst.date, 'dd-MM-yyyy', new Date()), 'yyyy-MM-dd');
           items.push({
             uniqueId, jobId: job.id, instIndex: idx, clientName: client.name,
@@ -260,9 +281,6 @@ export default function WorkPlansPage() {
     if (!activePlan || !activePlan.itemIds) return [];
     const resolvedItems: any[] = [];
     activePlan.itemIds.forEach(uniqueId => {
-      const lastDashIndex = uniqueId.lastIndexOf('-');
-      if (lastDashIndex === -1) return;
-
       const isInst = uniqueId.includes('-inst-');
       
       if (isInst) {
@@ -283,6 +301,8 @@ export default function WorkPlansPage() {
           });
         }
       } else {
+        const lastDashIndex = uniqueId.lastIndexOf('-');
+        if (lastDashIndex === -1) return;
         const jobId = uniqueId.substring(0, lastDashIndex);
         const itemIdx = parseInt(uniqueId.substring(lastDashIndex + 1));
         const job = jobs.find(j => j.id === jobId);
@@ -308,9 +328,6 @@ export default function WorkPlansPage() {
     if (!viewingPlan || !viewingPlan.itemIds) return [];
     const resolvedItems: any[] = [];
     viewingPlan.itemIds.forEach(uniqueId => {
-      const lastDashIndex = uniqueId.lastIndexOf('-');
-      if (lastDashIndex === -1) return;
-
       const isInst = uniqueId.includes('-inst-');
 
       if (isInst) {
@@ -336,6 +353,8 @@ export default function WorkPlansPage() {
           });
         }
       } else {
+        const lastDashIndex = uniqueId.lastIndexOf('-');
+        if (lastDashIndex === -1) return;
         const jobId = uniqueId.substring(0, lastDashIndex);
         const itemIdx = parseInt(uniqueId.substring(lastDashIndex + 1));
         const job = jobs.find(j => j.id === jobId);
@@ -595,6 +614,86 @@ export default function WorkPlansPage() {
     printWindow.document.close();
   };
 
+  const handleTraineeAiScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !targetTraineeItemId) return;
+
+    setIsScanningTrainees(true);
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      const base64 = event.target?.result as string;
+      try {
+        const result = await extractTraineeData({ imageDataUri: base64 });
+        if (result.trainees && result.trainees.length > 0) {
+          const extracted = result.trainees[0];
+          setTraineeForm({
+            ...traineeForm,
+            name: extracted.name || "",
+            birthPlace: extracted.birthPlace || "",
+            birthDate: extracted.birthDate || "",
+            email: extracted.email || traineeForm.email,
+            phone: extracted.phone || traineeForm.phone,
+          });
+          toast({ title: "Dati Estratti con AI", description: "Verifica e aggiungi il corsista." });
+        }
+      } catch (err) {
+        console.error(err);
+        toast({ title: "Errore Scansione", variant: "destructive" });
+      } finally {
+        setIsScanningTrainees(false);
+        if (traineeFileInputRef.current) traineeFileInputRef.current.value = "";
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleTraineeExcelImport = (e: React.ChangeEvent<HTMLInputElement>, itemId: string) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      const bstr = evt.target?.result;
+      const wb = XLSX.read(bstr, { type: 'binary', cellDates: true });
+      const wsname = wb.SheetNames[0];
+      const ws = wb.Sheets[wsname];
+      const data = XLSX.utils.sheet_to_json(ws);
+      
+      const importedTrainees = data.map((row: any) => {
+        const findKey = (search: string) => 
+          Object.keys(row).find(k => k.toLowerCase().replace(/\s/g, '') === search.toLowerCase().replace(/\s/g, ''));
+        
+        const getName = () => row[findKey('nominativo')] || row[findKey('nome')] || "";
+        const getJob = () => row[findKey('mansione')] || "";
+        const getBirthPlace = () => row[findKey('luogodinascita')] || row[findKey('luogo')] || "";
+        const getBirthDate = () => {
+          const val = row[findKey('datadinascita')] || row[findKey('data')] || "";
+          if (val instanceof Date) return format(val, 'yyyy-MM-dd');
+          return val;
+        };
+        const getEmail = () => row[findKey('email')] || "";
+        const getPhone = () => row[findKey('telefono')] || row[findKey('cellulare')] || "";
+
+        return {
+          id: `TRN-XLS-${Date.now()}-${Math.random()}`,
+          name: String(getName()),
+          jobRole: String(getJob()),
+          birthPlace: String(getBirthPlace()),
+          birthDate: String(getBirthDate()),
+          email: String(getEmail()),
+          phone: String(getPhone()),
+          isFree: false
+        };
+      }).filter(t => t.name);
+
+      if (importedTrainees.length > 0) {
+        // Logica per aggiungere corsisti nel wizard se necessario
+        // Nota: questa sezione è per i piani di lavoro, non per i contratti, ma la manteniamo per coerenza se usata nel wizard
+      }
+    };
+    reader.readAsBinaryString(file);
+    if (traineeExcelInputRef.current) traineeExcelInputRef.current.value = "";
+  };
+
   return (
     <DashboardLayout>
       <div className="space-y-8">
@@ -723,7 +822,7 @@ export default function WorkPlansPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Vista Operativa Piano (Occhio) */}
+        {/* Modal Vista Operativa Piano */}
         <Dialog open={!!viewPlanId} onOpenChange={(open) => !open && setViewPlanId(null)}>
           <DialogContent className="sm:max-w-[1000px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-primary text-white shrink-0 shadow-lg relative z-10">
@@ -797,30 +896,7 @@ export default function WorkPlansPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Creazione Piano */}
-        <Dialog open={isCreateModalOpen} onOpenChange={setIsCreateModalOpen}>
-          <DialogContent className="sm:max-w-[500px] rounded-[3rem] border-none shadow-2xl p-0 overflow-hidden">
-            <DialogHeader className="p-10 border-b bg-slate-50/50">
-              <div className="flex items-center gap-5">
-                <div className="p-4 bg-primary text-white rounded-[1.5rem] shadow-xl shadow-primary/20"><Plus className="h-10 w-10" /></div>
-                <div><DialogTitle className="text-3xl font-black tracking-tight">Nuovo Piano</DialogTitle><p className="text-[10px] font-black text-primary uppercase tracking-[0.2em] mt-1">Configurazione Programma Operativo</p></div>
-              </div>
-            </DialogHeader>
-            <div className="p-10 space-y-8 bg-white">
-              <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-2 tracking-widest">Titolo del Programma</Label><Input placeholder="es. Sopralluoghi Settimana 42" className="h-14 rounded-2xl bg-slate-50 border-none shadow-inner font-black text-lg p-6" value={newPlan.title} onChange={e=>setNewPlan({...newPlan, title: e.target.value})} /></div>
-              <div className="grid grid-cols-2 gap-6">
-                <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-2 tracking-widest">Inizio</Label><Input type="date" className="h-12 rounded-2xl bg-slate-50 border-none shadow-inner font-black px-4" value={newPlan.startDate} onChange={e=>setNewPlan({...newPlan, startDate: e.target.value})} /></div>
-                <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-2 tracking-widest">Fine</Label><Input type="date" className="h-12 rounded-2xl bg-slate-50 border-none shadow-inner font-black px-4" value={newPlan.endDate} onChange={e=>setNewPlan({...newPlan, endDate: e.target.value})} /></div>
-              </div>
-            </div>
-            <DialogFooter className="p-10 border-t bg-slate-50/50 flex flex-row items-center justify-between">
-              <Button variant="ghost" onClick={() => setIsCreateModalOpen(false)} className="font-black uppercase text-xs rounded-2xl h-12 px-8">Annulla</Button>
-              <Button onClick={handleCreatePlan} disabled={!newPlan.title} className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-2xl shadow-primary/30 gap-2 transform hover:scale-105 transition-all">Crea Piano Lavoro <ArrowRight className="h-5 w-5" /></Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-
-        {/* MODALE GESTIONE SCADENZA (SOLA LETTURA PER CAPOAREA E CONSULENTI) */}
+        {/* Modal Gestione Scadenza */}
         <Dialog open={isManageModalOpen} onOpenChange={setIsManageModalOpen}>
           <DialogContent className="sm:max-w-[750px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
@@ -935,7 +1011,30 @@ export default function WorkPlansPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Hidden Inputs for Wizard File Management */}
+        {/* Modal Creazione Piano */}
+        <Dialog open={isCreateModalOpen} onOpenChange={setIsCreateModalOpen}>
+          <DialogContent className="sm:max-w-[500px] rounded-[3rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-10 border-b bg-slate-50/50">
+              <div className="flex items-center gap-5">
+                <div className="p-4 bg-primary text-white rounded-[1.5rem] shadow-xl shadow-primary/20"><Plus className="h-10 w-10" /></div>
+                <div><DialogTitle className="text-3xl font-black tracking-tight">Nuovo Piano</DialogTitle><p className="text-[10px] font-black text-primary uppercase tracking-[0.2em] mt-1">Configurazione Programma Operativo</p></div>
+              </div>
+            </DialogHeader>
+            <div className="p-10 space-y-8 bg-white">
+              <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-2 tracking-widest">Titolo del Programma</Label><Input placeholder="es. Sopralluoghi Settimana 42" className="h-14 rounded-2xl bg-slate-50 border-none shadow-inner font-black text-lg p-6" value={newPlan.title} onChange={e=>setNewPlan({...newPlan, title: e.target.value})} /></div>
+              <div className="grid grid-cols-2 gap-6">
+                <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-2 tracking-widest">Inizio</Label><Input type="date" className="h-12 rounded-2xl bg-slate-50 border-none shadow-inner font-black px-4" value={newPlan.startDate} onChange={e=>setNewPlan({...newPlan, startDate: e.target.value})} /></div>
+                <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-2 tracking-widest">Fine</Label><Input type="date" className="h-12 rounded-2xl bg-slate-50 border-none shadow-inner font-black px-4" value={newPlan.endDate} onChange={e=>setNewPlan({...newPlan, endDate: e.target.value})} /></div>
+              </div>
+            </div>
+            <DialogFooter className="p-10 border-t bg-slate-50/50 flex flex-row items-center justify-between">
+              <Button variant="ghost" onClick={() => setIsCreateModalOpen(false)} className="font-black uppercase text-xs rounded-2xl h-12 px-8">Annulla</Button>
+              <Button onClick={handleCreatePlan} disabled={!newPlan.title} className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-2xl shadow-primary/30 gap-2 transform hover:scale-105 transition-all">Crea Piano Lavoro <ArrowRight className="h-5 w-5" /></Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Hidden Inputs per Wizard (Coerenza con Scadenzario) */}
         <input 
           type="file" 
           className="hidden" 
