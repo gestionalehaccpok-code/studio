@@ -41,7 +41,8 @@ import {
   Users,
   Printer,
   FileText,
-  EyeOff
+  EyeOff,
+  RefreshCw
 } from "lucide-react";
 import { useWorkPlans } from "@/lib/contexts/WorkPlansContext";
 import { useJobs } from "@/lib/contexts/JobsContext";
@@ -103,7 +104,6 @@ export default function WorkPlansPage() {
   const [editNotes, setEditNotes] = useState("");
   const [editSuggestedPoint, setEditSuggestedPoint] = useState("");
   const [syncFuture, setSyncFuture] = useState(true);
-  const [showPassword, setShowPassword] = useState(false);
 
   const FREQUENCY_OPTIONS = useMemo(() => Array.from({ length: 60 }, (_, i) => i + 1), []);
 
