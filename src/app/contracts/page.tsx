@@ -218,6 +218,11 @@ export default function ContrattiPage() {
     technicalDeadline: format(addWorkingDays(new Date(), 15), 'yyyy-MM-dd')
   });
 
+  // Trainee Selection Modal State
+  const [isTraineeSelectionModalOpen, setIsTraineeSelectionModalOpen] = useState(false);
+  const [targetSelectionItemIdx, setTargetSelectionItemIdx] = useState<number | null>(null);
+  const [selectedTraineesForImport, setSelectedTraineesForImport] = useState<Array<{ source: string, trainee: TraineeInfo }>>([]);
+
   // Trainee States
   const [traineeForm, setTraineeForm] = useState<TraineeInfo>({ name: "", jobRole: "", birthPlace: "", birthDate: "", email: "", phone: "", isFree: false });
   const [editingTraineeId, setEditingTraineeId] = useState<{ itemIdx: number, traineeId: string } | null>(null);
@@ -524,69 +529,71 @@ export default function ContrattiPage() {
     toast({ title: "Riga Duplicata" });
   };
 
-  const handleCopyTrainees = (sourceItemIdx: number, targetItemIdx: number) => {
-    const nextItems = [...(newContractData.items || [])];
-    const sourceTrainees = nextItems[sourceItemIdx].trainees || [];
+  // Trainee Selection Modal Logic
+  const availableSelectionTrainees = useMemo(() => {
+    const list: Array<{ id: string, source: string, trainee: TraineeInfo }> = [];
     
-    if (sourceTrainees.length === 0) {
-      toast({ title: "Attenzione", description: "Nessun corsista da importare da questa riga.", variant: "destructive" });
-      return;
-    }
-
-    const currentTrainees = nextItems[targetItemIdx].trainees || [];
-    const currentNames = new Set(currentTrainees.map(t => t.name.toLowerCase().trim()));
-
-    const newTrainees = sourceTrainees
-      .filter(t => !currentNames.has(t.name.toLowerCase().trim()))
-      .map(t => ({
-        ...t,
-        id: `T-COPY-${Date.now()}-${Math.random()}`
-      }));
-
-    if (newTrainees.length === 0) {
-      toast({ title: "Info", description: "Tutti i nominativi sono già presenti in questa riga." });
-      return;
-    }
-
-    nextItems[targetItemIdx].trainees = [...currentTrainees, ...newTrainees];
-    nextItems[targetItemIdx].qty = nextItems[targetItemIdx].trainees.length;
-    setNewContractData({ ...newContractData, items: nextItems });
-    toast({ title: "Corsisti Importati", description: `Aggiunti ${newTrainees.length} nominativi.` });
-  };
-
-  const handleImportFromOrgChart = (targetItemIdx: number) => {
+    // 1. Client Org Chart
     const client = allClients.find(c => c.id === newContractData.clientId);
-    if (!client || !client.orgChart || client.orgChart.length === 0) {
-      toast({ title: "Attenzione", description: "Nessun nominativo nell'organigramma di questo cliente.", variant: "destructive" });
-      return;
+    if (client?.orgChart) {
+      client.orgChart.forEach((m, idx) => {
+        list.push({
+          id: `ORG-${idx}-${m.name}`,
+          source: 'Organigramma Cliente',
+          trainee: {
+            name: m.name,
+            jobRole: m.role,
+            email: m.email || "",
+            phone: m.phone || "",
+            birthPlace: "",
+            birthDate: "",
+            isFree: false
+          }
+        });
+      });
     }
+
+    // 2. Other rows in the contract
+    (newContractData.items || []).forEach((item, idx) => {
+      if (idx === targetSelectionItemIdx) return;
+      if (item.trainees) {
+        item.trainees.forEach((t, tIdx) => {
+          list.push({
+            id: `ROW-${idx}-${tIdx}-${t.name}`,
+            source: `Riga ${idx + 1}: ${item.name}`,
+            trainee: { ...t, id: undefined } // clear original ID to avoid conflicts
+          });
+        });
+      }
+    });
+
+    return list;
+  }, [newContractData.clientId, newContractData.items, targetSelectionItemIdx, allClients]);
+
+  const handleConfirmTraineeSelection = () => {
+    if (targetSelectionItemIdx === null || selectedTraineesForImport.length === 0) return;
 
     const nextItems = [...(newContractData.items || [])];
-    const currentTrainees = nextItems[targetItemIdx].trainees || [];
+    const currentTrainees = nextItems[targetSelectionItemIdx].trainees || [];
     const currentNames = new Set(currentTrainees.map(t => t.name.toLowerCase().trim()));
 
-    const newTrainees = client.orgChart
-      .filter(m => !currentNames.has(m.name.toLowerCase().trim()))
-      .map(m => ({
-        id: `T-ORG-${Date.now()}-${Math.random()}`,
-        name: m.name,
-        jobRole: m.role,
-        birthPlace: "",
-        birthDate: "",
-        email: m.email || "",
-        phone: m.phone || "",
-        isFree: false
+    const traineesToAdd = selectedTraineesForImport
+      .filter(entry => !currentNames.has(entry.trainee.name.toLowerCase().trim()))
+      .map(entry => ({
+        ...entry.trainee,
+        id: `T-IMPORT-${Date.now()}-${Math.random()}`
       }));
 
-    if (newTrainees.length === 0) {
-      toast({ title: "Info", description: "Tutti i membri dell'organigramma sono già inseriti." });
-      return;
+    if (traineesToAdd.length > 0) {
+      nextItems[targetSelectionItemIdx].trainees = [...currentTrainees, ...traineesToAdd];
+      nextItems[targetSelectionItemIdx].qty = nextItems[targetSelectionItemIdx].trainees.length;
+      setNewContractData({ ...newContractData, items: nextItems });
+      toast({ title: "Corsisti Importati", description: `Aggiunti ${traineesToAdd.length} nominativi.` });
     }
 
-    nextItems[targetItemIdx].trainees = [...currentTrainees, ...newTrainees];
-    nextItems[targetItemIdx].qty = nextItems[targetItemIdx].trainees.length;
-    setNewContractData({ ...newContractData, items: nextItems });
-    toast({ title: "Importati da Organigramma", description: `Aggiunti ${newTrainees.length} nominativi.` });
+    setIsTraineeSelectionModalOpen(false);
+    setTargetSelectionItemIdx(null);
+    setSelectedTraineesForImport([]);
   };
 
   const handleToggleChecklistItem = (contractId: string, itemIdx: number | 'global', checklistId: string) => {
@@ -1329,7 +1336,7 @@ export default function ContrattiPage() {
                         Mostrati {paginatedJobs.length} di {filteredJobs.length} contratti
                       </div>
                       <div className="flex items-center gap-2">
-                        <Label className="text-[10px] uppercase font-black text-slate-400">Pagine:</Label>
+                        <Label className="text-[10px] uppercase font-black text-slate-400">Righe:</Label>
                         <Select value={pageSize.toString()} onValueChange={(v) => { setPageSize(parseInt(v)); setCurrentPage(1); }}>
                           <SelectTrigger className="h-8 w-20 bg-white border-none shadow-sm font-bold text-xs"><SelectValue /></SelectTrigger>
                           <SelectContent>
@@ -1599,26 +1606,14 @@ export default function ContrattiPage() {
                                   <Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-primary text-primary" onClick={() => { setTargetTraineeItemIdx(idx); traineeFileInputRef.current?.click(); }} disabled={isScanningTrainees}>
                                     {isScanningTrainees && targetTraineeItemIdx === idx ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scan className="h-3 w-3" />} AI Scan
                                   </Button>
-                                  <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
-                                      <Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-blue-600 text-blue-600">
-                                        <Import className="h-3 w-3" /> Copia <ChevronDown className="h-3 w-3" />
-                                      </Button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end">
-                                      <DropdownMenuItem className="text-[10px] font-bold uppercase" onClick={() => handleImportFromOrgChart(idx)}>
-                                        <Users className="h-3 w-3 mr-2" /> Da Organigramma
-                                      </DropdownMenuItem>
-                                      {(newContractData.items || []).map((source, sIdx) => {
-                                        if (sIdx === idx || !source.trainees || source.trainees.length === 0) return null;
-                                        return (
-                                          <DropdownMenuItem key={sIdx} className="text-[10px] font-bold uppercase" onClick={() => handleCopyTrainees(sIdx, idx)}>
-                                            <CopyPlus className="h-3 w-3 mr-2" /> Da riga {sIdx + 1}
-                                          </DropdownMenuItem>
-                                        );
-                                      })}
-                                    </DropdownMenuContent>
-                                  </DropdownMenu>
+                                  <Button 
+                                    variant="outline" 
+                                    size="sm" 
+                                    className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-blue-600 text-blue-600"
+                                    onClick={() => { setTargetSelectionItemIdx(idx); setIsTraineeSelectionModalOpen(true); }}
+                                  >
+                                    <Import className="h-3 w-3" /> Copia
+                                  </Button>
                                 </div>
                               </div>
 
@@ -1852,6 +1847,138 @@ export default function ContrattiPage() {
                 className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-lg shadow-primary/20 gap-2 transition-all hover:scale-105"
               >
                 {wizardStep < 5 ? "Prosegui" : (editingJobId ? "Salva Modifiche" : "Acquisisci Contratto")} {wizardStep < 5 ? <ChevronRight className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" />}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Selezione Corsisti */}
+        <Dialog open={isTraineeSelectionModalOpen} onOpenChange={(open) => { setIsTraineeSelectionModalOpen(open); if(!open) { setTargetSelectionItemIdx(null); setSelectedTraineesForImport([]); } }}>
+          <DialogContent className="sm:max-w-[600px] h-[80vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+            <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-blue-600 text-white rounded-2xl shadow-lg"><Import className="h-8 w-8" /></div>
+                <div>
+                  <DialogTitle className="text-2xl font-black">Copia Corsisti</DialogTitle>
+                  <p className="text-[10px] font-black uppercase text-blue-600 mt-1">Seleziona i nominativi da aggiungere alla riga</p>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="flex-1 overflow-hidden bg-white">
+              <ScrollArea className="h-full p-8">
+                <div className="space-y-8">
+                  {/* Sezione Organigramma */}
+                  {availableSelectionTrainees.some(t => t.source === 'Organigramma Cliente') && (
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between border-b pb-2">
+                        <h4 className="text-[11px] font-black uppercase text-slate-400 tracking-widest">Dall'Organigramma</h4>
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          className="text-[9px] font-black uppercase text-primary"
+                          onClick={() => {
+                            const orgTrainees = availableSelectionTrainees.filter(t => t.source === 'Organigramma Cliente');
+                            const allSelected = orgTrainees.every(ot => selectedTraineesForImport.some(st => st.trainee.name === ot.trainee.name));
+                            if (allSelected) {
+                              setSelectedTraineesForImport(prev => prev.filter(st => !orgTrainees.some(ot => ot.trainee.name === st.trainee.name)));
+                            } else {
+                              const uniqueToAdd = orgTrainees.filter(ot => !selectedTraineesForImport.some(st => st.trainee.name === ot.trainee.name));
+                              setSelectedTraineesForImport(prev => [...prev, ...uniqueToAdd]);
+                            }
+                          }}
+                        >
+                          Seleziona Tutti
+                        </Button>
+                      </div>
+                      <div className="grid gap-2">
+                        {availableSelectionTrainees.filter(t => t.source === 'Organigramma Cliente').map((entry) => (
+                          <div 
+                            key={entry.id} 
+                            className={cn(
+                              "flex items-center space-x-3 p-3 rounded-xl border transition-all cursor-pointer",
+                              selectedTraineesForImport.some(st => st.trainee.name === entry.trainee.name) ? "border-blue-600 bg-blue-50 ring-1 ring-blue-100" : "border-slate-100 hover:bg-slate-50"
+                            )}
+                            onClick={() => {
+                              const isSelected = selectedTraineesForImport.some(st => st.trainee.name === entry.trainee.name);
+                              if (isSelected) setSelectedTraineesForImport(prev => prev.filter(st => st.trainee.name !== entry.trainee.name));
+                              else setSelectedTraineesForImport(prev => [...prev, entry]);
+                            }}
+                          >
+                            <Checkbox checked={selectedTraineesForImport.some(st => st.trainee.name === entry.trainee.name)} />
+                            <div className="flex flex-col">
+                              <span className="text-xs font-black text-slate-700 uppercase">{entry.trainee.name}</span>
+                              <span className="text-[9px] font-bold text-muted-foreground uppercase">{entry.trainee.jobRole}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Sezioni altre Righe */}
+                  {Array.from(new Set(availableSelectionTrainees.filter(t => t.source.startsWith('Riga')).map(t => t.source))).map(source => (
+                    <div key={source} className="space-y-4">
+                      <div className="flex items-center justify-between border-b pb-2">
+                        <h4 className="text-[11px] font-black uppercase text-slate-400 tracking-widest">{source}</h4>
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          className="text-[9px] font-black uppercase text-primary"
+                          onClick={() => {
+                            const rowTrainees = availableSelectionTrainees.filter(t => t.source === source);
+                            const allSelected = rowTrainees.every(rt => selectedTraineesForImport.some(st => st.trainee.name === rt.trainee.name));
+                            if (allSelected) {
+                              setSelectedTraineesForImport(prev => prev.filter(st => !rowTrainees.some(rt => rt.trainee.name === st.trainee.name)));
+                            } else {
+                              const uniqueToAdd = rowTrainees.filter(rt => !selectedTraineesForImport.some(st => st.trainee.name === rt.trainee.name));
+                              setSelectedTraineesForImport(prev => [...prev, ...uniqueToAdd]);
+                            }
+                          }}
+                        >
+                          Seleziona Tutti
+                        </Button>
+                      </div>
+                      <div className="grid gap-2">
+                        {availableSelectionTrainees.filter(t => t.source === source).map((entry) => (
+                          <div 
+                            key={entry.id} 
+                            className={cn(
+                              "flex items-center space-x-3 p-3 rounded-xl border transition-all cursor-pointer",
+                              selectedTraineesForImport.some(st => st.trainee.name === entry.trainee.name) ? "border-blue-600 bg-blue-50 ring-1 ring-blue-100" : "border-slate-100 hover:bg-slate-50"
+                            )}
+                            onClick={() => {
+                              const isSelected = selectedTraineesForImport.some(st => st.trainee.name === entry.trainee.name);
+                              if (isSelected) setSelectedTraineesForImport(prev => prev.filter(st => st.trainee.name !== entry.trainee.name));
+                              else setSelectedTraineesForImport(prev => [...prev, entry]);
+                            }}
+                          >
+                            <Checkbox checked={selectedTraineesForImport.some(st => st.trainee.name === entry.trainee.name)} />
+                            <div className="flex flex-col">
+                              <span className="text-xs font-black text-slate-700 uppercase">{entry.trainee.name}</span>
+                              <span className="text-[9px] font-bold text-muted-foreground uppercase">{entry.trainee.jobRole}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+
+                  {availableSelectionTrainees.length === 0 && (
+                    <div className="text-center py-20 opacity-30 italic text-xs font-bold uppercase">
+                      Nessun corsista disponibile da altre righe o organigramma.
+                    </div>
+                  )}
+                </div>
+              </ScrollArea>
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0">
+              <Button variant="ghost" onClick={() => setIsTraineeSelectionModalOpen(false)} className="font-bold">Annulla</Button>
+              <Button 
+                onClick={handleConfirmTraineeSelection} 
+                disabled={selectedTraineesForImport.length === 0}
+                className="bg-blue-600 hover:bg-blue-700 text-white font-black px-10 rounded-xl h-12 shadow-lg"
+              >
+                Aggiungi {selectedTraineesForImport.length} Selezionati
               </Button>
             </DialogFooter>
           </DialogContent>
