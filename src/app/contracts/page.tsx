@@ -219,6 +219,7 @@ export default function ContrattiPage() {
   const [editingTraineeId, setEditingTraineeId] = useState<{ itemIdx: number, traineeId: string } | null>(null);
   const [isScanningTrainees, setIsScanningTrainees] = useState(false);
   const [targetTraineeItemIdx, setTargetTraineeItemIdx] = useState<number | null>(null);
+  const [isTraineeModalOpen, setIsTraineeModalOpen] = useState(false);
 
   // Copy trainees dialog
   const [isImportTraineesOpen, setIsImportTraineesOpen] = useState(false);
@@ -1506,7 +1507,6 @@ export default function ContrattiPage() {
                     {(newContractData.items || []).map((item, idx) => {
                       const serviceInfo = catalogServices.find(s => s.id === item.serviceId);
                       const isFormazione = serviceInfo?.type === 'formazione' || item.name.toLowerCase().includes('corso');
-                      const isEditingCurrent = editingTraineeId?.itemIdx === idx;
 
                       return (
                         <Card key={idx} className="p-8 bg-white border-none shadow-lg rounded-[2rem] flex flex-col gap-8 relative overflow-hidden">
@@ -1562,64 +1562,14 @@ export default function ContrattiPage() {
                           </div>
 
                           {isFormazione && (
-                            <div className="pt-6 border-t border-dashed space-y-6">
-                              <div className="flex items-center justify-between">
-                                <h5 className="text-[10px] font-black uppercase text-primary flex items-center gap-2"><Users className="h-4 w-4" /> Gestione Corsisti ({item.trainees?.length || 0})</h5>
-                                <div className="flex gap-2">
-                                  <Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-primary text-primary" onClick={() => { setTargetItemIdxForImport(idx); setIsImportTraineesOpen(true); }}>
-                                    <CopyPlus className="h-3 w-3" /> Importa Nominativi
-                                  </Button>
-                                  <Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-green-600 text-green-600" onClick={() => { setTargetTraineeItemIdx(idx); traineeExcelInputRef.current?.click(); }}>
-                                    <FileSpreadsheet className="h-3 w-3" /> Importa Excel
-                                  </Button>
-                                  <Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-primary text-primary" onClick={() => { setTargetTraineeItemIdx(idx); traineeFileInputRef.current?.click(); }} disabled={isScanningTrainees}>
-                                    {isScanningTrainees ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scan className="h-3 w-3" />} Scan AI ID/PDF
-                                  </Button>
-                                </div>
-                              </div>
-                              
-                              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                {item.trainees?.map((t, tIdx) => (
-                                  <div key={t.id || tIdx} className="p-4 bg-slate-50 rounded-2xl flex items-center justify-between border group/t transition-all hover:ring-2 ring-primary/10">
-                                    <div className="min-w-0 pr-2">
-                                      <div className="flex items-center gap-2">
-                                        <p className="text-xs font-black uppercase truncate">{t.name}</p>
-                                        {t.isFree && <Badge className="bg-green-600 text-[8px] h-4">OMAGGIO</Badge>}
-                                      </div>
-                                      <p className="text-[9px] font-bold text-muted-foreground uppercase">{t.jobRole} • {t.birthPlace} ({t.birthDate ? format(parseISO(t.birthDate), 'dd-MM-yyyy') : '—'})</p>
-                                    </div>
-                                    <div className="flex gap-1 opacity-0 group-hover/t:opacity-100 transition-opacity">
-                                      <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => { setTraineeForm({...t}); setEditingTraineeId({ itemIdx: idx, traineeId: t.id! }); }}><Edit2 className="h-4 w-4" /></Button>
-                                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => { 
-                                        const nextItems = [...(newContractData.items || [])];
-                                        const nextTrainees = nextItems[idx].trainees?.filter((_, ti)=>ti!==tIdx) || [];
-                                        nextItems[idx].trainees = nextTrainees; 
-                                        nextItems[idx].qty = nextTrainees.length; 
-                                        setNewContractData({ ...newContractData, items: nextItems });
-                                      }}><X className="h-4 w-4" /></Button>
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-
-                              <div className={cn("p-6 rounded-3xl border border-dashed space-y-4 transition-colors", isEditingCurrent ? "bg-primary/5 border-primary/30" : "bg-slate-50/50 border-slate-200")}>
-                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Nominativo</Label><Input className="h-9 text-xs" value={traineeForm.name} onChange={e=>setTraineeForm({...traineeForm, name:e.target.value})} /></div>
-                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Mansione</Label><Input className="h-9 text-xs" value={traineeForm.jobRole} onChange={e=>setTraineeForm({...traineeForm, jobRole:e.target.value})} /></div>
-                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Luogo Nascita</Label><Input className="h-9 text-xs" value={traineeForm.birthPlace} onChange={e=>setTraineeForm({...traineeForm, birthPlace:e.target.value})} /></div>
-                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Data Nascita</Label><Input type="date" className="h-9 text-xs" value={traineeForm.birthDate} onChange={e=>setTraineeForm({...traineeForm, birthDate:e.target.value})} /></div>
-                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Email</Label><Input type="email" className="h-9 text-xs" value={traineeForm.email} onChange={e=>setTraineeForm({...traineeForm, email:e.target.value})} /></div>
-                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Telefono</Label><Input className="h-9 text-xs" value={traineeForm.phone} onChange={e=>setTraineeForm({...traineeForm, phone:e.target.value})} /></div>
-                                </div>
-                                <div className="flex items-center space-x-2 py-2">
-                                  <Checkbox id={`free-${idx}`} checked={traineeForm.isFree} onCheckedChange={(val)=>setTraineeForm({...traineeForm, isFree: !!val})} />
-                                  <Label htmlFor={`free-${idx}`} className="text-[10px] font-black uppercase cursor-pointer">Partecipazione a titolo gratuito (Omaggio)</Label>
-                                </div>
-                                <Button variant={isEditingCurrent ? "default" : "outline"} className="w-full h-10 font-bold gap-2" onClick={() => handleAddOrUpdateTrainee(idx)}>
-                                  {isEditingCurrent ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />} 
-                                  {isEditingCurrent ? "Salva Modifiche" : "Aggiungi Corsista"}
-                                </Button>
-                              </div>
+                            <div className="pt-6 border-t border-dashed">
+                              <Button 
+                                variant="outline" 
+                                className="w-full h-12 rounded-xl font-black gap-2 border-primary text-primary hover:bg-primary/5"
+                                onClick={() => { setTargetTraineeItemIdx(idx); setIsTraineeModalOpen(true); }}
+                              >
+                                <Users className="h-5 w-5" /> Gestisci Partecipanti ({item.trainees?.length || 0})
+                              </Button>
                             </div>
                           )}
                         </Card>
@@ -2197,6 +2147,156 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
+        {/* MODALE GESTIONE CORSISTI (WIZARD) */}
+        <Dialog open={isTraineeModalOpen} onOpenChange={setIsTraineeModalOpen}>
+          <DialogContent className="sm:max-w-[900px] h-[80vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><Users className="h-8 w-8" /></div>
+                  <div>
+                    <DialogTitle className="text-2xl font-black tracking-tight">Gestione Partecipanti</DialogTitle>
+                    <p className="text-[10px] font-black uppercase text-primary mt-1 tracking-widest">Configurazione elenco corsisti per servizio formativo</p>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <Button variant="outline" size="sm" className="h-10 rounded-xl font-black text-[10px] uppercase gap-2 border-green-600 text-green-600" onClick={() => { traineeExcelInputRef.current?.click(); }}>
+                    <FileSpreadsheet className="h-4 w-4" /> Importa Excel
+                  </Button>
+                  <Button variant="outline" size="sm" className="h-10 rounded-xl font-black text-[10px] uppercase gap-2 border-primary text-primary" onClick={() => { traineeFileInputRef.current?.click(); }} disabled={isScanningTrainees}>
+                    {isScanningTrainees ? <Loader2 className="h-4 w-4 animate-spin" /> : <Scan className="h-4 w-4" />} Scan AI ID/PDF
+                  </Button>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="flex-1 overflow-hidden flex flex-col bg-slate-50/30">
+              <Tabs defaultValue="manual" className="flex-1 flex flex-col min-h-0">
+                <div className="px-8 border-b bg-white">
+                  <TabsList className="bg-transparent border-none p-0 h-14">
+                    <TabsTrigger value="manual" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold uppercase text-[10px] tracking-widest">Inserimento Manuale</TabsTrigger>
+                    <TabsTrigger value="import" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold uppercase text-[10px] tracking-widest">Imposta da altre righe</TabsTrigger>
+                  </TabsList>
+                </div>
+                
+                <TabsContent value="manual" className="flex-1 overflow-hidden m-0 p-8 data-[state=active]:flex data-[state=active]:flex-col min-h-0">
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 h-full">
+                    <Card className="p-6 rounded-[2rem] bg-white border-none shadow-lg space-y-6 flex flex-col">
+                      <h4 className="text-[10px] font-black uppercase text-slate-400 border-b pb-2 tracking-widest">Nuovo Inserimento</h4>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="col-span-2 space-y-1.5"><Label className="text-[9px] uppercase font-black">Nominativo</Label><Input value={traineeForm.name} onChange={e=>setTraineeForm({...traineeForm, name:e.target.value})} className="h-10 font-bold" /></div>
+                        <div className="space-y-1.5"><Label className="text-[9px] uppercase font-black">Mansione</Label><Input value={traineeForm.jobRole} onChange={e=>setTraineeForm({...traineeForm, jobRole:e.target.value})} className="h-10" /></div>
+                        <div className="space-y-1.5"><Label className="text-[9px] uppercase font-black">Luogo Nascita</Label><Input value={traineeForm.birthPlace} onChange={e=>setTraineeForm({...traineeForm, birthPlace:e.target.value})} className="h-10" /></div>
+                        <div className="space-y-1.5"><Label className="text-[9px] uppercase font-black">Data Nascita</Label><Input type="date" value={traineeForm.birthDate} onChange={e=>setTraineeForm({...traineeForm, birthDate:e.target.value})} className="h-10" /></div>
+                        <div className="space-y-1.5"><Label className="text-[9px] uppercase font-black">Email</Label><Input type="email" value={traineeForm.email} onChange={e=>setTraineeForm({...traineeForm, email:e.target.value})} className="h-10" /></div>
+                        <div className="space-y-1.5"><Label className="text-[9px] uppercase font-black">Telefono</Label><Input value={traineeForm.phone} onChange={e=>setTraineeForm({...traineeForm, phone:e.target.value})} className="h-10" /></div>
+                        <div className="col-span-2 flex items-center space-x-2 py-2">
+                          <Checkbox id="free-modal" checked={traineeForm.isFree} onCheckedChange={(val)=>setTraineeForm({...traineeForm, isFree: !!val})} />
+                          <Label htmlFor="free-modal" className="text-[10px] font-black uppercase cursor-pointer">Partecipazione gratuita (Omaggio)</Label>
+                        </div>
+                      </div>
+                      <Button className="w-full h-12 rounded-xl font-black uppercase gap-2 mt-auto shadow-lg" onClick={() => targetTraineeItemIdx !== null && handleAddOrUpdateTrainee(targetTraineeItemIdx)}>
+                        {editingTraineeId ? <Check className="h-5 w-5" /> : <Plus className="h-5 w-5" />} 
+                        {editingTraineeId ? "Salva Modifica" : "Aggiungi alla Lista"}
+                      </Button>
+                    </Card>
+
+                    <div className="flex flex-col gap-4 min-h-0">
+                      <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">Partecipanti Inseriti ({targetTraineeItemIdx !== null ? newContractData.items?.[targetTraineeItemIdx]?.trainees?.length || 0 : 0})</h4>
+                      <ScrollArea className="flex-1">
+                        <div className="space-y-3 pr-4">
+                          {targetTraineeItemIdx !== null && newContractData.items?.[targetTraineeItemIdx]?.trainees?.map((t, tIdx) => (
+                            <div key={t.id || tIdx} className="p-4 bg-white rounded-2xl border flex items-center justify-between group/t hover:ring-2 ring-primary/10 transition-all">
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <p className="text-xs font-black uppercase truncate">{t.name}</p>
+                                  {t.isFree && <Badge className="bg-green-600 text-[8px] h-4">OMAGGIO</Badge>}
+                                </div>
+                                <p className="text-[9px] font-bold text-muted-foreground uppercase">{t.jobRole} • {t.birthPlace} ({t.birthDate ? format(parseISO(t.birthDate), 'dd-MM-yyyy') : '—'})</p>
+                              </div>
+                              <div className="flex gap-1 opacity-0 group-hover/t:opacity-100 transition-opacity">
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => { setTraineeForm({...t}); setEditingTraineeId({ itemIdx: targetTraineeItemIdx, traineeId: t.id! }); }}><Edit2 className="h-4 w-4" /></Button>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => { 
+                                  const nextItems = [...(newContractData.items || [])];
+                                  const nextTrainees = nextItems[targetTraineeItemIdx].trainees?.filter((_, ti)=>ti!==tIdx) || [];
+                                  nextItems[targetTraineeItemIdx].trainees = nextTrainees; 
+                                  nextItems[targetTraineeItemIdx].qty = nextTrainees.length; 
+                                  setNewContractData({ ...newContractData, items: nextItems });
+                                }}><X className="h-4 w-4" /></Button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </ScrollArea>
+                    </div>
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="import" className="flex-1 overflow-hidden m-0 p-8 bg-slate-50/30">
+                  <div className="max-w-3xl mx-auto space-y-8">
+                    <Card className="p-8 rounded-[2rem] bg-white border-none shadow-lg space-y-6">
+                      <div className="flex items-center gap-3 border-b pb-4">
+                        <div className="p-2 bg-primary/10 text-primary rounded-xl"><CopyPlus className="h-6 w-6" /></div>
+                        <div><h4 className="text-lg font-black uppercase tracking-tight">Copia da altre prestazioni</h4><p className="text-[10px] font-bold text-muted-foreground uppercase">Importa l'elenco dei corsisti già inserito in un'altra riga del contratto</p></div>
+                      </div>
+                      <div className="grid gap-4">
+                        {newContractData.items?.map((sourceItem, sIdx) => {
+                          if (sIdx === targetTraineeItemIdx || !sourceItem.trainees || sourceItem.trainees.length === 0) return null;
+                          return (
+                            <div key={sIdx} className="p-4 bg-slate-50 rounded-2xl border border-slate-100 flex items-center justify-between hover:bg-white hover:border-primary/20 transition-all group">
+                              <div className="flex-1">
+                                <p className="text-sm font-black uppercase text-slate-700">{sourceItem.name}</p>
+                                <p className="text-[10px] font-bold text-muted-foreground uppercase">{sourceItem.trainees.length} partecipanti già censiti</p>
+                              </div>
+                              <Button className="rounded-xl h-10 font-black uppercase text-[10px] gap-2 px-6" onClick={() => targetTraineeItemIdx !== null && handleCopyTrainees(sIdx, targetTraineeItemIdx)}>
+                                <CheckCircle2 className="h-4 w-4" /> Importa Lista
+                              </Button>
+                            </div>
+                          );
+                        })}
+                        {(!newContractData.items || newContractData.items.filter((_, idx) => idx !== targetTraineeItemIdx && newContractData.items?.[idx]?.trainees?.length! > 0).length === 0) && (
+                          <div className="text-center py-10 opacity-30 italic text-xs">Nessuna lista corsisti disponibile nelle altre righe del contratto.</div>
+                        )}
+                      </div>
+                    </Card>
+
+                    <Card className="p-8 rounded-[2rem] bg-white border-none shadow-lg space-y-6">
+                      <div className="flex items-center gap-3 border-b pb-4">
+                        <div className="p-2 bg-blue-50 text-blue-600 rounded-xl"><UserCheck className="h-6 w-6" /></div>
+                        <div><h4 className="text-lg font-black uppercase tracking-tight">Importa da Organigramma</h4><p className="text-[10px] font-bold text-muted-foreground uppercase">Utilizza i nominativi registrati nella scheda anagrafica del cliente</p></div>
+                      </div>
+                      <Button variant="outline" className="w-full h-14 rounded-2xl font-black uppercase gap-3 border-blue-200 text-blue-600 hover:bg-blue-50" onClick={() => targetTraineeItemIdx !== null && handleImportFromOrgChart(targetTraineeItemIdx)}>
+                        <Users className="h-5 w-5" /> Importa Elenco Organigramma
+                      </Button>
+                    </Card>
+                  </div>
+                </TabsContent>
+              </Tabs>
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-end shrink-0">
+              <Button onClick={() => setIsTraineeModalOpen(false)} className="font-black rounded-2xl px-12 h-14 bg-primary text-white shadow-lg shadow-primary/20">Chiudi Gestione</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Sospensione */}
+        <Dialog open={isSuspensionModalOpen} onOpenChange={setIsSuspensionModalOpen}>
+          <DialogContent className="sm:max-w-[450px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 bg-amber-50 border-b border-amber-100">
+              <div className="flex items-center gap-4"><div className="p-3 bg-amber-100 text-amber-600 rounded-2xl shadow-sm"><AlertTriangle className="h-8 w-8" /></div><div><DialogTitle className="text-xl font-black text-amber-900">Blocco Lavorazione</DialogTitle></div></div>
+            </DialogHeader>
+            <div className="p-8 space-y-6 bg-white">
+              <div className="space-y-3">
+                <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Descrivi l'impedimento tecnico *</Label>
+                <Textarea placeholder="Indica il motivo della sospensione (es. mancano dati corsisti, planimetria non leggibile...)" className="min-h-[150px] rounded-2xl border-slate-200 bg-slate-50 font-medium" value={suspensionData} onChange={e=>setSuspensionReason(e.target.value)} />
+              </div>
+            </div>
+            <DialogFooter className="p-8 bg-slate-50 border-t flex flex-row items-center justify-between">
+              <Button variant="ghost" onClick={()=>{setIsSuspensionModalOpen(false); setTargetSuspensionContractId(null);}} className="font-bold">Annulla</Button>
+              <Button onClick={handleConfirmSuspension} disabled={!suspensionData.trim()} className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl shadow-lg h-12">Invia Segnalazione</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
         {/* MODALE VISUALIZZAZIONE CONTRATTO */}
         <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
           <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
@@ -2261,7 +2361,7 @@ export default function ContrattiPage() {
                             {selectedViewContract?.resolutions && selectedViewContract.resolutions.length > 0 && (
                               <div className="space-y-3">
                                 <p className="text-[9px] font-black uppercase text-primary tracking-widest flex items-center gap-2">
-                                  <PlayCircle className="h-3 w-3" /> Risoluzioni Sospensioni
+                                  <PlayCircle className="h-3 w-3" /> Note di Risoluzione
                                 </p>
                                 {selectedViewContract.resolutions.map((res) => (
                                   <div key={res.id} className="p-4 bg-green-50/30 rounded-2xl border border-green-100/50 space-y-2">
@@ -2465,7 +2565,7 @@ export default function ContrattiPage() {
 
                               {selectedViewContract?.installments && selectedViewContract.installments.length > 0 && (
                                 <div className="mt-4 pt-4 border-t border-dashed border-slate-300 space-y-2">
-                                  <p className="text-[9px] font-black uppercase text-slate-400">Piano di Ammortamento Rateale</p>
+                                  <p className="text-[9px] font-black uppercase text-slate-500">Piano di Ammortamento Rateale</p>
                                   {selectedViewContract.installments.map((inst, i) => (
                                     <div key={i} className="flex justify-between text-[10px] font-medium text-slate-600">
                                       <span>Rata {i+1} ({inst.date})</span>
@@ -2569,6 +2669,10 @@ export default function ContrattiPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        {/* Hidden Inputs for File Management */}
+        <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*,.pdf" onChange={handleTraineeAiScan} />
+        <input type="file" className="hidden" ref={traineeExcelInputRef} accept=".xlsx,.xls" onChange={(e) => targetTraineeItemIdx !== null && handleTraineeExcelImport(e, targetTraineeItemIdx)} />
       </div>
     </DashboardLayout>
   );
