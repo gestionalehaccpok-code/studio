@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -42,7 +41,7 @@ import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useUser } from "@/firebase";
 import { useToast } from "@/hooks/use-toast";
-import { format, parseISO, differenceInDays, startOfDay, endOfDay, isWithinInterval } from "date-fns";
+import { format, parseISO, differenceInDays, startOfDay, endOfDay, isWithinInterval, parse } from "date-fns";
 import { cn } from "@/lib/utils";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
@@ -415,64 +414,71 @@ export default function CollectionsPage() {
         </div>
 
         <Card className="shadow-sm border-none bg-white p-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-4 items-end">
-            <div className="space-y-1.5 xl:col-span-2">
-              <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Search className="h-3 w-3" /> Cerca</Label>
-              <Input 
-                placeholder="Protocollo o cliente..." 
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                className="h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs font-bold"
-              />
+          <div className="space-y-6">
+            {/* RIGA 1: Ricerca e Geografia */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+              <div className="space-y-1.5 lg:col-span-2">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Search className="h-3 w-3" /> Cerca</Label>
+                <Input 
+                  placeholder="Protocollo o cliente..." 
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                  className="h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs font-bold"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Globe className="h-3 w-3" /> Regione</Label>
+                <Select value={regionFilter} onValueChange={(v) => { setRegionFilter(v); setProvinceFilter("all"); setCityFilter("all"); }}>
+                  <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none text-xs font-bold"><SelectValue placeholder="Tutte" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tutte</SelectItem>
+                    {REGIONS.map(r => <SelectItem key={r} value={r}>{r}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><MapPin className="h-3 w-3" /> Provincia</Label>
+                <Select value={provinceFilter} onValueChange={(v) => { setProvinceFilter(v); setCityFilter("all"); }} disabled={regionFilter === 'all'}>
+                  <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none text-xs font-bold"><SelectValue placeholder="Tutte" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tutte</SelectItem>
+                    {availableProvinces.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
 
-            <div className="space-y-1.5">
-              <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Globe className="h-3 w-3" /> Regione</Label>
-              <Select value={regionFilter} onValueChange={(v) => { setRegionFilter(v); setProvinceFilter("all"); setCityFilter("all"); }}>
-                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none text-xs font-bold"><SelectValue placeholder="Tutte" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Tutte</SelectItem>
-                  {REGIONS.map(r => <SelectItem key={r} value={r}>{r}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
+            {/* RIGA 2: Consulente e Date */}
+            <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4 items-end">
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><User className="h-3 w-3" /> Consulente</Label>
+                <Select value={userFilter} onValueChange={setUserFilter} disabled={!isAdminOrOffice}>
+                  <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold"><SelectValue placeholder="Tutti" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tutti</SelectItem>
+                    {users.filter(u => u.role !== 'ufficio').map(u => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
 
-            <div className="space-y-1.5">
-              <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><MapPin className="h-3 w-3" /> Provincia</Label>
-              <Select value={provinceFilter} onValueChange={(v) => { setProvinceFilter(v); setCityFilter("all"); }} disabled={regionFilter === 'all'}>
-                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none text-xs font-bold"><SelectValue placeholder="Tutte" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Tutte</SelectItem>
-                  {availableProvinces.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Calendar className="h-3 w-3" /> Stipula Dal</Label>
+                <Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none text-xs font-bold" />
+              </div>
 
-            <div className="space-y-1.5">
-              <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><User className="h-3 w-3" /> Consulente</Label>
-              <Select value={userFilter} onValueChange={setUserFilter} disabled={!isAdminOrOffice}>
-                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold"><SelectValue placeholder="Tutti" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Tutti</SelectItem>
-                  {users.filter(u => u.role !== 'ufficio').map(u => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Calendar className="h-3 w-3" /> Al</Label>
+                <Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none text-xs font-bold" />
+              </div>
 
-            <div className="space-y-1.5">
-              <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Calendar className="h-3 w-3" /> Dal</Label>
-              <Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none text-xs font-bold" />
+              <div className="flex justify-end h-10">
+                <Button variant="ghost" size="sm" onClick={() => { setRegionFilter("all"); setProvinceFilter("all"); setCityFilter("all"); setSearchQuery(""); setUserFilter("all"); setDateFrom(""); setDateTo(""); }} className="text-[10px] font-black uppercase gap-2">
+                  <X className="h-3 w-3" /> Resetta Filtri
+                </Button>
+              </div>
             </div>
-
-            <div className="space-y-1.5">
-              <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Calendar className="h-3 w-3" /> Al</Label>
-              <Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none text-xs font-bold" />
-            </div>
-          </div>
-          <div className="flex justify-end mt-4">
-            <Button variant="ghost" size="sm" onClick={() => { setRegionFilter("all"); setProvinceFilter("all"); setCityFilter("all"); setSearchQuery(""); setUserFilter("all"); setDateFrom(""); setDateTo(""); }} className="text-[10px] font-black uppercase gap-2">
-              <X className="h-3 w-3" /> Resetta Filtri
-            </Button>
           </div>
         </Card>
 
