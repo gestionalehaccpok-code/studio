@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -29,7 +28,7 @@ import {
   Briefcase,
   Check,
   UserCheck,
-  ClipboardList,
+  ClipboardCheck,
   Layers,
   Beaker,
   FilterX,
@@ -75,6 +74,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import * as XLSX from 'xlsx';
 import { extractTraineeData } from "@/ai/flows/ai-trainee-data-extractor";
+import { Progress } from "@/components/ui/progress";
 
 const PROVINCE_TO_REGION: Record<string, string> = {
   'CH': 'Abruzzo', 'AQ': 'Abruzzo', 'PE': 'Abruzzo', 'TE': 'Abruzzo',
@@ -154,6 +154,8 @@ export default function WorkPlansPage() {
   const [editingTraineeId, setEditingTraineeId] = useState<{ itemId: string, traineeId: string } | null>(null);
   const [isScanningTrainees, setIsScanningTrainees] = useState(false);
   const [targetTraineeItemId, setTargetTraineeItemId] = useState<string | null>(null);
+
+  const FREQUENCY_OPTIONS = useMemo(() => Array.from({ length: 60 }, (_, i) => i + 1), []);
 
   useEffect(() => {
     setIsMounted(true);
@@ -316,48 +318,6 @@ export default function WorkPlansPage() {
     return items.sort((a, b) => a.deadline.localeCompare(b.deadline));
   }, [jobs, clients, isMounted, users, isAdminOrOffice, currentUserProfile, myIdentityAliases, activePlan, browserSearch, browserDateFrom, browserDateTo, browserTypeFilter, browserRegionFilter, browserProvinceFilter, browserCityFilter, browserCategoryFilter, browserSubcategoryFilter, catalogServices, isJobsLoading]);
 
-  const activePlanItems = useMemo(() => {
-    if (!activePlan || !activePlan.itemIds) return [];
-    const resolvedItems: any[] = [];
-    activePlan.itemIds.forEach(uniqueId => {
-      const isInst = uniqueId.includes('-inst-');
-      if (isInst) {
-        const jobId = uniqueId.split('-inst-')[0];
-        const instIdx = parseInt(uniqueId.split('-inst-')[1]);
-        const job = jobs.find(j => j.id === jobId);
-        const inst = job?.installments?.[instIdx];
-        if (job && inst) {
-          const client = clients.find(c => c.id === job.clientId);
-          resolvedItems.push({
-            uniqueId, jobId: job.id, instIndex: instIdx,
-            clientName: client?.name || "N/D",
-            serviceName: `INCASSO: Rata ${instIdx + 1}`,
-            deadline: format(parse(inst.date, 'dd-MM-yyyy', new Date()), 'yyyy-MM-dd'),
-            status: 'pending', city: client?.city || "", type: 'incasso'
-          });
-        }
-      } else {
-        const lastDashIndex = uniqueId.lastIndexOf('-');
-        if (lastDashIndex === -1) return;
-        const jobId = uniqueId.substring(0, lastDashIndex);
-        const itemIdx = parseInt(uniqueId.substring(lastDashIndex + 1));
-        const job = jobs.find(j => j.id === jobId);
-        const item = job?.items?.[itemIdx];
-        if (job && item) {
-          const client = clients.find(c => c.id === job.clientId);
-          resolvedItems.push({
-            uniqueId, jobId: job.id, itemIndex: itemIdx,
-            clientName: client?.name || "N/D",
-            serviceName: item.name,
-            deadline: item.plannedDeadline || "",
-            status: item.status, city: client?.city || "", type: 'service'
-          });
-        }
-      }
-    });
-    return resolvedItems;
-  }, [activePlan, jobs, clients]);
-
   const viewingPlanItems = useMemo(() => {
     if (!viewingPlan || !viewingPlan.itemIds) return [];
     const resolvedItems: any[] = [];
@@ -498,7 +458,7 @@ export default function WorkPlansPage() {
     currentItem.duration = parseInt(editDuration) || 12;
 
     if (newStatus === 'completed' && selectedManageItem.status !== 'completed') {
-      const nextDate = addMonths(parseISO(currentItem.plannedDeadline!), currentItem.duration);
+      const nextDate = addMonths(parseISO(currentItem.plannedDeadline!), currentItem.duration || 12);
       const hasExistingPending = jobs.filter(j => j.clientId === selectedManageItem.clientId && j.status === 'scheduled').some(j => (j.id === job.id ? nextItems : (j.items || [])).some(it => it.status === 'pending' && it.serviceId === currentItem.serviceId && ((!traineeId && (!it.trainees || it.trainees.length === 0)) || (traineeId && it.trainees?.[0]?.id === traineeId))));
       if (!hasExistingPending) nextItems.push({ ...currentItem, status: 'pending', plannedDeadline: format(nextDate, 'yyyy-MM-dd'), completionNotes: null, completionAttachments: null, suspensionInfo: null });
     }
@@ -583,6 +543,23 @@ export default function WorkPlansPage() {
       finally { setIsScanningTrainees(false); }
     };
     reader.readAsDataURL(file);
+  };
+
+  const openManageModal = (item: any) => {
+    setSelectedManageItem(item);
+    setNewStatus(item.status);
+    setEditDeadline(item.deadline);
+    setEditPrice(item.price.toString());
+    
+    const service = catalogServices.find(s => s.id === item.serviceId);
+    const movementDuration = item.originalItem?.duration?.toString() || (service?.duration && service.duration !== 'none' ? service.duration : "12");
+    
+    setEditDuration(movementDuration);
+    setEditNotes(item.assignmentNotes || "");
+    setEditSuggestedPoint(item.suggestedPoint || "");
+    setNonRenewalReason("");
+    setSyncFuture(true);
+    setIsManageModalOpen(true);
   };
 
   if (!isMounted) return null;
@@ -820,14 +797,20 @@ export default function WorkPlansPage() {
                     <div className="flex items-center justify-between"><div className="flex items-center gap-2 text-primary font-black uppercase text-[10px] tracking-widest"><RefreshCw className="h-4 w-4" /> Auto-Rinnovo Ricorsivo</div><Switch checked={syncFuture} onCheckedChange={setSyncFuture} disabled={!isAdminOrOffice} /></div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       <div className="space-y-2"><Label className="text-[9px] font-black uppercase text-slate-400">Prossimo Intervallo (Mesi)</Label>
-                        <Select value={editDuration} onValueChange={setEditDuration} disabled={!isAdminOrOffice}><SelectTrigger className="h-10 rounded-xl bg-white"><SelectValue /></SelectTrigger><SelectContent><ScrollArea className="h-64">{FREQUENCY_OPTIONS.map(m => (<SelectItem key={m} value={m.toString()}>{m} Mesi</SelectItem>))}</ScrollArea></SelectContent></Select>
+                        <Select value={editDuration} onValueChange={setEditDuration} disabled={!isAdminOrOffice}>
+                          <SelectTrigger className="h-10 rounded-xl bg-white"><SelectValue /></SelectTrigger>
+                          <SelectContent><ScrollArea className="h-64">{FREQUENCY_OPTIONS.map(m => (<SelectItem key={m} value={m.toString()}>{m} Mesi</SelectItem>))}</ScrollArea></SelectContent>
+                        </Select>
                       </div>
                     </div>
                   </div>
                 )}
               </div>
             </ScrollArea>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsManageModalOpen(false)}>{isAdminOrOffice ? "Annulla" : "Chiudi"}</Button>{isAdminOrOffice && (<Button onClick={handleSaveManagement} className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-lg shadow-primary/20">Applica Modifiche</Button>)}</DialogFooter>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0">
+              <Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsManageModalOpen(false)}>{isAdminOrOffice ? "Annulla" : "Chiudi"}</Button>
+              {isAdminOrOffice && (<Button onClick={handleSaveManagement} className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-lg shadow-primary/20">Applica Modifiche</Button>)}
+            </DialogFooter>
           </DialogContent>
         </Dialog>
 
