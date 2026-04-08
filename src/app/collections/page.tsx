@@ -42,7 +42,7 @@ import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useUser } from "@/firebase";
 import { useToast } from "@/hooks/use-toast";
-import { format, parseISO, differenceInDays, startOfDay } from "date-fns";
+import { format, parseISO, differenceInDays, startOfDay, endOfDay, isWithinInterval } from "date-fns";
 import { cn } from "@/lib/utils";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
@@ -95,6 +95,8 @@ export default function CollectionsPage() {
   const [provinceFilter, setProvinceFilter] = useState("all");
   const [cityFilter, setCityFilter] = useState("all");
   const [userFilter, setUserFilter] = useState("all");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
 
   // Paginazione
   const [currentPage, setCurrentPage] = useState(1);
@@ -221,9 +223,21 @@ export default function CollectionsPage() {
       const matchesCity = cityFilter === "all" || c.clientCity === cityFilter;
       const matchesUser = userFilter === "all" || c.createdBy === userFilter;
 
-      return matchesTab && matchesSearch && matchesRegion && matchesProvince && matchesCity && matchesUser;
+      let matchesDate = true;
+      if (dateFrom || dateTo) {
+        try {
+          const jDate = parseISO(c.startDate);
+          const start = dateFrom ? startOfDay(parseISO(dateFrom)) : new Date(0);
+          const end = dateTo ? endOfDay(parseISO(dateTo)) : new Date(8640000000000000);
+          matchesDate = isWithinInterval(jDate, { start, end });
+        } catch (e) {
+          matchesDate = true;
+        }
+      }
+
+      return matchesTab && matchesSearch && matchesRegion && matchesProvince && matchesCity && matchesUser && matchesDate;
     }).sort((a, b) => b.startDate.localeCompare(a.startDate));
-  }, [accessibleCollections, activeTab, searchQuery, regionFilter, provinceFilter, cityFilter, userFilter]);
+  }, [accessibleCollections, activeTab, searchQuery, regionFilter, provinceFilter, cityFilter, userFilter, dateFrom, dateTo]);
 
   // Paginazione logica
   const totalPages = Math.ceil(filteredCollections.length / pageSize);
@@ -235,7 +249,7 @@ export default function CollectionsPage() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, regionFilter, provinceFilter, cityFilter, userFilter, activeTab, pageSize]);
+  }, [searchQuery, regionFilter, provinceFilter, cityFilter, userFilter, activeTab, pageSize, dateFrom, dateTo]);
 
   const stats = useMemo(() => {
     return {
@@ -373,7 +387,7 @@ export default function CollectionsPage() {
               <div className="space-y-1">
                 <p className="text-[10px] font-black uppercase text-blue-600 tracking-widest">Residui Diretti</p>
                 <p className="text-3xl font-black text-slate-800">€{stats.pending.toLocaleString('it-IT')}</p>
-                <p className="text-[10px] font-bold text-slate-400 uppercase">Da acquisire (no rate)</p>
+                <p className="text-[10px] font-bold text-slate-400 uppercase">Da acquisire (entro 60gg)</p>
               </div>
               <div className="p-4 bg-blue-50 text-blue-600 rounded-2xl shadow-sm"><Wallet className="h-8 w-8" /></div>
             </div>
@@ -401,8 +415,8 @@ export default function CollectionsPage() {
         </div>
 
         <Card className="shadow-sm border-none bg-white p-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
-            <div className="space-y-1.5">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-4 items-end">
+            <div className="space-y-1.5 xl:col-span-2">
               <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Search className="h-3 w-3" /> Cerca</Label>
               <Input 
                 placeholder="Protocollo o cliente..." 
@@ -435,34 +449,30 @@ export default function CollectionsPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Building2 className="h-3 w-3" /> Città</Label>
-              <Select value={cityFilter} onValueChange={setCityFilter} disabled={provinceFilter === 'all'}>
-                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none text-xs font-bold"><SelectValue placeholder="Tutte" /></SelectTrigger>
+              <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><User className="h-3 w-3" /> Consulente</Label>
+              <Select value={userFilter} onValueChange={setUserFilter} disabled={!isAdminOrOffice}>
+                <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold"><SelectValue placeholder="Tutti" /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Tutte</SelectItem>
-                  {availableCities.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                  <SelectItem value="all">Tutti</SelectItem>
+                  {users.filter(u => u.role !== 'ufficio').map(u => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
 
-            {isAdminOrOffice ? (
-              <div className="space-y-1.5">
-                <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><User className="h-3 w-3" /> Consulente</Label>
-                <Select value={userFilter} onValueChange={setUserFilter}>
-                  <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold"><SelectValue placeholder="Tutti" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Tutti</SelectItem>
-                    {users.filter(u => u.role !== 'ufficio').map(u => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-            ) : (
-              <div className="flex items-end h-full">
-                <Button variant="ghost" size="sm" onClick={() => { setRegionFilter("all"); setProvinceFilter("all"); setCityFilter("all"); setSearchQuery(""); }} className="text-[10px] font-black uppercase gap-2">
-                  <X className="h-3 w-3" /> Reset
-                </Button>
-              </div>
-            )}
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Calendar className="h-3 w-3" /> Dal</Label>
+              <Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none text-xs font-bold" />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Calendar className="h-3 w-3" /> Al</Label>
+              <Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none text-xs font-bold" />
+            </div>
+          </div>
+          <div className="flex justify-end mt-4">
+            <Button variant="ghost" size="sm" onClick={() => { setRegionFilter("all"); setProvinceFilter("all"); setCityFilter("all"); setSearchQuery(""); setUserFilter("all"); setDateFrom(""); setDateTo(""); }} className="text-[10px] font-black uppercase gap-2">
+              <X className="h-3 w-3" /> Resetta Filtri
+            </Button>
           </div>
         </Card>
 
