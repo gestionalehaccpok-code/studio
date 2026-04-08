@@ -122,7 +122,7 @@ export default function TeamAnalysisPage() {
         const incassato = periodJobs.reduce((acc, j) => {
           const collected = (j.initialPayment || 0) + 
                             (j.payments || []).reduce((pAcc, p) => pAcc + p.amount, 0) + 
-                            (j.installments || []).filter(i => i.paid).reduce((iAcc, i) => iAcc + i.amount, 0);
+                            (j.installments || []).filter(i => i.paid).reduce((iAcc, inst) => iAcc + inst.amount, 0);
           return acc + collected;
         }, 0);
 
@@ -136,7 +136,7 @@ export default function TeamAnalysisPage() {
           const totalLordo = taxable + (taxable * 0.22);
           const collected = (j.initialPayment || 0) + 
                             (j.payments || []).reduce((pAcc, p) => pAcc + p.amount, 0) + 
-                            (j.installments || []).filter(i => i.paid).reduce((iAcc, i) => iAcc + i.amount, 0);
+                            (j.installments || []).filter(i => i.paid).reduce((iAcc, inst) => iAcc + inst.amount, 0);
           const residual = Math.max(0, totalLordo - collected);
 
           if (residual > 0.01) {

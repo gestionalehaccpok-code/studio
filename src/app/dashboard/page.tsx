@@ -166,7 +166,7 @@ export default function DashboardPage() {
         const totalLordo = taxable + (taxable * 0.22);
         const initial = job.initialPayment || 0;
         const extraPayments = (job.payments || []).reduce((acc, p) => acc + p.amount, 0);
-        const paidInstallments = (job.installments || []).filter(i => i.paid).reduce((iAcc, i) => iAcc + i.amount, 0);
+        const paidInstallments = (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
         const residual = Math.max(0, totalLordo - (initial + extraPayments + paidInstallments));
 
         if (residual > 0.01) {
