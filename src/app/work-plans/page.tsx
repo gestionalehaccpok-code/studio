@@ -62,8 +62,8 @@ export default function WorkPlansPage() {
   const { toast } = useToast();
 
   const [isMounted, setIsMounted] = useState(false);
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [activePlanId, setActivePlanId] = useState<string | null>(null);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   
   // Creation Form
   const [newPlan, setNewPlan] = useState({
@@ -109,7 +109,11 @@ export default function WorkPlansPage() {
       .map(u => u.id);
   }, [authUser, users]);
 
-  const activePlan = useMemo(() => workPlans.find(p => p.id === activePlanId), [workPlans, activePlanId]);
+  // Il piano attualmente in fase di gestione
+  const activePlan = useMemo(() => {
+    if (!activePlanId) return null;
+    return workPlans.find(p => p.id === activePlanId);
+  }, [workPlans, activePlanId]);
 
   const accessiblePlans = useMemo(() => {
     if (!currentUserProfile) return [];
@@ -117,7 +121,7 @@ export default function WorkPlansPage() {
     return workPlans.filter(p => p.createdBy === currentUserProfile.id);
   }, [workPlans, currentUserProfile, isAdminOrOffice]);
 
-  // Available movements from scheduled jobs with advanced filtering
+  // Lista di tutte le scadenze filtrabili per il browser di aggiunta
   const availableMovements = useMemo(() => {
     if (!isMounted || isJobsLoading) return [];
     const items: any[] = [];
@@ -128,6 +132,7 @@ export default function WorkPlansPage() {
     const teamAliases = users.filter(u => teamEmails.includes(u.email.toLowerCase()) || managedConsultantIds.includes(u.id)).map(u => u.id);
     const fullTeamIds = Array.from(new Set([...myIds, ...teamAliases]));
 
+    // Solo contratti di tipo "scheduled" (scadenzario)
     const scheduledJobs = jobs.filter(job => job.status === 'scheduled');
 
     scheduledJobs.forEach(job => {
@@ -142,15 +147,17 @@ export default function WorkPlansPage() {
 
       if (job.items) {
         job.items.forEach((item, index) => {
+          // Escludi voci già completate, non rinnovate o senza data
           if (!item.plannedDeadline || item.status === 'completed' || item.status === 'not_renewed') return;
           
           const uniqueId = `${job.id}-${index}`;
-          // Escludi se già in questo piano specifico
+          
+          // Se stiamo gestendo un piano, escludi le voci già inserite in quel piano
           if (activePlan?.itemIds?.includes(uniqueId)) return;
 
           const isSampling = ['TAMPONI', 'ACQUA', 'ALIMENTI'].includes(item.serviceId);
 
-          // Apply Browser Filters
+          // Applicazione Filtri Browser
           const matchesSearch = client.name.toLowerCase().includes(browserSearch.toLowerCase()) || 
                                item.name.toLowerCase().includes(browserSearch.toLowerCase());
           
@@ -187,13 +194,17 @@ export default function WorkPlansPage() {
     return items.sort((a, b) => a.deadline.localeCompare(b.deadline));
   }, [jobs, clients, isMounted, users, isAdminOrOffice, currentUserProfile, myIdentityAliases, activePlan, browserSearch, browserDateFrom, browserDateTo, browserTypeFilter, isJobsLoading]);
 
+  // Risoluzione dei dettagli per i compiti inseriti nel piano attivo
   const activePlanItems = useMemo(() => {
-    if (!activePlan || !activePlan.itemIds) return [];
+    if (!activePlan || !activePlan.itemIds || activePlan.itemIds.length === 0) return [];
+    
     const resolvedItems: any[] = [];
     
     activePlan.itemIds.forEach(uniqueId => {
-      const [jobId, idxStr] = uniqueId.split('-');
-      const itemIdx = parseInt(idxStr);
+      const parts = uniqueId.split('-');
+      const jobId = parts[0];
+      const itemIdx = parseInt(parts[1]);
+      
       const job = jobs.find(j => j.id === jobId);
       if (job && job.items && job.items[itemIdx]) {
         const item = job.items[itemIdx];
@@ -204,7 +215,7 @@ export default function WorkPlansPage() {
           itemIndex: itemIdx,
           clientName: client?.name || "N/D",
           serviceName: item.name,
-          deadline: item.plannedDeadline,
+          deadline: item.plannedDeadline || "",
           status: item.status,
           city: client?.city || ""
         });
@@ -236,7 +247,10 @@ export default function WorkPlansPage() {
 
   const addItemToPlan = (uniqueId: string) => {
     if (!activePlan) return;
-    const nextIds = [...(activePlan.itemIds || []), uniqueId];
+    const currentIds = activePlan.itemIds || [];
+    if (currentIds.includes(uniqueId)) return;
+    
+    const nextIds = [...currentIds, uniqueId];
     updateWorkPlan(activePlan.id, { itemIds: nextIds });
   };
 
