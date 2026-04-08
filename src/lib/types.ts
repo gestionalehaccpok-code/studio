@@ -1,3 +1,4 @@
+
 export type UserRole = 'superadmin' | 'capo area' | 'consulente' | 'ufficio';
 
 export interface User {
@@ -306,6 +307,17 @@ export interface InspectionReport {
       timestamp: string;
     };
   };
+}
+
+export interface WorkPlan {
+  id: string;
+  title: string;
+  startDate: string;
+  endDate: string;
+  createdBy: string;
+  createdAt: string;
+  itemIds: string[]; // uniqueIds: jobId-itemIndex
+  status: 'draft' | 'active' | 'completed';
 }
 
 export type AnalysisType = 'tampone' | 'acqua' | 'alimento';

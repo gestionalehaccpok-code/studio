@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "User": {
@@ -78,6 +79,20 @@
         "read": { "type": "boolean" },
         "metadata": { "type": "object" }
       }
+    },
+    "WorkPlan": {
+      "title": "Work Plan",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "startDate": { "type": "string" },
+        "endDate": { "type": "string" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "itemIds": { "type": "array" },
+        "status": { "type": "string", "enum": ["draft", "active", "completed"] }
+      }
     }
   },
   "auth": {
@@ -91,7 +106,8 @@
       { "path": "/quotes/{quoteId}", "definition": { "entityName": "Quote", "description": "Sales quotes and potential business" } },
       { "path": "/reports/{reportId}", "definition": { "entityName": "InspectionReport", "description": "Technical inspection reports and samples" } },
       { "path": "/shipment_lists/{listId}", "definition": { "entityName": "ShipmentList", "description": "Lab shipment lists" } },
-      { "path": "/notifications/{notifId}", "definition": { "entityName": "Notification", "description": "System notifications" } }
+      { "path": "/notifications/{notifId}", "definition": { "entityName": "Notification", "description": "System notifications" } },
+      { "path": "/work_plans/{planId}", "definition": { "entityName": "WorkPlan", "description": "User work plans and planned tasks" } }
     ]
   }
 }

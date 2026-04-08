@@ -17,7 +17,8 @@ import {
   Bell,
   FileBadge,
   Sparkles,
-  Banknote
+  Banknote,
+  CalendarRange
 } from "lucide-react";
 import {
   Sidebar,
@@ -32,7 +33,6 @@ import {
   SidebarMenuItem,
   SidebarSeparator,
 } from "@/components/ui/sidebar";
-import Link from "next/navigation";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth, useUser } from "@/firebase";
 import { signOut } from "firebase/auth";
@@ -80,6 +80,7 @@ export function AppSidebar() {
         roles: ['superadmin', 'ufficio', 'capo area', 'consulente'],
         condition: (u: any) => u?.role !== 'consulente' || !!u?.canViewSchedule
       },
+      { name: "Piani di Lavoro", href: "/work-plans", icon: CalendarRange, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
       { name: "Verbali Ispezione", href: "/inspections", icon: ClipboardCheck, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
       { name: "Laboratorio", href: "/laboratory", icon: Beaker, roles: ['superadmin', 'ufficio'] },
       { name: "Utility", href: "/utility", icon: Library, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },

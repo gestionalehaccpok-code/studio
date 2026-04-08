@@ -11,6 +11,7 @@ import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useNotifications } from "@/lib/contexts/NotificationsContext";
+import { useWorkPlans } from "@/lib/contexts/WorkPlansContext";
 import { useUser } from "@/firebase";
 import { useMemo, useState, useEffect, useRef } from "react";
 import { format, isWithinInterval, parseISO, addMonths, startOfDay, endOfDay, startOfMonth, endOfMonth, isValid } from "date-fns";
@@ -57,7 +58,8 @@ import {
   AlertTriangle,
   FileSpreadsheet,
   Scan,
-  ArrowRight
+  ArrowRight,
+  ClipboardCheck
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -132,6 +134,7 @@ export default function ScadenzarioPage() {
   const { jobs, isLoading: isJobsLoading, addJob, updateJob } = useJobs();
   const { clients, isLoading: isClientsLoading, addClient } = useClients();
   const { users, isLoading: isUsersLoading } = useUsers();
+  const { workPlans } = useWorkPlans();
   const { addNotification } = useNotifications();
   const { services: catalogServices, categories, inspectionSettings } = useServices();
   const { user: authUser } = useUser();
@@ -247,8 +250,6 @@ export default function ScadenzarioPage() {
     return currentUserProfile.role === 'superadmin' || currentUserProfile.role === 'ufficio' || currentUserProfile.email === 'vinsystem@chemichal.net';
   }, [currentUserProfile]);
 
-  const isCapoArea = useMemo(() => currentUserProfile?.role === 'capo area', [currentUserProfile]);
-
   const isConsultantOrCapo = useMemo(() => {
     if (!currentUserProfile) return false;
     return currentUserProfile.role === 'consulente' || currentUserProfile.role === 'capo area';
@@ -256,25 +257,14 @@ export default function ScadenzarioPage() {
 
   const isSuperadmin = useMemo(() => currentUserProfile?.role === 'superadmin', [currentUserProfile]);
 
-  const accessibleClients = useMemo(() => {
-    if (!currentUserProfile || isClientsLoading || isUsersLoading) return [];
-    
-    if (isAdminOrOffice) {
-      return clients.filter(c => !c.isArchived);
-    }
-
-    const myIds = myIdentityAliases;
-    const managedConsultantIds = currentUserProfile.managedConsultantIds || [];
-    const teamEmails = users.filter(u => managedConsultantIds.includes(u.id)).map(u => u.email.toLowerCase());
-    const teamAliases = users.filter(u => teamEmails.includes(u.email.toLowerCase()) || managedConsultantIds.includes(u.id)).map(u => u.id);
-    const fullTeamIds = Array.from(new Set([...myIds, ...teamAliases]));
-
-    if (currentUserProfile.role === 'capo area') {
-      return clients.filter(c => !c.isArchived && (c.assignedUserIds || []).some(id => fullTeamIds.includes(id)));
-    } else {
-      return clients.filter(c => !c.isArchived && (c.assignedUserIds || []).some(id => myIds.includes(id)));
-    }
-  }, [clients, currentUserProfile, isAdminOrOffice, myIdentityAliases, users, isClientsLoading, isUsersLoading]);
+  // Set of uniqueIds present in any active work plan
+  const plannedItemIdsSet = useMemo(() => {
+    const set = new Set<string>();
+    workPlans.filter(p => p.status !== 'completed').forEach(plan => {
+      plan.itemIds?.forEach(id => set.add(id));
+    });
+    return set;
+  }, [workPlans]);
 
   const allPendingItems = useMemo(() => {
     if (!currentUserProfile || !isMounted || isJobsLoading || isClientsLoading || isUsersLoading) return [];
@@ -313,8 +303,10 @@ export default function ScadenzarioPage() {
           const service = catalogServices.find(s => s.id === item.serviceId);
           const trainee = item.trainees && item.trainees.length > 0 ? item.trainees[0] : null;
 
+          const uniqueId = `${job.id}-${index}`;
+
           items.push({
-            uniqueId: `${job.id}-${index}`,
+            uniqueId,
             jobId: job.id, 
             itemIndex: index,
             clientId: job.clientId,
@@ -335,13 +327,14 @@ export default function ScadenzarioPage() {
             traineeDetails: trainee,
             assignmentNotes: item.assignmentNotes || "",
             suggestedPoint: item.suggestedPoint || "",
-            originalItem: item
+            originalItem: item,
+            isPlannedInWorkPlan: plannedItemIdsSet.has(uniqueId)
           });
         });
       }
     });
     return items;
-  }, [jobs, clients, isMounted, users, catalogServices, isAdminOrOffice, currentUserProfile, myIdentityAliases, isJobsLoading, isClientsLoading, isUsersLoading]);
+  }, [jobs, clients, isMounted, users, catalogServices, isAdminOrOffice, currentUserProfile, myIdentityAliases, isJobsLoading, isClientsLoading, isUsersLoading, plannedItemIdsSet]);
 
   const provincesInSelectedRegion = useMemo(() => {
     if (regionFilter === "all") return Array.from(new Set(allPendingItems.map(i => i.clientProvince?.toUpperCase()).filter(Boolean))).sort();
@@ -500,7 +493,6 @@ export default function ScadenzarioPage() {
     setPlannedItems(plannedItems.filter(item => item.id !== id));
   };
 
-  // Trainee Management Handlers
   const handleTraineeAiScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !targetTraineeItemId) return;
@@ -918,7 +910,7 @@ export default function ScadenzarioPage() {
                   </Select>
                 </div>
 
-                {(isAdminOrOffice || isCapoArea) && (
+                {(isAdminOrOffice || isConsultantOrCapo) && (
                   <div className="space-y-1.5">
                     <Label className="text-[10px] uppercase font-black">Consulente</Label>
                     <Select value={consultantFilter} onValueChange={setConsultantFilter}>
@@ -927,7 +919,7 @@ export default function ScadenzarioPage() {
                         <SelectItem value="all">Tutti i consulenti</SelectItem>
                         {users.filter(u => {
                           if (isAdminOrOffice) return u.role === 'consulente' || u.role === 'capo area';
-                          if (isCapoArea) return u.id === currentUserProfile?.id || (currentUserProfile?.managedConsultantIds || []).includes(u.id);
+                          if (isConsultantOrCapo) return u.id === currentUserProfile?.id || (currentUserProfile?.managedConsultantIds || []).includes(u.id);
                           return false;
                         }).map(u=>(<SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>))}
                       </SelectContent>
@@ -967,7 +959,16 @@ export default function ScadenzarioPage() {
                     {paginatedItems.map((item) => (
                       <TableRow key={item.uniqueId} className="hover:bg-slate-50/50 transition-colors h-16 group">
                         <TableCell className="pl-6"><span className="font-black text-primary text-sm">{safeFormatDate(item.deadline)}</span></TableCell>
-                        <TableCell><Badge variant="outline" className={cn("uppercase text-[9px] font-black px-2 py-0.5 border-none", item.status === 'completed' ? "bg-green-50 text-green-700" : item.status === 'in_progress' ? "bg-blue-50 text-blue-700" : item.status === 'not_renewed' ? "bg-red-50 text-red-700" : "bg-orange-50 text-orange-700")}>{item.status.replace('_', ' ')}</Badge></TableCell>
+                        <TableCell>
+                          <div className="flex flex-col gap-1">
+                            <Badge variant="outline" className={cn("uppercase text-[9px] font-black px-2 py-0.5 border-none", item.status === 'completed' ? "bg-green-50 text-green-700" : item.status === 'in_progress' ? "bg-blue-50 text-blue-700" : item.status === 'not_renewed' ? "bg-red-50 text-red-700" : "bg-orange-50 text-orange-700")}>{item.status.replace('_', ' ')}</Badge>
+                            {item.isPlannedInWorkPlan && (
+                              <Badge variant="secondary" className="bg-purple-50 text-purple-700 text-[8px] font-black uppercase px-1.5 h-4 flex items-center gap-1">
+                                <ClipboardCheck className="h-2 w-2" /> Pianificato
+                              </Badge>
+                            )}
+                          </div>
+                        </TableCell>
                         <TableCell><div className="flex flex-col"><span className="font-bold text-slate-700 uppercase text-xs">{item.clientName}</span><span className="text-[9px] font-black text-muted-foreground uppercase">{item.clientCity}</span></div></TableCell>
                         <TableCell>
                           <div className="flex flex-col">
@@ -1253,12 +1254,15 @@ export default function ScadenzarioPage() {
                         <>
                           <div className="space-y-2"><Label className="text-[10px] uppercase text-slate-400">Data Scadenza</Label><Input type="date" value={editDeadline} onChange={e=>setEditDeadline(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" /></div>
                           <div className="space-y-2"><Label className="text-[10px] uppercase text-slate-400">Costo (€)</Label><Input type="number" value={editPrice} onChange={e=>setEditPrice(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-black text-primary" /></div>
-                          {selectedManageItem?.serviceId && ['TAMPONI', 'ACQUA', 'ALIMENTI'].includes(selectedManageItem.serviceId) && (<div className="space-y-2"><Label className="text-[10px] uppercase text-blue-600">Punto Suggerito</Label><Input value={editSuggestedPoint} onChange={e=>setEditSuggestedPoint(e.target.value)} className="h-11 rounded-xl bg-blue-50/50 border-none shadow-inner font-medium" /></div>)}
+                          {selectedManageItem?.serviceId && ['TAMPONI', 'ACQUA', 'ALIMENTI'].includes(selectedManageItem.serviceId) && (
+                            <div className="space-y-2">
+                              <Label className="text-[10px] uppercase text-blue-600">Punto Suggerito</Label>
+                              <Input value={editSuggestedPoint} onChange={e=>setEditSuggestedPoint(e.target.value)} className="h-11 rounded-xl bg-blue-50/50 border-none shadow-inner font-medium" />
+                            </div>
+                          )}
                         </>
                       ) : (
-                        <>
-                          <div className="space-y-1"><Label className="text-[10px] uppercase">Data Prevista</Label><p className="font-black text-primary text-sm">{safeFormatDate(selectedManageItem?.deadline)}</p></div>
-                        </>
+                        <div className="space-y-1"><Label className="text-[10px] uppercase">Data Prevista</Label><p className="font-black text-primary text-sm">{safeFormatDate(selectedManageItem?.deadline)}</p></div>
                       )}
                     </div>
                   </div>
@@ -1312,9 +1316,6 @@ export default function ScadenzarioPage() {
                             <span className="text-[10px] font-medium flex items-center gap-1.5 text-slate-600">
                               <Phone className="h-3 w-3" /> {selectedManageItem.traineeDetails.phone}
                             </span>
-                          )}
-                          {!selectedManageItem.traineeDetails.email && !selectedManageItem.traineeDetails.phone && (
-                            <span className="text-xs italic text-slate-400">Nessun contatto</span>
                           )}
                         </div>
                       </div>
