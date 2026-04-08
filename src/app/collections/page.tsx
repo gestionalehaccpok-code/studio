@@ -22,6 +22,9 @@ import {
   History,
   TrendingUp,
   ChevronRight,
+  ChevronLeft,
+  ChevronsLeft,
+  ChevronsRight,
   CreditCard,
   User,
   Plus,
@@ -92,6 +95,10 @@ export default function CollectionsPage() {
   const [provinceFilter, setProvinceFilter] = useState("all");
   const [cityFilter, setCityFilter] = useState("all");
   const [userFilter, setUserFilter] = useState("all");
+
+  // Paginazione
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   
   // Financial Modal State
   const [viewingPaymentsId, setViewingPaymentsId] = useState<string | null>(null);
@@ -217,6 +224,18 @@ export default function CollectionsPage() {
       return matchesTab && matchesSearch && matchesRegion && matchesProvince && matchesCity && matchesUser;
     }).sort((a, b) => b.startDate.localeCompare(a.startDate));
   }, [accessibleCollections, activeTab, searchQuery, regionFilter, provinceFilter, cityFilter, userFilter]);
+
+  // Paginazione logica
+  const totalPages = Math.ceil(filteredCollections.length / pageSize);
+
+  const paginatedCollections = useMemo(() => {
+    const startIndex = (currentPage - 1) * pageSize;
+    return filteredCollections.slice(startIndex, startIndex + pageSize);
+  }, [filteredCollections, currentPage, pageSize]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, regionFilter, provinceFilter, cityFilter, userFilter, activeTab, pageSize]);
 
   const stats = useMemo(() => {
     return {
@@ -475,7 +494,7 @@ export default function CollectionsPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredCollections.map((c) => (
+                  {paginatedCollections.map((c) => (
                     <TableRow key={c.id} className="hover:bg-slate-50/50 transition-colors h-16 group">
                       <TableCell className="pl-6 text-xs font-bold text-slate-500">
                         {format(parseISO(c.startDate), 'dd-MM-yyyy')}
@@ -526,6 +545,36 @@ export default function CollectionsPage() {
                   )}
                 </TableBody>
               </Table>
+
+              <div className="p-6 border-t bg-slate-50/30 flex flex-col md:flex-row items-center justify-between gap-4">
+                <div className="flex items-center gap-4">
+                  <div className="text-xs font-bold text-slate-500">
+                    Mostrati {paginatedCollections.length} di {filteredCollections.length} elementi
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Label className="text-[10px] uppercase font-black text-slate-400">Righe:</Label>
+                    <Select value={pageSize.toString()} onValueChange={(v) => { setPageSize(parseInt(v)); setCurrentPage(1); }}>
+                      <SelectTrigger className="h-8 w-20 bg-white border-none shadow-sm font-bold text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="20">20</SelectItem>
+                        <SelectItem value="50">50</SelectItem>
+                        <SelectItem value="100">100</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(1)} disabled={currentPage === 1}><ChevronsLeft className="h-4 w-4" /></Button>
+                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))} disabled={currentPage === 1}><ChevronLeft className="h-4 w-4" /></Button>
+                  <div className="flex items-center gap-1 mx-2">
+                    <span className="text-xs font-black text-primary">{currentPage}</span>
+                    <span className="text-xs font-bold text-slate-400">/</span>
+                    <span className="text-xs font-bold text-slate-400">{totalPages || 1}</span>
+                  </div>
+                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))} disabled={currentPage === totalPages || totalPages === 0}><ChevronRight className="h-4 w-4" /></Button>
+                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages || totalPages === 0}><ChevronsRight className="h-4 w-4" /></Button>
+                </div>
+              </div>
             </CardContent>
           </Card>
         </Tabs>
