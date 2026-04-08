@@ -287,28 +287,6 @@ export interface WorkOrder {
   dueDate: string;
 }
 
-export interface InspectionReport {
-  id: string;
-  clientId: string;
-  contractId: string;
-  workOrderId?: string;
-  date: string;
-  inspectorId: string;
-  content: string;
-  status: 'draft' | 'finalized' | 'archived';
-  inspectionData?: InspectionData;
-  signature?: {
-    method: 'grafica' | 'otp' | 'email_otp';
-    data?: string;
-    otpDetails?: {
-      code: string;
-      phone?: string;
-      email?: string;
-      timestamp: string;
-    };
-  };
-}
-
 export interface WorkPlan {
   id: string;
   title: string;
@@ -318,7 +296,7 @@ export interface WorkPlan {
   createdAt: string;
   itemIds: string[]; // uniqueIds: jobId-itemIndex
   completedItemIds?: string[]; // IDs of items completed within this plan
-  status: 'draft' | 'active' | 'completed';
+  status: 'draft' | 'active' | 'completed' | 'archived';
 }
 
 export type AnalysisType = 'tampone' | 'acqua' | 'alimento';

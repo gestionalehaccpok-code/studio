@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -48,7 +49,9 @@ import {
   Receipt,
   Scan,
   FileSpreadsheet,
-  Globe
+  Globe,
+  Archive,
+  RotateCcw
 } from "lucide-react";
 import { useWorkPlans } from "@/lib/contexts/WorkPlansContext";
 import { useJobs } from "@/lib/contexts/JobsContext";
@@ -63,7 +66,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
-import { WorkPlan, Installment, ContractLineItem, Contract, TraineeInfo } from "@/lib/types";
+import { WorkPlan, Installment, ContractLineItem, Contract, TraineeInfo, OperationalChecklistItem, ChecklistTemplate } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Separator } from "@/components/ui/separator";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -75,6 +78,7 @@ import { Switch } from "@/components/ui/switch";
 import * as XLSX from 'xlsx';
 import { extractTraineeData } from "@/ai/flows/ai-trainee-data-extractor";
 import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const PROVINCE_TO_REGION: Record<string, string> = {
   'CH': 'Abruzzo', 'AQ': 'Abruzzo', 'PE': 'Abruzzo', 'TE': 'Abruzzo',
@@ -101,12 +105,31 @@ const PROVINCE_TO_REGION: Record<string, string> = {
 
 const REGIONS = Object.values(PROVINCE_TO_REGION).filter((v, i, a) => a.indexOf(v) === i).sort();
 
+const FREQUENCY_OPTIONS = Array.from({ length: 60 }, (_, i) => i + 1);
+
+interface PlannedItem {
+  id: string;
+  name: string;
+  serviceId: string;
+  type: 'service' | 'sampling';
+  category?: string;
+  subcategory?: string;
+  analysisId?: string;
+  duration: number;
+  startDate: string;
+  repetitions: number;
+  price: number;
+  trainees?: TraineeInfo[];
+  description?: string;
+  suggestedPoint?: string;
+}
+
 export default function WorkPlansPage() {
   const { workPlans, addWorkPlan, updateWorkPlan, deleteWorkPlan, isLoading: isPlansLoading } = useWorkPlans();
   const { jobs, updateJob, isLoading: isJobsLoading } = useJobs();
   const { clients } = useClients();
   const { users } = useUsers();
-  const { services: catalogServices, categories, inspectionSettings } = useServices();
+  const { services: catalogServices, categories, inspectionSettings, checklistTemplates } = useServices();
   const { user: authUser } = useUser();
   const { toast } = useToast();
 
@@ -114,6 +137,7 @@ export default function WorkPlansPage() {
   const [activePlanId, setActivePlanId] = useState<string | null>(null);
   const [viewPlanId, setViewPlanId] = useState<string | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [activeListTab, setActiveListTab] = useState<'active' | 'archived'>('active');
   
   const traineeFileInputRef = useRef<HTMLInputElement>(null);
   const traineeExcelInputRef = useRef<HTMLInputElement>(null);
@@ -147,6 +171,11 @@ export default function WorkPlansPage() {
   const [editSuggestedPoint, setEditSuggestedPoint] = useState("");
   const [syncFuture, setSyncFuture] = useState(true);
 
+  // Template Import States
+  const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
+  const [targetTemplateContractId, setTargetTemplateContractId] = useState<string | null>(null);
+  const [targetTemplateItemIdx, setTargetTemplateItemIdx] = useState<number | 'global' | null>(null);
+
   // Trainee Forms State
   const [traineeForm, setTraineeForm] = useState<TraineeInfo>({
     name: "", jobRole: "", birthPlace: "", birthDate: "", email: "", phone: "", isFree: false
@@ -154,8 +183,6 @@ export default function WorkPlansPage() {
   const [editingTraineeId, setEditingTraineeId] = useState<{ itemId: string, traineeId: string } | null>(null);
   const [isScanningTrainees, setIsScanningTrainees] = useState(false);
   const [targetTraineeItemId, setTargetTraineeItemId] = useState<string | null>(null);
-
-  const FREQUENCY_OPTIONS = useMemo(() => Array.from({ length: 60 }, (_, i) => i + 1), []);
 
   useEffect(() => {
     setIsMounted(true);
@@ -208,9 +235,20 @@ export default function WorkPlansPage() {
 
   const accessiblePlans = useMemo(() => {
     if (!currentUserProfile) return [];
-    if (isAdminOrOffice) return workPlans;
-    return workPlans.filter(p => p.createdBy === currentUserProfile.id);
-  }, [workPlans, currentUserProfile, isAdminOrOffice]);
+    
+    let base = workPlans;
+    // Se non è admin o ufficio, vedi solo i tuoi
+    if (!isAdminOrOffice) {
+      base = workPlans.filter(p => p.createdBy === currentUserProfile.id);
+    }
+
+    // Filtra per tab (Attivi vs Archiviati)
+    if (activeListTab === 'active') {
+      return base.filter(p => p.status !== 'archived');
+    } else {
+      return base.filter(p => p.status === 'archived');
+    }
+  }, [workPlans, currentUserProfile, isAdminOrOffice, activeListTab]);
 
   const availableMovements = useMemo(() => {
     if (!isMounted || isJobsLoading) return [];
@@ -350,7 +388,6 @@ export default function WorkPlansPage() {
         const item = job?.items?.[itemIdx];
         if (job && item) {
           const client = clients.find(c => c.id === job.clientId);
-          const service = catalogServices.find(s => s.id === item.serviceId);
           resolvedItems.push({
             uniqueId, jobId: job.id, itemIndex: itemIdx,
             clientName: client?.name || "N/D",
@@ -444,7 +481,7 @@ export default function WorkPlansPage() {
       currentItem.nonRenewalReason = nonRenewalReason.trim();
       nextItems = nextItems.filter((it: any, idx: number) => {
         if (idx === itemIdx) return true;
-        const isSameService = it.serviceId === currentItem.serviceId;
+        const isSameService = it.serviceId === serviceId;
         const isSameTrainee = (!traineeId && (!it.trainees || it.trainees.length === 0)) || (traineeId && it.trainees?.[0]?.id === traineeId);
         const isFuture = it.plannedDeadline > currentDeadlineStr;
         return !(isSameService && isSameTrainee && isFuture && it.status === 'pending');
@@ -562,6 +599,14 @@ export default function WorkPlansPage() {
     setIsManageModalOpen(true);
   };
 
+  const handleArchivePlan = (id: string, archive: boolean) => {
+    updateWorkPlan(id, { status: archive ? 'archived' : 'active' });
+    toast({ 
+      title: archive ? "Piano Archiviato" : "Piano Ripristinato",
+      description: archive ? "Il piano è stato spostato nell'archivio storico." : "Il piano è tornato tra quelli attivi."
+    });
+  };
+
   if (!isMounted) return null;
 
   return (
@@ -575,40 +620,76 @@ export default function WorkPlansPage() {
           <Button onClick={() => setIsCreateModalOpen(true)} className="rounded-xl shadow-lg h-11 px-8 gap-2 font-black"><Plus className="h-4 w-4" /> Nuovo Piano</Button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 animate-in fade-in">
-          {accessiblePlans.map(plan => {
-            const progress = plan.itemIds?.length ? Math.round(((plan.completedItemIds?.length || 0) / plan.itemIds.length) * 100) : 0;
-            return (
-              <Card key={plan.id} className="p-8 rounded-[3rem] bg-white border-none shadow-xl hover:shadow-2xl transition-all group flex flex-col gap-6 relative overflow-hidden h-full">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-4">
-                    <div className="p-3 bg-slate-50 text-primary rounded-2xl border"><CalendarRange className="h-6 w-6" /></div>
-                    <div className="flex flex-col">
-                      <span className="text-2xl font-black text-primary leading-none">{progress}%</span>
-                      <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Avanzamento</p>
+        <Tabs value={activeListTab} onValueChange={(v: any) => setActiveListTab(v)} className="space-y-6">
+          <TabsList className="bg-white border p-1 h-12 shadow-sm rounded-xl">
+            <TabsTrigger value="active" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
+              <CalendarRange className="h-4 w-4" /> Piani Attivi
+            </TabsTrigger>
+            <TabsTrigger value="archived" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
+              <History className="h-4 w-4" /> Archivio Storico
+            </TabsTrigger>
+          </TabsList>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 animate-in fade-in">
+            {accessiblePlans.map(plan => {
+              const progress = plan.itemIds?.length ? Math.round(((plan.completedItemIds?.length || 0) / plan.itemIds.length) * 100) : 0;
+              const creator = users.find(u => u.id === plan.createdBy);
+              
+              return (
+                <Card key={plan.id} className="p-8 rounded-[3rem] bg-white border-none shadow-xl hover:shadow-2xl transition-all group flex flex-col gap-6 relative overflow-hidden h-full">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-4">
+                      <div className="p-3 bg-slate-50 text-primary rounded-2xl border"><CalendarRange className="h-6 w-6" /></div>
+                      <div className="flex flex-col">
+                        <span className="text-2xl font-black text-primary leading-none">{progress}%</span>
+                        <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Avanzamento</p>
+                      </div>
+                    </div>
+                    {plan.status === 'archived' ? (
+                      <Badge variant="outline" className="text-[9px] font-black uppercase border-slate-200 bg-slate-50 text-slate-500">Archiviato</Badge>
+                    ) : (
+                      <Badge variant="outline" className="text-[9px] font-black uppercase border-primary/20 bg-primary/5 text-primary">{plan.status}</Badge>
+                    )}
+                  </div>
+                  <div className="space-y-1">
+                    <h3 className="font-black uppercase text-xl text-slate-800 leading-tight line-clamp-2">{plan.title}</h3>
+                    <p className="text-[10px] font-bold text-muted-foreground flex items-center gap-1.5 uppercase"><Calendar className="h-3 w-3" /> {plan.startDate} — {plan.endDate}</p>
+                    {isAdminOrOffice && (
+                      <p className="text-[9px] font-black text-slate-400 uppercase tracking-tighter mt-2">Creato da: {creator?.name || 'Sistema'}</p>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between pt-4 border-t border-dashed mt-auto">
+                    <div className="text-left">
+                      <span className="text-2xl font-black text-slate-800">{plan.completedItemIds?.length || 0}<span className="text-sm font-bold text-slate-300 mx-1">/</span><span className="text-lg font-black text-slate-400">{plan.itemIds?.length || 0}</span></span>
+                      <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Lavorazioni</p>
+                    </div>
+                    <div className="flex gap-2">
+                      {plan.status !== 'archived' ? (
+                        <>
+                          <Button variant="ghost" size="icon" className="h-11 w-11 text-slate-500 rounded-2xl border border-slate-100 hover:bg-slate-50" onClick={() => handleArchivePlan(plan.id, true)} title="Archivia Piano"><Archive className="h-5 w-5" /></Button>
+                          <Button variant="ghost" size="icon" className="h-11 w-11 text-destructive rounded-2xl hover:bg-red-50" onClick={() => deleteWorkPlan(plan.id)} title="Elimina"><Trash2 className="h-5 w-5" /></Button>
+                          <Button variant="ghost" size="icon" className="h-11 w-11 text-primary rounded-2xl border border-primary/10 hover:bg-primary/5" onClick={() => setViewPlanId(plan.id)} title="Esegui/Visualizza"><Eye className="h-5 w-5" /></Button>
+                          <Button variant="outline" size="icon" className="h-11 w-11 rounded-2xl shadow-sm" onClick={() => setActivePlanId(plan.id)} title="Componi Piano"><Settings2 className="h-5 w-5" /></Button>
+                        </>
+                      ) : (
+                        <>
+                          <Button variant="ghost" size="icon" className="h-11 w-11 text-green-600 rounded-2xl border border-green-100 hover:bg-green-50" onClick={() => handleArchivePlan(plan.id, false)} title="Ripristina Piano"><RotateCcw className="h-5 w-5" /></Button>
+                          <Button variant="ghost" size="icon" className="h-11 w-11 text-primary rounded-2xl border border-primary/10 hover:bg-primary/5" onClick={() => setViewPlanId(plan.id)} title="Visualizza Storico"><Eye className="h-5 w-5" /></Button>
+                        </>
+                      )}
                     </div>
                   </div>
-                  <Badge variant="outline" className="text-[9px] font-black uppercase border-primary/20 bg-primary/5 text-primary">{plan.status}</Badge>
-                </div>
-                <div className="space-y-1">
-                  <h3 className="font-black uppercase text-xl text-slate-800 leading-tight line-clamp-2">{plan.title}</h3>
-                  <p className="text-[10px] font-bold text-muted-foreground flex items-center gap-1.5 uppercase"><Calendar className="h-3 w-3" /> {plan.startDate} — {plan.endDate}</p>
-                </div>
-                <div className="flex items-center justify-between pt-4 border-t border-dashed mt-auto">
-                  <div className="text-left">
-                    <span className="text-2xl font-black text-slate-800">{plan.completedItemIds?.length || 0}<span className="text-sm font-bold text-slate-300 mx-1">/</span><span className="text-lg font-black text-slate-400">{plan.itemIds?.length || 0}</span></span>
-                    <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Lavorazioni</p>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button variant="ghost" size="icon" className="h-11 w-11 text-destructive rounded-2xl hover:bg-red-50" onClick={() => deleteWorkPlan(plan.id)}><Trash2 className="h-5 w-5" /></Button>
-                    <Button variant="ghost" size="icon" className="h-11 w-11 text-primary rounded-2xl border border-primary/10 hover:bg-primary/5" onClick={() => setViewPlanId(plan.id)} title="Esegui/Visualizza"><Eye className="h-5 w-5" /></Button>
-                    <Button variant="outline" size="icon" className="h-11 w-11 rounded-2xl shadow-sm" onClick={() => setActivePlanId(plan.id)} title="Componi Piano"><Settings2 className="h-5 w-5" /></Button>
-                  </div>
-                </div>
-              </Card>
-            );
-          })}
-        </div>
+                </Card>
+              );
+            })}
+            {accessiblePlans.length === 0 && (
+              <div className="col-span-full py-20 text-center bg-white rounded-[3rem] border-2 border-dashed">
+                <CalendarRange className="h-12 w-12 text-slate-200 mx-auto mb-4" />
+                <p className="text-sm font-black uppercase text-slate-400 tracking-widest">Nessun piano di lavoro trovato</p>
+              </div>
+            )}
+          </div>
+        </Tabs>
 
         {/* Modal Gestione Composizione Piano */}
         <Dialog open={!!activePlanId} onOpenChange={(open) => !open && setActivePlanId(null)}>
@@ -739,7 +820,7 @@ export default function WorkPlansPage() {
                 ))}
               </div>
             </ScrollArea>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0"><Button onClick={()=>setViewPlanId(null)} className="font-black px-12 h-12 rounded-xl bg-primary text-white shadow-lg">Chiudi Vista</Button></DialogFooter>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0"><Button onClick={()=>setViewPlanId(null)} className="font-black px-12 h-12 rounded-xl bg-primary text-white shadow-lg shadow-primary/20">Chiudi Vista</Button></DialogFooter>
           </DialogContent>
         </Dialog>
 
