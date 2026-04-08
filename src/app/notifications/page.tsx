@@ -94,6 +94,8 @@ export default function NotificationsPage() {
   const [isResolving, setIsResolving] = useState(false);
   const resolutionFileInputRef = useRef<HTMLInputElement>(null);
 
+  const FREQUENCY_OPTIONS = useMemo(() => Array.from({ length: 60 }, (_, i) => i + 1), []);
+
   const currentUserProfile = useMemo(() => {
     if (!authUser) return null;
     return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
@@ -212,7 +214,6 @@ export default function NotificationsPage() {
       return;
     }
 
-    // Ricerca del movimento specifico basata su nome servizio e data scadenza dai metadati
     const itemIdx = job.items.findIndex(it => 
       it.name === n.metadata?.serviceName && 
       it.plannedDeadline === n.metadata?.deadline
