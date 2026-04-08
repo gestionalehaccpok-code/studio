@@ -149,6 +149,7 @@ export default function ContrattiPage() {
   const traineeFileInputRef = useRef<HTMLInputElement>(null);
   const traineeExcelInputRef = useRef<HTMLInputElement>(null);
   const attachmentInputRef = useRef<HTMLInputElement>(null);
+  const detailAttachmentInputRef = useRef<HTMLInputElement>(null);
 
   // Filters State
   const [protocolFilter, setProtocolFilter] = useState("");
@@ -170,6 +171,9 @@ export default function ContrattiPage() {
   const [viewingPaymentsId, setViewingPaymentsId] = useState<string | null>(null);
   const [viewingOperationalId, setViewingOperationalId] = useState<string | null>(null);
   const [editingJobId, setEditingJobId] = useState<string | null>(null);
+
+  // Detail View State
+  const [detailOfficeNotes, setDetailOfficeNotes] = useState("");
 
   // Template Import States
   const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
@@ -300,6 +304,13 @@ export default function ContrattiPage() {
   const selectedPaymentContract = useMemo(() => allJobs.find(j => j.id === viewingPaymentsId), [allJobs, viewingPaymentsId]);
   const selectedViewContract = useMemo(() => allJobs.find(j => j.id === viewingContractId), [allJobs, viewingContractId]);
   const selectedViewClient = useMemo(() => allClients.find(c => c.id === selectedViewContract?.clientId), [allClients, selectedViewContract]);
+
+  // Sync detail notes
+  useEffect(() => {
+    if (selectedViewContract) {
+      setDetailOfficeNotes(selectedViewContract.officeNotes || "");
+    }
+  }, [selectedViewContract]);
 
   const paymentStats = useMemo(() => {
     if (!selectedPaymentContract) return { total: 0, paid: 0, residual: 0 };
@@ -969,6 +980,54 @@ export default function ContrattiPage() {
     }
   };
 
+  const handleSaveDetailNotes = () => {
+    if (!selectedViewContract) return;
+    updateJob(selectedViewContract.id, { officeNotes: detailOfficeNotes });
+    toast({ title: "Note aggiornate", description: "Le comunicazioni ufficio sono state salvate." });
+  };
+
+  const handleUploadDetailAttachment = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !selectedViewContract) return;
+    
+    setIsUploadingAttachment(true);
+    try {
+      const path = `attachments/${selectedViewContract.id}/${Date.now()}_${file.name}`;
+      const url = await uploadFileToStorage(storage, file, path);
+      
+      const newAttachments = [...(selectedViewContract.attachments || []), { 
+        name: file.name, 
+        size: (file.size / 1024).toFixed(1) + " KB", 
+        url 
+      }];
+      
+      updateJob(selectedViewContract.id, { attachments: newAttachments });
+      toast({ title: "Allegato caricato", description: "Il file è stato aggiunto alla pratica." });
+    } catch (err) {
+      toast({ title: "Errore caricamento", variant: "destructive" });
+    } finally {
+      setIsUploadingAttachment(false);
+      if (detailAttachmentInputRef.current) detailAttachmentInputRef.current.value = "";
+    }
+  };
+
+  const handleRemoveDetailAttachment = async (index: number) => {
+    if (!selectedViewContract || !selectedViewContract.attachments) return;
+    
+    const attachment = selectedViewContract.attachments[index];
+    const nextAttachments = selectedViewContract.attachments.filter((_, i) => i !== index);
+    
+    try {
+      if (attachment.url && attachment.url.includes('firebasestorage')) {
+        await deleteFileFromStorage(storage, attachment.url);
+      }
+      updateJob(selectedViewContract.id, { attachments: nextAttachments });
+      toast({ title: "Allegato rimosso" });
+    } catch (err) {
+      toast({ title: "Errore rimozione", variant: "destructive" });
+    }
+  };
+
   const handleAddPaymentEntry = () => {
     if (!selectedPaymentContract || !newPaymentAmount) return;
     const amount = parseFloat(newPaymentAmount);
@@ -1014,7 +1073,7 @@ export default function ContrattiPage() {
 
     const totalPaid = (selectedPaymentContract.initialPayment || 0) + 
                       (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
-                      nextInst.filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+                      nextInst.filter(i => i.paid).reduce((iAcc, i) => iAcc + i.amount, 0);
     
     const currentGrandTotal = (selectedPaymentContract.value || 0) * 1.22;
     const newStatus = totalPaid >= currentGrandTotal - 0.01 ? 'saldato' : 'parziale';
@@ -1032,7 +1091,7 @@ export default function ContrattiPage() {
     
     const totalPaid = (selectedPaymentContract.initialPayment || 0) + 
                       nextPayments.reduce((acc, p) => acc + p.amount, 0) + 
-                      (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+                      (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((iAcc, i) => iAcc + i.amount, 0);
     
     const currentGrandTotal = (selectedPaymentContract.value || 0) * 1.22;
     const newStatus = totalPaid >= currentGrandTotal - 0.01 ? 'saldato' : totalPaid > 0 ? 'parziale' : 'da_incassare';
@@ -2221,37 +2280,59 @@ export default function ContrattiPage() {
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                         <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
-                          <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><MessageSquare className="h-3 w-3" /> Note Comunicazioni Ufficio</h4>
-                          <div className="space-y-4">
+                          <div className="flex items-center justify-between border-b pb-2">
+                            <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest flex items-center gap-2"><MessageSquare className="h-3 w-3" /> Note Comunicazioni Ufficio</h4>
+                            {isAdminOrOffice && (
+                              <Button variant="ghost" size="sm" className="h-6 text-[9px] font-black uppercase text-primary" onClick={handleSaveDetailNotes}>
+                                <Save className="h-3 w-3 mr-1" /> Salva Note
+                              </Button>
+                            )}
+                          </div>
+                          {isAdminOrOffice ? (
+                            <Textarea 
+                              value={detailOfficeNotes} 
+                              onChange={e => setDetailOfficeNotes(e.target.value)}
+                              className="min-h-[100px] text-xs font-medium bg-slate-50 border-none shadow-inner rounded-xl"
+                              placeholder="Inserisci note operative per l'ufficio..."
+                            />
+                          ) : (
                             <div className="p-4 bg-slate-50 rounded-2xl border border-dashed text-xs font-medium text-slate-600 italic whitespace-pre-wrap">
                               {selectedViewContract?.officeNotes || "Nessuna nota aggiuntiva acquisita."}
                             </div>
-                            {selectedViewContract?.resolutions && selectedViewContract.resolutions.length > 0 && (
-                              <div className="space-y-3">
-                                <p className="text-[9px] font-black uppercase text-primary tracking-widest flex items-center gap-2">
-                                  <PlayCircle className="h-3 w-3" /> Note di Risoluzione
-                                </p>
-                                {selectedViewContract.resolutions.map((res) => (
-                                  <div key={res.id} className="p-4 bg-green-50/30 rounded-2xl border border-green-100/50 space-y-2">
-                                    <div className="flex justify-between items-center">
-                                      <span className="text-[9px] font-black text-green-700 uppercase">{res.authorName}</span>
-                                      <span className="text-[8px] font-bold text-slate-400">{res.createdAt}</span>
-                                    </div>
-                                    <p className="text-xs font-medium text-slate-700 italic">"{res.message}"</p>
+                          )}
+                          
+                          {selectedViewContract?.resolutions && selectedViewContract.resolutions.length > 0 && (
+                            <div className="space-y-3">
+                              <p className="text-[9px] font-black uppercase text-primary tracking-widest flex items-center gap-2">
+                                <PlayCircle className="h-3 w-3" /> Note di Risoluzione
+                              </p>
+                              {selectedViewContract.resolutions.map((res) => (
+                                <div key={res.id} className="p-4 bg-green-50/30 rounded-2xl border border-green-100/50 space-y-2">
+                                  <div className="flex justify-between items-center">
+                                    <span className="text-[9px] font-black text-green-700 uppercase">{res.authorName}</span>
+                                    <span className="text-[8px] font-bold text-slate-400">{res.createdAt}</span>
                                   </div>
-                                ))}
-                              </div>
-                            )}
-                          </div>
+                                  <p className="text-xs font-medium text-slate-700 italic">"{res.message}"</p>
+                                </div>
+                              ))}
+                            </div>
+                          )}
                         </Card>
                         <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
-                          <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><Paperclip className="h-3 w-3" /> Documenti Allegati</h4>
+                          <div className="flex items-center justify-between border-b pb-2">
+                            <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest flex items-center gap-2"><Paperclip className="h-3 w-3" /> Documenti Allegati</h4>
+                            {isAdminOrOffice && (
+                              <Button variant="ghost" size="sm" className="h-6 text-[9px] font-black uppercase text-primary" onClick={() => detailAttachmentInputRef.current?.click()}>
+                                <Upload className="h-3 w-3 mr-1" /> Aggiungi
+                              </Button>
+                            )}
+                          </div>
                           <div className="space-y-6">
                             <div className="space-y-2">
                               {selectedViewContract?.attachments && selectedViewContract.attachments.length > 0 ? (
                                 selectedViewContract.attachments.map((file, i) => (
-                                  <div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer group" onClick={() => file.url && window.open(file.url, '_blank')}>
-                                    <div className="flex items-center gap-3">
+                                  <div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer group">
+                                    <div className="flex items-center gap-3" onClick={() => file.url && window.open(file.url, '_blank')}>
                                       <div className="p-2 bg-white rounded-lg border text-primary">
                                         <FileText className="h-4 w-4" />
                                       </div>
@@ -2260,7 +2341,16 @@ export default function ContrattiPage() {
                                         <span className="text-[9px] font-black text-slate-400 uppercase">{file.size}</span>
                                       </div>
                                     </div>
-                                    <Download className="h-4 w-4 text-slate-400 group-hover:text-primary" />
+                                    <div className="flex gap-1">
+                                      <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-primary" onClick={() => file.url && window.open(file.url, '_blank')}>
+                                        <Download className="h-4 w-4" />
+                                      </Button>
+                                      {isAdminOrOffice && (
+                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100" onClick={() => handleRemoveDetailAttachment(i)}>
+                                          <Trash2 className="h-4 w-4" />
+                                        </Button>
+                                      )}
+                                    </div>
                                   </div>
                                 ))
                               ) : (
@@ -2536,6 +2626,7 @@ export default function ContrattiPage() {
         <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*,.pdf" onChange={handleTraineeAiScan} />
         <input type="file" className="hidden" ref={traineeExcelInputRef} accept=".xlsx,.xls" onChange={(e) => targetTraineeItemIdx !== null && handleTraineeExcelImport(e, targetTraineeItemIdx)} />
         <input type="file" className="hidden" ref={attachmentInputRef} onChange={handleUploadAttachment} />
+        <input type="file" className="hidden" ref={detailAttachmentInputRef} onChange={handleUploadDetailAttachment} />
       </div>
     </DashboardLayout>
   );
