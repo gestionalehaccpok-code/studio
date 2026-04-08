@@ -38,7 +38,8 @@ import {
   CheckCircle,
   Mail,
   Phone,
-  ArrowUpRight
+  ArrowUpRight,
+  Users
 } from "lucide-react";
 import { useWorkPlans } from "@/lib/contexts/WorkPlansContext";
 import { useJobs } from "@/lib/contexts/JobsContext";
@@ -131,15 +132,6 @@ export default function WorkPlansPage() {
     return workPlans.filter(p => p.createdBy === currentUserProfile.id);
   }, [workPlans, currentUserProfile, isAdminOrOffice]);
 
-  // Set of uniqueIds present in any active work plan
-  const plannedItemIdsSet = useMemo(() => {
-    const set = new Set<string>();
-    workPlans.filter(p => p.status !== 'completed').forEach(plan => {
-      plan.itemIds?.forEach(id => set.add(id));
-    });
-    return set;
-  }, [workPlans]);
-
   const availableMovements = useMemo(() => {
     if (!isMounted || isJobsLoading) return [];
     const items: any[] = [];
@@ -167,7 +159,6 @@ export default function WorkPlansPage() {
           if (!item.plannedDeadline || item.status === 'completed' || item.status === 'not_renewed') return;
           
           const uniqueId = `${job.id}-${index}`;
-          // Se la scadenza è già in QUESTO piano, non mostrarla nel browser di destra
           if (activePlan?.itemIds?.includes(uniqueId)) return;
 
           const isSampling = ['TAMPONI', 'ACQUA', 'ALIMENTI'].includes(item.serviceId);
@@ -207,7 +198,6 @@ export default function WorkPlansPage() {
     if (!activePlan || !activePlan.itemIds || activePlan.itemIds.length === 0) return [];
     const resolvedItems: any[] = [];
     activePlan.itemIds.forEach(uniqueId => {
-      // FIX: Il protocollo contratto può contenere trattini, usiamo lastIndexOf
       const lastDashIndex = uniqueId.lastIndexOf('-');
       if (lastDashIndex === -1) return;
 
@@ -235,7 +225,6 @@ export default function WorkPlansPage() {
     if (!viewingPlan || !viewingPlan.itemIds || viewingPlan.itemIds.length === 0) return [];
     const resolvedItems: any[] = [];
     viewingPlan.itemIds.forEach(uniqueId => {
-      // FIX: Il protocollo contratto può contenere trattini, usiamo lastIndexOf
       const lastDashIndex = uniqueId.lastIndexOf('-');
       if (lastDashIndex === -1) return;
 
@@ -352,7 +341,6 @@ export default function WorkPlansPage() {
           ))}
         </div>
 
-        {/* Modal GESTIONE: Aggiunta servizi dallo Scadenzario */}
         <Dialog open={!!activePlanId} onOpenChange={(open) => !open && setActivePlanId(null)}>
           <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
@@ -423,7 +411,6 @@ export default function WorkPlansPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal ESECUZIONE: Vista operativa con spunta compiti */}
         <Dialog open={!!viewPlanId} onOpenChange={(open) => !open && setViewPlanId(null)}>
           <DialogContent className="sm:max-w-[1000px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-primary text-white shrink-0">
@@ -481,7 +468,6 @@ export default function WorkPlansPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Creazione Piano */}
         <Dialog open={isCreateModalOpen} onOpenChange={setIsCreateModalOpen}>
           <DialogContent className="sm:max-w-[500px] rounded-[3rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-10 border-b bg-slate-50/50">
