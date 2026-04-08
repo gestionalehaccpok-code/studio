@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -59,6 +58,7 @@ import { cn } from "@/lib/utils";
 import { Separator } from "@/components/ui/separator";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useRouter } from "next/navigation";
 
 export default function WorkPlansPage() {
   const { workPlans, addWorkPlan, updateWorkPlan, deleteWorkPlan, isLoading: isPlansLoading } = useWorkPlans();
@@ -68,6 +68,7 @@ export default function WorkPlansPage() {
   const { services: catalogServices } = useServices();
   const { user: authUser } = useUser();
   const { toast } = useToast();
+  const router = useRouter();
 
   const [isMounted, setIsMounted] = useState(false);
   const [activePlanId, setActivePlanId] = useState<string | null>(null);
@@ -237,6 +238,7 @@ export default function WorkPlansPage() {
         const client = clients.find(c => c.id === job.clientId);
         resolvedItems.push({
           uniqueId, jobId: job.id, itemIndex: itemIdx,
+          clientId: job.clientId,
           clientName: client?.name || "N/D",
           serviceName: item.name,
           deadline: item.plannedDeadline || "",
