@@ -51,7 +51,8 @@ import {
   FileSpreadsheet,
   Globe,
   Archive,
-  RotateCcw
+  RotateCcw,
+  GripVertical
 } from "lucide-react";
 import { useWorkPlans } from "@/lib/contexts/WorkPlansContext";
 import { useJobs } from "@/lib/contexts/JobsContext";
@@ -148,6 +149,9 @@ export default function WorkPlansPage() {
     endDate: format(new Date(), 'yyyy-MM-dd')
   });
 
+  // Drag & Drop State
+  const [draggedItemIndex, setDraggedItemIndex] = useState<number | null>(null);
+
   // Browser Filters
   const [browserSearch, setBrowserSearch] = useState("");
   const [browserDateFrom, setBrowserDateFrom] = useState("");
@@ -170,11 +174,6 @@ export default function WorkPlansPage() {
   const [editNotes, setEditNotes] = useState("");
   const [editSuggestedPoint, setEditSuggestedPoint] = useState("");
   const [syncFuture, setSyncFuture] = useState(true);
-
-  // Template Import States
-  const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
-  const [targetTemplateContractId, setTargetTemplateContractId] = useState<string | null>(null);
-  const [targetTemplateItemIdx, setTargetTemplateItemIdx] = useState<number | 'global' | null>(null);
 
   // Trainee Forms State
   const [traineeForm, setTraineeForm] = useState<TraineeInfo>({
@@ -237,12 +236,10 @@ export default function WorkPlansPage() {
     if (!currentUserProfile) return [];
     
     let base = workPlans;
-    // Se non è admin o ufficio, vedi solo i tuoi
     if (!isAdminOrOffice) {
       base = workPlans.filter(p => p.createdBy === currentUserProfile.id);
     }
 
-    // Filtra per tab (Attivi vs Archiviati)
     if (activeListTab === 'active') {
       return base.filter(p => p.status !== 'archived');
     } else {
@@ -454,6 +451,30 @@ export default function WorkPlansPage() {
     updateWorkPlan(plan.id, { itemIds: nextIds });
   };
 
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedItemIndex(index);
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", index.toString());
+  };
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault();
+  };
+
+  const handleDrop = (e: React.DragEvent, targetIndex: number) => {
+    e.preventDefault();
+    if (draggedItemIndex === null || draggedItemIndex === targetIndex || !viewingPlan) return;
+
+    const nextIds = [...(viewingPlan.itemIds || [])];
+    const draggedItemId = nextIds[draggedItemIndex];
+    
+    nextIds.splice(draggedItemIndex, 1);
+    nextIds.splice(targetIndex, 0, draggedItemId);
+
+    updateWorkPlan(viewingPlan.id, { itemIds: nextIds });
+    setDraggedItemIndex(null);
+  };
+
   const toggleItemCompletionInPlan = (uniqueId: string) => {
     if (!viewingPlan) return;
     const currentCompleted = viewingPlan.completedItemIds || [];
@@ -481,7 +502,7 @@ export default function WorkPlansPage() {
       currentItem.nonRenewalReason = nonRenewalReason.trim();
       nextItems = nextItems.filter((it: any, idx: number) => {
         if (idx === itemIdx) return true;
-        const isSameService = it.serviceId === serviceId;
+        const isSameService = it.serviceId === currentItem.serviceId;
         const isSameTrainee = (!traineeId && (!it.trainees || it.trainees.length === 0)) || (traineeId && it.trainees?.[0]?.id === traineeId);
         const isFuture = it.plannedDeadline > currentDeadlineStr;
         return !(isSameService && isSameTrainee && isFuture && it.status === 'pending');
@@ -775,48 +796,66 @@ export default function WorkPlansPage() {
             <ScrollArea className="flex-1 bg-slate-50/50">
               <div className="p-8 space-y-6">
                 {viewingPlanItems.map((item, idx) => (
-                  <Card key={item.uniqueId} className={cn("rounded-[2.5rem] border-none transition-all shadow-sm overflow-hidden", item.isCompletedInPlan ? "opacity-60 bg-slate-50" : "bg-white", item.type === 'incasso' && "border-l-8 border-l-green-500")}>
-                    <div className="p-8 flex flex-col md:flex-row gap-8 items-start">
-                      <div className="flex flex-col items-center gap-3 pt-1">
-                        <Checkbox checked={item.isCompletedInPlan} onCheckedChange={() => toggleItemCompletionInPlan(item.uniqueId)} className="h-14 w-14 rounded-[1.25rem] border-2 shadow-sm" />
-                        <div className="flex flex-col gap-1 mt-2">
-                          <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-300 hover:text-primary" disabled={idx === 0} onClick={() => moveItem(idx, 'up')}><ChevronUp className="h-5 w-5" /></Button>
-                          <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-300 hover:text-primary" disabled={idx === viewingPlanItems.length - 1} onClick={() => moveItem(idx, 'down')}><ChevronDown className="h-5 w-5" /></Button>
+                  <div 
+                    key={item.uniqueId}
+                    draggable 
+                    onDragStart={(e) => handleDragStart(e, idx)}
+                    onDragOver={(e) => handleDragOver(e, idx)}
+                    onDrop={(e) => handleDrop(e, idx)}
+                  >
+                    <Card className={cn(
+                      "rounded-[2.5rem] border-none transition-all shadow-sm overflow-hidden",
+                      item.isCompletedInPlan ? "opacity-60 bg-slate-50" : "bg-white", 
+                      item.type === 'incasso' && "border-l-8 border-l-green-500",
+                      draggedItemIndex === idx && "opacity-20 border-2 border-dashed border-primary"
+                    )}>
+                      <div className="p-8 flex flex-col md:flex-row gap-8 items-start">
+                        {/* Drag Handle */}
+                        <div className="hidden md:flex items-center self-stretch pr-4 cursor-grab active:cursor-grabbing text-slate-300 hover:text-primary transition-colors">
+                          <GripVertical className="h-6 w-6" />
                         </div>
-                      </div>
-                      <div className="flex-1 space-y-6">
-                        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                          <div className="space-y-2">
-                            <h4 className={cn("text-2xl font-black uppercase text-slate-800 tracking-tight", item.isCompletedInPlan && "line-through")}>{item.clientName}</h4>
-                            <div className="flex flex-wrap gap-2">
-                              <Badge variant="outline" className={cn("font-black text-[10px] uppercase h-7 px-4 shadow-sm", item.type === 'incasso' ? "bg-green-50 text-green-700 border-green-200" : "bg-primary/5 text-primary border-primary/10")}>
-                                {item.type === 'incasso' && <Banknote className="h-3.5 w-3.5 mr-1.5" />}
-                                {item.serviceName}
-                              </Badge>
-                              {item.traineeName && <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-100 font-black text-[10px] uppercase h-7 px-4 flex items-center gap-1.5"><Users className="h-3.5 w-3.5" /> {item.traineeName}</Badge>}
+
+                        <div className="flex flex-col items-center gap-3 pt-1">
+                          <Checkbox checked={item.isCompletedInPlan} onCheckedChange={() => toggleItemCompletionInPlan(item.uniqueId)} className="h-14 w-14 rounded-[1.25rem] border-2 shadow-sm" />
+                          <div className="flex flex-col gap-1 mt-2">
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-300 hover:text-primary" disabled={idx === 0} onClick={() => moveItem(idx, 'up')}><ChevronUp className="h-5 w-5" /></Button>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-300 hover:text-primary" disabled={idx === viewingPlanItems.length - 1} onClick={() => moveItem(idx, 'down')}><ChevronDown className="h-5 w-5" /></Button>
+                          </div>
+                        </div>
+                        <div className="flex-1 space-y-6">
+                          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                            <div className="space-y-2">
+                              <h4 className={cn("text-2xl font-black uppercase text-slate-800 tracking-tight", item.isCompletedInPlan && "line-through")}>{item.clientName}</h4>
+                              <div className="flex flex-wrap gap-2">
+                                <Badge variant="outline" className={cn("font-black text-[10px] uppercase h-7 px-4 shadow-sm", item.type === 'incasso' ? "bg-green-50 text-green-700 border-green-200" : "bg-primary/5 text-primary border-primary/10")}>
+                                  {item.type === 'incasso' && <Banknote className="h-3.5 w-3.5 mr-1.5" />}
+                                  {item.serviceName}
+                                </Badge>
+                                {item.traineeName && <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-100 font-black text-[10px] uppercase h-7 px-4 flex items-center gap-1.5"><Users className="h-3.5 w-3.5" /> {item.traineeName}</Badge>}
+                              </div>
+                            </div>
+                            <div className="text-right">
+                              <p className="text-[10px] font-black uppercase text-slate-400 mb-1">Prezzo Scadenza</p>
+                              <p className="text-2xl font-black text-slate-800">€{item.price.toLocaleString('it-IT')}</p>
+                              <p className="text-[10px] font-bold text-primary uppercase mt-1">Prevista: {safeFormatDate(item.deadline)}</p>
                             </div>
                           </div>
-                          <div className="text-right">
-                            <p className="text-[10px] font-black uppercase text-slate-400 mb-1">Prezzo Scadenza</p>
-                            <p className="text-2xl font-black text-slate-800">€{item.price.toLocaleString('it-IT')}</p>
-                            <p className="text-[10px] font-bold text-primary uppercase mt-1">Prevista: {safeFormatDate(item.deadline)}</p>
-                          </div>
-                        </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 pt-6 border-t border-slate-100">
-                          <div className="space-y-1.5"><p className="text-[9px] font-black uppercase text-slate-400 tracking-widest">Ubicazione</p><div className="flex items-start gap-2"><MapPin className="h-4 w-4 text-primary mt-0.5 shrink-0" /><p className="text-sm font-bold text-slate-600 uppercase leading-tight">{item.address}, {item.city} ({item.province})</p></div></div>
-                          <div className="space-y-1.5"><p className="text-[9px] font-black uppercase text-slate-400 tracking-widest">Contatti</p><div className="flex flex-col gap-1">{item.phone && <div className="flex items-center gap-2 text-sm font-bold text-slate-600"><Phone className="h-4 w-4 text-primary" /> {item.phone}</div>}{item.email && <div className="flex items-center gap-2 text-sm font-bold text-slate-600"><Mail className="h-4 w-4 text-primary" /> {item.email}</div>}</div></div>
-                          <div className="flex items-end justify-end gap-2">
-                            <Button variant="ghost" size="icon" className="h-11 w-11 text-destructive hover:bg-red-50 rounded-xl" onClick={() => removeItemFromPlan(item.uniqueId)} title="Rimuovi dal piano"><Trash2 className="h-5 w-5" /></Button>
-                            {item.type === 'service' && (
-                              <Button variant="outline" className="rounded-xl font-black text-[10px] uppercase h-11 px-6 bg-slate-50 hover:bg-slate-100 gap-2 border-slate-200 shadow-sm" onClick={() => openManageModal(item)}>
-                                Dettaglio Scadenza <Settings2 className="h-4 w-4" />
-                              </Button>
-                            )}
+                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 pt-6 border-t border-slate-100">
+                            <div className="space-y-1.5"><p className="text-[9px] font-black uppercase text-slate-400 tracking-widest">Ubicazione</p><div className="flex items-start gap-2"><MapPin className="h-4 w-4 text-primary mt-0.5 shrink-0" /><p className="text-sm font-bold text-slate-600 uppercase leading-tight">{item.address}, {item.city} ({item.province})</p></div></div>
+                            <div className="space-y-1.5"><p className="text-[9px] font-black uppercase text-slate-400 tracking-widest">Contatti</p><div className="flex flex-col gap-1">{item.phone && <div className="flex items-center gap-2 text-sm font-bold text-slate-600"><Phone className="h-4 w-4 text-primary" /> {item.phone}</div>}{item.email && <div className="flex items-center gap-2 text-sm font-bold text-slate-600"><Mail className="h-4 w-4 text-primary" /> {item.email}</div>}</div></div>
+                            <div className="flex items-end justify-end gap-2">
+                              <Button variant="ghost" size="icon" className="h-11 w-11 text-destructive hover:bg-red-50 rounded-xl" onClick={() => removeItemFromPlan(item.uniqueId)} title="Rimuovi dal piano"><Trash2 className="h-5 w-5" /></Button>
+                              {item.type === 'service' && (
+                                <Button variant="outline" className="rounded-xl font-black text-[10px] uppercase h-11 px-6 bg-slate-50 hover:bg-slate-100 gap-2 border-slate-200 shadow-sm" onClick={() => openManageModal(item)}>
+                                  Dettaglio Scadenza <Settings2 className="h-4 w-4" />
+                                </Button>
+                              )}
+                            </div>
                           </div>
                         </div>
                       </div>
-                    </div>
-                  </Card>
+                    </Card>
+                  </div>
                 ))}
               </div>
             </ScrollArea>
