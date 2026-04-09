@@ -18,7 +18,8 @@ import {
   FileBadge,
   Sparkles,
   Banknote,
-  CalendarRange
+  CalendarRange,
+  BarChartHorizontal
 } from "lucide-react";
 import {
   Sidebar,
@@ -68,6 +69,7 @@ export function AppSidebar() {
       },
       { name: "AI Insights", href: "/ai-insights", icon: Sparkles, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
       { name: "Analisi Team", href: "/team-analysis", icon: Target, roles: ['superadmin', 'capo area'] },
+      { name: "Analisi Ufficio", href: "/office-analysis", icon: BarChartHorizontal, roles: ['superadmin'] },
       { name: "Le mie Lavorazioni", href: "/office-tasks", icon: ClipboardList, roles: ['superadmin', 'ufficio'] },
       { name: "Clienti", href: "/clients", icon: Users, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
       { name: "Preventivi", href: "/quotes", icon: FileBadge, roles: ['superadmin', 'ufficio', 'capo area', 'consulente'] },
