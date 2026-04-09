@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -333,9 +334,27 @@ export default function ContrattiPage() {
     }
   }, [selectedViewContract]);
 
+  const calculateTotalLordoForContract = (contract: Contract) => {
+    const items = contract.items || [];
+    const adjType = contract.adjustmentType || 'none';
+    const adjPerc = contract.adjustmentPercentage || 0;
+    const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1);
+
+    let totalVat = 0;
+    items.forEach(item => {
+      const billableCount = (item.trainees && item.trainees.length > 0) 
+        ? item.trainees.filter(t => !t.isFree).length 
+        : item.qty;
+      const itemAdjustedTaxable = (item.price * billableCount) * adjFactor;
+      totalVat += itemAdjustedTaxable * ((item.taxRate ?? 22) / 100);
+    });
+
+    return (contract.value || 0) + totalVat;
+  };
+
   const paymentStats = useMemo(() => {
     if (!selectedPaymentContract) return { total: 0, paid: 0, residual: 0 };
-    const total = (selectedPaymentContract.value || 0) * 1.22;
+    const total = calculateTotalLordoForContract(selectedPaymentContract);
     const initial = selectedPaymentContract.initialPayment || 0;
     const directPayments = (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0);
     const installmentsPaid = (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
@@ -354,7 +373,7 @@ export default function ContrattiPage() {
     let totalVat = 0;
 
     items.forEach(item => {
-      const billableCount = (item.trainees || []).length > 0 
+      const billableCount = (item.trainees && item.trainees.length > 0) 
         ? item.trainees!.filter(t => !t.isFree).length 
         : item.qty;
       
@@ -1088,7 +1107,7 @@ export default function ContrattiPage() {
                       nextPayments.reduce((acc, p) => acc + p.amount, 0) + 
                       (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
     
-    const currentGrandTotal = (selectedPaymentContract.value || 0) * 1.22;
+    const currentGrandTotal = calculateTotalLordoForContract(selectedPaymentContract);
     const newStatus = totalPaid >= currentGrandTotal - 0.01 ? 'saldato' : 'parziale';
 
     updateJob(selectedPaymentContract.id, { 
@@ -1117,7 +1136,7 @@ export default function ContrattiPage() {
                       (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
                       nextInst.filter(i => i.paid).reduce((iAcc, i) => iAcc + i.amount, 0);
     
-    const currentGrandTotal = (selectedPaymentContract.value || 0) * 1.22;
+    const currentGrandTotal = calculateTotalLordoForContract(selectedPaymentContract);
     const newStatus = totalPaid >= currentGrandTotal - 0.01 ? 'saldato' : 'parziale';
 
     updateJob(selectedPaymentContract.id, { 
@@ -1135,7 +1154,7 @@ export default function ContrattiPage() {
                       nextPayments.reduce((acc, p) => acc + p.amount, 0) + 
                       (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
     
-    const currentGrandTotal = (selectedPaymentContract.value || 0) * 1.22;
+    const currentGrandTotal = calculateTotalLordoForContract(selectedPaymentContract);
     const newStatus = totalPaid >= currentGrandTotal - 0.01 ? 'saldato' : totalPaid > 0 ? 'parziale' : 'da_incassare';
 
     updateJob(selectedPaymentContract.id, { 
@@ -1303,8 +1322,22 @@ export default function ContrattiPage() {
                         
                         const canArchive = job.status === 'active' && job.globalStatus === 'completed' && job.paymentStatus === 'saldato';
 
-                        // Calcolo incassato reale
-                        const lordo = (job.value || 0) * 1.22;
+                        // Calcolo lordo reale allineato al wizard (IVA per riga)
+                        const items = job.items || [];
+                        const adjType = job.adjustmentType || 'none';
+                        const adjPerc = job.adjustmentPercentage || 0;
+                        const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1);
+                        
+                        let totalVatCalculated = 0;
+                        items.forEach(item => {
+                          const billableCount = (item.trainees && item.trainees.length > 0) 
+                            ? item.trainees.filter(t => !t.isFree).length 
+                            : item.qty;
+                          const itemAdjustedTaxable = (item.price * billableCount) * adjFactor;
+                          totalVatCalculated += itemAdjustedTaxable * ((item.taxRate ?? 22) / 100);
+                        });
+
+                        const lordo = (job.value || 0) + totalVatCalculated;
                         const collected = (job.initialPayment || 0) + 
                                           (job.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
                                           (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
@@ -2725,6 +2758,11 @@ export default function ContrattiPage() {
                                   const billableQty = item.trainees && item.trainees.length > 0 
                                     ? item.trainees.filter(t => !t.isFree).length 
                                     : item.qty;
+                                  const adjType = selectedViewContract.adjustmentType || 'none';
+                                  const adjPerc = selectedViewContract.adjustmentPercentage || 0;
+                                  const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1);
+                                  const itemAdjustedTotal = (item.price * billableQty) * adjFactor;
+
                                   return (
                                     <TableRow key={idx} className="border-b border-slate-100" style={{ pageBreakInside: 'avoid' }}>
                                       <TableCell className="py-4">
@@ -2733,7 +2771,7 @@ export default function ContrattiPage() {
                                       </TableCell>
                                       <TableCell className="text-center font-bold text-xs">{item.qty}</TableCell>
                                       <TableCell className="text-right font-medium text-xs">€{item.price.toLocaleString('it-IT')}</TableCell>
-                                      <TableCell className="text-right font-black text-primary text-xs pr-6">€{(item.price * billableQty).toLocaleString('it-IT')}</TableCell>
+                                      <TableCell className="text-right font-black text-primary text-xs pr-6">€{itemAdjustedTotal.toLocaleString('it-IT')}</TableCell>
                                     </TableRow>
                                   );
                                 })}
@@ -2781,12 +2819,37 @@ export default function ContrattiPage() {
                             </div>
                             <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase tracking-widest">
                               <span>IVA Totale</span>
-                              <span>€{((selectedViewContract?.items?.reduce((acc, it) => acc + (it.price * (it.qty || 1) * (it.taxRate || 0) / 100), 0)) || 0).toLocaleString('it-IT')}</span>
+                              <span>
+                                {(() => {
+                                  const adjType = selectedViewContract?.adjustmentType || 'none';
+                                  const adjPerc = selectedViewContract?.adjustmentPercentage || 0;
+                                  const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1);
+                                  const vats = (selectedViewContract?.items || []).reduce((acc, it) => {
+                                    const billableCount = (it.trainees && it.trainees.length > 0) ? it.trainees.filter(t => !t.isFree).length : it.qty;
+                                    const itemTaxable = (it.price * billableCount) * adjFactor;
+                                    return acc + (itemTaxable * (it.taxRate || 0) / 100);
+                                  }, 0);
+                                  return `€${vats.toLocaleString('it-IT')}`;
+                                })()}
+                              </span>
                             </div>
                             <div className="h-px bg-slate-200 my-2"></div>
                             <div className="flex justify-between text-lg font-black text-primary">
                               <span>TOTALE CONTRATTO</span>
-                              <span>€{(selectedViewContract?.value! + (selectedViewContract?.items?.reduce((acc, it) => acc + (it.price * (it.qty || 1) * (it.taxRate || 0) / 100), 0) || 0)).toLocaleString('it-IT')}</span>
+                              <span>
+                                {(() => {
+                                  const taxable = selectedViewContract?.value || 0;
+                                  const adjType = selectedViewContract?.adjustmentType || 'none';
+                                  const adjPerc = selectedViewContract?.adjustmentPercentage || 0;
+                                  const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1);
+                                  const vats = (selectedViewContract?.items || []).reduce((acc, it) => {
+                                    const billableCount = (it.trainees && it.trainees.length > 0) ? it.trainees.filter(t => !t.isFree).length : it.qty;
+                                    const itemTaxable = (it.price * billableCount) * adjFactor;
+                                    return acc + (itemTaxable * (it.taxRate || 0) / 100);
+                                  }, 0);
+                                  return `€${(taxable + vats).toLocaleString('it-IT')}`;
+                                })()}
+                              </span>
                             </div>
                           </div>
                         </div>

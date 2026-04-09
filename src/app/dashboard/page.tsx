@@ -55,6 +55,7 @@ import {
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, CartesianGrid, LabelList } from "recharts";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
+import { Contract } from "@/lib/types";
 
 export default function DashboardPage() {
   const { jobs } = useJobs();
@@ -73,6 +74,24 @@ export default function DashboardPage() {
     setStartDate(format(startOfMonth(now), 'yyyy-MM-dd'));
     setEndDate(format(endOfMonth(now), 'yyyy-MM-dd'));
   }, []);
+
+  const calculateTotalLordoForContract = (contract: Contract) => {
+    const items = contract.items || [];
+    const adjType = contract.adjustmentType || 'none';
+    const adjPerc = contract.adjustmentPercentage || 0;
+    const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1);
+
+    let totalVat = 0;
+    items.forEach(item => {
+      const billableCount = (item.trainees && item.trainees.length > 0) 
+        ? item.trainees.filter(t => !t.isFree).length 
+        : item.qty;
+      const itemAdjustedTaxable = (item.price * billableCount) * adjFactor;
+      totalVat += itemAdjustedTaxable * ((item.taxRate ?? 22) / 100);
+    });
+
+    return (contract.value || 0) + totalVat;
+  };
 
   const currentUserProfile = useMemo(() => {
     if (!authUser || !users.length) return null;
@@ -151,7 +170,9 @@ export default function DashboardPage() {
       return (job.status !== 'draft' && job.status !== 'scheduled') && isWithinInterval(jobDate, { start, end });
     });
 
-    const totalRevenue = jobsInPeriod.reduce((acc, job) => acc + (job.value + (job.value * 0.22)), 0);
+    const totalRevenue = jobsInPeriod.reduce((acc, job) => {
+      return acc + calculateTotalLordoForContract(job);
+    }, 0);
     
     // Contatori Incassi (Globali sul portafoglio accessibile)
     let residuiDiretti = 0;
@@ -162,8 +183,7 @@ export default function DashboardPage() {
       if (job.status === 'draft' || job.status === 'scheduled') return;
       
       if (job.status === 'active' || job.status === 'archived') {
-        const taxable = job.value || 0;
-        const totalLordo = taxable + (taxable * 0.22);
+        const totalLordo = calculateTotalLordoForContract(job);
         const initial = job.initialPayment || 0;
         const extraPayments = (job.payments || []).reduce((acc, p) => acc + p.amount, 0);
         const paidInstallments = (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
@@ -246,7 +266,9 @@ export default function DashboardPage() {
 
     const clientRevenue: Record<string, number> = {};
     periodJobs.forEach(job => {
-      if (job.clientId) clientRevenue[job.clientId] = (clientRevenue[job.clientId] || 0) + (job.value + (job.value * 0.22));
+      if (job.clientId) {
+        clientRevenue[job.clientId] = (clientRevenue[job.clientId] || 0) + calculateTotalLordoForContract(job);
+      }
     });
 
     const sortedClients = Object.entries(clientRevenue)

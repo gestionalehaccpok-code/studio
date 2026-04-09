@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -51,7 +52,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Installment, PaymentEntry, PaymentStatus } from "@/lib/types";
+import { Installment, PaymentEntry, PaymentStatus, Contract } from "@/lib/types";
 
 const PROVINCE_TO_REGION: Record<string, string> = {
   'CH': 'Abruzzo', 'AQ': 'Abruzzo', 'PE': 'Abruzzo', 'TE': 'Abruzzo',
@@ -114,6 +115,24 @@ export default function CollectionsPage() {
     setIsMounted(true);
   }, []);
 
+  const calculateTotalLordoForJob = (job: Contract) => {
+    const items = job.items || [];
+    const adjType = job.adjustmentType || 'none';
+    const adjPerc = job.adjustmentPercentage || 0;
+    const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1);
+
+    let totalVat = 0;
+    items.forEach(item => {
+      const billableCount = (item.trainees && item.trainees.length > 0) 
+        ? item.trainees.filter(t => !t.isFree).length 
+        : item.qty;
+      const itemAdjustedTaxable = (item.price * billableCount) * adjFactor;
+      totalVat += itemAdjustedTaxable * ((item.taxRate ?? 22) / 100);
+    });
+
+    return (job.value || 0) + totalVat;
+  };
+
   const currentUserProfile = useMemo(() => {
     if (!authUser || !users.length) return null;
     return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
@@ -157,8 +176,7 @@ export default function CollectionsPage() {
 
     return baseJobs.map(j => {
       const client = clients.find(c => c.id === j.clientId);
-      const taxable = j.value || 0;
-      const totalLordo = taxable * 1.22;
+      const totalLordo = calculateTotalLordoForJob(j);
       const collected = (j.initialPayment || 0) + 
                         (j.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
                         (j.installments || []).filter(i => i.paid).reduce((iAcc, i) => iAcc + i.amount, 0);
@@ -262,7 +280,7 @@ export default function CollectionsPage() {
   
   const paymentStats = useMemo(() => {
     if (!selectedPaymentContract) return { total: 0, paid: 0, residual: 0 };
-    const total = (selectedPaymentContract.value || 0) * 1.22;
+    const total = calculateTotalLordoForJob(selectedPaymentContract);
     const initial = selectedPaymentContract.initialPayment || 0;
     const directPayments = (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0);
     const installmentsPaid = (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((iAcc, i) => iAcc + i.amount, 0);
@@ -289,7 +307,7 @@ export default function CollectionsPage() {
                       nextPayments.reduce((acc, p) => acc + p.amount, 0) + 
                       (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((iAcc, i) => iAcc + i.amount, 0);
     
-    const currentGrandTotal = (selectedPaymentContract.value || 0) * 1.22;
+    const currentGrandTotal = calculateTotalLordoForJob(selectedPaymentContract);
     const newStatus = totalPaid >= currentGrandTotal - 0.01 ? 'saldato' : 'parziale';
 
     updateJob(selectedPaymentContract.id, { 
@@ -318,7 +336,7 @@ export default function CollectionsPage() {
                       (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
                       nextInst.filter(i => i.paid).reduce((iAcc, i) => iAcc + i.amount, 0);
     
-    const currentGrandTotal = (selectedPaymentContract.value || 0) * 1.22;
+    const currentGrandTotal = calculateTotalLordoForJob(selectedPaymentContract);
     const newStatus = totalPaid >= currentGrandTotal - 0.01 ? 'saldato' : 'parziale';
 
     updateJob(selectedPaymentContract.id, { 
@@ -334,9 +352,9 @@ export default function CollectionsPage() {
     
     const totalPaid = (selectedPaymentContract.initialPayment || 0) + 
                       nextPayments.reduce((acc, p) => acc + p.amount, 0) + 
-                      (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((iAcc, i) => iAcc + i.amount, 0);
+                      (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
     
-    const currentGrandTotal = (selectedPaymentContract.value || 0) * 1.22;
+    const currentGrandTotal = calculateTotalLordoForJob(selectedPaymentContract);
     const newStatus = totalPaid >= currentGrandTotal - 0.01 ? 'saldato' : totalPaid > 0 ? 'parziale' : 'da_incassare';
 
     updateJob(selectedPaymentContract.id, { 
@@ -675,7 +693,7 @@ export default function CollectionsPage() {
                               <p className="text-xs font-black text-green-700 uppercase">€{selectedPaymentContract.initialPayment.toLocaleString('it-IT')} - Acconto alla stipula</p>
                               <p className="text-[9px] font-bold text-slate-400">{selectedPaymentContract.startDate}</p>
                             </div>
-                            <CheckCircle2 className="h-4 w-4 text-green-600" />
+                            <CheckCircle className="h-4 w-4 text-green-600" />
                           </div>
                         )}
                         {selectedPaymentContract?.payments?.map(p => (
