@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -345,20 +344,38 @@ export default function ContrattiPage() {
     return { total, paid, residual };
   }, [selectedPaymentContract]);
 
-  const adjustedTotal = useMemo(() => {
-    const base = (newContractData.items || []).reduce((acc, item) => {
+  const financialSummary = useMemo(() => {
+    const items = newContractData.items || [];
+    const adjType = newContractData.adjustmentType || 'none';
+    const adjPerc = newContractData.adjustmentPercentage || 0;
+    const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1);
+
+    let totalTaxable = 0;
+    let totalVat = 0;
+
+    items.forEach(item => {
       const billableCount = (item.trainees || []).length > 0 
         ? item.trainees!.filter(t => !t.isFree).length 
         : item.qty;
-      return acc + (item.price * billableCount);
-    }, 0);
-    const perc = newContractData.adjustmentPercentage || 0;
-    if (newContractData.adjustmentType === 'discount') return base * (1 - perc / 100);
-    if (newContractData.adjustmentType === 'surcharge') return base * (1 + perc / 100);
-    return base;
+      
+      const itemBase = item.price * billableCount;
+      const itemAdjustedTaxable = itemBase * adjFactor;
+      const itemVat = itemAdjustedTaxable * ((item.taxRate ?? 22) / 100);
+
+      totalTaxable += itemAdjustedTaxable;
+      totalVat += itemVat;
+    });
+
+    return {
+      taxable: totalTaxable,
+      vat: totalVat,
+      grandTotal: totalTaxable + totalVat
+    };
   }, [newContractData.items, newContractData.adjustmentType, newContractData.adjustmentPercentage]);
 
-  const grandTotal = useMemo(() => adjustedTotal * 1.22, [adjustedTotal]);
+  const adjustedTotal = financialSummary.taxable;
+  const grandTotal = financialSummary.grandTotal;
+  const totalVat = financialSummary.vat;
 
   const filteredJobs = useMemo(() => {
     if (!isMounted || !currentUserProfile || isJobsLoading || isClientsLoading || isUsersLoading) return [];
@@ -1069,7 +1086,7 @@ export default function ContrattiPage() {
     const nextPayments = [...(selectedPaymentContract.payments || []), newEntry];
     const totalPaid = (selectedPaymentContract.initialPayment || 0) + 
                       nextPayments.reduce((acc, p) => acc + p.amount, 0) + 
-                      (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+                      (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
     
     const currentGrandTotal = (selectedPaymentContract.value || 0) * 1.22;
     const newStatus = totalPaid >= currentGrandTotal - 0.01 ? 'saldato' : 'parziale';
@@ -1571,7 +1588,7 @@ export default function ContrattiPage() {
                           <Card key={service.id} className={cn("p-5 cursor-pointer border-2 transition-all hover:shadow-md rounded-3xl", (newContractData.items || []).some(i=>i.serviceId===service.id) ? "border-primary bg-primary/5" : "border-transparent bg-white shadow-sm")} onClick={() => {
                             const items = newContractData.items || [];
                             if (items.some(i=>i.serviceId===service.id)) setNewContractData({...newContractData, items: items.filter(i=>i.serviceId!==service.id)});
-                            else setNewContractData({...newContractData, items: [...items, { serviceId: service.id, name: service.name, qty: 1, price: service.price, taxRate: 22, status: 'pending', operationalChecklist: service.defaultChecklistId ? (checklistTemplates.find(t=>t.id===service.defaultChecklistId)?.items.map(l=>({id:`CHK-${Date.now()}-${Math.random()}`, label:l, completed:false})) || []) : [] }]});
+                            else setNewContractData({...newContractData, items: [...items, { serviceId: service.id, name: service.name, qty: 1, price: service.price, taxRate: service.taxRate ?? 22, status: 'pending', operationalChecklist: service.defaultChecklistId ? (checklistTemplates.find(t=>t.id===service.defaultChecklistId)?.items.map(l=>({id:`CHK-${Date.now()}-${Math.random()}`, label:l, completed:false})) || []) : [] }]});
                           }}><div className="flex justify-between items-center"><div className="space-y-1"><p className="font-black uppercase text-xs text-slate-800 leading-tight">{service.name}</p><p className="text-[10px] font-bold text-muted-foreground uppercase">{service.category} • €{service.price.toLocaleString('it-IT')}</p></div>{(newContractData.items || []).some(i=>i.serviceId===service.id) ? <CheckCircle2 className="h-5 w-5 text-primary" /> : <ChevronRight className="h-4 w-4 text-slate-300" />}</div></Card>
                         ))}
                       </div>
@@ -1652,7 +1669,7 @@ export default function ContrattiPage() {
                               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[300px] overflow-y-auto pr-2">
                                 {item.trainees?.map((t, tIdx) => (
                                   <div key={t.id || tIdx} className="p-3 bg-slate-50 rounded-2xl border flex items-center justify-between group/t hover:bg-white hover:border-primary/20 transition-all">
-                                    <div className="min-w-0">
+                                    <div className="min-w-0 pr-2">
                                       <div className="flex items-center gap-2">
                                         <p className="text-xs font-black uppercase truncate">{t.name}</p>
                                         {t.isFree && <Badge className="bg-green-600 text-[7px] h-3.5 px-1">OMAGGIO</Badge>}
@@ -1830,7 +1847,7 @@ export default function ContrattiPage() {
                         <div className="space-y-8">
                           <div className="flex justify-between items-end border-b border-white/20 pb-4">
                             <div><p className="text-[9px] font-bold uppercase opacity-60">Imponibile Rettificato</p><p className="text-3xl font-bold">€{adjustedTotal.toLocaleString('it-IT')}</p></div>
-                            <div className="text-right"><p className="text-[9px] font-bold uppercase opacity-60">IVA 22%</p><p className="text-3xl font-bold">€{(adjustedTotal * 0.22).toLocaleString('it-IT')}</p></div>
+                            <div className="text-right"><p className="text-[9px] font-bold uppercase opacity-60">IVA Totale</p><p className="text-3xl font-bold">€{totalVat.toLocaleString('it-IT')}</p></div>
                           </div>
                           <div className="flex justify-between items-center py-4 border-b border-white/20">
                             <p className="text-xs font-black uppercase tracking-widest">Totale Lordo</p>
@@ -2763,13 +2780,13 @@ export default function ContrattiPage() {
                               <span>€{selectedViewContract?.value?.toLocaleString('it-IT')}</span>
                             </div>
                             <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-                              <span>IVA (22%)</span>
-                              <span>€{(selectedViewContract?.value! * 0.22).toLocaleString('it-IT')}</span>
+                              <span>IVA Totale</span>
+                              <span>€{((selectedViewContract?.items?.reduce((acc, it) => acc + (it.price * (it.qty || 1) * (it.taxRate || 0) / 100), 0)) || 0).toLocaleString('it-IT')}</span>
                             </div>
                             <div className="h-px bg-slate-200 my-2"></div>
                             <div className="flex justify-between text-lg font-black text-primary">
                               <span>TOTALE CONTRATTO</span>
-                              <span>€{(selectedViewContract?.value! + (selectedViewContract?.value! * 0.22)).toLocaleString('it-IT')}</span>
+                              <span>€{(selectedViewContract?.value! + (selectedViewContract?.items?.reduce((acc, it) => acc + (it.price * (it.qty || 1) * (it.taxRate || 0) / 100), 0) || 0)).toLocaleString('it-IT')}</span>
                             </div>
                           </div>
                         </div>

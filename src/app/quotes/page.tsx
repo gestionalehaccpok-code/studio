@@ -203,13 +203,38 @@ export default function QuotesPage() {
     }, 0);
   };
 
-  const adjustedTotal = useMemo(() => {
-    const base = calculateTotal(formData.items || []);
-    const perc = formData.adjustmentPercentage || 0;
-    if (formData.adjustmentType === 'discount') return base * (1 - perc / 100);
-    if (formData.adjustmentType === 'surcharge') return base * (1 + perc / 100);
-    return base;
+  const financialSummary = useMemo(() => {
+    const items = formData.items || [];
+    const adjType = formData.adjustmentType || 'none';
+    const adjPerc = formData.adjustmentPercentage || 0;
+    const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1);
+
+    let totalTaxable = 0;
+    let totalVat = 0;
+
+    items.forEach(item => {
+      const billableQty = item.trainees && item.trainees.length > 0 
+        ? item.trainees.filter(t => !t.isFree).length 
+        : item.qty;
+      
+      const itemBase = item.price * billableQty;
+      const itemAdjustedTaxable = itemBase * adjFactor;
+      const itemVat = itemAdjustedTaxable * ((item.taxRate ?? 22) / 100);
+
+      totalTaxable += itemAdjustedTaxable;
+      totalVat += itemVat;
+    });
+
+    return {
+      taxable: totalTaxable,
+      vat: totalVat,
+      grandTotal: totalTaxable + totalVat
+    };
   }, [formData.items, formData.adjustmentType, formData.adjustmentPercentage]);
+
+  const adjustedTotal = financialSummary.taxable;
+  const grandTotal = financialSummary.grandTotal;
+  const totalVat = financialSummary.vat;
 
   const handleDuplicateItem = (idx: number) => {
     const next = [...(formData.items || [])];
@@ -228,7 +253,7 @@ export default function QuotesPage() {
         }
       } else {
         if (!newClientData.name || !newClientData.email || !newClientData.vatNumber) {
-          toast({ title: "Attenzione", description: "Compila i dati obbligatori del potenziale cliente.", variant: "destructive" });
+          toast({ title: "Attenzione", description: "Compila i dati obbligatori del nuovo cliente.", variant: "destructive" });
           return;
         }
         setFormData({
@@ -809,7 +834,7 @@ export default function QuotesPage() {
                             if (items.some(i=>i.serviceId===service.id)) {
                               setFormData({...formData, items: items.filter(i=>i.serviceId!==service.id)});
                             } else {
-                              setFormData({...formData, items: [...items, { serviceId: service.id, name: service.name, description: service.description, qty: 1, price: service.price, taxRate: 22, status: 'pending' }]});
+                              setFormData({...formData, items: [...items, { serviceId: service.id, name: service.name, description: service.description, qty: 1, price: service.price, taxRate: service.taxRate ?? 22, status: 'pending' }]});
                             }
                           }}>
                             <div className="flex justify-between items-center">
@@ -994,11 +1019,11 @@ export default function QuotesPage() {
                         <div className="space-y-6">
                           <div className="flex justify-between items-end border-b border-white/20 pb-4">
                             <div><p className="text-[9px] font-bold uppercase opacity-60">Tot. Imponibile</p><p className="text-2xl font-bold">€{adjustedTotal.toLocaleString('it-IT')}</p></div>
-                            <div className="text-right"><p className="text-[9px] font-bold uppercase opacity-60">IVA 22%</p><p className="text-2xl font-bold">€{(adjustedTotal * 0.22).toLocaleString('it-IT')}</p></div>
+                            <div className="text-right"><p className="text-[9px] font-bold uppercase opacity-60">IVA Totale</p><p className="text-2xl font-bold">€{totalVat.toLocaleString('it-IT')}</p></div>
                           </div>
                           <div className="flex justify-between items-center pt-2">
                             <p className="text-xs font-black uppercase tracking-widest">Totale Lordo</p>
-                            <p className="text-5xl font-black tracking-tighter">€{(adjustedTotal * 1.22).toLocaleString('it-IT')}</p>
+                            <p className="text-5xl font-black tracking-tighter">€{grandTotal.toLocaleString('it-IT')}</p>
                           </div>
                         </div>
                       </div>
@@ -1145,7 +1170,7 @@ export default function QuotesPage() {
                         <p>• <strong>Validità Offerta:</strong> {viewingQuote?.validityMonths || 1} Mese/i dalla data di emissione.</p>
                         <p>• <strong>Tempi di Erogazione:</strong> {viewingQuote?.deliveryTerms || 'Da concordare'}.</p>
                         <p>• <strong>Modalità di Pagamento:</strong> {viewingQuote?.paymentTerms || 'Bonifico Bancario / Assegno'}.</p>
-                        <p>• <strong>Regime Fiscale:</strong> I prezzi si intendono al netto di IVA 22%.</p>
+                        <p>• <strong>Regime Fiscale:</strong> I prezzi si intendono al netto di IVA.</p>
                         {viewingQuote?.notes && (
                           <div className="mt-4 pt-4 border-t border-dashed border-slate-300">
                             <p className="font-black text-slate-800 mb-1 uppercase text-[9px]">Note Specifiche:</p>
@@ -1160,13 +1185,13 @@ export default function QuotesPage() {
                         <span>€{viewingQuote?.value?.toLocaleString('it-IT')}</span>
                       </div>
                       <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-                        <span>IVA (22%)</span>
-                        <span>€{(viewingQuote?.value! * 0.22).toLocaleString('it-IT')}</span>
+                        <span>IVA Totale</span>
+                        <span>€{((viewingQuote?.items?.reduce((acc, it) => acc + (it.price * (it.qty || 1) * (it.taxRate || 0) / 100), 0)) || 0).toLocaleString('it-IT')}</span>
                       </div>
                       <div className="h-px bg-slate-300 my-2"></div>
                       <div className="flex justify-between text-xl font-black text-primary">
                         <span>TOTALE OFFERTA</span>
-                        <span>€{(viewingQuote?.value! * 1.22).toLocaleString('it-IT')}</span>
+                        <span>€{(viewingQuote?.value! + (viewingQuote?.items?.reduce((acc, it) => acc + (it.price * (it.qty || 1) * (it.taxRate || 0) / 100), 0) || 0)).toLocaleString('it-IT')}</span>
                       </div>
                     </div>
                   </div>
