@@ -288,6 +288,23 @@ export default function ContrattiPage() {
     }
   };
 
+  const getPaymentBadge = (status?: string) => {
+    switch (status) {
+      case 'saldato': 
+        return <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100 border-none uppercase text-[8px] font-black h-4 mt-1 px-1.5">Saldato</Badge>;
+      case 'parziale': 
+        return <Badge className="bg-blue-100 text-blue-700 hover:bg-blue-100 border-none uppercase text-[8px] font-black h-4 mt-1 px-1.5">Parziale</Badge>;
+      case 'pagamento_rateale': 
+        return <Badge className="bg-purple-100 text-purple-700 hover:bg-purple-100 border-none uppercase text-[8px] font-black h-4 mt-1 px-1.5">Rateale</Badge>;
+      case 'insoluto': 
+        return <Badge className="bg-red-100 text-red-700 hover:bg-red-100 border-none uppercase text-[8px] font-black h-4 mt-1 px-1.5">Insoluto</Badge>;
+      case 'da_incassare': 
+        return <Badge className="bg-slate-100 text-slate-600 hover:bg-slate-100 border-none uppercase text-[8px] font-black h-4 mt-1 px-1.5">Da Incassare</Badge>;
+      default: 
+        return <Badge variant="outline" className="text-[8px] uppercase font-black h-4 mt-1">{status?.replace('_', ' ') || 'N/D'}</Badge>;
+    }
+  };
+
   const accessibleClientsForWizard = useMemo(() => {
     if (!currentUserProfile || isClientsLoading) return [];
     
@@ -751,7 +768,8 @@ export default function ContrattiPage() {
         documents: [],
         orgChart: [],
         isArchived: false,
-        isLegalSameAsOperating: true
+        isLegalSameAsOperating: true,
+        legalRepresentative: ""
       } as Client;
       await addClient(JSON.parse(JSON.stringify(clientPayload)));
       targetClientId = newId;
@@ -1252,7 +1270,7 @@ export default function ContrattiPage() {
                         <TableHead className="font-bold uppercase text-[10px] pl-6">ID Contratto</TableHead>
                         <TableHead className="uppercase text-[10px]">Cliente</TableHead>
                         <TableHead className="uppercase text-[10px]">Consulente</TableHead>
-                        <TableHead className="uppercase text-[10px]">Incassi</TableHead>
+                        <TableHead className="uppercase text-[10px] w-[180px]">Incassi</TableHead>
                         <TableHead className="uppercase text-[10px] w-[150px]">Avanzamento Globale</TableHead>
                         <TableHead className="text-right pr-6 uppercase text-[10px]">Azioni</TableHead>
                       </TableRow>
@@ -1267,6 +1285,12 @@ export default function ContrattiPage() {
                         const isSuspended = job.items?.some(i => i.status === 'suspended');
                         
                         const canArchive = job.status === 'active' && job.globalStatus === 'completed' && job.paymentStatus === 'saldato';
+
+                        // Calcolo incassato reale
+                        const lordo = (job.value || 0) * 1.22;
+                        const collected = (job.initialPayment || 0) + 
+                                          (job.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
+                                          (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
 
                         return (
                           <TableRow 
@@ -1287,7 +1311,15 @@ export default function ContrattiPage() {
                             </TableCell>
                             <TableCell className="font-bold text-xs uppercase">{allClients.find(c=>c.id===job.clientId)?.name}</TableCell>
                             <TableCell><div className="flex flex-col"><span className="text-[10px] font-black uppercase text-slate-600">{creator?.name}</span><span className="text-[9px] font-bold text-slate-400 uppercase">{creator?.role}</span></div></TableCell>
-                            <TableCell><div className="flex flex-col"><span className="font-black text-xs text-slate-800">€{((job.value || 0) * 1.22).toLocaleString('it-IT')}</span><Badge variant="outline" className={cn("w-fit text-[8px] uppercase font-black h-4 mt-1", job.paymentStatus === 'saldato' ? "bg-green-50 text-green-700" : "bg-slate-50")}>{job.paymentStatus?.replace('_', ' ')}</Badge></div></TableCell>
+                            <TableCell>
+                              <div className="flex flex-col">
+                                <span className="font-black text-xs text-slate-800">€{lordo.toLocaleString('it-IT')}</span>
+                                {getPaymentBadge(job.paymentStatus)}
+                                {job.paymentStatus !== 'saldato' && collected > 0 && (
+                                  <span className="text-[8px] font-bold text-slate-400 uppercase mt-0.5">Incassato: €{collected.toLocaleString('it-IT')}</span>
+                                )}
+                              </div>
+                            </TableCell>
                             <TableCell><div className="space-y-2"><div className="flex justify-between items-center text-[9px] font-black uppercase text-slate-400"><span>Status</span><span className="text-primary font-bold">{progress}%</span></div><Progress value={progress} className="h-1.5 shadow-inner" /></div></TableCell>
                             <TableCell className="text-right pr-6">
                               <div className="flex justify-end gap-1">
