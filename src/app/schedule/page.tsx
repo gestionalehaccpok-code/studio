@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -21,7 +20,7 @@ import {
   X, 
   PlusCircle, 
   ChevronRight, 
-  ChevronLeft,
+  ChevronLeft, 
   ChevronsLeft,
   ChevronsRight,
   Check, 
@@ -60,7 +59,10 @@ import {
   Scan,
   ArrowRight,
   ClipboardCheck,
-  CalendarPlus
+  CalendarPlus,
+  Sparkles,
+  Zap,
+  BellRing
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -88,6 +90,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
 import * as XLSX from 'xlsx';
 import { extractTraineeData } from "@/ai/flows/ai-trainee-data-extractor";
+import { reconcileSchedule, type ScheduleReconcilerOutput } from "@/ai/flows/ai-schedule-reconciler";
 
 const PROVINCE_TO_REGION: Record<string, string> = {
   'CH': 'Abruzzo', 'AQ': 'Abruzzo', 'PE': 'Abruzzo', 'TE': 'Abruzzo',
@@ -175,6 +178,12 @@ export default function ScadenzarioPage() {
   const [clientSearch, setClientSearch] = useState("");
   const [isSamplingModalOpen, setIsSamplingModalOpen] = useState(false);
 
+  // AI Reconciliation States
+  const [isAiLoading, setIsAiLoading] = useState(false);
+  const [aiRecommendations, setAiRecommendations] = useState<ScheduleReconcilerOutput | null>(null);
+  const [proposalCount, setProposalCount] = useState(0);
+  const [suppressProposals, setSuppressProposals] = useState(false);
+
   // Selection State
   const [selectedWizardCategory, setSelectedWizardCategory] = useState<string>("all");
   const [selectedWizardSubcategory, setSelectedWizardSubcategory] = useState<string>("all");
@@ -225,6 +234,12 @@ export default function ScadenzarioPage() {
     const now = new Date();
     setDateFrom(format(startOfMonth(now), 'yyyy-MM-dd'));
     setDateTo(format(endOfMonth(now), 'yyyy-MM-dd'));
+
+    // Load AI preferences
+    const count = parseInt(localStorage.getItem('schedule_ai_proposals_count') || '0');
+    const suppressed = localStorage.getItem('schedule_ai_suppressed') === 'true';
+    setProposalCount(count);
+    setSuppressProposals(suppressed);
   }, []);
 
   const safeFormatDate = (dateStr: string) => {
@@ -408,7 +423,7 @@ export default function ScadenzarioPage() {
 
   const totalPages = Math.ceil(filteredItems.length / pageSize);
 
-  const handleSelectClient = (clientId: string) => {
+  const handleSelectClient = async (clientId: string) => {
     setSelectedClientId(clientId);
     const clientContracts = jobs.filter(j => j.clientId === clientId && j.status === 'active');
     const contractItems = clientContracts.flatMap(c => c.items || []);
@@ -439,6 +454,60 @@ export default function ScadenzarioPage() {
 
     setPlannedItems(newPlannedItems);
     setStep(2);
+
+    // AI Reconciliation logic
+    if (!suppressProposals) {
+      setIsAiLoading(true);
+      try {
+        const existingSchedulesForClient = allPendingItems.filter(i => i.clientId === clientId);
+        const result = await reconcileSchedule({
+          contractItems: contractItems.map(it => ({ id: it.serviceId, name: it.name })),
+          existingSchedules: existingSchedulesForClient.map(it => ({ id: it.serviceId, name: it.serviceName, deadline: it.deadline }))
+        });
+        
+        if (result.recommendations?.length > 0) {
+          setAiRecommendations(result);
+          // Increment counter
+          const nextCount = proposalCount + 1;
+          setProposalCount(nextCount);
+          localStorage.setItem('schedule_ai_proposals_count', nextCount.toString());
+        }
+      } catch (err) {
+        console.error("AI Reconciliation error:", err);
+      } finally {
+        setIsAiLoading(false);
+      }
+    }
+  };
+
+  const handleApplyAiRecommendation = (rec: any) => {
+    const service = catalogServices.find(s => s.id === rec.serviceId);
+    if (!service) return;
+
+    const duration = service.duration && service.duration !== 'none' ? parseInt(service.duration) : 12;
+    const newItem: PlannedItem = { 
+      id: `ITEM-AI-${Date.now()}`, 
+      name: service.name, 
+      serviceId: service.id, 
+      type: 'service', 
+      category: service.category, 
+      subcategory: service.subcategory, 
+      duration: duration, 
+      startDate: format(new Date(), 'yyyy-MM-dd'), 
+      repetitions: 2, 
+      price: service.price || 0, 
+      trainees: [], 
+      description: "" 
+    };
+    setPlannedItems([...plannedItems, newItem]);
+    setAiRecommendations(prev => prev ? { ...prev, recommendations: prev.recommendations.filter(r => r.serviceId !== rec.serviceId) } : null);
+    toast({ title: "Riconciliazione Applicata", description: `Aggiunto ${service.name} alla pianificazione.` });
+  };
+
+  const handleToggleAiSuppression = (val: boolean) => {
+    setSuppressProposals(val);
+    localStorage.setItem('schedule_ai_suppressed', val.toString());
+    toast({ title: val ? "Avvisi disattivati" : "Avvisi riattivati" });
   };
 
   const handleAddService = (service: Service) => {
@@ -852,6 +921,7 @@ export default function ScadenzarioPage() {
     setSelectedWizardSubcategory("all");
     setTraineeForm({ name: "", birthPlace: "", birthDate: "", jobRole: "", email: "", phone: "", isFree: false });
     setEditingTraineeId(null);
+    setAiRecommendations(null);
   };
 
   const activePlans = useMemo(() => 
@@ -969,7 +1039,7 @@ export default function ScadenzarioPage() {
 
                 <div className="space-y-1.5">
                   <Label className="text-[10px] uppercase font-black">Stato</Label>
-                  <Select value={statusFilter} onValueChange={setStatusFilter}><SelectTrigger className="h-10 rounded-xl bg-slate-100 border-none text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Tutti gli stati</SelectItem><SelectItem value="pending">In Attesa</SelectItem><SelectItem value="in_progress">In Lavorazione</SelectItem><SelectItem value="completed">Eseguito</SelectItem><SelectItem value="not_renewed">Non Rinnovato</SelectItem></SelectContent></Select>
+                  <Select value={statusFilter} onValueChange={setStatusFilter}><SelectTrigger className="h-10 rounded-xl bg-slate-100 border-none text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Tutti gli stati</SelectItem><SelectItem value="pending">In Attesa</SelectItem><SelectItem value="in_progress" className="text-blue-600 font-bold">In Lavorazione</SelectItem><SelectItem value="completed" className="text-emerald-600 font-bold">Eseguito</SelectItem><SelectItem value="not_renewed" className="text-red-600 font-bold">Non Rinnovato</SelectItem></SelectContent></Select>
                 </div>
 
                 <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Dal</Label><Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-100 border-none text-xs" /></div>
@@ -1087,85 +1157,123 @@ export default function ScadenzarioPage() {
                 </div>
               )}
               {wizardStep === 2 && (
-                <div className="flex-1 flex overflow-hidden">
-                  <div className="w-72 border-r bg-white p-6 space-y-4">
-                    <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">Filtra Catalogo</Label>
-                    <ScrollArea className="h-full">
-                      <div className="space-y-1 pr-4">
-                        <Button 
-                          variant={selectedWizardCategory === 'all' ? 'default' : 'ghost'} 
-                          className="w-full justify-start text-xs font-bold rounded-xl h-auto py-3 text-left leading-tight whitespace-normal" 
-                          onClick={() => { setSelectedWizardCategory('all'); setSelectedWizardSubcategory('all'); }}
-                        >
-                          Tutte le categorie
-                        </Button>
-                        {categories.map(cat => (
-                          <Button 
-                            key={cat.id} 
-                            variant={selectedWizardCategory === cat.name ? 'default' : 'ghost'} 
-                            className="w-full justify-start text-xs font-bold rounded-xl h-auto py-3 text-left leading-tight whitespace-normal" 
-                            onClick={() => { setSelectedWizardCategory(cat.name); setSelectedWizardSubcategory('all'); }}
-                          >
-                            {cat.name}
-                          </Button>
-                        ))}
-                      </div>
-                    </ScrollArea>
-                  </div>
-                  <div className="flex-1 flex flex-col min-h-0 bg-white">
-                    <div className="p-6 border-b flex flex-col gap-4">
-                      <div className="flex items-center gap-4">
-                        <Button onClick={() => setIsSamplingModalOpen(true)} variant="outline" className="rounded-xl font-bold h-11 px-6 border-blue-200 text-blue-600 bg-blue-50/30 gap-2 shrink-0"><Beaker className="h-4 w-4" /> Campionamento Tecnico</Button>
-                        <div className="relative flex-1">
-                          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                          <Input placeholder="Cerca prestazione standard..." className="pl-9 h-11 rounded-xl bg-slate-50 border-none shadow-inner" value={serviceSearch} onChange={e=>setServiceSearch(e.target.value)} />
+                <div className="flex-1 flex overflow-hidden flex-col">
+                  {/* AI RECONCILIATION BAR */}
+                  {(isAiLoading || (aiRecommendations && aiRecommendations.recommendations.length > 0)) && (
+                    <div className="bg-primary/5 border-b border-primary/10 p-6 flex flex-col gap-4 animate-in slide-in-from-top-4">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <div className="p-2 bg-primary text-white rounded-xl shadow-md animate-pulse"><Sparkles className="h-5 w-5" /></div>
+                          <div>
+                            <h4 className="text-sm font-black uppercase tracking-tight text-primary">AI Assistant: Riconciliazione Contratti</h4>
+                            <p className="text-[10px] font-bold text-muted-foreground uppercase">{isAiLoading ? 'Analisi discrepanze in corso...' : aiRecommendations?.summary}</p>
+                          </div>
                         </div>
+                        {proposalCount >= 10 && (
+                          <div className="flex items-center gap-3 bg-white px-4 py-2 rounded-xl shadow-sm border border-primary/10">
+                            <Label htmlFor="suppress-ai" className="text-[10px] font-black uppercase text-slate-400 cursor-pointer">Continua a ricevere avvisi AI</Label>
+                            <Switch id="suppress-ai" checked={!suppressProposals} onCheckedChange={(v) => handleToggleAiSuppression(!v)} />
+                          </div>
+                        )}
                       </div>
-                      
-                      {selectedWizardCategory !== 'all' && (
-                        <div className="flex flex-wrap gap-2 pt-2">
-                          <Button 
-                            variant={selectedWizardSubcategory === 'all' ? 'default' : 'outline'} 
-                            size="sm" 
-                            onClick={() => setSelectedWizardSubcategory('all')} 
-                            className="h-7 text-[9px] font-black uppercase rounded-full"
-                          >
-                            Tutte
-                          </Button>
-                          {categories.find(c => c.name === selectedWizardCategory)?.subcategories.map((sub, idx) => (
-                            <Button 
-                              key={idx} 
-                              variant={selectedWizardSubcategory === sub ? 'default' : 'outline'} 
-                              size="sm" 
-                              onClick={() => setSelectedWizardSubcategory(sub)} 
-                              className="h-7 text-[9px] font-black uppercase rounded-full"
-                            >
-                              {sub}
-                            </Button>
+                      {!isAiLoading && aiRecommendations && (
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                          {aiRecommendations.recommendations.map((rec, i) => (
+                            <Card key={i} className="p-4 bg-white border-2 border-primary/20 shadow-sm flex items-center justify-between group hover:border-primary transition-all">
+                              <div className="min-w-0 pr-4">
+                                <p className="text-xs font-black uppercase text-slate-800 truncate">{rec.name}</p>
+                                <p className="text-[9px] font-medium text-primary leading-tight mt-1 line-clamp-2 italic">"{rec.reason}"</p>
+                              </div>
+                              <Button size="sm" onClick={() => handleApplyAiRecommendation(rec)} className="h-8 rounded-lg bg-primary text-white font-black text-[9px] uppercase gap-1.5 px-3">
+                                <Zap className="h-3 w-3" /> Riconcilia
+                              </Button>
+                            </Card>
                           ))}
                         </div>
                       )}
                     </div>
-                    <ScrollArea className="flex-1 p-8 bg-slate-50/30">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {catalogServices.filter(s => 
-                          (selectedWizardCategory === 'all' || s.category === selectedWizardCategory) && 
-                          (selectedWizardSubcategory === 'all' || s.subcategory === selectedWizardSubcategory) &&
-                          s.name.toLowerCase().includes(serviceSearch.toLowerCase())
-                        ).map(service => (
-                          <Card key={service.id} className="p-5 cursor-pointer hover:border-primary transition-all shadow-sm bg-white group flex items-center justify-between rounded-3xl" onClick={() => handleAddService(service)}>
-                            <div className="space-y-1">
-                              <p className="font-black uppercase text-xs text-slate-800 leading-tight">{service.name}</p>
-                              <div className="flex items-center gap-2">
-                                <Badge variant="outline" className="text-[8px] font-black uppercase bg-primary/5 text-primary border-primary/10">{service.category}</Badge>
-                                {service.subcategory && <span className="text-[9px] font-bold text-muted-foreground uppercase opacity-50">• {service.subcategory}</span>}
-                              </div>
-                            </div>
-                            <Plus className="h-4 w-4 text-slate-300 group-hover:text-primary transition-colors" />
-                          </Card>
-                        ))}
+                  )}
+
+                  <div className="flex-1 flex overflow-hidden">
+                    <div className="w-72 border-r bg-white p-6 space-y-4">
+                      <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">Filtra Catalogo</Label>
+                      <ScrollArea className="h-full">
+                        <div className="space-y-1 pr-4">
+                          <Button 
+                            variant={selectedWizardCategory === 'all' ? 'default' : 'ghost'} 
+                            className="w-full justify-start text-xs font-bold rounded-xl h-auto py-3 text-left leading-tight whitespace-normal" 
+                            onClick={() => { setSelectedWizardCategory('all'); setSelectedWizardSubcategory('all'); }}
+                          >
+                            Tutte le categorie
+                          </Button>
+                          {categories.map(cat => (
+                            <Button 
+                              key={cat.id} 
+                              variant={selectedWizardCategory === cat.name ? 'default' : 'ghost'} 
+                              className="w-full justify-start text-xs font-bold rounded-xl h-auto py-3 text-left leading-tight whitespace-normal" 
+                              onClick={() => { setSelectedWizardCategory(cat.name); setSelectedWizardSubcategory('all'); }}
+                            >
+                              {cat.name}
+                            </Button>
+                          ))}
+                        </div>
+                      </ScrollArea>
+                    </div>
+                    <div className="flex-1 flex flex-col min-h-0 bg-white">
+                      <div className="p-6 border-b flex flex-col gap-4">
+                        <div className="flex items-center gap-4">
+                          <Button onClick={() => setIsSamplingModalOpen(true)} variant="outline" className="rounded-xl font-bold h-11 px-6 border-blue-200 text-blue-600 bg-blue-50/30 gap-2 shrink-0"><Beaker className="h-4 w-4" /> Campionamento Tecnico</Button>
+                          <div className="relative flex-1">
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            <Input placeholder="Cerca prestazione standard..." className="pl-9 h-11 rounded-xl bg-slate-50 border-none shadow-inner" value={serviceSearch} onChange={e=>setServiceSearch(e.target.value)} />
+                          </div>
+                        </div>
+                        
+                        {selectedWizardCategory !== 'all' && (
+                          <div className="flex flex-wrap gap-2 pt-2">
+                            <Button 
+                              variant={selectedWizardSubcategory === 'all' ? 'default' : 'outline'} 
+                              size="sm" 
+                              onClick={() => setSelectedWizardSubcategory('all')} 
+                              className="h-7 text-[9px] font-black uppercase rounded-full"
+                            >
+                              Tutte
+                            </Button>
+                            {categories.find(c => c.name === selectedWizardCategory)?.subcategories.map((sub, idx) => (
+                              <Button 
+                                key={idx} 
+                                variant={selectedWizardSubcategory === sub ? 'default' : 'outline'} 
+                                size="sm" 
+                                onClick={() => setSelectedWizardSubcategory(sub)} 
+                                className="h-7 text-[9px] font-black uppercase rounded-full"
+                              >
+                                {sub}
+                              </Button>
+                            ))}
+                          </div>
+                        )}
                       </div>
-                    </ScrollArea>
+                      <ScrollArea className="flex-1 p-8 bg-slate-50/30">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          {catalogServices.filter(s => 
+                            (selectedWizardCategory === 'all' || s.category === selectedWizardCategory) && 
+                            (selectedWizardSubcategory === 'all' || s.subcategory === selectedWizardSubcategory) &&
+                            s.name.toLowerCase().includes(serviceSearch.toLowerCase())
+                          ).map(service => (
+                            <Card key={service.id} className="p-5 cursor-pointer hover:border-primary transition-all shadow-sm bg-white group flex items-center justify-between rounded-3xl" onClick={() => handleAddService(service)}>
+                              <div className="space-y-1">
+                                <p className="font-black uppercase text-xs text-slate-800 leading-tight">{service.name}</p>
+                                <div className="flex items-center gap-2">
+                                  <Badge variant="outline" className="text-[8px] font-black uppercase bg-primary/5 text-primary border-primary/10">{service.category}</Badge>
+                                  {service.subcategory && <span className="text-[9px] font-bold text-muted-foreground uppercase opacity-50">• {service.subcategory}</span>}
+                                </div>
+                              </div>
+                              <Plus className="h-4 w-4 text-slate-300 group-hover:text-primary transition-colors" />
+                            </Card>
+                          ))}
+                        </div>
+                      </ScrollArea>
+                    </div>
                   </div>
                 </div>
               )}
