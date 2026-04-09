@@ -1135,12 +1135,12 @@ export default function SettingsPage() {
                   <Select value={serviceForm.duration} onValueChange={v => setServiceForm({...serviceForm, duration: v})}>
                     <SelectTrigger id="srvDur" className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="none">Una Tantum</SelectItem>
-                      <SelectItem value="6">Ogni 6 Mesi</SelectItem>
-                      <SelectItem value="12">Ogni 12 Mesi</SelectItem>
-                      <SelectItem value="24">Ogni 24 Mesi</SelectItem>
-                      <SelectItem value="36">Ogni 36 Mesi</SelectItem>
-                      <SelectItem value="60">Ogni 60 Mesi</SelectItem>
+                      <ScrollArea className="h-64">
+                        <SelectItem value="none">Una Tantum</SelectItem>
+                        {Array.from({ length: 60 }, (_, i) => i + 1).map(m => (
+                          <SelectItem key={m} value={m.toString()}>{m} Mesi</SelectItem>
+                        ))}
+                      </ScrollArea>
                     </SelectContent>
                   </Select>
                 </div>
