@@ -1116,7 +1116,7 @@ export default function ContrattiPage() {
     
     const totalPaid = (selectedPaymentContract.initialPayment || 0) + 
                       nextPayments.reduce((acc, p) => acc + p.amount, 0) + 
-                      (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((iAcc, i) => iAcc + i.amount, 0);
+                      (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
     
     const currentGrandTotal = (selectedPaymentContract.value || 0) * 1.22;
     const newStatus = totalPaid >= currentGrandTotal - 0.01 ? 'saldato' : totalPaid > 0 ? 'parziale' : 'da_incassare';
@@ -1408,10 +1408,10 @@ export default function ContrattiPage() {
                   </div>
                   <div>
                     <DialogTitle className="text-2xl font-black tracking-tight">{editingJobId ? 'Modifica Pratica' : 'Emissione Nuova Pratica'}</DialogTitle>
-                    <p className="text-xs text-primary font-bold uppercase">Step {wizardStep} di 5</p>
+                    <p className="text-xs text-primary font-bold uppercase">Step {wizardStep} di 6</p>
                   </div>
                 </div>
-                <div className="flex gap-1.5">{[1,2,3,4,5].map(s => (<div key={s} className={cn("h-2 w-10 rounded-full transition-all duration-500", s <= wizardStep ? "bg-primary" : "bg-slate-200")} />))}</div>
+                <div className="flex gap-1.5">{[1,2,3,4,5,6].map(s => (<div key={s} className={cn("h-2 w-10 rounded-full transition-all duration-500", s <= wizardStep ? "bg-primary" : "bg-slate-200")} />))}</div>
               </div>
             </DialogHeader>
 
@@ -1680,9 +1680,9 @@ export default function ContrattiPage() {
                                   <div className="space-y-1"><Label className="text-[9px] font-black uppercase">Nominativo</Label><Input className="h-9 text-xs" value={traineeForm.name} onChange={e=>setTraineeForm({...traineeForm, name:e.target.value})} /></div>
                                   <div className="space-y-1"><Label className="text-[9px] font-black uppercase">Mansione</Label><Input className="h-9 text-xs" value={traineeForm.jobRole} onChange={e=>setTraineeForm({...traineeForm, jobRole:e.target.value})} /></div>
                                   <div className="space-y-1"><Label className="text-[9px] font-black uppercase">Luogo Nascita</Label><Input className="h-9 text-xs" value={traineeForm.birthPlace} onChange={e=>setTraineeForm({...traineeForm, birthPlace:e.target.value})} /></div>
-                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase">Data Nascita</Label><Input type="date" className="h-9 text-xs" value={traineeForm.birthDate} onChange={e=>setTraineeForm({...traineeForm, birthDate:e.target.value})} /></div>
-                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase">Email</Label><Input type="email" className="h-9 text-xs" value={traineeForm.email} onChange={e=>setTraineeForm({...traineeForm, email:e.target.value})} /></div>
-                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase">Telefono</Label><Input className="h-9 text-xs" value={traineeForm.phone} onChange={e=>setTraineeForm({...traineeForm, phone:e.target.value})} /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Data Nascita</Label><Input type="date" className="h-9 text-xs" value={traineeForm.birthDate} onChange={e=>setTraineeForm({...traineeForm, birthDate:e.target.value})} /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Email</Label><Input type="email" className="h-9 text-xs" value={traineeForm.email} onChange={e=>setTraineeForm({...traineeForm, email:e.target.value})} /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Telefono</Label><Input className="h-9 text-xs" value={traineeForm.phone} onChange={e=>setTraineeForm({...traineeForm, phone:e.target.value})} /></div>
                                 </div>
                                 <div className="flex items-center justify-between mt-4">
                                   <div className="flex items-center space-x-2">
@@ -1705,6 +1705,76 @@ export default function ContrattiPage() {
               )}
 
               {wizardStep === 4 && (
+                <ScrollArea className="h-full p-10">
+                  <div className="max-w-4xl mx-auto space-y-10 pb-12">
+                    <h3 className="text-xl font-black uppercase tracking-tight px-2 flex items-center gap-2"><MessageSquare className="h-5 w-5 text-primary" /> Note e Allegati Lavorazione</h3>
+                    
+                    <Card className="p-8 rounded-[2.5rem] bg-white border-none shadow-xl space-y-6">
+                      <div className="space-y-3">
+                        <Label className="text-[11px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><StickyNote className="h-4 w-4" /> Comunicazioni per l'Ufficio</Label>
+                        <Textarea 
+                          placeholder="Inserisci qui istruzioni operative, particolarità tecniche o note per il personale amministrativo..." 
+                          className="min-h-[150px] rounded-2xl border-none bg-slate-50 shadow-inner p-6 text-base font-medium"
+                          value={newContractData.officeNotes || ""}
+                          onChange={(e) => setNewContractData({ ...newContractData, officeNotes: e.target.value })}
+                        />
+                      </div>
+
+                      <Separator className="bg-slate-100" />
+
+                      <div className="space-y-4">
+                        <div className="flex items-center justify-between">
+                          <Label className="text-[11px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><Paperclip className="h-4 w-4" /> Documentazione Allegata</Label>
+                          <Button 
+                            variant="outline" 
+                            size="sm" 
+                            className="rounded-xl font-bold gap-2 h-9 px-4 border-primary text-primary"
+                            onClick={() => attachmentInputRef.current?.click()}
+                            disabled={isUploadingAttachment}
+                          >
+                            {isUploadingAttachment ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3" />}
+                            Carica File
+                          </Button>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          {newContractData.attachments?.map((file, i) => (
+                            <div key={i} className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl border group hover:border-primary/20 transition-all">
+                              <div className="flex items-center gap-3">
+                                <div className="p-2 bg-white rounded-lg border text-primary">
+                                  <FileText className="h-4 w-4" />
+                                </div>
+                                <div className="flex flex-col">
+                                  <span className="text-xs font-bold text-slate-700 truncate max-w-[150px]">{file.name}</span>
+                                  <span className="text-[9px] font-black text-slate-400 uppercase">{file.size}</span>
+                                </div>
+                              </div>
+                              <Button 
+                                variant="ghost" 
+                                size="icon" 
+                                className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
+                                onClick={() => {
+                                  const next = (newContractData.attachments || []).filter((_, idx) => idx !== i);
+                                  setNewContractData({ ...newContractData, attachments: next });
+                                }}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          ))}
+                          {(!newContractData.attachments || newContractData.attachments.length === 0) && (
+                            <div className="col-span-full py-10 text-center border-2 border-dashed rounded-3xl bg-slate-50/50">
+                              <p className="text-[10px] font-bold text-slate-400 uppercase">Nessun file allegato alla lavorazione</p>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </Card>
+                  </div>
+                </ScrollArea>
+              )}
+
+              {wizardStep === 5 && (
                 <ScrollArea className="h-full p-10">
                   <div className="max-w-4xl mx-auto space-y-10 pb-20">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
@@ -1792,7 +1862,7 @@ export default function ContrattiPage() {
                 </ScrollArea>
               )}
 
-              {wizardStep === 5 && (
+              {wizardStep === 6 && (
                 <ScrollArea className="h-full p-10 animate-in fade-in">
                   <div className="max-w-2xl mx-auto space-y-10 text-center pb-12">
                     <div className="inline-flex p-4 bg-primary/10 text-primary rounded-3xl mb-4"><PenTool className="h-12 w-12" /></div>
@@ -1868,17 +1938,17 @@ export default function ContrattiPage() {
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0">
               <div className="flex gap-2">
                 <Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => wizardStep > 1 ? setStep(wizardStep - 1) : setIsNewJobOpen(false)}>{wizardStep === 1 ? "Annulla" : "Indietro"}</Button>
-                {wizardStep < 5 && (
+                {wizardStep < 6 && (
                   <Button variant="outline" onClick={() => handleSaveContract('draft')} className="font-bold h-12 px-8 rounded-2xl bg-white gap-2 shadow-sm"><Save className="h-4 w-4" /> Salva in Bozza</Button>
                 )}
               </div>
               
               <Button 
-                onClick={() => wizardStep < 5 ? handleNextStep() : handleSaveContract('active')} 
-                disabled={(wizardStep === 5 && (signatureMethod === 'grafica' ? !hasSignature : enteredOtp !== randomOtp)) || (wizardStep === 1 && clientCreationMode === 'existing' && !newContractData.clientId)} 
+                onClick={() => wizardStep < 6 ? handleNextStep() : handleSaveContract('active')} 
+                disabled={(wizardStep === 6 && (signatureMethod === 'grafica' ? !hasSignature : enteredOtp !== randomOtp)) || (wizardStep === 1 && clientCreationMode === 'existing' && !newContractData.clientId)} 
                 className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-lg shadow-primary/20 gap-2 transition-all hover:scale-105"
               >
-                {wizardStep < 5 ? "Prosegui" : (editingJobId ? "Salva Modifiche" : "Acquisisci Contratto")} {wizardStep < 5 ? <ChevronRight className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" />}
+                {wizardStep < 6 ? "Prosegui" : (editingJobId ? "Salva Modifiche" : "Acquisisci Contratto")} {wizardStep < 6 ? <ChevronRight className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" />}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -2339,7 +2409,7 @@ export default function ContrattiPage() {
         </Dialog>
 
         {/* Modal Selezione Template Checklist */}
-        <Dialog open={isTemplateModalOpen} onOpenChange={setIsTemplateModalOpen}>
+        <Dialog open={isTemplateModalOpen} onOpenChange={(open) => { setIsTemplateModalOpen(open); if(!open) { setTargetTemplateContractId(null); setTargetTemplateItemIdx(null); } }}>
           <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
               <DialogTitle className="text-2xl font-black uppercase flex items-center gap-3"><ListTodo className="h-8 w-8 text-primary" /> Seleziona Template</DialogTitle>
