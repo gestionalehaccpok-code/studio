@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -270,12 +269,6 @@ export default function LaboratoryPage() {
       </html>
     `);
     printWindow.document.close();
-  };
-
-  const handleShareWhatsApp = (list: ShipmentList) => {
-    const text = `Gentile laboratorio, vi inviamo la lista di spedizione ${list.id} del ${list.date} contenente ${list.samples.length} campioni di tipo ${list.type.toUpperCase()}. Saluti Chemichal SpA.`;
-    const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
-    window.open(url, '_blank');
   };
 
   const getStatusBadge = (status: ListStatus) => {
@@ -685,9 +678,6 @@ export default function LaboratoryPage() {
                                 <Archive className="h-4 w-4" />
                               </Button>
                             )}
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 opacity-0 group-hover:opacity-100" onClick={() => handleShareWhatsApp(list)}>
-                              <MessageSquare className="h-4 w-4" />
-                            </Button>
                           </div>
                         </TableCell>
                       </TableRow>
@@ -941,7 +931,7 @@ export default function LaboratoryPage() {
                                     <p className="text-[8px] font-black text-green-600 uppercase flex items-center gap-1"><CheckCircle className="h-2.5 w-2.5" /> {item.completedBy} • {item.completedAt}</p>
                                   )}
                                 </div>
-                                <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <div className="flex gap-1 opacity-0 group-hover/opacity-100 transition-opacity">
                                   <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400" onClick={() => moveCheckItem('global', cIdx, 'up')}><ChevronUp className="h-3 w-3" /></Button>
                                   <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400" onClick={() => moveCheckItem('global', cIdx, 'down')}><ChevronDown className="h-3 w-3" /></Button>
                                   <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleRemoveCheckItem('global', item.id)}><Trash2 className="h-3 w-3" /></Button>
@@ -1061,6 +1051,7 @@ export default function LaboratoryPage() {
                         </div>
 
                         <div className="flex-1">
+                          <p className="text-sm font-black text-slate-900 mb-4 uppercase tracking-tight">ANALISI INVIATE PER TAMPONI IN SANIFICAZIONE</p>
                           <Table>
                             <TableHeader className="bg-slate-100/50">
                               <TableRow className="border-b-2 border-slate-300">
