@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -31,6 +30,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Separator } from "@/components/ui/separator";
 import { 
   ChartContainer, 
   ChartTooltip, 
@@ -82,7 +82,6 @@ export default function OfficeAnalysisPage() {
     );
 
     const officeUsers = users.filter(u => u.role === 'ufficio' || u.role === 'superadmin');
-    const consultantUsers = users.filter(u => u.role === 'consulente' || u.role === 'capo area');
 
     // Calcolo metriche globali
     const totalItems = periodContracts.reduce((acc, j) => acc + (j.items?.length || 0), 0);
