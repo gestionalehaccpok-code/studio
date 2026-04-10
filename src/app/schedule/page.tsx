@@ -880,7 +880,7 @@ export default function ScadenzarioPage() {
     
     updateWorkPlan(planId, { itemIds: [...currentIds, itemToPlan.uniqueId] });
     setItemToPlan(null);
-    toast({ title: "Scadenza Aggiunta", description: `Inserita nel piano: ${plan.title}` });
+    toast({ title: "Scadenza Aggiornata", description: `Inserita nel piano: ${plan.title}` });
   };
 
   const handleDeleteItem = (jobId: string, itemIndex: number) => {
@@ -1144,7 +1144,7 @@ export default function ScadenzarioPage() {
                     </div>
                     {clientSearch.trim().length >= 2 ? (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-in slide-in-from-top-4">
-                        {clients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).slice(0, 6).map(c => (
+                        {clients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).map(c => (
                           <Card key={c.id} className="p-6 border-2 cursor-pointer transition-all hover:border-primary flex items-center justify-between group rounded-3xl" onClick={() => handleSelectClient(c.id)}>
                             <div><p className="font-black uppercase text-slate-800">{c.name}</p><p className="text-[10px] font-bold text-muted-foreground">{c.address}, {c.city}</p></div><ChevronRight className="h-5 w-5 text-slate-300 group-hover:text-primary transition-colors" />
                           </Card>
