@@ -36,7 +36,9 @@ import {
   Upload,
   FileText,
   Loader2,
-  Paperclip
+  Paperclip,
+  Phone,
+  Mail
 } from "lucide-react";
 import { useNotifications } from "@/lib/contexts/NotificationsContext";
 import { useUser, useStorage } from "@/firebase";
@@ -494,6 +496,13 @@ export default function NotificationsPage() {
                     {n.message}
                   </div>
 
+                  {n.metadata?.traineeName && (
+                    <div className="px-4 py-2 bg-blue-50 border border-blue-100 rounded-xl w-fit flex items-center gap-2">
+                      <Users className="h-3.5 w-3.5 text-primary" />
+                      <span className="text-[10px] font-black uppercase text-primary">Corsista: {n.metadata.traineeName}</span>
+                    </div>
+                  )}
+
                   {n.metadata?.reply && (
                     <div className="mt-4 p-4 bg-primary/[0.03] border border-primary/10 rounded-2xl relative animate-in slide-in-from-top-2">
                       <div className="absolute -top-3 left-6 px-2 bg-white text-[9px] font-black uppercase text-primary border rounded-full flex items-center gap-1.5 shadow-sm">
@@ -631,6 +640,45 @@ export default function NotificationsPage() {
                     </div>
                   </div>
                 </div>
+
+                {selectedManageItem?.traineeDetails && (
+                  <div className="space-y-4 pt-4 border-t border-dashed">
+                    <h4 className="text-[10px] font-black uppercase text-primary flex items-center gap-2 tracking-widest">
+                      <Users className="h-3 w-3" /> Dati Anagrafici Corsista
+                    </h4>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-6 rounded-[2rem] border border-slate-100 shadow-inner">
+                      <div className="space-y-1">
+                        <Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Nominativo</Label>
+                        <p className="text-sm font-black uppercase text-slate-800">{selectedManageItem.traineeDetails.name}</p>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Mansione</Label>
+                        <p className="text-xs font-bold uppercase text-slate-600">{selectedManageItem.traineeDetails.jobRole || 'N/D'}</p>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Luogo e Data Nascita</Label>
+                        <p className="text-xs font-medium uppercase text-slate-600">
+                          {selectedManageItem.traineeDetails.birthPlace || 'N/D'} • {selectedManageItem.traineeDetails.birthDate ? format(parseISO(selectedManageItem.traineeDetails.birthDate), 'dd-MM-yyyy') : 'N/D'}
+                        </p>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Contatti</Label>
+                        <div className="flex flex-col gap-1 mt-1">
+                          {selectedManageItem.traineeDetails.email && (
+                            <span className="text-[10px] font-medium flex items-center gap-1.5 text-primary lowercase">
+                              <Mail className="h-3 w-3" /> {selectedManageItem.traineeDetails.email}
+                            </span>
+                          )}
+                          {selectedManageItem.traineeDetails.phone && (
+                            <span className="text-[10px] font-medium flex items-center gap-1.5 text-slate-600">
+                              <Phone className="h-3 w-3" /> {selectedManageItem.traineeDetails.phone}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 <div className="p-6 bg-primary/5 rounded-[2rem] border border-primary/10 space-y-4">
                   <div className="flex items-center justify-between"><div className="flex items-center gap-2 text-primary font-black uppercase text-[10px] tracking-widest"><RefreshCw className="h-4 w-4" /> Auto-Rinnovo Ricorsivo</div><Switch checked={syncFuture} onCheckedChange={setSyncFuture} /></div>
