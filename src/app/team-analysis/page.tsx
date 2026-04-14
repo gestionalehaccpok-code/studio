@@ -36,6 +36,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { Contract } from "@/lib/types";
 
 type SortConfig = {
   key: string;
@@ -69,6 +70,35 @@ export default function TeamAnalysisPage() {
   const isSuperadmin = currentUserProfile?.role === 'superadmin';
   const isCapoArea = currentUserProfile?.role === 'capo area';
 
+  /**
+   * Calcola il valore lordo reale di un contratto calcolando l'IVA su ogni singola riga
+   * dopo aver applicato lo sconto/maggiorazione globale.
+   */
+  const calculateTotalLordo = (j: Contract) => {
+    const items = j.items || [];
+    const adjType = j.adjustmentType || 'none';
+    const adjPerc = j.adjustmentPercentage || 0;
+    const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1);
+
+    let totalTaxable = 0;
+    let totalVat = 0;
+
+    items.forEach(item => {
+      const billableCount = (item.trainees && item.trainees.length > 0) 
+        ? item.trainees.filter(t => !t.isFree).length 
+        : item.qty;
+      
+      const itemBase = item.price * billableCount;
+      const itemAdjustedTaxable = itemBase * adjFactor;
+      const itemVat = itemAdjustedTaxable * ((item.taxRate ?? 22) / 100);
+
+      totalTaxable += itemAdjustedTaxable;
+      totalVat += itemVat;
+    });
+
+    return totalTaxable + totalVat;
+  };
+
   // Security check: allow superadmin and capo area
   useEffect(() => {
     if (isMounted && currentUserProfile && !['superadmin', 'capo area'].includes(currentUserProfile.role)) {
@@ -81,7 +111,7 @@ export default function TeamAnalysisPage() {
 
     const start = startOfDay(parseISO(startDate));
     const end = endOfDay(parseISO(endDate));
-    const now = new Date();
+    const now = startOfDay(new Date());
 
     const managedIds = currentUserProfile.managedConsultantIds || [];
     
@@ -108,17 +138,13 @@ export default function TeamAnalysisPage() {
         // Include contratti attivi e archiviati nel calcolo delle performance
         const periodJobs = myJobs.filter(j => {
           if (j.status === 'draft' || j.status === 'scheduled') return false;
-          return isWithinInterval(parseISO(j.startDate), { start, end });
+          const jDate = parseISO(j.startDate);
+          return isWithinInterval(jDate, { start, end });
         });
 
-        // Fatturato Periodo: Imponibile + IVA 22%
-        const fatturato = periodJobs.reduce((acc, j) => {
-          const taxable = j.value || 0;
-          const lordo = taxable + (taxable * 0.22);
-          return acc + lordo;
-        }, 0);
+        // Calcolo Fatturato e Incassato con precisione IVA
+        const fatturato = periodJobs.reduce((acc, j) => acc + calculateTotalLordo(j), 0);
         
-        // Calcolo Incassato reale sui contratti del periodo
         const incassato = periodJobs.reduce((acc, j) => {
           const collected = (j.initialPayment || 0) + 
                             (j.payments || []).reduce((pAcc, p) => pAcc + p.amount, 0) + 
@@ -130,10 +156,8 @@ export default function TeamAnalysisPage() {
         let insoluti = 0;
 
         myJobs.forEach(j => {
-          // Monitora incassi sia su contratti attivi che archiviati
           if (j.status !== 'active' && j.status !== 'archived') return;
-          const taxable = j.value || 0;
-          const totalLordo = taxable + (taxable * 0.22);
+          const totalLordo = calculateTotalLordo(j);
           const collected = (j.initialPayment || 0) + 
                             (j.payments || []).reduce((pAcc, p) => pAcc + p.amount, 0) + 
                             (j.installments || []).filter(i => i.paid).reduce((iAcc, inst) => iAcc + inst.amount, 0);
@@ -144,7 +168,7 @@ export default function TeamAnalysisPage() {
             const daysPassed = differenceInDays(now, jobDate);
             if (daysPassed > 60) {
               insoluti += residual;
-            } else if (isWithinInterval(jobDate, { start, end })) {
+            } else {
               daIncassare += residual;
             }
           }
@@ -160,7 +184,7 @@ export default function TeamAnalysisPage() {
               const d = parseISO(item.plannedDeadline);
               if (isWithinInterval(d, { start, end })) {
                 if (item.status === 'completed') scadenzeEseguite++;
-                else scadenzeAttesa++;
+                else if (item.status === 'pending' || item.status === 'in_progress') scadenzeAttesa++;
               }
             });
           });
@@ -250,7 +274,7 @@ export default function TeamAnalysisPage() {
                 <Target className="h-6 w-6 text-primary" /> 
                 {isSuperadmin ? "Performance Globali Team" : "Performance Mio Team"}
               </CardTitle>
-              <CardDescription className="text-[10px] font-bold uppercase">Dati comprensivi di contratti attivi e archiviati • Al lordo IVA (22%)</CardDescription>
+              <CardDescription className="text-[10px] font-bold uppercase">Dati comprensivi di contratti attivi e archiviati • Calcolo IVA analitico per riga</CardDescription>
             </div>
             <Badge className="bg-primary text-white font-black px-3 h-6 uppercase text-[10px]">
               {isSuperadmin ? "Superadmin Analysis" : "Capo Area Analysis"}
