@@ -6,9 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Settings2, BookOpen, Trash2, Edit2, Tag, FolderPlus, X, ChevronRight, ClipboardCheck, FlaskConical, Droplets, Pizza, Users, ShieldCheck, Mail, UserPlus, Check, Info, MoreVertical, Layers, Clock, Infinity as InfinityIcon, CalendarDays, KeyRound, AlertTriangle, Eye, EyeOff, Search, LayoutGrid, CreditCard, Link2, ExternalLink, Phone, Server, CheckCircle2, Percent, Euro, ListTodo, GripVertical, ChevronUp, ChevronDown } from "lucide-react";
+import { Plus, Settings2, BookOpen, Trash2, Edit2, Tag, FolderPlus, X, ChevronRight, ClipboardCheck, FlaskConical, Droplets, Pizza, Users, ShieldCheck, Mail, UserPlus, Check, Info, MoreVertical, Layers, Clock, Infinity as InfinityIcon, CalendarDays, KeyRound, AlertTriangle, Eye, EyeOff, Search, LayoutGrid, CreditCard, Link2, ExternalLink, Phone, Server, CheckCircle2, Percent, Euro, ListTodo, GripVertical, ChevronUp, ChevronDown, Building2, Globe, Landmark } from "lucide-react";
 import { useState, useEffect, useMemo } from "react";
-import { Service, ServiceType, PredefinedAnalysis, InspectionSettings, User, UserRole, Category, PaymentSettings, MailSettings, ChecklistTemplate } from "@/lib/types";
+import { Service, ServiceType, PredefinedAnalysis, InspectionSettings, User, UserRole, Category, PaymentSettings, MailSettings, ChecklistTemplate, CompanySettings } from "@/lib/types";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -36,6 +36,7 @@ export default function SettingsPage() {
     checklistTemplates,
     paymentSettings,
     mailSettings,
+    companySettings,
     addService, 
     updateService, 
     deleteService, 
@@ -47,7 +48,8 @@ export default function SettingsPage() {
     deleteChecklistTemplate,
     setInspectionSettings,
     setPaymentSettings,
-    setMailSettings
+    setMailSettings,
+    setCompanySettings
   } = useServices();
   const { users, addUser, updateUser, deleteUser } = useUsers();
   const { user: authUser } = useUser();
@@ -81,11 +83,14 @@ export default function SettingsPage() {
   const [stripeForm, setStripeForm] = useState<PaymentSettings["stripe"]>(paymentSettings.stripe);
   // Mail Settings State
   const [mailForm, setMailForm] = useState<MailSettings>(mailSettings);
+  // Company Settings State
+  const [companyForm, setCompanyForm] = useState<CompanySettings>(companySettings);
 
   useEffect(() => {
     if (paymentSettings) setStripeForm(paymentSettings.stripe);
     if (mailSettings) setMailForm(mailSettings);
-  }, [paymentSettings, mailSettings]);
+    if (companySettings) setCompanyForm(companySettings);
+  }, [paymentSettings, mailSettings, companySettings]);
 
   // Active Category View
   const [viewingCategory, setViewingCategory] = useState<Category | null>(null);
@@ -206,6 +211,11 @@ export default function SettingsPage() {
   const handleSaveMail = () => {
     setMailSettings(mailForm);
     toast({ title: "Server Mail Configurato", description: "Le impostazioni SMTP sono state salvate." });
+  };
+
+  const handleSaveCompany = () => {
+    setCompanySettings(companyForm);
+    toast({ title: "Dati Aziendali Salvati", description: "I dati verranno utilizzati in tutti i documenti generati." });
   };
 
   const openEditUser = (u: User) => {
@@ -344,8 +354,11 @@ export default function SettingsPage() {
           </div>
         </div>
 
-        <Tabs defaultValue="team" className="space-y-6">
+        <Tabs defaultValue="company" className="space-y-6">
           <TabsList className="bg-white border p-1 h-12 shadow-sm rounded-xl">
+            <TabsTrigger value="company" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
+              <Building2 className="h-4 w-4" /> Azienda
+            </TabsTrigger>
             <TabsTrigger value="team" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">
               <Users className="h-4 w-4" /> Gestione Team
             </TabsTrigger>
@@ -365,6 +378,68 @@ export default function SettingsPage() {
               <CreditCard className="h-4 w-4" /> Pagamenti
             </TabsTrigger>
           </TabsList>
+
+          <TabsContent value="company" className="animate-in fade-in-50 duration-500">
+            <Card className="border-none shadow-sm overflow-hidden">
+              <CardHeader className="bg-white border-b">
+                <CardTitle className="text-lg font-bold flex items-center gap-2">
+                  <Building2 className="h-5 w-5 text-primary" /> Dati Aziendali Master
+                </CardTitle>
+                <CardDescription>Inserisci i dati legali e fiscali di Chemichal S.p.A. Questi verranno stampati su tutti i documenti (preventivi, contratti, verbali).</CardDescription>
+              </CardHeader>
+              <CardContent className="p-8 space-y-8">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Ragione Sociale</Label>
+                    <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={companyForm.name} onChange={e => setCompanyForm({...companyForm, name: e.target.value})} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">P.IVA / C.F.</Label>
+                    <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={companyForm.vatNumber} onChange={e => setCompanyForm({...companyForm, vatNumber: e.target.value, fiscalCode: e.target.value})} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Telefono Centrale</Label>
+                    <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={companyForm.phone} onChange={e => setCompanyForm({...companyForm, phone: e.target.value})} />
+                  </div>
+                  <div className="md:col-span-2 space-y-2">
+                    <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Indirizzo Sede Legale</Label>
+                    <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={companyForm.legalAddress} onChange={e => setCompanyForm({...companyForm, legalAddress: e.target.value})} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Comune</Label>
+                    <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={companyForm.city} onChange={e => setCompanyForm({...companyForm, city: e.target.value})} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Provincia</Label>
+                    <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" maxLength={2} value={companyForm.province} onChange={e => setCompanyForm({...companyForm, province: e.target.value.toUpperCase()})} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">CAP</Label>
+                    <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" maxLength={5} value={companyForm.zip} onChange={e => setCompanyForm({...companyForm, zip: e.target.value})} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Sito Web</Label>
+                    <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={companyForm.website} onChange={e => setCompanyForm({...companyForm, website: e.target.value})} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Email Pubblica</Label>
+                    <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={companyForm.email} onChange={e => setCompanyForm({...companyForm, email: e.target.value})} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Email PEC</Label>
+                    <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={companyForm.pec} onChange={e => setCompanyForm({...companyForm, pec: e.target.value})} />
+                  </div>
+                  <div className="md:col-span-2 space-y-2">
+                    <Label className="text-[10px] font-black uppercase text-primary ml-1 flex items-center gap-2"><Landmark className="h-3 w-3" /> IBAN per Pagamenti</Label>
+                    <Input className="h-11 rounded-xl bg-primary/5 border-none shadow-inner font-mono text-xs font-black text-primary" value={companyForm.iban} onChange={e => setCompanyForm({...companyForm, iban: e.target.value.replace(/\s/g, '').toUpperCase()})} />
+                  </div>
+                </div>
+              </CardContent>
+              <CardFooter className="p-8 bg-slate-50/50 border-t flex justify-end">
+                <Button onClick={handleSaveCompany} className="rounded-xl font-black px-10 h-12 shadow-lg shadow-primary/20">Salva Dati Azienda</Button>
+              </CardFooter>
+            </Card>
+          </TabsContent>
 
           <TabsContent value="team" className="animate-in fade-in-50 duration-500">
             <Card className="border-none shadow-sm overflow-hidden">

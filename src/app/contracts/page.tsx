@@ -116,8 +116,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-const IBAN_CHEMICHAL = "IT26T0542441990000000155732";
-
 const DEFAULT_GLOBAL_CHECKLIST: OperationalChecklistItem[] = [];
 
 function addWorkingDays(date: Date, days: number): Date {
@@ -137,7 +135,7 @@ export default function ContrattiPage() {
   const { clients: allClients, isLoading: isClientsLoading, addClient } = useClients();
   const { users: allUsers, isLoading: isUsersLoading } = useUsers();
   const { quotes } = useQuotes();
-  const { services: catalogServices, categories, checklistTemplates, mailSettings } = useServices();
+  const { services: catalogServices, categories, checklistTemplates, mailSettings, companySettings } = useServices();
   const { addNotification } = useNotifications();
   const { user: authUser } = useUser();
   const storage = useStorage();
@@ -2700,11 +2698,11 @@ export default function ContrattiPage() {
                         <div className="flex justify-between items-start border-b-2 border-primary pb-8 mb-10">
                           <div className="space-y-2">
                             {logo && <img src={logo.imageUrl} alt="Logo" width="160" className="mb-4 object-contain" />}
-                            <h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2>
+                            <h2 className="text-2xl font-black text-primary uppercase leading-tight">{companySettings.name}</h2>
                             <div className="text-[9px] font-medium leading-relaxed text-slate-500 max-w-[300px]">
-                              Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
-                              P.IVA 01787260767 - Numero Verde 800980404<br />
-                              Email: info@chemichal.net - Web: www.chemichal.net
+                              Sede Legale: {companySettings.legalAddress} {companySettings.zip} {companySettings.city} ({companySettings.province})<br />
+                              P.IVA {companySettings.vatNumber} - Numero Verde {companySettings.phone}<br />
+                              Email: {companySettings.email} - Web: {companySettings.website}
                             </div>
                           </div>
                           <div className="text-right space-y-1">
@@ -2733,7 +2731,7 @@ export default function ContrattiPage() {
                                   <p className="text-sm font-black text-slate-800 uppercase">{creator?.name}</p>
                                   <p className="text-[9px] font-medium text-slate-400 lowercase">{creator?.email}</p>
                                   {creator?.phone && <p className="text-[9px] font-medium text-slate-400">{creator?.phone}</p>}
-                                  <p className="text-[10px] font-medium text-slate-500 mt-1">Chemichal S.p.A.</p>
+                                  <p className="text-[10px] font-medium text-slate-500 mt-1">{companySettings.name}</p>
                                 </>
                               );
                             })()}
@@ -2787,8 +2785,8 @@ export default function ContrattiPage() {
                               <p className="text-[10px] font-black uppercase text-slate-700">{selectedViewContract?.paymentMethod?.replace('_', ' ')}</p>
                               {selectedViewContract?.paymentMethod === 'bonifico' && (
                                 <div className="mt-2 space-y-1">
-                                  <p className="text-[9px] text-slate-500 font-bold uppercase">Coordinate Bancarie Chemichal S.p.A.</p>
-                                  <p className="text-xs font-mono font-bold text-primary">{IBAN_CHEMICHAL}</p>
+                                  <p className="text-[9px] text-slate-500 font-bold uppercase">Coordinate Bancarie {companySettings.name}</p>
+                                  <p className="text-xs font-mono font-bold text-primary">{companySettings.iban}</p>
                                 </div>
                               )}
                               
@@ -2870,7 +2868,7 @@ export default function ContrattiPage() {
                             )}
                           </div>
                           <div className="flex-1 text-right">
-                            <p className="text-[9px] font-black uppercase text-slate-400 mb-12 tracking-widest">Per Accettazione Chemichal S.p.A.</p>
+                            <p className="text-[9px] font-black uppercase text-slate-400 mb-12 tracking-widest">Per Accettazione {companySettings.name}</p>
                             <p className="text-sm font-black text-slate-800 uppercase">{allUsers.find(u => u.id === selectedViewContract?.createdBy)?.name}</p>
                           </div>
                         </div>

@@ -381,6 +381,22 @@ export interface MailSettings {
   pass: string;
 }
 
+export interface CompanySettings {
+  name: string;
+  legalAddress: string;
+  city: string;
+  province: string;
+  zip: string;
+  vatNumber: string;
+  fiscalCode: string;
+  email: string;
+  pec: string;
+  phone: string;
+  website: string;
+  iban: string;
+  logoUrl?: string;
+}
+
 export interface Category {
   id: string;
   name: string;

@@ -1,7 +1,8 @@
+
 "use client";
 
 import React, { createContext, useContext, useMemo } from 'react';
-import { Service, Category, InspectionSettings, PaymentSettings, MailSettings, ChecklistTemplate } from '@/lib/types';
+import { Service, Category, InspectionSettings, PaymentSettings, MailSettings, ChecklistTemplate, CompanySettings } from '@/lib/types';
 import { useFirestore, useCollection, useUser, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, doc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
@@ -14,6 +15,7 @@ interface ServicesContextType {
   checklistTemplates: ChecklistTemplate[];
   paymentSettings: PaymentSettings;
   mailSettings: MailSettings;
+  companySettings: CompanySettings;
   isLoading: boolean;
   addService: (service: Service) => void;
   updateService: (id: string, service: Service) => void;
@@ -27,6 +29,7 @@ interface ServicesContextType {
   setInspectionSettings: (settings: InspectionSettings) => void;
   setPaymentSettings: (settings: PaymentSettings) => void;
   setMailSettings: (settings: MailSettings) => void;
+  setCompanySettings: (settings: CompanySettings) => void;
 }
 
 const ServicesContext = createContext<ServicesContextType | undefined>(undefined);
@@ -56,6 +59,21 @@ const DEFAULT_MAIL_SETTINGS: MailSettings = {
   pass: ""
 };
 
+const DEFAULT_COMPANY_SETTINGS: CompanySettings = {
+  name: "Chemichal S.p.A.",
+  legalAddress: "Vico III° Santa Sofia, snc",
+  city: "Teana",
+  province: "PZ",
+  zip: "85032",
+  vatNumber: "01787260767",
+  fiscalCode: "01787260767",
+  email: "info@chemichal.net",
+  pec: "chemical@pec.it",
+  phone: "800980404",
+  website: "www.chemichal.net",
+  iban: "IT26T0542441990000000155732"
+};
+
 export function ServicesProvider({ children }: { children: React.ReactNode }) {
   const firestore = useFirestore();
   const { user: authUser } = useUser();
@@ -66,6 +84,7 @@ export function ServicesProvider({ children }: { children: React.ReactNode }) {
   const settingsRef = useMemoFirebase(() => (!firestore || !authUser) ? null : doc(firestore, 'system', 'inspection_settings'), [firestore, authUser]);
   const paymentRef = useMemoFirebase(() => (!firestore || !authUser) ? null : doc(firestore, 'system', 'payment_settings'), [firestore, authUser]);
   const mailRef = useMemoFirebase(() => (!firestore || !authUser) ? null : doc(firestore, 'system', 'mail_settings'), [firestore, authUser]);
+  const companyRef = useMemoFirebase(() => (!firestore || !authUser) ? null : doc(firestore, 'system', 'company_settings'), [firestore, authUser]);
 
   const { data: services, isLoading: isLoadingServices } = useCollection<Service>(servicesQuery);
   const { data: categories, isLoading: isLoadingCategories } = useCollection<Category>(categoriesQuery);
@@ -73,10 +92,12 @@ export function ServicesProvider({ children }: { children: React.ReactNode }) {
   const { data: inspectionSettingsData, isLoading: isLoadingSettings } = useDoc<InspectionSettings>(settingsRef);
   const { data: paymentSettingsData, isLoading: isLoadingPayment } = useDoc<PaymentSettings>(paymentRef);
   const { data: mailSettingsData, isLoading: isLoadingMail } = useDoc<MailSettings>(mailRef);
+  const { data: companySettingsData, isLoading: isLoadingCompany } = useDoc<CompanySettings>(companyRef);
 
   const inspectionSettings = inspectionSettingsData || DEFAULT_INSPECTION_SETTINGS;
   const paymentSettings = paymentSettingsData || DEFAULT_PAYMENT_SETTINGS;
   const mailSettings = mailSettingsData || DEFAULT_MAIL_SETTINGS;
+  const companySettings = companySettingsData || DEFAULT_COMPANY_SETTINGS;
 
   const addService = (service: Service) => {
     if (!firestore) return;
@@ -228,7 +249,20 @@ export function ServicesProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const isLoading = isLoadingServices || isLoadingCategories || isLoadingSettings || isLoadingPayment || isLoadingMail || isLoadingTemplates;
+  const setCompanySettings = (settings: CompanySettings) => {
+    if (!firestore) return;
+    const docRef = doc(firestore, 'system', 'company_settings');
+    const cleanData = JSON.parse(JSON.stringify(settings));
+    setDoc(docRef, cleanData).catch(async () => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: docRef.path,
+        operation: 'update',
+        requestResourceData: cleanData,
+      }));
+    });
+  };
+
+  const isLoading = isLoadingServices || isLoadingCategories || isLoadingSettings || isLoadingPayment || isLoadingMail || isLoadingTemplates || isLoadingCompany;
 
   return (
     <ServicesContext.Provider value={{ 
@@ -238,6 +272,7 @@ export function ServicesProvider({ children }: { children: React.ReactNode }) {
       checklistTemplates: checklistTemplates || [],
       paymentSettings,
       mailSettings,
+      companySettings,
       isLoading,
       addService, 
       updateService, 
@@ -250,7 +285,8 @@ export function ServicesProvider({ children }: { children: React.ReactNode }) {
       deleteChecklistTemplate,
       setInspectionSettings,
       setPaymentSettings,
-      setMailSettings
+      setMailSettings,
+      setCompanySettings
     }}>
       {children}
     </ServicesContext.Provider>
