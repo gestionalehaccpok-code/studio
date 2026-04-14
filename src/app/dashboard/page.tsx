@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -193,7 +192,7 @@ export default function DashboardPage() {
         const totalLordo = calculateTotalLordoForContract(job);
         const initial = job.initialPayment || 0;
         const extraPayments = (job.payments || []).reduce((acc, p) => acc + p.amount, 0);
-        const paidInstallments = (job.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
+        const paidInstallments = (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
         const residual = Math.max(0, totalLordo - (initial + extraPayments + paidInstallments));
 
         if (residual > 0.01) {
