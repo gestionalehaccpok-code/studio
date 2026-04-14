@@ -79,15 +79,39 @@ export default function SettingsPage() {
   const [editingChecklist, setEditingChecklist] = useState<ChecklistTemplate | null>(null);
   const [showPassword, setShowPassword] = useState(false);
 
-  // Stripe Settings State
-  const [stripeForm, setStripeForm] = useState<PaymentSettings["stripe"]>(paymentSettings.stripe);
-  // Mail Settings State
-  const [mailForm, setMailForm] = useState<MailSettings>(mailSettings);
-  // Company Settings State
-  const [companyForm, setCompanyForm] = useState<CompanySettings>(companySettings);
+  // Form states initialized with empty defaults to prevent controlled/uncontrolled warnings
+  const [stripeForm, setStripeForm] = useState<PaymentSettings["stripe"]>({
+    enabled: false,
+    publicKey: "",
+    secretKey: "",
+    webhookSecret: "",
+    mode: 'test'
+  });
+  const [mailForm, setMailForm] = useState<MailSettings>({
+    enabled: false,
+    host: "",
+    port: 465,
+    secure: true,
+    user: "",
+    pass: ""
+  });
+  const [companyForm, setCompanyForm] = useState<CompanySettings>({
+    name: "",
+    legalAddress: "",
+    city: "",
+    province: "",
+    zip: "",
+    vatNumber: "",
+    fiscalCode: "",
+    email: "",
+    pec: "",
+    phone: "",
+    website: "",
+    iban: ""
+  });
 
   useEffect(() => {
-    if (paymentSettings) setStripeForm(paymentSettings.stripe);
+    if (paymentSettings?.stripe) setStripeForm(paymentSettings.stripe);
     if (mailSettings) setMailForm(mailSettings);
     if (companySettings) setCompanyForm(companySettings);
   }, [paymentSettings, mailSettings, companySettings]);
@@ -391,47 +415,47 @@ export default function SettingsPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   <div className="space-y-2">
                     <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Ragione Sociale</Label>
-                    <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={companyForm.name} onChange={e => setCompanyForm({...companyForm, name: e.target.value})} />
+                    <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={companyForm.name || ""} onChange={e => setCompanyForm({...companyForm, name: e.target.value})} />
                   </div>
                   <div className="space-y-2">
                     <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">P.IVA / C.F.</Label>
-                    <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={companyForm.vatNumber} onChange={e => setCompanyForm({...companyForm, vatNumber: e.target.value, fiscalCode: e.target.value})} />
+                    <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={companyForm.vatNumber || ""} onChange={e => setCompanyForm({...companyForm, vatNumber: e.target.value, fiscalCode: e.target.value})} />
                   </div>
                   <div className="space-y-2">
                     <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Telefono Centrale</Label>
-                    <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={companyForm.phone} onChange={e => setCompanyForm({...companyForm, phone: e.target.value})} />
+                    <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={companyForm.phone || ""} onChange={e => setCompanyForm({...companyForm, phone: e.target.value})} />
                   </div>
                   <div className="md:col-span-2 space-y-2">
                     <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Indirizzo Sede Legale</Label>
-                    <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={companyForm.legalAddress} onChange={e => setCompanyForm({...companyForm, legalAddress: e.target.value})} />
+                    <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={companyForm.legalAddress || ""} onChange={e => setCompanyForm({...companyForm, legalAddress: e.target.value})} />
                   </div>
                   <div className="space-y-2">
                     <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Comune</Label>
-                    <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={companyForm.city} onChange={e => setCompanyForm({...companyForm, city: e.target.value})} />
+                    <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={companyForm.city || ""} onChange={e => setCompanyForm({...companyForm, city: e.target.value})} />
                   </div>
                   <div className="space-y-2">
                     <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Provincia</Label>
-                    <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" maxLength={2} value={companyForm.province} onChange={e => setCompanyForm({...companyForm, province: e.target.value.toUpperCase()})} />
+                    <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" maxLength={2} value={companyForm.province || ""} onChange={e => setCompanyForm({...companyForm, province: e.target.value.toUpperCase()})} />
                   </div>
                   <div className="space-y-2">
                     <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">CAP</Label>
-                    <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" maxLength={5} value={companyForm.zip} onChange={e => setCompanyForm({...companyForm, zip: e.target.value})} />
+                    <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" maxLength={5} value={companyForm.zip || ""} onChange={e => setCompanyForm({...companyForm, zip: e.target.value})} />
                   </div>
                   <div className="space-y-2">
                     <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Sito Web</Label>
-                    <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={companyForm.website} onChange={e => setCompanyForm({...companyForm, website: e.target.value})} />
+                    <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={companyForm.website || ""} onChange={e => setCompanyForm({...companyForm, website: e.target.value})} />
                   </div>
                   <div className="space-y-2">
                     <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Email Pubblica</Label>
-                    <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={companyForm.email} onChange={e => setCompanyForm({...companyForm, email: e.target.value})} />
+                    <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={companyForm.email || ""} onChange={e => setCompanyForm({...companyForm, email: e.target.value})} />
                   </div>
                   <div className="space-y-2">
                     <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Email PEC</Label>
-                    <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={companyForm.pec} onChange={e => setCompanyForm({...companyForm, pec: e.target.value})} />
+                    <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={companyForm.pec || ""} onChange={e => setCompanyForm({...companyForm, pec: e.target.value})} />
                   </div>
                   <div className="md:col-span-2 space-y-2">
                     <Label className="text-[10px] font-black uppercase text-primary ml-1 flex items-center gap-2"><Landmark className="h-3 w-3" /> IBAN per Pagamenti</Label>
-                    <Input className="h-11 rounded-xl bg-primary/5 border-none shadow-inner font-mono text-xs font-black text-primary" value={companyForm.iban} onChange={e => setCompanyForm({...companyForm, iban: e.target.value.replace(/\s/g, '').toUpperCase()})} />
+                    <Input className="h-11 rounded-xl bg-primary/5 border-none shadow-inner font-mono text-xs font-black text-primary" value={companyForm.iban || ""} onChange={e => setCompanyForm({...companyForm, iban: e.target.value.replace(/\s/g, '').toUpperCase()})} />
                   </div>
                 </div>
               </CardContent>
@@ -542,7 +566,7 @@ export default function SettingsPage() {
                     <Input 
                       placeholder="Nuova categoria..." 
                       className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" 
-                      value={newCategoryName}
+                      value={newCategoryName || ""}
                       onChange={e => setNewCategoryName(e.target.value)}
                     />
                     <Button onClick={handleAddCategory} className="h-10 w-10 p-0 rounded-xl">
@@ -558,7 +582,7 @@ export default function SettingsPage() {
                               <Input 
                                 autoFocus
                                 className="h-8 text-xs font-bold" 
-                                value={renamedCategoryName}
+                                value={renamedCategoryName || ""}
                                 onChange={e => setRenamedCategoryName(e.target.value)}
                                 onKeyDown={e => e.key === 'Enter' && handleSaveRename()}
                               />
@@ -777,7 +801,7 @@ export default function SettingsPage() {
                     <p className="text-[10px] text-muted-foreground font-medium">Abilita o disabilita l'invio automatico</p>
                   </div>
                   <Switch 
-                    checked={mailForm.enabled} 
+                    checked={mailForm.enabled || false} 
                     onCheckedChange={(val) => setMailForm({...mailForm, enabled: val})}
                   />
                 </div>
@@ -820,7 +844,7 @@ export default function SettingsPage() {
                         value={mailForm.pass || ""}
                         onChange={e => setMailForm({...mailForm, pass: e.target.value})}
                       />
-                      <Button variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2" onClick={() => setShowPassword(!showPassword)}>
+                      <Button variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8 text-slate-400" onClick={() => setShowPassword(!showPassword)}>
                         {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                       </Button>
                     </div>
@@ -830,7 +854,7 @@ export default function SettingsPage() {
                 <div className="flex items-center space-x-2 p-2">
                   <Checkbox 
                     id="secure" 
-                    checked={mailForm.secure} 
+                    checked={mailForm.secure || false} 
                     onCheckedChange={(val) => setMailForm({...mailForm, secure: !!val})} 
                   />
                   <Label htmlFor="secure" className="text-xs font-bold text-slate-600 cursor-pointer uppercase">Usa connessione sicura (SSL/TLS)</Label>
@@ -857,7 +881,7 @@ export default function SettingsPage() {
                     <p className="text-[10px] text-muted-foreground font-medium">Abilita il modulo Stripe nel sistema</p>
                   </div>
                   <Switch 
-                    checked={stripeForm.enabled} 
+                    checked={stripeForm.enabled || false} 
                     onCheckedChange={(val) => setStripeForm({...stripeForm, enabled: val})}
                   />
                 </div>
@@ -882,7 +906,7 @@ export default function SettingsPage() {
                         value={stripeForm.secretKey || ""}
                         onChange={e => setStripeForm({...stripeForm, secretKey: e.target.value})}
                       />
-                      <Button variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2" onClick={() => setShowPassword(!showPassword)}>
+                      <Button variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8 text-slate-400" onClick={() => setShowPassword(!showPassword)}>
                         {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                       </Button>
                     </div>
@@ -963,7 +987,7 @@ export default function SettingsPage() {
                   <Input 
                     placeholder="Aggiungi nuovo compito..." 
                     className="h-11 rounded-xl bg-slate-50 border-none shadow-inner" 
-                    value={newCheckItem}
+                    value={newCheckItem || ""}
                     onChange={e => setNewCheckItem(e.target.value)}
                     onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), handleAddCheckItem())}
                   />
@@ -1201,7 +1225,7 @@ export default function SettingsPage() {
                       type="number" 
                       className="h-11 pl-9 rounded-xl bg-primary/5 border-none shadow-inner font-black text-primary" 
                       value={serviceForm.taxRate ?? 22} 
-                      onChange={e => setServiceForm({...serviceForm, taxRate: parseInt(e.target.value) ?? 0})} 
+                      onChange={e => setServiceForm({...serviceForm, taxRate: parseInt(e.target.value) || 0})} 
                     />
                   </div>
                 </div>
