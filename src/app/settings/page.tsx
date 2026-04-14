@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -435,7 +434,7 @@ export default function SettingsPage() {
                 <CardTitle className="text-lg font-bold flex items-center gap-2">
                   <Building2 className="h-5 w-5 text-primary" /> Dati Aziendali Master
                 </CardTitle>
-                <CardDescription>Inserisci i dati legali e fiscali di Chemichal S.p.A. Questi verranno stampati su tutti i documenti.</CardDescription>
+                <CardDescription>inserisci i dati aziendali</CardDescription>
               </CardHeader>
               <CardContent className="p-8 space-y-10">
                 {/* Sezione Logo */}
