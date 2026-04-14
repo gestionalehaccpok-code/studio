@@ -76,7 +76,6 @@ import { sendOtpEmail } from "@/app/lib/mail-actions";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
-import Image from "next/image";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 
 const DEFAULT_CHECKLIST: ChecklistItem[] = [
@@ -95,7 +94,7 @@ export default function InspectionsPage() {
   const { user: authUser } = useUser();
   const { reports, isLoading: isReportsLoading, addReport, updateReport, deleteReport } = useInspections();
   const { addNotification } = useNotifications();
-  const { inspectionSettings, mailSettings } = useServices();
+  const { inspectionSettings, mailSettings, companySettings } = useServices();
   const { toast } = useToast();
   
   // States
@@ -471,7 +470,7 @@ export default function InspectionsPage() {
     });
   };
 
-  const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
+  const currentLogo = companySettings.logoUrl || PlaceHolderImages.find(img => img.id === 'chemichal-logo')?.imageUrl;
 
   return (
     <DashboardLayout>
@@ -697,7 +696,7 @@ export default function InspectionsPage() {
                     {inspectionData.checklist.map((item, idx) => (
                       <Card key={idx} className="rounded-3xl border-none shadow-lg bg-white overflow-hidden group hover:ring-2 ring-primary/5 transition-all">
                         <CardContent className="p-6 flex items-center justify-between gap-6">
-                          <div className="flex-1"><p className="text-sm font-black uppercase text-slate-700">{item.label}</p><Input placeholder="Aggiungi osservazioni specifiche..." className="h-8 text-[10px] mt-2 bg-slate-50 border-none shadow-inner" value={item.notes} onChange={(e) => { const nl = [...inspectionData.checklist]; nl[idx].notes = e.target.value; setInspectionData({...inspectionData, checklist: nl}); }} /></div>
+                          <div className="flex-1"><p className="text-sm font-black uppercase text-slate-700">{item.label}</p><Input placeholder="Aggiungi osservazioni specifiche..." className="h-8 text-[10px] mt-2 bg-slate-50 border-none shadow-inner" value={item.notes || ""} onChange={(e) => { const nl = [...inspectionData.checklist]; nl[idx].notes = e.target.value; setInspectionData({...inspectionData, checklist: nl}); }} /></div>
                           <RadioGroup value={item.status} onValueChange={(v: any) => { const nl = [...inspectionData.checklist]; nl[idx].status = v; setInspectionData({...inspectionData, checklist: nl}); }} className="flex gap-2">
                             <div className={cn("px-4 py-2 rounded-xl cursor-pointer border-2 transition-all", item.status === 'conforme' ? "bg-green-600 border-green-600 text-white shadow-lg shadow-green-100" : "bg-white border-slate-100 text-slate-400")} onClick={() => { const nl = [...inspectionData.checklist]; nl[idx].status = 'conforme'; setInspectionData({...inspectionData, checklist: nl}); }}><Label className="text-[9px] font-black uppercase cursor-pointer">Conforme</Label></div>
                             <div className={cn("px-4 py-2 rounded-xl cursor-pointer border-2 transition-all", item.status === 'non_conforme' ? "bg-red-600 border-red-600 text-white shadow-lg shadow-red-100" : "bg-white border-slate-100 text-slate-400")} onClick={() => { const nl = [...inspectionData.checklist]; nl[idx].status = 'non_conforme'; setInspectionData({...inspectionData, checklist: nl}); }}><Label className="text-[9px] font-black uppercase cursor-pointer">Non Conforme</Label></div>
@@ -742,11 +741,11 @@ export default function InspectionsPage() {
                               </div>
                               <div className="space-y-1.5">
                                 <Label className="text-[9px] uppercase font-black ml-1">Punto di Prelievo</Label>
-                                <Input placeholder="es. Bancone, Affettatrice..." value={t.pointDescription} onChange={(e) => { const nl = [...inspectionData.tamponi]; nl[i].pointDescription = e.target.value; setInspectionData({ ...inspectionData, tamponi: nl }); }} className="rounded-xl bg-slate-50 border-none shadow-inner" />
+                                <Input placeholder="es. Bancone, Affettatrice..." value={t.pointDescription || ""} onChange={(e) => { const nl = [...inspectionData.tamponi]; nl[i].pointDescription = e.target.value; setInspectionData({ ...inspectionData, tamponi: nl }); }} className="rounded-xl bg-slate-50 border-none shadow-inner" />
                               </div>
                               <div className="space-y-1.5">
                                 <Label className="text-[9px] uppercase font-black ml-1">Ora</Label>
-                                <Input type="time" value={t.time} onChange={(e) => { const nl = [...inspectionData.tamponi]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, tamponi: nl }); }} className="rounded-xl bg-slate-50 border-none shadow-inner" />
+                                <Input type="time" value={t.time || ""} onChange={(e) => { const nl = [...inspectionData.tamponi]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, tamponi: nl }); }} className="rounded-xl bg-slate-50 border-none shadow-inner" />
                               </div>
                             </div>
                           </Card>
@@ -784,18 +783,18 @@ export default function InspectionsPage() {
                               </div>
                               <div className="space-y-1.5">
                                 <Label className="text-[9px] uppercase font-black ml-1">Punto di Erogazione</Label>
-                                <Input placeholder="es. Rubinetto Cucina..." value={w.pointDescription} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].pointDescription = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="rounded-xl bg-slate-50 border-none shadow-inner" />
+                                <Input placeholder="es. Rubinetto Cucina..." value={w.pointDescription || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].pointDescription = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="rounded-xl bg-slate-50 border-none shadow-inner" />
                               </div>
                               <div className="space-y-1.5">
                                 <Label className="text-[9px] uppercase font-black ml-1">Temperatura (&deg;C)</Label>
                                 <div className="relative">
                                   <Thermometer className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-blue-400" />
-                                  <Input type="number" step="0.1" placeholder="0.0" value={w.temperature} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].temperature = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="rounded-xl bg-slate-50 border-none shadow-inner pl-9" />
+                                  <Input type="number" step="0.1" placeholder="0.0" value={w.temperature || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].temperature = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="rounded-xl bg-slate-50 border-none shadow-inner pl-9" />
                                 </div>
                               </div>
                               <div className="space-y-1.5">
                                 <Label className="text-[9px] uppercase font-black ml-1">Ora</Label>
-                                <Input type="time" value={w.time} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="rounded-xl bg-slate-50 border-none shadow-inner" />
+                                <Input type="time" value={w.time || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="rounded-xl bg-slate-50 border-none shadow-inner" />
                               </div>
                             </div>
                           </Card>
@@ -832,11 +831,11 @@ export default function InspectionsPage() {
                               </div>
                               <div className="space-y-1.5">
                                 <Label className="text-[9px] uppercase font-black ml-1">Descrizione Alimento / Lotto</Label>
-                                <Input placeholder="es. Formaggio Fresco Lotto X..." value={a.pointDescription} onChange={(e) => { const nl = [...inspectionData.prelieviAlimenti]; nl[i].pointDescription = e.target.value; setInspectionData({ ...inspectionData, prelieviAlimenti: nl }); }} className="rounded-xl bg-slate-50 border-none shadow-inner" />
+                                <Input placeholder="es. Formaggio Fresco Lotto X..." value={a.pointDescription || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAlimenti]; nl[i].pointDescription = e.target.value; setInspectionData({ ...inspectionData, prelieviAlimenti: nl }); }} className="rounded-xl bg-slate-50 border-none shadow-inner" />
                               </div>
                               <div className="space-y-1.5">
                                 <Label className="text-[9px] uppercase font-black ml-1">Ora Prelievo</Label>
-                                <Input type="time" value={a.time} onChange={(e) => { const nl = [...inspectionData.prelieviAlimenti]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, alimenti: nl }); }} className="rounded-xl bg-slate-50 border-none shadow-inner" />
+                                <Input type="time" value={a.time || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAlimenti]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, alimenti: nl }); }} className="rounded-xl bg-slate-50 border-none shadow-inner" />
                               </div>
                             </div>
                           </Card>
@@ -851,7 +850,7 @@ export default function InspectionsPage() {
                 <div className="h-full p-10 space-y-6 flex flex-col">
                   <div className="flex items-center justify-between"><div className="space-y-1"><h3 className="text-xl font-black uppercase tracking-tight">Relazione e Note AI</h3><p className="text-xs text-muted-foreground font-medium">L'assistente trasformerà i tuoi appunti in un verbale formale.</p></div><Button variant="outline" className="rounded-xl font-bold gap-2 h-11 px-6 shadow-sm bg-white" onClick={() => handleAiPopulate(reportNotes)} disabled={isSuggesting}>{isSuggesting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />} Ottimizza con AI</Button></div>
                   <div className="flex-1 min-h-0 bg-white rounded-[2rem] shadow-xl overflow-hidden flex flex-col">
-                    <Textarea placeholder="Inserisci qui i tuoi appunti rapidi, osservazioni critiche o prescrizioni..." className="flex-1 text-lg p-8 border-none focus-visible:ring-0 leading-relaxed resize-none" value={reportNotes} onChange={(e) => setReportNotes(e.target.value)} />
+                    <Textarea placeholder="Inserisci qui i tuoi appunti rapidi, osservazioni critiche o prescrizioni..." className="flex-1 text-lg p-8 border-none focus-visible:ring-0 leading-relaxed resize-none" value={reportNotes || ""} onChange={(e) => setReportNotes(e.target.value)} />
                   </div>
                 </div>
               )}
@@ -904,7 +903,7 @@ export default function InspectionsPage() {
                               <Input 
                                 placeholder="••••••" 
                                 className="h-16 text-center text-3xl font-black rounded-2xl tracking-[0.5em] shadow-inner border-none bg-slate-50" 
-                                value={enteredOtp} 
+                                value={enteredOtp || ""} 
                                 onChange={e=>setEnteredOtp(e.target.value)} 
                                 maxLength={6} 
                               />
@@ -965,9 +964,9 @@ export default function InspectionsPage() {
                   <div className="absolute top-0 left-0 w-full h-2 bg-primary" />
                   <div className="flex justify-between items-start border-b-2 border-slate-100 pb-10 mb-12">
                     <div className="space-y-2">
-                      {logo && <img src={logo.imageUrl} alt="Logo" width="140" className="mb-4 object-contain" />}
-                      <h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2>
-                      <p className="text-[10px] font-bold leading-relaxed text-slate-500 max-w-[250px]">Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />P.IVA 01787260767 - Numero Verde 800980404</p>
+                      {currentLogo && <img src={currentLogo} alt="Logo" width="140" className="mb-4 object-contain" />}
+                      <h2 className="text-2xl font-black text-primary uppercase leading-tight">{companySettings.name}</h2>
+                      <p className="text-[10px] font-bold leading-relaxed text-slate-500 max-w-[250px]">Sede Legale: {companySettings.legalAddress} {companySettings.zip} {companySettings.city} ({companySettings.province})<br />P.IVA {companySettings.vatNumber} - Numero Verde {companySettings.phone}</p>
                     </div>
                     <div className="text-right space-y-1">
                       <h1 className="text-4xl font-black tracking-tighter uppercase text-slate-900">Verbale Ispezione</h1>
@@ -1091,7 +1090,7 @@ export default function InspectionsPage() {
                       )}
                     </div>
                     <div className="flex-1 text-right">
-                      <p className="text-[9px] font-black uppercase text-slate-400 mb-12">L'Incaricato Chemichal S.p.A.</p>
+                      <p className="text-[9px] font-black uppercase text-slate-400 mb-12">L'Incaricato {companySettings.name}</p>
                       <p className="text-sm font-black text-slate-800">{users.find(u=>u.id===viewingReport?.inspectorId)?.name}</p>
                     </div>
                   </div>

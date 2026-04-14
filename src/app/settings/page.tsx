@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Settings2, BookOpen, Trash2, Edit2, Tag, FolderPlus, X, ChevronRight, ClipboardCheck, FlaskConical, Droplets, Pizza, Users, ShieldCheck, Mail, UserPlus, Check, Info, MoreVertical, Layers, Clock, Infinity as InfinityIcon, CalendarDays, KeyRound, AlertTriangle, Eye, EyeOff, Search, LayoutGrid, CreditCard, Link2, ExternalLink, Phone, Server, CheckCircle2, Percent, Euro, ListTodo, GripVertical, ChevronUp, ChevronDown, Building2, Globe, Landmark } from "lucide-react";
-import { useState, useEffect, useMemo } from "react";
+import { Plus, Settings2, BookOpen, Trash2, Edit2, Tag, FolderPlus, X, ChevronRight, ClipboardCheck, FlaskConical, Droplets, Pizza, Users, ShieldCheck, Mail, UserPlus, Check, Info, MoreVertical, Layers, Clock, Infinity as InfinityIcon, CalendarDays, KeyRound, AlertTriangle, Eye, EyeOff, Search, LayoutGrid, CreditCard, Link2, ExternalLink, Phone, Server, CheckCircle2, Percent, Euro, ListTodo, GripVertical, ChevronUp, ChevronDown, Building2, Globe, Landmark, Upload, Loader2, Image as ImageIcon } from "lucide-react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { Service, ServiceType, PredefinedAnalysis, InspectionSettings, User, UserRole, Category, PaymentSettings, MailSettings, ChecklistTemplate, CompanySettings } from "@/lib/types";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -20,13 +20,14 @@ import { Separator } from "@/components/ui/separator";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
-import { useUser } from "@/firebase";
+import { useUser, useStorage } from "@/firebase";
 import { useRouter } from "next/navigation";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
 import { Switch } from "@/components/ui/switch";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { uploadFileToStorage, deleteFileFromStorage } from "@/lib/storage-utils";
 
 export default function SettingsPage() {
   const { 
@@ -53,9 +54,13 @@ export default function SettingsPage() {
   } = useServices();
   const { users, addUser, updateUser, deleteUser } = useUsers();
   const { user: authUser } = useUser();
+  const storage = useStorage();
   const router = useRouter();
   const [isMounted, setIsMounted] = useState(false);
   const { toast } = useToast();
+
+  const logoInputRef = useRef<HTMLInputElement>(null);
+  const [isUploadingLogo, setIsUploadingLogo] = useState(false);
 
   // Access check
   const currentUserProfile = useMemo(() => {
@@ -107,7 +112,8 @@ export default function SettingsPage() {
     pec: "",
     phone: "",
     website: "",
-    iban: ""
+    iban: "",
+    logoUrl: ""
   });
 
   useEffect(() => {
@@ -240,6 +246,26 @@ export default function SettingsPage() {
   const handleSaveCompany = () => {
     setCompanySettings(companyForm);
     toast({ title: "Dati Aziendali Salvati", description: "I dati verranno utilizzati in tutti i documenti generati." });
+  };
+
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsUploadingLogo(true);
+    try {
+      const path = `company/logo_${Date.now()}_${file.name}`;
+      const url = await uploadFileToStorage(storage, file, path);
+      
+      // Se c'era un logo precedente, potremmo volerlo eliminare, ma per semplicità ora lo sovrascriviamo
+      setCompanyForm(prev => ({ ...prev, logoUrl: url }));
+      toast({ title: "Logo caricato con successo" });
+    } catch (err) {
+      toast({ title: "Errore caricamento logo", variant: "destructive" });
+    } finally {
+      setIsUploadingLogo(false);
+      if (logoInputRef.current) logoInputRef.current.value = "";
+    }
   };
 
   const openEditUser = (u: User) => {
@@ -409,22 +435,67 @@ export default function SettingsPage() {
                 <CardTitle className="text-lg font-bold flex items-center gap-2">
                   <Building2 className="h-5 w-5 text-primary" /> Dati Aziendali Master
                 </CardTitle>
-                <CardDescription>Inserisci i dati legali e fiscali di Chemichal S.p.A. Questi verranno stampati su tutti i documenti (preventivi, contratti, verbali).</CardDescription>
+                <CardDescription>Inserisci i dati legali e fiscali di Chemichal S.p.A. Questi verranno stampati su tutti i documenti.</CardDescription>
               </CardHeader>
-              <CardContent className="p-8 space-y-8">
+              <CardContent className="p-8 space-y-10">
+                {/* Sezione Logo */}
+                <div className="flex flex-col md:flex-row items-start gap-10">
+                  <div className="space-y-4">
+                    <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">Logo Aziendale</Label>
+                    <div className="relative group">
+                      <div className="h-40 w-40 rounded-[2rem] bg-slate-100 border-2 border-dashed border-slate-200 flex items-center justify-center overflow-hidden shadow-inner transition-all group-hover:border-primary/30">
+                        {companyForm.logoUrl ? (
+                          <img src={companyForm.logoUrl} alt="Company Logo" className="h-full w-full object-contain p-4" />
+                        ) : (
+                          <div className="flex flex-col items-center gap-2 text-slate-400">
+                            <ImageIcon className="h-8 w-8 opacity-20" />
+                            <span className="text-[10px] font-black uppercase">Nessun Logo</span>
+                          </div>
+                        )}
+                        {isUploadingLogo && (
+                          <div className="absolute inset-0 bg-white/80 backdrop-blur-sm flex items-center justify-center">
+                            <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                          </div>
+                        )}
+                      </div>
+                      <Button 
+                        variant="secondary" 
+                        size="sm" 
+                        className="absolute -bottom-2 left-1/2 -translate-x-1/2 rounded-full font-black text-[9px] uppercase px-4 h-8 shadow-lg gap-2 border border-slate-200"
+                        onClick={() => logoInputRef.current?.click()}
+                        disabled={isUploadingLogo}
+                      >
+                        <Upload className="h-3 w-3" /> {companyForm.logoUrl ? "Cambia Logo" : "Carica Logo"}
+                      </Button>
+                      <input 
+                        type="file" 
+                        className="hidden" 
+                        ref={logoInputRef} 
+                        accept="image/*" 
+                        onChange={handleLogoUpload} 
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-6 pt-4">
+                    <div className="md:col-span-2 space-y-2">
+                      <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Ragione Sociale <span className="text-destructive">*</span></Label>
+                      <Input className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-black text-lg p-6" value={companyForm.name || ""} onChange={e => setCompanyForm({...companyForm, name: e.target.value})} />
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">P.IVA / C.F.</Label>
+                      <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={companyForm.vatNumber || ""} onChange={e => setCompanyForm({...companyForm, vatNumber: e.target.value, fiscalCode: e.target.value})} />
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Telefono Centrale</Label>
+                      <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={companyForm.phone || ""} onChange={e => setCompanyForm({...companyForm, phone: e.target.value})} />
+                    </div>
+                  </div>
+                </div>
+
+                <Separator />
+
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  <div className="space-y-2">
-                    <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Ragione Sociale</Label>
-                    <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={companyForm.name || ""} onChange={e => setCompanyForm({...companyForm, name: e.target.value})} />
-                  </div>
-                  <div className="space-y-2">
-                    <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">P.IVA / C.F.</Label>
-                    <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={companyForm.vatNumber || ""} onChange={e => setCompanyForm({...companyForm, vatNumber: e.target.value, fiscalCode: e.target.value})} />
-                  </div>
-                  <div className="space-y-2">
-                    <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Telefono Centrale</Label>
-                    <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={companyForm.phone || ""} onChange={e => setCompanyForm({...companyForm, phone: e.target.value})} />
-                  </div>
                   <div className="md:col-span-2 space-y-2">
                     <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Indirizzo Sede Legale</Label>
                     <Input className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" value={companyForm.legalAddress || ""} onChange={e => setCompanyForm({...companyForm, legalAddress: e.target.value})} />

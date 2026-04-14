@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -85,7 +86,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 export default function QuotesPage() {
   const { quotes, addQuote, updateQuote, deleteQuote } = useQuotes();
   const { clients, addClient } = useClients();
-  const { services: catalogServices, categories } = useServices();
+  const { services: catalogServices, categories, companySettings } = useServices();
   const { users } = useUsers();
   const { addNotification } = useNotifications();
   const { user: authUser } = useUser();
@@ -193,15 +194,6 @@ export default function QuotesPage() {
       return matchesId && matchesClient && matchesStatus && matchesConsultant && matchesDate;
     }).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }, [accessibleQuotes, searchId, searchClient, filterStatus, filterConsultant, dateFrom, dateTo]);
-
-  const calculateTotal = (items: ContractLineItem[]) => {
-    return items.reduce((acc, item) => {
-      const billableQty = item.trainees && item.trainees.length > 0 
-        ? item.trainees.filter(t => !t.isFree).length 
-        : item.qty;
-      return acc + (item.price * billableQty);
-    }, 0);
-  };
 
   const financialSummary = useMemo(() => {
     const items = formData.items || [];
@@ -481,7 +473,6 @@ export default function QuotesPage() {
           <script>
             window.onload = () => {
               setTimeout(() => {
-                // Non forziamo la chiusura immediata per permettere all'utente di vedere l'anteprima
                 // window.print();
               }, 500);
             };
@@ -502,7 +493,7 @@ export default function QuotesPage() {
     }
   };
 
-  const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
+  const currentLogo = companySettings.logoUrl || PlaceHolderImages.find(img => img.id === 'chemichal-logo')?.imageUrl;
 
   if (!isMounted) return null;
 
@@ -523,11 +514,11 @@ export default function QuotesPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-6 items-end">
             <div className="space-y-1.5">
               <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Search className="h-3 w-3" /> Cerca ID</Label>
-              <Input placeholder="PRV-..." value={searchId} onChange={e=>setSearchId(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
+              <Input placeholder="PRV-..." value={searchId || ""} onChange={e=>setSearchId(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
             </div>
             <div className="space-y-1.5">
               <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Building2 className="h-3 w-3" /> Cliente</Label>
-              <Input placeholder="Ragione sociale..." value={searchClient} onChange={e=>setSearchClient(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
+              <Input placeholder="Ragione sociale..." value={searchClient || ""} onChange={e=>setSearchClient(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
             </div>
             <div className="space-y-1.5">
               <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><History className="h-3 w-3" /> Stato</Label>
@@ -544,11 +535,11 @@ export default function QuotesPage() {
             </div>
             <div className="space-y-1.5">
               <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Clock className="h-3 w-3" /> Dal</Label>
-              <Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none text-xs" />
+              <Input type="date" value={dateFrom || ""} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none text-xs" />
             </div>
             <div className="space-y-1.5">
               <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Clock className="h-3 w-3" /> Al</Label>
-              <Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none text-xs" />
+              <Input type="date" value={dateTo || ""} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none text-xs" />
             </div>
             {isAdminOrOffice && (
               <div className="space-y-1.5">
@@ -729,7 +720,7 @@ export default function QuotesPage() {
                           <Input 
                             placeholder="Cerca cliente (min. 2 lettere)..." 
                             className="h-14 pl-12 rounded-2xl bg-white border-none shadow-xl text-lg font-bold" 
-                            value={clientSearch}
+                            value={clientSearch || ""}
                             onChange={e=>setClientSearch(e.target.value)}
                           />
                         </div>
@@ -795,7 +786,7 @@ export default function QuotesPage() {
                     <div className="p-6 border-b bg-white space-y-4">
                       <div className="relative">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input placeholder="Cerca prestazione o servizio..." className="pl-9 h-11 rounded-xl border-none bg-slate-50 shadow-inner font-medium" value={serviceSearch} onChange={e=>setServiceSearch(e.target.value)} />
+                        <Input placeholder="Cerca prestazione o servizio..." className="pl-9 h-11 rounded-xl border-none bg-slate-50 shadow-inner font-medium" value={serviceSearch || ""} onChange={e=>setServiceSearch(e.target.value)} />
                       </div>
                       
                       {selectedWizardCategory !== 'all' && (
@@ -853,7 +844,7 @@ export default function QuotesPage() {
                 <ScrollArea className="h-full p-10">
                   <div className="max-w-4xl mx-auto space-y-6 pb-12">
                     <h3 className="text-xl font-black uppercase tracking-tight px-2 flex items-center gap-2">
-                      <Layers className="h-5 w-5 text-primary" /> Configurazione Righe Preventivo
+                      <Layers className="h-4 w-4 text-primary" /> Configurazione Righe Preventivo
                     </h3>
                     {formData.items?.map((item, idx) => (
                       <Card key={idx} className="p-8 bg-white border-none shadow-lg rounded-[2rem] flex flex-col gap-6 relative overflow-hidden group">
@@ -873,7 +864,7 @@ export default function QuotesPage() {
                                 type="number" 
                                 min={1} 
                                 className="w-20 h-11 text-center font-black rounded-xl bg-slate-50 border-none shadow-inner" 
-                                value={item.qty} 
+                                value={item.qty || 1} 
                                 onChange={e => {
                                   const next = [...(formData.items||[])];
                                   next[idx].qty = parseInt(e.target.value) || 1;
@@ -889,7 +880,7 @@ export default function QuotesPage() {
                                   type="number" 
                                   step="0.01"
                                   className="w-32 h-11 text-right font-black text-primary rounded-xl bg-slate-50 border-none shadow-inner pl-9" 
-                                  value={item.price} 
+                                  value={item.price || 0} 
                                   onChange={e => {
                                     const next = [...(formData.items||[])];
                                     next[idx].price = parseFloat(e.target.value) || 0;
@@ -942,7 +933,7 @@ export default function QuotesPage() {
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                         <div className="space-y-3">
                           <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Validità Offerta</Label>
-                          <Select value={formData.validityMonths?.toString()} onValueChange={v => setFormData({...formData, validityMonths: parseInt(v)})}>
+                          <Select value={formData.validityMonths?.toString() || "1"} onValueChange={v => setFormData({...formData, validityMonths: parseInt(v)})}>
                             <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold">
                               <SelectValue placeholder="Seleziona..." />
                             </SelectTrigger>
@@ -959,7 +950,7 @@ export default function QuotesPage() {
                           <Input 
                             placeholder="es. Entro 15gg lavorativi..." 
                             className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold"
-                            value={formData.deliveryTerms}
+                            value={formData.deliveryTerms || ""}
                             onChange={e => setFormData({...formData, deliveryTerms: e.target.value})}
                           />
                         </div>
@@ -969,7 +960,7 @@ export default function QuotesPage() {
                         <Input 
                           placeholder="es. Bonifico Bancario / Assegno..." 
                           className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold"
-                          value={formData.paymentTerms}
+                          value={formData.paymentTerms || ""}
                           onChange={e => setFormData({...formData, paymentTerms: e.target.value})}
                         />
                       </div>
@@ -1001,7 +992,7 @@ export default function QuotesPage() {
                           <p className="text-[10px] text-muted-foreground font-medium uppercase px-1">Applica sconti o maggiorazioni globali</p>
                         </div>
                         <div className="space-y-8">
-                          <RadioGroup value={formData.adjustmentType} onValueChange={(v:any)=>setFormData({...formData, adjustmentType: v})} className="grid grid-cols-3 gap-4">
+                          <RadioGroup value={formData.adjustmentType || 'none'} onValueChange={(v:any)=>setFormData({...formData, adjustmentType: v})} className="grid grid-cols-3 gap-4">
                             <div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center transition-all", formData.adjustmentType === 'none' ? "bg-primary text-white border-primary shadow-lg" : "bg-slate-50 border-transparent")} onClick={()=>setFormData({...formData, adjustmentType:'none', adjustmentPercentage:0})}><Label className="text-[9px] font-black uppercase cursor-pointer">Nessuna</Label></div>
                             <div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center transition-all", formData.adjustmentType === 'discount' ? "bg-green-600 text-white border-green-600 shadow-lg" : "bg-slate-50 border-transparent")} onClick={()=>setFormData({...formData, adjustmentType:'discount'})}><Label className="text-[9px] font-black uppercase cursor-pointer">Sconto</Label></div>
                             <div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center transition-all", formData.adjustmentType === 'surcharge' ? "bg-orange-600 text-white border-orange-600 shadow-lg" : "bg-slate-50 border-transparent")} onClick={()=>setFormData({...formData, adjustmentType:'surcharge'})}><Label className="text-[9px] font-black uppercase cursor-pointer">Maggior.</Label></div>
@@ -1009,7 +1000,7 @@ export default function QuotesPage() {
                           {formData.adjustmentType !== 'none' && (
                             <div className="space-y-3 animate-in slide-in-from-top-2">
                               <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Percentuale Rettifica (%)</Label>
-                              <Input type="number" value={formData.adjustmentPercentage} onChange={e=>setFormData({...formData, adjustmentPercentage: parseFloat(e.target.value)||0})} className="h-14 rounded-2xl text-2xl font-black text-center border-none bg-slate-50 shadow-inner" />
+                              <Input type="number" value={formData.adjustmentPercentage || 0} onChange={e=>setFormData({...formData, adjustmentPercentage: parseFloat(e.target.value)||0})} className="h-14 rounded-2xl text-2xl font-black text-center border-none bg-slate-50 shadow-inner" />
                             </div>
                           )}
                         </div>
@@ -1033,7 +1024,7 @@ export default function QuotesPage() {
                         <MessageSquare className="h-4 w-4" />
                         <Label className="text-[11px] font-black uppercase tracking-widest">Note e Condizioni Particolari</Label>
                       </div>
-                      <Textarea value={formData.notes} onChange={e=>setFormData({...formData, notes: e.target.value})} placeholder="Specifica ulteriori dettagli non inclusi negli step precedenti..." className="min-h-[120px] rounded-[1.5rem] border-none bg-slate-50 shadow-inner p-6 text-base font-medium" />
+                      <Textarea value={formData.notes || ""} onChange={e=>setFormData({...formData, notes: e.target.value})} placeholder="Specifica ulteriori dettagli non inclusi negli step precedenti..." className="min-h-[120px] rounded-[1.5rem] border-none bg-slate-50 shadow-inner p-6 text-base font-medium" />
                     </Card>
                   </div>
                 </ScrollArea>
@@ -1084,12 +1075,12 @@ export default function QuotesPage() {
                 <div id="quote-preview-pdf" className="w-full max-w-[210mm] bg-white shadow-2xl p-[10mm] min-h-[297mm] text-slate-800 flex flex-col font-serif relative box-border">
                   <div className="flex justify-between items-start border-b-2 border-primary pb-8 mb-10">
                     <div className="space-y-2">
-                      {logo && <img src={logo.imageUrl} alt="Logo" width="160" className="mb-4 object-contain" />}
-                      <h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2>
+                      {currentLogo && <img src={currentLogo} alt="Logo" width="160" className="mb-4 object-contain" />}
+                      <h2 className="text-2xl font-black text-primary uppercase leading-tight">{companySettings.name}</h2>
                       <div className="text-[9px] font-medium leading-relaxed text-slate-500 max-w-[300px]">
-                        Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
-                        P.IVA 01787260767 - Numero Verde 800980404<br />
-                        Email: info@chemichal.net - Web: www.chemichal.net
+                        Sede Legale: {companySettings.legalAddress} {companySettings.zip} {companySettings.city} ({companySettings.province})<br />
+                        P.IVA {companySettings.vatNumber} - Numero Verde {companySettings.phone}<br />
+                        Email: {companySettings.email} - Web: {companySettings.website}
                       </div>
                     </div>
                     <div className="text-right space-y-1">
@@ -1119,7 +1110,7 @@ export default function QuotesPage() {
                             <p className="text-sm font-black text-slate-800 uppercase">{creator?.name}</p>
                             <p className="text-[9px] font-medium text-slate-400 lowercase">{creator?.email}</p>
                             {creator?.phone && <p className="text-[9px] font-medium text-slate-400">{creator?.phone}</p>}
-                            <p className="text-[10px] font-medium text-slate-500 mt-1">Chemichal S.p.A. - Divisione Commerciale</p>
+                            <p className="text-[10px] font-medium text-slate-500 mt-1">{companySettings.name} - Divisione Commerciale</p>
                           </>
                         );
                       })()}
@@ -1202,7 +1193,7 @@ export default function QuotesPage() {
                       <div className="h-px w-full bg-slate-200" />
                     </div>
                     <div className="flex-1 text-right">
-                      <p className="text-[9px] font-black uppercase text-slate-400 mb-16 tracking-widest">Per Chemichal S.p.A.</p>
+                      <p className="text-[9px] font-black uppercase text-slate-400 mb-16 tracking-widest">Per {companySettings.name}</p>
                       {(() => {
                         const creator = users.find(u => u.id === viewingQuote?.createdBy);
                         return (

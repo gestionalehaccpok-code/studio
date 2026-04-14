@@ -355,7 +355,7 @@ export default function ContrattiPage() {
     const total = calculateTotalLordoForContract(selectedPaymentContract);
     const initial = selectedPaymentContract.initialPayment || 0;
     const directPayments = (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0);
-    const installmentsPaid = (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+    const installmentsPaid = (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
     const paid = initial + directPayments + installmentsPaid;
     const residual = Math.max(0, total - paid);
     return { total, paid, residual };
@@ -1132,7 +1132,7 @@ export default function ContrattiPage() {
 
     const totalPaid = (selectedPaymentContract.initialPayment || 0) + 
                       (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
-                      nextInst.filter(i => i.paid).reduce((iAcc, i) => iAcc + i.amount, 0);
+                      nextInst.filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
     
     const currentGrandTotal = calculateTotalLordoForContract(selectedPaymentContract);
     const newStatus = totalPaid >= currentGrandTotal - 0.01 ? 'saldato' : 'parziale';
@@ -1241,7 +1241,7 @@ export default function ContrattiPage() {
     ctx.lineTo(x, y); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x, y); setHasSignature(true);
   };
 
-  const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
+  const currentLogo = companySettings.logoUrl || PlaceHolderImages.find(img => img.id === 'chemichal-logo')?.imageUrl;
 
   if (!isMounted) return null;
 
@@ -1338,7 +1338,7 @@ export default function ContrattiPage() {
                         const lordo = (job.value || 0) + totalVatCalculated;
                         const collected = (job.initialPayment || 0) + 
                                           (job.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
-                                          (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+                                          (job.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
 
                         return (
                           <TableRow 
@@ -1651,10 +1651,10 @@ export default function ContrattiPage() {
                             <div className="flex items-center gap-8 shrink-0">
                               <div className="space-y-2 text-center">
                                 <Label className="text-[10px] font-black uppercase text-slate-400">Quantità</Label>
-                                <Input 
+                                <input 
                                   type="number" 
                                   min={1} 
-                                  className="w-20 h-11 text-center font-black rounded-xl bg-slate-50 border-none shadow-inner" 
+                                  className="w-20 h-11 text-center font-black rounded-xl bg-slate-50 border-none shadow-inner flex items-center justify-center outline-none focus:ring-2 focus:ring-primary/20" 
                                   value={item.qty} 
                                   onChange={e => { 
                                     const next = [...(newContractData.items||[])]; 
@@ -1725,12 +1725,12 @@ export default function ContrattiPage() {
                                 editingTraineeId?.itemIdx === idx ? "bg-primary/5 border-primary/30 ring-1 ring-primary/10" : "bg-slate-50/50 border-slate-200"
                               )}>
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase">Nominativo</Label><Input className="h-9 text-xs" value={traineeForm.name} onChange={e=>setTraineeForm({...traineeForm, name:e.target.value})} /></div>
-                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase">Mansione</Label><Input className="h-9 text-xs" value={traineeForm.jobRole} onChange={e=>setTraineeForm({...traineeForm, jobRole:e.target.value})} /></div>
-                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase">Luogo Nascita</Label><Input className="h-9 text-xs" value={traineeForm.birthPlace} onChange={e=>setTraineeForm({...traineeForm, birthPlace:e.target.value})} /></div>
-                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Data Nascita</Label><Input type="date" className="h-9 text-xs" value={traineeForm.birthDate} onChange={e=>setTraineeForm({...traineeForm, birthDate:e.target.value})} /></div>
-                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Email</Label><Input type="email" className="h-9 text-xs" value={traineeForm.email} onChange={e=>setTraineeForm({...traineeForm, email:e.target.value})} /></div>
-                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Telefono</Label><Input className="h-9 text-xs" value={traineeForm.phone} onChange={e=>setTraineeForm({...traineeForm, phone:e.target.value})} /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase">Nominativo</Label><Input className="h-9 text-xs" value={traineeForm.name || ""} onChange={e=>setTraineeForm({...traineeForm, name:e.target.value})} /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase">Mansione</Label><Input className="h-9 text-xs" value={traineeForm.jobRole || ""} onChange={e=>setTraineeForm({...traineeForm, jobRole:e.target.value})} /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase">Luogo Nascita</Label><Input className="h-9 text-xs" value={traineeForm.birthPlace || ""} onChange={e=>setTraineeForm({...traineeForm, birthPlace:e.target.value})} /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Data Nascita</Label><Input type="date" className="h-9 text-xs" value={traineeForm.birthDate || ""} onChange={e=>setTraineeForm({...traineeForm, birthDate:e.target.value})} /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Email</Label><Input type="email" className="h-9 text-xs" value={traineeForm.email || ""} onChange={e=>setTraineeForm({...traineeForm, email:e.target.value})} /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Telefono</Label><Input className="h-9 text-xs" value={traineeForm.phone || ""} onChange={e=>setTraineeForm({...traineeForm, phone:e.target.value})} /></div>
                                 </div>
                                 <div className="flex items-center justify-between mt-4">
                                   <div className="flex items-center space-x-2">
@@ -1841,7 +1841,7 @@ export default function ContrattiPage() {
                           {newContractData.adjustmentType !== 'none' && (
                             <div className="space-y-3 animate-in slide-in-from-top-2">
                               <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Percentuale Rettifica (%)</Label>
-                              <Input type="number" value={newContractData.adjustmentPercentage} onChange={e=>setNewContractData({...newContractData, adjustmentPercentage: parseFloat(e.target.value)||0})} className="h-12 rounded-2xl text-xl font-black text-center border-none bg-slate-50 shadow-inner" />
+                              <Input type="number" value={newContractData.adjustmentPercentage || 0} onChange={e=>setNewContractData({...newContractData, adjustmentPercentage: parseFloat(e.target.value)||0})} className="h-12 rounded-2xl text-xl font-black text-center border-none bg-slate-50 shadow-inner" />
                             </div>
                           )}
 
@@ -1849,9 +1849,12 @@ export default function ContrattiPage() {
 
                           <div className="space-y-4">
                             <div className="grid grid-cols-2 gap-4">
-                              <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-primary">Acconto Iniziale (€)</Label><Input type="number" step="0.01" value={newContractData.initialPayment} onChange={e=>setNewContractData({...newContractData, initialPayment: parseFloat(e.target.value)||0})} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-black text-primary" /></div>
+                              <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-primary">Acconto Iniziale (€)</Label><Input type="number" step="0.01" value={newContractData.initialPayment || 0} onChange={e=>setNewContractData({...newContractData, initialPayment: parseFloat(e.target.value)||0})} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-black text-primary" /></div>
                               <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Metodo Pagamento</Label>
-                                <Select value={newContractData.paymentMethod} onValueChange={v=>setNewContractData({...newContractData, paymentMethod:v})}><SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="bonifico">Bonifico Bancario</SelectItem><SelectItem value="assegno">Assegno</SelectItem><SelectItem value="contanti">Contanti</SelectItem><SelectItem value="carta">Carta di Credito</SelectItem></SelectContent></Select>
+                                <Select value={newContractData.paymentMethod} onValueChange={v=>setNewContractData({...newContractData, paymentMethod:v})}>
+                                  <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold"><SelectValue /></SelectTrigger>
+                                  <SelectContent><SelectItem value="bonifico">Bonifico Bancario</SelectItem><SelectItem value="assegno">Assegno</SelectItem><SelectItem value="contanti">Contanti</SelectItem><SelectItem value="carta">Carta di Credito</SelectItem></SelectContent>
+                                </Select>
                               </div>
                             </div>
                             <div className="grid grid-cols-2 gap-4">
@@ -1866,7 +1869,7 @@ export default function ContrattiPage() {
                                 </Select>
                               </div>
                               <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Data Prima Rata</Label>
-                                <Input type="date" value={newContractData.firstInstallmentDate} onChange={e=>setNewContractData({...newContractData, firstInstallmentDate: e.target.value})} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" />
+                                <Input type="date" value={newContractData.firstInstallmentDate || ""} onChange={e=>setNewContractData({...newContractData, firstInstallmentDate: e.target.value})} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" />
                               </div>
                             </div>
                           </div>
@@ -2343,11 +2346,11 @@ export default function ContrattiPage() {
                         <div className="grid grid-cols-2 gap-4">
                           <div className="space-y-2">
                             <Label className="text-[10px] font-black uppercase ml-1">Importo (€)</Label>
-                            <Input type="number" step="0.01" value={newPaymentAmount} onChange={e=>setNewPaymentAmount(e.target.value)} className="h-11 rounded-xl bg-slate-50 font-black text-green-600" />
+                            <Input type="number" step="0.01" value={newPaymentAmount || ""} onChange={e=>setNewPaymentAmount(e.target.value)} className="h-11 rounded-xl bg-slate-50 font-black text-green-600" />
                           </div>
                           <div className="space-y-2">
                             <Label className="text-[10px] font-black uppercase ml-1">Data</Label>
-                            <Input type="date" value={newPaymentDate} onChange={e=>setNewPaymentDate(e.target.value)} className="h-11 rounded-xl bg-slate-50" />
+                            <Input type="date" value={newPaymentDate || ""} onChange={e=>setNewPaymentDate(e.target.value)} className="h-11 rounded-xl bg-slate-50" />
                           </div>
                         </div>
                         <div className="space-y-2">
@@ -2364,7 +2367,7 @@ export default function ContrattiPage() {
                         </div>
                         <div className="space-y-2">
                           <Label className="text-[10px] font-black uppercase ml-1">Note Incasso</Label>
-                          <Input value={newPaymentNote} onChange={e=>setNewPaymentNote(e.target.value)} placeholder="es. Saldo fattura..." className="h-11 rounded-xl bg-slate-50" />
+                          <Input value={newPaymentNote || ""} onChange={e=>setNewPaymentNote(e.target.value)} placeholder="es. Saldo fattura..." className="h-11 rounded-xl bg-slate-50" />
                         </div>
                         <Button onClick={handleAddPaymentEntry} disabled={!newPaymentAmount} className="w-full h-12 bg-green-600 hover:bg-green-700 text-white font-black rounded-xl gap-2 shadow-lg">
                           <Plus className="h-5 w-5" /> Registra Pagamento
@@ -2421,11 +2424,11 @@ export default function ContrattiPage() {
                               <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-1">
                                   <Label className="text-[8px] font-black uppercase text-slate-400">Scadenza</Label>
-                                  <Input type="text" value={inst.date} onChange={e => handleUpdateInstallment(idx, { date: e.target.value })} disabled={!isAdminOrOffice} className="h-8 w-28 text-[10px] font-bold p-2 bg-slate-50 border-none" />
+                                  <Input type="text" value={inst.date || ""} onChange={e => handleUpdateInstallment(idx, { date: e.target.value })} disabled={!isAdminOrOffice} className="h-8 w-28 text-[10px] font-bold p-2 bg-slate-50 border-none" />
                                 </div>
                                 <div className="space-y-1">
                                   <Label className="text-[8px] font-black uppercase text-slate-400">Importo (€)</Label>
-                                  <Input type="number" step="0.01" value={inst.amount} onChange={e => handleUpdateInstallment(idx, { amount: parseFloat(e.target.value)||0 })} disabled={!isAdminOrOffice} className="h-8 w-24 text-[10px] font-black p-2 bg-slate-50 border-none text-green-600" />
+                                  <Input type="number" step="0.01" value={inst.amount || 0} onChange={e => handleUpdateInstallment(idx, { amount: parseFloat(e.target.value)||0 })} disabled={!isAdminOrOffice} className="h-8 w-24 text-[10px] font-black p-2 bg-slate-50 border-none text-green-600" />
                                 </div>
                               </div>
                             </div>
@@ -2491,7 +2494,7 @@ export default function ContrattiPage() {
             <div className="p-8 space-y-6 bg-white">
               <div className="space-y-3">
                 <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Descrivi l'impedimento tecnico *</Label>
-                <Textarea placeholder="Indica il motivo della sospensione (es. mancano dati corsisti, planimetria non leggibile...)" className="min-h-[150px] rounded-2xl border-slate-200 bg-slate-50 font-medium" value={suspensionData} onChange={e=>setSuspensionReason(e.target.value)} />
+                <Textarea placeholder="Indica il motivo della sospensione (es. mancano dati corsisti, planimetria non leggibile...)" className="min-h-[150px] rounded-2xl border-slate-200 bg-slate-50 font-medium" value={suspensionData || ""} onChange={e=>setSuspensionReason(e.target.value)} />
               </div>
             </div>
             <DialogFooter className="p-8 bg-slate-50 border-t flex flex-row items-center justify-between">
@@ -2567,7 +2570,7 @@ export default function ContrattiPage() {
                           </div>
                           {isAdminOrOffice ? (
                             <Textarea 
-                              value={detailOfficeNotes} 
+                              value={detailOfficeNotes || ""} 
                               onChange={e => setDetailOfficeNotes(e.target.value)}
                               className="min-h-[100px] text-xs font-medium bg-slate-50 border-none shadow-inner rounded-xl"
                               placeholder="Inserisci note operative per l'ufficio..."
@@ -2697,7 +2700,7 @@ export default function ContrattiPage() {
                       <div id="contract-graphical-view" className="w-full max-w-[210mm] bg-white shadow-2xl p-[10mm] min-h-[297mm] text-slate-800 flex flex-col font-serif relative box-border">
                         <div className="flex justify-between items-start border-b-2 border-primary pb-8 mb-10">
                           <div className="space-y-2">
-                            {logo && <img src={logo.imageUrl} alt="Logo" width="160" className="mb-4 object-contain" />}
+                            {currentLogo && <img src={currentLogo} alt="Logo" width="160" className="mb-4 object-contain" />}
                             <h2 className="text-2xl font-black text-primary uppercase leading-tight">{companySettings.name}</h2>
                             <div className="text-[9px] font-medium leading-relaxed text-slate-500 max-w-[300px]">
                               Sede Legale: {companySettings.legalAddress} {companySettings.zip} {companySettings.city} ({companySettings.province})<br />
@@ -2924,7 +2927,7 @@ export default function ContrattiPage() {
               </Tabs>
             </div>
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-end">
-              <Button variant="outline" className="font-black rounded-2xl px-10 h-12 uppercase text-[10px] tracking-widest" onClick={() => setViewingContractId(null)}>Chiudi Dettaglio</Button>
+              <Button variant="outline" onClick={() => setViewingContractId(null)} className="font-black rounded-2xl px-10 h-12 uppercase text-[10px] tracking-widest">Chiudi Dettaglio</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>

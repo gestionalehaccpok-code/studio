@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -25,7 +26,6 @@ import { useInspections } from "@/lib/contexts/InspectionsContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { LabSample, ShipmentList, AnalysisType, ListStatus, InspectionReport, OperationalChecklistItem, ChecklistTemplate } from "@/lib/types";
-import Image from "next/image";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { downloadPdf } from "@/lib/pdf-export";
@@ -40,7 +40,7 @@ export default function LaboratoryPage() {
   const { user: authUser } = useUser();
   const { shipmentLists, addShipmentList, updateShipmentList, deleteShipmentList, addSamplesToList } = useLab();
   const { reports, updateReport } = useInspections();
-  const { checklistTemplates } = useServices();
+  const { checklistTemplates, companySettings } = useServices();
   const { toast } = useToast();
   const router = useRouter();
   
@@ -430,7 +430,7 @@ export default function LaboratoryPage() {
     });
   };
 
-  const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
+  const currentLogo = companySettings.logoUrl || PlaceHolderImages.find(img => img.id === 'chemichal-logo')?.imageUrl;
 
   if (!isMounted || (currentUserProfile && !['superadmin', 'ufficio'].includes(currentUserProfile.role))) return null;
 
@@ -495,7 +495,7 @@ export default function LaboratoryPage() {
                     <Input 
                       placeholder="Filtra azienda..." 
                       className="h-9 text-xs bg-slate-50 border-none shadow-inner"
-                      value={searchClient}
+                      value={searchClient || ""}
                       onChange={(e) => setSearchClient(e.target.value)}
                     />
                   </div>
@@ -506,7 +506,7 @@ export default function LaboratoryPage() {
                     <Input 
                       placeholder="es. Legionella..." 
                       className="h-9 text-xs bg-slate-50 border-none shadow-inner"
-                      value={searchAnalysis}
+                      value={searchAnalysis || ""}
                       onChange={(e) => setSearchAnalysis(e.target.value)}
                     />
                   </div>
@@ -584,7 +584,7 @@ export default function LaboratoryPage() {
                                   {s.analysis}
                                 </Badge>
                                 <span className="text-[10px] font-medium text-slate-500 flex items-center gap-1">
-                                  <MapPin className="h-2.5 w-2.5" /> {s.point}
+                                  <MapPin className="h-2.5 w-2.5 text-primary" /> {s.point}
                                   {s.type === 'acqua' && s.temp && <span className="text-blue-600 font-black ml-1">• {s.temp}&deg;C</span>}
                                 </span>
                               </div>
@@ -807,7 +807,7 @@ export default function LaboratoryPage() {
                   <Input 
                     placeholder="Auto-generato se lasciato vuoto..." 
                     className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold"
-                    value={newListData.id}
+                    value={newListData.id || ""}
                     onChange={(e) => setNewListData({...newListData, id: e.target.value})}
                   />
                 </div>
@@ -1015,12 +1015,12 @@ export default function LaboratoryPage() {
                       <div id="shipment-list-a4-preview" className="w-full max-w-[210mm] bg-white shadow-2xl p-[10mm] min-h-[297mm] text-slate-800 flex flex-col font-serif relative box-border">
                         <div className="flex justify-between items-start border-b-2 border-primary pb-8 mb-10">
                           <div className="space-y-2">
-                            {logo && <img src={logo.imageUrl} alt="Logo" width="160" className="mb-4 object-contain" />}
-                            <h2 className="text-2xl font-black text-primary uppercase leading-tight">Chemichal S.p.A.</h2>
+                            {currentLogo && <img src={currentLogo} alt="Logo" width="160" className="mb-4 object-contain" />}
+                            <h2 className="text-2xl font-black text-primary uppercase leading-tight">{companySettings.name}</h2>
                             <div className="text-[9px] font-medium leading-relaxed text-slate-500 max-w-[300px]">
-                              Sede Legale: Vico III° Santa Sofia, snc 85032 Teana (PZ)<br />
-                              P.IVA 01787260767 - Numero Verde 800980404<br />
-                              Email: info@chemichal.net - PEC: chemical@pec.it
+                              Sede Legale: {companySettings.legalAddress} {companySettings.zip} {companySettings.city} ({companySettings.province})<br />
+                              P.IVA {companySettings.vatNumber} - Numero Verde {companySettings.phone}<br />
+                              Email: {companySettings.email} - Web: {companySettings.website}
                             </div>
                           </div>
                           <div className="text-right space-y-1">
@@ -1091,7 +1091,7 @@ export default function LaboratoryPage() {
                         <div className="mt-16 grid grid-cols-2 gap-12 pt-12 border-t-2 border-dashed border-slate-200">
                           <div className="space-y-10">
                             <div>
-                              <p className="text-[10px] font-black uppercase text-slate-400 mb-2">Per Incaricato Chemichal S.p.A.</p>
+                              <p className="text-[10px] font-black uppercase text-slate-400 mb-2">Per Incaricato {companySettings.name}</p>
                               <div className="h-24 border rounded-2xl bg-slate-50/30 border-slate-200 flex items-center justify-center italic text-[10px] text-slate-300">Timbro e Firma</div>
                             </div>
                           </div>
