@@ -140,20 +140,27 @@ export default function DashboardPage() {
   const officeStats = useMemo(() => {
     if (!isMounted || !currentUserProfile || !isAdminOrOffice) return null;
 
-    const activeOrScheduled = jobs.filter(j => j.status !== 'draft' && j.status !== 'archived');
+    // Lavorazioni operative (non bozze e non archiviate)
+    const activeOrScheduled = jobs.filter(j => j.status === 'active' || j.status === 'scheduled');
+    
+    // Tutte le lavorazioni tranne le bozze per il conteggio storico delle completate
+    const allNonDraft = jobs.filter(j => j.status !== 'draft');
     
     const totalOfficeTasks = activeOrScheduled.filter(j => (j.globalAssignedToIds || []).length > 0).length;
     const myTasks = activeOrScheduled.filter(j => (j.globalAssignedToIds || []).some(id => myIdentityAliases.includes(id))).length;
     const myInProgress = activeOrScheduled.filter(j => (j.globalAssignedToIds || []).some(id => myIdentityAliases.includes(id)) && j.globalStatus === 'in_progress').length;
     const officeSuspended = activeOrScheduled.filter(j => (j.globalAssignedToIds || []).length > 0 && (j.items || []).some(item => item.status === 'suspended')).length;
 
+    // Conteggio completate: include anche l'archivio (status archived)
+    const totalCompleted = allNonDraft.filter(j => j.globalStatus === 'completed').length;
+
     return [
-      { name: "Carico Totale Ufficio", value: totalOfficeTasks.toString(), icon: ClipboardList, color: "text-blue-600", bg: "bg-blue-100", description: "Commesse assegnate all'ufficio" },
+      { name: "Carico Totale Ufficio", value: totalOfficeTasks.toString(), icon: ClipboardList, color: "text-blue-600", bg: "bg-blue-100", description: "Commesse attive ufficio" },
       { name: "Le mie Lavorazioni", value: myTasks.toString(), icon: Briefcase, color: "text-primary", bg: "bg-primary/10", description: "Commesse assegnate a te" },
       { name: "In Corso (Personali)", value: myInProgress.toString(), icon: PlayCircle, color: "text-green-600", bg: "bg-green-100", description: "Tue commesse avviate" },
-      { name: "Lavorazioni Sospese", value: officeSuspended.toString(), icon: PauseCircle, color: "text-amber-600", bg: "bg-amber-100", description: "Blocchi segnalati dall'ufficio" },
-      { name: "Anagrafica Clienti", value: clients.length.toString(), icon: Building2, color: "text-sidebar-foreground", bg: "bg-slate-100", description: "Totale database aziendale" },
-      { name: "Completate", value: activeOrScheduled.filter(j => j.globalStatus === 'completed').length.toString(), icon: CheckCircle2, color: "text-purple-600", bg: "bg-purple-100", description: "Pratiche evase" },
+      { name: "Lavorazioni Sospese", value: officeSuspended.toString(), icon: PauseCircle, color: "text-amber-600", bg: "bg-amber-100", description: "Blocchi segnalati" },
+      { name: "Anagrafica Clienti", value: clients.length.toString(), icon: Building2, color: "text-sidebar-foreground", bg: "bg-slate-100", description: "Database aziendale" },
+      { name: "Completate", value: totalCompleted.toString(), icon: CheckCircle2, color: "text-purple-600", bg: "bg-purple-100", description: "Totale pratiche evase (incl. archivio)" },
     ];
   }, [jobs, clients, currentUserProfile, myIdentityAliases, isMounted, isAdminOrOffice]);
 
@@ -186,7 +193,7 @@ export default function DashboardPage() {
         const totalLordo = calculateTotalLordoForContract(job);
         const initial = job.initialPayment || 0;
         const extraPayments = (job.payments || []).reduce((acc, p) => acc + p.amount, 0);
-        const paidInstallments = (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+        const paidInstallments = (job.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
         const residual = Math.max(0, totalLordo - (initial + extraPayments + paidInstallments));
 
         if (residual > 0.01) {
