@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -277,6 +276,27 @@ export default function ContrattiPage() {
     return currentUserProfile?.role === 'superadmin';
   }, [currentUserProfile]);
 
+  const getPaymentBadge = (status?: string) => {
+    switch (status) {
+      case 'saldato': return <Badge className="bg-green-600 text-[8px] h-4 uppercase font-black">Saldato</Badge>;
+      case 'parziale': return <Badge className="bg-blue-500 text-[8px] h-4 uppercase font-black">Parziale</Badge>;
+      case 'pagamento_rateale': return <Badge className="bg-purple-600 text-[8px] h-4 uppercase font-black">Rateale</Badge>;
+      case 'da_incassare': return <Badge variant="outline" className="text-orange-600 border-orange-200 bg-orange-50 text-[8px] h-4 uppercase font-black">Da Incassare</Badge>;
+      case 'insoluto': return <Badge variant="destructive" className="text-[8px] h-4 uppercase font-black">Insoluto</Badge>;
+      default: return <Badge variant="secondary" className="text-[8px] h-4 uppercase font-black">Non Saldato</Badge>;
+    }
+  };
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case 'completed': return <Badge className="bg-green-600 uppercase text-[8px] font-black px-2 h-4">Eseguito</Badge>;
+      case 'in_progress': return <Badge variant="outline" className="text-blue-600 border-blue-200 bg-blue-50 uppercase text-[8px] font-black px-2 h-4">In Corso</Badge>;
+      case 'suspended': return <Badge variant="outline" className="text-orange-600 border-orange-200 bg-orange-50 uppercase text-[8px] font-black px-2 h-4">Sospeso</Badge>;
+      case 'not_renewed': return <Badge variant="outline" className="text-red-600 border-red-200 bg-red-50 uppercase text-[8px] font-black px-2 h-4">Non Rinnovato</Badge>;
+      default: return <Badge variant="outline" className="text-slate-500 border-slate-200 bg-slate-50 uppercase text-[8px] font-black px-2 h-4">In Attesa</Badge>;
+    }
+  };
+
   const accessibleClientsForWizard = useMemo(() => {
     if (!currentUserProfile || isClientsLoading) return [];
     
@@ -426,38 +446,6 @@ export default function ContrattiPage() {
   useEffect(() => {
     setCurrentPage(1);
   }, [protocolFilter, clientFilter, creatorFilter, paymentStatusFilter, dateFrom, dateTo, activeListTab, pageSize]);
-
-  const getPaymentBadge = (status?: string) => {
-    switch (status) {
-      case 'saldato':
-        return <Badge className="bg-green-600 text-[8px] h-4 uppercase font-black">Saldato</Badge>;
-      case 'parziale':
-        return <Badge className="bg-blue-500 text-[8px] h-4 uppercase font-black">Parziale</Badge>;
-      case 'pagamento_rateale':
-        return <Badge className="bg-purple-600 text-[8px] h-4 uppercase font-black">Rateale</Badge>;
-      case 'da_incassare':
-        return <Badge variant="outline" className="text-orange-600 border-orange-200 bg-orange-50 text-[8px] h-4 uppercase font-black">Da Incassare</Badge>;
-      case 'insoluto':
-        return <Badge variant="destructive" className="text-[8px] h-4 uppercase font-black">Insoluto</Badge>;
-      default:
-        return <Badge variant="secondary" className="text-[8px] h-4 uppercase font-black">Non Saldato</Badge>;
-    }
-  };
-
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'completed':
-        return <Badge className="bg-green-600 uppercase text-[8px] font-black px-2 h-4">Eseguito</Badge>;
-      case 'in_progress':
-        return <Badge variant="outline" className="text-blue-600 border-blue-200 bg-blue-50 uppercase text-[8px] font-black px-2 h-4">In Corso</Badge>;
-      case 'suspended':
-        return <Badge variant="outline" className="text-orange-600 border-orange-200 bg-orange-50 uppercase text-[8px] font-black px-2 h-4">Sospeso</Badge>;
-      case 'not_renewed':
-        return <Badge variant="outline" className="text-red-600 border-red-200 bg-red-50 uppercase text-[8px] font-black px-2 h-4">Non Rinnovato</Badge>;
-      default:
-        return <Badge variant="outline" className="text-slate-500 border-slate-200 bg-slate-50 uppercase text-[8px] font-black px-2 h-4">In Attesa</Badge>;
-    }
-  };
 
   const wizardInstallments = useMemo(() => {
     if (!newContractData.installmentsCount || newContractData.installmentsCount <= 1) return [];
@@ -1111,7 +1099,7 @@ export default function ContrattiPage() {
     const nextPayments = [...(selectedPaymentContract.payments || []), newEntry];
     const totalPaid = (selectedPaymentContract.initialPayment || 0) + 
                       nextPayments.reduce((acc, p) => acc + p.amount, 0) + 
-                      (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
+                      (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
     
     const currentGrandTotal = calculateTotalLordoForContract(selectedPaymentContract);
     const newStatus = totalPaid >= currentGrandTotal - 0.01 ? 'saldato' : 'parziale';
@@ -1140,7 +1128,7 @@ export default function ContrattiPage() {
 
     const totalPaid = (selectedPaymentContract.initialPayment || 0) + 
                       (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
-                      nextInst.filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
+                      nextInst.filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
     
     const currentGrandTotal = calculateTotalLordoForContract(selectedPaymentContract);
     const newStatus = totalPaid >= currentGrandTotal - 0.01 ? 'saldato' : 'parziale';
@@ -1158,7 +1146,7 @@ export default function ContrattiPage() {
     
     const totalPaid = (selectedPaymentContract.initialPayment || 0) + 
                       nextPayments.reduce((acc, p) => acc + p.amount, 0) + 
-                      (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
+                      (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
     
     const currentGrandTotal = calculateTotalLordoForContract(selectedPaymentContract);
     const newStatus = totalPaid >= currentGrandTotal - 0.01 ? 'saldato' : totalPaid > 0 ? 'parziale' : 'da_incassare';
@@ -1346,7 +1334,7 @@ export default function ContrattiPage() {
                         const lordo = (job.value || 0) + totalVatCalculated;
                         const collected = (job.initialPayment || 0) + 
                                           (job.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
-                                          (job.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
+                                          (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
 
                         return (
                           <TableRow 
@@ -1765,7 +1753,7 @@ export default function ContrattiPage() {
                                 </div>
                                 <div className="flex items-center justify-between mt-4">
                                   <div className="flex items-center space-x-2">
-                                    <Checkbox id={`free-${idx}`} checked={traineeForm.isFree} onCheckedChange={(v)=>setTraineeForm({...traineeForm, isFree:!!v})} />
+                                    <Checkbox id={`free-${idx}`} checked={traineeForm.isFree} onCheckedChange={(v)=>setTraineeForm({...traineeForm, iFree:!!v})} />
                                     <Label htmlFor={`free-${idx}`} className="text-[10px] font-black uppercase cursor-pointer">Partecipazione Gratuita</Label>
                                   </div>
                                   <Button size="sm" className="font-black uppercase text-[10px] px-6 h-9 gap-2" onClick={() => handleAddOrUpdateTrainee(idx)}>
@@ -2380,11 +2368,11 @@ export default function ContrattiPage() {
                         <div className="grid grid-cols-2 gap-4">
                           <div className="space-y-2">
                             <Label className="text-[10px] font-black uppercase ml-1">Importo (€)</Label>
-                            <Input type="number" step="0.01" value={newPaymentAmount || ""} onChange={e=>setNewPaymentAmount(e.target.value)} className="h-11 rounded-xl bg-slate-50 font-black text-green-600" />
+                            <Input type="number" step="0.01" value={newPaymentAmount} onChange={e=>setNewPaymentAmount(e.target.value)} className="h-11 rounded-xl bg-slate-50 font-black text-green-600" />
                           </div>
                           <div className="space-y-2">
                             <Label className="text-[10px] font-black uppercase ml-1">Data</Label>
-                            <Input type="date" value={newPaymentDate || ""} onChange={e=>setNewPaymentDate(e.target.value)} className="h-11 rounded-xl bg-slate-50" />
+                            <Input type="date" value={newPaymentDate} onChange={e=>setNewPaymentDate(e.target.value)} className="h-11 rounded-xl bg-slate-50" />
                           </div>
                         </div>
                         <div className="space-y-2">
@@ -2401,7 +2389,7 @@ export default function ContrattiPage() {
                         </div>
                         <div className="space-y-2">
                           <Label className="text-[10px] font-black uppercase ml-1">Note Incasso</Label>
-                          <Input value={newPaymentNote || ""} onChange={e=>setNewPaymentNote(e.target.value)} placeholder="es. Saldo fattura..." className="h-11 rounded-xl bg-slate-50" />
+                          <Input value={newPaymentNote} onChange={e=>setNewPaymentNote(e.target.value)} placeholder="es. Saldo fattura..." className="h-11 rounded-xl bg-slate-50" />
                         </div>
                         <Button onClick={handleAddPaymentEntry} disabled={!newPaymentAmount} className="w-full h-12 bg-green-600 hover:bg-green-700 text-white font-black rounded-xl gap-2 shadow-lg">
                           <Plus className="h-5 w-5" /> Registra Pagamento
@@ -2458,11 +2446,11 @@ export default function ContrattiPage() {
                               <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-1">
                                   <Label className="text-[8px] font-black uppercase text-slate-400">Scadenza</Label>
-                                  <Input type="text" value={inst.date || ""} onChange={e => handleUpdateInstallment(idx, { date: e.target.value })} disabled={!isAdminOrOffice} className="h-8 w-28 text-[10px] font-bold p-2 bg-slate-50 border-none" />
+                                  <Input type="text" value={inst.date} onChange={e => handleUpdateInstallment(idx, { date: e.target.value })} disabled={!isAdminOrOffice} className="h-8 w-28 text-[10px] font-bold p-2 bg-slate-50 border-none" />
                                 </div>
                                 <div className="space-y-1">
                                   <Label className="text-[8px] font-black uppercase text-slate-400">Importo (€)</Label>
-                                  <Input type="number" step="0.01" value={inst.amount || 0} onChange={e => handleUpdateInstallment(idx, { amount: parseFloat(e.target.value)||0 })} disabled={!isAdminOrOffice} className="h-8 w-24 text-[10px] font-black p-2 bg-slate-50 border-none text-green-600" />
+                                  <Input type="number" step="0.01" value={inst.amount} onChange={e => handleUpdateInstallment(idx, { amount: parseFloat(e.target.value)||0 })} disabled={!isAdminOrOffice} className="h-8 w-24 text-[10px] font-black p-2 bg-slate-50 border-none text-green-600" />
                                 </div>
                               </div>
                             </div>
@@ -2626,7 +2614,7 @@ export default function ContrattiPage() {
                                     <span className="text-[9px] font-black text-green-700 uppercase">{res.authorName}</span>
                                     <span className="text-[8px] font-bold text-slate-400">{res.createdAt}</span>
                                   </div>
-                                  <p className="text-xs font-medium text-slate-700 italic">"{res.message}"</p>
+                                  <p className="text-sm font-medium text-slate-700 italic">"{res.message}"</p>
                                 </div>
                               ))}
                             </div>
