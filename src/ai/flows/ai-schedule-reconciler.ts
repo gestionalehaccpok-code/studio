@@ -1,6 +1,8 @@
 'use server';
 /**
  * @fileOverview AI agent for reconciling contract services with the central schedule.
+ * 
+ * - reconcileSchedule - Compares active contract items with current schedule to find gaps.
  */
 
 import {ai} from '@/ai/genkit';
@@ -25,13 +27,19 @@ const ScheduleReconcilerOutputSchema = z.object({
 });
 export type ScheduleReconcilerOutput = z.infer<typeof ScheduleReconcilerOutputSchema>;
 
+// Internal schema for prompt input to avoid Handlebars helper issues
+const PromptInputSchema = z.object({
+  contractItemsJson: z.string(),
+  existingSchedulesJson: z.string(),
+});
+
 export async function reconcileSchedule(input: ScheduleReconcilerInput): Promise<ScheduleReconcilerOutput> {
   return reconcileScheduleFlow(input);
 }
 
 const prompt = ai.definePrompt({
   name: 'reconcileSchedulePrompt',
-  input: {schema: ScheduleReconcilerInputSchema},
+  input: {schema: PromptInputSchema},
   output: {schema: ScheduleReconcilerOutputSchema},
   prompt: `Sei un assistente esperto di gestione scadenze e pianificazione tecnica per Chemichal S.p.A.
 Il tuo compito è confrontare i servizi presenti nei contratti attivi con i movimenti già pianificati nello scadenzario.
@@ -42,10 +50,10 @@ REGOLE DI ANALISI:
 3. Spiega chiaramente perché proponi di aggiungere una scadenza.
 
 Dati Contratti Attivi:
-{{{JSON.stringify contractItems}}}
+{{{contractItemsJson}}}
 
 Dati Scadenzario Esistente:
-{{{JSON.stringify existingSchedules}}}
+{{{existingSchedulesJson}}}
 
 Genera una lista di raccomandazioni precise per armonizzare i dati.`,
 });
@@ -57,7 +65,11 @@ const reconcileScheduleFlow = ai.defineFlow(
     outputSchema: ScheduleReconcilerOutputSchema,
   },
   async input => {
-    const {output} = await prompt(input);
+    // Perform stringification here before calling the prompt
+    const {output} = await prompt({
+      contractItemsJson: JSON.stringify(input.contractItems, null, 2),
+      existingSchedulesJson: JSON.stringify(input.existingSchedules, null, 2),
+    });
     return output!;
   }
 );
