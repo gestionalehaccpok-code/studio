@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -189,9 +190,14 @@ export default function SettingsPage() {
       return;
     }
 
+    const cleanEmail = userForm.email?.toLowerCase().trim() || "";
+    // Usiamo un ID deterministico per i nuovi utenti per facilitare il provisioning al primo login
+    const deterministicId = `pre_${cleanEmail.replace(/[.@]/g, '_')}`;
+
     const userData = {
       ...userForm,
-      id: editingUser?.id || `USR-${Date.now()}`,
+      email: cleanEmail,
+      id: editingUser?.id || deterministicId,
     } as User;
 
     if (editingUser && !userForm.password) {
@@ -256,7 +262,6 @@ export default function SettingsPage() {
       const path = `company/logo_${Date.now()}_${file.name}`;
       const url = await uploadFileToStorage(storage, file, path);
       
-      // Se c'era un logo precedente, potremmo volerlo eliminare, ma per semplicità ora lo sovrascriviamo
       setCompanyForm(prev => ({ ...prev, logoUrl: url }));
       toast({ title: "Logo caricato con successo" });
     } catch (err) {
@@ -437,7 +442,6 @@ export default function SettingsPage() {
                 <CardDescription>inserisci i dati aziendali</CardDescription>
               </CardHeader>
               <CardContent className="p-8 space-y-10">
-                {/* Sezione Logo */}
                 <div className="flex flex-col md:flex-row items-start gap-10">
                   <div className="space-y-4">
                     <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">Logo Aziendale</Label>
