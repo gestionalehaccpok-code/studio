@@ -91,6 +91,12 @@ import { Checkbox } from "@/components/ui/checkbox";
 import * as XLSX from 'xlsx';
 import { extractTraineeData } from "@/ai/flows/ai-trainee-data-extractor";
 import { reconcileSchedule, type ScheduleReconcilerOutput } from "@/ai/flows/ai-schedule-reconciler";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 const PROVINCE_TO_REGION: Record<string, string> = {
   'CH': 'Abruzzo', 'AQ': 'Abruzzo', 'PE': 'Abruzzo', 'TE': 'Abruzzo',
@@ -346,6 +352,7 @@ export default function ScadenzarioPage() {
             traineeDetails: trainee,
             assignmentNotes: item.assignmentNotes || "",
             suggestedPoint: item.suggestedPoint || "",
+            nonRenewalReason: item.nonRenewalReason || "",
             originalItem: item,
             isPlannedInWorkPlan: plannedItemIdsSet.has(uniqueId)
           });
@@ -732,7 +739,7 @@ export default function ScadenzarioPage() {
     setEditDuration(movementDuration);
     setEditNotes(item.assignmentNotes || "");
     setEditSuggestedPoint(item.suggestedPoint || "");
-    setNonRenewalReason("");
+    setNonRenewalReason(item.originalItem?.nonRenewalReason || "");
     setSyncFuture(true);
     setIsManageModalOpen(true);
   };
@@ -1060,6 +1067,21 @@ export default function ScadenzarioPage() {
                         <TableCell>
                           <div className="flex flex-col gap-1">
                             <Badge variant="outline" className={cn("uppercase text-[9px] font-black px-2 py-0.5 border-none", item.status === 'completed' ? "bg-green-50 text-green-700" : item.status === 'in_progress' ? "bg-blue-50 text-blue-700" : item.status === 'not_renewed' ? "bg-red-50 text-red-700" : "bg-orange-50 text-orange-700")}>{item.status.replace('_', ' ')}</Badge>
+                            {item.status === 'not_renewed' && item.nonRenewalReason && (
+                              <TooltipProvider>
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <div className="flex items-center gap-1 text-[8px] font-bold text-red-600 uppercase cursor-help bg-red-50/50 px-1.5 py-0.5 rounded">
+                                      <Info className="h-2 w-2" /> Vedi Motivo
+                                    </div>
+                                  </TooltipTrigger>
+                                  <TooltipContent className="bg-white border-red-100 shadow-xl max-w-[250px] p-3 rounded-xl">
+                                    <p className="text-[10px] font-black uppercase text-red-600 mb-1">Motivo Mancato Rinnovo:</p>
+                                    <p className="text-xs text-slate-600 font-medium italic">"{item.nonRenewalReason}"</p>
+                                  </TooltipContent>
+                                </Tooltip>
+                              </TooltipProvider>
+                            )}
                             {item.isPlannedInWorkPlan && (
                               <Badge variant="secondary" className="bg-purple-50 text-purple-700 text-[8px] font-black uppercase px-1.5 h-4 flex items-center gap-1">
                                 <ClipboardCheck className="h-2 w-2" /> Pianificato
@@ -1426,7 +1448,7 @@ export default function ScadenzarioPage() {
                         </div>
                       )}
 
-                      <div className="space-y-2"><Label className="text-[10px] uppercase text-slate-400">Note / Istruzioni</Label><Textarea value={editNotes} onChange={e=>setEditNotes(e.target.value)} placeholder="Annotazioni..." className="min-h-[120px] bg-slate-50 border-none shadow-inner rounded-xl" /></div>
+                      <div className="space-y-2"><Label className="text-[10px] uppercase font-black text-slate-400">Note / Istruzioni Ufficio</Label><Textarea value={editNotes} onChange={e=>setEditNotes(e.target.value)} placeholder="Annotazioni aggiuntive..." className="min-h-[120px] bg-slate-50 border-none shadow-inner rounded-xl" /></div>
                     </div>
                   </div>
                 </div>
