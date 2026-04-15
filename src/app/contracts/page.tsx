@@ -329,7 +329,7 @@ export default function ContrattiPage() {
     const total = calculateTotalLordoForContract(selectedPaymentContract);
     const initial = selectedPaymentContract.initialPayment || 0;
     const directPayments = (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0);
-    const installmentsPaid = (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
+    const installmentsPaid = (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
     const paid = initial + directPayments + installmentsPaid;
     const residual = Math.max(0, total - paid);
     return { total, paid, residual };
@@ -426,6 +426,38 @@ export default function ContrattiPage() {
   useEffect(() => {
     setCurrentPage(1);
   }, [protocolFilter, clientFilter, creatorFilter, paymentStatusFilter, dateFrom, dateTo, activeListTab, pageSize]);
+
+  const getPaymentBadge = (status?: string) => {
+    switch (status) {
+      case 'saldato':
+        return <Badge className="bg-green-600 text-[8px] h-4 uppercase font-black">Saldato</Badge>;
+      case 'parziale':
+        return <Badge className="bg-blue-500 text-[8px] h-4 uppercase font-black">Parziale</Badge>;
+      case 'pagamento_rateale':
+        return <Badge className="bg-purple-600 text-[8px] h-4 uppercase font-black">Rateale</Badge>;
+      case 'da_incassare':
+        return <Badge variant="outline" className="text-orange-600 border-orange-200 bg-orange-50 text-[8px] h-4 uppercase font-black">Da Incassare</Badge>;
+      case 'insoluto':
+        return <Badge variant="destructive" className="text-[8px] h-4 uppercase font-black">Insoluto</Badge>;
+      default:
+        return <Badge variant="secondary" className="text-[8px] h-4 uppercase font-black">Non Saldato</Badge>;
+    }
+  };
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case 'completed':
+        return <Badge className="bg-green-600 uppercase text-[8px] font-black px-2 h-4">Eseguito</Badge>;
+      case 'in_progress':
+        return <Badge variant="outline" className="text-blue-600 border-blue-200 bg-blue-50 uppercase text-[8px] font-black px-2 h-4">In Corso</Badge>;
+      case 'suspended':
+        return <Badge variant="outline" className="text-orange-600 border-orange-200 bg-orange-50 uppercase text-[8px] font-black px-2 h-4">Sospeso</Badge>;
+      case 'not_renewed':
+        return <Badge variant="outline" className="text-red-600 border-red-200 bg-red-50 uppercase text-[8px] font-black px-2 h-4">Non Rinnovato</Badge>;
+      default:
+        return <Badge variant="outline" className="text-slate-500 border-slate-200 bg-slate-50 uppercase text-[8px] font-black px-2 h-4">In Attesa</Badge>;
+    }
+  };
 
   const wizardInstallments = useMemo(() => {
     if (!newContractData.installmentsCount || newContractData.installmentsCount <= 1) return [];
@@ -1334,7 +1366,7 @@ export default function ContrattiPage() {
                               </div>
                             </TableCell>
                             <TableCell className="font-bold text-xs uppercase">{allClients.find(c=>c.id===job.clientId)?.name}</TableCell>
-                            <TableCell><div className="flex flex-col"><span className="text-[10px] font-black uppercase text-slate-600">{creator?.name}</span><span className="text-[9px] font-bold text-slate-400 uppercase">{creator?.role}</span></div></TableCell>
+                            <TableCell><div className="flex flex-col"><span className="text-[10px] font-black uppercase text-slate-600">{creator?.name}</span><span className="text-[9px] font-bold text-muted-foreground uppercase">{creator?.role}</span></div></TableCell>
                             <TableCell>
                               <div className="flex flex-col">
                                 <span className="font-black text-xs text-slate-800">€{lordo.toLocaleString('it-IT')}</span>
@@ -1526,7 +1558,7 @@ export default function ContrattiPage() {
                               <div className="flex-1">
                                 <div className="flex items-center gap-2 mb-1">
                                   <span className="font-black text-primary uppercase text-sm">{q.id}</span>
-                                  {!q.clientId && <Badge variant="outline" className="text-[8px] h-4 uppercase border-amber-200 bg-amber-50 text-amber-700">Prospect</Badge>}
+                                  {!q.clientId && <Badge variant="outline" className="text-[7px] h-4 uppercase border-amber-200 bg-amber-50 text-amber-700">Prospect</Badge>}
                                 </div>
                                 <p className="font-black text-slate-800 uppercase text-base">{q.clientName}</p>
                                 <p className="text-[10px] font-bold text-muted-foreground uppercase">{q.items.length} prestazioni • Valore Lordo: €{(q.value * 1.22).toLocaleString('it-IT')}</p>
