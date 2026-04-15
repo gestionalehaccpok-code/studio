@@ -86,7 +86,7 @@ import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import { format, parseISO, addMonths, addDays, differenceInDays, isWithinInterval, startOfDay, endOfDay, isValid, startOfMonth, endOfMonth } from "date-fns";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Contract, Client, TraineeInfo, ContractLineItem, Service, Installment, PaymentEntry, PaymentStatus, OperationalChecklistItem, SystemUser, Quote, TaxDocument, ChecklistTemplate } from "@/lib/types";
+import { Contract, Client, TraineeInfo, ContractLineItem, Service, Installment, PaymentEntry, PaymentStatus, OperationalChecklistItem, SystemUser, Quote, TaxDocument, ChecklistTemplate, ResolutionEntry } from "@/lib/types";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
@@ -147,12 +147,14 @@ export default function ContrattiPage() {
   const traineeExcelInputRef = useRef<HTMLInputElement>(null);
   const attachmentInputRef = useRef<HTMLInputElement>(null);
   const detailAttachmentInputRef = useRef<HTMLInputElement>(null);
+  const resolutionFileInputRef = useRef<HTMLInputElement>(null);
 
   // Filters State
   const [protocolFilter, setProtocolFilter] = useState("");
   const [clientFilter, setClientFilter] = useState("");
   const [creatorFilter, setCreatorFilter] = useState("all");
   const [paymentStatusFilter, setPaymentStatusFilter] = useState("all");
+  const [processingStatusFilter, setProcessingStatusFilter] = useState("all");
   const [dateFrom, setStartDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   
@@ -250,6 +252,13 @@ export default function ContrattiPage() {
   const [targetSuspensionContractId, setTargetSuspensionContractId] = useState<string | null>(null);
   const [targetSuspensionItemIdx, setTargetSuspensionItemIdx] = useState<number | null>(null);
 
+  // Resolution Modal State
+  const [isResolutionModalOpen, setIsResolutionModalOpen] = useState(false);
+  const [resolutionContractId, setResolutionContractId] = useState<string | null>(null);
+  const [resolutionMessage, setResolutionMessage] = useState("");
+  const [resolutionFiles, setResolutionFiles] = useState<Array<{ name: string, size: string, file: File }>>([]);
+  const [isResolving, setIsResolving] = useState(false);
+
   useEffect(() => {
     setIsMounted(true);
   }, []);
@@ -293,7 +302,7 @@ export default function ContrattiPage() {
       case 'in_progress': return <Badge variant="outline" className="text-blue-600 border-blue-200 bg-blue-50 uppercase text-[8px] font-black px-2 h-4">In Corso</Badge>;
       case 'suspended': return <Badge variant="outline" className="text-orange-600 border-orange-200 bg-orange-50 uppercase text-[8px] font-black px-2 h-4">Sospeso</Badge>;
       case 'not_renewed': return <Badge variant="outline" className="text-red-600 border-red-200 bg-red-50 uppercase text-[8px] font-black px-2 h-4">Non Rinnovato</Badge>;
-      default: return <Badge variant="outline" className="text-slate-500 border-slate-200 bg-slate-50 uppercase text-[8px] font-black px-2 h-4">In Attesa</Badge>;
+      default: return <Badge variant="outline" className="text-slate-500 border-sidebar-border bg-slate-50 uppercase text-[8px] font-black px-2 h-4">In Attesa</Badge>;
     }
   };
 
@@ -420,6 +429,15 @@ export default function ContrattiPage() {
       const matchesCreator = creatorFilter === "all" || j.createdBy === creatorFilter;
       const matchesPayment = paymentStatusFilter === "all" || j.paymentStatus === paymentStatusFilter;
       
+      let matchesProcessing = true;
+      if (processingStatusFilter !== 'all') {
+        const isSuspended = j.items?.some(it => it.status === 'suspended');
+        const isCompleted = j.items?.every(it => it.status === 'completed');
+        if (processingStatusFilter === 'suspended') matchesProcessing = isSuspended;
+        else if (processingStatusFilter === 'completed') matchesProcessing = isCompleted && !isSuspended;
+        else if (processingStatusFilter === 'in_progress') matchesProcessing = !isCompleted && !isSuspended;
+      }
+
       let matchesDate = true;
       if (dateFrom || dateTo) {
         try {
@@ -432,9 +450,9 @@ export default function ContrattiPage() {
           matchesDate = true;
         }
       }
-      return matchesProtocol && matchesClient && matchesCreator && matchesPayment && matchesDate;
+      return matchesProtocol && matchesClient && matchesCreator && matchesPayment && matchesDate && matchesProcessing;
     }).sort((a, b) => b.id.localeCompare(a.id));
-  }, [allJobs, allClients, isMounted, protocolFilter, clientFilter, creatorFilter, paymentStatusFilter, dateFrom, dateTo, activeListTab, currentUserProfile, myIdentityAliases, allUsers, isAdminOrOffice, isJobsLoading, isClientsLoading, isUsersLoading]);
+  }, [allJobs, allClients, isMounted, protocolFilter, clientFilter, creatorFilter, paymentStatusFilter, processingStatusFilter, dateFrom, dateTo, activeListTab, currentUserProfile, myIdentityAliases, allUsers, isAdminOrOffice, isJobsLoading, isClientsLoading, isUsersLoading]);
 
   const paginatedJobs = useMemo(() => {
     const startIndex = (currentPage - 1) * pageSize;
@@ -445,7 +463,7 @@ export default function ContrattiPage() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [protocolFilter, clientFilter, creatorFilter, paymentStatusFilter, dateFrom, dateTo, activeListTab, pageSize]);
+  }, [protocolFilter, clientFilter, creatorFilter, paymentStatusFilter, processingStatusFilter, dateFrom, dateTo, activeListTab, pageSize]);
 
   const wizardInstallments = useMemo(() => {
     if (!newContractData.installmentsCount || newContractData.installmentsCount <= 1) return [];
@@ -1221,6 +1239,87 @@ export default function ContrattiPage() {
     toast({ title: "Sospensione Segnalata" });
   };
 
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files) return;
+    const newList = [...resolutionFiles];
+    for (let i = 0; i < files.length; i++) {
+      newList.push({
+        name: files[i].name,
+        size: (files[i].size / 1024).toFixed(1) + " KB",
+        file: files[i]
+      });
+    }
+    setResolutionFiles(newList);
+  };
+
+  const handleResolveSuspension = async () => {
+    if (!resolutionContractId || !resolutionMessage.trim() || !currentUserProfile) return;
+    
+    setIsResolving(true);
+    try {
+      const job = allJobs.find(j => j.id === resolutionContractId);
+      if (!job) throw new Error("Contratto non trovato");
+
+      // 1. Carica i file
+      const uploadedFiles = [];
+      for (const item of resolutionFiles) {
+        const path = `resolutions/${resolutionContractId}/${Date.now()}_${item.name}`;
+        const url = await uploadFileToStorage(storage, item.file, path);
+        uploadedFiles.push({ name: item.name, size: item.size, url });
+      }
+
+      // 2. Crea la voce di risoluzione
+      const resolution: ResolutionEntry = {
+        id: `RES-${Date.now()}`,
+        message: resolutionMessage.trim(),
+        files: uploadedFiles,
+        authorId: currentUserProfile.id,
+        authorName: currentUserProfile.name,
+        createdAt: format(new Date(), 'dd-MM-yyyy HH:mm')
+      };
+
+      // 3. Aggiorna gli item del contratto (da sospeso a in_progress)
+      const nextItems = (job.items || []).map(it => {
+        if (it.status === 'suspended') return { ...it, status: 'in_progress' as const };
+        return it;
+      });
+
+      const nextResolutions = [...(job.resolutions || []), resolution];
+
+      updateJob(resolutionContractId, { 
+        items: nextItems, 
+        resolutions: nextResolutions,
+        globalStatus: job.globalStatus === 'pending' ? 'in_progress' : job.globalStatus
+      });
+
+      // 4. Invia notifica ad admin e ufficio
+      const client = allClients.find(c => c.id === job.clientId);
+      addNotification({
+        title: "Sospensione Risolta",
+        message: `La sospensione sulla pratica ${job.id} (Cliente: ${client?.name}) è stata risolta. I lavori sono stati riportati in corso.\n\nNota: ${resolutionMessage.trim()}`,
+        type: 'status_change',
+        metadata: {
+          contractId: job.id,
+          clientId: job.clientId,
+          clientName: client?.name,
+          authorId: currentUserProfile.id,
+          authorName: currentUserProfile.name
+        }
+      });
+
+      toast({ title: "Sospensione Risolta", description: "La pratica è stata riportata in lavorazione e il team è stato notificato." });
+      setIsResolutionModalOpen(false);
+      setResolutionMessage("");
+      setResolutionFiles([]);
+      setResolutionContractId(null);
+    } catch (err) {
+      toast({ title: "Errore", description: "Impossibile risolvere la sospensione.", variant: "destructive" });
+    } finally {
+      setIsResolving(false);
+    }
+  };
+
   const startDrawing = (e: any) => { setIsDrawing(true); draw(e); };
   const stopDrawing = () => { setIsDrawing(false); };
   const draw = (e: any) => {
@@ -1247,7 +1346,7 @@ export default function ContrattiPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div><h1 className="text-3xl font-black tracking-tighter mb-2">Gestione Contratti</h1><p className="text-muted-foreground font-medium text-sm">Gestione ed archiviazione delle commesse contrattuali.</p></div>
           <div className="flex gap-2">
-            <Button variant="outline" className="rounded-xl h-11 px-6 gap-2" onClick={() => { setProtocolFilter(""); setClientFilter(""); setCreatorFilter("all"); setPaymentStatusFilter("all"); setStartDateFrom(""); setDateTo(""); }}><RefreshCw className="h-4 w-4" /> Visualizza Tutto</Button>
+            <Button variant="outline" className="rounded-xl h-11 px-6 gap-2" onClick={() => { setProtocolFilter(""); setClientFilter(""); setCreatorFilter("all"); setPaymentStatusFilter("all"); setProcessingStatusFilter("all"); setStartDateFrom(""); setDateTo(""); }}><RefreshCw className="h-4 w-4" /> Visualizza Tutto</Button>
             <Button onClick={() => { resetWizard(); setIsNewJobOpen(true); }} className="gap-2 rounded-xl shadow-lg h-11 px-6"><PlusCircle className="h-4 w-4" /> Nuovo Contratto</Button>
           </div>
         </div>
@@ -1255,9 +1354,24 @@ export default function ContrattiPage() {
         {isJobsLoading ? <div className="flex items-center justify-center h-64 bg-white rounded-3xl"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div> : (
           <div className="space-y-6">
             <Card className="p-6 shadow-sm border-none bg-white">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-x-8 gap-y-6 items-end">
+              <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-x-8 gap-y-6 items-end">
                 <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground">Protocollo</Label><Input placeholder="PRT-..." value={protocolFilter} onChange={e=>setProtocolFilter(e.target.value)} className="h-10 bg-slate-50 border-none shadow-inner rounded-xl" /></div>
                 <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground">Cliente</Label><Input placeholder="Filtra azienda..." value={clientFilter} onChange={e=>setClientFilter(e.target.value)} className="h-10 bg-slate-50 border-none shadow-inner rounded-xl" /></div>
+                
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground">Stato Lavorazione</Label>
+                  <Select value={processingStatusFilter} onValueChange={setProcessingStatusFilter}>
+                    <SelectTrigger className="h-10 bg-slate-50 border-none shadow-inner rounded-xl"><SelectValue placeholder="Tutti" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Tutti gli stati</SelectItem>
+                      <SelectItem value="in_progress" className="text-blue-600 font-bold uppercase text-[10px]">In Corso</SelectItem>
+                      <SelectItem value="completed" className="text-green-600 font-bold uppercase text-[10px]">Eseguito</SelectItem>
+                      <SelectItem value="suspended" className="text-orange-600 font-bold uppercase text-[10px]">Sospeso</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground">Stato Incassi</Label><Select value={paymentStatusFilter} onValueChange={setPaymentStatusFilter}><SelectTrigger className="h-10 bg-slate-50 border-none shadow-inner rounded-xl"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Tutti</SelectItem><SelectItem value="saldato">Saldato</SelectItem><SelectItem value="da_incassare">Da Incassare</SelectItem><SelectItem value="insoluto">Insoluto</SelectItem></SelectContent></Select></div>
                 
                 {isAdminOrOffice ? (
                   <div className="space-y-1.5">
@@ -1274,13 +1388,12 @@ export default function ContrattiPage() {
                   </div>
                 ) : <div />}
 
-                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground">Stato Incassi</Label><Select value={paymentStatusFilter} onValueChange={setPaymentStatusFilter}><SelectTrigger className="h-10 bg-slate-50 border-none shadow-inner rounded-xl"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Tutti</SelectItem><SelectItem value="saldato">Saldato</SelectItem><SelectItem value="da_incassare">Da Incassare</SelectItem><SelectItem value="insoluto">Insoluto</SelectItem></SelectContent></Select></div>
                 <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground">Data Stipula Dal</Label><Input type="date" value={dateFrom} onChange={e=>setStartDateFrom(e.target.value)} className="h-10 bg-slate-50 border-none shadow-inner rounded-xl" /></div>
                 <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground">Al</Label><Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 bg-slate-50 border-none shadow-inner rounded-xl" /></div>
 
-                <div className="md:col-span-3 flex justify-end">
+                <div className="flex justify-end">
                   <Button variant="ghost" size="sm" className="text-[10px] font-black uppercase gap-2 h-9" onClick={() => { 
-                    setProtocolFilter(""); setClientFilter(""); setCreatorFilter("all"); setPaymentStatusFilter("all"); setStartDateFrom(""); setDateTo("");
+                    setProtocolFilter(""); setClientFilter(""); setCreatorFilter("all"); setPaymentStatusFilter("all"); setProcessingStatusFilter("all"); setStartDateFrom(""); setDateTo("");
                   }}><X className="h-3 w-3" /> Reset Filtri</Button>
                 </div>
               </div>
@@ -1367,36 +1480,51 @@ export default function ContrattiPage() {
                             <TableCell><div className="space-y-2"><div className="flex justify-between items-center text-[9px] font-black uppercase text-slate-400"><span>Status</span><span className="text-primary font-bold">{progress}%</span></div><Progress value={progress} className="h-1.5 shadow-inner" /></div></TableCell>
                             <TableCell className="text-right pr-6">
                               <div className="flex justify-end gap-1">
-                                <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(job.id)} title="Visualizza Dettaglio"><Eye className="h-4 w-4" /></Button>
-                                <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => setViewingPaymentsId(job.id)} title="Incassi"><Banknote className="h-4 w-4" /></Button>
-                                
-                                {isAdminOrOffice && (
-                                  <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" onClick={() => setViewingOperationalId(job.id)} title="Lavorazione"><ListTodo className="h-4 w-4" /></Button>
-                                )}
-
-                                {(isAdminOrOffice || (job.status === 'draft' && (currentUserProfile?.role === 'consulente' || currentUserProfile?.role === 'capo area'))) && (
-                                  <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-600" onClick={() => { setEditingJobId(job.id); setNewContractData({...job}); setIsNewJobOpen(true); }} title="Modifica"><Pencil className="h-4 w-4" /></Button>
-                                )}
-                                
-                                {isAdminOrOffice && (
+                                {isSuspensionModalOpen || isResolutionModalOpen ? null : (
                                   <>
-                                    {canArchive && (
-                                      <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-700 hover:bg-blue-50" onClick={() => updateJob(job.id, { status: 'archived' })} title="Archivia Pratica">
-                                        <Archive className="h-4 w-4" />
+                                    {isSuspended && (
+                                      <Button 
+                                        variant="ghost" 
+                                        size="icon" 
+                                        className="h-10 w-10 text-green-600 rounded-xl hover:bg-green-50 animate-pulse" 
+                                        onClick={() => { setResolutionContractId(job.id); setIsResolutionModalOpen(true); }}
+                                        title="Risolvi Sospensione"
+                                      >
+                                        <PlayCircle className="h-5 w-5" />
                                       </Button>
                                     )}
-                                  </>
-                                )}
+                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(job.id)} title="Visualizza Dettaglio"><Eye className="h-4 w-4" /></Button>
+                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => setViewingPaymentsId(job.id)} title="Incassi"><Banknote className="h-4 w-4" /></Button>
+                                    
+                                    {isAdminOrOffice && (
+                                      <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" onClick={() => setViewingOperationalId(job.id)} title="Lavorazione"><ListTodo className="h-4 w-4" /></Button>
+                                    )}
 
-                                {(isAdminOrOffice || (job.status === 'draft' && (currentUserProfile?.role === 'consulente' || currentUserProfile?.role === 'capo area'))) && (
-                                  <>
-                                    <AlertDialog>
-                                      <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger>
-                                      <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl">
-                                        <AlertDialogHeader><div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div><AlertDialogTitle className="text-2xl font-black">Elimina Pratica</AlertDialogTitle><AlertDialogDescription>Stai per eliminare definitivamente il contratto <strong>{job.id}</strong>. Azione irreversibile.</AlertDialogDescription></AlertDialogHeader>
-                                        <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-[2.5rem] border-t flex gap-2"><AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel><AlertDialogAction onClick={() => deleteJob(job.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina</AlertDialogAction></AlertDialogFooter>
-                                      </AlertDialogContent>
-                                    </AlertDialog>
+                                    {(isAdminOrOffice || (job.status === 'draft' && (currentUserProfile?.role === 'consulente' || currentUserProfile?.role === 'capo area'))) && (
+                                      <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-600" onClick={() => { setEditingJobId(job.id); setNewContractData({...job}); setIsNewJobOpen(true); }} title="Modifica"><Pencil className="h-4 w-4" /></Button>
+                                    )}
+                                    
+                                    {isAdminOrOffice && (
+                                      <>
+                                        {canArchive && (
+                                          <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-700 hover:bg-blue-50" onClick={() => updateJob(job.id, { status: 'archived' })} title="Archivia Pratica">
+                                            <Archive className="h-4 w-4" />
+                                          </Button>
+                                        )}
+                                      </>
+                                    )}
+
+                                    {(isAdminOrOffice || (job.status === 'draft' && (currentUserProfile?.role === 'consulente' || currentUserProfile?.role === 'capo area'))) && (
+                                      <>
+                                        <AlertDialog>
+                                          <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger>
+                                          <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl">
+                                            <AlertDialogHeader><div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div><AlertDialogTitle className="text-2xl font-black">Elimina Pratica</AlertDialogTitle><AlertDialogDescription>Stai per eliminare definitivamente il contratto <strong>{job.id}</strong>. Azione irreversibile.</AlertDialogDescription></AlertDialogHeader>
+                                            <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-[2.5rem] border-t flex gap-2"><AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel><AlertDialogAction onClick={() => deleteJob(job.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina</AlertDialogAction></AlertDialogFooter>
+                                          </AlertDialogContent>
+                                        </AlertDialog>
+                                      </>
+                                    )}
                                   </>
                                 )}
                               </div>
@@ -1440,6 +1568,90 @@ export default function ContrattiPage() {
             </Tabs>
           </div>
         )}
+
+        {/* Modal Risoluzione Sospensione Diretta */}
+        <Dialog open={isResolutionModalOpen} onOpenChange={setIsResolutionModalOpen}>
+          <DialogContent className="sm:max-w-[650px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-green-50/50">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-green-600 text-white rounded-2xl shadow-lg">
+                  <PlayCircle className="h-8 w-8" />
+                </div>
+                <div>
+                  <DialogTitle className="text-2xl font-black">Risolvi Sospensione</DialogTitle>
+                  <p className="text-[10px] font-black uppercase text-green-600 mt-1">
+                    Protocollo: {resolutionContractId} • Ripresa Lavori
+                  </p>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="p-8 space-y-6 bg-white">
+              <div className="space-y-3">
+                <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Relazione di Sblocco e Note Operative *</Label>
+                <Textarea 
+                  placeholder="Descrivi come è stata risolta la sospensione..."
+                  className="min-h-[150px] rounded-2xl border-none bg-slate-50 shadow-inner p-4 font-medium"
+                  value={resolutionMessage}
+                  onChange={e => setResolutionMessage(e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Allegati Integrativi</Label>
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    className="h-8 rounded-lg font-black text-[9px] uppercase border-primary text-primary gap-2"
+                    onClick={() => resolutionFileInputRef.current?.click()}
+                  >
+                    <Upload className="h-3 w-3" /> Aggiungi File
+                  </Button>
+                  <input 
+                    type="file" 
+                    multiple 
+                    className="hidden" 
+                    ref={resolutionFileInputRef} 
+                    onChange={handleFileChange}
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 gap-2">
+                  {resolutionFiles.map((f, i) => (
+                    <div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl border border-slate-100">
+                      <div className="flex items-center gap-3">
+                        <FileText className="h-4 w-4 text-primary" />
+                        <div className="flex flex-col">
+                          <span className="text-xs font-bold text-slate-700 truncate max-w-[200px]">{f.name}</span>
+                          <span className="text-[9px] font-black text-slate-400 uppercase">{f.size}</span>
+                        </div>
+                      </div>
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        className="h-7 w-7 text-destructive"
+                        onClick={() => setResolutionFiles(prev => prev.filter((_, idx) => idx !== i))}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
+              <Button variant="ghost" onClick={() => setIsResolutionModalOpen(false)} className="font-bold rounded-xl h-12 px-8">Annulla</Button>
+              <Button 
+                onClick={handleResolveSuspension} 
+                disabled={!resolutionMessage.trim() || isResolving}
+                className="font-black px-12 rounded-xl h-14 bg-green-600 text-white shadow-lg shadow-green-200 gap-2"
+              >
+                {isResolving ? <Loader2 className="h-5 w-5 animate-spin" /> : <PlayCircle className="h-5 w-5" />}
+                Conferma Ripresa Lavori
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         {/* Wizard Nuovo/Modifica Contratto */}
         <Dialog open={isNewJobOpen} onOpenChange={(open) => { setIsNewJobOpen(open); if(!open) resetWizard(); }}>
@@ -1753,7 +1965,7 @@ export default function ContrattiPage() {
                                 </div>
                                 <div className="flex items-center justify-between mt-4">
                                   <div className="flex items-center space-x-2">
-                                    <Checkbox id={`free-${idx}`} checked={traineeForm.isFree} onCheckedChange={(v)=>setTraineeForm({...traineeForm, iFree:!!v})} />
+                                    <Checkbox id={`free-${idx}`} checked={traineeForm.isFree} onCheckedChange={(v)=>setTraineeForm({...traineeForm, isFree:!!v})} />
                                     <Label htmlFor={`free-${idx}`} className="text-[10px] font-black uppercase cursor-pointer">Partecipazione Gratuita</Label>
                                   </div>
                                   <Button size="sm" className="font-black uppercase text-[10px] px-6 h-9 gap-2" onClick={() => handleAddOrUpdateTrainee(idx)}>
@@ -2979,6 +3191,7 @@ export default function ContrattiPage() {
         <input type="file" className="hidden" ref={traineeExcelInputRef} accept=".xlsx,.xls" onChange={(e) => targetTraineeItemIdx !== null && handleTraineeExcelImport(e, targetTraineeItemIdx)} />
         <input type="file" className="hidden" ref={attachmentInputRef} onChange={handleUploadAttachment} />
         <input type="file" className="hidden" ref={detailAttachmentInputRef} onChange={handleUploadDetailAttachment} />
+        <input type="file" className="hidden" ref={resolutionFileInputRef} multiple onChange={handleFileChange} />
       </div>
     </DashboardLayout>
   );
