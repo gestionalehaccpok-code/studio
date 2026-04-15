@@ -222,7 +222,7 @@ export default function ContrattiPage() {
   const [selectedTraineesForImport, setSelectedTraineesForImport] = useState<Array<{ source: string, trainee: TraineeInfo }>>([]);
 
   // Trainee States
-  const [traineeForm, setTraineeForm] = useState<TraineeInfo>({ name: "", jobRole: "", birthPlace: "", birthDate: "", email: "", phone: "", isFree: false });
+  const [traineeForm, setTraineeForm] = useState<TraineeInfo>({ name: "", jobRole: "", birthPlace: "", birthDate: "", email: "", phone: "", isFree: false, trainingType: 'nuova' });
   const [editingTraineeId, setEditingTraineeId] = useState<{ itemIdx: number, traineeId: string } | null>(null);
   const [isScanningTrainees, setIsScanningTrainees] = useState(false);
   const [targetTraineeItemIdx, setTargetTraineeItemIdx] = useState<number | null>(null);
@@ -276,32 +276,6 @@ export default function ContrattiPage() {
   const isSuperadmin = useMemo(() => {
     return currentUserProfile?.role === 'superadmin';
   }, [currentUserProfile]);
-
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'completed': return <Badge className="bg-green-600 uppercase text-[9px] font-black px-3 h-6">Completato</Badge>;
-      case 'in_progress': return <Badge variant="outline" className="text-blue-600 border-blue-200 bg-blue-50 uppercase text-[9px] font-black px-3 h-6">In Lavorazione</Badge>;
-      case 'suspended': return <Badge variant="outline" className="text-orange-600 border-orange-200 bg-orange-50 uppercase text-[9px] font-black px-3 h-6">Sospeso</Badge>;
-      default: return <Badge variant="outline" className="text-slate-500 border-slate-200 bg-slate-50 uppercase text-[9px] font-black px-3 h-6">In Attesa</Badge>;
-    }
-  };
-
-  const getPaymentBadge = (status?: string) => {
-    switch (status) {
-      case 'saldato': 
-        return <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100 border-none uppercase text-[8px] font-black h-4 mt-1 px-1.5">Saldato</Badge>;
-      case 'parziale': 
-        return <Badge className="bg-blue-100 text-blue-700 hover:bg-blue-100 border-none uppercase text-[8px] font-black h-4 mt-1 px-1.5">Parziale</Badge>;
-      case 'pagamento_rateale': 
-        return <Badge className="bg-purple-100 text-purple-700 hover:bg-purple-100 border-none uppercase text-[8px] font-black h-4 mt-1 px-1.5">Rateale</Badge>;
-      case 'insoluto': 
-        return <Badge className="bg-red-100 text-red-700 hover:bg-red-100 border-none uppercase text-[8px] font-black h-4 mt-1 px-1.5">Insoluto</Badge>;
-      case 'da_incassare': 
-        return <Badge className="bg-slate-100 text-slate-600 hover:bg-slate-100 border-none uppercase text-[8px] font-black h-4 mt-1 px-1.5">Da Incassare</Badge>;
-      default: 
-        return <Badge variant="outline" className="text-[8px] uppercase font-black h-4 mt-1">{status?.replace('_', ' ') || 'N/D'}</Badge>;
-    }
-  };
 
   const accessibleClientsForWizard = useMemo(() => {
     if (!currentUserProfile || isClientsLoading) return [];
@@ -536,7 +510,8 @@ export default function ContrattiPage() {
           birthDate: String(getBirthDate()),
           email: String(getEmail()),
           phone: String(getPhone()),
-          isFree: false
+          isFree: false,
+          trainingType: 'nuova'
         };
       }).filter(t => t.name);
 
@@ -569,7 +544,7 @@ export default function ContrattiPage() {
     nextItems[itemIdx].trainees = nextTrainees;
     nextItems[itemIdx].qty = nextTrainees.length;
     setNewContractData({ ...newContractData, items: nextItems });
-    setTraineeForm({ name: "", birthPlace: "", birthDate: "", jobRole: "", email: "", phone: "", isFree: false });
+    setTraineeForm({ name: "", birthPlace: "", birthDate: "", jobRole: "", email: "", phone: "", isFree: false, trainingType: 'nuova' });
   };
 
   const handleDuplicateItem = (idx: number) => {
@@ -598,7 +573,8 @@ export default function ContrattiPage() {
             phone: m.phone || "",
             birthPlace: "",
             birthDate: "",
-            isFree: false
+            isFree: false,
+            trainingType: 'nuova'
           }
         });
       });
@@ -927,7 +903,7 @@ export default function ContrattiPage() {
     setNewClientData({ name: "", vatNumber: "", email: "", city: "", address: "", province: "", assignedUserIds: [] });
     setNewContractData({ clientId: "", title: "", type: "consulenza", startDate: format(new Date(), 'yyyy-MM-dd'), firstInstallmentDate: format(new Date(), 'yyyy-MM-dd'), items: [], clauses: [], value: 0, initialPayment: 0, paymentMethod: "bonifico", installmentsCount: 1, globalAssignedToIds: [], attachments: [], officeNotes: "", adjustmentType: 'none', adjustmentPercentage: 0, technicalDeadline: format(addWorkingDays(new Date(), 15), 'yyyy-MM-dd') });
     setSignatureMethod('grafica'); setHasSignature(false); setOtpSent(false); setEnteredOtp("");
-    setTraineeForm({ name: "", birthPlace: "", birthDate: "", jobRole: "", email: "", phone: "", isFree: false });
+    setTraineeForm({ name: "", birthPlace: "", birthDate: "", jobRole: "", email: "", phone: "", isFree: false, trainingType: 'nuova' });
     setEditingTraineeId(null);
     setSelectedWizardCategory("all");
     setSelectedWizardSubcategory("all");
@@ -1619,7 +1595,7 @@ export default function ContrattiPage() {
                           <Card key={service.id} className={cn("p-5 cursor-pointer border-2 transition-all hover:shadow-md rounded-3xl", (newContractData.items || []).some(i=>i.serviceId===service.id) ? "border-primary bg-primary/5" : "border-transparent bg-white shadow-sm")} onClick={() => {
                             const items = newContractData.items || [];
                             if (items.some(i=>i.serviceId===service.id)) setNewContractData({...newContractData, items: items.filter(i=>i.serviceId!==service.id)});
-                            else setNewContractData({...newContractData, items: [...items, { serviceId: service.id, name: service.name, qty: 1, price: service.price, taxRate: service.taxRate ?? 22, status: 'pending', operationalChecklist: service.defaultChecklistId ? (checklistTemplates.find(t=>t.id===service.defaultChecklistId)?.items.map(l=>({id:`CHK-${Date.now()}-${Math.random()}`, label:l, completed:false})) || []) : [] }]});
+                            else setNewContractData({...newContractData, items: [...items, { serviceId: service.id, name: service.name, qty: 1, price: service.price, taxRate: service.taxRate ?? 22, status: 'pending', trainingType: 'nuova', operationalChecklist: service.defaultChecklistId ? (checklistTemplates.find(t=>t.id===service.defaultChecklistId)?.items.map(l=>({id:`CHK-${Date.now()}-${Math.random()}`, label:l, completed:false})) || []) : [] }]});
                           }}><div className="flex justify-between items-center"><div className="space-y-1"><p className="font-black uppercase text-xs text-slate-800 leading-tight">{service.name}</p><p className="text-[10px] font-bold text-muted-foreground uppercase">{service.category} • €{service.price.toLocaleString('it-IT')}</p></div>{(newContractData.items || []).some(i=>i.serviceId===service.id) ? <CheckCircle2 className="h-5 w-5 text-primary" /> : <ChevronRight className="h-4 w-4 text-slate-300" />}</div></Card>
                         ))}
                       </div>
@@ -1642,11 +1618,28 @@ export default function ContrattiPage() {
                           <div className="flex flex-col md:flex-row items-center justify-between gap-8">
                             <div className="flex-1 min-w-0">
                               <p className="font-black uppercase text-base text-slate-800 leading-tight mb-1">{item.name}</p>
-                              <div className="flex flex-wrap gap-2 items-center">
+                              <div className="flex flex-wrap gap-2 items-center mb-2">
                                 <Badge variant="outline" className="text-[8px] font-black uppercase bg-primary/5 text-primary border-primary/10">{serviceInfo?.category || 'Altro'}</Badge>
                                 {serviceInfo?.subcategory && <span className="text-[9px] font-bold text-muted-foreground uppercase opacity-50">• {serviceInfo.subcategory}</span>}
-                                <span className="text-[9px] font-bold text-slate-300 uppercase ml-auto">ID: {item.serviceId}</span>
                               </div>
+                              <RadioGroup 
+                                value={item.trainingType || 'nuova'} 
+                                onValueChange={(v: 'nuova' | 'rinnovo') => {
+                                  const next = [...(newContractData.items || [])];
+                                  next[idx].trainingType = v;
+                                  setNewContractData({ ...newContractData, items: next });
+                                }}
+                                className="flex gap-4 mt-3"
+                              >
+                                <div className="flex items-center space-x-2">
+                                  <RadioGroupItem value="nuova" id={`new-${idx}`} />
+                                  <Label htmlFor={`new-${idx}`} className="text-[10px] font-black uppercase cursor-pointer">Nuovo</Label>
+                                </div>
+                                <div className="flex items-center space-x-2">
+                                  <RadioGroupItem value="rinnovo" id={`renew-${idx}`} />
+                                  <Label htmlFor={`renew-${idx}`} className="text-[10px] font-black uppercase cursor-pointer">Aggiornamento</Label>
+                                </div>
+                              </RadioGroup>
                             </div>
                             <div className="flex items-center gap-8 shrink-0">
                               <div className="space-y-2 text-center">
@@ -1703,6 +1696,7 @@ export default function ContrattiPage() {
                                     <div className="min-w-0 pr-2">
                                       <div className="flex items-center gap-2">
                                         <p className="text-xs font-black uppercase truncate">{t.name}</p>
+                                        <Badge variant="outline" className="text-[7px] h-3.5 px-1 uppercase bg-white">{t.trainingType === 'rinnovo' ? 'AGGIORNAMENTO' : 'NUOVO'}</Badge>
                                         {t.isFree && <Badge className="bg-green-600 text-[7px] h-3.5 px-1">OMAGGIO</Badge>}
                                       </div>
                                       <p className="text-[9px] font-bold text-muted-foreground uppercase">{t.jobRole} • {t.birthPlace} ({t.birthDate || '—'})</p>
@@ -1727,10 +1721,15 @@ export default function ContrattiPage() {
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                   <div className="space-y-1"><Label className="text-[9px] font-black uppercase">Nominativo</Label><Input className="h-9 text-xs" value={traineeForm.name || ""} onChange={e=>setTraineeForm({...traineeForm, name:e.target.value})} /></div>
                                   <div className="space-y-1"><Label className="text-[9px] font-black uppercase">Mansione</Label><Input className="h-9 text-xs" value={traineeForm.jobRole || ""} onChange={e=>setTraineeForm({...traineeForm, jobRole:e.target.value})} /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase">Tipo Corso</Label>
+                                    <RadioGroup value={traineeForm.trainingType || 'nuova'} onValueChange={(v: any) => setTraineeForm({...traineeForm, trainingType: v})} className="flex gap-3 h-9 items-center">
+                                      <div className="flex items-center space-x-1.5"><RadioGroupItem value="nuova" id="tr-new" /><Label htmlFor="tr-new" className="text-[9px] font-black uppercase">Nuovo</Label></div>
+                                      <div className="flex items-center space-x-1.5"><RadioGroupItem value="rinnovo" id="tr-renew" /><Label htmlFor="tr-renew" className="text-[9px] font-black uppercase">Aggiornamento</Label></div>
+                                    </RadioGroup>
+                                  </div>
                                   <div className="space-y-1"><Label className="text-[9px] font-black uppercase">Luogo Nascita</Label><Input className="h-9 text-xs" value={traineeForm.birthPlace || ""} onChange={e=>setTraineeForm({...traineeForm, birthPlace:e.target.value})} /></div>
                                   <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Data Nascita</Label><Input type="date" className="h-9 text-xs" value={traineeForm.birthDate || ""} onChange={e=>setTraineeForm({...traineeForm, birthDate:e.target.value})} /></div>
                                   <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Email</Label><Input type="email" className="h-9 text-xs" value={traineeForm.email || ""} onChange={e=>setTraineeForm({...traineeForm, email:e.target.value})} /></div>
-                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Telefono</Label><Input className="h-9 text-xs" value={traineeForm.phone || ""} onChange={e=>setTraineeForm({...traineeForm, phone:e.target.value})} /></div>
                                 </div>
                                 <div className="flex items-center justify-between mt-4">
                                   <div className="flex items-center space-x-2">
@@ -2238,7 +2237,10 @@ export default function ContrattiPage() {
                         <div className="flex items-center gap-4">
                           <div className="p-2.5 bg-white rounded-xl border text-blue-600 shadow-sm"><Briefcase className="h-5 w-5" /></div>
                           <div>
-                            <span className="text-sm font-black uppercase text-slate-800 leading-none">{item.name}</span>
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-black uppercase text-slate-800 leading-none">{item.name}</span>
+                              <Badge variant="outline" className="text-[8px] font-black uppercase h-4 px-1">{item.trainingType === 'rinnovo' ? 'AGGIORNAMENTO' : 'NUOVO'}</Badge>
+                            </div>
                             <div className="flex gap-2 mt-1">
                               <Button variant="ghost" size="sm" className="h-6 text-[8px] font-black uppercase text-blue-600 p-0" onClick={() => { setTargetTemplateContractId(selectedOperationalContract!.id); setTargetTemplateItemIdx(idx); setIsTemplateModalOpen(true); }}>
                                 <FolderPlus className="h-2.5 w-2.5 mr-1" /> Importa Template Tecnico
@@ -2670,7 +2672,13 @@ export default function ContrattiPage() {
                         {selectedViewContract?.items?.map((item, idx) => (
                           <Card key={idx} className="bg-white border-none shadow-sm rounded-3xl overflow-hidden">
                             <div className="p-6 bg-slate-50/50 flex items-center justify-between border-b">
-                              <div><p className="font-black text-sm text-slate-800 uppercase">{item.name}</p><p className="text-[9px] font-bold text-muted-foreground uppercase">Quantità: {item.qty} • Prezzo: €{item.price.toLocaleString('it-IT')}</p></div>
+                              <div>
+                                <div className="flex items-center gap-2">
+                                  <p className="font-black text-sm text-slate-800 uppercase">{item.name}</p>
+                                  <Badge variant="outline" className="text-[8px] font-black uppercase h-4 px-1">{item.trainingType === 'rinnovo' ? 'AGGIORNAMENTO' : 'NUOVO'}</Badge>
+                                </div>
+                                <p className="text-[9px] font-bold text-muted-foreground uppercase">Quantità: {item.qty} • Prezzo: €{item.price.toLocaleString('it-IT')}</p>
+                              </div>
                               <Badge variant="outline" className="font-black text-[9px] uppercase">{item.status}</Badge>
                             </div>
                             {item.trainees && item.trainees.length > 0 && (
@@ -2679,7 +2687,13 @@ export default function ContrattiPage() {
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                   {item.trainees.map((t, tIdx) => (
                                     <div key={tIdx} className="p-4 bg-slate-50 rounded-2xl flex flex-col gap-1 border border-slate-100">
-                                      <div className="flex items-center justify-between"><span className="font-black text-xs text-slate-700 uppercase">{t.name}</span>{t.isFree && <Badge className="bg-green-600 text-[8px] h-4">OMAGGIO</Badge>}</div>
+                                      <div className="flex items-center justify-between">
+                                        <div className="flex items-center gap-2">
+                                          <span className="font-black text-xs text-slate-700 uppercase">{t.name}</span>
+                                          <Badge variant="outline" className="text-[7px] h-3.5 px-1 uppercase bg-white">{t.trainingType === 'rinnovo' ? 'AGGIORNAMENTO' : 'NUOVO'}</Badge>
+                                        </div>
+                                        {t.isFree && <Badge className="bg-green-600 text-[8px] h-4">OMAGGIO</Badge>}
+                                      </div>
                                       <div className="grid grid-cols-2 gap-2 text-[9px] font-bold text-slate-500 uppercase"><span>Mansione: {t.jobRole || 'N/D'}</span><span className="text-right">{t.birthPlace}, {t.birthDate ? format(parseISO(t.birthDate), 'dd-MM-yyyy') : '—'}</span></div>
                                       <div className="pt-1 mt-1 border-t border-slate-200 flex items-center gap-3">{t.email && <span className="text-[9px] flex items-center gap-1 lowercase"><Mail className="h-2.5 w-2.5" /> {t.email}</span>}{t.phone && <span className="text-[9px] flex items-center gap-1"><Phone className="h-2.5 w-2.5" /> {t.phone}</span>}</div>
                                     </div>
@@ -2767,7 +2781,10 @@ export default function ContrattiPage() {
                                   return (
                                     <TableRow key={idx} className="border-b border-slate-100" style={{ pageBreakInside: 'avoid' }}>
                                       <TableCell className="py-4">
-                                        <p className="font-black text-[11px] uppercase text-slate-800 leading-tight mb-1">{item.name}</p>
+                                        <div className="flex items-center gap-2 mb-1">
+                                          <p className="font-black text-[11px] uppercase text-slate-800 leading-tight">{item.name}</p>
+                                          <Badge variant="outline" className="text-[7px] font-black uppercase border-slate-200">{item.trainingType === 'rinnovo' ? 'AGGIORNAMENTO' : 'NUOVO'}</Badge>
+                                        </div>
                                         <p className="text-[8px] text-primary font-bold uppercase">{serviceInfo?.category} • {serviceInfo?.subcategory}</p>
                                       </TableCell>
                                       <TableCell className="text-center font-bold text-xs">{item.qty}</TableCell>
@@ -2887,13 +2904,17 @@ export default function ContrattiPage() {
                             {selectedViewContract.items.filter(i => i.trainees && i.trainees.length > 0).map((item, sIdx) => (
                               <div key={sIdx} className="mb-10 space-y-4" style={{ pageBreakInside: 'avoid' }}>
                                 <div className="p-3 bg-slate-50 border-l-4 border-primary">
-                                  <p className="text-[9px] font-black uppercase text-primary">Servizio Formativo</p>
+                                  <div className="flex items-center gap-3">
+                                    <p className="text-[9px] font-black uppercase text-primary">Servizio Formativo</p>
+                                    <Badge variant="outline" className="text-[7px] font-black uppercase h-4 px-1 bg-white">{item.trainingType === 'rinnovo' ? 'AGGIORNAMENTO' : 'NUOVO'}</Badge>
+                                  </div>
                                   <p className="text-sm font-black text-slate-800 uppercase">{item.name}</p>
                                 </div>
                                 <Table className="border rounded-xl">
                                   <TableHeader className="bg-slate-100">
                                     <TableRow>
                                       <TableHead className="font-black text-[8px] uppercase">Nominativo</TableHead>
+                                      <TableHead className="font-black text-[8px] uppercase">Tipo</TableHead>
                                       <TableHead className="font-black text-[8px] uppercase">Luogo e Data Nascita</TableHead>
                                       <TableHead className="font-black text-[8px] uppercase">Mansione</TableHead>
                                       <TableHead className="font-black text-[8px] uppercase">Contatti</TableHead>
@@ -2903,6 +2924,7 @@ export default function ContrattiPage() {
                                     {item.trainees?.map((t, tIdx) => (
                                       <TableRow key={tIdx} className="border-b border-slate-100">
                                         <TableCell className="font-black text-[10px] uppercase py-3">{t.name} {t.isFree && <span className="ml-2 text-[7px] text-green-600">(OMAGGIO)</span>}</TableCell>
+                                        <TableCell><Badge variant="outline" className="text-[7px] font-black uppercase">{t.trainingType === 'rinnovo' ? 'AGGIORNAMENTO' : 'NUOVO'}</Badge></TableCell>
                                         <TableCell className="text-[9px] font-medium text-slate-600 uppercase">{t.birthPlace}, {t.birthDate ? format(parseISO(t.birthDate), 'dd-MM-yyyy') : '—'}</TableCell>
                                         <TableCell className="text-[9px] font-bold text-slate-700 uppercase">{t.jobRole}</TableCell>
                                         <TableCell>

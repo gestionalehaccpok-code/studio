@@ -183,6 +183,7 @@ export interface ContractLineItem {
   taxRate: number;
   assignedToIds?: string[];
   status?: 'pending' | 'in_progress' | 'completed' | 'suspended' | 'not_renewed';
+  trainingType?: 'nuova' | 'rinnovo';
   suspensionInfo?: SuspensionInfo;
   nonRenewalReason?: string;
   trainees?: TraineeInfo[];
