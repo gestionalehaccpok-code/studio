@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -204,6 +203,9 @@ export default function OfficeTasksPage() {
       return matchesSearch && matchesConsultant;
     });
   }, [globalTasks, searchQuery, consultantFilter]);
+
+  const selectedViewContract = useMemo(() => jobs.find(j => j.id === viewingContractId), [jobs, viewingContractId]);
+  const selectedViewClient = useMemo(() => clients.find(c => c.id === selectedViewContract?.clientId), [clients, selectedViewContract]);
 
   const handleToggleChecklistItem = (contractId: string, itemIdx: number | 'global', checklistId: string) => {
     const job = jobs.find(j => j.id === contractId);
@@ -453,6 +455,69 @@ export default function OfficeTasksPage() {
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
+  };
+
+  const handlePrintContract = () => {
+    const content = document.getElementById('contract-graphical-view');
+    if (!content) return;
+
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) return;
+
+    const styles = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
+      .map(style => style.outerHTML)
+      .join('');
+
+    printWindow.document.write(`
+      <html>
+        <head>
+          <title>Stampa Contratto - ${selectedViewContract?.id}</title>
+          ${styles}
+          <style>
+            @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&family=PT+Sans:wght@400;700&display=swap');
+            body { background: white !important; padding: 0 !important; margin: 0 !important; font-family: 'PT Sans', serif; }
+            #contract-graphical-view { 
+              box-shadow: none !important; 
+              border: none !important; 
+              margin: 0 auto !important; 
+              width: 210mm !important; 
+              padding: 10mm !important; 
+              box-sizing: border-box !important; 
+              min-height: 297mm !important;
+            }
+            @page { size: A4; margin: 10mm; }
+            @media print {
+              .no-print { display: none !important; }
+              body { -webkit-print-color-adjust: exact; background: white !important; }
+              tr { page-break-inside: avoid !important; }
+              thead { display: table-header-group; }
+              tfoot { display: table-footer-group; }
+              .page-break-before { page-break-before: always; }
+              .card-no-break { page-break-inside: avoid !important; }
+              #contract-graphical-view { 
+                box-shadow: none !important; 
+                border: none !important; 
+                margin: 0 !important; 
+                width: 100% !important;
+                padding: 0 !important;
+              }
+            }
+          </style>
+        </head>
+        <body>
+          ${content.outerHTML}
+          <script>
+            window.onload = () => {
+              setTimeout(() => {
+                window.print();
+                window.close();
+              }, 500);
+            };
+          </script>
+        </body>
+      </html>
+    `);
+    printWindow.document.close();
   };
 
   if (!isMounted) return null;
