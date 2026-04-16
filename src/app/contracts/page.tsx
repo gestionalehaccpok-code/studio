@@ -76,7 +76,8 @@ import {
   CalendarDays,
   StickyNote,
   CopyPlus,
-  PlayCircle
+  PlayCircle,
+  Receipt
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -1672,7 +1673,7 @@ export default function ContrattiPage() {
                 </div>
               </div>
             </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0">
               <Button variant="ghost" onClick={() => setIsResolutionModalOpen(false)} className="font-bold rounded-xl h-12 px-8">Annulla</Button>
               <Button 
                 onClick={handleResolveSuspension} 
@@ -1872,7 +1873,7 @@ export default function ContrattiPage() {
               {wizardStep === 3 && (
                 <ScrollArea className="h-full p-10">
                   <div className="max-w-4xl mx-auto space-y-6 pb-12">
-                    <h3 className="text-xl font-black uppercase tracking-tight px-2 flex items-center gap-2"><Layers className="h-5 w-5 text-primary" /> Configurazione Righe Pratica</h3>
+                    <h3 className="text-xl font-black uppercase tracking-tight px-2 flex items-center gap-2"><Layers className="h-4 w-4 text-primary" /> Configurazione Righe Pratica</h3>
                     {(newContractData.items || []).map((item, idx) => {
                       const serviceInfo = catalogServices.find(s => s.id === item.serviceId);
                       const isFormazione = serviceInfo?.type === 'formazione' || item.name.toLowerCase().includes('corso');
@@ -2339,7 +2340,7 @@ export default function ContrattiPage() {
                 </div>
               </div>
             </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0">
               <Button variant="ghost" onClick={() => setIsIntegrationModalOpen(false)} className="font-bold rounded-xl h-12 px-8">Annulla</Button>
               <Button 
                 onClick={handleSaveIntegration} 
@@ -2714,7 +2715,173 @@ export default function ContrattiPage() {
           </DialogContent>
         </Dialog>
 
-        {/* MODALE VISUALIZZAZIONE CONTRATTO */}
+        {/* Modal Gestione Incassi */}
+        <Dialog open={!!viewingPaymentsId} onOpenChange={(open) => !open && setViewingPaymentsId(null)}>
+          <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+            <DialogHeader className="p-8 border-b bg-green-50/50 shrink-0">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-green-600 text-white rounded-2xl shadow-lg">
+                  <Banknote className="h-8 w-8" />
+                </div>
+                <div>
+                  <DialogTitle className="text-2xl font-black tracking-tight">Gestione Finanziaria {selectedPaymentContract?.id}</DialogTitle>
+                  <p className="text-[10px] font-black uppercase text-green-600 mt-1">Monitoraggio incassi e piano rateale</p>
+                </div>
+              </div>
+            </DialogHeader>
+            <ScrollArea className="flex-1 bg-slate-50/30">
+              <div className="p-10 space-y-10">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                  <Card className="p-6 bg-white border-none shadow-sm rounded-3xl">
+                    <p className="text-[10px] font-black uppercase text-slate-400 mb-1">Totale Contratto (Lordo)</p>
+                    <p className="text-2xl font-black text-slate-800">€{paymentStats.total.toLocaleString('it-IT')}</p>
+                  </Card>
+                  <Card className="p-6 bg-green-50 border-none shadow-sm rounded-3xl">
+                    <p className="text-[10px] font-black uppercase text-green-600 mb-1">Totale Incassato</p>
+                    <p className="text-2xl font-black text-green-700">€{paymentStats.paid.toLocaleString('it-IT')}</p>
+                  </Card>
+                  <Card className="p-6 bg-primary/5 border-none shadow-sm rounded-3xl">
+                    <p className="text-[10px] font-black uppercase text-primary mb-1">Residuo da Incassare</p>
+                    <p className="text-2xl font-black text-primary">€{paymentStats.residual.toLocaleString('it-IT')}</p>
+                  </Card>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
+                  <div className="space-y-6">
+                    <h4 className="text-sm font-black uppercase text-slate-800 flex items-center gap-2 border-b pb-3">
+                      <Wallet className="h-5 w-5 text-green-600" /> Storico Incassi e Registrazione
+                    </h4>
+                    
+                    {isAdminOrOffice && (
+                      <Card className="p-6 rounded-[2rem] bg-white border-none shadow-md space-y-4">
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="space-y-2">
+                            <Label className="text-[10px] font-black uppercase ml-1">Importo (€)</Label>
+                            <input 
+                              type="number" 
+                              step="0.01" 
+                              value={newPaymentAmount} 
+                              onChange={e=>setNewPaymentAmount(e.target.value)} 
+                              className="w-full h-11 px-3 rounded-xl bg-slate-50 border-none shadow-inner font-black text-green-600" 
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label className="text-[10px] font-black uppercase ml-1">Data</Label>
+                            <input 
+                              type="date" 
+                              value={newPaymentDate} 
+                              onChange={e=>setNewPaymentDate(e.target.value)} 
+                              className="w-full h-11 px-3 rounded-xl bg-slate-50 border-none shadow-inner" 
+                            />
+                          </div>
+                        </div>
+                        <div className="space-y-2">
+                          <Label className="text-[10px] font-black uppercase ml-1">Metodo</Label>
+                          <Select value={newPaymentMethod} onValueChange={setNewPaymentMethod}>
+                            <SelectTrigger className="h-11 rounded-xl font-bold uppercase text-xs"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="bonifico">Bonifico Bancario</SelectItem>
+                              <SelectItem value="assegno">Assegno</SelectItem>
+                              <SelectItem value="contanti">Contanti</SelectItem>
+                              <SelectItem value="carta">Carta di Credito</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-2">
+                          <Label className="text-[10px] font-black uppercase ml-1">Note Incasso</Label>
+                          <Input value={newPaymentNote} onChange={e=>setNewPaymentNote(e.target.value)} placeholder="es. Saldo fattura..." className="h-11 rounded-xl bg-slate-50" />
+                        </div>
+                        <Button onClick={handleAddPaymentEntry} disabled={!newPaymentAmount} className="w-full h-12 bg-green-600 hover:bg-green-700 text-white font-black rounded-xl gap-2 shadow-lg">
+                          <Plus className="h-5 w-5" /> Registra Pagamento
+                        </Button>
+                      </Card>
+                    )}
+
+                    <div className="space-y-3">
+                      <h5 className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">Storico Movimenti</h5>
+                      <div className="space-y-2">
+                        {selectedPaymentContract?.initialPayment && selectedPaymentContract.initialPayment > 0 && (
+                          <div className="flex items-center justify-between p-4 bg-green-50/50 rounded-2xl border border-green-100 shadow-sm">
+                            <div>
+                              <p className="text-xs font-black text-green-700 uppercase">€{selectedPaymentContract.initialPayment.toLocaleString('it-IT')} - Acconto alla stipula</p>
+                              <p className="text-[9px] font-bold text-slate-400">{selectedPaymentContract.startDate}</p>
+                            </div>
+                            <CheckCircle className="h-4 w-4 text-green-600" />
+                          </div>
+                        )}
+                        {selectedPaymentContract?.payments?.map(p => (
+                          <div key={p.id} className="flex items-center justify-between p-4 bg-white rounded-2xl border border-slate-100 shadow-sm group">
+                            <div>
+                              <p className="text-xs font-black text-slate-700 uppercase">€{p.amount.toLocaleString('it-IT')} - {p.method}</p>
+                              <p className="text-[9px] font-bold text-slate-400">{p.date} {p.note && `• ${p.note}`}</p>
+                            </div>
+                            {isAdminOrOffice && (
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleRemovePaymentEntry(p.id)}>
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-6">
+                    <div className="flex items-center justify-between border-b pb-3">
+                      <h4 className="text-sm font-black uppercase text-slate-800 flex items-center gap-2">
+                        <CalendarDays className="h-5 w-5 text-green-600" /> Piano di Ammortamento
+                      </h4>
+                      {isAdminOrOffice && (
+                        <Button variant="ghost" size="sm" className="h-8 text-[10px] font-black uppercase text-green-600 hover:bg-green-50" onClick={handleAddInstallment}>
+                          <Plus className="h-3.5 w-3.5 mr-1.5" /> Aggiungi Rata
+                        </Button>
+                      )}
+                    </div>
+                    <div className="space-y-4">
+                      {selectedPaymentContract?.installments?.map((inst, idx) => (
+                        <Card key={idx} className={cn("p-5 rounded-[1.5rem] border-2 transition-all group", inst.paid ? "bg-green-50/50 border-green-200" : "bg-white border-transparent shadow-sm")}>
+                          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                            <div className="flex items-center gap-4">
+                              <Checkbox checked={inst.paid} onCheckedChange={() => isAdminOrOffice && handleToggleInstallmentPaid(idx)} disabled={!isAdminOrOffice} />
+                              <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-1">
+                                  <Label className="text-[8px] font-black uppercase text-slate-400">Scadenza</Label>
+                                  <Input type="text" value={inst.date} onChange={e => handleUpdateInstallment(idx, { date: e.target.value })} disabled={!isAdminOrOffice} className="h-8 w-28 text-[10px] font-bold p-2 bg-slate-50 border-none" />
+                                </div>
+                                <div className="space-y-1">
+                                  <Label className="text-[8px] font-black uppercase text-slate-400">Importo (€)</Label>
+                                  <Input type="number" step="0.01" value={inst.amount} onChange={e => handleUpdateInstallment(idx, { amount: parseFloat(e.target.value)||0 })} disabled={!isAdminOrOffice} className="h-8 w-24 text-[10px] font-black p-2 bg-slate-50 border-none text-green-600" />
+                                </div>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-3">
+                              {inst.paid && (
+                                <div className="text-right">
+                                  <p className="text-[8px] font-black text-green-600 uppercase">Incassata il</p>
+                                  <p className="text-[10px] font-bold text-slate-600">{inst.paidDate}</p>
+                                </div>
+                              )}
+                              {isAdminOrOffice && (
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleRemoveInstallment(idx)}>
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              )}
+                            </div>
+                          </div>
+                        </Card>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </ScrollArea>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0">
+              <Button variant="outline" onClick={() => setViewingPaymentsId(null)} className="font-bold rounded-2xl h-12 px-10">Chiudi Gestione</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Visualizzazione Contratto */}
         <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
           <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
@@ -3297,7 +3464,7 @@ export default function ContrattiPage() {
                 </div>
               </div>
             </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between">
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0">
               <Button variant="ghost" onClick={() => setIsIntegrationModalOpen(false)} className="font-bold rounded-xl h-12 px-8">Annulla</Button>
               <Button 
                 onClick={handleSaveIntegration} 
