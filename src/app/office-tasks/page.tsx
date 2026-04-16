@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -135,7 +136,7 @@ export default function OfficeTasksPage() {
   const [isColumnModalOpen, setIsColumnModalOpen] = useState(false);
 
   const kanbanColumns = useMemo(() => {
-    return companySettings.kanbanColumns || DEFAULT_COLUMNS;
+    return (companySettings.kanbanColumns || DEFAULT_COLUMNS).sort((a, b) => a.order - b.order);
   }, [companySettings.kanbanColumns]);
 
   useEffect(() => {
@@ -187,6 +188,7 @@ export default function OfficeTasksPage() {
           clientName: client?.name || "N/D",
           deadline: job.technicalDeadline || job.startDate,
           status: job.globalStatus || 'pending',
+          kanbanColumnId: job.kanbanColumnId,
           isSuspended,
           globalChecklist: job.globalChecklist || [],
           items: job.items || [],
@@ -434,12 +436,17 @@ export default function OfficeTasksPage() {
     e.dataTransfer.setData("taskId", taskId);
   };
 
-  const handleOnDrop = (e: React.DragEvent, status: KanbanColumn['status']) => {
+  const handleOnDrop = (e: React.DragEvent, column: KanbanColumn) => {
+    if (!isAdminOrOffice) {
+      toast({ title: "Accesso Negato", description: "Solo il personale d'ufficio può spostare le lavorazioni.", variant: "destructive" });
+      return;
+    }
+
     const taskId = e.dataTransfer.getData("taskId");
     const job = jobs.find(j => j.id === taskId);
     if (!job) return;
 
-    if (status === 'suspended') {
+    if (column.status === 'suspended') {
       const firstPendingIdx = job.items?.findIndex(it => it.status !== 'completed' && it.status !== 'suspended');
       if (firstPendingIdx !== undefined && firstPendingIdx !== -1) {
         setTargetContractId(taskId);
@@ -449,8 +456,8 @@ export default function OfficeTasksPage() {
         toast({ title: "Azione non permessa", description: "Nessuna riga disponibile per la sospensione.", variant: "destructive" });
       }
     } else {
-      updateJob(taskId, { globalStatus: status });
-      toast({ title: "Stato Aggiornato", description: `Pratica spostata in ${status.replace('_', ' ')}` });
+      updateJob(taskId, { globalStatus: column.status, kanbanColumnId: column.id });
+      toast({ title: "Workflow Aggiornato", description: `Pratica spostata in "${column.title}"` });
     }
     setDraggedTaskId(null);
   };
@@ -571,17 +578,25 @@ export default function OfficeTasksPage() {
           <CardContent className="p-6">
             <ScrollArea className="w-full">
               <div className="flex gap-6 pb-6 h-[calc(100vh-22rem)] min-h-[550px]">
-                {kanbanColumns.sort((a, b) => a.order - b.order).map(column => {
+                {kanbanColumns.map(column => {
                   const tasks = filteredTasks.filter(t => {
-                    if (column.status === 'suspended') return t.isSuspended;
-                    return t.status === column.status && !t.isSuspended;
+                    // Logic to ensure a task appears only once
+                    if (t.kanbanColumnId) return t.kanbanColumnId === column.id;
+                    
+                    // Fallback for tasks without a kanbanColumnId: assign to the first column matching status
+                    const firstMatchingColumn = kanbanColumns.find(c => {
+                      if (t.isSuspended) return c.status === 'suspended';
+                      return c.status === t.status;
+                    });
+                    
+                    return firstMatchingColumn?.id === column.id;
                   });
 
                   return (
                     <div 
                       key={column.id} 
                       className="flex-1 min-w-[280px] flex flex-col bg-slate-50/50 rounded-[2rem] border border-slate-100"
-                      onDrop={(e) => handleOnDrop(e, column.status)}
+                      onDrop={(e) => handleOnDrop(e, column)}
                       onDragOver={handleDragOver}
                     >
                       <div className="p-5 flex items-center justify-between">
@@ -677,7 +692,7 @@ export default function OfficeTasksPage() {
             <ScrollArea className="max-h-[60vh]">
               <div className="p-8 space-y-6">
                 <div className="space-y-4">
-                  {kanbanColumns.sort((a, b) => a.order - b.order).map((col, idx) => (
+                  {kanbanColumns.map((col, idx) => (
                     <div key={col.id} className="flex items-center gap-4 p-4 bg-white rounded-2xl border border-slate-100 shadow-sm group">
                       <div className="flex flex-col gap-1 shrink-0">
                         <Button 
@@ -821,7 +836,7 @@ export default function OfficeTasksPage() {
                                     <p className="text-[8px] font-black text-green-600 uppercase mt-0.5">{item.completedBy} • {item.completedAt}</p>
                                   )}
                                 </div>
-                                <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <div className="flex gap-1 opacity-0 group-hover/opacity-100 transition-opacity">
                                   <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleRemoveCheckItem(selectedViewContract!.id, 'global', item.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
                                 </div>
                               </div>
@@ -1113,7 +1128,7 @@ export default function OfficeTasksPage() {
               ))}
             </div>
             <DialogFooter className="p-8 border-t bg-slate-50/50">
-              <Button variant="ghost" onClick={() => setIsTemplateModalOpen(false)} className="font-bold">Annulla</Button>
+              <Button variant="ghost" onClick={() => setIsTemplateModalOpen(false)} className="font-black">Annulla</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>

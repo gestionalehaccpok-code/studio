@@ -252,6 +252,7 @@ export interface Contract {
   globalAssignedToIds?: string[];
   globalChecklist?: OperationalChecklistItem[];
   globalStatus?: 'pending' | 'in_progress' | 'completed';
+  kanbanColumnId?: string;
   resolutions?: ResolutionEntry[];
 }
 
