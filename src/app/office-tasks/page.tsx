@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -55,12 +54,17 @@ import {
   MoreVertical, 
   MoveHorizontal,
   User,
-  Table,
-  TableHeader,
-  TableRow,
-  TableHead,
-  TableBody
+  MoveUp,
+  MoveDown
 } from "lucide-react";
+import { 
+  Table, 
+  TableBody, 
+  TableCell, 
+  TableHead, 
+  TableHeader, 
+  TableRow 
+} from "@/components/ui/table";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
@@ -423,15 +427,15 @@ export default function OfficeTasksPage() {
     toast({ title: "Workflow Aggiornato" });
   };
 
+  const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
+
   const handleOnDragStart = (e: React.DragEvent, taskId: string) => {
+    setDraggedTaskId(taskId);
     e.dataTransfer.setData("taskId", taskId);
   };
 
   const handleOnDrop = (e: React.DragEvent, status: KanbanColumn['status']) => {
     const taskId = e.dataTransfer.getData("taskId");
-    const task = filteredTasks.find(t => t.id === taskId);
-    if (!task) return;
-
     const job = jobs.find(j => j.id === taskId);
     if (!job) return;
 
@@ -448,6 +452,7 @@ export default function OfficeTasksPage() {
       updateJob(taskId, { globalStatus: status });
       toast({ title: "Stato Aggiornato", description: `Pratica spostata in ${status.replace('_', ' ')}` });
     }
+    setDraggedTaskId(null);
   };
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -516,6 +521,8 @@ export default function OfficeTasksPage() {
     `);
     printWindow.document.close();
   };
+
+  const currentLogo = companySettings.logoUrl || PlaceHolderImages.find(img => img.id === 'chemichal-logo')?.imageUrl;
 
   if (!isMounted) return null;
 
@@ -655,6 +662,7 @@ export default function OfficeTasksPage() {
           </CardContent>
         </Card>
 
+        {/* Modal Configurazione Colonne */}
         <Dialog open={isColumnModalOpen} onOpenChange={setIsColumnModalOpen}>
           <DialogContent className="sm:max-w-[700px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
@@ -728,6 +736,7 @@ export default function OfficeTasksPage() {
           </DialogContent>
         </Dialog>
 
+        {/* Modal Dettaglio Pratica */}
         <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
           <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
@@ -1121,7 +1130,7 @@ export default function OfficeTasksPage() {
               </div>
             </div>
             <DialogFooter className="p-8 bg-slate-50 border-t flex flex-row items-center justify-between">
-              <Button variant="ghost" onClick={()=>{setIsSuspensionModalOpen(false); setTargetContractId(null);}} className="font-bold">Annulla</Button>
+              <Button variant="ghost" onClick={()=>{setIsSuspensionModalOpen(false); setTargetContractId(null);}} className="font-black">Annulla</Button>
               <Button onClick={handleConfirmSuspension} disabled={!suspensionData.trim()} className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl shadow-lg h-12">Invia Segnalazione</Button>
             </DialogFooter>
           </DialogContent>
