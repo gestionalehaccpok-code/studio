@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -173,6 +174,7 @@ export default function ContrattiPage() {
 
   // Detail View State
   const [detailOfficeNotes, setDetailOfficeNotes] = useState("");
+  const [isSavingNotes, setIsSavingNotes] = useState(false);
 
   // Template Import States
   const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
@@ -328,7 +330,7 @@ export default function ContrattiPage() {
   const selectedViewContract = useMemo(() => allJobs.find(j => j.id === viewingContractId), [allJobs, viewingContractId]);
   const selectedViewClient = useMemo(() => allClients.find(c => c.id === selectedViewContract?.clientId), [allClients, selectedViewContract]);
 
-  // Sync detail notes
+  // Sincronizzazione note dettaglio
   useEffect(() => {
     if (selectedViewContract) {
       setDetailOfficeNotes(selectedViewContract.officeNotes || "");
@@ -754,24 +756,6 @@ export default function ContrattiPage() {
     }
   };
 
-  const handleUpdateCheckLabel = (contractId: string, itemIdx: number | 'global') => {
-    if (!editingCheckId || !editingCheckLabel.trim()) return;
-    const job = allJobs.find(j => j.id === contractId);
-    if (!job) return;
-
-    if (itemIdx === 'global') {
-      const nextGlobal = (job.globalChecklist || []).map(c => c.id === editingCheckId ? { ...c, label: editingCheckLabel.trim() } : c);
-      updateJob(contractId, { globalChecklist: nextGlobal });
-    } else {
-      const nextItems = JSON.parse(JSON.stringify(job.items));
-      nextItems[itemIdx].operationalChecklist = (nextItems[itemIdx].operationalChecklist || []).map((c: any) => c.id === editingCheckId ? { ...c, label: editingCheckLabel.trim() } : c);
-      updateJob(contractId, { items: nextItems });
-    }
-
-    setEditingCheckId(null);
-    setEditingCheckLabel("");
-  };
-
   const moveCheckItem = (contractId: string, itemIdx: number | 'global', checkIdx: number, direction: 'up' | 'down') => {
     const job = allJobs.find(j => j.id === contractId);
     if (!job) return;
@@ -1055,8 +1039,12 @@ export default function ContrattiPage() {
 
   const handleSaveDetailNotes = () => {
     if (!selectedViewContract) return;
+    setIsSavingNotes(true);
     updateJob(selectedViewContract.id, { officeNotes: detailOfficeNotes });
-    toast({ title: "Note aggiornate", description: "Le comunicazioni ufficio sono state salvate." });
+    setTimeout(() => {
+      setIsSavingNotes(false);
+      toast({ title: "Note aggiornate", description: "Le comunicazioni ufficio sono state salvate." });
+    }, 500);
   };
 
   const handleUploadDetailAttachment = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1429,22 +1417,7 @@ export default function ContrattiPage() {
                         
                         const canArchive = job.status === 'active' && job.globalStatus === 'completed' && job.paymentStatus === 'saldato';
 
-                        // Calcolo lordo reale allineato al wizard (IVA per riga)
-                        const items = job.items || [];
-                        const adjType = job.adjustmentType || 'none';
-                        const adjPerc = job.adjustmentPercentage || 0;
-                        const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1);
-                        
-                        let totalVatCalculated = 0;
-                        items.forEach(item => {
-                          const billableCount = (item.trainees && item.trainees.length > 0) 
-                            ? item.trainees.filter(t => !t.isFree).length 
-                            : item.qty;
-                          const itemAdjustedTaxable = (item.price * billableCount) * adjFactor;
-                          totalVatCalculated += itemAdjustedTaxable * ((item.taxRate ?? 22) / 100);
-                        });
-
-                        const lordo = (job.value || 0) + totalVatCalculated;
+                        const lordo = calculateTotalLordoForContract(job);
                         const collected = (job.initialPayment || 0) + 
                                           (job.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
                                           (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
@@ -1480,52 +1453,42 @@ export default function ContrattiPage() {
                             <TableCell><div className="space-y-2"><div className="flex justify-between items-center text-[9px] font-black uppercase text-slate-400"><span>Status</span><span className="text-primary font-bold">{progress}%</span></div><Progress value={progress} className="h-1.5 shadow-inner" /></div></TableCell>
                             <TableCell className="text-right pr-6">
                               <div className="flex justify-end gap-1">
-                                {isSuspensionModalOpen || isResolutionModalOpen ? null : (
-                                  <>
-                                    {isSuspended && (
-                                      <Button 
-                                        variant="ghost" 
-                                        size="icon" 
-                                        className="h-10 w-10 text-green-600 rounded-xl hover:bg-green-50 animate-pulse" 
-                                        onClick={() => { setResolutionContractId(job.id); setIsResolutionModalOpen(true); }}
-                                        title="Risolvi Sospensione"
-                                      >
-                                        <PlayCircle className="h-5 w-5" />
-                                      </Button>
-                                    )}
-                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(job.id)} title="Visualizza Dettaglio"><Eye className="h-4 w-4" /></Button>
-                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => setViewingPaymentsId(job.id)} title="Incassi"><Banknote className="h-4 w-4" /></Button>
-                                    
-                                    {isAdminOrOffice && (
-                                      <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" onClick={() => setViewingOperationalId(job.id)} title="Lavorazione"><ListTodo className="h-4 w-4" /></Button>
-                                    )}
+                                {isSuspended && (
+                                  <Button 
+                                    variant="ghost" 
+                                    size="icon" 
+                                    className="h-10 w-10 text-green-600 rounded-xl hover:bg-green-50 animate-pulse" 
+                                    onClick={() => { setResolutionContractId(job.id); setIsResolutionModalOpen(true); }}
+                                    title="Risolvi Sospensione"
+                                  >
+                                    <PlayCircle className="h-5 w-5" />
+                                  </Button>
+                                )}
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingContractId(job.id)} title="Visualizza Dettaglio"><Eye className="h-4 w-4" /></Button>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => setViewingPaymentsId(job.id)} title="Incassi"><Banknote className="h-4 w-4" /></Button>
+                                
+                                {isAdminOrOffice && (
+                                  <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" onClick={() => setViewingOperationalId(job.id)} title="Lavorazione"><ListTodo className="h-4 w-4" /></Button>
+                                )}
 
-                                    {(isAdminOrOffice || (job.status === 'draft' && (currentUserProfile?.role === 'consulente' || currentUserProfile?.role === 'capo area'))) && (
-                                      <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-600" onClick={() => { setEditingJobId(job.id); setNewContractData({...job}); setIsNewJobOpen(true); }} title="Modifica"><Pencil className="h-4 w-4" /></Button>
-                                    )}
-                                    
-                                    {isAdminOrOffice && (
-                                      <>
-                                        {canArchive && (
-                                          <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-700 hover:bg-blue-50" onClick={() => updateJob(job.id, { status: 'archived' })} title="Archivia Pratica">
-                                            <Archive className="h-4 w-4" />
-                                          </Button>
-                                        )}
-                                      </>
-                                    )}
+                                {(isAdminOrOffice || (job.status === 'draft' && (currentUserProfile?.role === 'consulente' || currentUserProfile?.role === 'capo area'))) && (
+                                  <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-600" onClick={() => { setEditingJobId(job.id); setNewContractData({...job}); setIsNewJobOpen(true); }} title="Modifica"><Pencil className="h-4 w-4" /></Button>
+                                )}
+                                
+                                {isAdminOrOffice && canArchive && (
+                                  <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-700 hover:bg-blue-50" onClick={() => updateJob(job.id, { status: 'archived' })} title="Archivia Pratica">
+                                    <Archive className="h-4 w-4" />
+                                  </Button>
+                                )}
 
-                                    {(isAdminOrOffice || (job.status === 'draft' && (currentUserProfile?.role === 'consulente' || currentUserProfile?.role === 'capo area'))) && (
-                                      <>
-                                        <AlertDialog>
-                                          <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger>
-                                          <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl">
-                                            <AlertDialogHeader><div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div><AlertDialogTitle className="text-2xl font-black">Elimina Pratica</AlertDialogTitle><AlertDialogDescription>Stai per eliminare definitivamente il contratto <strong>{job.id}</strong>. Azione irreversibile.</AlertDialogDescription></AlertDialogHeader>
-                                            <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-[2.5rem] border-t flex gap-2"><AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel><AlertDialogAction onClick={() => deleteJob(job.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina</AlertDialogAction></AlertDialogFooter>
-                                          </AlertDialogContent>
-                                        </AlertDialog>
-                                      </>
-                                    )}
-                                  </>
+                                {(isAdminOrOffice || (job.status === 'draft' && (currentUserProfile?.role === 'consulente' || currentUserProfile?.role === 'capo area'))) && (
+                                  <AlertDialog>
+                                    <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger>
+                                    <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl">
+                                      <AlertDialogHeader><div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div><AlertDialogTitle className="text-2xl font-black">Elimina Pratica</AlertDialogTitle><AlertDialogDescription>Stai per eliminare definitivamente il contratto <strong>{job.id}</strong>. Azione irreversibile.</AlertDialogDescription></AlertDialogHeader>
+                                      <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-[2.5rem] border-t flex gap-2"><AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel><AlertDialogAction onClick={() => deleteJob(job.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina</AlertDialogAction></AlertDialogFooter>
+                                    </AlertDialogContent>
+                                  </AlertDialog>
                                 )}
                               </div>
                             </TableCell>
@@ -2808,20 +2771,43 @@ export default function ContrattiPage() {
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                         <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
-                          <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><MessageSquare className="h-3 w-3" /> Note Comunicazioni Ufficio</h4>
-                          <div className="p-4 bg-slate-50 rounded-2xl border border-dashed text-xs font-medium text-slate-600 italic whitespace-pre-wrap">
-                            {selectedViewContract?.officeNotes || "Nessuna nota aggiuntiva acquisita."}
+                          <div className="flex items-center justify-between border-b pb-2">
+                            <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest flex items-center gap-2"><MessageSquare className="h-3 w-3" /> Note Comunicazioni Ufficio</h4>
+                            {isAdminOrOffice && (
+                              <Button 
+                                variant="ghost" 
+                                size="sm" 
+                                className="h-6 text-[8px] font-black uppercase text-primary gap-1"
+                                onClick={handleSaveDetailNotes}
+                                disabled={isSavingNotes}
+                              >
+                                {isSavingNotes ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
+                                Salva Note
+                              </Button>
+                            )}
                           </div>
+                          {isAdminOrOffice ? (
+                            <Textarea 
+                              className="min-h-[150px] rounded-2xl border-none bg-slate-50 shadow-inner text-xs font-medium p-4"
+                              value={detailOfficeNotes}
+                              onChange={(e) => setDetailOfficeNotes(e.target.value)}
+                              placeholder="Inserisci qui le comunicazioni per l'ufficio..."
+                            />
+                          ) : (
+                            <div className="p-4 bg-slate-50 rounded-2xl border border-dashed text-xs font-medium text-slate-600 italic whitespace-pre-wrap">
+                              {selectedViewContract?.officeNotes || "Nessuna nota aggiuntiva acquisita."}
+                            </div>
+                          )}
                           
                           {selectedViewContract?.resolutions && selectedViewContract.resolutions.length > 0 && (
-                            <div className="space-y-3">
+                            <div className="space-y-3 mt-4">
                               <p className="text-[9px] font-black uppercase text-primary tracking-widest flex items-center gap-2">
                                 <PlayCircle className="h-3 w-3" /> Note di Risoluzione
                               </p>
                               {selectedViewContract.resolutions.map((res) => (
                                 <div key={res.id} className="p-4 bg-green-50/30 rounded-2xl border border-green-100/50 space-y-2">
                                   <div className="flex justify-between items-center">
-                                    <span className="text-[9px] font-black text-green-700 uppercase">{res.authorName}</span>
+                                    <span className="text-[10px] font-black text-green-700 uppercase">{res.authorName}</span>
                                     <span className="text-[8px] font-bold text-slate-400">{res.createdAt}</span>
                                   </div>
                                   <p className="text-sm font-medium text-slate-700 italic">"{res.message}"</p>
@@ -2831,22 +2817,44 @@ export default function ContrattiPage() {
                           )}
                         </Card>
                         <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
-                          <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><Paperclip className="h-3 w-3" /> Documenti Allegati</h4>
+                          <div className="flex items-center justify-between border-b pb-2">
+                            <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest flex items-center gap-2"><Paperclip className="h-3 w-3" /> Documenti Allegati</h4>
+                            {isAdminOrOffice && (
+                              <>
+                                <Button 
+                                  variant="outline" 
+                                  size="sm" 
+                                  className="h-6 rounded-lg font-black text-[8px] uppercase gap-1 border-primary text-primary"
+                                  onClick={() => detailAttachmentInputRef.current?.click()}
+                                  disabled={isUploadingAttachment}
+                                >
+                                  {isUploadingAttachment ? <Loader2 className="h-2.5 w-2.5 animate-spin" /> : <Upload className="h-2.5 w-2.5" />}
+                                  Aggiungi
+                                </Button>
+                                <input type="file" className="hidden" ref={detailAttachmentInputRef} onChange={handleUploadDetailAttachment} />
+                              </>
+                            )}
+                          </div>
                           <div className="space-y-6">
                             <div className="space-y-2">
                               {selectedViewContract?.attachments && selectedViewContract.attachments.length > 0 ? (
                                 selectedViewContract.attachments.map((file, i) => (
-                                  <div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer group" onClick={() => file.url && window.open(file.url, '_blank')}>
-                                    <div className="flex items-center gap-3">
-                                      <div className="p-2 bg-white rounded-lg border text-primary">
+                                  <div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl hover:bg-slate-100 transition-colors group">
+                                    <div className="flex items-center gap-3 cursor-pointer flex-1" onClick={() => file.url && window.open(file.url, '_blank')}>
+                                      <div className="p-2 bg-white rounded-lg border text-primary shadow-sm">
                                         <FileText className="h-4 w-4" />
                                       </div>
                                       <div className="flex flex-col">
-                                        <span className="text-xs font-bold text-slate-700 truncate max-w-[150px]">{file.name}</span>
+                                        <span className="text-xs font-bold text-slate-700 truncate max-w-[180px]">{file.name}</span>
                                         <span className="text-[9px] font-black text-slate-400 uppercase">{file.size}</span>
                                       </div>
                                     </div>
-                                    <Download className="h-4 w-4 text-slate-400 group-hover:text-primary" />
+                                    <div className="flex gap-1">
+                                      <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => file.url && window.open(file.url, '_blank')}><Download className="h-4 w-4" /></Button>
+                                      {isAdminOrOffice && (
+                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100" onClick={() => handleRemoveDetailAttachment(i)}><Trash2 className="h-4 w-4" /></Button>
+                                      )}
+                                    </div>
                                   </div>
                                 ))
                               ) : (
@@ -2861,13 +2869,13 @@ export default function ContrattiPage() {
                                 </p>
                                 <div className="space-y-2">
                                   {selectedViewContract.resolutions.flatMap(res => res.files).map((file, i) => (
-                                    <div key={i} className="flex items-center justify-between p-3 bg-blue-50/30 rounded-xl hover:bg-blue-100/30 transition-colors cursor-pointer group" onClick={() => window.open(file.url, '_blank')}>
+                                    <div key={i} className="flex items-center justify-between p-3 bg-blue-50/30 rounded-xl hover:bg-blue-100/30 transition-colors group cursor-pointer" onClick={() => window.open(file.url, '_blank')}>
                                       <div className="flex items-center gap-3">
-                                        <div className="p-2 bg-white rounded-lg border text-blue-600">
+                                        <div className="p-2 bg-white rounded-lg border text-blue-600 shadow-sm">
                                           <FileText className="h-4 w-4" />
                                         </div>
                                         <div className="flex flex-col">
-                                          <span className="text-xs font-bold text-slate-700 truncate max-w-[150px]">{file.name}</span>
+                                          <span className="text-xs font-bold text-slate-700 truncate max-w-[180px]">{file.name}</span>
                                           <span className="text-[9px] font-black text-slate-400 uppercase">{file.size}</span>
                                         </div>
                                       </div>
@@ -3238,7 +3246,7 @@ export default function ContrattiPage() {
                       <Button onClick={() => handleAddCustomCheck(selectedOperationalContract!.id, 'global')} className="h-11 w-11 p-0 rounded-xl bg-blue-600"><Plus className="h-5 w-5" /></Button>
                     </div>
                     {selectedOperationalContract?.globalChecklist?.map((item, cIdx) => (
-                      <div key={item.id} className={cn("flex items-center gap-4 p-4 rounded-2xl border transition-all group", item.completed ? "bg-green-50/50 border-green-100" : "bg-white border-slate-100 shadow-sm")}>
+                      <div key={item.id} className={cn("flex items-center gap-4 p-4 rounded-2xl border transition-all shadow-sm group", item.completed ? "bg-green-50/50 border-green-100" : "bg-white border-slate-100 shadow-sm")}>
                         <Checkbox checked={item.completed} onCheckedChange={() => handleToggleChecklistItem(selectedOperationalContract!.id, 'global', item.id)} />
                         <div className="flex-1">
                           <p className={cn("text-xs font-bold uppercase", item.completed && "line-through text-slate-400")}>{item.label}</p>
