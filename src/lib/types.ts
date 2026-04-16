@@ -396,6 +396,14 @@ export interface CompanySettings {
   website: string;
   iban: string;
   logoUrl?: string;
+  kanbanColumns?: KanbanColumn[];
+}
+
+export interface KanbanColumn {
+  id: string;
+  title: string;
+  status: 'pending' | 'in_progress' | 'completed' | 'suspended';
+  order: number;
 }
 
 export interface Category {

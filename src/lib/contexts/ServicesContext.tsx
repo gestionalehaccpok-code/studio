@@ -2,7 +2,7 @@
 "use client";
 
 import React, { createContext, useContext, useMemo } from 'react';
-import { Service, Category, InspectionSettings, PaymentSettings, MailSettings, ChecklistTemplate, CompanySettings } from '@/lib/types';
+import { Service, Category, InspectionSettings, PaymentSettings, MailSettings, ChecklistTemplate, CompanySettings, KanbanColumn } from '@/lib/types';
 import { useFirestore, useCollection, useUser, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, doc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
@@ -59,6 +59,13 @@ const DEFAULT_MAIL_SETTINGS: MailSettings = {
   pass: ""
 };
 
+const DEFAULT_KANBAN_COLUMNS: KanbanColumn[] = [
+  { id: 'col-1', title: 'In Attesa', status: 'pending', order: 0 },
+  { id: 'col-2', title: 'In Lavorazione', status: 'in_progress', order: 1 },
+  { id: 'col-3', title: 'Completate', status: 'completed', order: 2 },
+  { id: 'col-4', title: 'Sospensioni', status: 'suspended', order: 3 },
+];
+
 const DEFAULT_COMPANY_SETTINGS: CompanySettings = {
   name: "Chemichal S.p.A.",
   legalAddress: "Vico III° Santa Sofia, snc",
@@ -71,7 +78,8 @@ const DEFAULT_COMPANY_SETTINGS: CompanySettings = {
   pec: "chemical@pec.it",
   phone: "800980404",
   website: "www.chemichal.net",
-  iban: "IT26T0542441990000000155732"
+  iban: "IT26T0542441990000000155732",
+  kanbanColumns: DEFAULT_KANBAN_COLUMNS
 };
 
 export function ServicesProvider({ children }: { children: React.ReactNode }) {
