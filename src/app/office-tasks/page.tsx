@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -53,7 +54,12 @@ import {
   Edit2, 
   MoreVertical, 
   MoveHorizontal,
-  User
+  User,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -74,7 +80,6 @@ import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Progress } from "@/components/ui/progress";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ContractLineItem, OperationalChecklistItem, Contract, ChecklistTemplate, KanbanColumn } from "@/lib/types";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -108,10 +113,8 @@ export default function OfficeTasksPage() {
   const [consultantFilter, setConsultantFilter] = useState("all");
   const [showAllOfficeTasks, setShowAllOfficeTasks] = useState(false);
   
-  // Detail modal state
   const [viewingContractId, setViewingContractId] = useState<string | null>(null);
 
-  // States for Checklist Management
   const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
   const [targetTemplateContractId, setTargetTemplateContractId] = useState<string | null>(null);
   const [targetTemplateItemIdx, setTargetTemplateItemIdx] = useState<number | 'global' | null>(null);
@@ -125,9 +128,7 @@ export default function OfficeTasksPage() {
   const [targetContractId, setTargetContractId] = useState<string | null>(null);
   const [targetItemIdx, setTargetItemIdx] = useState<number | null>(null);
 
-  // Kanban Column Management
   const [isColumnModalOpen, setIsColumnModalOpen] = useState(false);
-  const [editingColumn, setEditingColumn] = useState<KanbanColumn | null>(null);
 
   const kanbanColumns = useMemo(() => {
     return companySettings.kanbanColumns || DEFAULT_COLUMNS;
@@ -334,24 +335,6 @@ export default function OfficeTasksPage() {
     }
   };
 
-  const handleUpdateCheckLabel = (contractId: string, itemIdx: number | 'global') => {
-    if (!editingCheckId || !editingCheckLabel.trim()) return;
-    const job = jobs.find(j => j.id === contractId);
-    if (!job) return;
-
-    if (itemIdx === 'global') {
-      const nextGlobal = (job.globalChecklist || []).map(c => c.id === editingCheckId ? { ...c, label: editingCheckLabel.trim() } : c);
-      updateJob(contractId, { globalChecklist: nextGlobal });
-    } else {
-      const nextItems = JSON.parse(JSON.stringify(job.items));
-      nextItems[itemIdx].operationalChecklist = (nextItems[itemIdx].operationalChecklist || []).map((c: any) => c.id === editingCheckId ? { ...c, label: editingCheckLabel.trim() } : c);
-      updateJob(contractId, { items: nextItems });
-    }
-
-    setEditingCheckId(null);
-    setEditingCheckLabel("");
-  };
-
   const moveCheckItem = (contractId: string, itemIdx: number | 'global', checkIdx: number, direction: 'up' | 'down') => {
     const job = jobs.find(j => j.id === contractId);
     if (!job) return;
@@ -411,16 +394,29 @@ export default function OfficeTasksPage() {
     toast({ title: "Sospensione Segnalata" });
   };
 
-  const handleColumnAction = (action: 'add' | 'edit' | 'delete', col?: KanbanColumn) => {
+  const handleColumnAction = (action: 'add' | 'edit' | 'delete' | 'moveUp' | 'moveDown', col?: KanbanColumn) => {
     if (!isAdminOrOffice) return;
 
-    let nextCols = [...kanbanColumns];
+    let nextCols = [...kanbanColumns].sort((a, b) => a.order - b.order);
     if (action === 'add') {
       nextCols.push({ id: `col-${Date.now()}`, title: 'Nuova Colonna', status: 'pending', order: nextCols.length });
     } else if (action === 'edit' && col) {
       nextCols = nextCols.map(c => c.id === col.id ? col : c);
     } else if (action === 'delete' && col) {
       nextCols = nextCols.filter(c => c.id !== col.id);
+      nextCols = nextCols.map((c, i) => ({ ...c, order: i }));
+    } else if (action === 'moveUp' && col) {
+      const idx = nextCols.findIndex(c => c.id === col.id);
+      if (idx > 0) {
+        [nextCols[idx], nextCols[idx - 1]] = [nextCols[idx - 1], nextCols[idx]];
+        nextCols = nextCols.map((c, i) => ({ ...c, order: i }));
+      }
+    } else if (action === 'moveDown' && col) {
+      const idx = nextCols.findIndex(c => c.id === col.id);
+      if (idx < nextCols.length - 1) {
+        [nextCols[idx], nextCols[idx + 1]] = [nextCols[idx + 1], nextCols[idx]];
+        nextCols = nextCols.map((c, i) => ({ ...c, order: i }));
+      }
     }
 
     setCompanySettings({ ...companySettings, kanbanColumns: nextCols });
@@ -440,7 +436,6 @@ export default function OfficeTasksPage() {
     if (!job) return;
 
     if (status === 'suspended') {
-      // Per la sospensione automatica mettiamo in sospeso il primo item non completato
       const firstPendingIdx = job.items?.findIndex(it => it.status !== 'completed' && it.status !== 'suspended');
       if (firstPendingIdx !== undefined && firstPendingIdx !== -1) {
         setTargetContractId(taskId);
@@ -525,11 +520,11 @@ export default function OfficeTasksPage() {
   if (!isMounted) return null;
 
   return (
-    <DashboardLayout>
+    <DashboardLayout fullWidth>
       <div className="space-y-8">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-1">
-            <h1 className="text-3xl font-black tracking-tighter">Workflow Lavorazioni</h1>
+            <h1 className="text-3xl font-black tracking-tighter text-slate-800">Workflow Lavorazioni</h1>
             <p className="text-muted-foreground font-medium text-sm flex items-center gap-2">
               <ClipboardList className="h-4 w-4 text-primary" />
               Gestione visiva delle commesse assegnate all'ufficio.
@@ -548,7 +543,7 @@ export default function OfficeTasksPage() {
           </div>
         </div>
 
-        <Card className="shadow-sm border-none bg-white overflow-hidden">
+        <Card className="shadow-sm border-none bg-white overflow-hidden rounded-[2.5rem]">
           <CardHeader className="pb-4 border-b bg-slate-50/30">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="relative flex-1 max-w-xl">
@@ -568,7 +563,7 @@ export default function OfficeTasksPage() {
           </CardHeader>
           <CardContent className="p-6">
             <ScrollArea className="w-full">
-              <div className="flex gap-6 pb-6 h-[calc(100vh-22rem)] min-h-[500px]">
+              <div className="flex gap-6 pb-6 h-[calc(100vh-22rem)] min-h-[550px]">
                 {kanbanColumns.sort((a, b) => a.order - b.order).map(column => {
                   const tasks = filteredTasks.filter(t => {
                     if (column.status === 'suspended') return t.isSuspended;
@@ -578,7 +573,7 @@ export default function OfficeTasksPage() {
                   return (
                     <div 
                       key={column.id} 
-                      className="flex-1 min-w-[320px] flex flex-col bg-slate-50/50 rounded-[2.5rem] border border-slate-100"
+                      className="flex-1 min-w-[280px] flex flex-col bg-slate-50/50 rounded-[2rem] border border-slate-100"
                       onDrop={(e) => handleOnDrop(e, column.status)}
                       onDragOver={handleDragOver}
                     >
@@ -590,7 +585,7 @@ export default function OfficeTasksPage() {
                             column.status === 'in_progress' ? "bg-blue-600" :
                             column.status === 'completed' ? "bg-green-600" : "bg-orange-600"
                           )} />
-                          <h3 className="font-black uppercase text-xs tracking-widest text-slate-700">{column.title}</h3>
+                          <h3 className="font-black uppercase text-[11px] tracking-widest text-slate-700 truncate max-w-[150px]">{column.title}</h3>
                           <Badge variant="secondary" className="text-[10px] font-black bg-white border-slate-200 text-slate-500 shadow-sm">{tasks.length}</Badge>
                         </div>
                       </div>
@@ -603,15 +598,15 @@ export default function OfficeTasksPage() {
                               draggable
                               onDragStart={(e) => handleOnDragStart(e, task.id)}
                               className={cn(
-                                "group cursor-grab active:cursor-grabbing border-none shadow-sm hover:shadow-xl transition-all rounded-3xl bg-white",
+                                "group cursor-grab active:cursor-grabbing border-none shadow-sm hover:shadow-xl transition-all rounded-[1.5rem] bg-white",
                                 task.isSuspended && "ring-1 ring-orange-200 bg-orange-50/30"
                               )}
                               onClick={() => setViewingContractId(task.id)}
                             >
                               <CardContent className="p-5 space-y-4">
                                 <div className="flex items-start justify-between">
-                                  <div className="flex flex-col">
-                                    <span className="font-black text-[10px] text-primary uppercase tracking-tighter">{task.id}</span>
+                                  <div className="flex flex-col min-w-0 pr-2">
+                                    <span className="font-black text-[10px] text-primary uppercase tracking-tighter truncate">{task.id}</span>
                                     <span className="font-black text-xs text-slate-800 uppercase leading-tight line-clamp-2 mt-1">{task.clientName}</span>
                                   </div>
                                   <GripVertical className="h-4 w-4 text-slate-200 group-hover:text-slate-400 transition-colors shrink-0" />
@@ -625,7 +620,7 @@ export default function OfficeTasksPage() {
                                   <Progress value={task.progress} className="h-1 shadow-inner bg-slate-100" />
                                 </div>
 
-                                <div className="flex items-center justify-between pt-2">
+                                <div className="flex items-center justify-between pt-2 border-t border-slate-50">
                                   <div className="flex items-center gap-1.5 text-[9px] font-bold text-slate-500 uppercase bg-slate-50 px-2 py-1 rounded-lg">
                                     <Calendar className="h-3 w-3 text-slate-400" />
                                     {task.deadline ? format(parseISO(task.deadline), 'dd-MM-yy') : '—'}
@@ -645,8 +640,8 @@ export default function OfficeTasksPage() {
                             </Card>
                           ))}
                           {tasks.length === 0 && (
-                            <div className="py-12 text-center">
-                              <p className="text-[9px] font-black uppercase text-slate-300 tracking-tighter">Nessuna lavorazione</p>
+                            <div className="py-12 text-center opacity-30">
+                              <p className="text-[9px] font-black uppercase text-slate-400 tracking-tighter">Colonna vuota</p>
                             </div>
                           )}
                         </div>
@@ -660,60 +655,79 @@ export default function OfficeTasksPage() {
           </CardContent>
         </Card>
 
-        {/* Modal Gestione Colonne (Solo Superadmin) */}
         <Dialog open={isColumnModalOpen} onOpenChange={setIsColumnModalOpen}>
-          <DialogContent className="sm:max-w-[500px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+          <DialogContent className="sm:max-w-[700px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
               <div className="flex items-center gap-4">
                 <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><MoveHorizontal className="h-8 w-8" /></div>
                 <div>
                   <DialogTitle className="text-2xl font-black">Configura Workflow</DialogTitle>
-                  <p className="text-[10px] font-black uppercase text-primary mt-1">Gestione colonne e stati operativi</p>
+                  <p className="text-[10px] font-black uppercase text-primary mt-1">Personalizza le fasi del processo operativo</p>
                 </div>
               </div>
             </DialogHeader>
-            <div className="p-8 space-y-6">
-              <div className="space-y-4">
-                {kanbanColumns.sort((a, b) => a.order - b.order).map((col, idx) => (
-                  <div key={col.id} className="flex items-center gap-3 p-4 bg-slate-50 rounded-2xl border border-slate-100">
-                    <div className="flex flex-col gap-1">
-                      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleColumnAction('edit', { ...col, order: col.order - 1 })} disabled={idx === 0}><ChevronUp className="h-3 w-3" /></Button>
-                      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleColumnAction('edit', { ...col, order: col.order + 1 })} disabled={idx === kanbanColumns.length - 1}><ChevronDown className="h-3 w-3" /></Button>
-                    </div>
-                    <div className="flex-1 space-y-1">
-                      <Input 
-                        className="h-8 font-black uppercase text-xs"
-                        value={col.title}
-                        onChange={(e) => handleColumnAction('edit', { ...col, title: e.target.value })}
-                      />
-                      <div className="flex items-center gap-2">
-                        <Label className="text-[8px] font-black uppercase text-slate-400">Tipo Stato:</Label>
-                        <Select value={col.status} onValueChange={(v: any) => handleColumnAction('edit', { ...col, status: v })}>
-                          <SelectTrigger className="h-6 text-[8px] font-bold uppercase w-32 bg-white"><SelectValue /></SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="pending" className="text-[9px] font-black uppercase">In Attesa</SelectItem>
-                            <SelectItem value="in_progress" className="text-[9px] font-black uppercase">In Lavorazione</SelectItem>
-                            <SelectItem value="completed" className="text-[9px] font-black uppercase">Completata</SelectItem>
-                            <SelectItem value="suspended" className="text-[9px] font-black uppercase">Sospensioni</SelectItem>
-                          </SelectContent>
-                        </Select>
+            <ScrollArea className="max-h-[60vh]">
+              <div className="p-8 space-y-6">
+                <div className="space-y-4">
+                  {kanbanColumns.sort((a, b) => a.order - b.order).map((col, idx) => (
+                    <div key={col.id} className="flex items-center gap-4 p-4 bg-white rounded-2xl border border-slate-100 shadow-sm group">
+                      <div className="flex flex-col gap-1 shrink-0">
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="h-8 w-8 text-slate-300 hover:text-primary disabled:opacity-0" 
+                          onClick={() => handleColumnAction('moveUp', col)} 
+                          disabled={idx === 0}
+                        >
+                          <ChevronUp className="h-4 w-4" />
+                        </Button>
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="h-8 w-8 text-slate-300 hover:text-primary disabled:opacity-0" 
+                          onClick={() => handleColumnAction('moveDown', col)} 
+                          disabled={idx === kanbanColumns.length - 1}
+                        >
+                          <ChevronDown className="h-4 w-4" />
+                        </Button>
                       </div>
+                      <div className="flex-1 grid grid-cols-2 gap-4">
+                        <div className="space-y-1.5">
+                          <Label className="text-[9px] font-black uppercase text-slate-400 ml-1">Titolo Colonna</Label>
+                          <Input 
+                            className="h-10 font-bold uppercase text-xs rounded-xl bg-slate-50 border-none"
+                            value={col.title}
+                            onChange={(e) => handleColumnAction('edit', { ...col, title: e.target.value })}
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label className="text-[9px] font-black uppercase text-slate-400 ml-1">Stato Sistema</Label>
+                          <Select value={col.status} onValueChange={(v: any) => handleColumnAction('edit', { ...col, status: v })}>
+                            <SelectTrigger className="h-10 text-[10px] font-black uppercase rounded-xl"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="pending" className="text-[10px] font-black uppercase">In Attesa</SelectItem>
+                              <SelectItem value="in_progress" className="text-[10px] font-black uppercase">In Lavorazione</SelectItem>
+                              <SelectItem value="completed" className="text-[10px] font-black uppercase">Completata</SelectItem>
+                              <SelectItem value="suspended" className="text-[10px] font-black uppercase">Sospensioni</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+                      <Button variant="ghost" size="icon" className="text-destructive hover:bg-red-50 rounded-xl mt-4" onClick={() => handleColumnAction('delete', col)}><Trash2 className="h-4 w-4" /></Button>
                     </div>
-                    <Button variant="ghost" size="icon" className="text-destructive" onClick={() => handleColumnAction('delete', col)}><Trash2 className="h-4 w-4" /></Button>
-                  </div>
-                ))}
+                  ))}
+                </div>
+                <Button variant="outline" className="w-full h-14 rounded-2xl border-dashed border-2 font-black uppercase text-[10px] gap-2 text-primary border-primary/20 hover:bg-primary/5" onClick={() => handleColumnAction('add')}>
+                  <Plus className="h-5 w-5" /> Aggiungi Nuova Colonna
+                </Button>
               </div>
-              <Button variant="outline" className="w-full h-12 rounded-xl border-dashed border-2 font-black uppercase text-[10px] gap-2" onClick={() => handleColumnAction('add')}>
-                <Plus className="h-4 w-4" /> Aggiungi Colonna
-              </Button>
-            </div>
+            </ScrollArea>
             <DialogFooter className="p-8 border-t bg-slate-50/50">
-              <Button onClick={() => setIsColumnModalOpen(false)} className="rounded-xl font-black px-10 h-12 shadow-md">Salva Configurazione</Button>
+              <Button onClick={() => setIsColumnModalOpen(false)} className="rounded-xl font-black px-12 h-14 bg-primary text-white shadow-lg shadow-primary/20">Salva Configurazione</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
 
-        {/* MODALE VISUALIZZAZIONE E GESTIONE CONTRATTO (DETTAGLIO) */}
         <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
           <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
@@ -746,7 +760,6 @@ export default function OfficeTasksPage() {
                 <TabsContent value="management" className="flex-1 overflow-hidden m-0 p-0 bg-slate-50/30 data-[state=active]:flex data-[state=active]:flex-col min-h-0">
                   <ScrollArea className="flex-1 p-10">
                     <div className="max-w-5xl mx-auto space-y-12">
-                      {/* Assegnazione Team */}
                       <Card className="border-none shadow-md bg-white rounded-[2rem] overflow-hidden">
                         <CardHeader className="bg-slate-50/80 border-b py-4">
                           <div className="flex items-center gap-3">
@@ -779,7 +792,6 @@ export default function OfficeTasksPage() {
                         </CardContent>
                       </Card>
 
-                      {/* Checklist Globale */}
                       <div className="space-y-6">
                         <div className="flex items-center justify-between border-b pb-3">
                           <h4 className="text-[11px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><ShieldCheck className="h-4 w-4" /> Checklist Amministrativa Globale</h4>
@@ -809,7 +821,6 @@ export default function OfficeTasksPage() {
                         </div>
                       </div>
 
-                      {/* Checklist per Servizio */}
                       <div className="space-y-8">
                         <h4 className="text-[11px] font-black uppercase text-slate-500 tracking-widest px-2">Checklist Tecniche per Prestazione</h4>
                         {selectedViewContract?.items?.map((item, idx) => (
@@ -1073,7 +1084,6 @@ export default function OfficeTasksPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Selezione Template Checklist */}
         <Dialog open={isTemplateModalOpen} onOpenChange={setIsTemplateModalOpen}>
           <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
@@ -1099,7 +1109,6 @@ export default function OfficeTasksPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Modal Sospensione */}
         <Dialog open={isSuspensionModalOpen} onOpenChange={setIsSuspensionModalOpen}>
           <DialogContent className="sm:max-w-[450px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-8 bg-amber-50 border-b border-amber-100">

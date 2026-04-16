@@ -24,7 +24,7 @@ import { useToast } from "@/hooks/use-toast";
 
 const INACTIVITY_TIMEOUT = 30 * 60 * 1000; // 30 minuti
 
-export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+export default function DashboardLayout({ children, fullWidth = false }: { children: React.ReactNode, fullWidth?: boolean }) {
   const { user, isUserLoading } = useUser();
   const auth = useAuth();
   const { users, isLoading: isUsersLoading } = useUsers();
@@ -237,7 +237,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </div>
           </div>
         </header>
-        <main className="flex-1 p-6 md:p-8 overflow-y-auto max-w-7xl mx-auto w-full">
+        <main className={cn("flex-1 p-6 md:p-8 overflow-y-auto w-full mx-auto", fullWidth ? "max-w-none px-4 md:px-6" : "max-w-7xl")}>
           {children}
         </main>
       </SidebarInset>
