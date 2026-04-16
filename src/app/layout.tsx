@@ -9,21 +9,18 @@ import { ServicesProvider } from "@/lib/contexts/ServicesContext";
 import { UsersProvider } from "@/lib/contexts/UsersContext";
 import { NotificationsProvider } from "@/lib/contexts/NotificationsContext";
 import { UtilityProvider } from "@/lib/contexts/UtilityContext";
-import { InspectionsProvider } from "@/lib/contexts/InspectionsContext";
 import { QuotesProvider } from "@/lib/contexts/QuotesContext";
 import { WorkPlansProvider } from "@/lib/contexts/WorkPlansContext";
+import { InspectionsProvider } from "@/lib/contexts/InspectionsContext";
 import { FirebaseClientProvider } from '@/firebase/client-provider';
+import { type ReactNode } from 'react';
 
 export const metadata: Metadata = {
   title: 'Vinsystem 2.0 AI - Chemichal SpA Solutions',
   description: 'Gestione intelligente di lavorazioni, contratti e verbali tecnici per Chemichal SpA.',
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="it" suppressHydrationWarning>
       <head>

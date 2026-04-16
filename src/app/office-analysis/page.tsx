@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -34,11 +35,18 @@ import { Separator } from "@/components/ui/separator";
 import { 
   ChartContainer, 
   ChartTooltip, 
-  ChartTooltipContent 
+  ChartTooltipContent,
+  type ChartConfig
 } from "@/components/ui/chart";
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, CartesianGrid, LabelList, Cell } from "recharts";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
+
+const chartConfig = {
+  value: {
+    label: "Lavorazioni",
+  },
+} satisfies ChartConfig;
 
 export default function OfficeAnalysisPage() {
   const { jobs } = useJobs();
@@ -241,19 +249,21 @@ export default function OfficeAnalysisPage() {
                 </CardHeader>
                 <CardContent className="pt-10">
                   <div className="h-[300px] w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={analysisData.statusDistribution} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
-                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                        <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 900 }} />
-                        <YAxis hide />
-                        <Bar dataKey="value" radius={[8, 8, 0, 0]} barSize={40}>
-                          {analysisData.statusDistribution.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={entry.fill} />
-                          ))}
-                          <LabelList dataKey="value" position="top" style={{ fontSize: 12, fontWeight: 900, fill: '#64748b' }} />
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
+                    <ChartContainer config={chartConfig}>
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={analysisData.statusDistribution} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
+                          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                          <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 900 }} />
+                          <YAxis hide />
+                          <Bar dataKey="value" radius={[8, 8, 0, 0]} barSize={40}>
+                            {analysisData.statusDistribution.map((entry, index) => (
+                              <Cell key={`cell-${index}`} fill={entry.fill} />
+                            ))}
+                            <LabelList dataKey="value" position="top" style={{ fontSize: 12, fontWeight: 900, fill: '#64748b' }} />
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </ChartContainer>
                   </div>
                 </CardContent>
               </Card>
