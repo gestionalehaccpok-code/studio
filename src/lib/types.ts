@@ -23,6 +23,15 @@ export interface ResolutionEntry {
   createdAt: string;
 }
 
+export interface IntegrationEntry {
+  id: string;
+  message: string;
+  authorId: string;
+  authorName: string;
+  createdAt: string;
+  attachments?: Array<{ name: string, size: string, url: string }>;
+}
+
 export interface Notification {
   id: string;
   title: string;
@@ -254,6 +263,7 @@ export interface Contract {
   globalStatus?: 'pending' | 'in_progress' | 'completed';
   kanbanColumnId?: string;
   resolutions?: ResolutionEntry[];
+  integrations?: IntegrationEntry[];
 }
 
 export interface Quote {
