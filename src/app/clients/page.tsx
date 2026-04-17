@@ -222,7 +222,16 @@ export default function ClientsPage() {
       const matchesCity = !cityFilter || (c.city || "").toLowerCase().includes(cityFilter.toLowerCase());
       const clientRegion = PROVINCE_TO_REGION[c.province?.toUpperCase()] || "";
       const matchesRegion = regionFilter === "all" || clientRegion === regionFilter;
-      const matchesUser = userFilter === "all" || (c.assignedUserIds || []).includes(userFilter);
+      
+      const matchesUser = userFilter === "all" 
+        ? true 
+        : userFilter === "unassigned"
+          ? (c.assignedUserIds || []).filter(uid => {
+              const u = users.find(x => x.id === uid);
+              return u && (u.role === 'consulente' || u.role === 'capo area');
+            }).length === 0
+          : (c.assignedUserIds || []).includes(userFilter);
+
       const matchesProvince = provinceFilter === "all" || c.province?.toUpperCase() === provinceFilter;
       
       let matchesService = true;
@@ -246,7 +255,7 @@ export default function ClientsPage() {
       
       return matchesSearch && matchesGroup && matchesCity && matchesRegion && matchesUser && matchesProvince && matchesService && matchesDate;
     }).sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
-  }, [baseAccessibleClients, activeTab, searchQuery, groupFilter, cityFilter, regionFilter, userFilter, provinceFilter, serviceFilter, dateFrom, dateTo, jobs, catalogServices]);
+  }, [baseAccessibleClients, activeTab, searchQuery, groupFilter, cityFilter, regionFilter, userFilter, provinceFilter, serviceFilter, dateFrom, dateTo, jobs, catalogServices, users]);
 
   const paginatedClients = useMemo(() => {
     const startIndex = (currentPage - 1) * pageSize;
@@ -832,7 +841,8 @@ export default function ClientsPage() {
                       <SelectTrigger className="h-10 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutti" /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="all">Tutti i consulenti</SelectItem>
-                        {users.filter(u => u.role !== 'ufficio').map(u => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}
+                        <SelectItem value="unassigned" className="text-destructive font-bold italic">Non assegnato</SelectItem>
+                        {users.filter(u => u.role === 'consulente' || u.role === 'capo area').map(u => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}
                       </SelectContent>
                     </Select>
                   </div>
@@ -1491,7 +1501,7 @@ export default function ClientsPage() {
                                   <TableBody>
                                     {item.trainees?.map((t, tIdx) => (
                                       <TableRow key={tIdx} className="border-b border-slate-100">
-                                        <TableCell className="font-black text-[10px] uppercase py-3">{t.name} {t.isFree && <span className="ml-2 text-[7px] text-green-600">(OMAGGIO)</span>}</TableCell>
+                                        <TableCell className="font-black text-10px uppercase py-3">{t.name} {t.isFree && <span className="ml-2 text-[7px] text-green-600">(OMAGGIO)</span>}</TableCell>
                                         <TableCell className="text-[9px] font-medium text-slate-600 uppercase">{t.birthPlace}, {t.birthDate ? format(parseISO(t.birthDate), 'dd-MM-yyyy') : '—'}</TableCell>
                                         <TableCell className="text-[9px] font-bold text-slate-700 uppercase">{t.jobRole}</TableCell>
                                         <TableCell>
@@ -1692,3 +1702,4 @@ export default function ClientsPage() {
     </DashboardLayout>
   );
 }
+
