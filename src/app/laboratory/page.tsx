@@ -170,6 +170,16 @@ export default function LaboratoryPage() {
     toast({ title: "Parametri Lista Aggiornati" });
   };
 
+  const handlePrintList = () => {
+    const content = document.getElementById('shipment-list-a4-preview');
+    if (!content) return;
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) return;
+    const styles = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]')).map(style => style.outerHTML).join('');
+    printWindow.document.write(`<html><head><title>Stampa Lista Spedizione</title>${styles}<style>body { background: white !important; padding: 0 !important; margin: 0 !important; } #shipment-list-a4-preview { box-shadow: none !important; border: none !important; width: 210mm !important; padding: 15mm !important; box-sizing: border-box !important; } @page { size: A4; margin: 0; }</style></head><body>${content.outerHTML}<script>window.onload=()=>{setTimeout(()=>{window.print();window.close();},500);};</script></body></html>`);
+    printWindow.document.close();
+  };
+
   const handleExportPdf = async (list: ShipmentList) => {
     setIsExporting(true);
     try {
