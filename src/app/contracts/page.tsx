@@ -240,6 +240,10 @@ export default function ContrattiPage() {
   const [integrationFiles, setIntegrationFiles] = useState<Array<{ name: string, size: string, file: File }>>([]);
   const [isSavingIntegration, setIsSavingIntegration] = useState(false);
 
+  // Editing Integration State (for Admin/Office)
+  const [editingIntegrationId, setEditingIntegrationId] = useState<string | null>(null);
+  const [editIntegrationMessage, setEditIntegrationMessage] = useState("");
+
   // Payment Management
   const [newPaymentAmount, setNewPaymentAmount] = useState<string>("");
   const [newPaymentDate, setNewPaymentDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
@@ -1194,6 +1198,24 @@ export default function ContrattiPage() {
     updateJob(selectedPaymentContract.id, { installments: nextInst });
   };
 
+  const handleUpdateIntegration = (integrationId: string) => {
+    if (!selectedViewContract || !editIntegrationMessage.trim()) return;
+    const nextIntegrations = (selectedViewContract.integrations || []).map(int => 
+      int.id === integrationId ? { ...int, message: editIntegrationMessage.trim() } : int
+    );
+    updateJob(selectedViewContract.id, { integrations: nextIntegrations });
+    setEditingIntegrationId(null);
+    setEditIntegrationMessage("");
+    toast({ title: "Integrazione Aggiornata" });
+  };
+
+  const handleDeleteIntegration = (integrationId: string) => {
+    if (!selectedViewContract) return;
+    const nextIntegrations = (selectedViewContract.integrations || []).filter(int => int.id !== integrationId);
+    updateJob(selectedViewContract.id, { integrations: nextIntegrations });
+    toast({ title: "Integrazione Rimossa" });
+  };
+
   const handleConfirmSuspension = () => {
     if (targetSuspensionContractId === null || targetSuspensionItemIdx === null || !suspensionData.trim() || !currentUserProfile) return;
     const job = allJobs.find(j => j.id === targetSuspensionContractId);
@@ -1395,7 +1417,9 @@ export default function ContrattiPage() {
     ctx.lineTo(x, y); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x, y); setHasSignature(true);
   };
 
-  const currentLogo = companySettings.logoUrl || PlaceHolderImages.find(img => img.id === 'chemichal-logo')?.imageUrl;
+  const selectedViewContractComputed = useMemo(() => allJobs.find(j => j.id === viewingContractId), [allJobs, viewingContractId]);
+
+  const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
 
   if (!isMounted) return null;
 
@@ -2981,12 +3005,48 @@ export default function ContrattiPage() {
                                   <RefreshCw className="h-3 w-3" /> Integrazioni Consulente
                                 </p>
                                 {selectedViewContract.integrations.map((int) => (
-                                  <div key={int.id} className="p-4 bg-blue-50/30 rounded-2xl border border-blue-100/50 space-y-2">
+                                  <div key={int.id} className="p-4 bg-blue-50/30 rounded-2xl border border-blue-100/50 space-y-2 group/int">
                                     <div className="flex justify-between items-center">
-                                      <span className="text-[10px] font-black text-blue-700 uppercase">{int.authorName}</span>
-                                      <span className="text-[8px] font-bold text-slate-400">{int.createdAt}</span>
+                                      <div className="flex items-center gap-2">
+                                        <span className="text-[10px] font-black text-blue-700 uppercase">{int.authorName}</span>
+                                        <span className="text-[8px] font-bold text-slate-400">{int.createdAt}</span>
+                                      </div>
+                                      {isAdminOrOffice && (
+                                        <div className="flex gap-1 opacity-0 group-hover/int:opacity-100 transition-opacity">
+                                          <Button 
+                                            variant="ghost" 
+                                            size="icon" 
+                                            className="h-6 w-6 text-blue-600 hover:bg-blue-100"
+                                            onClick={() => { setEditingIntegrationId(int.id); setEditIntegrationMessage(int.message); }}
+                                          >
+                                            <Edit2 className="h-3 w-3" />
+                                          </Button>
+                                          <Button 
+                                            variant="ghost" 
+                                            size="icon" 
+                                            className="h-6 w-6 text-destructive hover:bg-red-100"
+                                            onClick={() => handleDeleteIntegration(int.id)}
+                                          >
+                                            <Trash2 className="h-3 w-3" />
+                                          </Button>
+                                        </div>
+                                      )}
                                     </div>
-                                    <p className="text-xs font-medium text-slate-700 italic">"{int.message}"</p>
+                                    {editingIntegrationId === int.id ? (
+                                      <div className="space-y-2 pt-1 animate-in fade-in slide-in-from-top-1">
+                                        <Textarea 
+                                          className="min-h-[80px] text-xs bg-white"
+                                          value={editIntegrationMessage}
+                                          onChange={e => setEditIntegrationMessage(e.target.value)}
+                                        />
+                                        <div className="flex justify-end gap-2">
+                                          <Button variant="ghost" size="sm" className="h-7 text-[9px] uppercase font-bold" onClick={() => setEditingIntegrationId(null)}>Annulla</Button>
+                                          <Button size="sm" className="h-7 text-[9px] uppercase font-black" onClick={() => handleUpdateIntegration(int.id)}>Salva</Button>
+                                        </div>
+                                      </div>
+                                    ) : (
+                                      <p className="text-xs font-medium text-slate-700 italic">"{int.message}"</p>
+                                    )}
                                   </div>
                                 ))}
                               </div>
@@ -2999,7 +3059,7 @@ export default function ContrattiPage() {
                                 </p>
                                 {selectedViewContract.resolutions.map((res) => (
                                   <div key={res.id} className="p-4 bg-green-50/30 rounded-2xl border border-green-100/50 space-y-2">
-                                    <div className="flex justify-between items-center">
+                                    <div className="flex items-center justify-between">
                                       <span className="text-[10px] font-black text-green-700 uppercase">{res.authorName}</span>
                                       <span className="text-[8px] font-bold text-slate-400">{res.createdAt}</span>
                                     </div>
