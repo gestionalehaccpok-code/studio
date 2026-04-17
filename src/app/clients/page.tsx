@@ -60,7 +60,7 @@ import { useUser, useStorage } from "@/firebase";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Client, ClientDocument, InspectionReport, ContractLineItem } from "@/lib/types";
+import { Client, ClientDocument, InspectionReport, ContractLineItem, Contract } from "@/lib/types";
 import ClientForm from "@/components/clients/ClientForm";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
@@ -417,6 +417,35 @@ export default function ClientsPage() {
     window.open(url, '_blank');
   };
 
+  const calculateTotalLordoForJob = (job: Contract) => {
+    const items = job.items || [];
+    const adjType = job.adjustmentType || 'none';
+    const adjPerc = job.adjustmentPercentage || 0;
+    const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1);
+
+    let totalVat = 0;
+    items.forEach((item: any) => {
+      const billableCount = (item.trainees && item.trainees.length > 0) 
+        ? item.trainees.filter((t: any) => !t.isFree).length 
+        : item.qty;
+      const itemAdjustedTaxable = (item.price * billableCount) * adjFactor;
+      totalVat += itemAdjustedTaxable * ((item.taxRate ?? 22) / 100);
+    });
+
+    return (job.value || 0) + totalVat;
+  };
+
+  const getPaymentBadge = (status?: string) => {
+    switch (status) {
+      case 'saldato': return <Badge className="bg-green-600 text-[8px] h-4 uppercase font-black">Saldato</Badge>;
+      case 'parziale': return <Badge className="bg-blue-500 text-[8px] h-4 uppercase font-black">Parziale</Badge>;
+      case 'pagamento_rateale': return <Badge className="bg-purple-600 text-[8px] h-4 uppercase font-black">Rateale</Badge>;
+      case 'da_incassare': return <Badge variant="outline" className="text-orange-600 border-orange-200 bg-orange-50 text-[8px] h-4 uppercase font-black">Da Incassare</Badge>;
+      case 'insoluto': return <Badge variant="destructive" className="text-[8px] h-4 uppercase font-black">Insoluto</Badge>;
+      default: return <Badge variant="secondary" className="text-[8px] h-4 uppercase font-black">Non Saldato</Badge>;
+    }
+  };
+
   const handlePrintContract = () => {
     const content = document.getElementById('contract-graphical-view');
     if (!content) return;
@@ -621,7 +650,7 @@ export default function ClientsPage() {
           </div>
           <div className="grid gap-4">
             {clientJobs.map(job => {
-              const totalValue = (job.value || 0) + ((job.value || 0) * 0.22);
+              const totalLordo = calculateTotalLordoForJob(job);
               return (
                 <Card key={job.id} className="p-5 border-none shadow-sm bg-white hover:ring-2 ring-primary/10 transition-all group">
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -638,8 +667,10 @@ export default function ClientsPage() {
                     <div className="flex items-center gap-6">
                       <div className="text-right">
                         <p className="text-[10px] font-black text-muted-foreground uppercase mb-1">Valore Totale</p>
-                        <p className="text-lg font-black text-slate-800">€{totalValue.toLocaleString('it-IT')}</p>
-                        <Badge variant="secondary" className="text-[8px] font-black uppercase bg-slate-100 text-slate-500 mt-1">{job.paymentStatus?.replace('_', ' ')}</Badge>
+                        <p className="text-lg font-black text-slate-800">€{totalLordo.toLocaleString('it-IT')}</p>
+                        <div className="mt-1">
+                          {getPaymentBadge(job.paymentStatus)}
+                        </div>
                       </div>
                       <Button variant="ghost" size="icon" className="h-10 w-10 text-primary opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => setViewingContractId(job.id)} title="Dettaglio Pratica">
                         <Eye className="h-5 w-5" />
