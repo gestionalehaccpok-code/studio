@@ -3,7 +3,34 @@
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Beaker, FlaskConical, Droplets, Pizza, Search, Plus, ListChecks, Save, Trash2, Eye, Calendar, MapPin, Clock, Thermometer, AlertCircle, FileText, Loader2, Share2, Archive, History, Filter, X, CheckCircle2, Send, FileDown, MessageSquare, ChevronRight, LayoutGrid, PackagePlus, User, Building2, Printer, RotateCcw, Settings2, Check } from "lucide-react";
+import { 
+  Beaker, 
+  FlaskConical, 
+  Droplets, 
+  Pizza, 
+  Search, 
+  Plus, 
+  ListChecks, 
+  Save, 
+  Trash2, 
+  Eye, 
+  Calendar, 
+  MapPin, 
+  Clock, 
+  Loader2, 
+  Archive, 
+  X, 
+  PackagePlus, 
+  Printer, 
+  Settings2, 
+  Check, 
+  FileDown, 
+  FolderPlus,
+  ChevronUp,
+  ChevronDown,
+  ShieldCheck,
+  Briefcase
+} from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
@@ -18,18 +45,18 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { format, parseISO, isWithinInterval, startOfDay, endOfDay } from "date-fns";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useLab } from "@/lib/contexts/LabContext";
 import { useInspections } from "@/lib/contexts/InspectionsContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { LabSample, ShipmentList, AnalysisType, ListStatus } from "@/lib/types";
+import { LabSample, ShipmentList, AnalysisType, ListStatus, ChecklistTemplate, OperationalChecklistItem } from "@/lib/types";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { downloadPdf } from "@/lib/pdf-export";
 import { cn } from "@/lib/utils";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Separator } from "@/components/ui/separator";
 
 export default function LaboratoryPage() {
   const { jobs: allJobs } = useJobs();
@@ -38,7 +65,7 @@ export default function LaboratoryPage() {
   const { user: authUser } = useUser();
   const { shipmentLists, addShipmentList, updateShipmentList, deleteShipmentList, addSamplesToList } = useLab();
   const { reports, updateReport } = useInspections();
-  const { companySettings } = useServices();
+  const { companySettings, checklistTemplates } = useServices();
   const { toast } = useToast();
   const router = useRouter();
   
@@ -49,6 +76,12 @@ export default function LaboratoryPage() {
   const [selectedList, setSelectedList] = useState<ShipmentList | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [activeListTab, setActiveListTab] = useState<'active' | 'archived'>('active');
+
+  // Checklist States
+  const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
+  const [targetTemplateSampleId, setTargetTemplateSampleId] = useState<string | null>(null);
+  const [targetTemplateIsGlobal, setTargetTemplateIsGlobal] = useState(false);
+  const [newCheckLabels, setNewCheckLabels] = useState<Record<string, string>>({});
 
   // Filters State
   const [searchClient, setSearchClient] = useState("");
@@ -151,7 +184,7 @@ export default function LaboratoryPage() {
     if (listCreationMode === "new") {
       const newList: ShipmentList = {
         id: newListData.id || `LST-${format(new Date(), 'yyyyMMdd')}-${Math.floor(Math.random() * 1000)}`,
-        type: activeAnalysisTab, date: format(new Date(), 'dd-MM-yyyy'), samples: samplesToShip, status: 'aperta'
+        type: activeAnalysisTab, date: format(new Date(), 'dd-MM-yyyy'), samples: samplesToShip, status: 'aperta', globalChecklist: []
       };
       addShipmentList(newList);
       toast({ title: "Lista Spedizione Creata" });
@@ -200,6 +233,106 @@ export default function LaboratoryPage() {
     }
   };
 
+  // Checklist Handlers
+  const handleToggleChecklistItem = (listId: string, checkId: string, sampleId?: string) => {
+    if (!selectedList || !currentUserProfile) return;
+
+    if (!sampleId) {
+      // Global checklist
+      const nextGlobal = (selectedList.globalChecklist || []).map(chk => {
+        if (chk.id === checkId) {
+          const isDone = !chk.completed;
+          return {
+            ...chk,
+            completed: isDone,
+            completedAt: isDone ? format(new Date(), 'dd-MM-yyyy HH:mm') : undefined,
+            completedBy: isDone ? currentUserProfile.name : undefined
+          };
+        }
+        return chk;
+      });
+      updateShipmentList(listId, { globalChecklist: nextGlobal });
+      setSelectedList({ ...selectedList, globalChecklist: nextGlobal });
+    } else {
+      // Sample specific checklist
+      const nextSamples = selectedList.samples.map(s => {
+        if (s.id === sampleId) {
+          const nextChecklist = (s.operationalChecklist || []).map(chk => {
+            if (chk.id === checkId) {
+              const isDone = !chk.completed;
+              return {
+                ...chk,
+                completed: isDone,
+                completedAt: isDone ? format(new Date(), 'dd-MM-yyyy HH:mm') : undefined,
+                completedBy: isDone ? currentUserProfile.name : undefined
+              };
+            }
+            return chk;
+          });
+          return { ...s, operationalChecklist: nextChecklist };
+        }
+        return s;
+      });
+      updateShipmentList(listId, { samples: nextSamples });
+      setSelectedList({ ...selectedList, samples: nextSamples });
+    }
+  };
+
+  const handleAddCustomCheck = (listId: string, sampleId?: string) => {
+    if (!selectedList) return;
+    const key = sampleId || 'global';
+    const label = newCheckLabels[key];
+    if (!label?.trim()) return;
+
+    const newCheck: OperationalChecklistItem = { id: `CHK-LAB-${Date.now()}`, label: label.trim(), completed: false };
+
+    if (!sampleId) {
+      const nextGlobal = [...(selectedList.globalChecklist || []), newCheck];
+      updateShipmentList(listId, { globalChecklist: nextGlobal });
+      setSelectedList({ ...selectedList, globalChecklist: nextGlobal });
+    } else {
+      const nextSamples = selectedList.samples.map(s => {
+        if (s.id === sampleId) {
+          return { ...s, operationalChecklist: [...(s.operationalChecklist || []), newCheck] };
+        }
+        return s;
+      });
+      updateShipmentList(listId, { samples: nextSamples });
+      setSelectedList({ ...selectedList, samples: nextSamples });
+    }
+    setNewCheckLabels({ ...newCheckLabels, [key]: "" });
+  };
+
+  const handleImportChecklistTemplate = (template: ChecklistTemplate) => {
+    if (!selectedList) return;
+
+    const newItems = template.items.map(label => ({
+      id: `CHK-TPL-${Math.random()}-${Date.now()}`,
+      label,
+      completed: false
+    } as OperationalChecklistItem));
+
+    if (targetTemplateIsGlobal) {
+      const nextGlobal = [...(selectedList.globalChecklist || []), ...newItems];
+      updateShipmentList(selectedList.id, { globalChecklist: nextGlobal });
+      setSelectedList({ ...selectedList, globalChecklist: nextGlobal });
+    } else if (targetTemplateSampleId) {
+      const nextSamples = selectedList.samples.map(s => {
+        if (s.id === targetTemplateSampleId) {
+          return { ...s, operationalChecklist: [...(s.operationalChecklist || []), ...newItems] };
+        }
+        return s;
+      });
+      updateShipmentList(selectedList.id, { samples: nextSamples });
+      setSelectedList({ ...selectedList, samples: nextSamples });
+    }
+
+    setIsTemplateModalOpen(false);
+    setTargetTemplateSampleId(null);
+    setTargetTemplateIsGlobal(false);
+    toast({ title: "Checklist Importata" });
+  };
+
   const currentLogo = companySettings.logoUrl || PlaceHolderImages.find(img => img.id === 'chemichal-logo')?.imageUrl;
 
   if (!isMounted || !currentUserProfile) return null;
@@ -232,9 +365,9 @@ export default function LaboratoryPage() {
                 <Button disabled={selectedSamples.length === 0} className="gap-2 rounded-xl h-11 px-8 font-black shadow-lg" onClick={() => setIsListModalOpen(true)}><PackagePlus className="h-4 w-4" /> Crea Spedizione ({selectedSamples.length})</Button>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end mb-6">
-                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Cliente</Label><Input placeholder="Cerca..." className="h-9 text-xs bg-slate-50" value={searchClient} onChange={e=>setSearchClient(e.target.value)} /></div>
-                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Analisi</Label><Input placeholder="Filtra analisi..." className="h-9 text-xs bg-slate-50" value={searchAnalysis} onChange={e=>setSearchAnalysis(e.target.value)} /></div>
-                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Ispettore</Label><Select value={inspectorFilter} onValueChange={setInspectorFilter}><SelectTrigger className="h-9 text-xs bg-slate-50"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Tutti</SelectItem>{users.map(u=>(<SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>))}</SelectContent></Select></div>
+                <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase">Cliente</Label><Input placeholder="Cerca..." className="h-9 text-xs bg-slate-50" value={searchClient} onChange={e=>setSearchClient(e.target.value)} /></div>
+                <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase">Analisi</Label><Input placeholder="Filtra analisi..." className="h-9 text-xs bg-slate-50" value={searchAnalysis} onChange={e=>setSearchAnalysis(e.target.value)} /></div>
+                <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase">Ispettore</Label><Select value={inspectorFilter} onValueChange={setInspectorFilter}><SelectTrigger className="h-9 text-xs bg-slate-50"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Tutti</SelectItem>{users.map(u=>(<SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>))}</SelectContent></Select></div>
                 <Button variant="ghost" size="sm" onClick={()=>{setSearchClient("");setSearchAnalysis("");setInspectorFilter("all");}} className="text-[10px] font-black uppercase gap-2 h-9"><X className="h-3 w-3" /> Reset</Button>
               </div>
               <div className="border rounded-xl overflow-hidden"><Table><TableHeader><TableRow className="bg-slate-50/50"><TableHead className="w-12 text-center"><Checkbox checked={selectedSamples.length === filteredPendingSamples.length && filteredPendingSamples.length > 0} onCheckedChange={(v) => setSelectedSamples(v ? filteredPendingSamples.map(s=>s.id) : [])} /></TableHead><TableHead className="font-bold uppercase text-[10px]">Data/Ora</TableHead><TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead><TableHead className="font-bold uppercase text-[10px]">Analisi</TableHead><TableHead className="font-bold uppercase text-[10px]">Rif. Verbale</TableHead><TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead></TableRow></TableHeader><TableBody>{filteredPendingSamples.map(s => (<TableRow key={s.id} className="hover:bg-slate-50/30 transition-colors"><TableCell className="text-center"><Checkbox checked={selectedSamples.includes(s.id)} onCheckedChange={(v) => setSelectedSamples(v ? [...selectedSamples, s.id] : selectedSamples.filter(id=>id!==s.id))} /></TableCell><TableCell className="text-xs font-bold">{s.date} <span className="text-slate-400 ml-1">{s.time}</span></TableCell><TableCell><div className="flex flex-col"><span className="font-bold text-sm uppercase">{s.clientName}</span><span className="text-[9px] text-muted-foreground uppercase">{s.clientAddress}</span></div></TableCell><TableCell><Badge variant="outline" className="bg-white font-black text-primary border-primary/20 text-[9px] uppercase">{s.analysis}</Badge></TableCell><TableCell className="font-mono text-[10px] font-black uppercase text-slate-400">{s.contractId}</TableCell><TableCell className="text-right pr-6"><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => {
@@ -254,16 +387,22 @@ export default function LaboratoryPage() {
           <TabsContent value="active_lists" className="space-y-6">
             <Card className="shadow-sm border-none bg-white p-6">
               <div className="grid grid-cols-1 md:grid-cols-4 gap-6 items-end">
-                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Stato Spedizione</Label><Select value={statusFilter} onValueChange={setStatusFilter}><SelectTrigger className="h-10 rounded-xl bg-slate-50"><SelectValue placeholder="Tutti" /></SelectTrigger><SelectContent><SelectItem value="all">Tutti</SelectItem><SelectItem value="aperta">Aperta</SelectItem><SelectItem value="inviata">Inviata</SelectItem><SelectItem value="ricezione_verbali">In Analisi</SelectItem><SelectItem value="completata">Completata</SelectItem></SelectContent></Select></div>
-                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Creazione Dal</Label><Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none" /></div>
-                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black">Al</Label><Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none" /></div>
-                <Button variant="ghost" onClick={()=>{setStatusFilter("all");setDateFrom("");setDateTo("");}} className="h-10 uppercase font-black text-[10px] gap-2"><FilterX className="h-3 w-3" /> Reset</Button>
+                <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase">Stato Spedizione</Label><Select value={statusFilter} onValueChange={setStatusFilter}><SelectTrigger className="h-10 rounded-xl bg-slate-50"><SelectValue placeholder="Tutti" /></SelectTrigger><SelectContent><SelectItem value="all">Tutti</SelectItem><SelectItem value="aperta">Aperta</SelectItem><SelectItem value="inviata">Inviata</SelectItem><SelectItem value="ricezione_verbali">In Analisi</SelectItem><SelectItem value="completata">Completata</SelectItem></SelectContent></Select></div>
+                <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase">Creazione Dal</Label><Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none" /></div>
+                <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase">Al</Label><Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none" /></div>
+                <Button variant="ghost" onClick={()=>{setStatusFilter("all");setDateFrom("");setDateTo("");}} className="h-10 uppercase font-black text-[10px] gap-2"><X className="h-3 w-3" /> Reset</Button>
               </div>
             </Card>
             <Card className="border-none shadow-sm overflow-hidden"><CardContent className="p-0"><Table><TableHeader className="bg-slate-50/50"><TableRow><TableHead className="font-bold uppercase text-[10px] pl-6">ID Lista</TableHead><TableHead className="font-bold uppercase text-[10px]">Data</TableHead><TableHead className="font-bold uppercase text-[10px]">Tipo</TableHead><TableHead className="font-bold uppercase text-[10px]">N. Pezzi</TableHead><TableHead className="font-bold uppercase text-[10px]">Stato</TableHead><TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead></TableRow></TableHeader><TableBody>{filteredLists.map(list => (<TableRow key={list.id} className="hover:bg-slate-50/30 h-16 group"><TableCell className="font-mono text-xs font-black text-primary pl-6 uppercase">{list.id}</TableCell><TableCell className="text-sm font-medium">{list.date}</TableCell><TableCell className="text-[10px] font-black uppercase text-slate-500">{list.type}</TableCell><TableCell className="font-black text-sm">{list.samples.length}</TableCell><TableCell>{getStatusBadge(list.status)}</TableCell><TableCell className="text-right pr-6"><div className="flex justify-end gap-1"><Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={()=>{setSelectedList(list); setEditListId(list.id); setEditListDate(list.date); setIsDetailsOpen(true);}}><Eye className="h-4 w-4" /></Button></div></TableCell></TableRow>))}</TableBody></Table></CardContent></Card>
           </TabsContent>
+          
+          <TabsContent value="archived_lists" className="space-y-6">
+             {/* Stessa tabella per l'archivio */}
+             <Card className="border-none shadow-sm overflow-hidden"><CardContent className="p-0"><Table><TableHeader className="bg-slate-50/50"><TableRow><TableHead className="font-bold uppercase text-[10px] pl-6">ID Lista</TableHead><TableHead className="font-bold uppercase text-[10px]">Data</TableHead><TableHead className="font-bold uppercase text-[10px]">Tipo</TableHead><TableHead className="font-bold uppercase text-[10px]">Stato</TableHead><TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead></TableRow></TableHeader><TableBody>{filteredLists.map(list => (<TableRow key={list.id} className="hover:bg-slate-50/30 h-16"><TableCell className="font-mono text-xs font-black text-slate-400 pl-6 uppercase">{list.id}</TableCell><TableCell className="text-sm font-medium">{list.date}</TableCell><TableCell className="text-[10px] font-black uppercase text-slate-500">{list.type}</TableCell><TableCell>{getStatusBadge(list.status)}</TableCell><TableCell className="text-right pr-6"><Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={()=>{setSelectedList(list); setEditListId(list.id); setEditListDate(list.date); setIsDetailsOpen(true);}}><Eye className="h-4 w-4" /></Button></TableCell></TableRow>))}</TableBody></Table></CardContent></Card>
+          </TabsContent>
         </Tabs>
 
+        {/* Modal Creazione Spedizione */}
         <Dialog open={isListModalOpen} onOpenChange={setIsListModalOpen}>
           <DialogContent className="sm:max-w-[450px] rounded-[2.5rem] p-0 border-none shadow-2xl overflow-hidden">
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0"><DialogTitle className="text-2xl font-black">Crea Spedizione</DialogTitle></DialogHeader>
@@ -272,33 +411,256 @@ export default function LaboratoryPage() {
           </DialogContent>
         </Dialog>
 
+        {/* Modal Dettaglio Lista (Occhio) */}
         <Dialog open={isDetailsOpen} onOpenChange={setIsDetailsOpen}>
           <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 rounded-[2.5rem] border-none shadow-2xl overflow-hidden">
-            <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0"><div className="flex items-center justify-between"><div><DialogTitle className="text-2xl font-black uppercase">{selectedList?.id}</DialogTitle><p className="text-[10px] font-black uppercase text-primary mt-1">{selectedList?.date} • {selectedList?.samples.length} Campioni</p></div><div className="flex gap-2"><Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10 px-5 shadow-sm bg-white" onClick={()=>selectedList && handleExportPdf(selectedList)} disabled={isExporting}>{isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} Esporta PDF</Button><Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10 px-5 shadow-sm bg-white" onClick={handlePrintList}><Printer className="h-4 w-4" /> Stampa</Button>{selectedList && isAdminOrOffice && (<Button variant="destructive" size="icon" className="h-10 w-10" onClick={()=>{deleteShipmentList(selectedList.id); setIsDetailsOpen(false); toast({title:"Lista Eliminata"});}}><Trash2 className="h-5 w-5" /></Button>)}</div></div></DialogHeader>
+            <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
+              <div className="flex items-center justify-between">
+                <div><DialogTitle className="text-2xl font-black uppercase">{selectedList?.id}</DialogTitle><p className="text-[10px] font-black uppercase text-primary mt-1">{selectedList?.date} • {selectedList?.samples.length} Campioni</p></div>
+                <div className="flex gap-2">
+                  <Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10 px-5 shadow-sm bg-white" onClick={()=>selectedList && handleExportPdf(selectedList)} disabled={isExporting}>{isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} Esporta PDF</Button>
+                  <Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10 px-5 shadow-sm bg-white" onClick={handlePrintList}><Printer className="h-4 w-4" /> Stampa</Button>
+                  {selectedList && isAdminOrOffice && (<Button variant="destructive" size="icon" className="h-10 w-10" onClick={()=>{deleteShipmentList(selectedList.id); setIsDetailsOpen(false); toast({title:"Lista Eliminata"});}}><Trash2 className="h-5 w-5" /></Button>)}
+                </div>
+              </div>
+            </DialogHeader>
             <div className="flex-1 overflow-hidden flex flex-col">
-              <Tabs defaultValue="management" className="flex-1 flex flex-col">
-                <div className="px-8 border-b bg-slate-50/30"><TabsList className="bg-transparent h-12 p-0"><TabsTrigger value="management" className="data-[state=active]:border-b-2 border-primary rounded-none px-6 font-bold uppercase text-[10px]">Gestione Parametri</TabsTrigger><TabsTrigger value="preview" className="data-[state=active]:border-b-2 border-primary rounded-none px-6 font-bold uppercase text-[10px]">Anteprima Documento</TabsTrigger></TabsList></div>
-                <TabsContent value="management" className="flex-1 p-8 space-y-10 overflow-y-auto">
-                   {isAdminOrOffice && (
-                     <Card className="p-6 rounded-3xl border-none shadow-sm bg-slate-50/50 space-y-6">
-                        <div className="flex items-center gap-3 border-b pb-2"><div className="p-2 bg-primary text-white rounded-lg"><Settings2 className="h-4 w-4" /></div><h4 className="font-black uppercase text-xs">Modifica Intestazione Lista</h4></div>
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
-                           <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">ID Protocollo</Label><Input value={editListId} onChange={e=>setEditListId(e.target.value.toUpperCase())} className="h-11 font-black bg-white border-none shadow-inner" /></div>
-                           <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Data Creazione</Label><Input value={editListDate} onChange={e=>setEditListDate(e.target.value)} className="h-11 font-bold bg-white border-none shadow-inner" /></div>
-                           <Button onClick={handleSaveListParameters} className="h-11 gap-2 rounded-xl px-8 shadow-sm font-black uppercase text-[10px]"><Check className="h-4 w-4" /> Salva Modifiche</Button>
-                        </div>
-                     </Card>
-                   )}
-                   <div className="space-y-6">
-                      <div className="flex items-center justify-between"><h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">Avanzamento Stati</h4><div className="flex gap-2">{(['aperta', 'inviata', 'ricezione_verbali', 'completata'] as ListStatus[]).map(s=>(<Button key={s} variant={selectedList?.status === s ? 'default' : 'outline'} size="sm" className="h-8 rounded-full text-[8px] font-black uppercase" onClick={()=>selectedList && updateShipmentList(selectedList.id, {status:s})}>{s.replace('_',' ')}</Button>))}</div></div>
-                      <div className="border rounded-2xl overflow-hidden bg-white shadow-sm"><Table><TableHeader className="bg-slate-50"><TableRow><TableHead className="font-black uppercase text-[10px] pl-6 py-4">Campione</TableHead><TableHead className="font-black uppercase text-[10px]">Cliente</TableHead><TableHead className="font-black uppercase text-[10px]">Analisi</TableHead><TableHead className="font-black uppercase text-[10px]">Data Ispezione</TableHead></TableRow></TableHeader><TableBody>{selectedList?.samples.map((s,i)=>(<TableRow key={i} className="border-b border-slate-50"><TableCell className="font-mono text-[10px] font-black text-primary pl-6">{s.id}</TableCell><TableCell><div className="flex flex-col"><span className="text-xs font-bold uppercase">{s.clientName}</span><span className="text-[8px] text-muted-foreground uppercase">{s.clientAddress}</span></div></TableCell><TableCell><span className="text-[10px] font-black text-slate-600 uppercase">{s.analysis}</span></TableCell><TableCell className="text-xs font-medium text-slate-400">{s.date}</TableCell></TableRow>))}</TableBody></Table></div>
-                   </div>
+              <Tabs defaultValue="management" className="flex-1 flex flex-col min-h-0">
+                <div className="px-8 border-b bg-slate-50/30 shrink-0">
+                  <TabsList className="bg-transparent h-12 p-0">
+                    <TabsTrigger value="management" className="data-[state=active]:border-b-2 border-primary rounded-none px-6 font-bold uppercase text-[10px]">Gestione Liste e Checklist</TabsTrigger>
+                    <TabsTrigger value="preview" className="data-[state=active]:border-b-2 border-primary rounded-none px-6 font-bold uppercase text-[10px]">Anteprima Documento</TabsTrigger>
+                  </TabsList>
+                </div>
+                
+                <TabsContent value="management" className="flex-1 overflow-hidden m-0 p-0 data-[state=active]:flex data-[state=active]:flex-col">
+                  <ScrollArea className="flex-1">
+                    <div className="p-8 space-y-10">
+                       {isAdminOrOffice && (
+                         <Card className="p-6 rounded-3xl border-none shadow-sm bg-slate-50/50 space-y-6">
+                            <div className="flex items-center gap-3 border-b pb-2"><div className="p-2 bg-primary text-white rounded-lg"><Settings2 className="h-4 w-4" /></div><h4 className="font-black uppercase text-xs">Modifica Intestazione Lista</h4></div>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
+                               <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">ID Protocollo</Label><Input value={editListId} onChange={e=>setEditListId(e.target.value.toUpperCase())} className="h-11 font-black bg-white border-none shadow-inner" /></div>
+                               <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Data Creazione</Label><Input value={editListDate} onChange={e=>setEditListDate(e.target.value)} className="h-11 font-bold bg-white border-none shadow-inner" /></div>
+                               <Button onClick={handleSaveListParameters} className="h-11 gap-2 rounded-xl px-8 shadow-sm font-black uppercase text-[10px]"><Check className="h-4 w-4" /> Salva Modifiche</Button>
+                            </div>
+                         </Card>
+                       )}
+
+                       {/* Checklist Globale Spedizione */}
+                       <div className="space-y-6">
+                          <div className="flex items-center justify-between border-b pb-3">
+                            <h4 className="text-sm font-black uppercase text-slate-800 flex items-center gap-2">
+                              <ShieldCheck className="h-5 w-5 text-blue-600" /> Checklist Operativa Spedizione
+                            </h4>
+                            <Button 
+                              variant="ghost" 
+                              size="sm" 
+                              className="h-8 text-[10px] font-black uppercase text-blue-600 hover:bg-blue-50" 
+                              onClick={() => { setTargetTemplateIsGlobal(true); setTargetTemplateSampleId(null); setIsTemplateModalOpen(true); }}
+                            >
+                              <FolderPlus className="h-3.5 w-3.5 mr-1.5" /> Importa Template
+                            </Button>
+                          </div>
+                          
+                          <div className="space-y-4">
+                            <div className="flex gap-2 max-w-2xl">
+                              <Input 
+                                placeholder="Aggiungi nuovo compito alla spedizione..." 
+                                className="h-11 rounded-xl shadow-inner border-none bg-white" 
+                                value={newCheckLabels['global'] || ""} 
+                                onChange={e => setNewCheckLabels({ ...newCheckLabels, global: e.target.value })} 
+                              />
+                              <Button onClick={() => handleAddCustomCheck(selectedList!.id)} className="h-11 w-11 p-0 rounded-xl bg-blue-600"><Plus className="h-5 w-5" /></Button>
+                            </div>
+                            
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                              {selectedList?.globalChecklist?.map((item) => (
+                                <div key={item.id} className={cn("flex items-center gap-4 p-4 rounded-2xl border transition-all", item.completed ? "bg-green-50/50 border-green-100" : "bg-white border-slate-100 shadow-sm")}>
+                                  <Checkbox checked={item.completed} onCheckedChange={() => handleToggleChecklistItem(selectedList!.id, item.id)} />
+                                  <div className="flex-1">
+                                    <p className={cn("text-xs font-bold uppercase", item.completed && "line-through text-slate-400")}>{item.label}</p>
+                                    {item.completed && (
+                                      <p className="text-[8px] font-black text-green-600 uppercase mt-0.5">{item.completedBy} • {item.completedAt}</p>
+                                    )}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                       </div>
+
+                       <div className="space-y-6">
+                          <div className="flex items-center justify-between"><h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">Avanzamento Stati Campioni</h4><div className="flex gap-2">{(['aperta', 'inviata', 'ricezione_verbali', 'completata'] as ListStatus[]).map(s=>(<Button key={s} variant={selectedList?.status === s ? 'default' : 'outline'} size="sm" className="h-8 rounded-full text-[8px] font-black uppercase" onClick={()=>selectedList && updateShipmentList(selectedList.id, {status:s})}>{s.replace('_',' ')}</Button>))}</div></div>
+                          <div className="border rounded-2xl overflow-hidden bg-white shadow-sm">
+                            <Table>
+                              <TableHeader className="bg-slate-50">
+                                <TableRow>
+                                  <TableHead className="font-black uppercase text-[10px] pl-6 py-4">Campione</TableHead>
+                                  <TableHead className="font-black uppercase text-[10px]">Cliente</TableHead>
+                                  <TableHead className="font-black uppercase text-[10px]">Analisi</TableHead>
+                                  <TableHead className="font-black uppercase text-[10px]">Operatività</TableHead>
+                                </TableRow>
+                              </TableHeader>
+                              <TableBody>
+                                {selectedList?.samples.map((s) => (
+                                  <TableRow key={s.id} className="border-b border-slate-50 hover:bg-slate-50/50 transition-colors">
+                                    <TableCell className="font-mono text-[10px] font-black text-primary pl-6">{s.id}</TableCell>
+                                    <TableCell>
+                                      <div className="flex flex-col">
+                                        <span className="text-xs font-bold uppercase">{s.clientName}</span>
+                                        <span className="text-[8px] text-muted-foreground uppercase">{s.clientAddress}</span>
+                                      </div>
+                                    </TableCell>
+                                    <TableCell><span className="text-[10px] font-black text-slate-600 uppercase">{s.analysis}</span></TableCell>
+                                    <TableCell>
+                                      <div className="flex items-center gap-2">
+                                        <Button 
+                                          variant="outline" 
+                                          size="sm" 
+                                          className="h-8 text-[9px] font-black uppercase gap-1.5 rounded-lg"
+                                          onClick={() => { setTargetTemplateSampleId(s.id); setTargetTemplateIsGlobal(false); setIsTemplateModalOpen(true); }}
+                                        >
+                                          <FolderPlus className="h-3 w-3" /> Checklist
+                                        </Button>
+                                        {(s.operationalChecklist || []).length > 0 && (
+                                          <Badge variant="secondary" className="text-[9px] font-black h-8 px-2">
+                                            {s.operationalChecklist?.filter(c => c.completed).length}/{s.operationalChecklist?.length}
+                                          </Badge>
+                                        )}
+                                      </div>
+                                      
+                                      {/* Mini Checklist expander per campione */}
+                                      {(s.operationalChecklist || []).length > 0 && (
+                                        <div className="mt-3 grid grid-cols-1 gap-1">
+                                          {s.operationalChecklist?.map(chk => (
+                                            <div key={chk.id} className="flex items-center gap-2 p-1.5 bg-slate-50 rounded-lg">
+                                              <Checkbox checked={chk.completed} onCheckedChange={() => handleToggleChecklistItem(selectedList!.id, chk.id, s.id)} className="h-3 w-3" />
+                                              <span className={cn("text-[9px] font-bold uppercase truncate", chk.completed && "line-through text-slate-400")}>{chk.label}</span>
+                                            </div>
+                                          ))}
+                                        </div>
+                                      )}
+                                    </TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          </div>
+                       </div>
+                    </div>
+                    <ScrollBar orientation="vertical" />
+                  </ScrollArea>
                 </TabsContent>
-                <TabsContent value="preview" className="flex-1 bg-slate-200/50 overflow-y-auto">
-                  <div className="p-10 flex flex-col items-center"><div id="shipment-list-a4-preview" className="w-full max-w-[210mm] bg-white shadow-2xl p-[15mm] min-h-[297mm] text-slate-800 flex flex-col font-serif relative box-border"><div className="flex justify-between items-start border-b-2 border-primary pb-8 mb-10"><div className="space-y-2">{currentLogo && <img src={currentLogo} alt="Logo" width="160" className="mb-4 object-contain" />}<h2 className="text-2xl font-black text-primary uppercase leading-tight">{companySettings.name}</h2><p className="text-[9px] font-medium leading-relaxed text-slate-500 max-w-[300px]">{companySettings.legalAddress} {companySettings.zip} {companySettings.city} ({companySettings.province})<br />P.IVA {companySettings.vatNumber}<br />Email: {companySettings.email} - Web: {companySettings.website}</p></div><div className="text-right space-y-1"><h1 className="text-3xl font-black tracking-tighter uppercase text-slate-900 leading-none">Lista di Spedizione</h1><p className="text-sm font-black text-primary uppercase tracking-widest">Laboratorio Analisi</p><div className="mt-6 space-y-0.5"><p className="text-[11px] font-black">ID: {selectedList?.id}</p><p className="text-[10px] font-bold text-slate-400">Emesso il: {selectedList?.date}</p><p className="text-[10px] font-black uppercase text-primary">TIPO: {selectedList?.type.toUpperCase()}</p></div></div></div><div className="flex-1"><Table><TableHeader className="bg-slate-50"><TableRow><TableHead className="font-black text-[10px] py-4">Identificativo</TableHead><TableHead className="font-black text-[10px]">Cliente / Ubicazione</TableHead><TableHead className="font-black text-[10px]">Analisi Richiesta</TableHead><TableHead className="font-black text-[10px] text-center">Data</TableHead></TableRow></TableHeader><TableBody>{selectedList?.samples.map((s,i)=>(<TableRow key={i} className="border-b" style={{pageBreakInside:'avoid'}}><TableCell className="font-mono text-[10px] font-bold py-4">{s.id}</TableCell><TableCell><p className="text-[10px] font-black leading-tight uppercase mb-1">{s.clientName}</p><p className="text-[8px] text-muted-foreground leading-tight italic uppercase">{s.clientAddress}</p></TableCell><TableCell><p className="text-[10px] font-bold text-primary mb-1 uppercase">{s.analysis}</p><p className="text-[8px] text-slate-600 leading-tight uppercase">{s.point}</p></TableCell><TableCell className="text-center font-bold text-[9px]">{s.date}</TableCell></TableRow>))}</TableBody></Table></div><div className="mt-16 grid grid-cols-2 gap-12 pt-12 border-t-2 border-dashed border-slate-200"><div className="space-y-10"><div><p className="text-[10px] font-black uppercase text-slate-400 mb-2">Incaricato {companySettings.name}</p><div className="h-24 border rounded-2xl bg-slate-50/30 border-slate-200 flex items-center justify-center italic text-[10px] text-slate-300">Timbro e Firma</div></div></div><div className="space-y-10"><div className="text-right"><p className="text-[10px] font-black uppercase text-slate-400 mb-2">Laboratorio Esterno</p><div className="h-24 border rounded-2xl bg-slate-50/30 border-slate-200 flex items-center justify-center italic text-[10px] text-slate-300">Data, Timbro e Firma</div></div></div></div><div className="mt-auto pt-10 flex justify-between items-end border-t border-slate-100"><p className="text-[9px] text-slate-400 italic">Generato da Vinsystem 2.0 AI il {format(new Date(), 'dd-MM-yyyy HH:mm')}</p><p className="text-[10px] font-black text-primary uppercase tracking-widest">Divisione Sistemi S.p.A.</p></div></div></div>
+                
+                <TabsContent value="preview" className="flex-1 bg-slate-200/50 overflow-hidden data-[state=active]:flex data-[state=active]:flex-col">
+                  <ScrollArea className="flex-1">
+                    <div className="p-10 flex flex-col items-center">
+                      <div id="shipment-list-a4-preview" className="w-full max-w-[210mm] bg-white shadow-2xl p-[15mm] min-h-[297mm] text-slate-800 flex flex-col font-serif relative box-border">
+                        <div className="flex justify-between items-start border-b-2 border-primary pb-8 mb-10">
+                          <div className="space-y-2">
+                            {currentLogo && <img src={currentLogo} alt="Logo" width="160" className="mb-4 object-contain" />}
+                            <h2 className="text-2xl font-black text-primary uppercase leading-tight">{companySettings.name}</h2>
+                            <p className="text-[9px] font-medium leading-relaxed text-slate-500 max-w-[300px]">{companySettings.legalAddress} {companySettings.zip} {companySettings.city} ({companySettings.province})<br />P.IVA {companySettings.vatNumber}<br />Email: {companySettings.email} - Web: {companySettings.website}</p>
+                          </div>
+                          <div className="text-right space-y-1">
+                            <h1 className="text-3xl font-black tracking-tighter uppercase text-slate-900 leading-none">Lista di Spedizione</h1>
+                            <p className="text-sm font-black text-primary uppercase tracking-widest">Laboratorio Analisi</p>
+                            <div className="mt-6 space-y-0.5">
+                              <p className="text-[11px] font-black">ID: {selectedList?.id}</p>
+                              <p className="text-[10px] font-bold text-slate-400">Emesso il: {selectedList?.date}</p>
+                              <p className="text-[10px] font-black uppercase text-primary">TIPO: {selectedList?.type.toUpperCase()}</p>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex-1">
+                          <Table>
+                            <TableHeader className="bg-slate-50">
+                              <TableRow>
+                                <TableHead className="font-black text-[10px] py-4">Identificativo</TableHead>
+                                <TableHead className="font-black text-[10px]">Cliente / Ubicazione</TableHead>
+                                <TableHead className="font-black text-[10px]">Analisi Richiesta</TableHead>
+                                <TableHead className="font-black text-[10px] text-center">Data</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {selectedList?.samples.map((s,i)=>(
+                                <TableRow key={i} className="border-b" style={{pageBreakInside:'avoid'}}>
+                                  <TableCell className="font-mono text-[10px] font-bold py-4">{s.id}</TableCell>
+                                  <TableCell>
+                                    <p className="text-[10px] font-black leading-tight uppercase mb-1">{s.clientName}</p>
+                                    <p className="text-[8px] text-muted-foreground leading-tight italic uppercase">{s.clientAddress}</p>
+                                  </TableCell>
+                                  <TableCell>
+                                    <p className="text-[10px] font-bold text-primary mb-1 uppercase">{s.analysis}</p>
+                                    <p className="text-[8px] text-slate-600 leading-tight uppercase">{s.point}</p>
+                                  </TableCell>
+                                  <TableCell className="text-center font-bold text-[9px]">{s.date}</TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </div>
+                        <div className="mt-16 grid grid-cols-2 gap-12 pt-12 border-t-2 border-dashed border-slate-200">
+                          <div className="space-y-10">
+                            <div>
+                              <p className="text-[10px] font-black uppercase text-slate-400 mb-2">Incaricato {companySettings.name}</p>
+                              <div className="h-24 border rounded-2xl bg-slate-50/30 border-slate-200 flex items-center justify-center italic text-[10px] text-slate-300">Timbro e Firma</div>
+                            </div>
+                          </div>
+                          <div className="space-y-10">
+                            <div className="text-right">
+                              <p className="text-[10px] font-black uppercase text-slate-400 mb-2">Laboratorio Esterno</p>
+                              <div className="h-24 border rounded-2xl bg-slate-50/30 border-slate-200 flex items-center justify-center italic text-[10px] text-slate-300">Data, Timbro e Firma</div>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="mt-auto pt-10 flex justify-between items-end border-t border-slate-100">
+                          <p className="text-[9px] text-slate-400 italic">Generato da Vinsystem 2.0 AI il {format(new Date(), 'dd-MM-yyyy HH:mm')}</p>
+                          <p className="text-[10px] font-black text-primary uppercase tracking-widest">Divisione Sistemi S.p.A.</p>
+                        </div>
+                      </div>
+                    </div>
+                    <ScrollBar orientation="vertical" />
+                  </ScrollArea>
                 </TabsContent>
               </Tabs>
             </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Selezione Template Checklist */}
+        <Dialog open={isTemplateModalOpen} onOpenChange={setIsTemplateModalOpen}>
+          <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <DialogTitle className="text-2xl font-black uppercase flex items-center gap-3">
+                <ListChecks className="h-8 w-8 text-primary" /> Seleziona Template
+              </DialogTitle>
+              <DialogDescription className="font-bold text-[10px] uppercase text-primary">Scegli una checklist predefinita da importare</DialogDescription>
+            </DialogHeader>
+            <div className="p-8 space-y-4 max-h-[60vh] overflow-y-auto">
+              {checklistTemplates.map(tpl => (
+                <Card 
+                  key={tpl.id} 
+                  className="p-5 rounded-2xl border-2 border-transparent bg-slate-50/50 hover:bg-white hover:border-primary/20 hover:shadow-md transition-all cursor-pointer group" 
+                  onClick={() => handleImportChecklistTemplate(tpl)}
+                >
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="font-black uppercase text-sm text-slate-800">{tpl.name}</h4>
+                      <p className="text-[10px] font-bold text-muted-foreground uppercase">{tpl.items.length} voci incluse</p>
+                    </div>
+                    <Plus className="h-5 w-5 text-slate-300 group-hover:text-primary transition-colors" />
+                  </div>
+                </Card>
+              ))}
+              {checklistTemplates.length === 0 && (
+                <div className="text-center py-10 opacity-30 italic">Nessun template checklist configurato.</div>
+              )}
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-end">
+              <Button variant="ghost" onClick={() => setIsTemplateModalOpen(false)} className="font-bold">Annulla</Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       </div>
