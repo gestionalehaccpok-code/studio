@@ -57,6 +57,7 @@ import { downloadPdf } from "@/lib/pdf-export";
 import { cn } from "@/lib/utils";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
+import { Progress } from "@/components/ui/progress";
 
 export default function LaboratoryPage() {
   const { jobs: allJobs } = useJobs();
@@ -235,6 +236,17 @@ export default function LaboratoryPage() {
     }
   };
 
+  const calculateListProgress = (list: ShipmentList) => {
+    const globalChecks = list.globalChecklist || [];
+    const sampleChecks = list.samples.flatMap(s => s.operationalChecklist || []);
+    const allChecks = [...globalChecks, ...sampleChecks];
+    
+    if (allChecks.length === 0) return 0;
+    
+    const completedCount = allChecks.filter(c => c.completed).length;
+    return Math.round((completedCount / allChecks.length) * 100);
+  };
+
   // Checklist Handlers
   const handleToggleChecklistItem = (listId: string, checkId: string, sampleId?: string) => {
     if (!selectedList || !currentUserProfile) return;
@@ -396,7 +408,12 @@ export default function LaboratoryPage() {
                 <Button variant="ghost" onClick={()=>{setStatusFilter("all");setListTypeFilter("all");setDateFrom("");setDateTo("");}} className="h-10 uppercase font-black text-[10px] gap-2"><X className="h-3 w-3" /> Reset</Button>
               </div>
             </Card>
-            <Card className="border-none shadow-sm overflow-hidden"><CardContent className="p-0"><Table><TableHeader className="bg-slate-50/50"><TableRow><TableHead className="font-bold uppercase text-[10px] pl-6">ID Lista</TableHead><TableHead className="font-bold uppercase text-[10px]">Data</TableHead><TableHead className="font-bold uppercase text-[10px]">Tipo</TableHead><TableHead className="font-bold uppercase text-[10px]">N. Pezzi</TableHead><TableHead className="font-bold uppercase text-[10px]">Stato</TableHead><TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead></TableRow></TableHeader><TableBody>{filteredLists.map(list => (<TableRow key={list.id} className="hover:bg-slate-50/30 h-16 group"><TableCell className="font-mono text-xs font-black text-primary pl-6 uppercase">{list.id}</TableCell><TableCell className="text-sm font-medium">{list.date}</TableCell><TableCell className="text-[10px] font-black uppercase text-slate-500">{list.type}</TableCell><TableCell className="font-black text-sm">{list.samples.length}</TableCell><TableCell>{getStatusBadge(list.status)}</TableCell><TableCell className="text-right pr-6"><div className="flex justify-end gap-1"><Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={()=>{setSelectedList(list); setEditListId(list.id); setEditListDate(list.date); setIsDetailsOpen(true);}}><Eye className="h-4 w-4" /></Button></div></TableCell></TableRow>))}</TableBody></Table></CardContent></Card>
+            <Card className="border-none shadow-sm overflow-hidden"><CardContent className="p-0"><Table><TableHeader className="bg-slate-50/50"><TableRow><TableHead className="font-bold uppercase text-[10px] pl-6">ID Lista</TableHead><TableHead className="font-bold uppercase text-[10px]">Data</TableHead><TableHead className="font-bold uppercase text-[10px]">Tipo</TableHead><TableHead className="font-bold uppercase text-[10px]">N. Pezzi</TableHead><TableHead className="font-bold uppercase text-[10px]">Stato</TableHead><TableHead className="font-bold uppercase text-[10px] w-[180px]">Avanzamento</TableHead><TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead></TableRow></TableHeader><TableBody>{filteredLists.map(list => {
+              const progress = calculateListProgress(list);
+              return (
+                <TableRow key={list.id} className="hover:bg-slate-50/30 h-16 group"><TableCell className="font-mono text-xs font-black text-primary pl-6 uppercase">{list.id}</TableCell><TableCell className="text-sm font-medium">{list.date}</TableCell><TableCell className="text-[10px] font-black uppercase text-slate-500">{list.type}</TableCell><TableCell className="font-black text-sm">{list.samples.length}</TableCell><TableCell>{getStatusBadge(list.status)}</TableCell><TableCell><div className="flex flex-col gap-1.5"><div className="flex justify-between items-center text-[9px] font-black uppercase text-slate-400"><span>Status</span><span className="text-primary">{progress}%</span></div><Progress value={progress} className="h-1.5" /></div></TableCell><TableCell className="text-right pr-6"><div className="flex justify-end gap-1"><Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={()=>{setSelectedList(list); setEditListId(list.id); setEditListDate(list.date); setIsDetailsOpen(true);}}><Eye className="h-4 w-4" /></Button></div></TableCell></TableRow>
+              );
+            })}</TableBody></Table></CardContent></Card>
           </TabsContent>
           
           <TabsContent value="archived_lists" className="space-y-6">
@@ -408,7 +425,12 @@ export default function LaboratoryPage() {
                  <Button variant="ghost" onClick={()=>{setListTypeFilter("all");setDateFrom("");setDateTo("");}} className="h-10 uppercase font-black text-[10px] gap-2"><X className="h-3 w-3" /> Reset</Button>
                </div>
              </Card>
-             <Card className="border-none shadow-sm overflow-hidden"><CardContent className="p-0"><Table><TableHeader className="bg-slate-50/50"><TableRow><TableHead className="font-bold uppercase text-[10px] pl-6">ID Lista</TableHead><TableHead className="font-bold uppercase text-[10px]">Data</TableHead><TableHead className="font-bold uppercase text-[10px]">Tipo</TableHead><TableHead className="font-bold uppercase text-[10px]">Stato</TableHead><TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead></TableRow></TableHeader><TableBody>{filteredLists.map(list => (<TableRow key={list.id} className="hover:bg-slate-50/30 h-16"><TableCell className="font-mono text-xs font-black text-slate-400 pl-6 uppercase">{list.id}</TableCell><TableCell className="text-sm font-medium">{list.date}</TableCell><TableCell className="text-[10px] font-black uppercase text-slate-500">{list.type}</TableCell><TableCell>{getStatusBadge(list.status)}</TableCell><TableCell className="text-right pr-6"><Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={()=>{setSelectedList(list); setEditListId(list.id); setEditListDate(list.date); setIsDetailsOpen(true);}}><Eye className="h-4 w-4" /></Button></TableCell></TableRow>))}</TableBody></Table></CardContent></Card>
+             <Card className="border-none shadow-sm overflow-hidden"><CardContent className="p-0"><Table><TableHeader className="bg-slate-50/50"><TableRow><TableHead className="font-bold uppercase text-[10px] pl-6">ID Lista</TableHead><TableHead className="font-bold uppercase text-[10px]">Data</TableHead><TableHead className="font-bold uppercase text-[10px]">Tipo</TableHead><TableHead className="font-bold uppercase text-[10px]">Stato</TableHead><TableHead className="font-bold uppercase text-[10px] w-[180px]">Avanzamento</TableHead><TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead></TableRow></TableHeader><TableBody>{filteredLists.map(list => {
+               const progress = calculateListProgress(list);
+               return (
+                 <TableRow key={list.id} className="hover:bg-slate-50/30 h-16"><TableCell className="font-mono text-xs font-black text-slate-400 pl-6 uppercase">{list.id}</TableCell><TableCell className="text-sm font-medium">{list.date}</TableCell><TableCell className="text-[10px] font-black uppercase text-slate-500">{list.type}</TableCell><TableCell>{getStatusBadge(list.status)}</TableCell><TableCell><div className="flex flex-col gap-1.5"><div className="flex justify-between items-center text-[9px] font-black uppercase text-slate-400"><span>Status</span><span className="text-slate-400">{progress}%</span></div><Progress value={progress} className="h-1.5 opacity-50" /></div></TableCell><TableCell className="text-right pr-6"><Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={()=>{setSelectedList(list); setEditListId(list.id); setEditListDate(list.date); setIsDetailsOpen(true);}}><Eye className="h-4 w-4" /></Button></TableCell></TableRow>
+               );
+             })}</TableBody></Table></CardContent></Card>
           </TabsContent>
         </Tabs>
 
@@ -508,7 +530,7 @@ export default function LaboratoryPage() {
                                 <TableRow>
                                   <TableHead className="font-black uppercase text-[10px] pl-6 py-4">Campione</TableHead>
                                   <TableHead className="font-black uppercase text-[10px]">Cliente</TableHead>
-                                  <TableHead className="font-black uppercase text-[10px]">Analisi</TableHead>
+                                  <TableHead className="font-black uppercase text-[10px]">Analisi / Punto</TableHead>
                                   <TableHead className="font-black uppercase text-[10px]">Operatività</TableHead>
                                 </TableRow>
                               </TableHeader>
@@ -522,7 +544,12 @@ export default function LaboratoryPage() {
                                         <span className="text-[8px] text-muted-foreground uppercase">{s.clientAddress}</span>
                                       </div>
                                     </TableCell>
-                                    <TableCell><span className="text-[10px] font-black text-slate-600 uppercase">{s.analysis}</span></TableCell>
+                                    <TableCell>
+                                      <div className="flex flex-col gap-0.5">
+                                        <span className="text-[10px] font-black text-slate-600 uppercase">{s.analysis}</span>
+                                        <span className="text-[9px] font-bold text-primary uppercase italic">{s.point || "Punto non specificato"}</span>
+                                      </div>
+                                    </TableCell>
                                     <TableCell>
                                       <div className="flex items-center gap-2">
                                         <Button 
