@@ -93,6 +93,7 @@ export default function LaboratoryPage() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [listTypeFilter, setListTypeFilter] = useState("all");
 
   // New List Form / Append logic
   const [listCreationMode, setListCreationMode] = useState<"new" | "append">("new");
@@ -159,6 +160,7 @@ export default function LaboratoryPage() {
     return shipmentLists.filter(l => {
       const matchesTab = activeListTab === 'active' ? l.status !== 'archiviata' : l.status === 'archiviata';
       const matchesStatus = statusFilter === 'all' || l.status === statusFilter;
+      const matchesType = listTypeFilter === 'all' || l.type === listTypeFilter;
       
       let matchesDate = true;
       if (dateFrom || dateTo) {
@@ -170,9 +172,9 @@ export default function LaboratoryPage() {
           matchesDate = isWithinInterval(lDate, { start, end });
         } catch (e) { matchesDate = true; }
       }
-      return matchesTab && matchesStatus && matchesDate;
+      return matchesTab && matchesStatus && matchesDate && matchesType;
     }).sort((a, b) => b.date.localeCompare(a.date));
-  }, [shipmentLists, activeListTab, statusFilter, dateFrom, dateTo]);
+  }, [shipmentLists, activeListTab, statusFilter, listTypeFilter, dateFrom, dateTo]);
 
   const openListsOfCurrentType = useMemo(() => {
     return shipmentLists.filter(l => l.status === 'aperta' && l.type === activeAnalysisTab);
@@ -386,18 +388,26 @@ export default function LaboratoryPage() {
 
           <TabsContent value="active_lists" className="space-y-6">
             <Card className="shadow-sm border-none bg-white p-6">
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-6 items-end">
+              <div className="grid grid-cols-1 md:grid-cols-5 gap-6 items-end">
+                <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase">Tipologia</Label><Select value={listTypeFilter} onValueChange={setListTypeFilter}><SelectTrigger className="h-10 rounded-xl bg-slate-50"><SelectValue placeholder="Tutte" /></SelectTrigger><SelectContent><SelectItem value="all">Tutte le matrici</SelectItem><SelectItem value="tampone">Tampone</SelectItem><SelectItem value="acqua">Acqua</SelectItem><SelectItem value="alimento">Alimento</SelectItem></SelectContent></Select></div>
                 <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase">Stato Spedizione</Label><Select value={statusFilter} onValueChange={setStatusFilter}><SelectTrigger className="h-10 rounded-xl bg-slate-50"><SelectValue placeholder="Tutti" /></SelectTrigger><SelectContent><SelectItem value="all">Tutti</SelectItem><SelectItem value="aperta">Aperta</SelectItem><SelectItem value="inviata">Inviata</SelectItem><SelectItem value="ricezione_verbali">In Analisi</SelectItem><SelectItem value="completata">Completata</SelectItem></SelectContent></Select></div>
                 <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase">Creazione Dal</Label><Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none" /></div>
                 <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase">Al</Label><Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none" /></div>
-                <Button variant="ghost" onClick={()=>{setStatusFilter("all");setDateFrom("");setDateTo("");}} className="h-10 uppercase font-black text-[10px] gap-2"><X className="h-3 w-3" /> Reset</Button>
+                <Button variant="ghost" onClick={()=>{setStatusFilter("all");setListTypeFilter("all");setDateFrom("");setDateTo("");}} className="h-10 uppercase font-black text-[10px] gap-2"><X className="h-3 w-3" /> Reset</Button>
               </div>
             </Card>
             <Card className="border-none shadow-sm overflow-hidden"><CardContent className="p-0"><Table><TableHeader className="bg-slate-50/50"><TableRow><TableHead className="font-bold uppercase text-[10px] pl-6">ID Lista</TableHead><TableHead className="font-bold uppercase text-[10px]">Data</TableHead><TableHead className="font-bold uppercase text-[10px]">Tipo</TableHead><TableHead className="font-bold uppercase text-[10px]">N. Pezzi</TableHead><TableHead className="font-bold uppercase text-[10px]">Stato</TableHead><TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead></TableRow></TableHeader><TableBody>{filteredLists.map(list => (<TableRow key={list.id} className="hover:bg-slate-50/30 h-16 group"><TableCell className="font-mono text-xs font-black text-primary pl-6 uppercase">{list.id}</TableCell><TableCell className="text-sm font-medium">{list.date}</TableCell><TableCell className="text-[10px] font-black uppercase text-slate-500">{list.type}</TableCell><TableCell className="font-black text-sm">{list.samples.length}</TableCell><TableCell>{getStatusBadge(list.status)}</TableCell><TableCell className="text-right pr-6"><div className="flex justify-end gap-1"><Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={()=>{setSelectedList(list); setEditListId(list.id); setEditListDate(list.date); setIsDetailsOpen(true);}}><Eye className="h-4 w-4" /></Button></div></TableCell></TableRow>))}</TableBody></Table></CardContent></Card>
           </TabsContent>
           
           <TabsContent value="archived_lists" className="space-y-6">
-             {/* Stessa tabella per l'archivio */}
+             <Card className="shadow-sm border-none bg-white p-6">
+               <div className="grid grid-cols-1 md:grid-cols-5 gap-6 items-end">
+                 <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase">Tipologia</Label><Select value={listTypeFilter} onValueChange={setListTypeFilter}><SelectTrigger className="h-10 rounded-xl bg-slate-50"><SelectValue placeholder="Tutte" /></SelectTrigger><SelectContent><SelectItem value="all">Tutte le matrici</SelectItem><SelectItem value="tampone">Tampone</SelectItem><SelectItem value="acqua">Acqua</SelectItem><SelectItem value="alimento">Alimento</SelectItem></SelectContent></Select></div>
+                 <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase">Creazione Dal</Label><Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none" /></div>
+                 <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase">Al</Label><Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none" /></div>
+                 <Button variant="ghost" onClick={()=>{setListTypeFilter("all");setDateFrom("");setDateTo("");}} className="h-10 uppercase font-black text-[10px] gap-2"><X className="h-3 w-3" /> Reset</Button>
+               </div>
+             </Card>
              <Card className="border-none shadow-sm overflow-hidden"><CardContent className="p-0"><Table><TableHeader className="bg-slate-50/50"><TableRow><TableHead className="font-bold uppercase text-[10px] pl-6">ID Lista</TableHead><TableHead className="font-bold uppercase text-[10px]">Data</TableHead><TableHead className="font-bold uppercase text-[10px]">Tipo</TableHead><TableHead className="font-bold uppercase text-[10px]">Stato</TableHead><TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead></TableRow></TableHeader><TableBody>{filteredLists.map(list => (<TableRow key={list.id} className="hover:bg-slate-50/30 h-16"><TableCell className="font-mono text-xs font-black text-slate-400 pl-6 uppercase">{list.id}</TableCell><TableCell className="text-sm font-medium">{list.date}</TableCell><TableCell className="text-[10px] font-black uppercase text-slate-500">{list.type}</TableCell><TableCell>{getStatusBadge(list.status)}</TableCell><TableCell className="text-right pr-6"><Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={()=>{setSelectedList(list); setEditListId(list.id); setEditListDate(list.date); setIsDetailsOpen(true);}}><Eye className="h-4 w-4" /></Button></TableCell></TableRow>))}</TableBody></Table></CardContent></Card>
           </TabsContent>
         </Tabs>
