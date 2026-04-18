@@ -167,7 +167,7 @@ export default function InspectionsPage() {
     if (!currentUserProfile || isReportsLoading || isUsersLoading || isClientsLoading) return [];
     
     if (isAdminOrOffice) {
-      return activeListTab === 'active' ? reports.filter(r => r.status !== 'archived') : reports.filter(r => r.status === 'archived');
+      return activeListTab === 'active' ? reports.filter(r => r.status !== 'archiviata') : reports.filter(r => r.status === 'archiviata');
     }
 
     const myIds = myIdentityAliases;
@@ -184,8 +184,8 @@ export default function InspectionsPage() {
     });
 
     return activeListTab === 'active' 
-      ? base.filter(r => r.status !== 'archived') 
-      : base.filter(r => r.status === 'archived');
+      ? base.filter(r => r.status !== 'archiviata') 
+      : base.filter(r => r.status === 'archiviata');
   }, [reports, currentUserProfile, isAdminOrOffice, myIdentityAliases, users, activeListTab, allClients, isReportsLoading, isUsersLoading, isClientsLoading]);
 
   const accessibleClients = useMemo(() => {
@@ -540,6 +540,35 @@ export default function InspectionsPage() {
                         </Card>
                       ))}</div>
                     </div>
+
+                    <div className="space-y-6">
+                      <div className="flex items-center justify-between"><h4 className="text-[10px] font-black uppercase text-blue-600 tracking-widest flex items-center gap-2"><Droplets className="h-4 w-4" /> Prelievi Acqua</h4><Button variant="outline" size="sm" className="rounded-xl h-9 font-bold border-blue-200 text-blue-600" onClick={() => setInspectionData({ ...inspectionData, prelieviAcqua: [...inspectionData.prelieviAcqua, { id: `W-${Date.now()}`, analysisId: "", analysisName: "", time: format(new Date(), 'HH:mm'), temperature: "", description: "", pointDescription: "" }] })}><Plus className="h-3 w-3 mr-1.5" /> Aggiungi</Button></div>
+                      <div className="grid gap-4">{inspectionData.prelieviAcqua.map((w, i) => (
+                        <Card key={w.id} className="p-6 rounded-3xl bg-white shadow-lg border-none relative group">
+                          <Button variant="ghost" size="icon" className="absolute top-2 right-2 h-8 w-8 text-destructive opacity-0 group-hover:opacity-100" onClick={() => setInspectionData({ ...inspectionData, prelieviAcqua: inspectionData.prelieviAcqua.filter(item => item.id !== w.id) })}><Trash2 className="h-4 w-4" /></Button>
+                          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                            <div className="space-y-1.5"><Label className="text-[9px] uppercase font-black">Analisi</Label><Select value={w.analysisId} onValueChange={(v) => { const name = inspectionSettings.acqua.find(x => x.id === v)?.name || ""; const nl = [...inspectionData.prelieviAcqua]; nl[i] = { ...nl[i], analysisId: v, analysisName: name }; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }}><SelectTrigger className="rounded-xl bg-slate-50 border-none"><SelectValue placeholder="Seleziona..." /></SelectTrigger><SelectContent>{inspectionSettings.acqua.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent></Select></div>
+                            <div className="space-y-1.5"><Label className="text-[9px] uppercase font-black">Punto di Prelievo</Label><Input placeholder="es. Cucina..." value={w.pointDescription || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].pointDescription = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="rounded-xl bg-slate-50 border-none" /></div>
+                            <div className="space-y-1.5"><Label className="text-[9px] uppercase font-black">Temp. (&deg;C)</Label><Input type="number" step="0.1" placeholder="0.0" value={w.temperature || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].temperature = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="rounded-xl bg-slate-50 border-none" /></div>
+                            <div className="space-y-1.5"><Label className="text-[9px] uppercase font-black">Ora</Label><Input type="time" value={w.time || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="rounded-xl bg-slate-50 border-none" /></div>
+                          </div>
+                        </Card>
+                      ))}</div>
+                    </div>
+
+                    <div className="space-y-6">
+                      <div className="flex items-center justify-between"><h4 className="text-[10px] font-black uppercase text-orange-600 tracking-widest flex items-center gap-2"><Pizza className="h-4 w-4" /> Prelievi Alimenti</h4><Button variant="outline" size="sm" className="rounded-xl h-9 font-bold border-orange-200 text-orange-600" onClick={() => setInspectionData({ ...inspectionData, prelieviAlimenti: [...inspectionData.prelieviAlimenti, { id: `A-${Date.now()}`, analysisId: "", analysisName: "", time: format(new Date(), 'HH:mm'), description: "", pointDescription: "" }] })}><Plus className="h-3 w-3 mr-1.5" /> Aggiungi</Button></div>
+                      <div className="grid gap-4">{inspectionData.prelieviAlimenti.map((a, i) => (
+                        <Card key={a.id} className="p-6 rounded-3xl bg-white shadow-lg border-none relative group">
+                          <Button variant="ghost" size="icon" className="absolute top-2 right-2 h-8 w-8 text-destructive opacity-0 group-hover:opacity-100" onClick={() => setInspectionData({ ...inspectionData, prelieviAlimenti: inspectionData.prelieviAlimenti.filter(item => item.id !== a.id) })}><Trash2 className="h-4 w-4" /></Button>
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div className="space-y-1.5"><Label className="text-[9px] uppercase font-black">Analisi</Label><Select value={a.analysisId} onValueChange={(v) => { const name = inspectionSettings.alimenti.find(x => x.id === v)?.name || ""; const nl = [...inspectionData.prelieviAlimenti]; nl[i] = { ...nl[i], analysisId: v, analysisName: name }; setInspectionData({ ...inspectionData, prelieviAlimenti: nl }); }}><SelectTrigger className="rounded-xl bg-slate-50 border-none"><SelectValue placeholder="Seleziona..." /></SelectTrigger><SelectContent>{inspectionSettings.alimenti.map(al => <SelectItem key={al.id} value={al.id}>{al.name}</SelectItem>)}</SelectContent></Select></div>
+                            <div className="space-y-1.5"><Label className="text-[9px] uppercase font-black">Punto di Prelievo</Label><Input placeholder="es. Frigo..." value={a.pointDescription || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAlimenti]; nl[i].pointDescription = e.target.value; setInspectionData({ ...inspectionData, prelieviAlimenti: nl }); }} className="rounded-xl bg-slate-50 border-none" /></div>
+                            <div className="space-y-1.5"><Label className="text-[9px] uppercase font-black">Ora</Label><Input type="time" value={a.time || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAlimenti]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, prelieviAlimenti: nl }); }} className="rounded-xl bg-slate-50 border-none" /></div>
+                          </div>
+                        </Card>
+                      ))}</div>
+                    </div>
                   </div>
                 </ScrollArea>
               )}
@@ -608,9 +637,117 @@ export default function InspectionsPage() {
                     <div className="text-right space-y-1"><h1 className="text-4xl font-black tracking-tighter uppercase text-slate-900">Verbale Ispezione</h1><p className="text-sm font-black text-primary">ID: {viewingReport?.id}</p><p className="text-[10px] font-bold text-slate-400 uppercase">Data Sopralluogo: {formatDisplayDate(viewingReport?.date)}</p></div>
                   </div>
                   <div className="grid grid-cols-2 gap-12 mb-12"><div className="space-y-3"><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Azienda Ispezionata</h3><p className="text-lg font-black text-slate-800 uppercase">{allClients.find(c=>c.id===viewingReport?.clientId)?.name}</p><p className="text-xs text-slate-500 font-medium">{allClients.find(c=>c.id===viewingReport?.clientId)?.address}, {allClients.find(c=>c.id===viewingReport?.clientId)?.city}</p></div><div className="space-y-3 text-right"><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Incaricato Tecnico</h3><p className="text-sm font-black text-slate-800 uppercase">{users.find(u => u.id === viewingReport?.inspectorId)?.name}</p></div></div>
-                  <div className="space-y-8 mb-12"><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Esiti della Verifica</h3><div className="grid gap-3">{viewingReport?.inspectionData?.checklist.map((item, idx) => (<div key={idx} className="flex items-center justify-between p-4 bg-slate-50 rounded-xl border border-slate-100"><span className="text-xs font-bold text-slate-700 uppercase">{item.label}</span><Badge variant={item.status === 'conforme' ? 'default' : 'destructive'} className="uppercase text-[8px] font-black">{item.status.replace('_', ' ')}</Badge></div>))}</div></div>
-                  <div className="space-y-4 mb-12"><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Relazione Tecnica e Prescrizioni</h3><div className="text-sm font-medium leading-relaxed text-slate-600 whitespace-pre-wrap p-6 bg-slate-50 rounded-2xl border border-slate-100 italic">{viewingReport?.content}</div></div>
-                  <div className="mt-16 pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-200"><div className="flex-1"><p className="text-[9px] font-black uppercase text-slate-400 mb-12 text-center">Firma per presa visione del Committente</p>{viewingReport?.signature?.data && <img src={viewingReport.signature.data} alt="Firma" className="h-16 object-contain" />}{viewingReport?.signature?.method === 'otp' && (<div className="text-[9px] font-black text-green-600 italic p-3 bg-green-50 rounded-xl border border-green-100">Validato tramite OTP WhatsApp il {viewingReport.signature.otpDetails?.timestamp && format(parseISO(viewingReport.signature.otpDetails.timestamp), 'dd-MM-yyyy HH:mm')}</div>)}</div><div className="flex-1 text-right"><p className="text-[9px] font-black uppercase text-slate-400 mb-12">L'Incaricato {companySettings.name}</p><p className="text-sm font-black text-slate-800 uppercase">{users.find(u=>u.id===viewingReport?.inspectorId)?.name}</p></div></div>
+                  
+                  <div className="space-y-8 mb-12">
+                    <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Esiti della Verifica</h3>
+                    <div className="grid gap-3">
+                      {viewingReport?.inspectionData?.checklist.map((item, idx) => (
+                        <div key={idx} className="flex items-center justify-between p-4 bg-slate-50 rounded-xl border border-slate-100">
+                          <span className="text-xs font-bold text-slate-700 uppercase">{item.label}</span>
+                          <Badge variant={item.status === 'conforme' ? 'default' : 'destructive'} className="uppercase text-[8px] font-black">{item.status.replace('_', ' ')}</Badge>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {viewingReport?.inspectionData && (
+                    <div className="space-y-8 mb-12">
+                      <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Campionamenti e Prelievi Tecnici</h3>
+                      <div className="grid gap-6">
+                        {viewingReport.inspectionData.tamponi?.length > 0 && (
+                          <div className="space-y-3">
+                            <p className="text-[9px] font-black uppercase text-slate-400 tracking-[0.1em] flex items-center gap-2"><FlaskConical className="h-3 w-3" /> Tamponi Ambientali</p>
+                            <Table className="border rounded-xl overflow-hidden">
+                              <TableHeader className="bg-slate-50">
+                                <TableRow>
+                                  <TableHead className="text-[9px] font-black uppercase">Analisi</TableHead>
+                                  <TableHead className="text-[9px] font-black uppercase">Punto di Prelievo</TableHead>
+                                  <TableHead className="text-[9px] font-black uppercase text-right">Ora</TableHead>
+                                </TableRow>
+                              </TableHeader>
+                              <TableBody>
+                                {viewingReport.inspectionData.tamponi.map((t, i) => (
+                                  <TableRow key={i} className="border-b border-slate-50">
+                                    <TableCell className="text-[10px] font-bold text-primary uppercase">{t.analysisName}</TableCell>
+                                    <TableCell className="text-[10px] font-medium uppercase text-slate-600">{t.pointDescription}</TableCell>
+                                    <TableCell className="text-[10px] font-black text-right">{t.time}</TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          </div>
+                        )}
+
+                        {viewingReport.inspectionData.prelieviAcqua?.length > 0 && (
+                          <div className="space-y-3">
+                            <p className="text-[9px] font-black uppercase text-blue-400 tracking-[0.1em] flex items-center gap-2"><Droplets className="h-3 w-3" /> Prelievi Acqua</p>
+                            <Table className="border rounded-xl overflow-hidden">
+                              <TableHeader className="bg-blue-50/50">
+                                <TableRow>
+                                  <TableHead className="text-[9px] font-black uppercase">Analisi</TableHead>
+                                  <TableHead className="text-[9px] font-black uppercase">Punto di Prelievo</TableHead>
+                                  <TableHead className="text-[9px] font-black uppercase text-center">Temp. (&deg;C)</TableHead>
+                                  <TableHead className="text-[9px] font-black uppercase text-right">Ora</TableHead>
+                                </TableRow>
+                              </TableHeader>
+                              <TableBody>
+                                {viewingReport.inspectionData.prelieviAcqua.map((w, i) => (
+                                  <TableRow key={i} className="border-b border-slate-50">
+                                    <TableCell className="text-[10px] font-bold text-blue-700 uppercase">{w.analysisName}</TableCell>
+                                    <TableCell className="text-[10px] font-medium uppercase text-slate-600">{w.pointDescription}</TableCell>
+                                    <TableCell className="text-[10px] font-black text-center text-blue-600">{w.temperature}&deg;C</TableCell>
+                                    <TableCell className="text-[10px] font-black text-right">{w.time}</TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          </div>
+                        )}
+
+                        {viewingReport.inspectionData.prelieviAlimenti?.length > 0 && (
+                          <div className="space-y-3">
+                            <p className="text-[9px] font-black uppercase text-orange-400 tracking-[0.1em] flex items-center gap-2"><Pizza className="h-3 w-3" /> Prelievi Alimenti</p>
+                            <Table className="border rounded-xl overflow-hidden">
+                              <TableHeader className="bg-orange-50/50">
+                                <TableRow>
+                                  <TableHead className="text-[9px] font-black uppercase">Analisi</TableHead>
+                                  <TableHead className="text-[9px] font-black uppercase">Punto di Prelievo</TableHead>
+                                  <TableHead className="text-[9px] font-black uppercase text-right">Ora</TableHead>
+                                </TableRow>
+                              </TableHeader>
+                              <TableBody>
+                                {viewingReport.inspectionData.prelieviAlimenti.map((a, i) => (
+                                  <TableRow key={i} className="border-b border-slate-50">
+                                    <TableCell className="text-[10px] font-bold text-orange-700 uppercase">{a.analysisName}</TableCell>
+                                    <TableCell className="text-[10px] font-medium uppercase text-slate-600">{a.pointDescription}</TableCell>
+                                    <TableCell className="text-[10px] font-black text-right">{a.time}</TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="space-y-4 mb-12">
+                    <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Relazione Tecnica e Prescrizioni</h3>
+                    <div className="text-sm font-medium leading-relaxed text-slate-600 whitespace-pre-wrap p-6 bg-slate-50 rounded-2xl border border-slate-100 italic">{viewingReport?.content}</div>
+                  </div>
+                  
+                  <div className="mt-16 pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-200">
+                    <div className="flex-1">
+                      <p className="text-[9px] font-black uppercase text-slate-400 mb-12 text-center">Firma per presa visione del Committente</p>
+                      {viewingReport?.signature?.data && <img src={viewingReport.signature.data} alt="Firma" className="h-16 object-contain" />}
+                      {viewingReport?.signature?.method === 'otp' && (<div className="text-[9px] font-black text-green-600 italic p-3 bg-green-50 rounded-xl border border-green-100">Validato tramite OTP WhatsApp il {viewingReport.signature.otpDetails?.timestamp && format(parseISO(viewingReport.signature.otpDetails.timestamp), 'dd-MM-yyyy HH:mm')}</div>)}
+                      {viewingReport?.signature?.method === 'email_otp' && (<div className="text-[9px] font-black text-green-600 italic p-3 bg-green-50 rounded-xl border border-green-100">Validato tramite OTP Email il {viewingReport.signature.otpDetails?.timestamp && format(parseISO(viewingReport.signature.otpDetails.timestamp), 'dd-MM-yyyy HH:mm')}</div>)}
+                    </div>
+                    <div className="flex-1 text-right">
+                      <p className="text-[9px] font-black uppercase text-slate-400 mb-12">L'Incaricato {companySettings.name}</p>
+                      <p className="text-sm font-black text-slate-800 uppercase">{users.find(u=>u.id===viewingReport?.inspectorId)?.name}</p>
+                    </div>
+                  </div>
                 </div>
               </div>
             </ScrollArea>
@@ -620,3 +757,5 @@ export default function InspectionsPage() {
     </DashboardLayout>
   );
 }
+
+function FilterX(props: any) { return (<svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16l-6.58 6.58a2 2 0 0 0-.58 1.42V17L9 21v-8a2 2 0 0 0-.58-1.42L2 4z"/><line x1="18" y1="13" x2="22" y2="17"/><line x1="22" y1="13" x2="18" y2="17"/></svg>); }
