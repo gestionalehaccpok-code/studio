@@ -1,9 +1,8 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { 
@@ -207,7 +206,7 @@ export default function QuotesPage() {
     items.forEach(item => {
       const billableQty = item.trainees && item.trainees.length > 0 
         ? item.trainees.filter(t => !t.isFree).length 
-        : item.qty;
+        : (item.qty || 1);
       
       const itemBase = item.price * billableQty;
       const itemAdjustedTaxable = itemBase * adjFactor;
@@ -1009,7 +1008,7 @@ export default function QuotesPage() {
                         <p className="text-[10px] font-black uppercase opacity-70 tracking-widest text-center">Riepilogo Finale Offerta</p>
                         <div className="space-y-6">
                           <div className="flex justify-between items-end border-b border-white/20 pb-4">
-                            <div><p className="text-[9px] font-bold uppercase opacity-60">Tot. Imponibile</p><p className="text-2xl font-bold">€{adjustedTotal.toLocaleString('it-IT')}</p></div>
+                            <div><p className="text-[9px] font-bold uppercase opacity-60">Tot. Imponibile Rett.</p><p className="text-2xl font-bold">€{adjustedTotal.toLocaleString('it-IT')}</p></div>
                             <div className="text-right"><p className="text-[9px] font-bold uppercase opacity-60">IVA Totale</p><p className="text-2xl font-bold">€{totalVat.toLocaleString('it-IT')}</p></div>
                           </div>
                           <div className="flex justify-between items-center pt-2">
@@ -1131,7 +1130,12 @@ export default function QuotesPage() {
                         </TableHeader>
                         <TableBody>
                           {viewingQuote?.items?.map((item, idx) => {
-                            const billableQty = item.trainees && item.trainees.length > 0 ? item.trainees.filter(t => !t.isFree).length : item.qty;
+                            const billableQty = item.trainees && item.trainees.length > 0 ? item.trainees.filter(t => !t.isFree).length : (item.qty || 1);
+                            const adjType = viewingQuote.adjustmentType || 'none';
+                            const adjPerc = viewingQuote.adjustmentPercentage || 0;
+                            const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1);
+                            const itemAdjustedTotal = (item.price * billableQty) * adjFactor;
+
                             return (
                               <TableRow key={idx} className="border-b border-slate-100" style={{ pageBreakInside: 'avoid' }}>
                                 <TableCell className="py-4">
@@ -1145,7 +1149,7 @@ export default function QuotesPage() {
                                 </TableCell>
                                 <TableCell className="text-center font-bold text-xs">{item.qty}</TableCell>
                                 <TableCell className="text-right font-medium text-xs">€{item.price.toLocaleString('it-IT')}</TableCell>
-                                <TableCell className="text-right font-black text-primary text-xs pr-6">€{(item.price * billableQty).toLocaleString('it-IT')}</TableCell>
+                                <TableCell className="text-right font-black text-primary text-xs pr-6">€{itemAdjustedTotal.toLocaleString('it-IT')}</TableCell>
                               </TableRow>
                             );
                           })}
@@ -1177,12 +1181,37 @@ export default function QuotesPage() {
                       </div>
                       <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase tracking-widest">
                         <span>IVA Totale</span>
-                        <span>€{((viewingQuote?.items?.reduce((acc, it) => acc + (it.price * (it.qty || 1) * (it.taxRate || 0) / 100), 0)) || 0).toLocaleString('it-IT')}</span>
+                        <span>
+                          {(() => {
+                            const adjType = viewingQuote?.adjustmentType || 'none';
+                            const adjPerc = viewingQuote?.adjustmentPercentage || 0;
+                            const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1);
+                            const vats = (viewingQuote?.items || []).reduce((acc, it) => {
+                              const billableCount = (it.trainees && it.trainees.length > 0) ? it.trainees.filter(t => !t.isFree).length : (it.qty || 1);
+                              const itemTaxable = (it.price * billableCount) * adjFactor;
+                              return acc + (itemTaxable * (it.taxRate || 0) / 100);
+                            }, 0);
+                            return `€${vats.toLocaleString('it-IT')}`;
+                          })()}
+                        </span>
                       </div>
                       <div className="h-px bg-slate-300 my-2"></div>
                       <div className="flex justify-between text-xl font-black text-primary">
                         <span>TOTALE OFFERTA</span>
-                        <span>€{(viewingQuote?.value! + (viewingQuote?.items?.reduce((acc, it) => acc + (it.price * (it.qty || 1) * (it.taxRate || 0) / 100), 0) || 0)).toLocaleString('it-IT')}</span>
+                        <span>
+                          {(() => {
+                            const taxable = viewingQuote?.value || 0;
+                            const adjType = viewingQuote?.adjustmentType || 'none';
+                            const adjPerc = viewingQuote?.adjustmentPercentage || 0;
+                            const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1);
+                            const vats = (viewingQuote?.items || []).reduce((acc, it) => {
+                              const billableCount = (it.trainees && it.trainees.length > 0) ? it.trainees.filter(t => !t.isFree).length : (it.qty || 1);
+                              const itemTaxable = (it.price * billableCount) * adjFactor;
+                              return acc + (itemTaxable * (it.taxRate || 0) / 100);
+                            }, 0);
+                            return `€${(taxable + vats).toLocaleString('it-IT')}`;
+                          })()}
+                        </span>
                       </div>
                     </div>
                   </div>
