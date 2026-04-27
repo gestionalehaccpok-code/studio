@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -231,6 +232,14 @@ export default function InspectionsPage() {
 
       const matchesSearch = !searchQuery || r.id.toLowerCase().includes(searchQuery.toLowerCase());
       return matchesClient && matchesInspector && matchesDate && matchesSearch;
+    }).sort((a, b) => {
+      try {
+        const da = parse(a.date, 'dd-MM-yyyy', new Date()).getTime();
+        const db = parse(b.date, 'dd-MM-yyyy', new Date()).getTime();
+        return db - da;
+      } catch (e) {
+        return b.id.localeCompare(a.id);
+      }
     });
   }, [accessibleReports, clientFilter, inspectorFilter, dateFrom, dateTo, searchQuery, allClients]);
 
@@ -462,8 +471,28 @@ export default function InspectionsPage() {
                       </TableCell>
                     </TableRow>
                   ))}
+                  {filteredReportsList.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={5} className="h-48 text-center text-muted-foreground italic">Nessun verbale trovato.</TableCell>
+                    </TableRow>
+                  )}
                 </TableBody>
               </Table>
+              
+              <div className="p-6 border-t bg-slate-50/30 flex items-center justify-between">
+                <div className="text-xs font-bold text-slate-500">Mostrati {paginatedReports.length} di {filteredReportsList.length} verbali</div>
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(1)} disabled={currentPage === 1}><ChevronsLeft className="h-4 w-4" /></Button>
+                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))} disabled={currentPage === 1}><ChevronLeft className="h-4 w-4" /></Button>
+                  <div className="flex items-center gap-1 mx-2">
+                    <span className="text-xs font-black text-primary">{currentPage}</span>
+                    <span className="text-xs font-bold text-slate-400">/</span>
+                    <span className="text-xs font-bold text-slate-400">{totalPages || 1}</span>
+                  </div>
+                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))} disabled={currentPage === totalPages || totalPages === 0}><ChevronRight className="h-4 w-4" /></Button>
+                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages || totalPages === 0}><ChevronsRight className="h-4 w-4" /></Button>
+                </div>
+              </div>
             </CardContent>
           </Card>
         </Tabs>
@@ -471,9 +500,7 @@ export default function InspectionsPage() {
         <Dialog open={isNewReportOpen} onOpenChange={(open) => { setIsNewReportOpen(open); if(!open) resetForm(); }}>
           <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-4"><div className="p-4 bg-primary text-white rounded-2xl shadow-lg"><ClipboardCheck className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">{editingReportId ? 'Modifica Verbale' : 'Nuova Ispezione'}</DialogTitle><p className="text-[10px] font-black uppercase text-primary">Step {step} di 5</p></div></div>
-              </div>
+              <div className="flex items-center gap-4"><div className="p-4 bg-primary text-white rounded-2xl shadow-lg"><ClipboardCheck className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">{editingReportId ? 'Modifica Verbale' : 'Nuova Ispezione'}</DialogTitle><p className="text-[10px] font-black uppercase text-primary">Step {step} di 5</p></div></div>
             </DialogHeader>
 
             <div className="flex-1 overflow-hidden bg-slate-50/30">
@@ -759,3 +786,4 @@ export default function InspectionsPage() {
 }
 
 function FilterX(props: any) { return (<svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16l-6.58 6.58a2 2 0 0 0-.58 1.42V17L9 21v-8a2 2 0 0 0-.58-1.42L2 4z"/><line x1="18" y1="13" x2="22" y2="17"/><line x1="22" y1="13" x2="18" y2="17"/></svg>); }
+    
