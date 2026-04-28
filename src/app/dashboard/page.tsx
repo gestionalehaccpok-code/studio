@@ -251,7 +251,11 @@ export default function DashboardPage() {
     });
 
     const pendingDeadlinesCount = accessibleData.jobs.filter(j => j.status === 'scheduled').reduce((acc, job) => 
-      acc + (job.items?.filter(it => it.plannedDeadline && it.status !== 'completed' && isWithinInterval(parseISO(it.plannedDeadline), { start, end })).length || 0)
+      acc + (job.items?.filter(it => it.plannedDeadline && it.status !== 'completed' && it.status !== 'not_renewed' && isWithinInterval(parseISO(it.plannedDeadline), { start, end })).length || 0)
+    , 0);
+
+    const completedDeadlinesCount = accessibleData.jobs.filter(j => j.status === 'scheduled').reduce((acc, job) => 
+      acc + (job.items?.filter(it => it.plannedDeadline && it.status === 'completed' && isWithinInterval(parseISO(it.plannedDeadline), { start, end })).length || 0)
     , 0);
 
     const suspendedCount = suspendedContractsList.length;
@@ -283,7 +287,8 @@ export default function DashboardPage() {
     });
 
     baseStats.push(
-      { id: 'scadenze', name: "Scadenze in Attesa", value: pendingDeadlinesCount.toString(), icon: Clock, color: "text-orange-600", bg: "bg-orange-100", description: "Periodo selezionato" }
+      { id: 'scadenze', name: "Scadenze in Attesa", value: pendingDeadlinesCount.toString(), icon: Clock, color: "text-orange-600", bg: "bg-orange-100", description: "Periodo selezionato" },
+      { id: 'completate', name: "Scadenze Completate", value: completedDeadlinesCount.toString(), icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-100", description: "Periodo selezionato" }
     );
 
     return baseStats;
