@@ -88,7 +88,6 @@ import { downloadPdf } from "@/lib/pdf-export";
 
 const HACCP_CATEGORIES = ["Documenti", "Formazione", "Tamponi/Prelievi"];
 const SAFETY_CATEGORIES = ["Documenti", "Formazione", "Altro"];
-const IBAN_CHEMICHAL = "IT26T0542441990000000155732";
 
 const PROVINCE_TO_REGION: Record<string, string> = {
   'CH': 'Abruzzo', 'AQ': 'Abruzzo', 'PE': 'Abruzzo', 'TE': 'Abruzzo',
@@ -145,6 +144,12 @@ export default function ClientsPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
+  // Scadenzario Tab Filters
+  const [upcomingFrom, setUpcomingFrom] = useState("");
+  const [upcomingTo, setUpcomingTo] = useState("");
+  const [historyFrom, setHistoryFrom] = useState("");
+  const [historyTo, setHistoryTo] = useState("");
+
   // Selection for Contract Creation from Schedule
   const [selectedScheduleItems, setSelectedScheduleItems] = useState<string[]>([]);
   const [scheduleItemDetail, setScheduleItemDetail] = useState<any | null>(null);
@@ -166,6 +171,17 @@ export default function ClientsPage() {
   useEffect(() => {
     setIsMounted(true);
   }, []);
+
+  // Inizializza i filtri dello scadenzario all'apertura della modale
+  useEffect(() => {
+    if (isManageModalOpen) {
+      const now = new Date();
+      setUpcomingFrom(format(startOfMonth(now), 'yyyy-MM-dd'));
+      setUpcomingTo(format(endOfMonth(addMonths(now, 3)), 'yyyy-MM-dd'));
+      setHistoryFrom(format(startOfMonth(addMonths(now, -3)), 'yyyy-MM-dd'));
+      setHistoryTo(format(endOfMonth(now), 'yyyy-MM-dd'));
+    }
+  }, [isManageModalOpen]);
 
   const currentUserProfile = useMemo(() => {
     if (!authUser || !users.length) return null;
@@ -621,22 +637,22 @@ export default function ClientsPage() {
     const clientScheduledJobs = jobs.filter(j => j.clientId === selectedClient.id && j.status === 'scheduled');
     const allMovements = clientScheduledJobs.flatMap(j => (j.items || []).map((it, idx) => ({ ...it, jobId: j.id, uniqueId: `${j.id}-${idx}`, clientId: j.clientId })));
 
-    const now = new Date();
-    const threeMonthsFromNow = addMonths(now, 3);
-    const endOfCurrMonth = endOfMonth(now);
-
     const pending = allMovements.filter(m => {
       if (m.status !== 'pending' && m.status !== 'in_progress') return false;
       if (!m.plannedDeadline) return false;
       const d = parseISO(m.plannedDeadline);
-      return d >= startOfDay(now) && d <= endOfDay(threeMonthsFromNow);
+      const start = upcomingFrom ? startOfDay(parseISO(upcomingFrom)) : new Date(0);
+      const end = upcomingTo ? endOfDay(parseISO(upcomingTo)) : new Date(8640000000000000);
+      return isWithinInterval(d, { start, end });
     }).sort((a, b) => a.plannedDeadline!.localeCompare(b.plannedDeadline!));
 
     const completed = allMovements.filter(m => {
       if (m.status !== 'completed') return false;
       if (!m.plannedDeadline) return false;
       const d = parseISO(m.plannedDeadline);
-      return d <= endOfCurrMonth;
+      const start = historyFrom ? startOfDay(parseISO(historyFrom)) : new Date(0);
+      const end = historyTo ? endOfDay(parseISO(historyTo)) : new Date(8640000000000000);
+      return isWithinInterval(d, { start, end });
     }).sort((a, b) => b.plannedDeadline!.localeCompare(a.plannedDeadline!));
 
     const handleCreateContractFromSelected = () => {
@@ -682,7 +698,7 @@ export default function ClientsPage() {
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 px-2">
             <div className="flex items-center gap-3">
               <div className="p-2 bg-orange-50 text-orange-600 rounded-lg"><Clock className="h-5 w-5" /></div>
-              <h3 className="text-xl font-black uppercase tracking-tight">Scadenze Imminenti (Prossimi 3 Mesi)</h3>
+              <h3 className="text-xl font-black uppercase tracking-tight">Scadenze In Attesa</h3>
             </div>
             {selectedScheduleItems.length > 0 && (
               <Button onClick={handleCreateContractFromSelected} className="gap-2 rounded-xl h-10 px-6 font-black bg-primary shadow-lg animate-in fade-in zoom-in-95">
@@ -690,6 +706,20 @@ export default function ClientsPage() {
               </Button>
             )}
           </div>
+          
+          <Card className="p-4 border-none bg-slate-100/50 rounded-2xl">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Periodo Da</Label>
+                <Input type="date" value={upcomingFrom} onChange={e=>setUpcomingFrom(e.target.value)} className="h-9 rounded-lg border-none bg-white font-bold" />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Al</Label>
+                <Input type="date" value={upcomingTo} onChange={e=>setUpcomingTo(e.target.value)} className="h-9 rounded-lg border-none bg-white font-bold" />
+              </div>
+            </div>
+          </Card>
+
           <div className="grid gap-4">
             {pending.map(m => (
               <Card key={m.uniqueId} className={cn("p-5 border-none shadow-sm transition-all group", selectedScheduleItems.includes(m.uniqueId) ? "bg-primary/5 ring-2 ring-primary/20" : "bg-white hover:ring-2 ring-primary/5")}>
@@ -716,7 +746,7 @@ export default function ClientsPage() {
               </Card>
             ))}
             {pending.length === 0 && (
-              <div className="p-12 text-center bg-slate-50 rounded-3xl border border-dashed text-slate-400 italic text-xs">Nessuna scadenza imminente trovata per questo cliente.</div>
+              <div className="p-12 text-center bg-slate-50 rounded-3xl border border-dashed text-slate-400 italic text-xs">Nessuna scadenza trovata nel periodo selezionato.</div>
             )}
           </div>
         </div>
@@ -728,6 +758,20 @@ export default function ClientsPage() {
             <div className="p-2 bg-green-50 text-green-600 rounded-lg"><CheckCircle2 className="h-5 w-5" /></div>
             <h3 className="text-xl font-black uppercase tracking-tight">Storico Servizi Eseguiti</h3>
           </div>
+
+          <Card className="p-4 border-none bg-slate-100/50 rounded-2xl">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Periodo Da</Label>
+                <Input type="date" value={historyFrom} onChange={e=>setHistoryFrom(e.target.value)} className="h-9 rounded-lg border-none bg-white font-bold" />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Al</Label>
+                <Input type="date" value={historyTo} onChange={e=>setHistoryTo(e.target.value)} className="h-9 rounded-lg border-none bg-white font-bold" />
+              </div>
+            </div>
+          </Card>
+
           <div className="grid gap-3">
             {completed.map(m => (
               <div key={m.uniqueId} className="p-4 bg-white rounded-2xl border border-slate-100 flex items-center justify-between group shadow-sm opacity-80 hover:opacity-100 transition-all">
@@ -745,7 +789,7 @@ export default function ClientsPage() {
               </div>
             ))}
             {completed.length === 0 && (
-              <div className="p-8 text-center text-slate-400 italic text-xs">Nessun servizio completato di recente.</div>
+              <div className="p-8 text-center text-slate-400 italic text-xs">Nessun servizio completato nel periodo selezionato.</div>
             )}
           </div>
         </div>
@@ -1016,7 +1060,7 @@ export default function ClientsPage() {
               <Tabs defaultValue="info" className="flex-1 flex flex-col min-h-0">
                 <div className="px-8 border-b bg-white"><TabsList className="bg-transparent border-none p-0 h-14"><TabsTrigger value="info" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold uppercase text-[10px]">Informazioni</TabsTrigger><TabsTrigger value="preview" className="data-[state=active]:border-b-2 border-primary rounded-none h-14 px-6 font-bold uppercase text-[10px]">Anteprima</TabsTrigger></TabsList></div>
                 <TabsContent value="info" className="flex-1 overflow-hidden m-0 p-0 bg-slate-50/30 data-[state=active]:flex data-[state=active]:flex-col"><ScrollArea className="flex-1"><div className="p-10 max-w-4xl mx-auto space-y-10 pb-20"><div className="grid grid-cols-1 md:grid-cols-2 gap-8"><Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4"><div><p className="font-black text-lg text-slate-800 uppercase">{selectedClient?.name}</p><p className="text-[10px] font-bold text-slate-500 uppercase">{selectedClient?.address}, {selectedClient?.city}</p></div></Card><Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4"><div><p className="text-[9px] font-black text-slate-400 uppercase">Data di Stipula</p><p className="font-bold text-xs">{selectedViewContract?.startDate ? format(parseISO(selectedViewContract.startDate), 'dd-MM-yyyy') : 'N/D'}</p></div></Card></div><div className="space-y-6">{selectedViewContract?.items?.map((item, idx) => (<Card key={idx} className="bg-white border-none shadow-sm rounded-3xl overflow-hidden"><div className="p-6 bg-slate-50/50 flex items-center justify-between border-b"><div><p className="font-black text-sm text-slate-800 uppercase">{item.name}</p><p className="text-[9px] font-bold text-muted-foreground uppercase">Quantità: {item.qty} • Prezzo: €{item.price.toLocaleString('it-IT')}</p></div><Badge variant="outline" className="font-black text-[9px] uppercase">{item.status}</Badge></div></Card>))}</div></div></ScrollArea></TabsContent>
-                <TabsContent value="preview" className="flex-1 overflow-hidden m-0 p-0 bg-slate-200/50 data-[state=active]:flex data-[state=active]:flex-col"><ScrollArea className="flex-1"><div className="p-10 flex flex-col items-center pb-20"><div id="contract-graphical-view" className="w-full max-w-[210mm] bg-white shadow-2xl p-[10mm] min-h-[297mm] text-slate-800 flex flex-col font-serif relative box-border"><div className="flex justify-between items-start border-b-2 border-primary pb-8 mb-10"><div className="space-y-2">{logo && <img src={logo.imageUrl} alt="Logo" width="160" className="mb-4 object-contain" />}<h2 className="text-2xl font-black text-primary uppercase leading-tight">{companySettings.name}</h2></div><div className="text-right space-y-1"><h1 className="text-3xl font-black tracking-tighter uppercase text-slate-900">Contratto Servizi</h1><p className="text-sm font-black text-primary">Protocollo: {selectedViewContract?.id}</p></div></div><div className="space-y-6 mb-12"><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Oggetto della Commissione</h3><Table><TableHeader className="bg-slate-50"><TableRow><TableHead className="font-black text-[9px] uppercase">Descrizione</TableHead><TableHead className="font-black text-[9px] uppercase text-center">Quantità</TableHead><TableHead className="font-black text-[9px] uppercase text-right">Prezzo</TableHead></TableRow></TableHeader><TableBody>{selectedViewContract?.items?.map((item, idx) => (<TableRow key={idx}><TableCell className="py-4 font-black text-[11px] uppercase">{item.name}</TableCell><TableCell className="text-center font-bold text-xs">{item.qty}</TableCell><TableCell className="text-right font-medium text-xs">€{item.price.toLocaleString('it-IT')}</TableCell></TableRow>))}</TableBody></Table></div></div></div></ScrollArea></TabsContent>
+                <TabsContent value="preview" className="flex-1 overflow-hidden m-0 p-0 bg-slate-200/50 data-[state=active]:flex data-[state=active]:flex-col"><ScrollArea className="flex-1"><div className="p-10 flex flex-col items-center pb-20"><div id="contract-graphical-view" className="w-full max-w-[210mm] bg-white shadow-2xl p-[10mm] min-h-[297mm] text-slate-800 flex flex-col font-serif relative box-border"><div className="flex justify-between items-start border-b-2 border-primary pb-8 mb-10"><div className="space-y-2">{currentLogo && <img src={currentLogo} alt="Logo" width="160" className="mb-4 object-contain" />}<h2 className="text-2xl font-black text-primary uppercase leading-tight">{companySettings.name}</h2></div><div className="text-right space-y-1"><h1 className="text-3xl font-black tracking-tighter uppercase text-slate-900">Contratto Servizi</h1><p className="text-sm font-black text-primary">Protocollo: {selectedViewContract?.id}</p></div></div><div className="space-y-6 mb-12"><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Oggetto della Commissione</h3><Table><TableHeader className="bg-slate-50"><TableRow><TableHead className="font-black text-[9px] uppercase">Descrizione</TableHead><TableHead className="font-black text-[9px] uppercase text-center">Quantità</TableHead><TableHead className="font-black text-[9px] uppercase text-right">Prezzo</TableHead></TableRow></TableHeader><TableBody>{selectedViewContract?.items?.map((item, idx) => (<TableRow key={idx}><TableCell className="py-4 font-black text-[11px] uppercase">{item.name}</TableCell><TableCell className="text-center font-bold text-xs">{item.qty}</TableCell><TableCell className="text-right font-medium text-xs">€{item.price.toLocaleString('it-IT')}</TableCell></TableRow>))}</TableBody></Table></div></div></div></ScrollArea></TabsContent>
               </Tabs>
             </div>
             <DialogFooter className="p-8 border-t bg-slate-50/50"><Button variant="outline" onClick={() => setViewingContractId(null)} className="font-black rounded-2xl px-10 h-12">Chiudi</Button></DialogFooter>
@@ -1027,7 +1071,7 @@ export default function ClientsPage() {
         <Dialog open={!!viewingReport} onOpenChange={(open) => !open && setViewingReport(null)}>
           <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50"><div className="flex items-center justify-between"><div className="flex items-center gap-4"><div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><ClipboardCheck className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black tracking-tight">{viewingReport?.id}</DialogTitle></div></div><div className="flex items-center gap-2"><Button variant="outline" size="sm" className="gap-2 font-black text-[10px] uppercase rounded-xl h-10 px-5 shadow-sm bg-white" onClick={() => viewingReport && downloadPdf('inspection-report-pdf', `Verbale_${viewingReport.id}.pdf`)} disabled={isExporting}>{isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} PDF</Button><Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10 px-5 shadow-sm bg-white" onClick={handlePrintReport}><Printer className="h-4 w-4" /> Stampa</Button></div></div></DialogHeader>
-            <ScrollArea className="flex-1 bg-slate-100/50"><div className="p-10 flex flex-col items-center pb-20"><div id="inspection-report-pdf" className="w-full max-w-[210mm] bg-white shadow-xl p-[10mm] min-h-[297mm] border border-slate-200 relative rounded-lg text-slate-800 box-border font-serif"><div className="flex justify-between items-start border-b-2 border-slate-100 pb-10 mb-12"><div className="space-y-2">{logo && <img src={logo.imageUrl} alt="Logo" width="140" className="mb-4 object-contain" />}<h2 className="text-2xl font-black text-primary uppercase leading-tight">{companySettings.name}</h2></div><div className="text-right space-y-1"><h1 className="text-4xl font-black tracking-tighter uppercase text-slate-900">Verbale Ispezione</h1><p className="text-sm font-black text-primary">ID: {viewingReport?.id}</p></div></div><div className="space-y-4 mb-12"><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Relazione Tecnica</h3><div className="text-sm font-medium leading-relaxed text-slate-600 whitespace-pre-wrap p-6 bg-slate-50 rounded-2xl border border-slate-100 italic">{viewingReport?.content}</div></div></div></div></ScrollArea>
+            <ScrollArea className="flex-1 bg-slate-100/50"><div className="p-10 flex flex-col items-center pb-20"><div id="inspection-report-pdf" className="w-full max-w-[210mm] bg-white shadow-xl p-[10mm] min-h-[297mm] border border-slate-200 relative rounded-lg text-slate-800 box-border font-serif"><div className="flex justify-between items-start border-b-2 border-slate-100 pb-10 mb-12"><div className="space-y-2">{currentLogo && <img src={currentLogo} alt="Logo" width="140" className="mb-4 object-contain" />}<h2 className="text-2xl font-black text-primary uppercase leading-tight">{companySettings.name}</h2></div><div className="text-right space-y-1"><h1 className="text-4xl font-black tracking-tighter uppercase text-slate-900">Verbale Ispezione</h1><p className="text-sm font-black text-primary">ID: {viewingReport?.id}</p></div></div><div className="space-y-4 mb-12"><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Relazione Tecnica</h3><div className="text-sm font-medium leading-relaxed text-slate-600 whitespace-pre-wrap p-6 bg-slate-50 rounded-2xl border border-slate-100 italic">{viewingReport?.content}</div></div></div></div></ScrollArea>
             <DialogFooter className="p-8 border-t bg-slate-50/50"><Button variant="outline" className="font-black text-xs uppercase tracking-widest rounded-2xl h-12 px-10" onClick={() => setViewingReport(null)}>Chiudi</Button></DialogFooter>
           </DialogContent>
         </Dialog>
@@ -1057,7 +1101,7 @@ export default function ClientsPage() {
                     </div>
                     <div className="space-y-1">
                       <Label className="text-[9px] uppercase font-black text-muted-foreground">Data Prevista</Label>
-                      <p className="font-black text-primary text-sm">{scheduleItemDetail?.deadline ? format(parseISO(scheduleItemDetail.deadline), 'dd-MM-yyyy') : '—'}</p>
+                      <p className="font-black text-primary text-sm">{scheduleItemDetail?.plannedDeadline ? format(parseISO(scheduleItemDetail.plannedDeadline), 'dd-MM-yyyy') : '—'}</p>
                     </div>
                     <div className="space-y-1">
                       <Label className="text-[9px] uppercase font-black text-muted-foreground">Stato Corrente</Label>
