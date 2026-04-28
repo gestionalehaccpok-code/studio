@@ -270,18 +270,17 @@ export default function DashboardPage() {
       { id: 'insoluti', name: "Totale Insoluti", value: `€${totaleInsoluti.toLocaleString('it-IT')}`, icon: AlertTriangle, color: "text-red-600", bg: "bg-red-100", description: "Oltre 60gg" }
     );
 
-    if (!isAdminOrOffice) {
-      baseStats.push({ 
-        id: 'sospese', 
-        name: "Lavorazioni Sospese", 
-        value: suspendedCount.toString(), 
-        icon: PauseCircle, 
-        color: "text-orange-600", 
-        bg: "bg-orange-100", 
-        description: "Blocchi segnalati",
-        onClick: () => setIsSuspendedModalOpen(true)
-      });
-    }
+    // Show suspensions for everyone (Superadmin sees global, Consultants see theirs)
+    baseStats.push({ 
+      id: 'sospese', 
+      name: "Lavorazioni Sospese", 
+      value: suspendedCount.toString(), 
+      icon: PauseCircle, 
+      color: "text-orange-600", 
+      bg: "bg-orange-100", 
+      description: isAdminOrOffice ? "Blocchi globali sistema" : "Blocchi tuoi clienti",
+      onClick: () => setIsSuspendedModalOpen(true)
+    });
 
     baseStats.push(
       { id: 'scadenze', name: "Scadenze in Attesa", value: pendingDeadlinesCount.toString(), icon: Clock, color: "text-orange-600", bg: "bg-orange-100", description: "Periodo selezionato" }
@@ -306,7 +305,7 @@ export default function DashboardPage() {
       { name: "Carico Totale Ufficio", value: totalOfficeTasks.toString(), icon: ClipboardList, color: "text-blue-600", bg: "bg-blue-100", description: "Commesse attive ufficio" },
       { name: "Le mie Lavorazioni", value: myTasks.toString(), icon: Briefcase, color: "text-primary", bg: "bg-primary/10", description: "Commesse assegnate a te" },
       { name: "In Corso (Personali)", value: myInProgress.toString(), icon: PlayCircle, color: "text-green-600", bg: "bg-green-100", description: "Tue commesse avviate" },
-      { name: "Lavorazioni Sospese", value: officeSuspended.toString(), icon: PauseCircle, color: "text-amber-600", bg: "bg-amber-100", description: "Blocchi segnalati" },
+      { name: "Lavorazioni Sospese", value: officeSuspended.toString(), icon: PauseCircle, color: "text-amber-600", bg: "bg-amber-100", description: "Blocchi segnalati", onClick: () => setIsSuspendedModalOpen(true) },
       { name: "Anagrafica Clienti", value: clients.length.toString(), icon: Building2, color: "text-sidebar-foreground", bg: "bg-slate-100", description: "Database aziendale" },
       { name: "Completate", value: totalCompleted.toString(), icon: CheckCircle2, color: "text-purple-600", bg: "bg-purple-100", description: "Totale pratiche evase" },
     ];
@@ -448,7 +447,14 @@ export default function DashboardPage() {
         {isAdminOrOffice && officeStats && (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             {officeStats.map((stat) => (
-              <Card key={stat.name} className="shadow-sm border-none bg-white hover:ring-2 ring-primary/10 transition-all overflow-hidden">
+              <Card 
+                key={stat.name} 
+                className={cn(
+                  "shadow-sm border-none bg-white hover:ring-2 ring-primary/10 transition-all overflow-hidden",
+                  stat.onClick && "cursor-pointer active:scale-95"
+                )}
+                onClick={stat.onClick}
+              >
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-[9px] uppercase tracking-widest font-black text-muted-foreground">{stat.name}</CardTitle>
                   <div className={`${stat.bg} ${stat.color} p-2 rounded-lg`}><stat.icon className="h-4 w-4" /></div>
@@ -624,6 +630,6 @@ export default function DashboardPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </DashboardLayout>
+    </div>
   );
 }
