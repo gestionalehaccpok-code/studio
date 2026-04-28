@@ -263,7 +263,7 @@ export default function ClientsPage() {
 
       let matchesDate = true;
       if (dateFrom || dateTo) {
-        const clientDate = c.createdAt ? parseISO(clientDate) : null;
+        const clientDate = c.createdAt ? parseISO(c.createdAt) : null;
         if (clientDate) {
           const start = dateFrom ? startOfDay(parseISO(dateFrom)) : new Date(0);
           const end = dateTo ? endOfDay(parseISO(dateTo)) : new Date(8640000000000000);
@@ -635,7 +635,14 @@ export default function ClientsPage() {
   const ScadenzarioTab = () => {
     if (!selectedClient) return null;
     const clientScheduledJobs = jobs.filter(j => j.clientId === selectedClient.id && j.status === 'scheduled');
-    const allMovements = clientScheduledJobs.flatMap(j => (j.items || []).map((it, idx) => ({ ...it, jobId: j.id, uniqueId: `${j.id}-${idx}`, clientId: j.clientId })));
+    const allMovements = clientScheduledJobs.flatMap(j => (j.items || []).map((it, idx) => ({ 
+      ...it, 
+      jobId: j.id, 
+      uniqueId: `${j.id}-${idx}`, 
+      clientId: j.clientId,
+      serviceName: it.name,
+      traineeDetails: it.trainees && it.trainees.length > 0 ? it.trainees[0] : null
+    })));
 
     const pending = allMovements.filter(m => {
       if (m.status !== 'pending' && m.status !== 'in_progress') return false;
@@ -1078,8 +1085,8 @@ export default function ClientsPage() {
 
         {/* Modal Dettaglio Scadenza */}
         <Dialog open={!!scheduleItemDetail} onOpenChange={(open) => !open && setScheduleItemDetail(null)}>
-          <DialogContent className="sm:max-w-[650px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
-            <DialogHeader className="p-8 border-b bg-slate-50/50">
+          <DialogContent className="sm:max-w-[750px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
               <div className="flex items-center gap-4">
                 <div className="p-3 bg-primary text-white rounded-2xl shadow-lg">
                   <Clock className="h-8 w-8" />
@@ -1090,53 +1097,85 @@ export default function ClientsPage() {
                 </div>
               </div>
             </DialogHeader>
-            <div className="p-8 space-y-8 bg-white">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                <div className="space-y-6">
-                  <h4 className="text-[10px] font-black uppercase text-slate-400 border-b pb-2 tracking-widest">Informazioni Operative</h4>
-                  <div className="space-y-4">
-                    <div className="space-y-1">
-                      <Label className="text-[9px] uppercase font-black text-muted-foreground">Prestazione</Label>
-                      <p className="font-bold text-slate-800 uppercase text-sm leading-tight">{scheduleItemDetail?.serviceName}</p>
+            <ScrollArea className="max-h-[75vh]">
+              <div className="p-8 space-y-8 bg-white">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                  <div className="space-y-6">
+                    <h4 className="text-[10px] font-black uppercase text-slate-400 border-b pb-2 tracking-widest">Informazioni Operative</h4>
+                    <div className="space-y-4">
+                      <div className="space-y-1">
+                        <Label className="text-[9px] uppercase font-black text-muted-foreground">Prestazione</Label>
+                        <p className="font-bold text-slate-800 uppercase text-sm leading-tight">{scheduleItemDetail?.serviceName}</p>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[9px] uppercase font-black text-muted-foreground">Data Prevista</Label>
+                        <p className="font-black text-primary text-sm">{scheduleItemDetail?.plannedDeadline ? format(parseISO(scheduleItemDetail.plannedDeadline), 'dd-MM-yyyy') : '—'}</p>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[9px] uppercase font-black text-muted-foreground">Stato Corrente</Label>
+                        <Badge variant="outline" className="uppercase text-[9px] font-black bg-slate-50 text-slate-600 border-slate-200">{scheduleItemDetail?.status?.replace('_', ' ')}</Badge>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[9px] uppercase font-black text-muted-foreground">Valore</Label>
+                        <p className="font-black text-slate-800 text-sm">€{scheduleItemDetail?.price?.toLocaleString('it-IT')}</p>
+                      </div>
                     </div>
-                    <div className="space-y-1">
-                      <Label className="text-[9px] uppercase font-black text-muted-foreground">Data Prevista</Label>
-                      <p className="font-black text-primary text-sm">{scheduleItemDetail?.plannedDeadline ? format(parseISO(scheduleItemDetail.plannedDeadline), 'dd-MM-yyyy') : '—'}</p>
-                    </div>
-                    <div className="space-y-1">
-                      <Label className="text-[9px] uppercase font-black text-muted-foreground">Stato Corrente</Label>
-                      <Badge variant="outline" className="uppercase text-[9px] font-black bg-slate-50 text-slate-600 border-slate-200">{scheduleItemDetail?.status?.replace('_', ' ')}</Badge>
-                    </div>
-                    <div className="space-y-1">
-                      <Label className="text-[9px] uppercase font-black text-muted-foreground">Valore</Label>
-                      <p className="font-black text-slate-800 text-sm">€{scheduleItemDetail?.price?.toLocaleString('it-IT')}</p>
+                  </div>
+                  <div className="space-y-6">
+                    <h4 className="text-[10px] font-black uppercase text-slate-400 border-b pb-2 tracking-widest">Dati Tecnici</h4>
+                    <div className="space-y-4">
+                      <div className="space-y-1">
+                        <Label className="text-[9px] uppercase font-black text-muted-foreground">Punto di Prelievo / Area</Label>
+                        <p className="text-xs font-bold text-slate-600 uppercase">{scheduleItemDetail?.suggestedPoint || 'Non specificato'}</p>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[9px] uppercase font-black text-muted-foreground">Note d'Assegnazione</Label>
+                        <p className="text-xs font-medium text-slate-500 italic whitespace-pre-wrap">"{scheduleItemDetail?.assignmentNotes || 'Nessuna nota aggiuntiva'}"</p>
+                      </div>
                     </div>
                   </div>
                 </div>
-                <div className="space-y-6">
-                  <h4 className="text-[10px] font-black uppercase text-slate-400 border-b pb-2 tracking-widest">Dati Tecnici</h4>
-                  <div className="space-y-4">
-                    {scheduleItemDetail?.traineeDetails && (
+
+                {scheduleItemDetail?.traineeDetails && (
+                  <div className="space-y-4 pt-4 border-t border-dashed">
+                    <h4 className="text-[10px] font-black uppercase text-primary flex items-center gap-2 tracking-widest">
+                      <Users className="h-3 w-3" /> Dati Anagrafici Corsista
+                    </h4>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-6 rounded-[2rem] border border-slate-100 shadow-inner">
                       <div className="space-y-1">
-                        <Label className="text-[9px] uppercase font-black text-muted-foreground">Corsista Associato</Label>
-                        <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                          <p className="text-xs font-black uppercase text-slate-700">{scheduleItemDetail.traineeDetails.name}</p>
-                          <p className="text-[8px] font-bold text-slate-400 uppercase mt-0.5">{scheduleItemDetail.traineeDetails.jobRole || 'N/D'}</p>
+                        <Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Nominativo</Label>
+                        <p className="text-sm font-black uppercase text-slate-800">{scheduleItemDetail.traineeDetails.name}</p>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Mansione</Label>
+                        <p className="text-xs font-bold uppercase text-slate-600">{scheduleItemDetail.traineeDetails.jobRole || 'N/D'}</p>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Luogo e Data Nascita</Label>
+                        <p className="text-xs font-medium uppercase text-slate-600">
+                          {scheduleItemDetail.traineeDetails.birthPlace || 'N/D'} • {scheduleItemDetail.traineeDetails.birthDate ? format(parseISO(scheduleItemDetail.traineeDetails.birthDate), 'dd-MM-yyyy') : 'N/D'}
+                        </p>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Contatti</Label>
+                        <div className="flex flex-col gap-1 mt-1">
+                          {scheduleItemDetail.traineeDetails.email && (
+                            <span className="text-[10px] font-medium flex items-center gap-1.5 text-primary lowercase">
+                              <Mail className="h-3 w-3" /> {scheduleItemDetail.traineeDetails.email}
+                            </span>
+                          )}
+                          {scheduleItemDetail.traineeDetails.phone && (
+                            <span className="text-[10px] font-medium flex items-center gap-1.5 text-slate-600">
+                              <Phone className="h-3 w-3" /> {scheduleItemDetail.traineeDetails.phone}
+                            </span>
+                          )}
                         </div>
                       </div>
-                    )}
-                    <div className="space-y-1">
-                      <Label className="text-[9px] uppercase font-black text-muted-foreground">Punto di Prelievo / Area</Label>
-                      <p className="text-xs font-bold text-slate-600 uppercase">{scheduleItemDetail?.suggestedPoint || 'Non specificato'}</p>
-                    </div>
-                    <div className="space-y-1">
-                      <Label className="text-[9px] uppercase font-black text-muted-foreground">Note d'Assegnazione</Label>
-                      <p className="text-xs font-medium text-slate-500 italic whitespace-pre-wrap">"{scheduleItemDetail?.assignmentNotes || 'Nessuna nota aggiuntiva'}"</p>
                     </div>
                   </div>
-                </div>
+                )}
               </div>
-            </div>
+            </ScrollArea>
             <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0">
               <Button variant="outline" onClick={() => setScheduleItemDetail(null)} className="font-black rounded-xl h-12 px-10 uppercase text-xs tracking-widest">Chiudi</Button>
             </DialogFooter>
