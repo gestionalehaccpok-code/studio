@@ -1,8 +1,9 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { 
   Search, 
@@ -52,7 +53,10 @@ import {
   Clock,
   Zap,
   CalendarClock,
-  User
+  User,
+  Euro,
+  Percent,
+  RefreshCw
 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -64,7 +68,7 @@ import { useUser, useStorage } from "@/firebase";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Client, ClientDocument, InspectionReport, ContractLineItem, Contract, PaymentStatus } from "@/lib/types";
+import { Client, ClientDocument, InspectionReport, ContractLineItem, Contract, PaymentStatus, Installment } from "@/lib/types";
 import ClientForm from "@/components/clients/ClientForm";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
@@ -85,6 +89,8 @@ import {
 } from "@/components/ui/tooltip";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { downloadPdf } from "@/lib/pdf-export";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { sendOtpEmail } from "@/app/lib/mail-actions";
 
 const HACCP_CATEGORIES = ["Documenti", "Formazione", "Tamponi/Prelievi"];
 const SAFETY_CATEGORIES = ["Documenti", "Formazione", "Altro"];
@@ -119,13 +125,14 @@ export default function ClientsPage() {
   const { jobs, addJob, updateJob, deleteJobs } = useJobs();
   const { users, isLoading: isUsersLoading } = useUsers();
   const { reports, deleteReports } = useInspections();
-  const { services: catalogServices, companySettings } = useServices();
+  const { services: catalogServices, companySettings, mailSettings } = useServices();
   const { user: authUser } = useUser();
   const storage = useStorage();
   const { toast } = useToast();
   
   const haccpDocInputRef = useRef<HTMLInputElement>(null);
   const safetyDocInputRef = useRef<HTMLInputElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isManageModalOpen, setIsManageModalOpen] = useState(false);
@@ -153,6 +160,18 @@ export default function ClientsPage() {
   // Selection for Contract Creation from Schedule
   const [selectedScheduleItems, setSelectedScheduleItems] = useState<string[]>([]);
   const [scheduleItemDetail, setScheduleItemDetail] = useState<any | null>(null);
+
+  // Wizard Finalizzazione Contratto
+  const [isFinalizeModalOpen, setIsFinalizeModalOpen] = useState(false);
+  const [wizardStep, setWizardStep] = useState(1);
+  const [wizardContractData, setWizardContractData] = useState<Partial<Contract>>({});
+  const [signatureMethod, setSignatureMethod] = useState<'grafica' | 'otp' | 'email_otp'>('grafica');
+  const [isDrawing, setIsDrawing] = useState(false);
+  const [hasSignature, setHasSignature] = useState(false);
+  const [otpSent, setOtpSent] = useState(false);
+  const [randomOtp, setRandomOtp] = useState("");
+  const [enteredOtp, setEnteredOtp] = useState("");
+  const [isSendingMail, setIsSendingMail] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [groupFilter, setGroupFilter] = useState("");
@@ -288,34 +307,47 @@ export default function ClientsPage() {
     setCurrentPage(1);
   }, [searchQuery, groupFilter, cityFilter, userFilter, regionFilter, provinceFilter, serviceFilter, activeTab, pageSize]);
 
-  const calculateTotalLordoForJob = (job: Contract) => {
+  const calculateTotalLordoForJob = (job: Partial<Contract>) => {
     const items = job.items || [];
     const adjType = job.adjustmentType || 'none';
     const adjPerc = job.adjustmentPercentage || 0;
     const adjFactor = adjType === 'discount' ? (1 - adjPerc / 100) : (adjType === 'surcharge' ? (1 + adjPerc / 100) : 1);
 
     let totalVat = 0;
+    let totalTaxable = 0;
     items.forEach((item: any) => {
       const billableCount = (item.trainees && item.trainees.length > 0) 
         ? item.trainees.filter((t: any) => !t.isFree).length 
         : item.qty;
       const itemAdjustedTaxable = (item.price * billableCount) * adjFactor;
+      totalTaxable += itemAdjustedTaxable;
       totalVat += itemAdjustedTaxable * ((item.taxRate ?? 22) / 100);
     });
 
-    return (job.value || 0) + totalVat;
+    return { taxable: totalTaxable, vat: totalVat, total: totalTaxable + totalVat };
   };
 
-  const getPaymentBadge = (status?: string) => {
-    switch (status) {
-      case 'saldato': return <Badge className="bg-green-600 text-[8px] h-4 uppercase font-black">Saldato</Badge>;
-      case 'parziale': return <Badge className="bg-blue-500 text-[8px] h-4 uppercase font-black">Parziale</Badge>;
-      case 'pagamento_rateale': return <Badge className="bg-purple-600 text-[8px] h-4 uppercase font-black">Rateale</Badge>;
-      case 'da_incassare': return <Badge variant="outline" className="text-orange-600 border-orange-200 bg-orange-50 text-[8px] h-4 uppercase font-black">Da Incassare</Badge>;
-      case 'insoluto': return <Badge variant="destructive" className="text-[8px] h-4 uppercase font-black">Insoluto</Badge>;
-      default: return <Badge variant="secondary" className="text-[8px] h-4 uppercase font-black">Non Saldato</Badge>;
+  const wizardSummary = useMemo(() => calculateTotalLordoForJob(wizardContractData), [wizardContractData]);
+
+  const wizardInstallments = useMemo(() => {
+    const count = wizardContractData.installmentsCount || 1;
+    if (count <= 1) return [];
+    const grandTotal = wizardSummary.total;
+    const initial = wizardContractData.initialPayment || 0;
+    const residual = Math.max(0, grandTotal - initial);
+    const amountPerInst = parseFloat((residual / count).toFixed(2));
+    const list: Installment[] = [];
+    let currentStartDate = parseISO(wizardContractData.firstInstallmentDate || wizardContractData.startDate || format(new Date(), 'yyyy-MM-dd'));
+    for (let i = 0; i < count; i++) {
+      list.push({ 
+        date: format(currentStartDate, 'dd-MM-yyyy'), 
+        amount: i === count - 1 ? parseFloat((residual - (amountPerInst * (count - 1))).toFixed(2)) : amountPerInst, 
+        paid: false 
+      });
+      currentStartDate = addMonths(currentStartDate, 1);
     }
-  };
+    return list;
+  }, [wizardContractData, wizardSummary.total]);
 
   const handleSaveClient = () => {
     if (!formData.name || !formData.vatNumber || !formData.email) {
@@ -484,6 +516,51 @@ export default function ClientsPage() {
 
   const selectedViewContract = useMemo(() => jobs.find(j => j.id === viewingContractId), [jobs, viewingContractId]);
 
+  const handleSaveFinalizedContract = () => {
+    if (!selectedClient || !currentUserProfile) return;
+
+    let finalSignature: any = null;
+    if (signatureMethod === 'grafica' && hasSignature) {
+      finalSignature = { method: 'grafica', data: canvasRef.current?.toDataURL('image/png') };
+    } else if ((signatureMethod === 'otp' || signatureMethod === 'email_otp') && enteredOtp === randomOtp) {
+      finalSignature = { method: signatureMethod, otpDetails: { code: randomOtp, timestamp: new Date().toISOString() } };
+    }
+
+    const finalContract: Contract = {
+      ...wizardContractData,
+      id: `PRT-ACQ-${Date.now()}`,
+      status: 'active',
+      value: wizardSummary.taxable,
+      installments: wizardInstallments,
+      paymentStatus: (wizardContractData.initialPayment || 0) >= wizardSummary.total - 0.01 ? 'saldato' : (wizardInstallments.length > 0 ? 'pagamento_rateale' : 'da_incassare'),
+      signature: finalSignature,
+      createdBy: currentUserProfile.id
+    } as Contract;
+
+    addJob(JSON.parse(JSON.stringify(finalContract)));
+    setIsFinalizeModalOpen(false);
+    setSelectedScheduleItems([]);
+    setWizardStep(1);
+    setWizardContractData({});
+    toast({ title: "Contratto Finalizzato", description: `Pratica ${finalContract.id} emessa correttamente.` });
+  };
+
+  const startDrawing = (e: any) => { setIsDrawing(true); draw(e); };
+  const stopDrawing = () => { setIsDrawing(false); };
+  const draw = (e: any) => {
+    if (!isDrawing || !canvasRef.current) return;
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const rect = canvas.getBoundingClientRect();
+    const clientX = e.clientX || (e.touches && e.touches[0] ? e.touches[0].clientX : 0);
+    const clientY = e.clientY || (e.touches && e.touches[0] ? e.touches[0].clientY : 0);
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.strokeStyle = '#000';
+    ctx.lineTo(x, y); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x, y); setHasSignature(true);
+  };
+
   const DocumentSection = ({ section }: { section: 'haccp' | 'sicurezza' }) => {
     const isHaccp = section === 'haccp';
     const categories = isHaccp ? HACCP_CATEGORIES : SAFETY_CATEGORIES;
@@ -577,7 +654,7 @@ export default function ClientsPage() {
           </div>
           <div className="grid gap-4">
             {clientJobs.map(job => {
-              const totalLordo = calculateTotalLordoForJob(job);
+              const totalLordo = calculateTotalLordoForJob(job).total;
               return (
                 <Card key={job.id} className="p-5 border-none shadow-sm bg-white hover:ring-2 ring-primary/10 transition-all group">
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -662,7 +739,7 @@ export default function ClientsPage() {
       return isWithinInterval(d, { start, end });
     }).sort((a, b) => b.plannedDeadline!.localeCompare(a.plannedDeadline!));
 
-    const handleCreateContractFromSelected = () => {
+    const handleOpenWizardForSelected = () => {
       if (selectedScheduleItems.length === 0 || !currentUserProfile) return;
       const itemsToAcquire = pending.filter(p => selectedScheduleItems.includes(p.uniqueId));
       
@@ -680,23 +757,26 @@ export default function ClientsPage() {
 
       const totalValue = newContractItems.reduce((acc, it) => acc + (it.price * it.qty), 0);
 
-      const contract: Contract = {
-        id: `PRT-ACQ-${Date.now()}`,
+      const contract: Partial<Contract> = {
         clientId: selectedClient.id,
         title: `Acquisizione Scadenze - ${format(new Date(), 'dd/MM/yy')}`,
-        status: 'active',
         type: 'consulenza',
         startDate: format(new Date(), 'yyyy-MM-dd'),
         value: totalValue,
         items: newContractItems,
-        clauses: [],
-        createdBy: currentUserProfile.id,
-        paymentStatus: 'da_incassare'
+        adjustmentType: 'none',
+        adjustmentPercentage: 0,
+        initialPayment: 0,
+        installmentsCount: 1,
+        firstInstallmentDate: format(new Date(), 'yyyy-MM-dd')
       };
 
-      addJob(JSON.parse(JSON.stringify(contract)));
-      setSelectedScheduleItems([]);
-      toast({ title: "Contratto Creato", description: `È stata generata la pratica ${contract.id} con i servizi selezionati.` });
+      setWizardContractData(contract);
+      setWizardStep(1);
+      setSignatureMethod('grafica');
+      setHasSignature(false);
+      setOtpSent(false);
+      setIsFinalizeModalOpen(true);
     };
 
     return (
@@ -708,7 +788,7 @@ export default function ClientsPage() {
               <h3 className="text-xl font-black uppercase tracking-tight">Scadenze In Attesa</h3>
             </div>
             {selectedScheduleItems.length > 0 && (
-              <Button onClick={handleCreateContractFromSelected} className="gap-2 rounded-xl h-10 px-6 font-black bg-primary shadow-lg animate-in fade-in zoom-in-95">
+              <Button onClick={handleOpenWizardForSelected} className="gap-2 rounded-xl h-10 px-6 font-black bg-primary shadow-lg animate-in fade-in zoom-in-95">
                 <Briefcase className="h-4 w-4" /> Crea Contratto da Selezionati ({selectedScheduleItems.length})
               </Button>
             )}
@@ -1054,6 +1134,204 @@ export default function ClientsPage() {
           </DialogContent>
         </Dialog>
 
+        {/* Modal Finalizzazione Contratto da Scadenzario */}
+        <Dialog open={isFinalizeModalOpen} onOpenChange={(open) => { setIsFinalizeModalOpen(open); if(!open) { setWizardStep(1); setWizardContractData({}); } }}>
+          <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+            <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><Briefcase className="h-8 w-8" /></div>
+                  <div>
+                    <DialogTitle className="text-2xl font-black tracking-tight">Finalizzazione Contratto</DialogTitle>
+                    <p className="text-xs text-primary font-bold uppercase">Step {wizardStep} di 3</p>
+                  </div>
+                </div>
+                <div className="flex gap-1.5">{[1,2,3].map(s => (<div key={s} className={cn("h-2 w-10 rounded-full transition-all duration-500", s <= wizardStep ? "bg-primary" : "bg-slate-200")} />))}</div>
+              </div>
+            </DialogHeader>
+
+            <div className="flex-1 overflow-hidden bg-slate-50/30">
+              {wizardStep === 1 && (
+                <ScrollArea className="h-full p-10">
+                  <div className="max-w-4xl mx-auto space-y-6 pb-12">
+                    <h3 className="text-xl font-black uppercase tracking-tight px-2 flex items-center gap-2"><Layers className="h-4 w-4 text-primary" /> Riepilogo Servizi Acquisiti</h3>
+                    {wizardContractData.items?.map((item, idx) => (
+                      <Card key={idx} className="p-8 bg-white border-none shadow-lg rounded-[2rem] flex flex-col gap-4 relative overflow-hidden">
+                        <div className="absolute top-0 left-0 w-1.5 h-full bg-primary" />
+                        <div className="flex items-center justify-between">
+                          <div className="flex-1 min-w-0 pr-4">
+                            <p className="font-black uppercase text-base text-slate-800 leading-tight mb-1">{item.name}</p>
+                            <div className="flex items-center gap-4">
+                              <Badge variant="outline" className="text-[8px] font-black uppercase bg-primary/5 text-primary border-primary/10">Incluso da Scadenzario</Badge>
+                              <p className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-1.5"><Calendar className="h-3 w-3" /> Data Prevista: {safeFormatDate(item.plannedDeadline || "")}</p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-6 shrink-0">
+                            <div className="space-y-1 text-center">
+                              <Label className="text-[10px] font-black uppercase text-slate-400">Quantità</Label>
+                              <p className="font-black text-lg">{item.qty}</p>
+                            </div>
+                            <div className="space-y-1 text-right">
+                              <Label className="text-[10px] font-black uppercase text-slate-400">Prezzo Un. (€)</Label>
+                              <p className="font-black text-lg text-primary">€{item.price.toLocaleString('it-IT')}</p>
+                            </div>
+                          </div>
+                        </div>
+                      </Card>
+                    ))}
+                  </div>
+                </ScrollArea>
+              )}
+
+              {wizardStep === 2 && (
+                <ScrollArea className="h-full p-10">
+                  <div className="max-w-4xl mx-auto space-y-10 pb-20">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
+                      <Card className="p-8 rounded-[2.5rem] bg-white border-none shadow-xl space-y-8">
+                        <div className="space-y-2">
+                          <h4 className="text-[11px] font-black uppercase text-primary flex items-center gap-2 tracking-widest border-b pb-2"><Percent className="h-4 w-4" /> Rettifiche ed Incasso</h4>
+                          <p className="text-[10px] text-muted-foreground font-medium uppercase px-1">Applica sconti e registra l'acconto iniziale</p>
+                        </div>
+                        <div className="space-y-6">
+                          <RadioGroup value={wizardContractData.adjustmentType} onValueChange={(v:any)=>setWizardContractData({...wizardContractData, adjustmentType: v})} className="grid grid-cols-3 gap-4">
+                            <div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center transition-all", wizardContractData.adjustmentType === 'none' ? "bg-primary text-white border-primary shadow-lg" : "bg-slate-50 border-transparent")} onClick={()=>setWizardContractData({...wizardContractData, adjustmentType:'none', adjustmentPercentage:0})}><Label className="text-[9px] font-black uppercase cursor-pointer">Nessuna</Label></div>
+                            <div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center transition-all", wizardContractData.adjustmentType === 'discount' ? "bg-green-600 text-white border-green-600 shadow-lg" : "bg-slate-50 border-transparent")} onClick={()=>setWizardContractData({...wizardContractData, adjustmentType:'discount'})}><Label className="text-[9px] font-black uppercase cursor-pointer">Sconto %</Label></div>
+                            <div className={cn("p-4 border-2 rounded-2xl cursor-pointer text-center transition-all", wizardContractData.adjustmentType === 'surcharge' ? "bg-orange-600 text-white border-orange-600 shadow-lg" : "bg-slate-50 border-transparent")} onClick={()=>setWizardContractData({...wizardContractData, adjustmentType:'surcharge'})}><Label className="text-[9px] font-black uppercase cursor-pointer">Maggior. %</Label></div>
+                          </RadioGroup>
+                          
+                          {wizardContractData.adjustmentType !== 'none' && (
+                            <div className="space-y-3 animate-in slide-in-from-top-2">
+                              <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Percentuale Rettifica (%)</Label>
+                              <Input type="number" value={wizardContractData.adjustmentPercentage || 0} onChange={e=>setWizardContractData({...wizardContractData, adjustmentPercentage: parseFloat(e.target.value)||0})} className="h-12 rounded-2xl text-xl font-black text-center border-none bg-slate-50 shadow-inner" />
+                            </div>
+                          )}
+
+                          <Separator className="bg-slate-100" />
+
+                          <div className="space-y-4">
+                            <div className="grid grid-cols-2 gap-4">
+                              <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-primary">Acconto Iniziale (€)</Label><Input type="number" step="0.01" value={wizardContractData.initialPayment || 0} onChange={e=>setWizardContractData({...wizardContractData, initialPayment: parseFloat(e.target.value)||0})} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-black text-primary" /></div>
+                              <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">N. Rate Residue</Label>
+                                <Select value={wizardContractData.installmentsCount?.toString()} onValueChange={v=>setWizardContractData({...wizardContractData, installmentsCount: parseInt(v)||1})}>
+                                  <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold"><SelectValue /></SelectTrigger>
+                                  <SelectContent>
+                                    {[1,2,3,4,5,6,7,8,9,10,11,12].map(n => (
+                                      <SelectItem key={n} value={n.toString()}>{n === 1 ? 'Saldo Unico' : `${n} Rate Mensili`}</SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                            </div>
+                            <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400">Data Inizio Rate</Label><Input type="date" value={wizardContractData.firstInstallmentDate || ""} onChange={e=>setWizardContractData({...wizardContractData, firstInstallmentDate: e.target.value})} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" /></div>
+                          </div>
+                        </div>
+                      </Card>
+
+                      <div className="p-10 rounded-[2.5rem] bg-primary text-white shadow-2xl space-y-10 flex flex-col justify-center animate-in slide-in-from-right-4 duration-500">
+                        <p className="text-[10px] font-black uppercase opacity-70 tracking-widest text-center">Riepilogo Proposta Economica</p>
+                        <div className="space-y-8">
+                          <div className="flex justify-between items-end border-b border-white/20 pb-4">
+                            <div><p className="text-[9px] font-bold uppercase opacity-60">Imponibile Rettificato</p><p className="text-3xl font-bold">€{wizardSummary.taxable.toLocaleString('it-IT')}</p></div>
+                            <div className="text-right"><p className="text-[9px] font-bold uppercase opacity-60">IVA Totale</p><p className="text-3xl font-bold">€{wizardSummary.vat.toLocaleString('it-IT')}</p></div>
+                          </div>
+                          <div className="flex justify-between items-center py-4 border-b border-white/20">
+                            <p className="text-xs font-black uppercase tracking-widest">Totale Lordo</p>
+                            <p className="text-5xl font-black tracking-tighter">€{wizardSummary.total.toLocaleString('it-IT')}</p>
+                          </div>
+                          <div className="grid grid-cols-2 gap-6 pt-2">
+                            <div><p className="text-[9px] font-bold uppercase opacity-60">Pagato alla stipula</p><p className="text-xl font-black text-green-300">€{wizardContractData.initialPayment?.toLocaleString('it-IT')}</p></div>
+                            <div className="text-right"><p className="text-[9px] font-bold uppercase opacity-60">Residuo da Rateizzare</p><p className="text-xl font-black text-orange-300">€{Math.max(0, wizardSummary.total - (wizardContractData.initialPayment || 0)).toLocaleString('it-IT')}</p></div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </ScrollArea>
+              )}
+
+              {wizardStep === 3 && (
+                <ScrollArea className="h-full p-10 animate-in fade-in">
+                  <div className="max-w-2xl mx-auto space-y-10 text-center pb-12">
+                    <div className="inline-flex p-4 bg-primary/10 text-primary rounded-3xl mb-4"><PenTool className="h-12 w-12" /></div>
+                    <h3 className="text-3xl font-black">Sottoscrizione Digitale</h3>
+                    <p className="text-muted-foreground font-medium">Acquisisci la firma del committente per validare la proposta.</p>
+                    
+                    <Card className="p-8 rounded-[3rem] bg-white shadow-xl space-y-8 border-none">
+                      <Tabs value={signatureMethod} onValueChange={(v:any)=>setSignatureMethod(v)}>
+                        <TabsList className="bg-slate-100 p-1 rounded-xl w-full">
+                          <TabsTrigger value="grafica" className="flex-1 font-black text-[10px] uppercase">Grafica</TabsTrigger>
+                          <TabsTrigger value="otp" className="flex-1 font-black text-[10px] uppercase">WhatsApp</TabsTrigger>
+                          <TabsTrigger value="email_otp" className="flex-1 font-black text-[10px] uppercase">Email</TabsTrigger>
+                        </TabsList>
+                      </Tabs>
+
+                      {signatureMethod === 'grafica' ? (
+                        <div className="space-y-4 flex flex-col items-center">
+                          <div className="bg-slate-50 border-2 border-dashed rounded-3xl w-full h-[250px] overflow-hidden shadow-inner">
+                            <canvas 
+                              ref={canvasRef} 
+                              width={500} 
+                              height={250} 
+                              onMouseDown={startDrawing} 
+                              onMouseMove={draw} 
+                              onMouseUp={stopDrawing}
+                              onMouseLeave={stopDrawing}
+                              onTouchStart={startDrawing}
+                              onTouchMove={draw}
+                              onTouchEnd={stopDrawing}
+                              className="w-full cursor-crosshair touch-none" 
+                            />
+                          </div>
+                          <Button variant="ghost" onClick={()=>{const ctx=canvasRef.current?.getContext('2d');ctx?.clearRect(0,0,500,250);setHasSignature(false);}} className="text-[10px] font-black uppercase text-destructive">Pulisci Area Firma</Button>
+                        </div>
+                      ) : (
+                        <div className="space-y-6">
+                          {!otpSent ? (
+                            <Button className="w-full h-14 bg-primary text-white font-black rounded-2xl shadow-lg" onClick={async () => {
+                              const code = Math.floor(100000 + Math.random() * 900000).toString();
+                              setRandomOtp(code); setOtpSent(true);
+                              const msg = `gentile cliente il codice per la validazione della lavorazione contratto é: ${code} . lo comunichi al proprio consulente per validare l'accettazione.`;
+                              if (signatureMethod === 'otp') {
+                                if (!selectedClient?.phone) return;
+                                window.open(`https://wa.me/${selectedClient.phone.replace(/\s+/g,'')}?text=${encodeURIComponent(msg)}`, '_blank');
+                              } else {
+                                if (mailSettings?.enabled && selectedClient?.email) {
+                                  setIsSendingMail(true);
+                                  try { await sendOtpEmail(mailSettings, selectedClient.email, code, 'contratto'); toast({ title: "Email Inviata" }); }
+                                  catch (err) { window.location.href = `mailto:${selectedClient.email}?subject=Codice Validazione&body=${encodeURIComponent(msg)}`; }
+                                  finally { setIsSendingMail(false); }
+                                } else if (selectedClient?.email) window.location.href = `mailto:${selectedClient.email}?subject=Codice Validazione&body=${encodeURIComponent(msg)}`;
+                              }
+                            }}>{isSendingMail ? <Loader2 className="h-5 w-5 animate-spin mr-2" /> : null}Invia Codice Validazione</Button>
+                          ) : (
+                            <div className="space-y-4">
+                              <Label className="text-[10px] font-black uppercase">Inserisci Codice Ricevuto</Label>
+                              <Input placeholder="••••••" className="h-16 text-center text-3xl font-black rounded-2xl tracking-[0.5em] shadow-inner border-none bg-slate-50" value={enteredOtp} onChange={e=>setEnteredOtp(e.target.value)} maxLength={6} />
+                              {enteredOtp === randomOtp && <div className="text-green-600 font-bold text-center flex items-center justify-center gap-2"><CheckCircle2 className="h-4 w-4" /> Firma Validata</div>}
+                              <Button variant="link" size="sm" className="text-[10px] uppercase font-bold" onClick={() => setOtpSent(false)}>Invia di nuovo</Button>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </Card>
+                  </div>
+                </ScrollArea>
+              )}
+            </div>
+
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0">
+              <Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => wizardStep > 1 ? setWizardStep(wizardStep - 1) : setIsFinalizeModalOpen(false)}>{wizardStep === 1 ? "Annulla" : "Indietro"}</Button>
+              <Button 
+                onClick={() => wizardStep < 3 ? setWizardStep(wizardStep + 1) : handleSaveFinalizedContract()} 
+                disabled={(wizardStep === 3 && (signatureMethod === 'grafica' ? !hasSignature : enteredOtp !== randomOtp))} 
+                className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-lg shadow-primary/20 gap-2 transition-all hover:scale-105"
+              >
+                {wizardStep < 3 ? "Prosegui" : "Finalizza ed Acquisisci"} {wizardStep < 3 ? <ChevronRight className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" />}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
         {/* Modal Visualizzazione Contratto */}
         <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
           <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
@@ -1184,4 +1462,13 @@ export default function ClientsPage() {
       </div>
     </DashboardLayout>
   );
+}
+
+function safeFormatDate(dateStr: string) {
+  if (!dateStr || !isValid(parseISO(dateStr))) return "—";
+  try {
+    return format(parseISO(dateStr), "dd-MM-yyyy");
+  } catch (e) {
+    return "—";
+  }
 }
