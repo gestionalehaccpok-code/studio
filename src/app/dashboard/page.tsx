@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -274,7 +273,6 @@ export default function DashboardPage() {
       { id: 'insoluti', name: "Totale Insoluti", value: `€${totaleInsoluti.toLocaleString('it-IT')}`, icon: AlertTriangle, color: "text-red-600", bg: "bg-red-100", description: "Oltre 60gg" }
     );
 
-    // Show suspensions for everyone (Superadmin sees global, Consultants see theirs)
     baseStats.push({ 
       id: 'sospese', 
       name: "Lavorazioni Sospese", 
@@ -500,7 +498,7 @@ export default function DashboardPage() {
             <Card className="col-span-4 shadow-sm border-none bg-white overflow-hidden">
               <CardHeader className="bg-slate-50/50 border-b">
                 <CardTitle className="text-lg font-black flex items-center gap-2">
-                  <Layers className="h-5 w-5 text-primary" /> Distribuzione Servizi Contrattualizzati
+                  <Layers className="h-5 w-5 text-primary" /> Distribuzione Servizi Distribuzione
                 </CardTitle>
                 <CardDescription className="text-[10px] uppercase font-bold">Incidenza dei servizi ({isAdminOrOffice ? 'Dato Globale' : 'Tuoi Dati'})</CardDescription>
               </CardHeader>
@@ -550,7 +548,6 @@ export default function DashboardPage() {
         )}
       </div>
 
-      {/* Modal Lavorazioni Sospese */}
       <Dialog open={isSuspendedModalOpen} onOpenChange={setIsSuspendedModalOpen}>
         <DialogContent className="sm:max-w-[800px] h-[70vh] rounded-[2.5rem] p-0 border-none shadow-2xl overflow-hidden flex flex-col">
           <DialogHeader className="p-8 border-b bg-orange-50/50 shrink-0">
@@ -594,7 +591,6 @@ export default function DashboardPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Wizard Risoluzione Sospensione */}
       <Dialog open={isResolveModalOpen} onOpenChange={setIsResolveModalOpen}>
         <DialogContent className="sm:max-w-[650px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
           <DialogHeader className="p-8 border-b bg-green-50/50 shrink-0">
@@ -635,6 +631,6 @@ export default function DashboardPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </DashboardLayout>
   );
 }
