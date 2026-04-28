@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -52,7 +51,8 @@ import {
   AlertTriangle,
   Clock,
   Zap,
-  CalendarClock
+  CalendarClock,
+  User
 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -147,7 +147,7 @@ export default function ClientsPage() {
 
   // Selection for Contract Creation from Schedule
   const [selectedScheduleItems, setSelectedScheduleItems] = useState<string[]>([]);
-  const [isCreatingContractFromSchedule, setIsCreatingContractFromSchedule] = useState(false);
+  const [scheduleItemDetail, setScheduleItemDetail] = useState<any | null>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [groupFilter, setGroupFilter] = useState("");
@@ -462,7 +462,7 @@ export default function ClientsPage() {
     const printWindow = window.open('', '_blank');
     if (!printWindow) return;
     const styles = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]')).map(style => style.outerHTML).join('');
-    printWindow.document.write(`<html><head><title>Stampa Verbale</title>${styles}<style>body { background: white !important; padding: 0 !important; margin: 0 !important; font-family: serif; } #inspection-report-pdf { box-shadow: none !important; border: none !important; margin: 0 auto !important; width: 210mm !important; padding: 10mm !important; box-sizing: border-box !important; min-height: 297mm !important; } @page { size: A4; margin: 0; } @media print { .no-print { display: none !important; } body { -webkit-print-color-adjust: exact; } tr { page-break-inside: avoid; } .card-no-break { page-break-inside: avoid; } }</style></head><body>${content.outerHTML}<script>window.onload = () => { setTimeout(() => { window.print(); window.close(); }, 500); };</script></body></html>`);
+    printWindow.document.write(`<html><head><title>Stampa Verbale</title>${styles}<style>body { background: white !important; padding: 0 !important; margin: 0 !important; font-family: serif; } #inspection-report-pdf { box-shadow: none !important; border: none !important; margin: 0 !important; width: 210mm !important; padding: 10mm !important; box-sizing: border-box !important; min-height: 297mm !important; } @page { size: A4; margin: 0; } @media print { .no-print { display: none !important; } body { -webkit-print-color-adjust: exact; } tr { page-break-inside: avoid; } .card-no-break { page-break-inside: avoid; } }</style></head><body>${content.outerHTML}<script>window.onload = () => { setTimeout(() => { window.print(); window.close(); }, 500); };</script></body></html>`);
     printWindow.document.close();
   };
 
@@ -619,11 +619,10 @@ export default function ClientsPage() {
   const ScadenzarioTab = () => {
     if (!selectedClient) return null;
     const clientScheduledJobs = jobs.filter(j => j.clientId === selectedClient.id && j.status === 'scheduled');
-    const allMovements = clientScheduledJobs.flatMap(j => (j.items || []).map((it, idx) => ({ ...it, jobId: j.id, uniqueId: `${j.id}-${idx}` })));
+    const allMovements = clientScheduledJobs.flatMap(j => (j.items || []).map((it, idx) => ({ ...it, jobId: j.id, uniqueId: `${j.id}-${idx}`, clientId: j.clientId })));
 
     const now = new Date();
     const threeMonthsFromNow = addMonths(now, 3);
-    const startOfCurrMonth = startOfMonth(now);
     const endOfCurrMonth = endOfMonth(now);
 
     const pending = allMovements.filter(m => {
@@ -704,12 +703,14 @@ export default function ClientsPage() {
                     <div className="flex flex-wrap items-center gap-4">
                       <p className="text-[10px] text-primary font-black flex items-center gap-1.5 uppercase"><CalendarClock className="h-3 w-3" /> Scadenza: {format(parseISO(m.plannedDeadline!), 'dd-MM-yyyy')}</p>
                       {m.suggestedPoint && <p className="text-[10px] text-muted-foreground font-bold flex items-center gap-1.5 uppercase"><MapPin className="h-3 w-3" /> Punto: {m.suggestedPoint}</p>}
-                      {m.trainees?.[0] && <p className="text-[10px] text-muted-foreground font-bold flex items-center gap-1.5 uppercase"><User className="h-3 w-3" /> Corsista: {m.trainees[0].name}</p>}
                     </div>
                   </div>
-                  <div className="text-right">
-                    <p className="text-lg font-black text-slate-800">€{m.price?.toLocaleString('it-IT')}</p>
-                    <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Prezzo Unitario</p>
+                  <div className="flex items-center gap-4">
+                    <div className="text-right">
+                      <p className="text-lg font-black text-slate-800">€{m.price?.toLocaleString('it-IT')}</p>
+                      <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Prezzo Unitario</p>
+                    </div>
+                    <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setScheduleItemDetail(m)} title="Dettaglio Scadenza"><Eye className="h-4 w-4" /></Button>
                   </div>
                 </div>
               </Card>
@@ -736,7 +737,10 @@ export default function ClientsPage() {
                 </div>
                 <div className="flex items-center gap-4">
                   <span className="font-black text-xs text-slate-500">€{m.price?.toLocaleString('it-IT')}</span>
-                  <CheckCircle className="h-4 w-4 text-green-600" />
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-green-600" />
+                    <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setScheduleItemDetail(m)} title="Dettaglio Scadenza"><Eye className="h-4 w-4" /></Button>
+                  </div>
                 </div>
               </div>
             ))}
@@ -1025,6 +1029,73 @@ export default function ClientsPage() {
             <DialogHeader className="p-8 border-b bg-slate-50/50"><div className="flex items-center justify-between"><div className="flex items-center gap-4"><div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><ClipboardCheck className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black tracking-tight">{viewingReport?.id}</DialogTitle></div></div><div className="flex items-center gap-2"><Button variant="outline" size="sm" className="gap-2 font-black text-[10px] uppercase rounded-xl h-10 px-5 shadow-sm bg-white" onClick={() => viewingReport && downloadPdf('inspection-report-pdf', `Verbale_${viewingReport.id}.pdf`)} disabled={isExporting}>{isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} PDF</Button><Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10 px-5 shadow-sm bg-white" onClick={handlePrintReport}><Printer className="h-4 w-4" /> Stampa</Button></div></div></DialogHeader>
             <ScrollArea className="flex-1 bg-slate-100/50"><div className="p-10 flex flex-col items-center pb-20"><div id="inspection-report-pdf" className="w-full max-w-[210mm] bg-white shadow-xl p-[10mm] min-h-[297mm] border border-slate-200 relative rounded-lg text-slate-800 box-border font-serif"><div className="flex justify-between items-start border-b-2 border-slate-100 pb-10 mb-12"><div className="space-y-2">{logo && <img src={logo.imageUrl} alt="Logo" width="140" className="mb-4 object-contain" />}<h2 className="text-2xl font-black text-primary uppercase leading-tight">{companySettings.name}</h2></div><div className="text-right space-y-1"><h1 className="text-4xl font-black tracking-tighter uppercase text-slate-900">Verbale Ispezione</h1><p className="text-sm font-black text-primary">ID: {viewingReport?.id}</p></div></div><div className="space-y-4 mb-12"><h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Relazione Tecnica</h3><div className="text-sm font-medium leading-relaxed text-slate-600 whitespace-pre-wrap p-6 bg-slate-50 rounded-2xl border border-slate-100 italic">{viewingReport?.content}</div></div></div></div></ScrollArea>
             <DialogFooter className="p-8 border-t bg-slate-50/50"><Button variant="outline" className="font-black text-xs uppercase tracking-widest rounded-2xl h-12 px-10" onClick={() => setViewingReport(null)}>Chiudi</Button></DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Dettaglio Scadenza */}
+        <Dialog open={!!scheduleItemDetail} onOpenChange={(open) => !open && setScheduleItemDetail(null)}>
+          <DialogContent className="sm:max-w-[650px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-slate-50/50">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-primary text-white rounded-2xl shadow-lg">
+                  <Clock className="h-8 w-8" />
+                </div>
+                <div>
+                  <DialogTitle className="text-2xl font-black uppercase tracking-tight">Dettaglio Scadenza</DialogTitle>
+                  <p className="text-[10px] font-black uppercase text-primary mt-1">Sola Lettura</p>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="p-8 space-y-8 bg-white">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div className="space-y-6">
+                  <h4 className="text-[10px] font-black uppercase text-slate-400 border-b pb-2 tracking-widest">Informazioni Operative</h4>
+                  <div className="space-y-4">
+                    <div className="space-y-1">
+                      <Label className="text-[9px] uppercase font-black text-muted-foreground">Prestazione</Label>
+                      <p className="font-bold text-slate-800 uppercase text-sm leading-tight">{scheduleItemDetail?.serviceName}</p>
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[9px] uppercase font-black text-muted-foreground">Data Prevista</Label>
+                      <p className="font-black text-primary text-sm">{scheduleItemDetail?.deadline ? format(parseISO(scheduleItemDetail.deadline), 'dd-MM-yyyy') : '—'}</p>
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[9px] uppercase font-black text-muted-foreground">Stato Corrente</Label>
+                      <Badge variant="outline" className="uppercase text-[9px] font-black bg-slate-50 text-slate-600 border-slate-200">{scheduleItemDetail?.status?.replace('_', ' ')}</Badge>
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[9px] uppercase font-black text-muted-foreground">Valore</Label>
+                      <p className="font-black text-slate-800 text-sm">€{scheduleItemDetail?.price?.toLocaleString('it-IT')}</p>
+                    </div>
+                  </div>
+                </div>
+                <div className="space-y-6">
+                  <h4 className="text-[10px] font-black uppercase text-slate-400 border-b pb-2 tracking-widest">Dati Tecnici</h4>
+                  <div className="space-y-4">
+                    {scheduleItemDetail?.traineeDetails && (
+                      <div className="space-y-1">
+                        <Label className="text-[9px] uppercase font-black text-muted-foreground">Corsista Associato</Label>
+                        <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                          <p className="text-xs font-black uppercase text-slate-700">{scheduleItemDetail.traineeDetails.name}</p>
+                          <p className="text-[8px] font-bold text-slate-400 uppercase mt-0.5">{scheduleItemDetail.traineeDetails.jobRole || 'N/D'}</p>
+                        </div>
+                      </div>
+                    )}
+                    <div className="space-y-1">
+                      <Label className="text-[9px] uppercase font-black text-muted-foreground">Punto di Prelievo / Area</Label>
+                      <p className="text-xs font-bold text-slate-600 uppercase">{scheduleItemDetail?.suggestedPoint || 'Non specificato'}</p>
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[9px] uppercase font-black text-muted-foreground">Note d'Assegnazione</Label>
+                      <p className="text-xs font-medium text-slate-500 italic whitespace-pre-wrap">"{scheduleItemDetail?.assignmentNotes || 'Nessuna nota aggiuntiva'}"</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0">
+              <Button variant="outline" onClick={() => setScheduleItemDetail(null)} className="font-black rounded-xl h-12 px-10 uppercase text-xs tracking-widest">Chiudi</Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       </div>
