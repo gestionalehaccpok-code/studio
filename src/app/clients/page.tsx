@@ -206,6 +206,17 @@ export default function ClientsPage() {
     name: "", vatNumber: "", email: "", assignedUserIds: [], orgChart: [], documents: [],
   });
 
+  const getPaymentBadge = (status?: string) => {
+    switch (status) {
+      case 'saldato': return <Badge className="bg-green-600 text-[8px] h-4 uppercase font-black">Saldato</Badge>;
+      case 'parziale': return <Badge className="bg-blue-500 text-[8px] h-4 uppercase font-black">Parziale</Badge>;
+      case 'pagamento_rateale': return <Badge className="bg-purple-600 text-[8px] h-4 uppercase font-black">Rateale</Badge>;
+      case 'da_incassare': return <Badge variant="outline" className="text-orange-600 border-orange-200 bg-orange-50 text-[8px] h-4 uppercase font-black">Da Incassare</Badge>;
+      case 'insoluto': return <Badge variant="destructive" className="text-[8px] h-4 uppercase font-black">Insoluto</Badge>;
+      default: return <Badge variant="secondary" className="text-[8px] h-4 uppercase font-black">Non Saldato</Badge>;
+    }
+  };
+
   useEffect(() => {
     setIsMounted(true);
   }, []);
@@ -305,7 +316,6 @@ export default function ClientsPage() {
         if (clientDate) {
           const start = dateFrom ? startOfDay(parseISO(dateFrom)) : new Date(0);
           const end = dateTo ? endOfDay(parseISO(dateTo)) : new Date(8640000000000000);
-          isWithinInterval(clientDate, { start, end });
           matchesDate = isWithinInterval(clientDate, { start, end });
         } else {
           matchesDate = false;
@@ -530,7 +540,7 @@ export default function ClientsPage() {
     const printWindow = window.open('', '_blank');
     if (!printWindow) return;
     const styles = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]')).map(style => style.outerHTML).join('');
-    printWindow.document.write(`<html><head><title>Stampa Verbale</title>${styles}<style>body { background: white !important; padding: 0 !important; margin: 0 !important; font-family: serif; } #inspection-report-pdf { box-shadow: none !important; border: none !important; margin: 0 !important; width: 210mm !important; padding: 10mm !important; box-sizing: border-box !important; min-height: 297mm !important; } @page { size: A4; margin: 0; } @media print { .no-print { display: none !important; } body { -webkit-print-color-adjust: exact; } tr { page-break-inside: avoid; } .card-no-break { page-break-inside: avoid; } }</style></head><body>${content.outerHTML}<script>window.onload = () => { setTimeout(() => { window.print(); window.close(); }, 500); };</script></body></html>`);
+    printWindow.document.write(`<html><head><title>Stampa Verbale</title>${styles}<style>body { background: white !important; padding: 0 !important; margin: 0 !important; width: 210mm !important; padding: 10mm !important; box-sizing: border-box !important; min-height: 297mm !important; } @page { size: A4; margin: 0; } @media print { .no-print { display: none !important; } body { -webkit-print-color-adjust: exact; } tr { page-break-inside: avoid; } .card-no-break { page-break-inside: avoid; } }</style></head><body>${content.outerHTML}<script>window.onload = () => { setTimeout(() => { window.print(); window.close(); }, 500); };</script></body></html>`);
     printWindow.document.close();
   };
 
