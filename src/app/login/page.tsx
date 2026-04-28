@@ -51,15 +51,21 @@ export default function LoginPage() {
       try {
         await initiateEmailSignIn(auth, cleanEmail, password);
       } catch (authErr: any) {
-        // 2. Se l'utente non esiste su Firebase Auth (User not found o Invalid credential)
+        // 2. Se l'utente non viene autenticato (credenziali errate o non esistenti)
         if (authErr.code === 'auth/user-not-found' || authErr.code === 'auth/invalid-credential') {
           if (cleanEmail === SUPERADMIN_EMAIL) {
-            await initiateEmailSignUp(auth, cleanEmail, password);
-            toast({ title: "Superadmin Inizializzato" });
+            try {
+              await initiateEmailSignUp(auth, cleanEmail, password);
+              toast({ title: "Superadmin Inizializzato" });
+            } catch (signUpErr: any) {
+              if (signUpErr.code === 'auth/email-already-in-use') {
+                throw new Error("Password errata per l'account Superadmin.");
+              }
+              throw signUpErr;
+            }
           } else {
             // Verifica se esiste un segnaposto creato dall'admin
             if (firestore) {
-              // Cerchiamo sia per ID deterministico che per query email
               const placeholderId = `pre_${cleanEmail.replace(/[.@]/g, '_')}`;
               const placeholderRef = doc(firestore, 'users', placeholderId);
               let placeholderDoc = await getDoc(placeholderRef);
@@ -74,8 +80,16 @@ export default function LoginPage() {
 
               if (userData && userData.password === password) {
                 setProvisioning(true);
-                await initiateEmailSignUp(auth, cleanEmail, password);
-                toast({ title: "Account Attivato" });
+                try {
+                  await initiateEmailSignUp(auth, cleanEmail, password);
+                  toast({ title: "Account Attivato" });
+                } catch (signUpErr: any) {
+                  if (signUpErr.code === 'auth/email-already-in-use') {
+                    setProvisioning(false);
+                    throw new Error("Password errata. L'account è già stato attivato.");
+                  }
+                  throw signUpErr;
+                }
               } else {
                 throw new Error("Credenziali non valide o utente non censito.");
               }
@@ -91,10 +105,6 @@ export default function LoginPage() {
         const newUid = auth.currentUser.uid;
         const userDocRef = doc(firestore, 'users', newUid);
         const userDoc = await getDoc(userDocRef);
-        
-        // Cerchiamo documenti duplicati o segnaposto
-        const placeholderId = `pre_${cleanEmail.replace(/[.@]/g, '_')}`;
-        const placeholderRef = doc(firestore, 'users', placeholderId);
         
         const qEmail = query(collection(firestore, 'users'), where('email', '==', cleanEmail));
         const emailSnapshot = await getDocs(qEmail);
@@ -134,9 +144,8 @@ export default function LoginPage() {
           batch.set(userDocRef, mergedData, { merge: true });
           await batch.commit();
 
-          // Migrazione riferimenti in background (non blocca il completamento ma la UI attende)
+          // Migrazione riferimenti in background
           for (const oldId of oldIds) {
-            // Clienti
             const qClients = query(collection(firestore, 'clients'), where('assignedUserIds', 'array-contains', oldId));
             const clientsSnap = await getDocs(qClients);
             for (const cDoc of clientsSnap.docs) {
@@ -144,7 +153,6 @@ export default function LoginPage() {
               await updateDoc(cDoc.ref, { assignedUserIds: updated });
             }
 
-            // Contratti (Creatore e Assegnati)
             const qCreated = query(collection(firestore, 'contracts'), where('createdBy', '==', oldId));
             const createdSnap = await getDocs(qCreated);
             for (const jDoc of createdSnap.docs) await updateDoc(jDoc.ref, { createdBy: newUid });
@@ -156,7 +164,6 @@ export default function LoginPage() {
               await updateDoc(jDoc.ref, { globalAssignedToIds: updated });
             }
 
-            // Verbali
             const qReports = query(collection(firestore, 'reports'), where('inspectorId', '==', oldId));
             const reportsSnap = await getDocs(qReports);
             for (const rDoc of reportsSnap.docs) await updateDoc(rDoc.ref, { inspectorId: newUid });
