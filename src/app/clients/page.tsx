@@ -74,7 +74,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Checkbox } from "@/components/ui/checkbox";
-import { format, parseISO, isWithinInterval, startOfDay, endOfDay, addMonths, startOfMonth, endOfMonth } from "date-fns";
+import { format, parseISO, isWithinInterval, startOfDay, endOfDay, addMonths, startOfMonth, endOfMonth, isValid } from "date-fns";
 import { cn } from "@/lib/utils";
 import { uploadFileToStorage, deleteFileFromStorage } from "@/lib/storage-utils";
 import {
@@ -263,7 +263,7 @@ export default function ClientsPage() {
 
       let matchesDate = true;
       if (dateFrom || dateTo) {
-        const clientDate = c.createdAt ? parseISO(c.createdAt) : null;
+        const clientDate = c.createdAt ? parseISO(clientDate) : null;
         if (clientDate) {
           const start = dateFrom ? startOfDay(parseISO(dateFrom)) : new Date(0);
           const end = dateTo ? endOfDay(parseISO(dateTo)) : new Date(8640000000000000);
@@ -797,7 +797,7 @@ export default function ClientsPage() {
     );
   };
 
-  const logo = PlaceHolderImages.find(img => img.id === 'chemichal-logo');
+  const currentLogo = companySettings.logoUrl || PlaceHolderImages.find(img => img.id === 'chemichal-logo')?.imageUrl;
 
   if (!isMounted) return null;
 
