@@ -179,8 +179,9 @@ export default function DashboardPage() {
     
     // Fatturato Periodo
     const jobsInPeriod = accessibleData.jobs.filter(job => {
+      if (job.status === 'draft' || job.status === 'scheduled') return false;
       const jobDate = parseISO(job.startDate);
-      return (job.status !== 'draft' && job.status !== 'scheduled') && isWithinInterval(jobDate, { start, end });
+      return isWithinInterval(jobDate, { start, end });
     });
 
     const totalRevenue = jobsInPeriod.reduce((acc, job) => acc + calculateTotalLordoForContract(job), 0);
@@ -261,11 +262,8 @@ export default function DashboardPage() {
 
     const baseStats = [
       { id: 'fatturato', name: "Fatturato Periodo", value: `€${totalRevenue.toLocaleString('it-IT')}`, icon: Euro, color: "text-green-600", bg: "bg-green-100", description: "Contratti stipulati" },
+      { id: 'incassi', name: "Incassi Ricevuti", value: `€${totalCollectedInPeriod.toLocaleString('it-IT')}`, icon: Banknote, color: "text-emerald-600", bg: "bg-emerald-100", description: "Somme incassate nel periodo" },
     ];
-
-    if (isSuperadmin) {
-      baseStats.push({ id: 'incassi', name: "Incassi Ricevuti", value: `€${totalCollectedInPeriod.toLocaleString('it-IT')}`, icon: Banknote, color: "text-emerald-600", bg: "bg-emerald-100", description: "Effettivamente incassati" });
-    }
 
     baseStats.push(
       { id: 'residui', name: "Residui Diretti", value: `€${residuiDiretti.toLocaleString('it-IT')}`, icon: Wallet, color: "text-blue-600", bg: "bg-blue-100", description: "Entro 60gg" },
@@ -290,7 +288,7 @@ export default function DashboardPage() {
     );
 
     return baseStats;
-  }, [accessibleData, startDate, endDate, isMounted, currentUserProfile, isSuperadmin, isAdminOrOffice, suspendedContractsList]);
+  }, [accessibleData, startDate, endDate, isMounted, currentUserProfile, isAdminOrOffice, suspendedContractsList]);
 
   const officeStats = useMemo(() => {
     if (!isMounted || !currentUserProfile || !isAdminOrOffice) return null;
