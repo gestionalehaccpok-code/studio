@@ -194,9 +194,9 @@ export default function InspectionsPage() {
     if (isAdminOrOffice) return allClients.filter(c => !c.isArchived);
 
     const myIds = myIdentityAliases;
-    const managedConsultantIds = currentUserProfile.managedConsultantIds || [];
-    const teamEmails = users.filter(u => managedConsultantIds.includes(u.id)).map(u => u.email.toLowerCase());
-    const teamAliases = users.filter(u => teamEmails.includes(u.email.toLowerCase()) || managedConsultantIds.includes(u.id)).map(u => u.id);
+    const managedIds = currentUserProfile.managedConsultantIds || [];
+    const teamEmails = users.filter(u => managedIds.includes(u.id)).map(u => u.email.toLowerCase());
+    const teamAliases = users.filter(u => teamEmails.includes(u.email.toLowerCase()) || managedIds.includes(u.id)).map(u => u.id);
     const fullTeamIds = Array.from(new Set([...myIds, ...teamAliases]));
     
     return allClients.filter(c => !c.isArchived && (c.assignedUserIds || []).some(uid => fullTeamIds.includes(uid)));
@@ -444,7 +444,7 @@ export default function InspectionsPage() {
         <Tabs value={activeListTab} onValueChange={(v: any) => setActiveListTab(v)} className="space-y-6">
           <TabsList className="bg-white border p-1 h-12 shadow-sm rounded-xl">
             <TabsTrigger value="active" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">Verbali Attivi</TabsTrigger>
-            {isAdminOrOffice && <TabsTrigger value="archived" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">Archivio Storico</TabsTrigger>}
+            <TabsTrigger value="archived" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">Archivio Storico</TabsTrigger>
           </TabsList>
 
           <Card className="shadow-sm border-none bg-white overflow-hidden">
@@ -461,11 +461,56 @@ export default function InspectionsPage() {
                       <TableCell className="text-right pr-6">
                         <div className="flex justify-end gap-1">
                           <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => setViewingReport(r)}><Eye className="h-4 w-4" /></Button>
+                          
                           {isAdminOrOffice && activeListTab === 'active' && (
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" onClick={() => handleEditReport(r)}><Pencil className="h-4 w-4" /></Button>
+                            <>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" onClick={() => handleEditReport(r)}><Pencil className="h-4 w-4" /></Button>
+                              <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                  <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500" title="Archivia Verbale"><Archive className="h-4 w-4" /></Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl">
+                                  <AlertDialogHeader>
+                                    <div className="p-4 bg-slate-100 text-slate-600 rounded-2xl w-fit mb-4"><Archive className="h-8 w-8" /></div>
+                                    <AlertDialogTitle className="text-2xl font-black">Archivia Verbale</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                      Spostando il verbale <strong>{r.id}</strong> nell'archivio storico, non sarà più visibile nella lista principale. Potrai consultarlo nella sezione Archivio.
+                                    </AlertDialogDescription>
+                                  </AlertDialogHeader>
+                                  <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-[2.5rem] border-t flex gap-2">
+                                    <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
+                                    <AlertDialogAction onClick={() => { updateReport(r.id, { status: 'archiviata' }); toast({ title: "Verbale Archiviato" }); }} className="bg-primary hover:bg-primary/90 rounded-xl font-black px-8">Archivia</AlertDialogAction>
+                                  </AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
+                            </>
                           )}
+
+                          {isAdminOrOffice && activeListTab === 'archived' && (
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => { updateReport(r.id, { status: 'finalized' }); toast({ title: "Verbale Ripristinato" }); }} title="Ripristina Verbale">
+                              <RotateCcw className="h-4 w-4" />
+                            </Button>
+                          )}
+                          
                           {isAdminOrOffice && (
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => deleteReport(r.id)}><Trash2 className="h-4 w-4" /></Button>
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive"><Trash2 className="h-4 w-4" /></Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl">
+                                <AlertDialogHeader>
+                                  <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
+                                  <AlertDialogTitle className="text-2xl font-black">Elimina Verbale</AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    Azione irreversibile. Sei sicuro di voler eliminare il verbale <strong>{r.id}</strong>?
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-[2.5rem] border-t flex gap-2">
+                                  <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
+                                  <AlertDialogAction onClick={() => deleteReport(r.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina</AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
                           )}
                         </div>
                       </TableCell>
@@ -577,7 +622,7 @@ export default function InspectionsPage() {
                             <div className="space-y-1.5"><Label className="text-[9px] uppercase font-black">Analisi</Label><Select value={w.analysisId} onValueChange={(v) => { const name = inspectionSettings.acqua.find(x => x.id === v)?.name || ""; const nl = [...inspectionData.prelieviAcqua]; nl[i] = { ...nl[i], analysisId: v, analysisName: name }; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }}><SelectTrigger className="rounded-xl bg-slate-50 border-none"><SelectValue placeholder="Seleziona..." /></SelectTrigger><SelectContent>{inspectionSettings.acqua.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent></Select></div>
                             <div className="space-y-1.5"><Label className="text-[9px] uppercase font-black">Punto di Prelievo</Label><Input placeholder="es. Cucina..." value={w.pointDescription || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].pointDescription = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="rounded-xl bg-slate-50 border-none" /></div>
                             <div className="space-y-1.5"><Label className="text-[9px] uppercase font-black">Temp. (&deg;C)</Label><Input type="number" step="0.1" placeholder="0.0" value={w.temperature || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].temperature = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="rounded-xl bg-slate-50 border-none" /></div>
-                            <div className="space-y-1.5"><Label className="text-[9px] uppercase font-black">Ora</Label><Input type="time" value={w.time || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="rounded-xl bg-slate-50 border-none" /></div>
+                            <div className="space-y-1.5"><Label className="text-[9px] uppercase font-black">Ora</Label><Input type="time" value={t.time || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="rounded-xl bg-slate-50 border-none" /></div>
                           </div>
                         </Card>
                       ))}</div>
@@ -784,6 +829,3 @@ export default function InspectionsPage() {
     </DashboardLayout>
   );
 }
-
-function FilterX(props: any) { return (<svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16l-6.58 6.58a2 2 0 0 0-.58 1.42V17L9 21v-8a2 2 0 0 0-.58-1.42L2 4z"/><line x1="18" y1="13" x2="22" y2="17"/><line x1="22" y1="13" x2="18" y2="17"/></svg>); }
-    
