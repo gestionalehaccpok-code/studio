@@ -34,15 +34,21 @@ import {
   Filter,
   ChevronRight,
   LayoutGrid,
-  Receipt
+  Receipt,
+  Banknote,
+  Upload,
+  Loader2,
+  FileText as FileIcon,
+  Trash2
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
-import { useUser } from "@/firebase";
-import { useMemo, useState, useEffect } from "react";
-import { format, isWithinInterval, parseISO, startOfMonth, endOfMonth, differenceInDays, endOfDay, startOfDay } from "date-fns";
+import { useNotifications } from "@/lib/contexts/NotificationsContext";
+import { useUser, useStorage } from "@/firebase";
+import { useMemo, useState, useEffect, useRef } from "react";
+import { format, isWithinInterval, parseISO, startOfMonth, endOfMonth, differenceInDays, endOfDay, startOfDay, parse } from "date-fns";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -53,10 +59,14 @@ import {
   ChartTooltipContent,
   type ChartConfig
 } from "@/components/ui/chart";
-import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, CartesianGrid, LabelList } from "recharts";
+import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, CartesianGrid, LabelList, Cell } from "recharts";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
-import { Contract } from "@/lib/types";
+import { Contract, ResolutionEntry } from "@/lib/types";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/hooks/use-toast";
+import { uploadFileToStorage } from "@/lib/storage-utils";
 
 const chartConfig = {
   count: {
@@ -66,15 +76,27 @@ const chartConfig = {
 } satisfies ChartConfig;
 
 export default function DashboardPage() {
-  const { jobs } = useJobs();
+  const { jobs, updateJob } = useJobs();
   const { clients } = useClients();
   const { users } = useUsers();
   const { services: catalogServices } = useServices();
+  const { addNotification } = useNotifications();
   const { user: authUser } = useUser();
+  const storage = useStorage();
+  const { toast } = useToast();
   const [isMounted, setIsMounted] = useState(false);
 
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+
+  // Modal states
+  const [isSuspendedModalOpen, setIsSuspendedModalOpen] = useState(false);
+  const [isResolveModalOpen, setIsResolveModalOpen] = useState(false);
+  const [resolutionContractId, setResolutionContractId] = useState<string | null>(null);
+  const [resolutionMessage, setResolutionMessage] = useState("");
+  const [resolutionFiles, setResolutionFiles] = useState<Array<{ name: string, size: string, file: File }>>([]);
+  const [isResolving, setIsResolving] = useState(false);
+  const resolutionFileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setIsMounted(true);
@@ -106,7 +128,6 @@ export default function DashboardPage() {
     return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
   }, [authUser, users]);
 
-  // Alias System: Tutti gli ID associati alla mail dell'utente loggato
   const myIdentityAliases = useMemo(() => {
     if (!authUser || !users.length) return [];
     const email = authUser.email?.toLowerCase();
@@ -145,32 +166,9 @@ export default function DashboardPage() {
     return { jobs: filteredJobs, clients: filteredClients };
   }, [currentUserProfile, isAdminOrOffice, myIdentityAliases, users, jobs, clients, isMounted]);
 
-  const officeStats = useMemo(() => {
-    if (!isMounted || !currentUserProfile || !isAdminOrOffice) return null;
-
-    // Lavorazioni operative (non bozze e non archiviate)
-    const activeOrScheduled = jobs.filter(j => j.status === 'active' || j.status === 'scheduled');
-    
-    // Tutte le lavorazioni tranne le bozze per il conteggio storico delle completate
-    const allNonDraft = jobs.filter(j => j.status !== 'draft');
-    
-    const totalOfficeTasks = activeOrScheduled.filter(j => (j.globalAssignedToIds || []).length > 0).length;
-    const myTasks = activeOrScheduled.filter(j => (j.globalAssignedToIds || []).some(id => myIdentityAliases.includes(id))).length;
-    const myInProgress = activeOrScheduled.filter(j => (j.globalAssignedToIds || []).some(id => myIdentityAliases.includes(id)) && j.globalStatus === 'in_progress').length;
-    const officeSuspended = activeOrScheduled.filter(j => (j.globalAssignedToIds || []).length > 0 && (j.items || []).some(item => item.status === 'suspended')).length;
-
-    // Conteggio completate: include anche l'archivio (status archived)
-    const totalCompleted = allNonDraft.filter(j => j.globalStatus === 'completed').length;
-
-    return [
-      { name: "Carico Totale Ufficio", value: totalOfficeTasks.toString(), icon: ClipboardList, color: "text-blue-600", bg: "bg-blue-100", description: "Commesse attive ufficio" },
-      { name: "Le mie Lavorazioni", value: myTasks.toString(), icon: Briefcase, color: "text-primary", bg: "bg-primary/10", description: "Commesse assegnate a te" },
-      { name: "In Corso (Personali)", value: myInProgress.toString(), icon: PlayCircle, color: "text-green-600", bg: "bg-green-100", description: "Tue commesse avviate" },
-      { name: "Lavorazioni Sospese", value: officeSuspended.toString(), icon: PauseCircle, color: "text-amber-600", bg: "bg-amber-100", description: "Blocchi segnalati" },
-      { name: "Anagrafica Clienti", value: clients.length.toString(), icon: Building2, color: "text-sidebar-foreground", bg: "bg-slate-100", description: "Database aziendale" },
-      { name: "Completate", value: totalCompleted.toString(), icon: CheckCircle2, color: "text-purple-600", bg: "bg-purple-100", description: "Totale pratiche evase (incl. archivio)" },
-    ];
-  }, [jobs, clients, currentUserProfile, myIdentityAliases, isMounted, isAdminOrOffice]);
+  const suspendedContractsList = useMemo(() => {
+    return accessibleData.jobs.filter(j => (j.status === 'active' || j.status === 'scheduled') && j.items?.some(it => it.status === 'suspended'));
+  }, [accessibleData.jobs]);
 
   const stats = useMemo(() => {
     if (!isMounted || !startDate || !endDate || !currentUserProfile) return [];
@@ -179,17 +177,51 @@ export default function DashboardPage() {
     const end = endOfDay(parseISO(endDate)); 
     const now = startOfDay(new Date());
     
-    // Fatturato Periodo: Solo contratti stipulati nell'intervallo
+    // Fatturato Periodo
     const jobsInPeriod = accessibleData.jobs.filter(job => {
       const jobDate = parseISO(job.startDate);
       return (job.status !== 'draft' && job.status !== 'scheduled') && isWithinInterval(jobDate, { start, end });
     });
 
-    const totalRevenue = jobsInPeriod.reduce((acc, job) => {
-      return acc + calculateTotalLordoForContract(job);
-    }, 0);
+    const totalRevenue = jobsInPeriod.reduce((acc, job) => acc + calculateTotalLordoForContract(job), 0);
+
+    // Incassi Ricevuti nel periodo
+    let totalCollectedInPeriod = 0;
+    accessibleData.jobs.forEach(job => {
+      if (job.status === 'draft' || job.status === 'scheduled') return;
+
+      // 1. Acconto iniziale
+      if (job.initialPayment && job.initialPayment > 0) {
+        const jDate = parseISO(job.startDate);
+        if (isWithinInterval(jDate, { start, end })) {
+          totalCollectedInPeriod += job.initialPayment;
+        }
+      }
+
+      // 2. Pagamenti diretti
+      job.payments?.forEach(p => {
+        try {
+          const pDate = parseISO(p.date);
+          if (isWithinInterval(pDate, { start, end })) {
+            totalCollectedInPeriod += p.amount;
+          }
+        } catch(e) {}
+      });
+
+      // 3. Rate saldate
+      job.installments?.forEach(inst => {
+        if (inst.paid && inst.paidDate) {
+          try {
+            const pDate = parse(inst.paidDate, 'dd-MM-yyyy', new Date());
+            if (isWithinInterval(pDate, { start, end })) {
+              totalCollectedInPeriod += inst.amount;
+            }
+          } catch(e) {}
+        }
+      });
+    });
     
-    // Contatori Incassi (Globali sul portafoglio accessibile)
+    // Contatori Incassi (Globali)
     let residuiDiretti = 0;
     let residuoRateale = 0;
     let totaleInsoluti = 0;
@@ -210,48 +242,77 @@ export default function DashboardPage() {
           const daysPassed = differenceInDays(now, jobDate);
           const isOverdue = daysPassed > 60;
 
-          if (hasPlan) {
-            residuoRateale += residual;
-          } else if (isOverdue) {
-            totaleInsoluti += residual;
-          } else {
-            residuiDiretti += residual;
-          }
+          if (hasPlan) residuoRateale += residual;
+          else if (isOverdue) totaleInsoluti += residual;
+          else residuiDiretti += residual;
         }
       }
     });
 
-    // Scadenze Tecniche (Pianificate nel periodo)
-    let pendingDeadlinesCount = 0;
-    let completedDeadlinesCount = 0;
+    const pendingDeadlinesCount = accessibleData.jobs.filter(j => j.status === 'scheduled').reduce((acc, job) => 
+      acc + (job.items?.filter(it => it.plannedDeadline && it.status !== 'completed' && isWithinInterval(parseISO(it.plannedDeadline), { start, end })).length || 0)
+    , 0);
 
-    accessibleData.jobs.filter(j => j.status === 'scheduled').forEach(job => {
-      job.items?.forEach(item => {
-        if (!item.plannedDeadline) return;
-        const itemDate = parseISO(item.plannedDeadline);
-        if (isWithinInterval(itemDate, { start, end })) {
-          if (item.status === 'completed') completedDeadlinesCount++;
-          else pendingDeadlinesCount++;
-        }
+    const suspendedCount = suspendedContractsList.length;
+
+    const baseStats = [
+      { id: 'fatturato', name: "Fatturato Periodo", value: `€${totalRevenue.toLocaleString('it-IT')}`, icon: Euro, color: "text-green-600", bg: "bg-green-100", description: "Contratti stipulati" },
+    ];
+
+    if (isSuperadmin) {
+      baseStats.push({ id: 'incassi', name: "Incassi Ricevuti", value: `€${totalCollectedInPeriod.toLocaleString('it-IT')}`, icon: Banknote, color: "text-emerald-600", bg: "bg-emerald-100", description: "Effettivamente incassati" });
+    }
+
+    baseStats.push(
+      { id: 'residui', name: "Residui Diretti", value: `€${residuiDiretti.toLocaleString('it-IT')}`, icon: Wallet, color: "text-blue-600", bg: "bg-blue-100", description: "Entro 60gg" },
+      { id: 'rateale', name: "Residuo Rateale", value: `€${residuoRateale.toLocaleString('it-IT')}`, icon: Receipt, color: "text-purple-600", bg: "bg-purple-100", description: "Piani ammortamento" },
+      { id: 'insoluti', name: "Totale Insoluti", value: `€${totaleInsoluti.toLocaleString('it-IT')}`, icon: AlertTriangle, color: "text-red-600", bg: "bg-red-100", description: "Oltre 60gg" }
+    );
+
+    if (!isAdminOrOffice) {
+      baseStats.push({ 
+        id: 'sospese', 
+        name: "Lavorazioni Sospese", 
+        value: suspendedCount.toString(), 
+        icon: PauseCircle, 
+        color: "text-orange-600", 
+        bg: "bg-orange-100", 
+        description: "Blocchi segnalati",
+        onClick: () => setIsSuspendedModalOpen(true)
       });
-    });
+    }
 
-    const newClients = accessibleData.clients.filter(client => client.createdAt && isWithinInterval(parseISO(client.createdAt), { start, end })).length;
+    baseStats.push(
+      { id: 'scadenze', name: "Scadenze in Attesa", value: pendingDeadlinesCount.toString(), icon: Clock, color: "text-orange-600", bg: "bg-orange-100", description: "Periodo selezionato" }
+    );
+
+    return baseStats;
+  }, [accessibleData, startDate, endDate, isMounted, currentUserProfile, isSuperadmin, isAdminOrOffice, suspendedContractsList]);
+
+  const officeStats = useMemo(() => {
+    if (!isMounted || !currentUserProfile || !isAdminOrOffice) return null;
+
+    const activeOrScheduled = jobs.filter(j => j.status === 'active' || j.status === 'scheduled');
+    const allNonDraft = jobs.filter(j => j.status !== 'draft');
+    
+    const totalOfficeTasks = activeOrScheduled.filter(j => (j.globalAssignedToIds || []).length > 0).length;
+    const myTasks = activeOrScheduled.filter(j => (j.globalAssignedToIds || []).some(id => myIdentityAliases.includes(id))).length;
+    const myInProgress = activeOrScheduled.filter(j => (j.globalAssignedToIds || []).some(id => myIdentityAliases.includes(id)) && j.globalStatus === 'in_progress').length;
+    const officeSuspended = activeOrScheduled.filter(j => (j.globalAssignedToIds || []).length > 0 && (j.items || []).some(item => item.status === 'suspended')).length;
+    const totalCompleted = allNonDraft.filter(j => j.globalStatus === 'completed').length;
 
     return [
-      { name: "Fatturato Periodo", value: `€${totalRevenue.toLocaleString('it-IT')}`, icon: Euro, color: "text-green-600", bg: "bg-green-100", description: "Imponibile + IVA del periodo" },
-      { name: "Residui Diretti", value: `€${residuiDiretti.toLocaleString('it-IT')}`, icon: Wallet, color: "text-blue-600", bg: "bg-blue-100", description: "Da acquisire (entro 60gg)" },
-      { name: "Residuo Rateale", value: `€${residuoRateale.toLocaleString('it-IT')}`, icon: Receipt, color: "text-purple-600", bg: "bg-purple-100", description: "Totale piani di ammortamento" },
-      { name: "Totale Insoluti", value: `€${totaleInsoluti.toLocaleString('it-IT')}`, icon: AlertTriangle, color: "text-red-600", bg: "bg-red-100", description: "Oltre 60gg senza piano" },
-      { name: "Scadenze in Attesa", value: pendingDeadlinesCount.toString(), icon: Clock, color: "text-orange-600", bg: "bg-orange-100", description: "Pianificate da eseguire" },
-      { name: "Scadenze Eseguite", value: completedDeadlinesCount.toString(), icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-100", description: "Attività completate" },
-      { name: "Nuovi Clienti", value: newClients.toString(), icon: UserPlus, color: "text-slate-600", bg: "bg-slate-100", description: "Acquisiti nel periodo" },
+      { name: "Carico Totale Ufficio", value: totalOfficeTasks.toString(), icon: ClipboardList, color: "text-blue-600", bg: "bg-blue-100", description: "Commesse attive ufficio" },
+      { name: "Le mie Lavorazioni", value: myTasks.toString(), icon: Briefcase, color: "text-primary", bg: "bg-primary/10", description: "Commesse assegnate a te" },
+      { name: "In Corso (Personali)", value: myInProgress.toString(), icon: PlayCircle, color: "text-green-600", bg: "bg-green-100", description: "Tue commesse avviate" },
+      { name: "Lavorazioni Sospese", value: officeSuspended.toString(), icon: PauseCircle, color: "text-amber-600", bg: "bg-amber-100", description: "Blocchi segnalati" },
+      { name: "Anagrafica Clienti", value: clients.length.toString(), icon: Building2, color: "text-sidebar-foreground", bg: "bg-slate-100", description: "Database aziendale" },
+      { name: "Completate", value: totalCompleted.toString(), icon: CheckCircle2, color: "text-purple-600", bg: "bg-purple-100", description: "Totale pratiche evase" },
     ];
-  }, [accessibleData, startDate, endDate, isMounted, currentUserProfile]);
+  }, [jobs, clients, currentUserProfile, myIdentityAliases, isMounted, isAdminOrOffice]);
 
   const analyticalData = useMemo(() => {
     if (!isMounted) return null;
-    
     const activeAndArchived = accessibleData.jobs.filter(job => job.status === 'active' || job.status === 'archived');
     const serviceCount: Record<string, number> = {};
     let totalItemsCount = 0;
@@ -266,9 +327,7 @@ export default function DashboardPage() {
     });
 
     const topServices = Object.entries(serviceCount).map(([name, count]) => ({ 
-      name, 
-      count, 
-      percentage: totalItemsCount > 0 ? ((count / totalItemsCount) * 100).toFixed(1) : "0" 
+      name, count, percentage: totalItemsCount > 0 ? ((count / totalItemsCount) * 100).toFixed(1) : "0" 
     })).sort((a, b) => b.count - a.count).slice(0, 10).reverse();
 
     const start = startDate ? startOfDay(parseISO(startDate)) : new Date(0);
@@ -290,11 +349,75 @@ export default function DashboardPage() {
       .map(([id, total]) => ({ id, client: clients.find(c => c.id === id), total }))
       .sort((a, b) => b.total - a.total);
 
-    return { 
-      topSpenders: sortedClients.slice(0, 5), 
-      topServices 
-    };
+    return { topSpenders: sortedClients.slice(0, 5), topServices };
   }, [accessibleData, clients, catalogServices, isMounted, startDate, endDate]);
+
+  const handleResolveSuspension = async () => {
+    if (!resolutionContractId || !resolutionMessage.trim() || !currentUserProfile) return;
+    
+    setIsResolving(true);
+    try {
+      const job = jobs.find(j => j.id === resolutionContractId);
+      if (!job) throw new Error("Contratto non trovato");
+
+      const uploadedFiles = [];
+      for (const item of resolutionFiles) {
+        const path = `resolutions/${resolutionContractId}/${Date.now()}_${item.name}`;
+        const url = await uploadFileToStorage(storage, item.file, path);
+        uploadedFiles.push({ name: item.name, size: item.size, url });
+      }
+
+      const resolution: ResolutionEntry = {
+        id: `RES-${Date.now()}`,
+        message: resolutionMessage.trim(),
+        files: uploadedFiles,
+        authorId: currentUserProfile.id,
+        authorName: currentUserProfile.name,
+        createdAt: format(new Date(), 'dd-MM-yyyy HH:mm')
+      };
+
+      const nextItems = (job.items || []).map(it => {
+        if (it.status === 'suspended') return { ...it, status: 'in_progress' as const };
+        return it;
+      });
+
+      const nextResolutions = [...(job.resolutions || []), resolution];
+
+      updateJob(resolutionContractId, { 
+        items: nextItems, 
+        resolutions: nextResolutions,
+        globalStatus: job.globalStatus === 'pending' ? 'in_progress' : job.globalStatus
+      });
+
+      const client = clients.find(c => c.id === job.clientId);
+      addNotification({
+        title: "Sospensione Risolta",
+        message: `La sospensione sulla pratica ${job.id} (Cliente: ${client?.name}) è stata risolta. I lavori sono stati riportati in corso.\n\nNota: ${resolutionMessage.trim()}`,
+        type: 'status_change',
+        metadata: { contractId: job.id, clientId: job.clientId, clientName: client?.name, authorId: currentUserProfile.id, authorName: currentUserProfile.name }
+      });
+
+      toast({ title: "Sospensione Risolta", description: "La pratica è stata riportata in lavorazione." });
+      setIsResolveModalOpen(false);
+      setResolutionMessage("");
+      setResolutionFiles([]);
+      setResolutionContractId(null);
+    } catch (err) {
+      toast({ title: "Errore", description: "Impossibile risolvere la sospensione.", variant: "destructive" });
+    } finally {
+      setIsResolving(false);
+    }
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files) return;
+    const newList = [...resolutionFiles];
+    for (let i = 0; i < files.length; i++) {
+      newList.push({ name: files[i].name, size: (files[i].size / 1024).toFixed(1) + " KB", file: files[i] });
+    }
+    setResolutionFiles(newList);
+  };
 
   return (
     <DashboardLayout>
@@ -306,15 +429,11 @@ export default function DashboardPage() {
           </div>
           <Card className="p-4 shadow-sm border-none bg-white flex flex-col md:flex-row items-end gap-4">
             <div className="space-y-1.5">
-              <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5">
-                <Calendar className="h-3 w-3" /> Filtro Periodo Dal
-              </Label>
+              <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Calendar className="h-3 w-3" /> Periodo Dal</Label>
               <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="h-9 font-bold bg-slate-50 border-none shadow-inner" />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5">
-                <Calendar className="h-3 w-3" /> Al
-              </Label>
+              <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5"><Calendar className="h-3 w-3" /> Al</Label>
               <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="h-9 font-bold bg-slate-50 border-none shadow-inner" />
             </div>
             <Button variant="ghost" size="sm" onClick={() => { 
@@ -331,9 +450,7 @@ export default function DashboardPage() {
               <Card key={stat.name} className="shadow-sm border-none bg-white hover:ring-2 ring-primary/10 transition-all overflow-hidden">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-[9px] uppercase tracking-widest font-black text-muted-foreground">{stat.name}</CardTitle>
-                  <div className={`${stat.bg} ${stat.color} p-2 rounded-lg`}>
-                    <stat.icon className="h-4 w-4" />
-                  </div>
+                  <div className={`${stat.bg} ${stat.color} p-2 rounded-lg`}><stat.icon className="h-4 w-4" /></div>
                 </CardHeader>
                 <CardContent>
                   <div className="text-2xl font-black tracking-tight">{stat.value}</div>
@@ -344,22 +461,27 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {(currentUserProfile?.role === 'consulente' || currentUserProfile?.role === 'capo area' || isSuperadmin) && (
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {stats.map((stat) => (
-              <Card key={stat.name} className="shadow-sm border-none bg-card hover:ring-2 ring-primary/10 transition-all cursor-default overflow-hidden">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-xs uppercase tracking-widest font-black text-muted-foreground">{stat.name}</CardTitle>
-                  <div className={`${stat.bg} ${stat.color} p-2.5 rounded-xl shadow-sm`}><stat.icon className="h-5 w-5" /></div>
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-black tracking-tight mb-1">{stat.value}</div>
-                  <p className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-1">{stat.description}</p>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        )}
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {stats.map((stat: any) => (
+            <Card 
+              key={stat.id} 
+              className={cn(
+                "shadow-sm border-none bg-card hover:ring-2 ring-primary/10 transition-all overflow-hidden",
+                stat.onClick ? "cursor-pointer active:scale-95" : "cursor-default"
+              )}
+              onClick={stat.onClick}
+            >
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-xs uppercase tracking-widest font-black text-muted-foreground">{stat.name}</CardTitle>
+                <div className={`${stat.bg} ${stat.color} p-2.5 rounded-xl shadow-sm`}><stat.icon className="h-5 w-5" /></div>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-black tracking-tight mb-1">{stat.value}</div>
+                <p className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-1">{stat.description}</p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
 
         {analyticalData && (
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-7">
@@ -368,7 +490,7 @@ export default function DashboardPage() {
                 <CardTitle className="text-lg font-black flex items-center gap-2">
                   <Layers className="h-5 w-5 text-primary" /> Distribuzione Servizi Contrattualizzati
                 </CardTitle>
-                <CardDescription className="text-[10px] uppercase font-bold">Incidenza dei servizi presenti nei contratti attivi e archiviati ({isAdminOrOffice ? 'Dato Globale' : 'Tuoi Dati'})</CardDescription>
+                <CardDescription className="text-[10px] uppercase font-bold">Incidenza dei servizi ({isAdminOrOffice ? 'Dato Globale' : 'Tuoi Dati'})</CardDescription>
               </CardHeader>
               <CardContent className="pt-6">
                 <div className="h-[350px] w-full">
@@ -387,9 +509,8 @@ export default function DashboardPage() {
                 </div>
               </CardContent>
             </Card>
-
-            <div className="col-span-3 space-y-6">
-              <Card className="shadow-sm border-none bg-white overflow-hidden">
+            <div className="col-span-3">
+              <Card className="shadow-sm border-none bg-white overflow-hidden h-full">
                 <CardHeader className="bg-green-50/50 border-b border-green-100">
                   <div className="flex items-center gap-2">
                     <div className="p-1.5 bg-green-100 text-green-600 rounded-lg"><TrendingUp className="h-4 w-4" /></div>
@@ -405,21 +526,103 @@ export default function DashboardPage() {
                             <span className="text-sm font-black text-slate-800 uppercase truncate">{item.client?.name}</span>
                             <span className="text-[9px] font-mono text-muted-foreground uppercase">{item.client?.city}</span>
                           </div>
-                          <div className="text-right">
-                            <span className="text-sm font-black text-green-600">€{item.total.toLocaleString('it-IT')}</span>
-                          </div>
+                          <div className="text-right"><span className="text-sm font-black text-green-600">€{item.total.toLocaleString('it-IT')}</span></div>
                         </div>
                       ))}
                     </div>
-                  ) : (
-                    <p className="p-6 text-sm text-muted-foreground italic text-center">Nessun dato di fatturato nel periodo.</p>
-                  )}
+                  ) : <p className="p-6 text-sm text-muted-foreground italic text-center">Nessun dato nel periodo.</p>}
                 </CardContent>
               </Card>
             </div>
           </div>
         )}
       </div>
+
+      {/* Modal Lavorazioni Sospese */}
+      <Dialog open={isSuspendedModalOpen} onOpenChange={setIsSuspendedModalOpen}>
+        <DialogContent className="sm:max-w-[800px] h-[70vh] rounded-[2.5rem] p-0 border-none shadow-2xl overflow-hidden flex flex-col">
+          <DialogHeader className="p-8 border-b bg-orange-50/50 shrink-0">
+            <div className="flex items-center gap-4">
+              <div className="p-3 bg-orange-600 text-white rounded-2xl shadow-lg"><AlertTriangle className="h-8 w-8" /></div>
+              <div><DialogTitle className="text-2xl font-black">Lavorazioni Sospese</DialogTitle><p className="text-[10px] font-black uppercase text-orange-600 mt-1">Monitoraggio blocchi tecnici portafoglio</p></div>
+            </div>
+          </DialogHeader>
+          <ScrollArea className="flex-1 bg-white">
+            <div className="p-8 space-y-4">
+              {suspendedContractsList.length > 0 ? (
+                suspendedContractsList.map(j => {
+                  const client = clients.find(c => c.id === j.clientId);
+                  const suspendedItems = j.items?.filter(it => it.status === 'suspended') || [];
+                  return (
+                    <Card key={j.id} className="p-5 border-none shadow-sm bg-slate-50/50 hover:bg-slate-50 transition-all flex items-center justify-between group rounded-3xl">
+                      <div className="flex-1 min-w-0 pr-4">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="font-black text-orange-600 uppercase text-[10px]">{j.id}</span>
+                          <Badge className="bg-orange-100 text-orange-700 text-[8px] h-4">{suspendedItems.length} RIGHE BLOCCATE</Badge>
+                        </div>
+                        <p className="font-black text-sm uppercase text-slate-800 truncate">{client?.name}</p>
+                        <p className="text-[10px] font-bold text-muted-foreground italic truncate">"{suspendedItems[0]?.suspensionInfo?.reason}"</p>
+                      </div>
+                      <Button 
+                        size="sm" 
+                        className="bg-green-600 hover:bg-green-700 text-white font-black text-[10px] uppercase h-10 px-6 rounded-xl gap-2 shadow-md opacity-0 group-hover:opacity-100 transition-opacity"
+                        onClick={() => { setResolutionContractId(j.id); setIsResolveModalOpen(true); }}
+                      >
+                        <PlayCircle className="h-4 w-4" /> Risolvi
+                      </Button>
+                    </Card>
+                  );
+                })
+              ) : (
+                <div className="py-20 text-center text-slate-400 italic font-medium uppercase text-xs">Nessuna sospensione attiva nel tuo portafoglio.</div>
+              )}
+            </div>
+          </ScrollArea>
+          <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0"><Button variant="outline" onClick={() => setIsSuspendedModalOpen(false)} className="rounded-xl font-bold">Chiudi</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Wizard Risoluzione Sospensione */}
+      <Dialog open={isResolveModalOpen} onOpenChange={setIsResolveModalOpen}>
+        <DialogContent className="sm:max-w-[650px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+          <DialogHeader className="p-8 border-b bg-green-50/50 shrink-0">
+            <div className="flex items-center gap-4">
+              <div className="p-3 bg-green-600 text-white rounded-2xl shadow-lg"><PlayCircle className="h-8 w-8" /></div>
+              <div><DialogTitle className="text-2xl font-black">Risolvi Sospensione</DialogTitle><p className="text-[10px] font-black uppercase text-green-600 mt-1">Sblocco Pratica {resolutionContractId}</p></div>
+            </div>
+          </DialogHeader>
+          <div className="p-8 space-y-6 bg-white">
+            <div className="space-y-3">
+              <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Relazione di Sblocco e Note Operative *</Label>
+              <Textarea 
+                placeholder="Descrivi come è stata risolta la sospensione..."
+                className="min-h-[150px] rounded-2xl border-none bg-slate-50 shadow-inner p-4 font-medium"
+                value={resolutionMessage}
+                onChange={e => setResolutionMessage(e.target.value)}
+              />
+            </div>
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Allegati Integrativi</Label>
+                <Button variant="outline" size="sm" className="h-8 rounded-lg font-black text-[9px] uppercase border-primary text-primary gap-2" onClick={() => resolutionFileInputRef.current?.click()}><Upload className="h-3 w-3" /> Aggiungi File</Button>
+                <input type="file" multiple className="hidden" ref={resolutionFileInputRef} onChange={handleFileChange} />
+              </div>
+              <div className="grid grid-cols-1 gap-2">
+                {resolutionFiles.map((f, i) => (
+                  <div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl border">
+                    <div className="flex items-center gap-3"><FileIcon className="h-4 w-4 text-primary" /><div className="flex flex-col"><span className="text-xs font-bold text-slate-700 truncate max-w-[200px]">{f.name}</span><span className="text-[9px] font-black text-slate-400 uppercase">{f.size}</span></div></div>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => setResolutionFiles(prev => prev.filter((_, idx) => idx !== i))}><Trash2 className="h-3.5 w-3.5" /></Button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+          <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0">
+            <Button variant="ghost" onClick={() => setIsResolveModalOpen(false)} className="font-bold rounded-xl h-12 px-8">Annulla</Button>
+            <Button onClick={handleResolveSuspension} disabled={!resolutionMessage.trim() || isResolving} className="font-black px-12 rounded-xl h-14 bg-green-600 text-white shadow-lg shadow-green-200 gap-2">{isResolving ? <Loader2 className="h-5 w-5 animate-spin" /> : <PlayCircle className="h-5 w-5" />} Conferma Sblocco</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </DashboardLayout>
   );
 }
