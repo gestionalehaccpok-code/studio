@@ -59,7 +59,8 @@ import {
   RefreshCw,
   FileSpreadsheet,
   Scan,
-  Edit2
+  Edit2,
+  BookOpen
 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -71,7 +72,7 @@ import { useUser, useStorage } from "@/firebase";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Client, ClientDocument, InspectionReport, ContractLineItem, Contract, PaymentStatus, Installment, TraineeInfo } from "@/lib/types";
+import { Client, ClientDocument, InspectionReport, ContractLineItem, Contract, PaymentStatus, Installment, TraineeInfo, Service } from "@/lib/types";
 import ClientForm from "@/components/clients/ClientForm";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
@@ -130,7 +131,7 @@ export default function ClientsPage() {
   const { jobs, addJob, updateJob, deleteJobs } = useJobs();
   const { users, isLoading: isUsersLoading } = useUsers();
   const { reports, deleteReports } = useInspections();
-  const { services: catalogServices, companySettings, mailSettings } = useServices();
+  const { services: catalogServices, categories, companySettings, mailSettings, checklistTemplates } = useServices();
   const { user: authUser } = useUser();
   const storage = useStorage();
   const { toast } = useToast();
@@ -179,6 +180,11 @@ export default function ClientsPage() {
   const [randomOtp, setRandomOtp] = useState("");
   const [enteredOtp, setEnteredOtp] = useState("");
   const [isSendingMail, setIsSendingMail] = useState(false);
+
+  // Catalog Filtering in Wizard
+  const [selectedWizardCategory, setSelectedWizardCategory] = useState<string>("all");
+  const [selectedWizardSubcategory, setSelectedWizardSubcategory] = useState<string>("all");
+  const [serviceSearch, setServiceSearch] = useState("");
 
   // Trainee Management for Wizard
   const [traineeForm, setTraineeForm] = useState<TraineeInfo>({ name: "", jobRole: "", birthPlace: "", birthDate: "", email: "", phone: "", isFree: false, trainingType: 'nuova' });
@@ -559,6 +565,25 @@ export default function ClientsPage() {
     toast({ title: "Contratto Finalizzato", description: `Pratica ${finalContract.id} emessa correttamente.` });
   };
 
+  const handleAddServiceToWizard = (service: Service) => {
+    const items = wizardContractData.items || [];
+    if (items.some(i => i.serviceId === service.id)) return;
+
+    const newItem: ContractLineItem = {
+      serviceId: service.id,
+      name: service.name,
+      qty: 1,
+      price: service.price,
+      taxRate: service.taxRate ?? 22,
+      status: 'pending',
+      trainees: [],
+      operationalChecklist: service.defaultChecklistId ? (checklistTemplates.find(t=>t.id===service.defaultChecklistId)?.items.map(l=>({id:`CHK-${Date.now()}-${Math.random()}`, label:l, completed:false})) || []) : []
+    };
+
+    setWizardContractData({ ...wizardContractData, items: [...items, newItem] });
+    toast({ title: "Servizio Aggiunto", description: `${service.name} aggiunto alla pratica.` });
+  };
+
   // Trainee Handlers for Wizard
   const handleTraineeAiScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -870,7 +895,8 @@ export default function ClientsPage() {
         status: 'pending',
         trainees: m.trainees || [],
         plannedDeadline: m.plannedDeadline,
-        suggestedPoint: m.suggestedPoint
+        suggestedPoint: m.suggestedPoint,
+        operationalChecklist: m.operationalChecklist || []
       }));
 
       const totalValue = newContractItems.reduce((acc, it) => acc + (it.price * it.qty), 0);
@@ -1261,10 +1287,10 @@ export default function ClientsPage() {
                   <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><Briefcase className="h-8 w-8" /></div>
                   <div>
                     <DialogTitle className="text-2xl font-black tracking-tight">Finalizzazione Contratto</DialogTitle>
-                    <p className="text-xs text-primary font-bold uppercase">Step {wizardStep} di 3</p>
+                    <p className="text-xs text-primary font-bold uppercase">Step {wizardStep} di 4</p>
                   </div>
                 </div>
-                <div className="flex gap-1.5">{[1,2,3].map(s => (<div key={s} className={cn("h-2 w-10 rounded-full transition-all duration-500", s <= wizardStep ? "bg-primary" : "bg-slate-200")} />))}</div>
+                <div className="flex gap-1.5">{[1,2,3,4].map(s => (<div key={s} className={cn("h-2 w-10 rounded-full transition-all duration-500", s <= wizardStep ? "bg-primary" : "bg-slate-200")} />))}</div>
               </div>
             </DialogHeader>
 
@@ -1321,6 +1347,9 @@ export default function ClientsPage() {
                                   />
                                 </div>
                               </div>
+                              <Button variant="ghost" size="icon" className="h-11 w-11 text-destructive hover:bg-red-50 rounded-xl" onClick={() => setWizardContractData({...wizardContractData, items: wizardContractData.items?.filter((_, i)=>i!==idx)})}>
+                                <Trash2 className="h-5 w-5" />
+                              </Button>
                             </div>
                           </div>
 
@@ -1400,6 +1429,53 @@ export default function ClientsPage() {
               )}
 
               {wizardStep === 2 && (
+                <div className="flex h-full overflow-hidden">
+                  <div className="w-72 border-r bg-white p-6 space-y-4">
+                    <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2">Categorie Catalogo</Label>
+                    <ScrollArea className="h-full">
+                      <div className="space-y-1 pr-4">
+                        <Button variant={selectedWizardCategory === 'all' ? 'default' : 'ghost'} className="w-full justify-start text-xs font-bold rounded-xl h-auto py-3 text-left leading-tight whitespace-normal" onClick={() => { setSelectedWizardCategory('all'); setSelectedWizardSubcategory('all'); }}>Tutte le categorie</Button>
+                        {categories.map(cat => (<Button key={cat.id} variant={selectedWizardCategory === cat.name ? 'default' : 'ghost'} className="w-full justify-start text-xs font-bold rounded-xl h-auto py-3 text-left leading-tight whitespace-normal" onClick={() => { setSelectedWizardCategory(cat.name); setSelectedWizardSubcategory('all'); }}>{cat.name}</Button>))}
+                      </div>
+                    </ScrollArea>
+                  </div>
+                  <div className="flex-1 flex flex-col min-h-0 bg-white">
+                    <div className="p-6 border-b space-y-4">
+                      <div className="relative">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input placeholder="Cerca prestazione o servizio..." className="pl-9 h-11 rounded-xl border-none bg-slate-50 shadow-inner font-medium" value={serviceSearch} onChange={e=>setServiceSearch(e.target.value)} />
+                      </div>
+                      
+                      {selectedWizardCategory !== 'all' && (
+                        <div className="flex flex-wrap gap-2 pt-2">
+                          <Button variant={selectedWizardSubcategory === 'all' ? 'default' : 'outline'} size="sm" onClick={() => setSelectedWizardSubcategory('all')} className="h-7 text-[9px] font-black uppercase rounded-full">Tutte</Button>
+                          {categories.find(c => c.name === selectedWizardCategory)?.subcategories.map((sub, idx) => (
+                            <Button key={idx} variant={selectedWizardSubcategory === sub ? 'default' : 'outline'} size="sm" onClick={() => setSelectedWizardSubcategory(sub)} className="h-7 text-[9px] font-black uppercase rounded-full">{sub}</Button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <ScrollArea className="flex-1 p-8 bg-slate-50/30">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {catalogServices.filter(s => 
+                          (selectedWizardCategory === 'all' || s.category === selectedWizardCategory) && 
+                          (selectedWizardSubcategory === 'all' || s.subcategory === selectedWizardSubcategory) &&
+                          s.name.toLowerCase().includes(serviceSearch.toLowerCase())
+                        ).map(service => (
+                          <Card key={service.id} className={cn("p-5 cursor-pointer border-2 transition-all hover:shadow-md rounded-3xl", (wizardContractData.items || []).some(i=>i.serviceId===service.id) ? "border-primary bg-primary/5" : "border-transparent bg-white shadow-sm")} onClick={() => handleAddServiceToWizard(service)}>
+                            <div className="flex justify-between items-center">
+                              <div className="space-y-1"><p className="font-black uppercase text-xs text-slate-800 leading-tight">{service.name}</p><p className="text-[10px] font-bold text-muted-foreground uppercase">{service.category} • €{service.price.toLocaleString('it-IT')}</p></div>
+                              {(wizardContractData.items || []).some(i=>i.serviceId===service.id) ? <CheckCircle2 className="h-5 w-5 text-primary" /> : <ChevronRight className="h-4 w-4 text-slate-300" />}
+                            </div>
+                          </Card>
+                        ))}
+                      </div>
+                    </ScrollArea>
+                  </div>
+                </div>
+              )}
+
+              {wizardStep === 3 && (
                 <ScrollArea className="h-full p-10">
                   <div className="max-w-4xl mx-auto space-y-10 pb-20">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
@@ -1465,7 +1541,7 @@ export default function ClientsPage() {
                 </ScrollArea>
               )}
 
-              {wizardStep === 3 && (
+              {wizardStep === 4 && (
                 <ScrollArea className="h-full p-10 animate-in fade-in">
                   <div className="max-w-2xl mx-auto space-y-10 text-center pb-12">
                     <div className="inline-flex p-4 bg-primary/10 text-primary rounded-3xl mb-4"><PenTool className="h-12 w-12" /></div>
@@ -1538,11 +1614,11 @@ export default function ClientsPage() {
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0">
               <Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => wizardStep > 1 ? setWizardStep(wizardStep - 1) : setIsFinalizeModalOpen(false)}>{wizardStep === 1 ? "Annulla" : "Indietro"}</Button>
               <Button 
-                onClick={() => wizardStep < 3 ? setWizardStep(wizardStep + 1) : handleSaveFinalizedContract()} 
-                disabled={(wizardStep === 3 && (signatureMethod === 'grafica' ? !hasSignature : enteredOtp !== randomOtp))} 
+                onClick={() => wizardStep < 4 ? setWizardStep(wizardStep + 1) : handleSaveFinalizedContract()} 
+                disabled={(wizardStep === 4 && (signatureMethod === 'grafica' ? !hasSignature : enteredOtp !== randomOtp))} 
                 className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-lg shadow-primary/20 gap-2 transition-all hover:scale-105"
               >
-                {wizardStep < 3 ? "Prosegui" : "Finalizza ed Acquisisci"} {wizardStep < 3 ? <ChevronRight className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" />}
+                {wizardStep < 4 ? "Prosegui" : "Finalizza ed Acquisisci"} {wizardStep < 4 ? <ChevronRight className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" />}
               </Button>
             </DialogFooter>
           </DialogContent>
