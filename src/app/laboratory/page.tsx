@@ -317,6 +317,27 @@ export default function LaboratoryPage() {
     setNewCheckLabels({ ...newCheckLabels, [key]: "" });
   };
 
+  const handleRemoveCheckItem = (listId: string, checkId: string, sampleId?: string) => {
+    if (!selectedList) return;
+
+    if (!sampleId) {
+      const nextGlobal = (selectedList.globalChecklist || []).filter(c => c.id !== checkId);
+      updateShipmentList(listId, { globalChecklist: nextGlobal });
+      setSelectedList({ ...selectedList, globalChecklist: nextGlobal });
+    } else {
+      const nextSamples = selectedList.samples.map(s => {
+        if (s.id === sampleId) {
+          const nextChecklist = (s.operationalChecklist || []).filter(c => c.id !== checkId);
+          return { ...s, operationalChecklist: nextChecklist };
+        }
+        return s;
+      });
+      updateShipmentList(listId, { samples: nextSamples });
+      setSelectedList({ ...selectedList, samples: nextSamples });
+    }
+    toast({ title: "Voce rimossa" });
+  };
+
   const handleImportChecklistTemplate = (template: ChecklistTemplate) => {
     if (!selectedList) return;
 
@@ -508,7 +529,7 @@ export default function LaboratoryPage() {
                             
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                               {selectedList?.globalChecklist?.map((item) => (
-                                <div key={item.id} className={cn("flex items-center gap-4 p-4 rounded-2xl border transition-all", item.completed ? "bg-green-50/50 border-green-100" : "bg-white border-slate-100 shadow-sm")}>
+                                <div key={item.id} className={cn("flex items-center gap-4 p-4 rounded-2xl border transition-all shadow-sm group", item.completed ? "bg-green-50/50 border-green-100" : "bg-white border-slate-100 shadow-sm")}>
                                   <Checkbox checked={item.completed} onCheckedChange={() => handleToggleChecklistItem(selectedList!.id, item.id)} />
                                   <div className="flex-1">
                                     <p className={cn("text-xs font-bold uppercase", item.completed && "line-through text-slate-400")}>{item.label}</p>
@@ -516,6 +537,7 @@ export default function LaboratoryPage() {
                                       <p className="text-[8px] font-black text-green-600 uppercase mt-0.5">{item.completedBy} • {item.completedAt}</p>
                                     )}
                                   </div>
+                                  <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100" onClick={() => handleRemoveCheckItem(selectedList!.id, item.id)}><Trash2 className="h-4 w-4" /></Button>
                                 </div>
                               ))}
                             </div>
@@ -571,9 +593,12 @@ export default function LaboratoryPage() {
                                       {(s.operationalChecklist || []).length > 0 && (
                                         <div className="mt-3 grid grid-cols-1 gap-1">
                                           {s.operationalChecklist?.map(chk => (
-                                            <div key={chk.id} className="flex items-center gap-2 p-1.5 bg-slate-50 rounded-lg">
+                                            <div key={chk.id} className="flex items-center gap-2 p-1.5 bg-slate-50 rounded-lg group/chk">
                                               <Checkbox checked={chk.completed} onCheckedChange={() => handleToggleChecklistItem(selectedList!.id, chk.id, s.id)} className="h-3 w-3" />
                                               <span className={cn("text-[9px] font-bold uppercase truncate", chk.completed && "line-through text-slate-400")}>{chk.label}</span>
+                                              <Button variant="ghost" size="icon" className="h-4 w-4 text-destructive p-0 ml-auto opacity-0 group-hover/chk:opacity-100" onClick={() => handleRemoveCheckItem(selectedList!.id, chk.id, s.id)}>
+                                                <X className="h-3 w-3" />
+                                              </Button>
                                             </div>
                                           ))}
                                         </div>
@@ -618,6 +643,7 @@ export default function LaboratoryPage() {
                                 <TableHead className="font-black text-[10px]">Cliente / Ubicazione</TableHead>
                                 <TableHead className="font-black text-[10px]">Analisi Richiesta</TableHead>
                                 <TableHead className="font-black text-[10px] text-center">Data</TableHead>
+                                <TableHead className="font-black text-[10px] text-center">Ora</TableHead>
                               </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -633,6 +659,7 @@ export default function LaboratoryPage() {
                                     <p className="text-[8px] text-slate-600 leading-tight uppercase">{s.point}</p>
                                   </TableCell>
                                   <TableCell className="text-center font-bold text-[9px]">{s.date}</TableCell>
+                                  <TableCell className="text-center font-bold text-[9px]">{s.time}</TableCell>
                                 </TableRow>
                               ))}
                             </TableBody>
