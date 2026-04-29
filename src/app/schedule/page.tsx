@@ -305,7 +305,7 @@ export default function ScadenzarioPage() {
 
     scheduledJobs.forEach(job => {
       const client = clients.find(c => c.id === job.clientId);
-      if (!client) return;
+      if (!client || client.isArchived) return;
 
       const isMyPortfolio = (client.assignedUserIds || []).some(id => fullTeamIds.includes(id));
       const isMyCreation = fullTeamIds.includes(job.createdBy || "");
@@ -567,6 +567,11 @@ export default function ScadenzarioPage() {
 
   const handleUpdatePlannedItem = (id: string, updates: Partial<PlannedItem>) => {
     setPlannedItems(plannedItems.map(item => item.id === id ? { ...item, ...updates } : item));
+  };
+
+  const handleUpdatePlannedItemPrice = (id: string, val: string) => {
+    const num = parseFloat(val) || 0;
+    handleUpdatePlannedItem(id, { price: num });
   };
 
   const handleRemovePlannedItem = (id: string) => {
@@ -1166,7 +1171,7 @@ export default function ScadenzarioPage() {
                     </div>
                     {clientSearch.trim().length >= 2 ? (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-in slide-in-from-top-4">
-                        {clients.filter(c => c.name.toLowerCase().includes(clientSearch.toLowerCase())).map(c => (
+                        {clients.filter(c => !c.isArchived && c.name.toLowerCase().includes(clientSearch.toLowerCase())).map(c => (
                           <Card key={c.id} className="p-6 border-2 cursor-pointer transition-all hover:border-primary flex items-center justify-between group rounded-3xl" onClick={() => handleSelectClient(c.id)}>
                             <div><p className="font-black uppercase text-slate-800">{c.name}</p><p className="text-[10px] font-bold text-muted-foreground">{c.address}, {c.city}</p></div><ChevronRight className="h-5 w-5 text-slate-300 group-hover:text-primary transition-colors" />
                           </Card>
@@ -1327,7 +1332,7 @@ export default function ScadenzarioPage() {
                             </Select>
                           </div>
                           <div className="space-y-2"><Label className="text-[9px] font-black uppercase text-slate-400">N. Ripetizioni</Label><Input type="number" min={1} value={item.repetitions} onChange={e => handleUpdatePlannedItem(item.id, { repetitions: parseInt(e.target.value) || 1 })} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner" /></div>
-                          <div className="space-y-2"><Label className="text-[9px] font-black uppercase text-slate-400">Prezzo Un. (€)</Label><Input type="number" value={item.price} onChange={e => handleUpdatePlannedItem(item.id, { price: parseFloat(e.target.value) || 0 })} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-primary font-black" /></div>
+                          <div className="space-y-2"><Label className="text-[9px] font-black uppercase text-slate-400">Prezzo Un. (€)</Label><Input type="number" value={item.price} onChange={e => handleUpdatePlannedItemPrice(item.id, e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-primary font-black" /></div>
                           {item.type === 'sampling' && (<div className="col-span-full space-y-2"><Label className="text-[9px] font-black uppercase text-blue-600 ml-1">Punto di Prelievo Suggerito</Label><Input placeholder="es. Rubinetto n.3..." value={item.suggestedPoint || ""} onChange={e => handleUpdatePlannedItem(item.id, { suggestedPoint: e.target.value })} className="h-11 bg-blue-50/30 rounded-xl border-none shadow-inner font-medium" /></div>)}
                         </div>
 
@@ -1477,12 +1482,12 @@ export default function ScadenzarioPage() {
                         <Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Contatti</Label>
                         <div className="flex flex-col gap-1 mt-1">
                           {selectedManageItem.traineeDetails.email && (
-                            <span className="text-[10px] font-medium flex items-center gap-1.5 text-primary lowercase">
+                            <span className="text-[10px] font-medium flex items-center gap-3 text-primary lowercase">
                               <Mail className="h-3 w-3" /> {selectedManageItem.traineeDetails.email}
                             </span>
                           )}
                           {selectedManageItem.traineeDetails.phone && (
-                            <span className="text-[10px] font-medium flex items-center gap-1.5 text-slate-600">
+                            <span className="text-[10px] font-medium flex items-center gap-3 text-slate-600">
                               <Phone className="h-3 w-3" /> {selectedManageItem.traineeDetails.phone}
                             </span>
                           )}
@@ -1545,7 +1550,7 @@ export default function ScadenzarioPage() {
                     >
                       <div className="flex flex-col min-w-0 pr-4">
                         <span className="font-black text-xs uppercase text-slate-800 group-hover:text-purple-700 truncate">{plan.title}</span>
-                        <span className="text-[9px] font-bold text-slate-400 uppercase mt-1">{plan.startDate} — {plan.endDate}</span>
+                        <span className="text-[9px] font-bold text-muted-foreground uppercase mt-1">{plan.startDate} — {plan.endDate}</span>
                       </div>
                       <ChevronRight className="h-4 w-4 text-slate-300 group-hover:text-purple-600 transition-all shrink-0" />
                     </Button>

@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -260,7 +259,7 @@ export default function WorkPlansPage() {
     const scheduledJobs = jobs.filter(job => job.status === 'scheduled');
     scheduledJobs.forEach(job => {
       const client = clients.find(c => c.id === job.clientId);
-      if (!client) return;
+      if (!client || client.isArchived) return;
       const isMyPortfolio = (client.assignedUserIds || []).some(id => fullTeamIds.includes(id));
       const isMyCreation = fullTeamIds.includes(job.createdBy || "");
       if (!isAdminOrOffice && !isMyPortfolio && !isMyCreation) return;
@@ -311,7 +310,7 @@ export default function WorkPlansPage() {
     const activeOrArchivedJobs = jobs.filter(j => j.status === 'active' || j.status === 'archived');
     activeOrArchivedJobs.forEach(job => {
       const client = clients.find(c => c.id === job.clientId);
-      if (!client) return;
+      if (!client || client.isArchived) return;
       const isMyPortfolio = (client.assignedUserIds || []).some(id => fullTeamIds.includes(id));
       const isMyCreation = fullTeamIds.includes(job.createdBy || "");
       if (!isAdminOrOffice && !isMyPortfolio && !isMyCreation) return;
@@ -818,7 +817,7 @@ export default function WorkPlansPage() {
                         <div className="flex flex-col items-center gap-3 pt-1">
                           <Checkbox checked={item.isCompletedInPlan} onCheckedChange={() => toggleItemCompletionInPlan(item.uniqueId)} className="h-14 w-14 rounded-[1.25rem] border-2 shadow-sm" />
                           <div className="flex flex-col gap-1 mt-2">
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-300 hover:text-primary" disabled={idx === 0} onClick={() => moveItem(idx, 'up')}><ChevronUp className="h-5 w-5" /></Button>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-300 hover:text-primary" disabled={idx === 0} onClick={() => moveItem(idx, 'up')}><ChevronUp className="h-3 w-3" /></Button>
                             <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-300 hover:text-primary" disabled={idx === viewingPlanItems.length - 1} onClick={() => moveItem(idx, 'down')}><ChevronDown className="h-5 w-5" /></Button>
                           </div>
                         </div>
@@ -908,7 +907,7 @@ export default function WorkPlansPage() {
                           <Textarea disabled={!isAdminOrOffice} value={nonRenewalReason} onChange={e => setNonRenewalReason(e.target.value)} placeholder="Motivazione obbligatoria..." className="min-h-[100px] border-red-100 bg-red-50/30 rounded-xl" />
                         </div>
                       )}
-                      <div className="space-y-2"><Label className="text-[10px] uppercase text-slate-400">Note / Istruzioni</Label><Textarea disabled={!isAdminOrOffice} value={editNotes} onChange={e=>setEditNotes(e.target.value)} placeholder="Annotazioni..." className="min-h-[120px] bg-slate-50 border-none shadow-inner rounded-xl" /></div>
+                      <div className="space-y-2"><Label className="text-[10px] uppercase font-black text-slate-400">Note / Istruzioni</Label><Textarea disabled={!isAdminOrOffice} value={editNotes} onChange={e=>setEditNotes(e.target.value)} placeholder="Annotazioni..." className="min-h-[120px] bg-slate-50 border-none shadow-inner rounded-xl" /></div>
                     </div>
                   </div>
                 </div>
@@ -927,10 +926,7 @@ export default function WorkPlansPage() {
                 )}
               </div>
             </ScrollArea>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0">
-              <Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsManageModalOpen(false)}>{isAdminOrOffice ? "Annulla" : "Chiudi"}</Button>
-              {isAdminOrOffice && (<Button onClick={handleSaveManagement} className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-lg shadow-primary/20">Applica Modifiche</Button>)}
-            </DialogFooter>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsManageModalOpen(false)}>{isAdminOrOffice ? "Annulla" : "Chiudi"}</Button>{isAdminOrOffice && (<Button onClick={handleSaveManagement} className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-lg shadow-primary/20">Applica Modifiche</Button>)}</DialogFooter>
           </DialogContent>
         </Dialog>
 
