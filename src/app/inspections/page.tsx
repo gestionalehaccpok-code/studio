@@ -53,6 +53,7 @@ import {
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useState, useMemo, useEffect, useRef } from "react";
+import { useSearchParams } from "next/navigation";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
@@ -95,6 +96,7 @@ export default function InspectionsPage() {
   const { addNotification } = useNotifications();
   const { inspectionSettings, mailSettings, companySettings } = useServices();
   const { toast } = useToast();
+  const searchParams = useSearchParams();
   
   // States
   const [activeListTab, setActiveListTab] = useState<"active" | "archived">("active");
@@ -159,6 +161,16 @@ export default function InspectionsPage() {
     setIsMounted(true);
   }, []);
 
+  // Leggi il parametro client dall'URL all'apertura
+  useEffect(() => {
+    if (isMounted) {
+      const clientName = searchParams.get('client');
+      if (clientName) {
+        setClientFilter(clientName);
+      }
+    }
+  }, [isMounted, searchParams]);
+
   const isAdminOrOffice = useMemo(() => {
     if (!currentUserProfile) return false;
     return currentUserProfile.role === 'superadmin' || currentUserProfile.role === 'ufficio' || currentUserProfile.email === 'vinsystem@chemichal.net';
@@ -200,7 +212,7 @@ export default function InspectionsPage() {
     const fullTeamIds = Array.from(new Set([...myIds, ...teamAliases]));
     
     return allClients.filter(c => !c.isArchived && (c.assignedUserIds || []).some(uid => fullTeamIds.includes(uid)));
-  }, [allClients, currentUserProfile, isAdminOrOffice, myIdentityAliases, users, isClientsLoading, isUsersLoading]);
+  }, [allClients, currentUserProfile, isAdminOrOffice, myIdentityAliases, users, isClientsLoading, useUsers]);
 
   const formatDisplayDate = (dateStr?: string) => {
     if (!dateStr) return '—';
@@ -469,7 +481,7 @@ export default function InspectionsPage() {
                                 <AlertDialogTrigger asChild>
                                   <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500" title="Archivia Verbale"><Archive className="h-4 w-4" /></Button>
                                 </AlertDialogTrigger>
-                                <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl">
+                                <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
                                   <AlertDialogHeader>
                                     <div className="p-4 bg-slate-100 text-slate-600 rounded-2xl w-fit mb-4"><Archive className="h-8 w-8" /></div>
                                     <AlertDialogTitle className="text-2xl font-black">Archivia Verbale</AlertDialogTitle>
@@ -497,7 +509,7 @@ export default function InspectionsPage() {
                               <AlertDialogTrigger asChild>
                                 <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive"><Trash2 className="h-4 w-4" /></Button>
                               </AlertDialogTrigger>
-                              <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl">
+                              <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
                                 <AlertDialogHeader>
                                   <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
                                   <AlertDialogTitle className="text-2xl font-black">Elimina Verbale</AlertDialogTitle>
@@ -543,7 +555,7 @@ export default function InspectionsPage() {
         </Tabs>
 
         <Dialog open={isNewReportOpen} onOpenChange={(open) => { setIsNewReportOpen(open); if(!open) resetForm(); }}>
-          <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+          <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
             <DialogHeader className="p-8 border-b bg-slate-50/50">
               <div className="flex items-center gap-4"><div className="p-4 bg-primary text-white rounded-2xl shadow-lg"><ClipboardCheck className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">{editingReportId ? 'Modifica Verbale' : 'Nuova Ispezione'}</DialogTitle><p className="text-[10px] font-black uppercase text-primary">Step {step} di 5</p></div></div>
             </DialogHeader>
@@ -622,7 +634,7 @@ export default function InspectionsPage() {
                             <div className="space-y-1.5"><Label className="text-[9px] uppercase font-black">Analisi</Label><Select value={w.analysisId} onValueChange={(v) => { const name = inspectionSettings.acqua.find(x => x.id === v)?.name || ""; const nl = [...inspectionData.prelieviAcqua]; nl[i] = { ...nl[i], analysisId: v, analysisName: name }; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }}><SelectTrigger className="rounded-xl bg-slate-50 border-none"><SelectValue placeholder="Seleziona..." /></SelectTrigger><SelectContent>{inspectionSettings.acqua.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent></Select></div>
                             <div className="space-y-1.5"><Label className="text-[9px] uppercase font-black">Punto di Prelievo</Label><Input placeholder="es. Cucina..." value={w.pointDescription || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].pointDescription = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="rounded-xl bg-slate-50 border-none" /></div>
                             <div className="space-y-1.5"><Label className="text-[9px] uppercase font-black">Temp. (&deg;C)</Label><Input type="number" step="0.1" placeholder="0.0" value={w.temperature || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].temperature = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="rounded-xl bg-slate-50 border-none" /></div>
-                            <div className="space-y-1.5"><Label className="text-[9px] uppercase font-black">Ora</Label><Input type="time" value={t.time || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="rounded-xl bg-slate-50 border-none" /></div>
+                            <div className="space-y-1.5"><Label className="text-[9px] uppercase font-black">Ora</Label><Input type="time" value={w.time || ""} onChange={(e) => { const nl = [...inspectionData.prelieviAcqua]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, prelieviAcqua: nl }); }} className="rounded-xl bg-slate-50 border-none" /></div>
                           </div>
                         </Card>
                       ))}</div>
@@ -695,7 +707,7 @@ export default function InspectionsPage() {
 
         {/* Modal Preview Verbale */}
         <Dialog open={!!viewingReport} onOpenChange={(open) => !open && setViewingReport(null)}>
-          <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+          <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
             <DialogHeader className="p-8 border-b bg-slate-50/50 flex flex-row items-center justify-between shrink-0">
               <div className="flex items-center gap-4"><div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><ClipboardCheck className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">{viewingReport?.id}</DialogTitle><p className="font-bold text-[10px] uppercase text-primary">Verbale Ispezione Tecnica</p></div></div>
               <div className="flex items-center gap-2"><Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10 px-5 shadow-sm bg-white" onClick={() => viewingReport && downloadPdf('inspection-report-pdf', `Verbale_${viewingReport.id}.pdf`)} disabled={isExporting}>{isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} Esporta PDF</Button><Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10 px-5 shadow-sm bg-white" onClick={handlePrintReport}><Printer className="h-4 w-4" /> Stampa</Button></div>

@@ -80,6 +80,7 @@ import {
   Receipt
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
+import { useSearchParams } from "next/navigation";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
@@ -141,6 +142,7 @@ export default function ContrattiPage() {
   const { user: authUser } = useUser();
   const storage = useStorage();
   const { toast } = useToast();
+  const searchParams = useSearchParams();
 
   const [isMounted, setIsMounted] = useState(false);
   
@@ -276,6 +278,16 @@ export default function ContrattiPage() {
   useEffect(() => {
     setIsMounted(true);
   }, []);
+
+  // Leggi il parametro client dall'URL all'apertura
+  useEffect(() => {
+    if (isMounted) {
+      const clientName = searchParams.get('client');
+      if (clientName) {
+        setClientFilter(clientName);
+      }
+    }
+  }, [isMounted, searchParams]);
 
   const currentUserProfile = useMemo(() => {
     if (!authUser || !allUsers.length) return null;
@@ -1146,7 +1158,7 @@ export default function ContrattiPage() {
 
     const totalPaid = (selectedPaymentContract.initialPayment || 0) + 
                       (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
-                      nextInst.filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+                      nextInst.filter(i => i.paid).reduce((iAcc, i) => iAcc + i.amount, 0);
     
     const currentGrandTotal = calculateTotalLordoForContract(selectedPaymentContract);
     const newStatus = totalPaid >= currentGrandTotal - 0.01 ? 'saldato' : 'parziale';
@@ -1164,7 +1176,7 @@ export default function ContrattiPage() {
     
     const totalPaid = (selectedPaymentContract.initialPayment || 0) + 
                       nextPayments.reduce((acc, p) => acc + p.amount, 0) + 
-                      (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
+                      (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
     
     const currentGrandTotal = calculateTotalLordoForContract(selectedPaymentContract);
     const newStatus = totalPaid >= currentGrandTotal - 0.01 ? 'saldato' : totalPaid > 0 ? 'parziale' : 'da_incassare';
@@ -1601,7 +1613,7 @@ export default function ContrattiPage() {
                                 {(isAdminOrOffice || (job.status === 'draft' && (currentUserProfile?.role === 'consulente' || currentUserProfile?.role === 'capo area'))) && (
                                   <AlertDialog>
                                     <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger>
-                                    <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl">
+                                    <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
                                       <AlertDialogHeader><div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div><AlertDialogTitle className="text-2xl font-black">Elimina Pratica</AlertDialogTitle><AlertDialogDescription>Stai per eliminare definitivamente il contratto <strong>{job.id}</strong>. Azione irreversibile.</AlertDialogDescription></AlertDialogHeader>
                                       <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-[2.5rem] border-t flex gap-2"><AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel><AlertDialogAction onClick={() => deleteJob(job.id)} className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8">Elimina</AlertDialogAction></AlertDialogFooter>
                                     </AlertDialogContent>
@@ -1651,7 +1663,7 @@ export default function ContrattiPage() {
 
         {/* Modal Risoluzione Sospensione Diretta */}
         <Dialog open={isResolutionModalOpen} onOpenChange={setIsResolutionModalOpen}>
-          <DialogContent className="sm:max-w-[650px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+          <DialogContent className="sm:max-w-[650px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
             <DialogHeader className="p-8 border-b bg-green-50/50">
               <div className="flex items-center gap-4">
                 <div className="p-3 bg-green-600 text-white rounded-2xl shadow-lg">
@@ -1735,7 +1747,7 @@ export default function ContrattiPage() {
 
         {/* Wizard Nuovo/Modifica Contratto */}
         <Dialog open={isNewJobOpen} onOpenChange={(open) => { setIsNewJobOpen(open); if(!open) resetWizard(); }}>
-          <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+          <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
@@ -1838,7 +1850,7 @@ export default function ContrattiPage() {
                               <div className="flex-1">
                                 <div className="flex items-center gap-2 mb-1">
                                   <span className="font-black text-primary uppercase text-sm">{q.id}</span>
-                                  {!q.clientId && <Badge variant="outline" className="text-[7px] h-4 uppercase border-amber-200 bg-amber-50 text-amber-700">Prospect</Badge>}
+                                  {!q.clientId && <Badge variant="outline" className="w-fit text-[7px] h-4 uppercase border-amber-200 bg-amber-50 text-amber-700">Prospect</Badge>}
                                 </div>
                                 <p className="font-black text-slate-800 uppercase text-base">{q.clientName}</p>
                                 <p className="text-[10px] font-bold text-muted-foreground uppercase">{q.items.length} prestazioni • Valore Lordo: €{(q.value * 1.22).toLocaleString('it-IT')}</p>
@@ -2318,7 +2330,7 @@ export default function ContrattiPage() {
 
         {/* Modal Integrazione (Consulente/Capo Area) */}
         <Dialog open={isIntegrationModalOpen} onOpenChange={setIsIntegrationModalOpen}>
-          <DialogContent className="sm:max-w-[650px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+          <DialogContent className="sm:max-w-[650px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
             <DialogHeader className="p-8 border-b bg-blue-50/50">
               <div className="flex items-center gap-4">
                 <div className="p-3 bg-blue-600 text-white rounded-2xl shadow-lg">
@@ -2402,7 +2414,7 @@ export default function ContrattiPage() {
 
         {/* Modal Selezione Corsisti */}
         <Dialog open={isTraineeSelectionModalOpen} onOpenChange={(open) => { setIsTraineeSelectionModalOpen(open); if(!open) { setTargetSelectionItemIdx(null); setSelectedTraineesForImport([]); } }}>
-          <DialogContent className="sm:max-w-[600px] h-[80vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+          <DialogContent className="sm:max-w-[600px] h-[80vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
               <div className="flex items-center gap-4">
                 <div className="p-3 bg-blue-600 text-white rounded-2xl shadow-lg"><Import className="h-8 w-8" /></div>
@@ -2534,7 +2546,7 @@ export default function ContrattiPage() {
 
         {/* MODALE GESTIONE LAVORAZIONE (OPERATIVA) */}
         <Dialog open={!!viewingOperationalId} onOpenChange={(open) => !open && setViewingOperationalId(null)}>
-          <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+          <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
               <div className="flex items-center gap-4">
                 <div className="p-3 bg-blue-600 text-white rounded-2xl shadow-lg">
@@ -2635,7 +2647,7 @@ export default function ContrattiPage() {
                           <div>
                             <div className="flex items-center gap-2">
                               <span className="text-sm font-black uppercase text-slate-800 leading-none">{item.name}</span>
-                              <Badge variant="outline" className="text-[8px] font-black uppercase h-4 px-1">{item.trainingType === 'rinnovo' ? 'AGGIORNAMENTO' : 'NUOVO'}</Badge>
+                              <Badge variant="outline" className="w-fit text-[8px] font-black uppercase h-4 px-1">{item.trainingType === 'rinnovo' ? 'AGGIORNAMENTO' : 'NUOVO'}</Badge>
                             </div>
                             <div className="flex gap-2 mt-1">
                               <Button variant="ghost" size="sm" className="h-6 text-[8px] font-black uppercase text-blue-600 p-0" onClick={() => { setTargetTemplateContractId(selectedOperationalContract!.id); setTargetTemplateItemIdx(idx); setIsTemplateModalOpen(true); }}>
@@ -2718,7 +2730,7 @@ export default function ContrattiPage() {
 
         {/* Modal Selezione Template Checklist */}
         <Dialog open={isTemplateModalOpen} onOpenChange={(open) => { setIsTemplateModalOpen(open); if(!open) { setTargetTemplateContractId(null); setTargetTemplateItemIdx(null); } }}>
-          <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
+          <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
             <DialogHeader className="p-8 border-b bg-slate-50/50">
               <DialogTitle className="text-2xl font-black uppercase flex items-center gap-3"><ListTodo className="h-8 w-8 text-primary" /> Seleziona Template</DialogTitle>
               <DialogDescription className="font-bold text-[10px] uppercase text-primary">Scegli una checklist predefinita da importare</DialogDescription>
@@ -2744,7 +2756,7 @@ export default function ContrattiPage() {
 
         {/* Modal Sospensione */}
         <Dialog open={isSuspensionModalOpen} onOpenChange={setIsSuspensionModalOpen}>
-          <DialogContent className="sm:max-w-[450px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+          <DialogContent className="sm:max-w-[450px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
             <DialogHeader className="p-8 bg-amber-50 border-b border-amber-100">
               <div className="flex items-center gap-4"><div className="p-3 bg-amber-100 text-amber-600 rounded-2xl shadow-sm"><AlertTriangle className="h-8 w-8" /></div><div><DialogTitle className="text-xl font-black text-amber-900">Blocco Lavorazione</DialogTitle></div></div>
             </DialogHeader>
@@ -2763,7 +2775,7 @@ export default function ContrattiPage() {
 
         {/* Modal Gestione Incassi */}
         <Dialog open={!!viewingPaymentsId} onOpenChange={(open) => !open && setViewingPaymentsId(null)}>
-          <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+          <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
             <DialogHeader className="p-8 border-b bg-green-50/50 shrink-0">
               <div className="flex items-center gap-4">
                 <div className="p-3 bg-green-600 text-white rounded-2xl shadow-lg">
@@ -2929,7 +2941,7 @@ export default function ContrattiPage() {
 
         {/* Modal Visualizzazione Contratto */}
         <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
-          <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+          <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
@@ -3202,7 +3214,7 @@ export default function ContrattiPage() {
                               <div>
                                 <div className="flex items-center gap-2">
                                   <p className="font-black text-sm text-slate-800 uppercase">{item.name}</p>
-                                  <Badge variant="outline" className="text-[7px] font-black uppercase h-4 px-1">{item.trainingType === 'rinnovo' ? 'AGGIORNAMENTO' : 'NUOVO'}</Badge>
+                                  <Badge variant="outline" className="w-fit text-[7px] font-black uppercase h-4 px-1">{item.trainingType === 'rinnovo' ? 'AGGIORNAMENTO' : 'NUOVO'}</Badge>
                                 </div>
                                 <p className="text-[9px] font-bold text-muted-foreground uppercase">Quantità: {item.qty} • Prezzo: €{item.price.toLocaleString('it-IT')}</p>
                               </div>
@@ -3217,7 +3229,7 @@ export default function ContrattiPage() {
                                       <div className="flex items-center justify-between">
                                         <div className="flex items-center gap-2">
                                           <span className="font-black text-xs text-slate-700 uppercase">{t.name}</span>
-                                          <Badge variant="outline" className="text-[7px] h-3.5 px-1 uppercase bg-white">{t.trainingType === 'rinnovo' ? 'AGGIORNAMENTO' : 'NUOVO'}</Badge>
+                                          <Badge variant="outline" className="w-fit text-[7px] h-3.5 px-1 uppercase bg-white">{t.trainingType === 'rinnovo' ? 'AGGIORNAMENTO' : 'NUOVO'}</Badge>
                                         </div>
                                         {t.isFree && <Badge className="bg-green-600 text-[8px] h-4">OMAGGIO</Badge>}
                                       </div>
@@ -3310,7 +3322,7 @@ export default function ContrattiPage() {
                                       <TableCell className="py-4">
                                         <div className="flex items-center gap-2 mb-1">
                                           <p className="font-black text-[11px] uppercase text-slate-800 leading-tight">{item.name}</p>
-                                          <Badge variant="outline" className="text-[7px] font-black uppercase border-slate-200">{item.trainingType === 'rinnovo' ? 'AGGIORNAMENTO' : 'NUOVO'}</Badge>
+                                          <Badge variant="outline" className="w-fit text-[7px] font-black uppercase border-slate-200">{item.trainingType === 'rinnovo' ? 'AGGIORNAMENTO' : 'NUOVO'}</Badge>
                                         </div>
                                         <p className="text-[8px] text-primary font-bold uppercase">{serviceInfo?.category} • {serviceInfo?.subcategory}</p>
                                       </TableCell>
@@ -3433,7 +3445,7 @@ export default function ContrattiPage() {
                                 <div className="p-3 bg-slate-50 border-l-4 border-primary">
                                   <div className="flex items-center gap-3">
                                     <p className="text-[9px] font-black uppercase text-primary">Servizio Formativo</p>
-                                    <Badge variant="outline" className="text-[7px] font-black uppercase h-4 px-1 bg-white">{item.trainingType === 'rinnovo' ? 'AGGIORNAMENTO' : 'NUOVO'}</Badge>
+                                    <Badge variant="outline" className="w-fit text-[7px] font-black uppercase h-4 px-1 bg-white">{item.trainingType === 'rinnovo' ? 'AGGIORNAMENTO' : 'NUOVO'}</Badge>
                                   </div>
                                   <p className="text-sm font-black text-slate-800 uppercase">{item.name}</p>
                                 </div>
@@ -3451,7 +3463,7 @@ export default function ContrattiPage() {
                                     {item.trainees?.map((t, tIdx) => (
                                       <TableRow key={tIdx} className="border-b border-slate-100">
                                         <TableCell className="font-black text-[10px] uppercase py-3">{t.name} {t.isFree && <span className="ml-2 text-[7px] text-green-600">(OMAGGIO)</span>}</TableCell>
-                                        <TableCell><Badge variant="outline" className="text-[7px] font-black uppercase">{t.trainingType === 'rinnovo' ? 'AGGIORNAMENTO' : 'NUOVO'}</Badge></TableCell>
+                                        <TableCell><Badge variant="outline" className="w-fit text-[7px] font-black uppercase">{t.trainingType === 'rinnovo' ? 'AGGIORNAMENTO' : 'NUOVO'}</Badge></TableCell>
                                         <TableCell className="text-[9px] font-medium text-slate-600 uppercase">{t.birthPlace}, {t.birthDate ? format(parseISO(t.birthDate), 'dd-MM-yyyy') : '—'}</TableCell>
                                         <TableCell className="text-[9px] font-bold text-slate-700 uppercase">{t.jobRole}</TableCell>
                                         <TableCell>
@@ -3483,7 +3495,7 @@ export default function ContrattiPage() {
 
         {/* Modal Integrazione (Consulente/Capo Area) */}
         <Dialog open={isIntegrationModalOpen} onOpenChange={setIsIntegrationModalOpen}>
-          <DialogContent className="sm:max-w-[650px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+          <DialogContent className="sm:max-w-[650px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
             <DialogHeader className="p-8 border-b bg-blue-50/50">
               <div className="flex items-center gap-4">
                 <div className="p-3 bg-blue-600 text-white rounded-2xl shadow-lg">
@@ -3567,7 +3579,7 @@ export default function ContrattiPage() {
 
         {/* MODALE GESTIONE LAVORAZIONE (OPERATIVA) */}
         <Dialog open={!!viewingOperationalId} onOpenChange={(open) => !open && setViewingOperationalId(null)}>
-          <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+          <DialogContent className="sm:max-w-[1100px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
               <div className="flex items-center gap-4">
                 <div className="p-3 bg-blue-600 text-white rounded-2xl shadow-lg">
@@ -3668,7 +3680,7 @@ export default function ContrattiPage() {
                           <div>
                             <div className="flex items-center gap-2">
                               <span className="text-sm font-black uppercase text-slate-800 leading-none">{item.name}</span>
-                              <Badge variant="outline" className="text-[8px] font-black uppercase h-4 px-1">{item.trainingType === 'rinnovo' ? 'AGGIORNAMENTO' : 'NUOVO'}</Badge>
+                              <Badge variant="outline" className="w-fit text-[8px] font-black uppercase h-4 px-1">{item.trainingType === 'rinnovo' ? 'AGGIORNAMENTO' : 'NUOVO'}</Badge>
                             </div>
                             <div className="flex gap-2 mt-1">
                               <Button variant="ghost" size="sm" className="h-6 text-[8px] font-black uppercase text-blue-600 p-0" onClick={() => { setTargetTemplateContractId(selectedOperationalContract!.id); setTargetTemplateItemIdx(idx); setIsTemplateModalOpen(true); }}>
@@ -3751,7 +3763,7 @@ export default function ContrattiPage() {
 
         {/* Modal Selezione Template Checklist */}
         <Dialog open={isTemplateModalOpen} onOpenChange={(open) => { setIsTemplateModalOpen(open); if(!open) { setTargetTemplateContractId(null); setTargetTemplateItemIdx(null); } }}>
-          <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden">
+          <DialogContent className="sm:max-w-[500px] rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
             <DialogHeader className="p-8 border-b bg-slate-50/50">
               <DialogTitle className="text-2xl font-black uppercase flex items-center gap-3"><ListTodo className="h-8 w-8 text-primary" /> Seleziona Template</DialogTitle>
               <DialogDescription className="font-bold text-[10px] uppercase text-primary">Scegli una checklist predefinita da importare</DialogDescription>
@@ -3777,7 +3789,7 @@ export default function ContrattiPage() {
 
         {/* Modal Sospensione */}
         <Dialog open={isSuspensionModalOpen} onOpenChange={setIsSuspensionModalOpen}>
-          <DialogContent className="sm:max-w-[450px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+          <DialogContent className="sm:max-w-[450px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
             <DialogHeader className="p-8 bg-amber-50 border-b border-amber-100">
               <div className="flex items-center gap-4"><div className="p-3 bg-amber-100 text-amber-600 rounded-2xl shadow-sm"><AlertTriangle className="h-8 w-8" /></div><div><DialogTitle className="text-xl font-black text-amber-900">Blocco Lavorazione</DialogTitle></div></div>
             </DialogHeader>

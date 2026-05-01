@@ -99,23 +99,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     toast({ title: "Anagrafica Aggiornata" });
   };
 
-  const handleUploadClientDoc = async (e: React.ChangeEvent<HTMLInputElement>, section: 'haccp' | 'sicurezza') => {
-    const file = e.target.files?.[0];
-    if (!file || !selectedClient) return;
-    setIsUploading(true);
-    try {
-      const category = section === 'haccp' ? newHaccpCategory : newSafetyCategory;
-      const path = `clients/${selectedClient.id}/${section}/${Date.now()}_${file.name}`;
-      const url = await uploadFileToStorage(storage, file, path);
-      const newDoc: ClientDocument = { id: `DOC-${Date.now()}`, name: file.name, size: (file.size / 1024).toFixed(1) + " KB", url, uploadedAt: format(new Date(), 'dd-MM-yyyy HH:mm'), category, section };
-      const updatedDocs = [...(formData.documents || []), newDoc];
-      handleInputChange('documents', updatedDocs);
-      updateClient(selectedClient.id, { documents: updatedDocs });
-      toast({ title: "Documento Caricato" });
-    } catch (err) { toast({ title: "Errore Caricamento", variant: "destructive" }); }
-    finally { setIsUploading(false); }
-  };
-
   const handleInputChange = (field: keyof Client, value: any) => {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
@@ -252,7 +235,11 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                         </div>
                       </div>
                     </div>
-                    <Button variant="outline" className="w-full mt-2 rounded-xl font-black text-[10px] uppercase gap-2 h-10 shadow-sm" onClick={() => router.push('/contracts')}>
+                    <Button 
+                      variant="outline" 
+                      className="w-full mt-2 rounded-xl font-black text-[10px] uppercase gap-2 h-10 shadow-sm" 
+                      onClick={() => router.push(`/contracts?client=${encodeURIComponent(selectedClient.name)}`)}
+                    >
                       <Eye className="h-4 w-4" /> Gestione Contratti
                     </Button>
                   </Card>
@@ -278,7 +265,11 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                       <p className="font-black text-sm text-slate-800 uppercase tracking-tighter">{report.id}</p>
                       <p className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-1.5"><Calendar className="h-3 w-3" /> Eseguito il {report.date}</p>
                     </div>
-                    <Button variant="outline" className="w-full mt-4 rounded-xl font-black text-[10px] uppercase gap-2 h-10 shadow-sm" onClick={() => router.push('/inspections')}>
+                    <Button 
+                      variant="outline" 
+                      className="w-full mt-4 rounded-xl font-black text-[10px] uppercase gap-2 h-10 shadow-sm" 
+                      onClick={() => router.push(`/inspections?client=${encodeURIComponent(selectedClient.name)}`)}
+                    >
                       <Eye className="h-4 w-4" /> Apri in Verbali
                     </Button>
                   </Card>
