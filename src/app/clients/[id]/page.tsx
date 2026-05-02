@@ -24,7 +24,15 @@ import {
   ArrowLeft,
   Settings2,
   Euro,
-  FileBadge
+  FileBadge,
+  History,
+  ListFilter,
+  Search,
+  Users,
+  Mail,
+  Phone,
+  RefreshCw,
+  AlertTriangle
 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef, use } from "react";
 import { useRouter } from "next/navigation";
@@ -35,7 +43,7 @@ import { useServices } from "@/lib/contexts/ServicesContext";
 import { useInspections } from "@/lib/contexts/InspectionsContext";
 import { useUser, useStorage } from "@/firebase";
 import { useToast } from "@/hooks/use-toast";
-import { Client, ClientDocument, InspectionReport, Contract } from "@/lib/types";
+import { Client, ClientDocument, InspectionReport, Contract, ContractLineItem } from "@/lib/types";
 import ClientForm from "@/components/clients/ClientForm";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
@@ -44,20 +52,25 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
-import { format, parseISO, startOfMonth, endOfMonth, addMonths, isWithinInterval, startOfDay, endOfDay } from "date-fns";
+import { format, parseISO, startOfMonth, endOfMonth, addMonths, isWithinInterval, startOfDay, endOfDay, isValid } from "date-fns";
 import { cn } from "@/lib/utils";
 import { uploadFileToStorage, deleteFileFromStorage } from "@/lib/storage-utils";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
 
 const HACCP_CATEGORIES = ["Documenti", "Formazione", "Tamponi/Prelievi"];
 const SAFETY_CATEGORIES = ["Documenti", "Formazione", "Altro"];
+const FREQUENCY_OPTIONS = Array.from({ length: 60 }, (_, i) => i + 1);
 
 export default function ClientDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
   const { clients, updateClient } = useClients();
-  const { jobs } = useJobs();
+  const { jobs, updateJob } = useJobs();
   const { reports } = useInspections();
-  const { services: catalogServices } = useServices();
+  const { services: catalogServices, categories: catalogCategories } = useServices();
+  const { users } = useUsers();
   const { user: authUser } = useUser();
   const storage = useStorage();
   const { toast } = useToast();
@@ -66,14 +79,31 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const [isUploading, setIsUploading] = useState(false);
   const [formData, setFormData] = useState<Partial<Client>>({});
   
+  // Scadenzario States
+  const [upcomingFrom, setUpcomingFrom] = useState(format(startOfMonth(new Date()), 'yyyy-MM-dd'));
+  const [upcomingTo, setUpcomingTo] = useState(format(endOfMonth(addMonths(new Date(), 3)), 'yyyy-MM-dd'));
+  
+  // Storico States
+  const [historyFrom, setHistoryFrom] = useState(format(startOfMonth(addMonths(new Date(), -6)), 'yyyy-MM-dd'));
+  const [historyTo, setHistoryTo] = useState(format(new Date(), 'yyyy-MM-dd'));
+  const [historyCategory, setHistoryCategory] = useState("all");
+
+  // Management Modal State
+  const [isManageModalOpen, setIsManageModalOpen] = useState(false);
+  const [selectedManageItem, setSelectedManageItem] = useState<any>(null);
+  const [newStatus, setNewStatus] = useState<string>("");
+  const [nonRenewalReason, setNonRenewalReason] = useState<string>("");
+  const [editDeadline, setEditDeadline] = useState("");
+  const [editPrice, setEditPrice] = useState("");
+  const [editDuration, setEditDuration] = useState("12");
+  const [editNotes, setEditNotes] = useState("");
+  const [editSuggestedPoint, setEditSuggestedPoint] = useState("");
+  const [syncFuture, setSyncFuture] = useState(true);
+
   const haccpDocInputRef = useRef<HTMLInputElement>(null);
   const safetyDocInputRef = useRef<HTMLInputElement>(null);
   const [newHaccpCategory, setNewHaccpCategory] = useState(HACCP_CATEGORIES[0]);
   const [newSafetyCategory, setNewSafetyCategory] = useState(SAFETY_CATEGORIES[0]);
-
-  // Schedule Filters
-  const [upcomingFrom, setUpcomingFrom] = useState(format(startOfMonth(new Date()), 'yyyy-MM-dd'));
-  const [upcomingTo, setUpcomingTo] = useState(format(endOfMonth(addMonths(new Date(), 3)), 'yyyy-MM-dd'));
 
   useEffect(() => {
     setIsMounted(true);
@@ -112,6 +142,87 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
       case 'insoluto': return <Badge variant="destructive" className="text-[8px] h-4 uppercase font-black">Insoluto</Badge>;
       default: return <Badge variant="secondary" className="text-[8px] h-4 uppercase font-black">N/D</Badge>;
     }
+  };
+
+  const openManageModal = (item: any) => {
+    setSelectedManageItem(item);
+    setNewStatus(item.status);
+    setEditDeadline(item.deadline);
+    setEditPrice(item.price.toString());
+    
+    const service = catalogServices.find(s => s.id === item.serviceId);
+    const movementDuration = item.originalItem?.duration?.toString() || (service?.duration && service.duration !== 'none' ? service.duration : "12");
+    
+    setEditDuration(movementDuration);
+    setEditNotes(item.assignmentNotes || "");
+    setEditSuggestedPoint(item.suggestedPoint || "");
+    setNonRenewalReason(item.originalItem?.nonRenewalReason || "");
+    setSyncFuture(true);
+    setIsManageModalOpen(true);
+  };
+
+  const handleSaveManagement = () => {
+    if (!selectedManageItem) return;
+    const job = jobs.find(j => j.id === selectedManageItem.jobId);
+    if (!job || !job.items) return;
+
+    let nextItems = JSON.parse(JSON.stringify(job.items));
+    const itemIdx = selectedManageItem.itemIndex;
+    const currentItem = nextItems[itemIdx];
+    
+    const traineeId = currentItem.trainees?.[0]?.id;
+    const serviceId = currentItem.serviceId;
+    const currentDeadlineStr = currentItem.plannedDeadline;
+
+    if (newStatus === 'not_renewed') {
+      if (!nonRenewalReason.trim()) return;
+      currentItem.status = 'not_renewed';
+      currentItem.nonRenewalReason = nonRenewalReason.trim();
+      
+      nextItems = nextItems.filter((it: any, idx: number) => {
+        if (idx === itemIdx) return true;
+        const isSameService = it.serviceId === serviceId;
+        const isSameTrainee = (!traineeId && (!it.trainees || it.trainees.length === 0)) || 
+                             (traineeId && it.trainees?.[0]?.id === traineeId);
+        const isFuture = it.plannedDeadline > currentDeadlineStr;
+        const isPending = it.status === 'pending';
+        return !(isSameService && isSameTrainee && isFuture && isPending);
+      });
+    } else {
+      currentItem.status = newStatus as any;
+    }
+
+    currentItem.assignmentNotes = editNotes;
+    currentItem.suggestedPoint = editSuggestedPoint;
+    currentItem.duration = parseInt(editDuration) || 12;
+
+    const isAdminOrOffice = (users.find(u => u.id === authUser?.uid)?.role === 'superadmin' || users.find(u => u.id === authUser?.uid)?.role === 'ufficio');
+
+    if (isAdminOrOffice) {
+      currentItem.plannedDeadline = editDeadline;
+      currentItem.price = parseFloat(editPrice) || 0;
+      if (syncFuture && job.status === 'scheduled' && newStatus !== 'not_renewed') {
+        const duration = parseInt(editDuration) || 12;
+        const newBaseDate = parseISO(editDeadline);
+        let occurrenceCount = 1;
+        for (let i = 0; i < nextItems.length; i++) {
+          if (i <= itemIdx) continue;
+          if (nextItems[i].serviceId === currentItem.serviceId && (!traineeId || nextItems[i].trainees?.[0]?.id === traineeId) && nextItems[i].status === 'pending') {
+            nextItems[i] = { 
+              ...nextItems[i], 
+              plannedDeadline: format(addMonths(newBaseDate, duration * occurrenceCount), 'yyyy-MM-dd'), 
+              suggestedPoint: editSuggestedPoint,
+              duration: duration
+            };
+            occurrenceCount++;
+          }
+        }
+      }
+    }
+    
+    updateJob(job.id, { items: nextItems });
+    setIsManageModalOpen(false);
+    toast({ title: "Scadenza Aggiornata" });
   };
 
   if (!isMounted) return null;
@@ -153,62 +264,163 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             </TabsContent>
 
             <TabsContent value="scadenzario" className="m-0 focus-visible:ring-0">
-              <div className="space-y-10">
+              <div className="space-y-12">
+                {/* FILTRI SCADENZARIO ATTIVO */}
                 <Card className="p-6 border-none bg-white shadow-sm rounded-3xl">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-end">
-                    <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Periodo Dal</Label><Input type="date" value={upcomingFrom} onChange={e=>setUpcomingFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner" /></div>
-                    <div className="space-y-2"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Al</Label><Input type="date" value={upcomingTo} onChange={e=>setUpcomingTo(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner" /></div>
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 bg-primary/10 text-primary rounded-lg"><Calendar className="h-5 w-5" /></div>
+                      <h3 className="text-sm font-black uppercase tracking-widest text-slate-800">Filtro Scadenzario Attivo</h3>
+                    </div>
+                    <div className="flex items-end gap-4">
+                      <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Dal</Label><Input type="date" value={upcomingFrom} onChange={e=>setUpcomingFrom(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner w-40" /></div>
+                      <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Al</Label><Input type="date" value={upcomingTo} onChange={e=>setUpcomingTo(e.target.value)} className="h-10 rounded-xl bg-slate-50 border-none shadow-inner w-40" /></div>
+                    </div>
                   </div>
                 </Card>
 
                 {(() => {
                   const clientScheduledJobs = jobs.filter(j => j.clientId === selectedClient.id && j.status === 'scheduled');
-                  const allMovements = clientScheduledJobs.flatMap(j => (j.items || []).map((it, idx) => ({ ...it, uniqueId: `${j.id}-${idx}` })));
+                  const allMovements = clientScheduledJobs.flatMap(j => (j.items || []).map((it, idx) => ({ 
+                    ...it, 
+                    uniqueId: `${j.id}-${idx}`,
+                    jobId: j.id,
+                    itemIndex: idx,
+                    clientName: selectedClient.name,
+                    clientId: selectedClient.id,
+                    serviceName: it.name,
+                    deadline: it.plannedDeadline || ""
+                  })));
+
                   const filteredMovements = allMovements.filter(m => {
-                    if (!m.plannedDeadline) return false;
-                    const d = parseISO(m.plannedDeadline);
+                    if (!m.deadline || m.status === 'completed' || m.status === 'not_renewed') return false;
+                    const d = parseISO(m.deadline);
                     return isWithinInterval(d, { start: startOfDay(parseISO(upcomingFrom)), end: endOfDay(parseISO(upcomingTo)) });
-                  }).sort((a, b) => a.plannedDeadline!.localeCompare(b.plannedDeadline!));
+                  }).sort((a, b) => a.deadline.localeCompare(b.deadline));
 
                   const isSampling = (serviceId: string) => ['TAMPONI', 'ACQUA', 'ALIMENTI'].includes(serviceId);
                   const standardServices = filteredMovements.filter(m => !isSampling(m.serviceId));
                   const technicalSamplings = filteredMovements.filter(m => isSampling(m.serviceId));
 
-                  const RenderItems = ({ items, title, icon: Icon, color }: { items: any[], title: string, icon: any, color: string }) => (
+                  const RenderList = ({ items, title, icon: Icon, color }: { items: any[], title: string, icon: any, color: string }) => (
                     <div className="space-y-4">
                       <div className="flex items-center gap-3 px-2">
                         <div className={cn("p-2 rounded-lg", color)}><Icon className="h-5 w-5" /></div>
                         <h3 className="text-lg font-black uppercase tracking-tight">{title} ({items.length})</h3>
                       </div>
-                      <div className="grid gap-3">
+                      <div className="grid grid-cols-1 gap-3">
                         {items.map(m => (
-                          <Card key={m.uniqueId} className="p-4 border-none shadow-sm bg-white hover:ring-2 ring-primary/5 transition-all">
-                            <div className="flex items-center justify-between">
-                              <div className="space-y-1">
-                                <p className="font-black text-xs text-slate-800 uppercase leading-tight">{m.name}</p>
-                                <div className="flex items-center gap-4">
-                                  <p className="text-[10px] text-primary font-black flex items-center gap-1.5 uppercase"><Calendar className="h-3 w-3" /> Scadenza: {format(parseISO(m.plannedDeadline!), 'dd-MM-yyyy')}</p>
-                                  {m.status === 'completed' && <Badge className="bg-green-600 text-[8px] h-4">ESEGUITO</Badge>}
-                                </div>
-                              </div>
-                              <div className="text-right">
-                                <p className="text-sm font-black text-slate-700">€{m.price?.toLocaleString('it-IT')}</p>
+                          <Card key={m.uniqueId} className="p-5 border-none shadow-sm bg-white hover:ring-2 ring-primary/5 transition-all rounded-2xl flex items-center justify-between group">
+                            <div className="flex-1">
+                              <p className="font-black text-xs text-slate-800 uppercase leading-tight">{m.name}</p>
+                              <div className="flex items-center gap-4 mt-2">
+                                <p className="text-[10px] text-primary font-black flex items-center gap-1.5 uppercase"><Calendar className="h-3 w-3" /> Scadenza: {format(parseISO(m.deadline), 'dd-MM-yyyy')}</p>
+                                <span className="text-[10px] font-black text-slate-400 uppercase">Valore: €{m.price?.toLocaleString('it-IT')}</span>
                               </div>
                             </div>
+                            <Button variant="ghost" size="icon" className="h-10 w-10 text-primary opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => openManageModal(m)}>
+                              <Eye className="h-5 w-5" />
+                            </Button>
                           </Card>
                         ))}
-                        {items.length === 0 && <div className="p-8 text-center bg-slate-50 rounded-2xl text-xs font-bold text-slate-400 border border-dashed">Nessun elemento trovato.</div>}
+                        {items.length === 0 && <div className="p-8 text-center bg-slate-50/50 rounded-2xl text-xs font-bold text-slate-400 border border-dashed uppercase tracking-widest">Nessun elemento pendente nel periodo.</div>}
                       </div>
                     </div>
                   );
 
                   return (
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
-                      <RenderItems items={standardServices} title="Servizi Standard" icon={Briefcase} color="bg-primary/10 text-primary" />
-                      <RenderItems items={technicalSamplings} title="Campionamenti Tecnici" icon={FlaskConical} color="bg-orange-50 text-orange-600" />
+                    <div className="space-y-12">
+                      <RenderList items={standardServices} title="Servizi Professionali" icon={Briefcase} color="bg-primary/10 text-primary" />
+                      <RenderList items={technicalSamplings} title="Campionamenti Tecnici" icon={FlaskConical} color="bg-orange-50 text-orange-600" />
                     </div>
                   );
                 })()}
+
+                <Separator />
+
+                {/* SEZIONE STORICO COMPLETATE */}
+                <div className="space-y-8 pb-10">
+                  <Card className="p-6 border-none bg-slate-50 shadow-inner rounded-3xl">
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+                      <div className="flex items-center gap-3">
+                        <div className="p-2 bg-emerald-100 text-emerald-600 rounded-lg"><History className="h-5 w-5" /></div>
+                        <h3 className="text-sm font-black uppercase tracking-widest text-slate-800">Archivio Lavorazioni Completate</h3>
+                      </div>
+                      <div className="flex flex-wrap items-end gap-4">
+                        <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Matrice/Area</Label>
+                          <Select value={historyCategory} onValueChange={setHistoryCategory}>
+                            <SelectTrigger className="h-10 rounded-xl bg-white border-none shadow-sm w-44 text-xs font-bold uppercase"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="all">Tutte le categorie</SelectItem>
+                              {catalogCategories.map(c => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}
+                              <SelectItem value="sampling">Campionamenti</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Dal</Label><Input type="date" value={historyFrom} onChange={e=>setHistoryFrom(e.target.value)} className="h-10 rounded-xl bg-white border-none shadow-sm w-40" /></div>
+                        <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Al</Label><Input type="date" value={historyTo} onChange={e=>setHistoryTo(e.target.value)} className="h-10 rounded-xl bg-white border-none shadow-sm w-40" /></div>
+                      </div>
+                    </div>
+                  </Card>
+
+                  {(() => {
+                    const clientScheduledJobs = jobs.filter(j => j.clientId === selectedClient.id && j.status === 'scheduled');
+                    const allMovements = clientScheduledJobs.flatMap(j => (j.items || []).map((it, idx) => {
+                      const service = catalogServices.find(s => s.id === it.serviceId);
+                      const isSampling = ['TAMPONI', 'ACQUA', 'ALIMENTI'].includes(it.serviceId);
+                      return { 
+                        ...it, 
+                        uniqueId: `${j.id}-${idx}`,
+                        jobId: j.id,
+                        itemIndex: idx,
+                        clientName: selectedClient.name,
+                        clientId: selectedClient.id,
+                        serviceName: it.name,
+                        deadline: it.plannedDeadline || "",
+                        category: isSampling ? 'sampling' : (service?.category || 'Altro')
+                      };
+                    }));
+
+                    const completedItems = allMovements.filter(m => {
+                      if (m.status !== 'completed' && m.status !== 'not_renewed') return false;
+                      if (!m.deadline) return false;
+                      const d = parseISO(m.deadline);
+                      const matchesDate = isWithinInterval(d, { start: startOfDay(parseISO(historyFrom)), end: endOfDay(parseISO(historyTo)) });
+                      const matchesCategory = historyCategory === 'all' || m.category === historyCategory;
+                      return matchesDate && matchesCategory;
+                    }).sort((a, b) => b.deadline.localeCompare(a.deadline));
+
+                    return (
+                      <div className="grid grid-cols-1 gap-3">
+                        {completedItems.map(m => (
+                          <Card key={m.uniqueId} className="p-5 border-none shadow-sm bg-white/60 rounded-2xl flex items-center justify-between group hover:bg-white transition-all">
+                            <div className="flex-1">
+                              <div className="flex items-center gap-2">
+                                <p className="font-bold text-xs text-slate-500 uppercase leading-tight line-through">{m.serviceName}</p>
+                                <Badge variant="outline" className={cn("text-[8px] font-black uppercase px-2 h-4 border-none", m.status === 'completed' ? "bg-emerald-50 text-emerald-600" : "bg-red-50 text-red-600")}>
+                                  {m.status === 'completed' ? 'ESEGUITO' : 'NON RINNOVATO'}
+                                </Badge>
+                              </div>
+                              <div className="flex items-center gap-4 mt-2">
+                                <p className="text-[10px] text-slate-400 font-bold flex items-center gap-1.5 uppercase"><CheckCircle className="h-3 w-3" /> Evaso il: {format(parseISO(m.deadline), 'dd-MM-yyyy')}</p>
+                                <span className="text-[10px] font-black text-slate-400 uppercase">Prezzo: €{m.price?.toLocaleString('it-IT')}</span>
+                              </div>
+                            </div>
+                            <Button variant="ghost" size="icon" className="h-10 w-10 text-primary opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => openManageModal(m)}>
+                              <Eye className="h-5 w-5" />
+                            </Button>
+                          </Card>
+                        ))}
+                        {completedItems.length === 0 && (
+                          <div className="py-20 text-center opacity-40">
+                            <History className="h-10 w-10 mx-auto mb-2 text-slate-300" />
+                            <p className="text-xs font-black uppercase text-slate-400">Nessuna lavorazione storica trovata.</p>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+                </div>
               </div>
             </TabsContent>
 
@@ -292,12 +504,82 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             </TabsContent>
           </div>
         </Tabs>
+
+        {/* MODALE GESTIONE SCADENZA (IDENTICO A SCADENZARIO CENTRALE) */}
+        <Dialog open={isManageModalOpen} onOpenChange={(open) => !open && setIsManageModalOpen(false)}>
+          <DialogContent className="sm:max-w-[750px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
+            <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><Settings2 className="h-8 w-8" /></div>
+                <div>
+                  <DialogTitle className="text-2xl font-black">Gestione Tecnica Scadenza</DialogTitle>
+                  <p className="text-[10px] font-black uppercase text-primary mt-1">{selectedManageItem?.jobId} • {selectedManageItem?.clientName}</p>
+                </div>
+              </div>
+            </DialogHeader>
+            <ScrollArea className="max-h-[70vh]">
+              <div className="p-8 space-y-8 bg-white">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                  <div className="space-y-6">
+                    <h4 className="text-[10px] font-black uppercase text-slate-400 border-b pb-2 tracking-widest">Informazioni Operative</h4>
+                    <div className="space-y-4">
+                      <div className="space-y-1"><Label className="text-[10px] uppercase">Prestazione</Label><p className="font-bold text-slate-800 uppercase text-sm leading-tight">{selectedManageItem?.serviceName}</p></div>
+                      {(() => {
+                        const isAdminOrOffice = users.find(u => u.id === authUser?.uid)?.role === 'superadmin' || users.find(u => u.id === authUser?.uid)?.role === 'ufficio';
+                        if (isAdminOrOffice) return (
+                          <>
+                            <div className="space-y-2"><Label className="text-[10px] uppercase text-slate-400">Data Scadenza</Label><Input type="date" value={editDeadline} onChange={e=>setEditDeadline(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" /></div>
+                            <div className="space-y-2"><Label className="text-[10px] uppercase text-slate-400">Costo (€)</Label><Input type="number" value={editPrice} onChange={e=>setEditPrice(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-black text-primary" /></div>
+                          </>
+                        );
+                        return <div className="space-y-1"><Label className="text-[10px] uppercase">Data Prevista</Label><p className="font-black text-primary text-sm">{selectedManageItem?.deadline}</p></div>;
+                      })()}
+                    </div>
+                  </div>
+                  <div className="space-y-6">
+                    <h4 className="text-[10px] font-black uppercase text-slate-400 border-b pb-2 tracking-widest">Stato e Note</h4>
+                    <div className="space-y-4">
+                      <div className="space-y-2">
+                        <Label className="text-[10px] uppercase text-slate-400">Stato Operativo</Label>
+                        <Select value={newStatus} onValueChange={setNewStatus} disabled={!(users.find(u => u.id === authUser?.uid)?.role === 'superadmin' || users.find(u => u.id === authUser?.uid)?.role === 'ufficio')}>
+                          <SelectTrigger className="h-11 rounded-xl font-bold"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="pending" className="font-bold uppercase text-xs">In Attesa</SelectItem>
+                            <SelectItem value="in_progress" className="font-bold uppercase text-xs">In Lavorazione</SelectItem>
+                            <SelectItem value="completed" className="font-bold uppercase text-xs text-emerald-600">Eseguito</SelectItem>
+                            <SelectItem value="not_renewed" className="font-bold uppercase text-xs text-destructive">Non Rinnovato</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2"><Label className="text-[10px] uppercase font-black text-slate-400">Note / Istruzioni</Label><Textarea disabled={!(users.find(u => u.id === authUser?.uid)?.role === 'superadmin' || users.find(u => u.id === authUser?.uid)?.role === 'ufficio')} value={editNotes} onChange={e=>setEditNotes(e.target.value)} placeholder="Annotazioni..." className="min-h-[120px] bg-slate-50 border-none shadow-inner rounded-xl" /></div>
+                    </div>
+                  </div>
+                </div>
+
+                {selectedManageItem?.traineeDetails && (
+                  <div className="space-y-4 pt-4 border-t border-dashed">
+                    <h4 className="text-[10px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><Users className="h-3 w-3" /> Dati Corsista</h4>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-6 rounded-[2rem] border border-slate-100 shadow-inner">
+                      <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Nominativo</Label><p className="text-sm font-black uppercase text-slate-800">{selectedManageItem.traineeDetails.name}</p></div>
+                      <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Mansione</Label><p className="text-xs font-bold uppercase text-slate-600">{selectedManageItem.traineeDetails.jobRole || 'N/D'}</p></div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </ScrollArea>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0">
+              <Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsManageModalOpen(false)}>Chiudi</Button>
+              {(users.find(u => u.id === authUser?.uid)?.role === 'superadmin' || users.find(u => u.id === authUser?.uid)?.role === 'ufficio') && (
+                <Button onClick={handleSaveManagement} className="font-black px-12 rounded-xl h-14 bg-primary text-white shadow-lg">Salva Modifiche</Button>
+              )}
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </DashboardLayout>
   );
 }
 
-// Estrazione componente DocumentSection per pulizia
 function DocumentSection({ section, formData, selectedClient, isUploading, setIsUploading, handleInputChange, updateClient, toast, newHaccpCategory, setNewHaccpCategory, newSafetyCategory, setNewSafetyCategory, haccpDocInputRef, safetyDocInputRef, storage }: any) {
   const isHaccp = section === 'haccp';
   const categoriesList = isHaccp ? HACCP_CATEGORIES : SAFETY_CATEGORIES;
