@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -32,7 +31,8 @@ import {
   Mail,
   Phone,
   RefreshCw,
-  AlertTriangle
+  AlertTriangle,
+  CheckCircle
 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef, use } from "react";
 import { useRouter } from "next/navigation";
@@ -279,6 +279,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                   </div>
                 </Card>
 
+                {/* LISTE SCADENZARIO (VERTICALE) */}
                 {(() => {
                   const clientScheduledJobs = jobs.filter(j => j.clientId === selectedClient.id && j.status === 'scheduled');
                   const allMovements = clientScheduledJobs.flatMap(j => (j.items || []).map((it, idx) => ({ 
@@ -505,7 +506,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </div>
         </Tabs>
 
-        {/* MODALE GESTIONE SCADENZA (IDENTICO A SCADENZARIO CENTRALE) */}
+        {/* MODALE GESTIONE SCADENZA */}
         <Dialog open={isManageModalOpen} onOpenChange={(open) => !open && setIsManageModalOpen(false)}>
           <DialogContent className="sm:max-w-[750px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
