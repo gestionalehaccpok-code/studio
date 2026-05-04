@@ -122,6 +122,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const [isMounted, setIsMounted] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [formData, setFormData] = useState<Partial<Client>>({});
+  const [activeTab, setActiveTab] = useState("info");
   
   useEffect(() => {
     setIsMounted(true);
@@ -649,11 +650,15 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             </div>
           </div>
           <div className="flex gap-2">
-            <Button onClick={handleSaveClient} className="gap-2 rounded-xl h-11 px-8 font-black shadow-lg shadow-primary/20"><Check className="h-4 w-4" /> Salva Modifiche</Button>
+            {activeTab === 'info' && (
+              <Button onClick={handleSaveClient} className="gap-2 rounded-xl h-11 px-8 font-black shadow-lg shadow-primary/20">
+                <Check className="h-4 w-4" /> Salva Modifiche
+              </Button>
+            )}
           </div>
         </div>
 
-        <Tabs defaultValue="info" className="space-y-8">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-8">
           <Card className="bg-white border-none shadow-sm rounded-[2rem] overflow-hidden">
             <TabsList className="bg-transparent h-16 p-0 border-b w-full justify-start px-8 overflow-x-auto overflow-y-hidden">
               <TabsTrigger value="info" className="data-[state=active]:border-b-4 border-primary rounded-none h-16 px-8 font-black uppercase text-[11px] tracking-widest whitespace-nowrap">Anagrafica</TabsTrigger>
