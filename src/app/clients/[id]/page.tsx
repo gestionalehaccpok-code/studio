@@ -123,7 +123,12 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const [isUploading, setIsUploading] = useState(false);
   const [formData, setFormData] = useState<Partial<Client>>({});
   
-  // Identifica l'utente corrente per il filtraggio dei dati
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
+  const selectedClient = useMemo(() => clients.find(c => c.id === id), [clients, id]);
+
   const currentUserProfile = useMemo(() => {
     if (!authUser) return null;
     return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
@@ -133,6 +138,24 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     if (!currentUserProfile) return false;
     return currentUserProfile.role === 'superadmin' || currentUserProfile.role === 'ufficio' || currentUserProfile.email === 'vinsystem@chemichal.net';
   }, [currentUserProfile]);
+
+  const clientContracts = useMemo(() => {
+    return jobs.filter(j => j.clientId === id && j.status !== 'scheduled');
+  }, [jobs, id]);
+
+  const clientReports = useMemo(() => {
+    return reports.filter(r => r.clientId === id);
+  }, [reports, id]);
+
+  useEffect(() => {
+    if (selectedClient) setFormData({ ...selectedClient });
+  }, [selectedClient]);
+
+  const handleSaveClient = () => {
+    if (!formData.name || !selectedClient) return;
+    updateClient(selectedClient.id, JSON.parse(JSON.stringify(formData)));
+    toast({ title: "Anagrafica Aggiornata" });
+  };
 
   // Selection State for Bulk Actions
   const [selectedMovementIds, setSelectedMovementIds] = useState<string[]>([]);
@@ -223,29 +246,22 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const [newHaccpCategory, setNewHaccpCategory] = useState(HACCP_CATEGORIES[0]);
   const [newSafetyCategory, setNewSafetyCategory] = useState(SAFETY_CATEGORIES[0]);
 
-  useEffect(() => {
-    setIsMounted(true);
-  }, []);
-
-  const selectedClient = useMemo(() => clients.find(c => c.id === id), [clients, id]);
-
-  const clientContracts = useMemo(() => {
-    return jobs.filter(j => j.clientId === id && j.status !== 'scheduled');
-  }, [jobs, id]);
-
-  const clientReports = useMemo(() => {
-    return reports.filter(r => r.clientId === id);
-  }, [reports, id]);
-
-  useEffect(() => {
-    if (selectedClient) setFormData({ ...selectedClient });
-  }, [selectedClient]);
-
-  const handleSaveClient = () => {
-    if (!formData.name || !selectedClient) return;
-    updateClient(selectedClient.id, JSON.parse(JSON.stringify(formData)));
-    toast({ title: "Anagrafica Aggiornata" });
-  };
+  // Pre-selection Logic for Copy Trainees
+  const availableSelectionTrainees = useMemo(() => {
+    const list: Array<{ id: string, source: string, trainee: TraineeInfo }> = [];
+    if (selectedClient?.orgChart) {
+      selectedClient.orgChart.forEach((m, idx) => {
+        list.push({ id: `ORG-${idx}-${m.name}`, source: 'Organigramma', trainee: { name: m.name, jobRole: m.role, email: m.email || "", phone: m.phone || "", birthPlace: "", birthDate: "", isFree: false, trainingType: 'nuova' } });
+      });
+    }
+    (wizardContractData.items || []).forEach((item, idx) => {
+      if (idx === targetSelectionItemIdx) return;
+      item.trainees?.forEach((t, tIdx) => {
+        list.push({ id: `ROW-${idx}-${tIdx}-${t.name}`, source: `Riga ${idx + 1}`, trainee: { ...t, id: undefined } });
+      });
+    });
+    return list;
+  }, [selectedClient, wizardContractData.items, targetSelectionItemIdx]);
 
   // Financial Calculators
   const financialSummary = useMemo(() => {
@@ -815,7 +831,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 </div>
               </div>
             </ScrollArea>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-between shrink-0"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsManageModalOpen(false)}>Chiudi</Button>{isAdminOrOffice && <Button onClick={handleSaveManagement} className="font-black px-12 rounded-xl h-14 bg-primary text-white shadow-lg">Salva Modifiche</Button>}</DialogFooter>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-between shrink-0"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsManageModalOpen(false)}>Chiudi</Button>{isAdminOrOffice && <Button onClick={handleSaveManagement} className="font-black px-12 rounded-xl h-14 bg-primary text-white shadow-lg shadow-primary/20">Salva Modifiche</Button>}</DialogFooter>
           </DialogContent>
         </Dialog>
 
@@ -1064,23 +1080,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     try { const res = await populateInspectionReport({ reportDetails: notes }); setReportNotes(res.populatedReport); }
     catch (e) { toast({ title: "Errore AI", variant: "destructive" }); }
     finally { setIsSuggesting(false); }
-  }
-
-  // Pre-selection Logic for Copy Trainees
-  function availableSelectionTrainees(): Array<{ id: string, source: string, trainee: TraineeInfo }> {
-    const list: Array<{ id: string, source: string, trainee: TraineeInfo }> = [];
-    if (selectedClient?.orgChart) {
-      selectedClient.orgChart.forEach((m, idx) => {
-        list.push({ id: `ORG-${idx}-${m.name}`, source: 'Organigramma', trainee: { name: m.name, jobRole: m.role, email: m.email || "", phone: m.phone || "", birthPlace: "", birthDate: "", isFree: false, trainingType: 'nuova' } });
-      });
-    }
-    (wizardContractData.items || []).forEach((item, idx) => {
-      if (idx === targetSelectionItemIdx) return;
-      item.trainees?.forEach((t, tIdx) => {
-        list.push({ id: `ROW-${idx}-${tIdx}-${t.name}`, source: `Riga ${idx + 1}`, trainee: { ...t, id: undefined } });
-      });
-    });
-    return list;
   }
 }
 
