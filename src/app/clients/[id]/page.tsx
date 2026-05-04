@@ -57,7 +57,8 @@ import {
   Copy,
   UserPlus,
   ShieldCheck,
-  LayoutGrid
+  LayoutGrid,
+  Info
 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef, use } from "react";
 import { useRouter } from "next/navigation";
@@ -86,6 +87,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { populateInspectionReport } from "@/ai/flows/ai-inspection-report-populator";
 import { extractTraineeData } from "@/ai/flows/ai-trainee-data-extractor";
 import { sendOtpEmail } from "@/app/lib/mail-actions";
@@ -138,6 +140,11 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const [historyFrom, setHistoryFrom] = useState(format(startOfMonth(addMonths(new Date(), -6)), 'yyyy-MM-dd'));
   const [historyTo, setHistoryTo] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [historyCategory, setHistoryCategory] = useState("all");
+
+  const isAdminOrOffice = useMemo(() => {
+    if (!currentUserProfile) return false;
+    return currentUserProfile.role === 'superadmin' || currentUserProfile.role === 'ufficio' || currentUserProfile.email === 'vinsystem@chemichal.net';
+  }, [currentUserProfile]);
 
   // Management Modal State
   const [isManageModalOpen, setIsManageModalOpen] = useState(false);
@@ -220,11 +227,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     if (!authUser) return null;
     return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
   }, [authUser, users]);
-
-  const isAdminOrOffice = useMemo(() => {
-    if (!currentUserProfile) return false;
-    return currentUserProfile.role === 'superadmin' || currentUserProfile.role === 'ufficio' || currentUserProfile.email === 'vinsystem@chemichal.net';
-  }, [currentUserProfile]);
 
   const clientContracts = useMemo(() => {
     return jobs.filter(j => j.clientId === id && j.status !== 'scheduled');
@@ -1138,4 +1140,3 @@ function DocumentSection({ section, formData, selectedClient, isUploading, setIs
     </div>
   );
 }
-
