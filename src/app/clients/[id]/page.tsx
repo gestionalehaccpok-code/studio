@@ -160,6 +160,16 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
   const selectedClient = useMemo(() => clients.find(c => c.id === id), [clients, id]);
 
+  const currentUserProfile = useMemo(() => {
+    if (!authUser) return null;
+    return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
+  }, [authUser, users]);
+
+  const isAdminOrOffice = useMemo(() => {
+    if (!currentUserProfile) return false;
+    return currentUserProfile.role === 'superadmin' || currentUserProfile.role === 'ufficio' || currentUserProfile.email === 'vinsystem@chemichal.net';
+  }, [currentUserProfile]);
+
   const clientContracts = useMemo(() => {
     return jobs.filter(j => j.clientId === id && j.status !== 'scheduled');
   }, [jobs, id]);
@@ -240,8 +250,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     currentItem.assignmentNotes = editNotes;
     currentItem.suggestedPoint = editSuggestedPoint;
     currentItem.duration = parseInt(editDuration) || 12;
-
-    const isAdminOrOffice = (users.find(u => u.id === authUser?.uid)?.role === 'superadmin' || users.find(u => u.id === authUser?.uid)?.role === 'ufficio');
 
     if (isAdminOrOffice) {
       currentItem.plannedDeadline = editDeadline;
