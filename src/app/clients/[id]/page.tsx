@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -82,12 +81,11 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
-import { format, parseISO, startOfMonth, endOfMonth, addMonths, isWithinInterval, startOfDay, endOfDay, isValid, parse } from "date-fns";
+import { format, parseISO, startOfMonth, endOfMonth, addMonths, isWithinInterval, startOfDay, endOfDay } from "date-fns";
 import { cn } from "@/lib/utils";
-import { uploadFileToStorage, deleteFileFromStorage } from "@/lib/storage-utils";
+import { uploadFileToStorage } from "@/lib/storage-utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -109,16 +107,14 @@ const DEFAULT_CHECKLIST: ChecklistItem[] = [
   { label: "Verifica azioni di monitoraggio contro agenti infestanti", status: 'conforme', notes: "" },
 ];
 
-const FREQUENCY_OPTIONS = Array.from({ length: 60 }, (_, i) => i + 1);
-
 export default function ClientDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
   const { clients, updateClient } = useClients();
   const { jobs, updateJob, addJob } = useJobs();
-  const { reports, addReport, updateReport } = useInspections();
+  const { reports, addReport } = useInspections();
   const { addNotification } = useNotifications();
-  const { services: catalogServices, categories: catalogCategories, mailSettings, companySettings, checklistTemplates, inspectionSettings } = useServices();
+  const { services: catalogServices, categories: catalogCategories, mailSettings, companySettings, inspectionSettings } = useServices();
   const { users } = useUsers();
   const { user: authUser } = useUser();
   const storage = useStorage();
@@ -666,8 +662,8 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     const ctx = canvasRef.current.getContext('2d');
     if (!ctx) return;
     const rect = canvasRef.current.getBoundingClientRect();
-    const x = (e.clientX || e.touches[0].clientX) - rect.left;
-    const y = (e.clientY || e.touches[0].clientY) - rect.top;
+    const x = (e.clientX || (e.touches && e.touches[0].clientX)) - rect.left;
+    const y = (e.clientY || (e.touches && e.touches[0].clientY)) - rect.top;
     ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.strokeStyle = '#000';
     ctx.lineTo(x, y); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x, y); setHasSignature(true);
   };
@@ -815,7 +811,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     const clientScheduledJobs = jobs.filter(j => j.clientId === selectedClient.id && j.status === 'scheduled');
                     const completed = clientScheduledJobs.flatMap(j => (j.items || []).map((it, idx) => ({ ...it, uniqueId: `${j.id}-${idx}`, jobId: j.id, itemIndex: idx, deadline: it.plannedDeadline || "", category: ['TAMPONI', 'ACQUA', 'ALIMENTI'].includes(it.serviceId) ? 'sampling' : (catalogServices.find(s=>s.id===it.serviceId)?.category || 'Altro') })))
                       .filter(m => {
-                        if (m.status !== 'completed' && m.status !== 'not_renewed' || !m.deadline) return false;
+                        if ((m.status !== 'completed' && m.status !== 'not_renewed') || !m.deadline) return false;
                         const d = parseISO(m.deadline);
                         return isWithinInterval(d, { start: startOfDay(parseISO(historyFrom)), end: endOfDay(parseISO(historyTo)) }) && (historyCategory === 'all' || m.category === historyCategory);
                       }).sort((a, b) => b.deadline.localeCompare(a.deadline));
@@ -823,7 +819,16 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     return (
                       <div className="grid grid-cols-1 gap-3">{completed.map(m => (
                         <Card key={m.uniqueId} className="p-5 border-none shadow-sm bg-white/60 rounded-2xl flex items-center justify-between group hover:bg-white transition-all">
-                          <div className="flex-1"><div className="flex items-center gap-2"><p className="font-bold text-xs text-slate-500 uppercase leading-tight line-through">{m.name}</p><Badge variant="outline" className={cn("text-[8px] font-black uppercase px-2 h-4 border-none", m.status === 'completed' ? "bg-emerald-50 text-emerald-600" : "bg-red-50 text-red-600")}>{m.status === 'completed' ? 'ESEGUITO' : 'NON RINNOVATO'}</Badge></div><div className="flex items-center gap-4 mt-2"><p className="text-[10px] text-slate-400 font-bold flex items-center gap-1.5 uppercase"><CheckCircle className="h-3 w-3" /> Evaso il: {format(parseISO(m.deadline), 'dd-MM-yyyy')}</p><span className="text-[10px] font-black text-slate-400 uppercase">Prezzo: €{m.price?.toLocaleString('it-IT')}</span></div></div>
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2">
+                              <p className={cn("font-bold text-xs uppercase leading-tight", m.status === 'completed' ? "text-slate-500 line-through" : "text-red-400")}>{m.name}</p>
+                              <Badge variant="outline" className={cn("text-[8px] font-black uppercase px-2 h-4 border-none", m.status === 'completed' ? "bg-emerald-50 text-emerald-600" : "bg-red-50 text-red-600")}>{m.status === 'completed' ? 'ESEGUITO' : 'NON RINNOVATO'}</Badge>
+                            </div>
+                            <div className="flex items-center gap-4 mt-2">
+                              <p className="text-[10px] text-slate-400 font-bold flex items-center gap-1.5 uppercase"><CheckCircle className="h-3 w-3" /> {m.status === 'completed' ? 'Evaso il:' : 'Chiuso il:'} {format(parseISO(m.deadline), 'dd-MM-yyyy')}</p>
+                              <span className="text-[10px] font-black text-slate-400 uppercase">Prezzo: €{m.price?.toLocaleString('it-IT')}</span>
+                            </div>
+                          </div>
                           <Button variant="ghost" size="icon" className="h-10 w-10 text-primary opacity-0 group-hover:opacity-100" onClick={() => openManageModal(m)}><Eye className="h-5 w-5" /></Button>
                         </Card>
                       ))}</div>
@@ -866,7 +871,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
         {/* MODALE GESTIONE SCADENZA */}
         <Dialog open={isManageModalOpen} onOpenChange={(open) => !open && setIsManageModalOpen(false)}>
-          <DialogContent className="sm:max-w-[750px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
+          <DialogContent className="sm:max-w-[750px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
               <div className="flex items-center gap-4"><div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><Settings2 className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">Gestione Tecnica Scadenza</DialogTitle><p className="text-[10px] font-black uppercase text-primary mt-1">{selectedManageItem?.jobId} • {selectedManageItem?.clientName}</p></div></div>
             </DialogHeader>
@@ -1034,7 +1039,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                               </thead>
                               <tbody>
                                 {selectedViewContract?.items?.map((item, idx) => {
-                                  const serviceInfo = catalogServices.find(s => s.id === item.serviceId);
                                   const billableQty = item.trainees && item.trainees.length > 0 ? item.trainees.filter(t => !t.isFree).length : item.qty;
                                   const adjType = selectedViewContract.adjustmentType || 'none';
                                   const adjPerc = selectedViewContract.adjustmentPercentage || 0;
@@ -1131,9 +1135,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </DialogContent>
         </Dialog>
 
-        {/* FULL WIZARD CONTRATTO (SYNC CON CONTRACTS/PAGE.TSX) */}
+        {/* FULL WIZARD CONTRATTO */}
         <Dialog open={isContractWizardOpen} onOpenChange={(open) => { setIsContractWizardOpen(open); if(!open) resetWizardState(); }}>
-          <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
+          <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
@@ -1301,9 +1305,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </DialogContent>
         </Dialog>
 
-        {/* FULL REPORT WIZARD (SYNC CON INSPECTIONS/PAGE.TSX) */}
+        {/* FULL REPORT WIZARD */}
         <Dialog open={isReportWizardOpen} onOpenChange={(open) => { setIsReportWizardOpen(open); if(!open) resetReportWizardState(); }}>
-          <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 border-none shadow-2xl overflow-hidden" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
+          <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 border-none shadow-2xl overflow-hidden">
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
               <div className="flex items-center justify-between"><div className="flex items-center gap-4"><div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><ClipboardCheck className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">Finalizzazione Verbale</DialogTitle><p className="text-[10px] font-black uppercase text-primary">Step {reportStep} di 5</p></div></div><div className="flex gap-1.5">{[1,2,3,4,5].map(s => (<div key={s} className={cn("h-2 w-10 rounded-full transition-all duration-500", s <= reportStep ? "bg-primary" : "bg-slate-200")} />))}</div></div>
             </DialogHeader>
@@ -1320,15 +1324,94 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 ))}</div></ScrollArea>
               )}
               {reportStep === 3 && (
-                <ScrollArea className="h-full p-10"><div className="max-w-5xl mx-auto space-y-12 pb-20">
-                  {[{t:'tamponi', i:FlaskConical, c:'primary'}, {t:'prelieviAcqua', i:Droplets, c:'blue-600'}, {t:'prelieviAlimenti', i:Pizza, c:'orange-600'}].map(type=>(<div key={type.t} className="space-y-6"><div className="flex items-center justify-between"><h4 className={cn("text-[10px] font-black uppercase flex items-center gap-2 tracking-widest text-"+type.c)}><type.i className="h-4 w-4" /> {type.t.toUpperCase()}</h4><Button variant="outline" size="sm" className="rounded-xl h-9 font-bold" onClick={() => setInspectionData({ ...inspectionData, [type.t]: [...(inspectionData as any)[type.t], { id: `S-${Date.now()}`, analysisName: "", time: "09:00", pointDescription: "" }] })}><Plus className="h-3 w-3 mr-1.5" /> Aggiungi</Button></div><div className="grid gap-4">{(inspectionData as any)[type.t].map((s:any, i:number) => (
-                    <Card key={s.id} className="p-6 rounded-3xl bg-white shadow-lg border-none relative group"><Button variant="ghost" size="icon" className="absolute top-2 right-2 h-8 w-8 text-destructive opacity-0 group-hover:opacity-100" onClick={() => setInspectionData({ ...inspectionData, [type.t]: (inspectionData as any)[type.t].filter((item:any) => item.id !== s.id) })}><Trash2 className="h-4 w-4" /></Button><div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                      <div className="space-y-1.5"><Label className="text-[9px] uppercase font-black">Analisi</Label><Select value={s.analysisId} onValueChange={(v) => { const name = (inspectionSettings as any)[type.t].find((x:any) => x.id === v)?.name || ""; const nl = [...(inspectionData as any)[type.t]]; nl[i] = { ...nl[i], analysisId: v, analysisName: name }; setInspectionData({ ...inspectionData, [type.t]: nl }); }}><SelectTrigger className="rounded-xl bg-slate-50 border-none"><SelectValue placeholder="Seleziona..." /></SelectTrigger><SelectContent>{(inspectionSettings as any)[type.t].map((a:any) => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</Select></div>
-                      <div className="space-y-1.5"><Label className="text-[9px] uppercase font-black">Punto</Label><Input placeholder="es. Bancone..." value={s.pointDescription || ""} onChange={(e) => { const nl = [...(inspectionData as any)[type.t]]; nl[i].pointDescription = e.target.value; setInspectionData({ ...inspectionData, [type.t]: nl }); }} className="rounded-xl bg-slate-50 border-none" /></div>
-                      <div className="space-y-1.5"><Label className="text-[9px] uppercase font-black">Ora</Label><Input type="time" value={s.time || ""} onChange={(e) => { const nl = [...(inspectionData as any)[type.t]]; nl[i].time = e.target.value; setInspectionData({ ...inspectionData, [type.t]: nl }); }} className="rounded-xl bg-slate-50 border-none" /></div>
-                    </div></Card>
-                  ))}</div></div>))}
-                </div></ScrollArea>
+                <ScrollArea className="h-full p-10">
+                  <div className="max-w-5xl mx-auto space-y-12 pb-20">
+                    {[
+                      {t:'tamponi', i:FlaskConical, c:'primary'}, 
+                      {t:'prelieviAcqua', i:Droplets, c:'blue-600'}, 
+                      {t:'prelieviAlimenti', i:Pizza, c:'orange-600'}
+                    ].map(type => (
+                      <div key={type.t} className="space-y-6">
+                        <div className="flex items-center justify-between">
+                          <h4 className={cn("text-[10px] font-black uppercase flex items-center gap-2 tracking-widest text-"+type.c)}>
+                            <type.i className="h-4 w-4" /> {type.t.toUpperCase()}
+                          </h4>
+                          <Button 
+                            variant="outline" 
+                            size="sm" 
+                            className="rounded-xl h-9 font-bold" 
+                            onClick={() => setInspectionData({ ...inspectionData, [type.t]: [...(inspectionData as any)[type.t], { id: `S-${Date.now()}`, analysisName: "", time: "09:00", pointDescription: "" }] })}
+                          >
+                            <Plus className="h-3 w-3 mr-1.5" /> Aggiungi
+                          </Button>
+                        </div>
+                        <div className="grid gap-4">
+                          {(inspectionData as any)[type.t].map((s:any, i:number) => (
+                            <Card key={s.id} className="p-6 rounded-3xl bg-white shadow-lg border-none relative group">
+                              <Button 
+                                variant="ghost" 
+                                size="icon" 
+                                className="absolute top-2 right-2 h-8 w-8 text-destructive opacity-0 group-hover:opacity-100" 
+                                onClick={() => setInspectionData({ ...inspectionData, [type.t]: (inspectionData as any)[type.t].filter((item:any) => item.id !== s.id) })}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div className="space-y-1.5">
+                                  <Label className="text-[9px] uppercase font-black">Analisi</Label>
+                                  <Select 
+                                    value={s.analysisId} 
+                                    onValueChange={(v) => { 
+                                      const name = (inspectionSettings as any)[type.t].find((x:any) => x.id === v)?.name || ""; 
+                                      const nl = [...(inspectionData as any)[type.t]]; 
+                                      nl[i] = { ...nl[i], analysisId: v, analysisName: name }; 
+                                      setInspectionData({ ...inspectionData, [type.t]: nl }); 
+                                    }}
+                                  >
+                                    <SelectTrigger className="rounded-xl bg-slate-50 border-none">
+                                      <SelectValue placeholder="Seleziona..." />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {(inspectionSettings as any)[type.t].map((a:any) => (
+                                        <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>
+                                      ))}
+                                    </SelectContent>
+                                  </Select>
+                                </div>
+                                <div className="space-y-1.5">
+                                  <Label className="text-[9px] uppercase font-black">Punto</Label>
+                                  <Input 
+                                    placeholder="es. Bancone..." 
+                                    value={s.pointDescription || ""} 
+                                    onChange={(e) => { 
+                                      const nl = [...(inspectionData as any)[type.t]]; 
+                                      nl[i].pointDescription = e.target.value; 
+                                      setInspectionData({ ...inspectionData, [type.t]: nl }); 
+                                    }} 
+                                    className="rounded-xl bg-slate-50 border-none" 
+                                  />
+                                </div>
+                                <div className="space-y-1.5">
+                                  <Label className="text-[9px] uppercase font-black">Ora</Label>
+                                  <Input 
+                                    type="time" 
+                                    value={s.time || ""} 
+                                    onChange={(e) => { 
+                                      const nl = [...(inspectionData as any)[type.t]]; 
+                                      nl[i].time = e.target.value; 
+                                      setInspectionData({ ...inspectionData, [type.t]: nl }); 
+                                    }} 
+                                    className="rounded-xl bg-slate-50 border-none" 
+                                  />
+                                </div>
+                              </div>
+                            </Card>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </ScrollArea>
               )}
               {reportStep === 4 && (
                 <div className="h-full p-10 flex flex-col gap-6"><div className="flex items-center justify-between"><div><h3 className="text-xl font-black uppercase tracking-tight">Appunti di Ispezione</h3></div><Button variant="outline" className="rounded-xl font-bold gap-2 h-11 bg-white shadow-sm" onClick={() => handleAiPopulate(reportNotes)} disabled={isSuggesting}>{isSuggesting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />} Ottimizza AI</Button></div><Textarea placeholder="Scrivi qui i tuoi appunti..." className="flex-1 text-lg p-8 border-none bg-white rounded-[2rem] shadow-xl resize-none" value={reportNotes} onChange={(e) => setReportNotes(e.target.value)} /></div>
@@ -1350,7 +1433,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
         {/* Modal Selezione Corsisti */}
         <Dialog open={isTraineeSelectionModalOpen} onOpenChange={setIsTraineeSelectionModalOpen}>
-          <DialogContent className="sm:max-w-[600px] h-[80vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
+          <DialogContent className="sm:max-w-[600px] h-[80vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0"><div className="flex items-center gap-4"><div className="p-3 bg-blue-600 text-white rounded-2xl shadow-lg"><Import className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">Copia Corsisti</DialogTitle></div></div></DialogHeader>
             <div className="flex-1 overflow-y-auto p-8"><div className="space-y-4">
               {availableSelectionTrainees.map((entry) => (
@@ -1436,3 +1519,4 @@ function DocumentSection({ section, formData, selectedClient, isUploading, setIs
     </div>
   );
 }
+
