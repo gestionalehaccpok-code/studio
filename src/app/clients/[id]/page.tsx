@@ -123,6 +123,17 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const [isUploading, setIsUploading] = useState(false);
   const [formData, setFormData] = useState<Partial<Client>>({});
   
+  // Identifica l'utente corrente per il filtraggio dei dati
+  const currentUserProfile = useMemo(() => {
+    if (!authUser) return null;
+    return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
+  }, [authUser, users]);
+
+  const isAdminOrOffice = useMemo(() => {
+    if (!currentUserProfile) return false;
+    return currentUserProfile.role === 'superadmin' || currentUserProfile.role === 'ufficio' || currentUserProfile.email === 'vinsystem@chemichal.net';
+  }, [currentUserProfile]);
+
   // Selection State for Bulk Actions
   const [selectedMovementIds, setSelectedMovementIds] = useState<string[]>([]);
   
@@ -140,11 +151,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const [historyFrom, setHistoryFrom] = useState(format(startOfMonth(addMonths(new Date(), -6)), 'yyyy-MM-dd'));
   const [historyTo, setHistoryTo] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [historyCategory, setHistoryCategory] = useState("all");
-
-  const isAdminOrOffice = useMemo(() => {
-    if (!currentUserProfile) return false;
-    return currentUserProfile.role === 'superadmin' || currentUserProfile.role === 'ufficio' || currentUserProfile.email === 'vinsystem@chemichal.net';
-  }, [currentUserProfile]);
 
   // Management Modal State
   const [isManageModalOpen, setIsManageModalOpen] = useState(false);
@@ -222,11 +228,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   }, []);
 
   const selectedClient = useMemo(() => clients.find(c => c.id === id), [clients, id]);
-
-  const currentUserProfile = useMemo(() => {
-    if (!authUser) return null;
-    return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
-  }, [authUser, users]);
 
   const clientContracts = useMemo(() => {
     return jobs.filter(j => j.clientId === id && j.status !== 'scheduled');
