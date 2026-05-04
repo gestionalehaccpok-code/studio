@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -25,7 +24,8 @@ import {
   Check,
   Calendar,
   Layers,
-  Filter
+  Filter,
+  Globe
 } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -75,10 +75,9 @@ const REGIONS = Object.values(PROVINCE_TO_REGION).filter((v, i, a) => a.indexOf(
 
 export default function ClientsPage() {
   const { clients, isLoading: isClientsLoading, addClient, updateClient, deleteClient } = useClients();
-  const { jobs, deleteJobs } = useJobs();
+  const { jobs } = useJobs();
   const { users, isLoading: isUsersLoading } = useUsers();
-  const { reports, deleteReports } = useInspections();
-  const { services: catalogServices, categories } = useServices();
+  const { services: catalogServices } = useServices();
   const { user: authUser } = useUser();
   const { toast } = useToast();
   const router = useRouter();
@@ -111,14 +110,6 @@ export default function ClientsPage() {
     return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
   }, [authUser, users]);
 
-  const myIdentityAliases = useMemo(() => {
-    if (!authUser || !users.length) return [];
-    const email = authUser.email?.toLowerCase();
-    return users
-      .filter(u => u.email.toLowerCase() === email || u.id === authUser.uid)
-      .map(u => u.id);
-  }, [authUser, users]);
-
   const isAdminOrOffice = useMemo(() => {
     if (!currentUserProfile) return false;
     return currentUserProfile.role === 'superadmin' || currentUserProfile.role === 'ufficio' || currentUserProfile.email === 'vinsystem@chemichal.net';
@@ -127,15 +118,13 @@ export default function ClientsPage() {
   const baseAccessibleClients = useMemo(() => {
     if (!currentUserProfile || isClientsLoading || isUsersLoading) return [];
     if (isAdminOrOffice) return clients;
-    const role = currentUserProfile.role;
-    const myIds = myIdentityAliases;
+    
+    const myId = currentUserProfile.id;
     const managedIds = currentUserProfile.managedConsultantIds || [];
-    const teamEmails = users.filter(u => managedIds.includes(u.id)).map(u => u.email.toLowerCase());
-    const teamAliases = users.filter(u => teamEmails.includes(u.email.toLowerCase()) || managedIds.includes(u.id)).map(u => u.id);
-    const fullTeamIds = Array.from(new Set([...myIds, ...teamAliases]));
-    if (role === 'capo area') return clients.filter(c => (c.assignedUserIds || []).some(id => fullTeamIds.includes(id)));
-    return clients.filter(c => (c.assignedUserIds || []).some(id => myIds.includes(id)));
-  }, [clients, currentUserProfile, isAdminOrOffice, myIdentityAliases, users, isClientsLoading, isUsersLoading]);
+    const teamIds = [myId, ...managedIds];
+    
+    return clients.filter(c => (c.assignedUserIds || []).some(id => teamIds.includes(id)));
+  }, [clients, currentUserProfile, isAdminOrOffice, isClientsLoading, isUsersLoading]);
 
   const availableProvinces = useMemo(() => {
     const list = baseAccessibleClients;
@@ -145,16 +134,15 @@ export default function ClientsPage() {
 
   const availableCities = useMemo(() => {
     const list = baseAccessibleClients;
-    if (provinceFilter === "all") return Array.from(new Set(list.map(c => c.city).filter(Boolean))).sort();
-    return Array.from(new Set(list.filter(c => c.province?.toUpperCase() === provinceFilter).map(c => c.city).filter(Boolean))).sort();
-  }, [baseAccessibleClients, provinceFilter]);
-
-  const clientStats = useMemo(() => {
-    return {
-      active: baseAccessibleClients.filter(c => !c.isArchived).length,
-      archived: baseAccessibleClients.filter(c => c.isArchived).length
-    };
-  }, [baseAccessibleClients]);
+    let filtered = list;
+    if (regionFilter !== "all") {
+      filtered = filtered.filter(c => PROVINCE_TO_REGION[c.province?.toUpperCase() || ""] === regionFilter);
+    }
+    if (provinceFilter !== "all") {
+      filtered = filtered.filter(c => c.province?.toUpperCase() === provinceFilter);
+    }
+    return Array.from(new Set(filtered.map(c => c.city).filter(Boolean))).sort();
+  }, [baseAccessibleClients, regionFilter, provinceFilter]);
 
   const filteredClientsList = useMemo(() => {
     const listByTab = activeTab === 'active' 
@@ -165,10 +153,10 @@ export default function ClientsPage() {
 
     return listByTab.filter(c => {
       const matchesSearch = !term || c.name.toLowerCase().includes(term) || (c.vatNumber || "").includes(term);
-      const matchesCity = cityFilter === "all" || c.city === cityFilter;
       const matchesRegion = regionFilter === "all" || (PROVINCE_TO_REGION[c.province?.toUpperCase()] || "") === regionFilter;
-      const matchesUser = userFilter === "all" ? true : userFilter === "unassigned" ? (c.assignedUserIds || []).length === 0 : (c.assignedUserIds || []).includes(userFilter);
       const matchesProvince = provinceFilter === "all" || c.province?.toUpperCase() === provinceFilter;
+      const matchesCity = cityFilter === "all" || c.city === cityFilter;
+      const matchesUser = userFilter === "all" ? true : (c.assignedUserIds || []).includes(userFilter);
       
       let matchesDate = true;
       if (dateFrom || dateTo) {
@@ -179,9 +167,9 @@ export default function ClientsPage() {
           matchesDate = isWithinInterval(clientDate, { start, end });
         } else matchesDate = false;
       }
-      return matchesSearch && matchesCity && matchesRegion && matchesUser && matchesProvince && matchesDate;
+      return matchesSearch && matchesRegion && matchesProvince && matchesCity && matchesUser && matchesDate;
     }).sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
-  }, [baseAccessibleClients, activeTab, searchQuery, cityFilter, regionFilter, userFilter, provinceFilter, dateFrom, dateTo]);
+  }, [baseAccessibleClients, activeTab, searchQuery, regionFilter, provinceFilter, cityFilter, userFilter, dateFrom, dateTo]);
 
   const paginatedClients = useMemo(() => {
     const startIndex = (currentPage - 1) * pageSize;
@@ -192,26 +180,23 @@ export default function ClientsPage() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, cityFilter, userFilter, regionFilter, provinceFilter, activeTab, pageSize, dateFrom, dateTo]);
+  }, [searchQuery, regionFilter, provinceFilter, cityFilter, userFilter, activeTab, pageSize, dateFrom, dateTo]);
 
   const handleSaveClient = () => {
     if (!formData.name || !formData.vatNumber || !formData.email) {
       toast({ title: "Attenzione", description: "Compila i campi obbligatori.", variant: "destructive" });
       return;
     }
-    let finalAssignedIds = [...(formData.assignedUserIds || [])];
-    if (currentUserProfile && (currentUserProfile.role === 'consulente' || currentUserProfile.role === 'capo area')) {
-      if (!finalAssignedIds.includes(currentUserProfile.id)) finalAssignedIds.push(currentUserProfile.id);
-    }
     const clientData: Client = {
       ...formData,
-      assignedUserIds: finalAssignedIds,
       id: `CLI-${Date.now()}`,
-      orgChart: [],
-      documents: [],
+      createdAt: new Date().toISOString(),
       isArchived: false,
-      createdAt: new Date().toISOString()
+      contractIds: [],
+      documents: [],
+      orgChart: []
     } as Client;
+    
     addClient(JSON.parse(JSON.stringify(clientData)));
     toast({ title: "Cliente Registrato" });
     setIsAddModalOpen(false);
@@ -247,7 +232,8 @@ export default function ClientsPage() {
 
         <Card className="shadow-sm border-none bg-white p-6">
           <div className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 items-end">
+            {/* RIGA 1: Ricerca e Filtri Geografici */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
               <div className="space-y-1.5 lg:col-span-2">
                 <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Cerca Cliente</Label>
                 <div className="relative">
@@ -271,16 +257,20 @@ export default function ClientsPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 items-end">
+            {/* RIGA 2: Città e Periodo */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
               <div className="space-y-1.5">
-                <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Città</Label>
-                <Select value={cityFilter} onValueChange={setCityFilter} disabled={provinceFilter === 'all'}>
-                  <SelectTrigger className="h-11 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs font-bold"><SelectValue placeholder="Tutte" /></SelectTrigger>
-                  <SelectContent><SelectItem value="all">Tutte le città</SelectItem>{availableCities.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
+                <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Città / Comune</Label>
+                <Select value={cityFilter} onValueChange={setCityFilter} disabled={provinceFilter === 'all' && regionFilter === 'all'}>
+                  <SelectTrigger className="h-11 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs font-bold"><SelectValue placeholder="Tutte le città" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tutte le città</SelectItem>
+                    {availableCities.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                  </SelectContent>
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Periodo Ins. Dal</Label>
+                <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Inserito Dal</Label>
                 <div className="relative">
                   <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                   <Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-11 pl-9 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs font-bold" />
@@ -293,9 +283,9 @@ export default function ClientsPage() {
                   <Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-11 pl-9 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs font-bold" />
                 </div>
               </div>
-              <div className="flex gap-2">
-                <Button variant="ghost" className="flex-1 h-11 uppercase font-black text-[10px] gap-2" onClick={() => { setSearchQuery(""); setRegionFilter("all"); setProvinceFilter("all"); setCityFilter("all"); setDateFrom(""); setDateTo(""); setUserFilter("all"); }}>
-                  <X className="h-3 w-3" /> Reset Filtri
+              <div className="flex gap-2 h-11">
+                <Button variant="ghost" className="flex-1 h-full uppercase font-black text-[10px] gap-2" onClick={() => { setSearchQuery(""); setRegionFilter("all"); setProvinceFilter("all"); setCityFilter("all"); setDateFrom(""); setDateTo(""); setUserFilter("all"); }}>
+                  <X className="h-3 w-3" /> Reset
                 </Button>
               </div>
             </div>
@@ -304,8 +294,8 @@ export default function ClientsPage() {
 
         <Tabs value={activeTab} onValueChange={(v: any) => setActiveTab(v)} className="space-y-6">
           <TabsList className="bg-white border p-1 h-12 shadow-sm rounded-xl">
-            <TabsTrigger value="active" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">Clienti Attivi ({clientStats.active})</TabsTrigger>
-            <TabsTrigger value="archived" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">Archivio Storico ({clientStats.archived})</TabsTrigger>
+            <TabsTrigger value="active" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">Clienti Attivi</TabsTrigger>
+            <TabsTrigger value="archived" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">Archivio</TabsTrigger>
           </TabsList>
 
           <Card className="shadow-sm border-none bg-white overflow-hidden">
@@ -322,7 +312,7 @@ export default function ClientsPage() {
                 </TableHeader>
                 <TableBody>
                   {paginatedClients.map((client) => {
-                    const clientJobs = jobs.filter(j => j.clientId === client.id && j.status !== 'draft');
+                    const clientJobs = jobs.filter(j => j.clientId === client.id && (j.status === 'active' || j.status === 'scheduled'));
                     const serviceCategories = Array.from(new Set(
                       clientJobs.flatMap(j => (j.items || []).map(item => 
                         catalogServices.find(s => s.id === item.serviceId)?.category || "Altro"
