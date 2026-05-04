@@ -22,7 +22,10 @@ import {
   ArchiveRestore,
   MapPin,
   Copy,
-  Check
+  Check,
+  Calendar,
+  Layers,
+  Filter
 } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -43,6 +46,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { format, parseISO, isWithinInterval, startOfDay, endOfDay } from "date-fns";
+import { cn } from "@/lib/utils";
 
 const PROVINCE_TO_REGION: Record<string, string> = {
   'CH': 'Abruzzo', 'AQ': 'Abruzzo', 'PE': 'Abruzzo', 'TE': 'Abruzzo',
@@ -74,7 +78,7 @@ export default function ClientsPage() {
   const { jobs, deleteJobs } = useJobs();
   const { users, isLoading: isUsersLoading } = useUsers();
   const { reports, deleteReports } = useInspections();
-  const { services: catalogServices } = useServices();
+  const { services: catalogServices, categories } = useServices();
   const { user: authUser } = useUser();
   const { toast } = useToast();
   const router = useRouter();
@@ -87,12 +91,10 @@ export default function ClientsPage() {
   const [pageSize, setPageSize] = useState(10);
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [groupFilter, setGroupFilter] = useState("");
-  const [cityFilter, setCityFilter] = useState("");
   const [userFilter, setUserFilter] = useState("all");
   const [regionFilter, setRegionFilter] = useState("all");
   const [provinceFilter, setProvinceFilter] = useState("all");
-  const [serviceFilter, setServiceFilter] = useState("all");
+  const [cityFilter, setCityFilter] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
 
@@ -135,6 +137,18 @@ export default function ClientsPage() {
     return clients.filter(c => (c.assignedUserIds || []).some(id => myIds.includes(id)));
   }, [clients, currentUserProfile, isAdminOrOffice, myIdentityAliases, users, isClientsLoading, isUsersLoading]);
 
+  const availableProvinces = useMemo(() => {
+    const list = baseAccessibleClients;
+    if (regionFilter === "all") return Array.from(new Set(list.map(c => c.province?.toUpperCase()).filter(Boolean))).sort();
+    return Array.from(new Set(list.filter(c => PROVINCE_TO_REGION[c.province?.toUpperCase() || ""] === regionFilter).map(c => c.province?.toUpperCase()).filter(Boolean))).sort();
+  }, [baseAccessibleClients, regionFilter]);
+
+  const availableCities = useMemo(() => {
+    const list = baseAccessibleClients;
+    if (provinceFilter === "all") return Array.from(new Set(list.map(c => c.city).filter(Boolean))).sort();
+    return Array.from(new Set(list.filter(c => c.province?.toUpperCase() === provinceFilter).map(c => c.city).filter(Boolean))).sort();
+  }, [baseAccessibleClients, provinceFilter]);
+
   const clientStats = useMemo(() => {
     return {
       active: baseAccessibleClients.filter(c => !c.isArchived).length,
@@ -151,18 +165,11 @@ export default function ClientsPage() {
 
     return listByTab.filter(c => {
       const matchesSearch = !term || c.name.toLowerCase().includes(term) || (c.vatNumber || "").includes(term);
-      const matchesGroup = !groupFilter || (c.groupName || "").toLowerCase().includes(groupFilter.toLowerCase());
-      const matchesCity = !cityFilter || (c.city || "").toLowerCase().includes(cityFilter.toLowerCase());
-      const clientRegion = PROVINCE_TO_REGION[c.province?.toUpperCase()] || "";
-      const matchesRegion = regionFilter === "all" || clientRegion === regionFilter;
+      const matchesCity = cityFilter === "all" || c.city === cityFilter;
+      const matchesRegion = regionFilter === "all" || (PROVINCE_TO_REGION[c.province?.toUpperCase()] || "") === regionFilter;
       const matchesUser = userFilter === "all" ? true : userFilter === "unassigned" ? (c.assignedUserIds || []).length === 0 : (c.assignedUserIds || []).includes(userFilter);
       const matchesProvince = provinceFilter === "all" || c.province?.toUpperCase() === provinceFilter;
-      let matchesService = true;
-      if (serviceFilter !== "all") {
-        const clientJobs = jobs.filter(j => j.clientId === c.id);
-        const clientCategories = clientJobs.flatMap(j => (j.items || []).map(item => catalogServices.find(s => s.id === item.serviceId)?.category)).filter(Boolean);
-        matchesService = clientCategories.includes(serviceFilter);
-      }
+      
       let matchesDate = true;
       if (dateFrom || dateTo) {
         const clientDate = c.createdAt ? parseISO(c.createdAt) : null;
@@ -172,9 +179,9 @@ export default function ClientsPage() {
           matchesDate = isWithinInterval(clientDate, { start, end });
         } else matchesDate = false;
       }
-      return matchesSearch && matchesGroup && matchesCity && matchesRegion && matchesUser && matchesProvince && matchesService && matchesDate;
+      return matchesSearch && matchesCity && matchesRegion && matchesUser && matchesProvince && matchesDate;
     }).sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
-  }, [baseAccessibleClients, activeTab, searchQuery, groupFilter, cityFilter, regionFilter, userFilter, provinceFilter, serviceFilter, dateFrom, dateTo, jobs, catalogServices]);
+  }, [baseAccessibleClients, activeTab, searchQuery, cityFilter, regionFilter, userFilter, provinceFilter, dateFrom, dateTo]);
 
   const paginatedClients = useMemo(() => {
     const startIndex = (currentPage - 1) * pageSize;
@@ -185,7 +192,7 @@ export default function ClientsPage() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, groupFilter, cityFilter, userFilter, regionFilter, provinceFilter, serviceFilter, activeTab, pageSize]);
+  }, [searchQuery, cityFilter, userFilter, regionFilter, provinceFilter, activeTab, pageSize, dateFrom, dateTo]);
 
   const handleSaveClient = () => {
     if (!formData.name || !formData.vatNumber || !formData.email) {
@@ -238,105 +245,169 @@ export default function ClientsPage() {
           </Button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          <Card className="bg-white border-none shadow-sm overflow-hidden group">
-            <div className="p-6 flex items-center justify-between">
-              <div className="space-y-1"><p className="text-[10px] font-black uppercase text-blue-600 tracking-widest">Clienti Attivi</p><p className="text-3xl font-black text-slate-800">{clientStats.active}</p></div>
-              <div className="p-4 bg-blue-50 text-blue-600 rounded-2xl shadow-sm"><Building2 className="h-8 w-8" /></div>
-            </div>
-          </Card>
-          <Card className="bg-white border-none shadow-sm overflow-hidden group">
-            <div className="p-6 flex items-center justify-between">
-              <div className="space-y-1"><p className="text-[10px] font-black uppercase text-slate-500 tracking-widest">Archivio Storico</p><p className="text-3xl font-black text-slate-800">{clientStats.archived}</p></div>
-              <div className="p-4 bg-slate-50 text-slate-500 rounded-2xl shadow-sm"><Archive className="h-8 w-8" /></div>
-            </div>
-          </Card>
-        </div>
-
-        {isClientsLoading || isUsersLoading ? (
-          <div className="flex items-center justify-center h-64 bg-white rounded-3xl shadow-sm"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-        ) : (
-          <>
-            <Card className="shadow-sm border-none bg-white p-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-end">
-                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Cerca Cliente</Label><div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Ragione sociale o P.IVA..." className="pl-9 h-10 border-none bg-slate-50 shadow-inner rounded-xl text-xs font-bold" value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} /></div></div>
-                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Regione</Label><Select value={regionFilter} onValueChange={(v) => { setRegionFilter(v); setProvinceFilter("all"); }}><SelectTrigger className="h-10 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutte" /></SelectTrigger><SelectContent><SelectItem value="all">Tutte le regioni</SelectItem>{REGIONS.map(r => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent></Select></div>
-                {isAdminOrOffice && (
-                  <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Consulente</Label><Select value={userFilter} onValueChange={setUserFilter}><SelectTrigger className="h-10 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs"><SelectValue placeholder="Tutti" /></SelectTrigger><SelectContent><SelectItem value="all">Tutti i consulenti</SelectItem>{users.filter(u => u.role === 'consulente' || u.role === 'capo area').map(u => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}</SelectContent></Select></div>
-                )}
+        <Card className="shadow-sm border-none bg-white p-6">
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 items-end">
+              <div className="space-y-1.5 lg:col-span-2">
+                <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Cerca Cliente</Label>
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input placeholder="Ragione sociale o P.IVA..." className="pl-9 h-11 border-none bg-slate-50 shadow-inner rounded-xl text-sm font-bold" value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} />
+                </div>
               </div>
-            </Card>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Regione</Label>
+                <Select value={regionFilter} onValueChange={(v) => { setRegionFilter(v); setProvinceFilter("all"); setCityFilter("all"); }}>
+                  <SelectTrigger className="h-11 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs font-bold"><SelectValue placeholder="Tutte" /></SelectTrigger>
+                  <SelectContent><SelectItem value="all">Tutte le regioni</SelectItem>{REGIONS.map(r => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Provincia</Label>
+                <Select value={provinceFilter} onValueChange={(v) => { setProvinceFilter(v); setCityFilter("all"); }} disabled={regionFilter === 'all'}>
+                  <SelectTrigger className="h-11 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs font-bold"><SelectValue placeholder="Tutte" /></SelectTrigger>
+                  <SelectContent><SelectItem value="all">Tutte le province</SelectItem>{availableProvinces.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+            </div>
 
-            <Tabs value={activeTab} onValueChange={(v: any) => setActiveTab(v)} className="space-y-6">
-              <TabsList className="bg-white border p-1 h-12 shadow-sm rounded-xl">
-                <TabsTrigger value="active" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">Clienti Attivi ({clientStats.active})</TabsTrigger>
-                <TabsTrigger value="archived" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">Archivio Storico ({clientStats.archived})</TabsTrigger>
-              </TabsList>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 items-end">
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Città</Label>
+                <Select value={cityFilter} onValueChange={setCityFilter} disabled={provinceFilter === 'all'}>
+                  <SelectTrigger className="h-11 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs font-bold"><SelectValue placeholder="Tutte" /></SelectTrigger>
+                  <SelectContent><SelectItem value="all">Tutte le città</SelectItem>{availableCities.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Periodo Ins. Dal</Label>
+                <div className="relative">
+                  <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                  <Input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="h-11 pl-9 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs font-bold" />
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Al</Label>
+                <div className="relative">
+                  <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                  <Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-11 pl-9 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs font-bold" />
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <Button variant="ghost" className="flex-1 h-11 uppercase font-black text-[10px] gap-2" onClick={() => { setSearchQuery(""); setRegionFilter("all"); setProvinceFilter("all"); setCityFilter("all"); setDateFrom(""); setDateTo(""); setUserFilter("all"); }}>
+                  <X className="h-3 w-3" /> Reset Filtri
+                </Button>
+              </div>
+            </div>
+          </div>
+        </Card>
 
-              <Card className="shadow-sm border-none bg-white overflow-hidden">
-                <CardContent className="p-0">
-                  <Table>
-                    <TableHeader><TableRow className="bg-slate-50/50 h-12"><TableHead className="font-bold uppercase text-[10px] pl-6">Data Ins.</TableHead><TableHead className="font-bold uppercase text-[10px]">Ragione Sociale / Sede</TableHead><TableHead className="font-bold uppercase text-[10px]">Gestito Da</TableHead><TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead></TableRow></TableHeader>
-                    <TableBody>
-                      {paginatedClients.map((client) => (
-                        <TableRow key={client.id} className="hover:bg-slate-50/50 transition-colors h-16 group">
-                          <TableCell className="pl-6"><span className="text-xs font-bold text-slate-600">{client.createdAt ? format(parseISO(client.createdAt), 'dd-MM-yyyy') : '—'}</span></TableCell>
-                          <TableCell><div className="flex flex-col py-2"><span className="font-black text-sm text-slate-800 uppercase tracking-tight">{client.name}</span><div className="flex items-center gap-1.5 mt-1"><MapPin className="h-3 w-3 text-slate-400" /><span className="text-[10px] font-bold text-slate-500 uppercase">{client.address}, {client.city} ({client.province})</span></div></div></TableCell>
-                          <TableCell>
-                            <div className="flex flex-col gap-0.5">
-                              {(client.assignedUserIds || []).map(uid => {
-                                const u = users.find(x => x.id === uid);
-                                if (u && (u.role === 'consulente' || u.role === 'capo area')) return <span key={uid} className="text-[10px] font-black text-slate-600 uppercase tracking-tight">{u.name}</span>;
-                                return null;
-                              })}
+        <Tabs value={activeTab} onValueChange={(v: any) => setActiveTab(v)} className="space-y-6">
+          <TabsList className="bg-white border p-1 h-12 shadow-sm rounded-xl">
+            <TabsTrigger value="active" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">Clienti Attivi ({clientStats.active})</TabsTrigger>
+            <TabsTrigger value="archived" className="rounded-lg gap-2 font-bold px-6 data-[state=active]:bg-primary data-[state=active]:text-white">Archivio Storico ({clientStats.archived})</TabsTrigger>
+          </TabsList>
+
+          <Card className="shadow-sm border-none bg-white overflow-hidden">
+            <CardContent className="p-0">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-slate-50/50 h-12">
+                    <TableHead className="font-bold uppercase text-[10px] pl-6">Data Ins.</TableHead>
+                    <TableHead className="font-bold uppercase text-[10px]">Ragione Sociale / Sede</TableHead>
+                    <TableHead className="font-bold uppercase text-[10px]">Servizi Attivi</TableHead>
+                    <TableHead className="font-bold uppercase text-[10px]">Gestito Da</TableHead>
+                    <TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {paginatedClients.map((client) => {
+                    const clientJobs = jobs.filter(j => j.clientId === client.id && j.status !== 'draft');
+                    const serviceCategories = Array.from(new Set(
+                      clientJobs.flatMap(j => (j.items || []).map(item => 
+                        catalogServices.find(s => s.id === item.serviceId)?.category || "Altro"
+                      ))
+                    )).filter(Boolean).sort();
+
+                    return (
+                      <TableRow key={client.id} className="hover:bg-slate-50/50 transition-colors h-20 group">
+                        <TableCell className="pl-6"><span className="text-[10px] font-bold text-slate-500">{client.createdAt ? format(parseISO(client.createdAt), 'dd-MM-yyyy') : '—'}</span></TableCell>
+                        <TableCell>
+                          <div className="flex flex-col py-2">
+                            <span className="font-black text-sm text-slate-800 uppercase tracking-tight">{client.name}</span>
+                            <div className="flex items-center gap-1.5 mt-1">
+                              <MapPin className="h-3 w-3 text-slate-400" />
+                              <span className="text-[10px] font-bold text-slate-500 uppercase">{client.address}, {client.city} ({client.province})</span>
                             </div>
-                          </TableCell>
-                          <TableCell className="text-right pr-6">
-                            <div className="flex justify-end gap-1">
-                              <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => router.push(`/clients/${client.id}`)} title="Dettaglio Completo"><Eye className="h-4 w-4" /></Button>
-                              <AlertDialog>
-                                <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-blue-600" title="Duplica"><Copy className="h-4 w-4" /></Button></AlertDialogTrigger>
-                                <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
-                                  <AlertDialogHeader><AlertDialogTitle className="text-2xl font-black">Duplica Cliente</AlertDialogTitle><AlertDialogDescription>Copia anagrafica di {client.name}. Confermi?</AlertDialogDescription></AlertDialogHeader>
-                                  <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-3xl border-t flex gap-2"><AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel><AlertDialogAction onClick={() => handleDuplicateClient(client)} className="bg-blue-600 rounded-xl font-black px-8">Duplica Ora</AlertDialogAction></AlertDialogFooter>
-                                </AlertDialogContent>
-                              </AlertDialog>
-                              {isAdminOrOffice && (
-                                activeTab === 'active' ? (
-                                  <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500" onClick={() => handleArchiveClient(client.id, true)} title="Archivia"><Archive className="h-4 w-4" /></Button>
-                                ) : (
-                                  <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600" onClick={() => handleArchiveClient(client.id, false)} title="Ripristina"><ArchiveRestore className="h-4 w-4" /></Button>
-                                )
-                              )}
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                  <div className="p-6 border-t bg-slate-50/30 flex items-center justify-between">
-                    <div className="text-xs font-bold text-slate-500">Mostrati {paginatedClients.length} di {filteredClientsList.length} clienti</div>
-                    <div className="flex items-center gap-2">
-                      <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setCurrentPage(1)} disabled={currentPage === 1}><ChevronsLeft className="h-4 w-4" /></Button>
-                      <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))} disabled={currentPage === 1}><ChevronLeft className="h-4 w-4" /></Button>
-                      <div className="flex items-center gap-1 mx-2"><span className="text-xs font-black text-primary">{currentPage}</span><span className="text-xs font-bold text-slate-400">/</span><span className="text-xs font-bold text-slate-400">{totalPages || 1}</span></div>
-                      <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))} disabled={currentPage === totalPages || totalPages === 0}><ChevronRight className="h-4 w-4" /></Button>
-                      <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages || totalPages === 0}><ChevronsRight className="h-4 w-4" /></Button>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </Tabs>
-          </>
-        )}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex flex-wrap gap-1 max-w-[250px]">
+                            {serviceCategories.length > 0 ? serviceCategories.map((cat, idx) => (
+                              <Badge key={idx} variant="outline" className="bg-primary/5 text-primary border-primary/10 text-[8px] font-black uppercase px-1.5 h-4">
+                                {cat}
+                              </Badge>
+                            )) : (
+                              <span className="text-[9px] font-medium text-slate-300 italic uppercase">Nessun servizio</span>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex flex-col gap-0.5">
+                            {(client.assignedUserIds || []).map(uid => {
+                              const u = users.find(x => x.id === uid);
+                              if (u && (u.role === 'consulente' || u.role === 'capo area')) return <span key={uid} className="text-[10px] font-black text-slate-600 uppercase tracking-tight">{u.name}</span>;
+                              return null;
+                            })}
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right pr-6">
+                          <div className="flex justify-end gap-1">
+                            <Button variant="ghost" size="icon" className="h-9 w-9 text-primary rounded-xl" onClick={() => router.push(`/clients/${client.id}`)} title="Dettaglio Completo">
+                              <Eye className="h-5 w-5" />
+                            </Button>
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-9 w-9 text-blue-600 rounded-xl" title="Duplica"><Copy className="h-4 w-4" /></Button></AlertDialogTrigger>
+                              <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl">
+                                <AlertDialogHeader><AlertDialogTitle className="text-2xl font-black uppercase">Duplica Cliente</AlertDialogTitle><AlertDialogDescription className="font-medium text-slate-600">Copia l'anagrafica di <strong>{client.name}</strong>. Confermi l'operazione?</AlertDialogDescription></AlertDialogHeader>
+                                <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-[2.5rem] border-t flex gap-2"><AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel><AlertDialogAction onClick={() => handleDuplicateClient(client)} className="bg-blue-600 rounded-xl font-black px-8 uppercase text-xs">Duplica Ora</AlertDialogAction></AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                            {isAdminOrOffice && (
+                              activeTab === 'active' ? (
+                                <Button variant="ghost" size="icon" className="h-9 w-9 text-slate-500 rounded-xl" onClick={() => handleArchiveClient(client.id, true)} title="Archivia"><Archive className="h-4 w-4" /></Button>
+                              ) : (
+                                <Button variant="ghost" size="icon" className="h-9 w-9 text-green-600 rounded-xl" onClick={() => handleArchiveClient(client.id, false)} title="Ripristina"><ArchiveRestore className="h-4 w-4" /></Button>
+                              )
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+              <div className="p-6 border-t bg-slate-50/30 flex items-center justify-between">
+                <div className="text-xs font-bold text-slate-500">Mostrati {paginatedClients.length} di {filteredClientsList.length} clienti</div>
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(1)} disabled={currentPage === 1}><ChevronsLeft className="h-4 w-4" /></Button>
+                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))} disabled={currentPage === 1}><ChevronLeft className="h-4 w-4" /></Button>
+                  <div className="flex items-center gap-1 mx-2"><span className="text-xs font-black text-primary">{currentPage}</span><span className="text-xs font-bold text-slate-400">/</span><span className="text-xs font-bold text-slate-400">{totalPages || 1}</span></div>
+                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))} disabled={currentPage === totalPages || totalPages === 0}><ChevronRight className="h-4 w-4" /></Button>
+                  <Button variant="outline" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages || totalPages === 0}><ChevronsRight className="h-4 w-4" /></Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </Tabs>
 
         <Dialog open={isAddModalOpen} onOpenChange={setIsAddModalOpen}>
-          <DialogContent className="sm:max-w-[900px] h-[85vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
+          <DialogContent className="sm:max-w-[950px] h-[90vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50">
               <div className="flex items-center gap-4"><div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><UserPlus className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black tracking-tight">Nuova Anagrafica Cliente</DialogTitle></div></div>
             </DialogHeader>
-            <div className="flex-1 overflow-y-auto p-10 bg-slate-50/30"><ClientForm formData={formData} setFormData={setFormData} /></div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between"><Button variant="ghost" className="font-bold rounded-xl px-8" onClick={() => setIsAddModalOpen(false)}>Annulla</Button><Button onClick={handleSaveClient} className="font-black px-12 rounded-xl h-12 shadow-lg shadow-primary/20 bg-primary text-white">Salva Cliente</Button></DialogFooter>
+            <div className="flex-1 overflow-y-auto p-10 bg-white"><ClientForm formData={formData} setFormData={setFormData} /></div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between"><Button variant="ghost" className="font-bold rounded-xl px-8" onClick={() => setIsAddModalOpen(false)}>Annulla</Button><Button onClick={handleSaveClient} className="font-black px-12 rounded-xl h-14 shadow-lg shadow-primary/20 bg-primary text-white text-lg">Salva Cliente</Button></DialogFooter>
           </DialogContent>
         </Dialog>
       </div>
