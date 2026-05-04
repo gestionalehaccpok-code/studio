@@ -232,15 +232,22 @@ export default function ClientsPage() {
 
         <Card className="shadow-sm border-none bg-white p-6">
           <div className="space-y-6">
-            {/* RIGA 1: Ricerca e Filtri Geografici */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
-              <div className="space-y-1.5 lg:col-span-2">
-                <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Cerca Cliente</Label>
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input placeholder="Ragione sociale o P.IVA..." className="pl-9 h-11 border-none bg-slate-50 shadow-inner rounded-xl text-sm font-bold" value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} />
-                </div>
+            {/* RIGA 1: Ricerca Full Width */}
+            <div className="w-full space-y-1.5">
+              <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Cerca Cliente</Label>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input 
+                  placeholder="Ragione sociale o P.IVA..." 
+                  className="pl-9 h-11 border-none bg-slate-50 shadow-inner rounded-xl text-sm font-bold w-full" 
+                  value={searchQuery} 
+                  onChange={e=>setSearchQuery(e.target.value)} 
+                />
               </div>
+            </div>
+
+            {/* RIGA 2: Filtri Geografici */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
               <div className="space-y-1.5">
                 <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Regione</Label>
                 <Select value={regionFilter} onValueChange={(v) => { setRegionFilter(v); setProvinceFilter("all"); setCityFilter("all"); }}>
@@ -255,10 +262,6 @@ export default function ClientsPage() {
                   <SelectContent><SelectItem value="all">Tutte le province</SelectItem>{availableProvinces.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
-            </div>
-
-            {/* RIGA 2: Città e Periodo */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
               <div className="space-y-1.5">
                 <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Città / Comune</Label>
                 <Select value={cityFilter} onValueChange={setCityFilter} disabled={provinceFilter === 'all' && regionFilter === 'all'}>
@@ -269,6 +272,10 @@ export default function ClientsPage() {
                   </SelectContent>
                 </Select>
               </div>
+            </div>
+
+            {/* RIGA 3: Filtri Periodo e Azioni */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
               <div className="space-y-1.5">
                 <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Inserito Dal</Label>
                 <div className="relative">
@@ -283,9 +290,35 @@ export default function ClientsPage() {
                   <Input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="h-11 pl-9 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs font-bold" />
                 </div>
               </div>
+              {isAdminOrOffice && (
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground ml-1">Filtra Consulente</Label>
+                  <Select value={userFilter} onValueChange={setUserFilter}>
+                    <SelectTrigger className="h-11 rounded-xl bg-slate-100/50 border-none shadow-inner text-xs font-bold"><SelectValue placeholder="Tutti" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Tutti i consulenti</SelectItem>
+                      {users.filter(u => u.role === 'consulente' || u.role === 'capo area').map(u => (
+                        <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
               <div className="flex gap-2 h-11">
-                <Button variant="ghost" className="flex-1 h-full uppercase font-black text-[10px] gap-2" onClick={() => { setSearchQuery(""); setRegionFilter("all"); setProvinceFilter("all"); setCityFilter("all"); setDateFrom(""); setDateTo(""); setUserFilter("all"); }}>
-                  <X className="h-3 w-3" /> Reset
+                <Button 
+                  variant="ghost" 
+                  className="flex-1 h-full uppercase font-black text-[10px] gap-2" 
+                  onClick={() => { 
+                    setSearchQuery(""); 
+                    setRegionFilter("all"); 
+                    setProvinceFilter("all"); 
+                    setCityFilter("all"); 
+                    setDateFrom(""); 
+                    setDateTo(""); 
+                    setUserFilter("all"); 
+                  }}
+                >
+                  <X className="h-3 w-3" /> Reset Filtri
                 </Button>
               </div>
             </div>
