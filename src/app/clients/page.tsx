@@ -34,6 +34,7 @@ import { useUsers } from "@/lib/contexts/UsersContext";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useInspections } from "@/lib/contexts/InspectionsContext";
+import { useNotifications } from "@/lib/contexts/NotificationsContext";
 import { useUser } from "@/firebase";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -75,9 +76,11 @@ const REGIONS = Object.values(PROVINCE_TO_REGION).filter((v, i, a) => a.indexOf(
 
 export default function ClientsPage() {
   const { clients, isLoading: isClientsLoading, addClient, updateClient, deleteClient } = useClients();
-  const { jobs } = useJobs();
+  const { jobs, deleteJobs } = useJobs();
   const { users, isLoading: isUsersLoading } = useUsers();
   const { services: catalogServices } = useServices();
+  const { reports, deleteReports } = useInspections();
+  const { notifications, deleteNotification } = useNotifications();
   const { user: authUser } = useUser();
   const { toast } = useToast();
   const router = useRouter();
@@ -213,6 +216,30 @@ export default function ClientsPage() {
   const handleArchiveClient = (id: string, archive: boolean) => {
     updateClient(id, { isArchived: archive });
     toast({ title: archive ? "Cliente Archiviato" : "Cliente Ripristinato" });
+  };
+
+  const handleDeleteClientPermanently = async (clientId: string) => {
+    // 1. Trova e cancella tutti i contratti (Jobs) collegati
+    const clientJobs = jobs.filter(j => j.clientId === clientId);
+    const jobIds = clientJobs.map(j => j.id);
+    if (jobIds.length > 0) deleteJobs(jobIds);
+
+    // 2. Trova e cancella tutti i verbali (Reports) collegati
+    const clientReports = reports.filter(r => r.clientId === clientId);
+    const reportIds = clientReports.map(r => r.id);
+    if (reportIds.length > 0) deleteReports(reportIds);
+
+    // 3. Trova e cancella tutte le notifiche collegate
+    const clientNotifications = notifications.filter(n => n.metadata?.clientId === clientId);
+    clientNotifications.forEach(n => deleteNotification(n.id));
+
+    // 4. Cancella definitivamente il cliente
+    deleteClient(clientId);
+
+    toast({ 
+      title: "Eliminazione Definitiva Completata", 
+      description: "Il cliente e tutti i dati associati (contratti, verbali, scadenze e notifiche) sono stati rimossi dal sistema." 
+    });
   };
 
   if (!isMounted) return null;
@@ -400,7 +427,35 @@ export default function ClientsPage() {
                               activeTab === 'active' ? (
                                 <Button variant="ghost" size="icon" className="h-9 w-9 text-slate-500 rounded-xl" onClick={() => handleArchiveClient(client.id, true)} title="Archivia"><Archive className="h-4 w-4" /></Button>
                               ) : (
-                                <Button variant="ghost" size="icon" className="h-9 w-9 text-green-600 rounded-xl" onClick={() => handleArchiveClient(client.id, false)} title="Ripristina"><ArchiveRestore className="h-4 w-4" /></Button>
+                                <>
+                                  <Button variant="ghost" size="icon" className="h-9 w-9 text-green-600 rounded-xl" onClick={() => handleArchiveClient(client.id, false)} title="Ripristina"><ArchiveRestore className="h-4 w-4" /></Button>
+                                  <AlertDialog>
+                                    <AlertDialogTrigger asChild>
+                                      <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive rounded-xl" title="Elimina Definitivamente">
+                                        <Trash2 className="h-4.5 w-4.5" />
+                                      </Button>
+                                    </AlertDialogTrigger>
+                                    <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl">
+                                      <AlertDialogHeader>
+                                        <div className="p-4 bg-red-100 text-red-600 rounded-2xl w-fit mb-4"><Trash2 className="h-8 w-8" /></div>
+                                        <AlertDialogTitle className="text-2xl font-black uppercase">Eliminazione Definitiva</AlertDialogTitle>
+                                        <AlertDialogDescription className="font-medium text-slate-600">
+                                          Stai per eliminare definitivamente <strong>{client.name}</strong> e TUTTI i dati associati (contratti, scadenze, verbali, notifiche). 
+                                          Questa operazione non può essere annullata.
+                                        </AlertDialogDescription>
+                                      </AlertDialogHeader>
+                                      <AlertDialogFooter className="bg-slate-50 p-4 -m-6 mt-4 rounded-b-[2.5rem] border-t flex gap-2">
+                                        <AlertDialogCancel className="rounded-xl font-bold">Annulla</AlertDialogCancel>
+                                        <AlertDialogAction 
+                                          onClick={() => handleDeleteClientPermanently(client.id)} 
+                                          className="bg-red-600 hover:bg-red-700 rounded-xl font-black px-8"
+                                        >
+                                          Elimina Tutto
+                                        </AlertDialogAction>
+                                      </AlertDialogFooter>
+                                    </AlertDialogContent>
+                                  </AlertDialog>
+                                </>
                               )
                             )}
                           </div>
