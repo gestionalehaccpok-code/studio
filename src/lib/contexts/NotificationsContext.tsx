@@ -1,7 +1,6 @@
-
 "use client";
 
-import React, { createContext, useContext, useMemo, useCallback } from 'react';
+import React, { createContext, useContext, useMemo, useCallback, useEffect, useRef } from 'react';
 import { Notification } from '@/lib/types';
 import { useFirestore, useCollection, useUser, useMemoFirebase } from '@/firebase';
 import { collection, doc, setDoc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
@@ -25,10 +24,15 @@ interface NotificationsContextType {
 
 const NotificationsContext = createContext<NotificationsContextType | undefined>(undefined);
 
+const NOTIFICATION_SOUND_URL = 'https://assets.mixkit.co/active_storage/sfx/2358/2358-preview.mp3';
+
 export function NotificationsProvider({ children }: { children: React.ReactNode }) {
   const firestore = useFirestore();
   const { user: authUser } = useUser();
   const { users } = useUsers();
+  
+  const prevCount = useRef<number>(0);
+  const isFirstLoad = useRef<boolean>(true);
 
   const notificationsQuery = useMemoFirebase(() => {
     if (!firestore || !authUser) return null;
@@ -47,7 +51,7 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
     currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'ufficio'
   , [currentUserProfile]);
 
-  // Filtra le notifiche in base alla pertinenza (stessa logica usata nell'interfaccia)
+  // Filtra le notifiche in base alla pertinenza
   const filteredNotifications = useMemo(() => {
     if (!allNotifications || !currentUserProfile) return [];
     
@@ -65,6 +69,28 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
       return false;
     });
   }, [allNotifications, currentUserProfile, isAdminOrOffice]);
+
+  // Gestione avviso sonoro alla ricezione di nuove notifiche filtrate per l'utente
+  useEffect(() => {
+    if (!filteredNotifications || isLoading) return;
+
+    if (isFirstLoad.current) {
+      prevCount.current = filteredNotifications.length;
+      isFirstLoad.current = false;
+      return;
+    }
+
+    // Se il numero di notifiche è aumentato, riproduci il suono
+    if (filteredNotifications.length > prevCount.current) {
+      const audio = new Audio(NOTIFICATION_SOUND_URL);
+      audio.volume = 0.5;
+      audio.play().catch(() => {
+        // Silenzia errori di autoplay se l'utente non ha interagito con la pagina
+      });
+    }
+
+    prevCount.current = filteredNotifications.length;
+  }, [filteredNotifications, isLoading]);
 
   const addNotification = useCallback((notif: Omit<Notification, 'id' | 'createdAt' | 'read' | 'status'>) => {
     if (!firestore) return;
