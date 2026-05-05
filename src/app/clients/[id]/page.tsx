@@ -1,4 +1,4 @@
-"use client";
+["use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
@@ -60,7 +60,8 @@ import {
   Info,
   Printer,
   FileDown,
-  Download
+  Download,
+  PlayCircle
 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef, use } from "react";
 import { useRouter } from "next/navigation";
@@ -76,12 +77,13 @@ import { Client, ClientDocument, InspectionReport, Contract, ContractLineItem, I
 import ClientForm from "@/components/clients/ClientForm";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
-import { format, parseISO, startOfMonth, endOfMonth, addMonths, isWithinInterval, startOfDay, endOfDay } from "date-fns";
+import { format, parseISO, startOfMonth, endOfMonth, addMonths, isWithinInterval, startOfDay, endOfDay, parse } from "date-fns";
 import { cn } from "@/lib/utils";
 import { uploadFileToStorage } from "@/lib/storage-utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -904,7 +906,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </DialogContent>
         </Dialog>
 
-        {/* MODALE VISUALIZZAZIONE CONTRATTO */}
+        {/* MODALE VISUALIZZAZIONE CONTRATTO - ALLINEATO A CONTRATTI/PAGE */}
         <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
           <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
@@ -940,8 +942,8 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                         <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
                           <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><Building2 className="h-3 w-3" /> Anagrafica Cliente</h4>
                           <div>
-                            <p className="font-black text-lg text-slate-800 uppercase">{selectedViewClient?.name}</p>
-                            <p className="text-[10px] font-bold text-slate-500 uppercase">{selectedViewClient?.address}, {selectedViewClient?.city} ({selectedViewClient?.province})</p>
+                            <p className="font-black text-lg text-slate-800 uppercase">{selectedClient?.name}</p>
+                            <p className="text-[10px] font-bold text-slate-500 uppercase">{selectedClient?.address}, {selectedClient?.city} ({selectedClient?.province})</p>
                           </div>
                         </Card>
                         <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
@@ -1006,9 +1008,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                           <div className="space-y-3">
                             <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Committente</h3>
                             <div className="space-y-1">
-                              <p className="text-lg font-black text-slate-800 uppercase">{selectedViewClient?.name}</p>
-                              <p className="text-[10px] font-medium text-slate-600">Sede Operativa: {selectedViewClient?.address}, {selectedViewClient?.city} ({selectedViewClient?.province})</p>
-                              <p className="text-[10px] font-medium text-slate-600">P.IVA / C.F.: {selectedViewClient?.vatNumber}</p>
+                              <p className="text-lg font-black text-slate-800 uppercase">{selectedClient?.name}</p>
+                              <p className="text-[10px] font-medium text-slate-600">Sede Operativa: {selectedClient?.address}, {selectedClient?.city} ({selectedClient?.province})</p>
+                              <p className="text-[10px] font-medium text-slate-600">P.IVA / C.F.: {selectedClient?.vatNumber}</p>
                             </div>
                           </div>
                           <div className="space-y-3 text-right">
@@ -1078,7 +1080,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </DialogContent>
         </Dialog>
 
-        {/* MODALE VISUALIZZAZIONE VERBALE */}
+        {/* MODALE VISUALIZZAZIONE VERBALE - ALLINEATO A INSPECTIONS/PAGE */}
         <Dialog open={!!viewingReport} onOpenChange={(open) => !open && setViewingReport(null)}>
           <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50 flex flex-row items-center justify-between shrink-0">
@@ -1093,7 +1095,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 <div id="inspection-report-pdf" className="w-full max-w-[210mm] bg-white shadow-xl p-[15mm] min-h-[297mm] border border-slate-200 relative rounded-lg text-slate-800 box-border font-serif">
                   <div className="absolute top-0 left-0 w-full h-2 bg-primary" />
                   <div className="flex justify-between items-start border-b-2 border-slate-100 pb-10 mb-12">
-                    <div className="space-y-2">{currentLogo && <img src={currentLogo} alt="Logo" width="140" className="mb-4 object-contain" />}<h2 className="text-2xl font-black text-primary uppercase leading-tight">{companySettings.name}</h2><p className="text-[10px] font-bold leading-relaxed text-slate-500 max-w-[250px]">{companySettings.legalAddress} {companySettings.zip} {companySettings.city} ({companySettings.province})<br />P.IVA {companySettings.vatNumber}</p></div>
+                    <div className="space-y-2">{currentLogo && <img src={currentLogo} alt="Logo" width="140" className="mb-4 object-contain" />}<h2 className="text-2xl font-black text-primary uppercase leading-tight">{companySettings.name}</h2><p className="text-[10px] font-bold leading-relaxed text-slate-500 max-w-[250px]">{companySettings.legalAddress} {companySettings.zip} {companySettings.city} ({companySettings.province})<br />P.IVA {companySettings.vatNumber} - Numero Verde {companySettings.phone}</p></div>
                     <div className="text-right space-y-1"><h1 className="text-4xl font-black tracking-tighter uppercase text-slate-900">Verbale Ispezione</h1><p className="text-sm font-black text-primary">ID: {viewingReport?.id}</p><p className="text-[10px] font-bold text-slate-400 uppercase">Data Sopralluogo: {viewingReport?.date}</p></div>
                   </div>
                   
@@ -1113,6 +1115,62 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                       ))}
                     </div>
                   </div>
+
+                  {viewingReport?.inspectionData && (
+                    <div className="space-y-8 mb-12">
+                      <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Campionamenti e Prelievi Tecnici</h3>
+                      <div className="grid gap-6">
+                        {viewingReport.inspectionData.tamponi?.length > 0 && (
+                          <div className="space-y-3">
+                            <p className="text-[9px] font-black uppercase text-slate-400 tracking-[0.1em] flex items-center gap-2"><FlaskConical className="h-3 w-3" /> Tamponi Ambientali</p>
+                            <Table className="border rounded-xl overflow-hidden">
+                              <TableHeader className="bg-slate-50">
+                                <TableRow>
+                                  <TableHead className="text-[9px] font-black uppercase py-3">Analisi</TableHead>
+                                  <TableHead className="text-[9px] font-black uppercase">Punto di Prelievo</TableHead>
+                                  <TableHead className="text-[9px] font-black uppercase text-right">Ora</TableHead>
+                                </TableRow>
+                              </TableHeader>
+                              <TableBody>
+                                {viewingReport.inspectionData.tamponi.map((t, i) => (
+                                  <TableRow key={i} className="border-b border-slate-50">
+                                    <TableCell className="text-[10px] font-bold text-primary uppercase py-3">{t.analysisName}</TableCell>
+                                    <TableCell className="text-[10px] font-medium uppercase text-slate-600">{t.pointDescription}</TableCell>
+                                    <TableCell className="text-[10px] font-black text-right">{t.time}</TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          </div>
+                        )}
+                        {viewingReport.inspectionData.prelieviAcqua?.length > 0 && (
+                          <div className="space-y-3">
+                            <p className="text-[9px] font-black uppercase text-blue-400 tracking-[0.1em] flex items-center gap-2"><Droplets className="h-3 w-3" /> Prelievi Acqua</p>
+                            <Table className="border rounded-xl overflow-hidden">
+                              <TableHeader className="bg-blue-50/50">
+                                <TableRow>
+                                  <TableHead className="text-[9px] font-black uppercase py-3">Analisi</TableHead>
+                                  <TableHead className="text-[9px] font-black uppercase">Punto di Prelievo</TableHead>
+                                  <TableHead className="text-[9px] font-black uppercase text-center">Temp. (&deg;C)</TableHead>
+                                  <TableHead className="text-[9px] font-black uppercase text-right">Ora</TableHead>
+                                </TableRow>
+                              </TableHeader>
+                              <TableBody>
+                                {viewingReport.inspectionData.prelieviAcqua.map((w, i) => (
+                                  <TableRow key={i} className="border-b border-slate-50">
+                                    <TableCell className="text-[10px] font-bold text-blue-700 uppercase py-3">{w.analysisName}</TableCell>
+                                    <TableCell className="text-[10px] font-medium uppercase text-slate-600">{w.pointDescription}</TableCell>
+                                    <TableCell className="text-[10px] font-black text-center text-blue-600">{w.temperature}&deg;C</TableCell>
+                                    <TableCell className="text-[10px] font-black text-right">{w.time}</TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
 
                   <div className="space-y-4 mb-12">
                     <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Relazione Tecnica e Prescrizioni</h3>
@@ -1292,7 +1350,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     <Tabs value={signatureMethod} onValueChange={(v:any)=>setSignatureMethod(v)} className="w-full">
                       <TabsList className="bg-slate-100 p-1 rounded-xl w-full"><TabsTrigger value="grafica" className="flex-1 font-black text-[10px] uppercase">Grafica</TabsTrigger><TabsTrigger value="otp" className="flex-1 font-black text-[10px] uppercase">WhatsApp</TabsTrigger><TabsTrigger value="email_otp" className="flex-1 font-black text-[10px] uppercase">Email</TabsTrigger></TabsList>
                       {signatureMethod === 'grafica' ? (
-                        <div className="mt-8 space-y-4 flex flex-col items-center"><div className="bg-slate-50 border-2 border-dashed rounded-3xl w-full h-[250px] overflow-hidden"><canvas ref={canvasRef} width={500} height={250} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={stopDrawing} onMouseLeave={stopDrawing} onTouchStart={startDrawing} onTouchMove={draw} onTouchEnd={stopDrawing} className="w-full h-full cursor-crosshair touch-none" /></div><Button variant="ghost" onClick={()=>{const ctx=canvasRef.current?.getContext('2d');ctx?.clearRect(0,0,500,250);setHasSignature(false);}} className="text-[10px] font-black uppercase text-destructive">Pulisci Firma</Button></div>
+                        <div className="mt-8 space-y-4 flex flex-col items-center"><div className="bg-slate-50 border-2 border-dashed rounded-3xl w-full h-[250px] overflow-hidden"><canvas ref={canvasRef} width={500} height={250} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={stopDrawing} onMouseLeave={stopDrawing} onTouchStart={startDrawing} onTouchEnd={stopDrawing} className="w-full h-full cursor-crosshair touch-none" /></div><Button variant="ghost" onClick={()=>{const ctx=canvasRef.current?.getContext('2d');ctx?.clearRect(0,0,500,250);setHasSignature(false);}} className="text-[10px] font-black uppercase text-destructive">Pulisci Firma</Button></div>
                       ) : (
                         <div className="mt-8 space-y-6">{!otpSent ? <Button className="w-full h-14 bg-primary text-white font-black rounded-2xl shadow-lg" onClick={()=>handleSendOtp(signatureMethod)}>Invia Codice Validazione</Button> : <div className="space-y-4"><Label className="text-[10px] uppercase font-black">Inserisci Codice</Label><Input placeholder="••••••" className="h-16 text-center text-3xl font-black rounded-2xl tracking-[0.5em] bg-slate-50 border-none" value={enteredOtp} onChange={e=>setEnteredOtp(e.target.value)} maxLength={6} /></div>}</div>
                       )}
@@ -1340,7 +1398,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                             variant="outline" 
                             size="sm" 
                             className="rounded-xl h-9 font-bold" 
-                            onClick={() => setInspectionData({ ...inspectionData, [type.t]: [...(inspectionData as any)[type.t], { id: `S-${Date.now()}`, analysisName: "", time: "09:00", pointDescription: "" }] })}
+                            onClick={() => setInspectionData({ ...inspectionData, [type.t as 'tamponi' | 'prelieviAcqua' | 'prelieviAlimenti']: [...(inspectionData as any)[type.t], { id: `S-${Date.now()}`, analysisName: "", time: "09:00", pointDescription: "" }] })}
                           >
                             <Plus className="h-3 w-3 mr-1.5" /> Aggiungi
                           </Button>
@@ -1352,7 +1410,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                                 variant="ghost" 
                                 size="icon" 
                                 className="absolute top-2 right-2 h-8 w-8 text-destructive opacity-0 group-hover:opacity-100" 
-                                onClick={() => setInspectionData({ ...inspectionData, [type.t]: (inspectionData as any)[type.t].filter((item:any) => item.id !== s.id) })}
+                                onClick={() => setInspectionData({ ...inspectionData, [type.t as 'tamponi' | 'prelieviAcqua' | 'prelieviAlimenti']: (inspectionData as any)[type.t].filter((item:any) => item.id !== s.id) })}
                               >
                                 <Trash2 className="h-4 w-4" />
                               </Button>
@@ -1365,7 +1423,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                                       const name = (inspectionSettings as any)[type.t].find((x:any) => x.id === v)?.name || ""; 
                                       const nl = [...(inspectionData as any)[type.t]]; 
                                       nl[i] = { ...nl[i], analysisId: v, analysisName: name }; 
-                                      setInspectionData({ ...inspectionData, [type.t]: nl }); 
+                                      setInspectionData({ ...inspectionData, [type.t as 'tamponi' | 'prelieviAcqua' | 'prelieviAlimenti']: nl }); 
                                     }}
                                   >
                                     <SelectTrigger className="rounded-xl bg-slate-50 border-none">
@@ -1386,7 +1444,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                                     onChange={(e) => { 
                                       const nl = [...(inspectionData as any)[type.t]]; 
                                       nl[i].pointDescription = e.target.value; 
-                                      setInspectionData({ ...inspectionData, [type.t]: nl }); 
+                                      setInspectionData({ ...inspectionData, [type.t as 'tamponi' | 'prelieviAcqua' | 'prelieviAlimenti']: nl }); 
                                     }} 
                                     className="rounded-xl bg-slate-50 border-none" 
                                   />
@@ -1399,7 +1457,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                                     onChange={(e) => { 
                                       const nl = [...(inspectionData as any)[type.t]]; 
                                       nl[i].time = e.target.value; 
-                                      setInspectionData({ ...inspectionData, [type.t]: nl }); 
+                                      setInspectionData({ ...inspectionData, [type.t as 'tamponi' | 'prelieviAcqua' | 'prelieviAlimenti']: nl }); 
                                     }} 
                                     className="rounded-xl bg-slate-50 border-none" 
                                   />
@@ -1420,7 +1478,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 <ScrollArea className="h-full p-10 animate-in fade-in"><div className="max-w-2xl mx-auto space-y-10 text-center pb-12"><div className="inline-flex p-4 bg-primary/10 text-primary rounded-3xl mb-4"><PenTool className="h-12 w-12" /></div><h3 className="text-3xl font-black">Sottoscrizione Digitale</h3><Card className="p-8 rounded-[3rem] bg-white shadow-xl space-y-8 border-none">
                   <Tabs value={signatureMethod} onValueChange={(v:any)=>setSignatureMethod(v)}><TabsList className="bg-slate-100 p-1 rounded-xl w-full"><TabsTrigger value="grafica" className="flex-1 font-black text-[10px] uppercase">Grafica</TabsTrigger><TabsTrigger value="otp" className="flex-1 font-black text-[10px] uppercase">WhatsApp</TabsTrigger><TabsTrigger value="email_otp" className="flex-1 font-black text-[10px] uppercase">Email</TabsTrigger></TabsList></Tabs>
                   {signatureMethod === 'grafica' ? (
-                    <div className="space-y-4 flex flex-col items-center"><div className="bg-slate-50 border-2 border-dashed rounded-3xl w-full h-[250px] overflow-hidden shadow-inner"><canvas ref={canvasRef} width={500} height={250} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={stopDrawing} onMouseLeave={stopDrawing} onTouchStart={startDrawing} onTouchMove={draw} onTouchEnd={stopDrawing} className="w-full h-full cursor-crosshair touch-none" /></div><Button variant="ghost" onClick={()=>{const ctx=canvasRef.current?.getContext('2d');ctx?.clearRect(0,0,500,250);setHasSignature(false);}} className="text-[10px] font-black uppercase text-destructive">Pulisci Firma</Button></div>
+                    <div className="space-y-4 flex flex-col items-center"><div className="bg-slate-50 border-2 border-dashed rounded-3xl w-full h-[250px] overflow-hidden shadow-inner"><canvas ref={canvasRef} width={500} height={250} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={stopDrawing} onMouseLeave={stopDrawing} onTouchStart={startDrawing} onTouchEnd={stopDrawing} className="w-full h-full cursor-crosshair touch-none" /></div><Button variant="ghost" onClick={()=>{const ctx=canvasRef.current?.getContext('2d');ctx?.clearRect(0,0,500,250);setHasSignature(false);}} className="text-[10px] font-black uppercase text-destructive">Pulisci Firma</Button></div>
                   ) : (
                     <div className="space-y-6">{!otpSent ? <Button className="w-full h-14 bg-primary text-white font-black rounded-2xl shadow-lg" onClick={()=>handleSendOtp(signatureMethod)}>Invia Codice Validazione</Button> : <div className="space-y-4"><Label className="text-[10px] font-black uppercase text-slate-400">Inserisci Codice</Label><Input placeholder="••••••" className="h-16 text-center text-3xl font-black rounded-2xl tracking-[0.5em] shadow-inner bg-slate-50" value={enteredOtp} onChange={e=>setEnteredOtp(e.target.value)} maxLength={6} /></div>}</div>
                   )}
