@@ -226,7 +226,6 @@ export default function OfficeTasksPage() {
   const selectedViewContract = useMemo(() => jobs.find(j => j.id === viewingContractId), [jobs, viewingContractId]);
   const selectedViewClient = useMemo(() => clients.find(c => c.id === selectedViewContract?.clientId), [clients, selectedViewContract]);
 
-  // Sync office notes when opening details
   useEffect(() => {
     if (selectedViewContract) {
       setDetailOfficeNotes(selectedViewContract.officeNotes || "");
@@ -703,100 +702,94 @@ export default function OfficeTasksPage() {
             </div>
           </CardHeader>
           <CardContent className="p-6">
-            <ScrollArea className="w-full">
-              <div className="flex gap-6 pb-6 h-[calc(100vh-22rem)] min-h-[550px]">
-                {kanbanColumns.map(column => {
-                  const tasks = filteredTasks.filter(t => {
-                    if (t.kanbanColumnId) return t.kanbanColumnId === column.id;
-                    const firstMatchingColumn = kanbanColumns.find(c => {
-                      if (t.isSuspended) return c.status === 'suspended';
-                      return c.status === t.status;
-                    });
-                    return firstMatchingColumn?.id === column.id;
+            <div className="space-y-12 pb-20">
+              {kanbanColumns.map(column => {
+                const tasks = filteredTasks.filter(t => {
+                  if (t.kanbanColumnId) return t.kanbanColumnId === column.id;
+                  const firstMatchingColumn = kanbanColumns.find(c => {
+                    if (t.isSuspended) return c.status === 'suspended';
+                    return c.status === t.status;
                   });
+                  return firstMatchingColumn?.id === column.id;
+                });
 
-                  return (
-                    <div 
-                      key={column.id} 
-                      className="flex-1 min-w-[280px] flex flex-col bg-slate-50/50 rounded-[2rem] border border-slate-100"
-                      onDrop={(e) => handleOnDrop(e, column)}
-                      onDragOver={handleDragOver}
-                    >
-                      <div className="p-5 flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <div className={cn(
-                            "h-2.5 w-2.5 rounded-full",
-                            column.status === 'pending' ? "bg-slate-400" :
-                            column.status === 'in_progress' ? "bg-blue-600" :
-                            column.status === 'completed' ? "bg-green-600" : "bg-orange-600"
-                          )} />
-                          <h3 className="font-black uppercase text-[11px] tracking-widest text-slate-700 truncate max-w-[150px]">{column.title}</h3>
-                          <Badge variant="secondary" className="text-[10px] font-black bg-white border-slate-200 text-slate-500 shadow-sm">{tasks.length}</Badge>
-                        </div>
-                      </div>
-                      
-                      <ScrollArea className="flex-1 px-4">
-                        <div className="space-y-4 pb-6">
-                          {tasks.map((task) => (
-                            <Card 
-                              key={task.id} 
-                              draggable
-                              onDragStart={(e) => handleOnDragStart(e, task.id)}
-                              className={cn(
-                                "group cursor-grab active:cursor-grabbing border-none shadow-sm hover:shadow-xl transition-all rounded-[1.5rem] bg-white",
-                                task.isSuspended && "ring-1 ring-orange-200 bg-orange-50/30"
-                              )}
-                              onClick={() => setViewingContractId(task.id)}
-                            >
-                              <CardContent className="p-5 space-y-4">
-                                <div className="flex items-start justify-between">
-                                  <div className="flex flex-col min-w-0 pr-2">
-                                    <span className="font-black text-[10px] text-primary uppercase tracking-tighter truncate">{task.id}</span>
-                                    <span className="font-black text-xs text-slate-800 uppercase leading-tight line-clamp-2 mt-1">{task.clientName}</span>
-                                  </div>
-                                  <GripVertical className="h-4 w-4 text-slate-200 group-hover:text-slate-400 transition-colors shrink-0" />
-                                </div>
-
-                                <div className="space-y-1.5">
-                                  <div className="flex justify-between items-center text-[9px] font-black uppercase text-slate-400">
-                                    <span>Checklist</span>
-                                    <span className="text-primary">{task.progress}%</span>
-                                  </div>
-                                  <Progress value={task.progress} className="h-1 shadow-inner bg-slate-100" />
-                                </div>
-
-                                <div className="flex items-center justify-between pt-2 border-t border-slate-50">
-                                  <div className="flex items-center gap-1.5 text-[9px] font-bold text-slate-500 uppercase bg-slate-50 px-2 py-1 rounded-lg">
-                                    <Calendar className="h-3 w-3 text-slate-400" />
-                                    {task.deadline ? format(parseISO(task.deadline), 'dd-MM-yy') : '—'}
-                                  </div>
-                                  <div className="flex -space-x-2">
-                                    {task.officeNotes && (
-                                      <div className="h-6 w-6 rounded-full bg-amber-100 border-2 border-white flex items-center justify-center text-amber-600 shadow-sm" title="Note Presenti">
-                                        <MessageSquare className="h-3 w-3" />
-                                      </div>
-                                    )}
-                                    <div className="h-6 w-6 rounded-full bg-slate-100 border-2 border-white flex items-center justify-center text-slate-400 shadow-sm" title={task.creatorName}>
-                                      <User className="h-3 w-3" />
-                                    </div>
-                                  </div>
-                                </div>
-                              </CardContent>
-                            </Card>
-                          ))}
-                          {tasks.length === 0 && (
-                            <div className="py-12 text-center opacity-30">
-                              <p className="text-[9px] font-black uppercase text-slate-400 tracking-tighter">Colonna vuota</p>
-                            </div>
-                          )}
-                        </div>
-                      </ScrollArea>
+                return (
+                  <div 
+                    key={column.id} 
+                    className="space-y-6 animate-in fade-in slide-in-from-bottom-4"
+                    onDrop={(e) => handleOnDrop(e, column)}
+                    onDragOver={handleDragOver}
+                  >
+                    <div className="flex items-center gap-3 px-4">
+                      <div className={cn(
+                        "h-3 w-3 rounded-full shadow-sm",
+                        column.status === 'pending' ? "bg-slate-400" :
+                        column.status === 'in_progress' ? "bg-blue-600" :
+                        column.status === 'completed' ? "bg-green-600" : "bg-orange-600"
+                      )} />
+                      <h3 className="font-black uppercase text-sm tracking-widest text-slate-800">{column.title}</h3>
+                      <Badge variant="secondary" className="text-[10px] font-black bg-white border-slate-200 text-slate-500 shadow-sm">{tasks.length}</Badge>
+                      <div className="h-px flex-1 bg-slate-100 ml-4" />
                     </div>
-                  );
-                })}
-              </div>
-              <ScrollBar orientation="horizontal" />
-            </ScrollArea>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                      {tasks.map((task) => (
+                        <Card 
+                          key={task.id} 
+                          draggable
+                          onDragStart={(e) => handleOnDragStart(e, task.id)}
+                          className={cn(
+                            "group cursor-grab active:cursor-grabbing border-none shadow-sm hover:shadow-xl transition-all rounded-[1.5rem] bg-white",
+                            task.isSuspended && "ring-1 ring-orange-200 bg-orange-50/30"
+                          )}
+                          onClick={() => setViewingContractId(task.id)}
+                        >
+                          <CardContent className="p-5 space-y-4">
+                            <div className="flex items-start justify-between">
+                              <div className="flex flex-col min-w-0 pr-2">
+                                <span className="font-black text-[10px] text-primary uppercase tracking-tighter truncate">{task.id}</span>
+                                <span className="font-black text-xs text-slate-800 uppercase leading-tight line-clamp-2 mt-1">{task.clientName}</span>
+                              </div>
+                              <GripVertical className="h-4 w-4 text-slate-200 group-hover:text-slate-400 transition-colors shrink-0" />
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <div className="flex justify-between items-center text-[9px] font-black uppercase text-slate-400">
+                                <span>Checklist</span>
+                                <span className="text-primary">{task.progress}%</span>
+                              </div>
+                              <Progress value={task.progress} className="h-1 shadow-inner bg-slate-100" />
+                            </div>
+
+                            <div className="flex items-center justify-between pt-2 border-t border-slate-50">
+                              <div className="flex items-center gap-1.5 text-[9px] font-bold text-slate-500 uppercase bg-slate-50 px-2 py-1 rounded-lg">
+                                <Calendar className="h-3 w-3 text-slate-400" />
+                                {task.deadline ? format(parseISO(task.deadline), 'dd-MM-yy') : '—'}
+                              </div>
+                              <div className="flex -space-x-2">
+                                {task.officeNotes && (
+                                  <div className="h-6 w-6 rounded-full bg-amber-100 border-2 border-white flex items-center justify-center text-amber-600 shadow-sm" title="Note Presenti">
+                                    <MessageSquare className="h-3 w-3" />
+                                  </div>
+                                )}
+                                <div className="h-6 w-6 rounded-full bg-slate-100 border-2 border-white flex items-center justify-center text-slate-400 shadow-sm" title={task.creatorName}>
+                                  <User className="h-3 w-3" />
+                                </div>
+                              </div>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      ))}
+                      {tasks.length === 0 && (
+                        <div className="col-span-full py-12 text-center bg-slate-50/50 rounded-[2rem] border-2 border-dashed">
+                          <p className="text-[10px] font-black uppercase text-slate-300 tracking-tighter">Nessuna pratica in questa fase</p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </CardContent>
         </Card>
 
@@ -978,7 +971,9 @@ export default function OfficeTasksPage() {
                                 <div>
                                   <span className="text-sm font-black uppercase text-slate-800 leading-none">{item.name}</span>
                                   <div className="flex gap-2 mt-1">
-                                    <Button variant="ghost" size="sm" className="h-6 text-[8px] font-black uppercase text-primary p-0" onClick={() => { setTargetTemplateContractId(selectedViewContract!.id); setTargetTemplateItemIdx(idx); setIsTemplateModalOpen(true); }}><FolderPlus className="h-2.5 w-2.5 mr-1" /> Importa Template</Button>
+                                    <Button variant="ghost" size="sm" className="h-6 text-[8px] font-black uppercase text-primary p-0" onClick={() => { setTargetTemplateContractId(selectedViewContract!.id); setTargetTemplateItemIdx(idx); setIsTemplateModalOpen(true); }}>
+                                      <FolderPlus className="h-2.5 w-2.5 mr-1" /> Importa Template Tecnico
+                                    </Button>
                                   </div>
                                 </div>
                               </div>
