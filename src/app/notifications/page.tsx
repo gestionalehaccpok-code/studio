@@ -73,6 +73,7 @@ export default function NotificationsPage() {
   
   const [activeTab, setActiveTab] = useState<'pending' | 'completed' | 'archived'>('pending');
   const [searchQuery, setSearchQuery] = useState("");
+  const [typeFilter, setTypeFilter] = useState<string>("all");
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [replyText, setReplyText] = useState("");
 
@@ -112,16 +113,18 @@ export default function NotificationsPage() {
         const matchesSearch = n.message.toLowerCase().includes(searchQuery.toLowerCase()) || 
                              n.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
                              (n.metadata?.clientName || "").toLowerCase().includes(searchQuery.toLowerCase());
-        return matchesTab && matchesSearch;
+        const matchesType = typeFilter === "all" || n.type === typeFilter;
+        return matchesTab && matchesSearch && matchesType;
       })
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  }, [notifications, activeTab, searchQuery]);
+  }, [notifications, activeTab, searchQuery, typeFilter]);
 
   const getIcon = (type: string) => {
     switch (type) {
       case 'rectification': return <AlertTriangle className="h-5 w-5 text-amber-600" />;
       case 'suspension': return <X className="h-5 w-5 text-red-600" />;
       case 'status_change': return <CheckCircle2 className="h-5 w-5 text-green-600" />;
+      case 'system': return <Send className="h-5 w-5 text-blue-600" />;
       default: return <Info className="h-5 w-5 text-blue-600" />;
     }
   };
@@ -377,14 +380,31 @@ export default function NotificationsPage() {
         </div>
 
         <Card className="shadow-sm border-none bg-white p-6">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input 
-              placeholder="Cerca per cliente, servizio o contenuto..." 
-              className="pl-9 h-12 border-none bg-slate-50 shadow-inner rounded-xl text-sm font-bold"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
+          <div className="flex flex-col md:flex-row gap-4 items-end">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input 
+                placeholder="Cerca per cliente, servizio o contenuto..." 
+                className="pl-9 h-12 border-none bg-slate-50 shadow-inner rounded-xl text-sm font-bold"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+            <div className="w-full md:w-[220px] space-y-1.5">
+              <Label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Filtra per Tipo</Label>
+              <Select value={typeFilter} onValueChange={setTypeFilter}>
+                <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold">
+                  <SelectValue placeholder="Tutti i tipi" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tutte le notifiche</SelectItem>
+                  <SelectItem value="system">Nuove Acquisizioni</SelectItem>
+                  <SelectItem value="suspension">Sospensioni</SelectItem>
+                  <SelectItem value="rectification">Rettifiche</SelectItem>
+                  <SelectItem value="status_change">Aggiornamenti Stato</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
         </Card>
 
@@ -403,6 +423,7 @@ export default function NotificationsPage() {
                   n.type === 'rectification' ? "bg-amber-100 text-amber-600" :
                   n.type === 'suspension' ? "bg-red-100 text-red-600" :
                   n.type === 'status_change' ? "bg-green-100 text-green-600" :
+                  n.type === 'system' ? "bg-blue-100 text-blue-600" :
                   "bg-blue-100 text-blue-600"
                 )}>
                   {getIcon(n.type)}
@@ -416,6 +437,7 @@ export default function NotificationsPage() {
                           {n.type === 'rectification' ? 'Richiesta Rettifica' : 
                            n.type === 'suspension' ? 'Sospensione Lavorazione' : 
                            n.type === 'status_change' ? 'Aggiornamento Stato' : 
+                           n.type === 'system' ? 'Nuova Acquisizione' :
                            'Notifica Sistema'}
                         </Badge>
                         <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{n.createdAt}</span>
