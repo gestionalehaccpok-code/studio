@@ -55,18 +55,23 @@ export default function AiInsightsPage() {
   const { user: authUser } = useUser();
   const { toast } = useToast();
   
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      role: 'assistant',
-      content: "Buongiorno! Sono l'Assistente Analitico di Vinsystem. Ho accesso in tempo reale all'Anagrafica Clienti, allo Scadenzario e alla documentazione Utility. Posso aiutarti ad analizzare portafoglio, scadenze e produttività. Cosa desideri sapere?",
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    }
-  ]);
+  const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const isDataLoading = isJobsLoading || isClientsLoading || isUsersLoading || isUtilityLoading;
+
+  // Inizializzazione messaggi post-idratazione
+  useEffect(() => {
+    setMessages([
+      {
+        role: 'assistant',
+        content: "Buongiorno! Sono l'Assistente Analitico di Vinsystem. Ho accesso in tempo reale all'Anagrafica Clienti, allo Scadenzario e alla documentazione Utility. Posso aiutarti ad analizzare portafoglio, scadenze e produttività. Cosa desideri sapere?",
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      }
+    ]);
+  }, []);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -137,38 +142,35 @@ export default function AiInsightsPage() {
 
     const compactUsers = accessibleData.users.map(u => ({ id: u.id, n: u.name, r: u.role }));
     
-    const compactJobs = accessibleData.jobs.filter(j => j.status !== 'draft').map(j => {
-      const client = accessibleData.clients.find(c => c.id === j.clientId);
-      return {
-        id: j.id,
-        cid: j.clientId,
-        cn: client?.name || "N/D",
-        s: j.status,
-        v: j.value,
-        d: j.startDate,
-        cb: j.createdBy,
-        ass: j.globalAssignedToIds,
-        pay_s: j.paymentStatus,
-        items: (j.items || []).map(i => {
-          const srvInfo = services.find(s => s.id === i.serviceId);
-          return { 
-            sid: i.serviceId, 
-            n: i.name, 
-            cat: srvInfo?.category || "Altro",
-            p: i.price, 
-            deadline: i.plannedDeadline, 
-            st: i.status,
-            t: (i.trainees || []).map(trn => trn.name)
-          };
-        })
-      };
-    });
-
-    const compactSamplingSettings = {
-      t: inspectionSettings.tamponi.map(a => a.name),
-      w: inspectionSettings.acqua.map(a => a.name),
-      f: inspectionSettings.alimenti.map(a => a.name)
-    };
+    // Ordiniamo per data decrescente e prendiamo solo i primi 300 per motivi di token/performance
+    const compactJobs = [...accessibleData.jobs]
+      .filter(j => j.status !== 'draft')
+      .sort((a, b) => (b.startDate || "").localeCompare(a.startDate || ""))
+      .slice(0, 300)
+      .map(j => {
+        const client = accessibleData.clients.find(c => c.id === j.clientId);
+        return {
+          id: j.id,
+          cid: j.clientId,
+          cn: client?.name || "N/D",
+          s: j.status,
+          v: j.value,
+          d: j.startDate,
+          cb: j.createdBy,
+          pay_s: j.paymentStatus,
+          items: (j.items || []).map(i => {
+            const srvInfo = services.find(s => s.id === i.serviceId);
+            return { 
+              sid: i.serviceId, 
+              n: i.name, 
+              cat: srvInfo?.category || "Altro",
+              p: i.price, 
+              deadline: i.plannedDeadline, 
+              st: i.status
+            };
+          })
+        };
+      });
 
     const compactUtility = accessibleData.utility.map(f => ({
       id: f.id,
@@ -180,14 +182,12 @@ export default function AiInsightsPage() {
     return JSON.stringify({
       ts: new Date().toISOString(),
       role: currentUserProfile?.role,
-      user: currentUserProfile?.name,
       cli: compactClients,
       usr: compactUsers,
-      jobs: compactJobs.slice(0, 1000), // Limite per token management
-      samp_cfg: compactSamplingSettings,
+      jobs: compactJobs,
       util: compactUtility
     });
-  }, [accessibleData, services, inspectionSettings, currentUserProfile, isDataLoading]);
+  }, [accessibleData, services, currentUserProfile, isDataLoading]);
 
   const handleSendMessage = async () => {
     if (!input.trim() || isTyping) return;
@@ -223,6 +223,12 @@ export default function AiInsightsPage() {
       setMessages(prev => [...prev, assistantMessage]);
     } catch (error) {
       console.error("AI Insight Error:", error);
+      const errorMessage: Message = {
+        role: 'assistant',
+        content: "Spiacente, si è verificato un errore durante l'elaborazione della tua richiesta. Per favore, prova a formulare la domanda in modo più semplice o riprova tra poco.",
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      };
+      setMessages(prev => [...prev, errorMessage]);
       toast({
         title: "Errore Assistente",
         description: "Impossibile elaborare la richiesta in questo momento.",
@@ -343,7 +349,7 @@ export default function AiInsightsPage() {
                 <div className="relative flex-1">
                   <MessageSquare className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
                   <Input 
-                    placeholder="Esegui un'analisi: es. 'Analizza i ritardi in ufficio questo mese'"
+                    placeholder={isDataLoading ? "Sincronizzazione dati in corso..." : "Esegui un'analisi: es. 'Analizza i ritardi in ufficio questo mese'"}
                     className="h-14 pl-12 rounded-[1.5rem] bg-white border-none shadow-inner text-base font-medium focus-visible:ring-primary"
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
@@ -391,7 +397,7 @@ export default function AiInsightsPage() {
                 <div className="space-y-1">
                   <h4 className="font-black uppercase text-sm tracking-tight">Data Snapshot</h4>
                   <p className="text-[10px] text-white/80 leading-relaxed font-medium">
-                    L'IA analizza attualmente {accessibleData.jobs.length} contratti e {accessibleData.clients.length} clienti in tempo reale.
+                    L'IA analizza attualmente {accessibleData.jobs.length > 300 ? 'i 300 contratti più recenti' : `${accessibleData.jobs.length} contratti`} e {accessibleData.clients.length} clienti in tempo reale.
                   </p>
                 </div>
                 <Separator className="bg-white/20" />
