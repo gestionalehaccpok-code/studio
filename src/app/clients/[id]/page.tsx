@@ -53,6 +53,7 @@ import {
   ChevronUp,
   ChevronDown,
   CalendarDays,
+  CalendarRange,
   Copy,
   UserPlus,
   ShieldCheck,
@@ -141,8 +142,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     setIsMounted(true);
   }, []);
 
-  const selectedClient = useMemo(() => clients.find(c => c.id === id), [clients, id]);
-
   const currentUserProfile = useMemo(() => {
     if (!authUser) return null;
     return users.find(u => u.id === authUser.uid) || users.find(u => u.email.toLowerCase() === authUser.email?.toLowerCase());
@@ -157,6 +156,8 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     if (!currentUserProfile) return false;
     return currentUserProfile.role === 'consulente' || currentUserProfile.role === 'capo area';
   }, [currentUserProfile]);
+
+  const selectedClient = useMemo(() => clients.find(c => c.id === id), [clients, id]);
 
   const clientContracts = useMemo(() => {
     return jobs.filter(j => j.clientId === id && j.status !== 'scheduled');
@@ -897,11 +898,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                               </Button>
                             )}
                             <Button variant="ghost" size="icon" className="h-10 w-10 text-primary" onClick={() => openManageModal(m)}><Eye className="h-5 w-5" /></Button>
-                            {isConsultantOrCapo && (
-                              <Button variant="ghost" size="icon" className="h-10 w-10 text-amber-600" onClick={() => { setTargetRectifyItem(m); setIsRectifyModalOpen(true); }} title="Richiedi Rettifica">
-                                <FileEdit className="h-5 w-5" />
-                              </Button>
-                            )}
+                            <Button variant="ghost" size="icon" className="h-10 w-10 text-amber-600" onClick={() => { setTargetRectifyItem(m); setIsRectifyModalOpen(true); }} title="Richiedi Rettifica">
+                              <FileEdit className="h-5 w-5" />
+                            </Button>
                           </div>
                         </Card>
                       ))}</div>
@@ -1066,7 +1065,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </DialogContent>
         </Dialog>
 
-        {/* MODALE VISUALIZZAZIONE CONTRATTO - ALLINEATO A CONTRATTI/PAGE */}
+        {/* MODALE VISUALIZZAZIONE CONTRATTO */}
         <Dialog open={!!viewingContractId} onOpenChange={(open) => !open && setViewingContractId(null)}>
           <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
@@ -1102,8 +1101,8 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                         <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
                           <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><Building2 className="h-3 w-3" /> Anagrafica Cliente</h4>
                           <div>
-                            <p className="font-black text-lg text-slate-800 uppercase">{selectedClient?.name}</p>
-                            <p className="text-[10px] font-bold text-slate-500 uppercase">{selectedClient?.address}, {selectedClient?.city} ({selectedClient?.province})</p>
+                            <p className="font-black text-lg text-slate-800 uppercase">{selectedViewClient?.name}</p>
+                            <p className="text-[10px] font-bold text-slate-500 uppercase">{selectedViewClient?.address}, {selectedViewClient?.city} ({selectedViewClient?.province})</p>
                           </div>
                         </Card>
                         <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
@@ -1168,9 +1167,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                           <div className="space-y-3">
                             <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Committente</h3>
                             <div className="space-y-1">
-                              <p className="text-lg font-black text-slate-800 uppercase">{selectedClient?.name}</p>
-                              <p className="text-[10px] font-medium text-slate-600">Sede Operativa: {selectedClient?.address}, {selectedClient?.city} ({selectedClient?.province})</p>
-                              <p className="text-[10px] font-medium text-slate-600">P.IVA / C.F.: {selectedClient?.vatNumber}</p>
+                              <p className="text-lg font-black text-slate-800 uppercase">{selectedViewClient?.name}</p>
+                              <p className="text-[10px] font-medium text-slate-600">Sede Operativa: {selectedViewClient?.address}, {selectedViewClient?.city} ({selectedViewClient?.province})</p>
+                              <p className="text-[10px] font-medium text-slate-600">P.IVA / C.F.: {selectedViewClient?.vatNumber}</p>
                             </div>
                           </div>
                           <div className="space-y-3 text-right">
@@ -1240,7 +1239,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </DialogContent>
         </Dialog>
 
-        {/* MODALE VISUALIZZAZIONE VERBALE - ALLINEATO A INSPECTIONS/PAGE */}
+        {/* MODALE VISUALIZZAZIONE VERBALE */}
         <Dialog open={!!viewingReport} onOpenChange={(open) => !open && setViewingReport(null)}>
           <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50 flex flex-row items-center justify-between shrink-0">
