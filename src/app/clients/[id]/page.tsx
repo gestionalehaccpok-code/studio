@@ -1,4 +1,4 @@
-"use client";
+["use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
@@ -877,6 +877,11 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                                   <Users className="h-3 w-3" /> Corsista: {m.traineeName}
                                 </p>
                               )}
+                              {m.suggestedPoint && (
+                                <p className="text-[10px] text-blue-600 font-black flex items-center gap-1.5 uppercase mt-1">
+                                  <MapPin className="h-3 w-3" /> Punto: {m.suggestedPoint}
+                                </p>
+                              )}
                               <div className="flex items-center gap-4 mt-2">
                                 <p className="text-[10px] text-primary font-black flex items-center gap-1.5 uppercase">
                                   <Calendar className="h-3 w-3" /> Scadenza: {format(parseISO(m.deadline), 'dd-MM-yyyy')}
@@ -1008,6 +1013,16 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                         <>
                           <div className="space-y-2"><Label className="text-[10px] uppercase text-slate-400">Data Scadenza</Label><Input type="date" value={editDeadline} onChange={e=>setEditDeadline(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" /></div>
                           <div className="space-y-2"><Label className="text-[10px] uppercase text-slate-400">Costo (€)</Label><Input type="number" value={editPrice} onChange={e=>setEditPrice(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-black text-primary" /></div>
+                          {selectedManageItem?.serviceId && ['TAMPONI', 'ACQUA', 'ALIMENTI'].includes(selectedManageItem.serviceId) && (
+                            <div className="space-y-2">
+                              <Label className="text-[10px] uppercase text-blue-600">Punto di Prelievo</Label>
+                              <Input 
+                                value={editSuggestedPoint} 
+                                onChange={e=>setEditSuggestedPoint(e.target.value)} 
+                                className="h-11 rounded-xl bg-blue-50/50 border-none shadow-inner font-medium" 
+                              />
+                            </div>
+                          )}
                         </>
                       ) : <div className="space-y-1"><Label className="text-[10px] uppercase">Data Prevista</Label><p className="font-black text-primary text-sm">{selectedManageItem?.deadline}</p></div>}
                     </div>
@@ -1343,7 +1358,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     </div>
                     <div className="flex-1 text-right">
                       <p className="text-[9px] font-black uppercase text-slate-400 mb-12">L'Incaricato {companySettings.name}</p>
-                      <p className="text-sm font-black text-slate-800 uppercase">{users.find(u=>u.id===viewingReport?.inspectorId)?.name}</p>
+                      <p className="text-sm font-black text-slate-800 uppercase">{users.find(u => u.id === viewingReport?.inspectorId)?.name}</p>
                     </div>
                   </div>
                 </div>
