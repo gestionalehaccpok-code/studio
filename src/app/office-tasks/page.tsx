@@ -71,7 +71,7 @@ import { useClients } from "@/lib/contexts/ClientsContext";
 import { useUsers } from "@/lib/contexts/UsersContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useNotifications } from "@/lib/contexts/NotificationsContext";
-import { useUser } from "@/firebase";
+import { useUser, useStorage } from "@/firebase";
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import { format, parseISO } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -85,11 +85,12 @@ import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Progress } from "@/components/ui/progress";
-import { ContractLineItem, OperationalChecklistItem, Contract, ChecklistTemplate, KanbanColumn } from "@/lib/types";
+import { ContractLineItem, OperationalChecklistItem, Contract, ChecklistTemplate, KanbanColumn, IntegrationEntry, ResolutionEntry } from "@/lib/types";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { Switch } from "@/components/ui/switch";
+import { uploadFileToStorage, deleteFileFromStorage } from "@/lib/storage-utils";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -111,6 +112,7 @@ export default function OfficeTasksPage() {
   const { services: catalogServices, checklistTemplates, companySettings, setCompanySettings } = useServices();
   const { addNotification } = useNotifications();
   const { user: authUser } = useUser();
+  const storage = useStorage();
   const { toast } = useToast();
   
   const [isMounted, setIsMounted] = useState(false);
@@ -134,6 +136,14 @@ export default function OfficeTasksPage() {
   const [targetItemIdx, setTargetItemIdx] = useState<number | null>(null);
 
   const [isColumnModalOpen, setIsColumnModalOpen] = useState(false);
+
+  // States for detailed practice view (info tab)
+  const [detailOfficeNotes, setDetailOfficeNotes] = useState("");
+  const [isSavingNotes, setIsSavingNotes] = useState(false);
+  const [editingIntegrationId, setEditingIntegrationId] = useState<string | null>(null);
+  const [editIntegrationMessage, setEditIntegrationMessage] = useState("");
+  const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
+  const detailAttachmentInputRef = useRef<HTMLInputElement>(null);
 
   const kanbanColumns = useMemo(() => {
     return (companySettings.kanbanColumns || DEFAULT_COLUMNS).sort((a, b) => a.order - b.order);
@@ -199,7 +209,10 @@ export default function OfficeTasksPage() {
           progress,
           totalChecks,
           completedChecks,
-          globalAssignedToIds: job.globalAssignedToIds || []
+          globalAssignedToIds: job.globalAssignedToIds || [],
+          integrations: job.integrations || [],
+          resolutions: job.resolutions || [],
+          attachments: job.attachments || []
         };
       })
       .sort((a, b) => a.deadline.localeCompare(b.deadline));
@@ -215,6 +228,13 @@ export default function OfficeTasksPage() {
 
   const selectedViewContract = useMemo(() => jobs.find(j => j.id === viewingContractId), [jobs, viewingContractId]);
   const selectedViewClient = useMemo(() => clients.find(c => c.id === selectedViewContract?.clientId), [clients, selectedViewContract]);
+
+  // Sync office notes when opening details
+  useEffect(() => {
+    if (selectedViewContract) {
+      setDetailOfficeNotes(selectedViewContract.officeNotes || "");
+    }
+  }, [selectedViewContract]);
 
   const handleToggleChecklistItem = (contractId: string, itemIdx: number | 'global', checklistId: string) => {
     const job = jobs.find(j => j.id === contractId);
@@ -398,6 +418,100 @@ export default function OfficeTasksPage() {
     setTargetItemIdx(null); 
     setSuspensionReason("");
     toast({ title: "Sospensione Segnalata" });
+  };
+
+  const handleSaveDetailNotes = () => {
+    if (!selectedViewContract) return;
+    setIsSavingNotes(true);
+    updateJob(selectedViewContract.id, { officeNotes: detailOfficeNotes });
+    setTimeout(() => {
+      setIsSavingNotes(false);
+      toast({ title: "Note aggiornate", description: "Le comunicazioni ufficio sono state salvate." });
+    }, 500);
+  };
+
+  const handleUpdateIntegration = (integrationId: string) => {
+    if (!selectedViewContract || !editIntegrationMessage.trim()) return;
+    const nextIntegrations = (selectedViewContract.integrations || []).map(int => 
+      int.id === integrationId ? { ...int, message: editIntegrationMessage.trim() } : int
+    );
+    updateJob(selectedViewContract.id, { integrations: nextIntegrations });
+    setEditingIntegrationId(null);
+    setEditIntegrationMessage("");
+    toast({ title: "Integrazione Aggiornata" });
+  };
+
+  const handleDeleteIntegration = (integrationId: string) => {
+    if (!selectedViewContract) return;
+    const nextIntegrations = (selectedViewContract.integrations || []).filter(int => int.id !== integrationId);
+    updateJob(selectedViewContract.id, { integrations: nextIntegrations });
+    toast({ title: "Integrazione Rimossa" });
+  };
+
+  const handleDeleteIntegrationAttachment = async (integrationId: string, fileUrl: string) => {
+    if (!selectedViewContract) return;
+    
+    const nextIntegrations = (selectedViewContract.integrations || []).map(int => {
+      if (int.id === integrationId) {
+        return {
+          ...int,
+          attachments: (int.attachments || []).filter(a => a.url !== fileUrl)
+        };
+      }
+      return int;
+    });
+
+    try {
+      if (fileUrl.includes('firebasestorage')) {
+        await deleteFileFromStorage(storage, fileUrl);
+      }
+      updateJob(selectedViewContract.id, { integrations: nextIntegrations });
+      toast({ title: "Allegato integrazione rimosso" });
+    } catch (err) {
+      toast({ title: "Errore rimozione", variant: "destructive" });
+    }
+  };
+
+  const handleUploadDetailAttachment = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !selectedViewContract) return;
+    
+    setIsUploadingAttachment(true);
+    try {
+      const path = `attachments/${selectedViewContract.id}/${Date.now()}_${file.name}`;
+      const url = await uploadFileToStorage(storage, file, path);
+      
+      const newAttachments = [...(selectedViewContract.attachments || []), { 
+        name: file.name, 
+        size: (file.size / 1024).toFixed(1) + " KB", 
+        url 
+      }];
+      
+      updateJob(selectedViewContract.id, { attachments: newAttachments });
+      toast({ title: "Allegato caricato", description: "Il file è stato aggiunto alla pratica." });
+    } catch (err) {
+      toast({ title: "Errore caricamento", variant: "destructive" });
+    } finally {
+      setIsUploadingAttachment(false);
+      if (detailAttachmentInputRef.current) detailAttachmentInputRef.current.value = "";
+    }
+  };
+
+  const handleRemoveDetailAttachment = async (index: number) => {
+    if (!selectedViewContract || !selectedViewContract.attachments) return;
+    
+    const attachment = selectedViewContract.attachments[index];
+    const nextAttachments = selectedViewContract.attachments.filter((_, i) => i !== index);
+    
+    try {
+      if (attachment.url && attachment.url.includes('firebasestorage')) {
+        await deleteFileFromStorage(storage, attachment.url);
+      }
+      updateJob(selectedViewContract.id, { attachments: nextAttachments });
+      toast({ title: "Allegato rimosso" });
+    } catch (err) {
+      toast({ title: "Errore rimozione", variant: "destructive" });
+    }
   };
 
   const handleColumnAction = (action: 'add' | 'edit' | 'delete' | 'moveUp' | 'moveDown', col?: KanbanColumn) => {
@@ -914,31 +1028,203 @@ export default function OfficeTasksPage() {
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                         <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
-                          <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><MessageSquare className="h-3 w-3" /> Note Comunicazioni Ufficio</h4>
-                          <div className="p-4 bg-slate-50 rounded-2xl border border-dashed text-xs font-medium text-slate-600 italic whitespace-pre-wrap">
-                            {selectedViewContract?.officeNotes || "Nessuna nota aggiuntiva acquisita."}
+                          <div className="flex items-center justify-between border-b pb-2">
+                            <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest flex items-center gap-2"><MessageSquare className="h-3 w-3" /> Note Comunicazioni Ufficio</h4>
+                            {isAdminOrOffice && (
+                              <Button 
+                                variant="ghost" 
+                                size="sm" 
+                                className="h-6 text-[8px] font-black uppercase text-primary gap-1"
+                                onClick={handleSaveDetailNotes}
+                                disabled={isSavingNotes}
+                              >
+                                {isSavingNotes ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
+                                Salva Note
+                              </Button>
+                            )}
+                          </div>
+                          <div className="space-y-4">
+                            {isAdminOrOffice ? (
+                              <Textarea 
+                                className="min-h-[150px] rounded-2xl border-none bg-slate-50 shadow-inner text-xs font-medium p-4"
+                                value={detailOfficeNotes}
+                                onChange={(e) => setDetailOfficeNotes(e.target.value)}
+                                placeholder="Inserisci qui le comunicazioni per l'ufficio..."
+                              />
+                            ) : (
+                              <div className="p-4 bg-slate-50 rounded-2xl border border-dashed text-xs font-medium text-slate-600 italic whitespace-pre-wrap">
+                                {selectedViewContract?.officeNotes || "Nessuna nota aggiuntiva acquisita."}
+                              </div>
+                            )}
+
+                            {selectedViewContract?.integrations && selectedViewContract.integrations.length > 0 && (
+                              <div className="space-y-3 mt-4">
+                                <p className="text-[9px] font-black uppercase text-blue-600 tracking-widest flex items-center gap-2">
+                                  <RefreshCw className="h-3 w-3" /> Integrazioni Consulente
+                                </p>
+                                {selectedViewContract.integrations.map((int: IntegrationEntry) => (
+                                  <div key={int.id} className="p-4 bg-blue-50/30 rounded-2xl border border-blue-100/50 space-y-2 group/int">
+                                    <div className="flex justify-between items-center">
+                                      <div className="flex items-center gap-2">
+                                        <span className="text-[10px] font-black text-blue-700 uppercase">{int.authorName}</span>
+                                        <span className="text-[8px] font-bold text-slate-400">{int.createdAt}</span>
+                                      </div>
+                                      {isAdminOrOffice && (
+                                        <div className="flex gap-1 opacity-0 group-hover/int:opacity-100 transition-opacity">
+                                          <Button 
+                                            variant="ghost" 
+                                            size="icon" 
+                                            className="h-6 w-6 text-blue-600 hover:bg-blue-100"
+                                            onClick={() => { setEditingIntegrationId(int.id); setEditIntegrationMessage(int.message); }}
+                                          >
+                                            <Edit2 className="h-3 w-3" />
+                                          </Button>
+                                          <Button 
+                                            variant="ghost" 
+                                            size="icon" 
+                                            className="h-6 w-6 text-destructive hover:bg-red-100"
+                                            onClick={() => handleDeleteIntegration(int.id)}
+                                          >
+                                            <Trash2 className="h-3 w-3" />
+                                          </Button>
+                                        </div>
+                                      )}
+                                    </div>
+                                    {editingIntegrationId === int.id ? (
+                                      <div className="space-y-2 pt-1 animate-in fade-in slide-in-from-top-1">
+                                        <Textarea 
+                                          className="min-h-[80px] text-xs bg-white"
+                                          value={editIntegrationMessage}
+                                          onChange={e => setEditIntegrationMessage(e.target.value)}
+                                        />
+                                        <div className="flex justify-end gap-2">
+                                          <Button variant="ghost" size="sm" className="h-7 text-[9px] uppercase font-bold" onClick={() => setEditingIntegrationId(null)}>Annulla</Button>
+                                          <Button size="sm" className="h-7 text-[9px] uppercase font-black" onClick={() => handleUpdateIntegration(int.id)}>Salva</Button>
+                                        </div>
+                                      </div>
+                                    ) : (
+                                      <p className="text-xs font-medium text-slate-700 italic">"{int.message}"</p>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                            
+                            {selectedViewContract?.resolutions && selectedViewContract.resolutions.length > 0 && (
+                              <div className="space-y-3 mt-4">
+                                <p className="text-[9px] font-black uppercase text-green-700 tracking-widest flex items-center gap-2">
+                                  <PlayCircle className="h-3 w-3" /> Risoluzioni Sospensioni
+                                </p>
+                                {selectedViewContract.resolutions.map((res: ResolutionEntry) => (
+                                  <div key={res.id} className="p-4 bg-green-50/30 rounded-2xl border border-green-100/50 space-y-2">
+                                    <div className="flex items-center justify-between">
+                                      <span className="text-[10px] font-black text-green-700 uppercase">{res.authorName}</span>
+                                      <span className="text-[8px] font-bold text-slate-400">{res.createdAt}</span>
+                                    </div>
+                                    <p className="text-xs font-medium text-slate-700 italic">"{res.message}"</p>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
                           </div>
                         </Card>
                         <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
-                          <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><Paperclip className="h-3 w-3" /> Documenti Allegati</h4>
-                          <div className="space-y-2">
-                            {selectedViewContract?.attachments && selectedViewContract.attachments.length > 0 ? (
-                              selectedViewContract.attachments.map((file, i) => (
-                                <div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer group" onClick={() => file.url && window.open(file.url, '_blank')}>
-                                  <div className="flex items-center gap-3">
-                                    <div className="p-2 bg-white rounded-lg border text-primary">
-                                      <FileText className="h-4 w-4" />
+                          <div className="flex items-center justify-between border-b pb-2">
+                            <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest flex items-center gap-2"><Paperclip className="h-3 w-3" /> Documenti Allegati</h4>
+                            {isAdminOrOffice && (
+                              <>
+                                <Button 
+                                  variant="outline" 
+                                  size="sm" 
+                                  className="h-6 rounded-lg font-black text-[8px] uppercase gap-1 border-primary text-primary"
+                                  onClick={() => detailAttachmentInputRef.current?.click()}
+                                  disabled={isUploadingAttachment}
+                                >
+                                  {isUploadingAttachment ? <Loader2 className="h-2.5 w-2.5 animate-spin" /> : <Upload className="h-2.5 w-2.5" />}
+                                  Aggiungi
+                                </Button>
+                                <input type="file" className="hidden" ref={detailAttachmentInputRef} onChange={handleUploadDetailAttachment} />
+                              </>
+                            )}
+                          </div>
+                          <div className="space-y-6">
+                            <div className="space-y-2">
+                              {selectedViewContract?.attachments && selectedViewContract.attachments.length > 0 ? (
+                                selectedViewContract.attachments.map((file: any, i: number) => (
+                                  <div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl hover:bg-slate-100 transition-colors group">
+                                    <div className="flex items-center gap-3 cursor-pointer flex-1" onClick={() => file.url && window.open(file.url, '_blank')}>
+                                      <div className="p-2 bg-white rounded-lg border text-primary shadow-sm">
+                                        <FileText className="h-4 w-4" />
+                                      </div>
+                                      <div className="flex flex-col">
+                                        <span className="text-xs font-bold text-slate-700 truncate max-w-[180px]">{file.name}</span>
+                                        <span className="text-[9px] font-black text-slate-400 uppercase">{file.size}</span>
+                                      </div>
                                     </div>
-                                    <div className="flex flex-col">
-                                      <span className="text-xs font-bold text-slate-700 truncate max-w-[150px]">{file.name}</span>
-                                      <span className="text-[9px] font-black text-slate-400 uppercase">{file.size}</span>
+                                    <div className="flex gap-1">
+                                      <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => file.url && window.open(file.url, '_blank')}><Download className="h-4 w-4" /></Button>
+                                      {isAdminOrOffice && (
+                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100" onClick={() => handleRemoveDetailAttachment(i)}><Trash2 className="h-4 w-4" /></Button>
+                                      )}
                                     </div>
                                   </div>
-                                  <Download className="h-4 w-4 text-slate-400 group-hover:text-primary" />
+                                ))
+                              ) : (
+                                <p className="text-[10px] italic text-muted-foreground text-center py-4">Nessun allegato presente.</p>
+                              )}
+                            </div>
+
+                            {selectedViewContract?.integrations?.some((int: IntegrationEntry) => int.attachments && int.attachments.length > 0) && (
+                              <div className="space-y-3 mt-4">
+                                <p className="text-[9px] font-black uppercase text-blue-600 tracking-widest flex items-center gap-2">
+                                  <RefreshCw className="h-3 w-3" /> Documenti Integrativi
+                                </p>
+                                <div className="space-y-2">
+                                  {selectedViewContract.integrations.flatMap((int: IntegrationEntry) => (int.attachments || []).map(file => ({ ...file, integrationId: int.id, createdAt: int.createdAt }))).map((file: any, i: number) => (
+                                    <div key={i} className="flex items-center justify-between p-3 bg-blue-50/30 rounded-xl hover:bg-blue-100/30 transition-colors group">
+                                      <div className="flex items-center gap-3 cursor-pointer flex-1" onClick={() => window.open(file.url, '_blank')}>
+                                        <div className="p-2 bg-white rounded-lg border text-blue-600 shadow-sm">
+                                          <FileText className="h-4 w-4" />
+                                        </div>
+                                        <div className="flex flex-col">
+                                          <span className="text-xs font-bold text-slate-700 truncate max-w-[150px]">{file.name}</span>
+                                          <span className="text-[9px] font-black text-slate-400 uppercase">Aggiunto il {file.createdAt}</span>
+                                        </div>
+                                      </div>
+                                      <div className="flex gap-1">
+                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => window.open(file.url, '_blank')}><Download className="h-4 w-4" /></Button>
+                                        {isAdminOrOffice && (
+                                          <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100" onClick={() => handleDeleteIntegrationAttachment(file.integrationId, file.url)}><Trash2 className="h-4 w-4" /></Button>
+                                        )}
+                                      </div>
+                                    </div>
+                                  ))}
                                 </div>
-                              ))
-                            ) : (
-                              <p className="text-[10px] italic text-muted-foreground text-center py-4">Nessun allegato presente.</p>
+                              </div>
+                            )}
+
+                            {selectedViewContract?.resolutions?.some((res: ResolutionEntry) => res.files && res.files.length > 0) && (
+                              <div className="space-y-3 mt-4">
+                                <p className="text-[9px] font-black uppercase text-green-700 tracking-widest flex items-center gap-2">
+                                  <PlayCircle className="h-3 w-3" /> Documenti post-sospensione
+                                </p>
+                                <div className="space-y-2">
+                                  {selectedViewContract.resolutions.flatMap((res: ResolutionEntry) => res.files).map((file: any, i: number) => (
+                                    <div key={i} className="flex items-center justify-between p-3 bg-green-50/30 rounded-xl hover:bg-green-100/30 transition-colors group cursor-pointer" onClick={() => window.open(file.url, '_blank')}>
+                                      <div className="flex items-center gap-3">
+                                        <div className="p-2 bg-white rounded-lg border text-green-700 shadow-sm">
+                                          <FileText className="h-4 w-4" />
+                                        </div>
+                                        <div className="flex flex-col">
+                                          <span className="text-xs font-bold text-slate-700 truncate max-w-[150px]">{file.name}</span>
+                                          <span className="text-[9px] font-black text-slate-400 uppercase">{file.size}</span>
+                                        </div>
+                                      </div>
+                                      <Download className="h-4 w-4 text-slate-400 group-hover:text-green-700" />
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
                             )}
                           </div>
                         </Card>
@@ -946,7 +1232,7 @@ export default function OfficeTasksPage() {
 
                       <div className="space-y-6">
                         <h4 className="text-sm font-black uppercase text-slate-800 flex items-center gap-2 px-2"><Layers className="h-4 w-4 text-primary" /> Prestazioni e Partecipanti</h4>
-                        {selectedViewContract?.items?.map((item, idx) => (
+                        {selectedViewContract?.items?.map((item: ContractLineItem, idx: number) => (
                           <Card key={idx} className="bg-white border-none shadow-sm rounded-3xl overflow-hidden">
                             <div className="p-6 bg-slate-50/50 flex items-center justify-between border-b">
                               <div><p className="font-black text-sm text-slate-800 uppercase">{item.name}</p><p className="text-[9px] font-bold text-muted-foreground uppercase">Quantità: {item.qty} • Prezzo: €{item.price.toLocaleString('it-IT')}</p></div>
@@ -956,7 +1242,7 @@ export default function OfficeTasksPage() {
                               <div className="p-6 space-y-4">
                                 <p className="text-[10px] font-black uppercase text-primary tracking-widest flex items-center gap-2"><Users className="h-3.5 w-3.5" /> Elenco Corsisti ({item.trainees.length})</p>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                  {item.trainees.map((t, tIdx) => (
+                                  {item.trainees.map((t: TraineeInfo, tIdx: number) => (
                                     <div key={tIdx} className="p-4 bg-slate-50 rounded-2xl flex flex-col gap-1 border border-slate-100">
                                       <div className="flex items-center justify-between"><span className="font-black text-xs text-slate-700 uppercase">{t.name}</span>{t.isFree && <Badge className="bg-green-600 text-[8px] h-4">OMAGGIO</Badge>}</div>
                                       <div className="grid grid-cols-2 gap-2 text-[9px] font-bold text-slate-500 uppercase"><span>Mansione: {t.jobRole || 'N/D'}</span><span className="text-right">{t.birthPlace}, {t.birthDate ? format(parseISO(t.birthDate), 'dd-MM-yyyy') : '—'}</span></div>
@@ -1033,7 +1319,7 @@ export default function OfficeTasksPage() {
                                 </TableRow>
                               </TableHeader>
                               <TableBody>
-                                {selectedViewContract?.items?.map((item, idx) => {
+                                {selectedViewContract?.items?.map((item: ContractLineItem, idx: number) => {
                                   const serviceInfo = catalogServices.find(s => s.id === item.serviceId);
                                   const billableQty = item.trainees && item.trainees.length > 0 
                                     ? item.trainees.filter(t => !t.isFree).length 
