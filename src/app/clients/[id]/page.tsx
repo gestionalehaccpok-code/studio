@@ -1,4 +1,4 @@
-["use client";
+"use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
@@ -851,7 +851,8 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     traineeDetails: it.trainees && it.trainees.length > 0 ? it.trainees[0] : null,
                     clientName: selectedClient.name,
                     clientId: selectedClient.id,
-                    serviceName: it.name
+                    serviceName: it.name,
+                    suggestedPoint: it.suggestedPoint || ""
                   })));
                   const filtered = allMovements.filter(m => {
                     if (!m.deadline || m.status === 'completed' || m.status === 'not_renewed') return false;
@@ -1013,16 +1014,14 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                         <>
                           <div className="space-y-2"><Label className="text-[10px] uppercase text-slate-400">Data Scadenza</Label><Input type="date" value={editDeadline} onChange={e=>setEditDeadline(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-bold" /></div>
                           <div className="space-y-2"><Label className="text-[10px] uppercase text-slate-400">Costo (€)</Label><Input type="number" value={editPrice} onChange={e=>setEditPrice(e.target.value)} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner font-black text-primary" /></div>
-                          {selectedManageItem?.serviceId && ['TAMPONI', 'ACQUA', 'ALIMENTI'].includes(selectedManageItem.serviceId) && (
-                            <div className="space-y-2">
-                              <Label className="text-[10px] uppercase text-blue-600">Punto di Prelievo</Label>
-                              <Input 
-                                value={editSuggestedPoint} 
-                                onChange={e=>setEditSuggestedPoint(e.target.value)} 
-                                className="h-11 rounded-xl bg-blue-50/50 border-none shadow-inner font-medium" 
-                              />
-                            </div>
-                          )}
+                          <div className="space-y-2">
+                            <Label className="text-[10px] uppercase text-blue-600">Punto di Prelievo</Label>
+                            <Input 
+                              value={editSuggestedPoint} 
+                              onChange={e=>setEditSuggestedPoint(e.target.value)} 
+                              className="h-11 rounded-xl bg-blue-50/50 border-none shadow-inner font-medium" 
+                            />
+                          </div>
                         </>
                       ) : <div className="space-y-1"><Label className="text-[10px] uppercase">Data Prevista</Label><p className="font-black text-primary text-sm">{selectedManageItem?.deadline}</p></div>}
                     </div>
@@ -1367,7 +1366,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </DialogContent>
         </Dialog>
 
-        {/* FULL WIZARD CONTRATTO */}
+        {/* Wizard Nuovo/Modifica Contratto */}
         <Dialog open={isContractWizardOpen} onOpenChange={(open) => { setIsContractWizardOpen(open); if(!open) resetWizardState(); }}>
           <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
@@ -1559,9 +1558,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 <ScrollArea className="h-full p-10">
                   <div className="max-w-5xl mx-auto space-y-12 pb-20">
                     {[
-                      {t:'tamponi', i:FlaskConical, c:'primary'}, 
-                      {t:'prelieviAcqua', i:Droplets, c:'blue-600'}, 
-                      {t:'prelieviAlimenti', i:Pizza, c:'orange-600'}
+                      {t:'tamponi' as const, i:FlaskConical, c:'primary'}, 
+                      {t:'prelieviAcqua' as const, i:Droplets, c:'blue-600'}, 
+                      {t:'prelieviAlimenti' as const, i:Pizza, c:'orange-600'}
                     ].map(type => (
                       <div key={type.t} className="space-y-6">
                         <div className="flex items-center justify-between">
@@ -1572,19 +1571,19 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                             variant="outline" 
                             size="sm" 
                             className="rounded-xl h-9 font-bold" 
-                            onClick={() => setInspectionData({ ...inspectionData, [type.t as 'tamponi' | 'prelieviAcqua' | 'prelieviAlimenti']: [...(inspectionData as any)[type.t], { id: `S-${Date.now()}`, analysisName: "", time: "09:00", pointDescription: "" }] })}
+                            onClick={() => setInspectionData({ ...inspectionData, [type.t]: [...inspectionData[type.t], { id: `S-${Date.now()}`, analysisId: "", analysisName: "", time: "09:00", description: "", pointDescription: "" }] })}
                           >
                             <Plus className="h-3 w-3 mr-1.5" /> Aggiungi
                           </Button>
                         </div>
                         <div className="grid gap-4">
-                          {(inspectionData as any)[type.t].map((s:any, i:number) => (
+                          {inspectionData[type.t].map((s:any, i:number) => (
                             <Card key={s.id} className="p-6 rounded-3xl bg-white shadow-lg border-none relative group">
                               <Button 
                                 variant="ghost" 
                                 size="icon" 
                                 className="absolute top-2 right-2 h-8 w-8 text-destructive opacity-0 group-hover:opacity-100" 
-                                onClick={() => setInspectionData({ ...inspectionData, [type.t as 'tamponi' | 'prelieviAcqua' | 'prelieviAlimenti']: (inspectionData as any)[type.t].filter((item:any) => item.id !== s.id) })}
+                                onClick={() => setInspectionData({ ...inspectionData, [type.t]: inspectionData[type.t].filter((item:any) => item.id !== s.id) })}
                               >
                                 <Trash2 className="h-4 w-4" />
                               </Button>
@@ -1595,9 +1594,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                                     value={s.analysisId} 
                                     onValueChange={(v) => { 
                                       const name = (inspectionSettings as any)[type.t].find((x:any) => x.id === v)?.name || ""; 
-                                      const nl = [...(inspectionData as any)[type.t]]; 
+                                      const nl = [...inspectionData[type.t]]; 
                                       nl[i] = { ...nl[i], analysisId: v, analysisName: name }; 
-                                      setInspectionData({ ...inspectionData, [type.t as 'tamponi' | 'prelieviAcqua' | 'prelieviAlimenti']: nl }); 
+                                      setInspectionData({ ...inspectionData, [type.t]: nl }); 
                                     }}
                                   >
                                     <SelectTrigger className="rounded-xl bg-slate-50 border-none">
@@ -1616,9 +1615,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                                     placeholder="es. Bancone..." 
                                     value={s.pointDescription || ""} 
                                     onChange={(e) => { 
-                                      const nl = [...(inspectionData as any)[type.t]]; 
+                                      const nl = [...inspectionData[type.t]]; 
                                       nl[i].pointDescription = e.target.value; 
-                                      setInspectionData({ ...inspectionData, [type.t as 'tamponi' | 'prelieviAcqua' | 'prelieviAlimenti']: nl }); 
+                                      setInspectionData({ ...inspectionData, [type.t]: nl }); 
                                     }} 
                                     className="rounded-xl bg-slate-50 border-none" 
                                   />
@@ -1629,9 +1628,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                                     type="time" 
                                     value={s.time || ""} 
                                     onChange={(e) => { 
-                                      const nl = [...(inspectionData as any)[type.t]]; 
+                                      const nl = [...inspectionData[type.t]]; 
                                       nl[i].time = e.target.value; 
-                                      setInspectionData({ ...inspectionData, [type.t as 'tamponi' | 'prelieviAcqua' | 'prelieviAlimenti']: nl }); 
+                                      setInspectionData({ ...inspectionData, [type.t]: nl }); 
                                     }} 
                                     className="rounded-xl bg-slate-50 border-none" 
                                   />
