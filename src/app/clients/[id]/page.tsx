@@ -1,4 +1,4 @@
-["use client";
+"use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
@@ -61,7 +61,9 @@ import {
   Printer,
   FileDown,
   Download,
-  PlayCircle
+  PlayCircle,
+  FileEdit,
+  CalendarPlus
 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef, use } from "react";
 import { useRouter } from "next/navigation";
@@ -71,6 +73,7 @@ import { useJobs } from "@/lib/contexts/JobsContext";
 import { useServices } from "@/lib/contexts/ServicesContext";
 import { useInspections } from "@/lib/contexts/InspectionsContext";
 import { useNotifications } from "@/lib/contexts/NotificationsContext";
+import { useWorkPlans } from "@/lib/contexts/WorkPlansContext";
 import { useUser, useStorage } from "@/firebase";
 import { useToast } from "@/hooks/use-toast";
 import { Client, ClientDocument, InspectionReport, Contract, ContractLineItem, InspectionData, ChecklistItem, TraineeInfo, Installment, OperationalChecklistItem, Service } from "@/lib/types";
@@ -91,6 +94,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { populateInspectionReport } from "@/ai/flows/ai-inspection-report-populator";
 import { extractTraineeData } from "@/ai/flows/ai-trainee-data-extractor";
 import { sendOtpEmail } from "@/app/lib/mail-actions";
@@ -115,6 +124,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const { clients, updateClient } = useClients();
   const { jobs, updateJob, addJob } = useJobs();
   const { reports, addReport } = useInspections();
+  const { workPlans, updateWorkPlan } = useWorkPlans();
   const { addNotification } = useNotifications();
   const { services: catalogServices, categories: catalogCategories, mailSettings, companySettings, inspectionSettings } = useServices();
   const { users } = useUsers();
@@ -141,6 +151,11 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const isAdminOrOffice = useMemo(() => {
     if (!currentUserProfile) return false;
     return currentUserProfile.role === 'superadmin' || currentUserProfile.role === 'ufficio' || currentUserProfile.email === 'vinsystem@chemichal.net';
+  }, [currentUserProfile]);
+
+  const isConsultantOrCapo = useMemo(() => {
+    if (!currentUserProfile) return false;
+    return currentUserProfile.role === 'consulente' || currentUserProfile.role === 'capo area';
   }, [currentUserProfile]);
 
   const clientContracts = useMemo(() => {
@@ -216,6 +231,15 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const [editNotes, setEditNotes] = useState("");
   const [editSuggestedPoint, setEditSuggestedPoint] = useState("");
   const [syncFuture, setSyncFuture] = useState(true);
+
+  // Rectification Modal State
+  const [isRectifyModalOpen, setIsRectifyModalOpen] = useState(false);
+  const [rectifyReason, setRectifyReason] = useState("");
+  const [targetRectifyItem, setTargetRectifyItem] = useState<any>(null);
+  const [isSendingRectify, setIsSendingRectify] = useState(false);
+
+  // Plan Selection State
+  const [itemToPlan, setItemToPlan] = useState<any>(null);
 
   // FULL WIZARD CONTRACT STATE
   const [wizardContractData, setWizardContractData] = useState<Partial<Contract>>({
@@ -563,6 +587,60 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     printWindow.document.close();
   };
 
+  const handleSendRectification = async () => {
+    if (!rectifyReason.trim() || !targetRectifyItem || !currentUserProfile) return;
+    
+    setIsSendingRectify(true);
+    try {
+      const msgText = `RICHIESTA RETTIFICA SCADENZA:\nProtocollo: ${targetRectifyItem.jobId}\nCliente: ${targetRectifyItem.clientName}\nServizio: ${targetRectifyItem.serviceName}\nData Attuale: ${targetRectifyItem.deadline}\n\nMotivazione: ${rectifyReason.trim()}`;
+
+      addNotification({
+        title: "Richiesta Rettifica Scadenza",
+        message: msgText,
+        type: 'rectification',
+        metadata: {
+          contractId: targetRectifyItem.jobId,
+          clientId: targetRectifyItem.clientId,
+          clientName: targetRectifyItem.clientName,
+          serviceName: targetRectifyItem.serviceName,
+          deadline: targetRectifyItem.deadline,
+          reason: rectifyReason.trim(),
+          authorId: currentUserProfile.id,
+          authorName: currentUserProfile.name
+        }
+      });
+
+      setIsRectifyModalOpen(false);
+      setRectifyReason("");
+      setTargetRectifyItem(null);
+      toast({ title: "Richiesta Inviata" });
+    } catch (err) {
+      toast({ title: "Errore Invio", variant: "destructive" });
+    } finally {
+      setIsSendingRectify(false);
+    }
+  };
+
+  const handleAddToPlan = (planId: string) => {
+    if (!itemToPlan) return;
+    const plan = workPlans.find(p => p.id === planId);
+    if (!plan) return;
+    
+    const currentIds = plan.itemIds || [];
+    if (currentIds.includes(itemToPlan.uniqueId)) {
+      toast({ 
+        title: "Già presente", 
+        description: "Questa scadenza è già inserita nel piano selezionato.", 
+        variant: "destructive" 
+      });
+      return;
+    }
+    
+    updateWorkPlan(planId, { itemIds: [...currentIds, itemToPlan.uniqueId] });
+    setItemToPlan(null);
+    toast({ title: "Scadenza Aggiornata", description: `Inserita nel piano: ${plan.title}` });
+  };
+
   // Wizard Generation Handlers
   const handleStartContractWizard = () => {
     if (!selectedClient) return;
@@ -686,6 +764,10 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
   const currentLogo = companySettings.logoUrl || PlaceHolderImages.find(img => img.id === 'chemichal-logo')?.imageUrl;
 
+  const activePlans = useMemo(() => 
+    workPlans.filter(p => p.status !== 'completed' && (isAdminOrOffice || p.createdBy === currentUserProfile?.id))
+  , [workPlans, isAdminOrOffice, currentUserProfile]);
+
   if (!isMounted) return null;
   if (!selectedClient) return <DashboardLayout><div className="flex flex-col items-center justify-center h-64"><Loader2 className="h-8 w-8 animate-spin text-primary" /><p className="mt-4 font-black uppercase text-xs text-slate-400">Caricamento Cliente...</p></div></DashboardLayout>;
 
@@ -758,7 +840,18 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
                 {(() => {
                   const clientScheduledJobs = jobs.filter(j => j.clientId === selectedClient.id && j.status === 'scheduled');
-                  const allMovements = clientScheduledJobs.flatMap(j => (j.items || []).map((it, idx) => ({ ...it, uniqueId: `${j.id}-${idx}`, jobId: j.id, itemIndex: idx, deadline: it.plannedDeadline || "" })));
+                  const allMovements = clientScheduledJobs.flatMap(j => (j.items || []).map((it, idx) => ({ 
+                    ...it, 
+                    uniqueId: `${j.id}-${idx}`, 
+                    jobId: j.id, 
+                    itemIndex: idx, 
+                    deadline: it.plannedDeadline || "",
+                    traineeName: it.trainees && it.trainees.length > 0 ? it.trainees[0].name : null,
+                    traineeDetails: it.trainees && it.trainees.length > 0 ? it.trainees[0] : null,
+                    clientName: selectedClient.name,
+                    clientId: selectedClient.id,
+                    serviceName: it.name
+                  })));
                   const filtered = allMovements.filter(m => {
                     if (!m.deadline || m.status === 'completed' || m.status === 'not_renewed') return false;
                     const d = parseISO(m.deadline);
@@ -778,10 +871,38 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                             <Checkbox checked={selectedMovementIds.includes(m.uniqueId)} onCheckedChange={(v) => setSelectedMovementIds(v ? [...selectedMovementIds, m.uniqueId] : selectedMovementIds.filter(id => id !== m.uniqueId))} className="h-6 w-6 rounded-lg border-2" />
                             <div className="flex-1">
                               <p className="font-black text-xs text-slate-800 uppercase leading-tight">{m.name}</p>
-                              <div className="flex items-center gap-4 mt-2"><p className="text-[10px] text-primary font-black flex items-center gap-1.5 uppercase"><Calendar className="h-3 w-3" /> Scadenza: {format(parseISO(m.deadline), 'dd-MM-yyyy')}</p><span className="text-[10px] font-black text-slate-400 uppercase">Valore: €{m.price?.toLocaleString('it-IT')}</span></div>
+                              {m.traineeName && (
+                                <p className="text-[10px] text-primary font-black flex items-center gap-1.5 uppercase mt-1">
+                                  <Users className="h-3 w-3" /> Corsista: {m.traineeName}
+                                </p>
+                              )}
+                              <div className="flex items-center gap-4 mt-2">
+                                <p className="text-[10px] text-primary font-black flex items-center gap-1.5 uppercase">
+                                  <Calendar className="h-3 w-3" /> Scadenza: {format(parseISO(m.deadline), 'dd-MM-yyyy')}
+                                </p>
+                                <span className="text-[10px] font-black text-slate-400 uppercase">Valore: €{m.price?.toLocaleString('it-IT')}</span>
+                              </div>
                             </div>
                           </div>
-                          <Button variant="ghost" size="icon" className="h-10 w-10 text-primary opacity-0 group-hover:opacity-100" onClick={() => openManageModal(m)}><Eye className="h-5 w-5" /></Button>
+                          <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                            {m.status === 'pending' && (
+                              <Button 
+                                variant="ghost" 
+                                size="icon" 
+                                className="h-10 w-10 text-purple-600 hover:bg-purple-50" 
+                                onClick={() => setItemToPlan(m)} 
+                                title="Pianifica Intervento"
+                              >
+                                <CalendarPlus className="h-5 w-5" />
+                              </Button>
+                            )}
+                            <Button variant="ghost" size="icon" className="h-10 w-10 text-primary" onClick={() => openManageModal(m)}><Eye className="h-5 w-5" /></Button>
+                            {isConsultantOrCapo && (
+                              <Button variant="ghost" size="icon" className="h-10 w-10 text-amber-600" onClick={() => { setTargetRectifyItem(m); setIsRectifyModalOpen(true); }} title="Richiedi Rettifica">
+                                <FileEdit className="h-5 w-5" />
+                              </Button>
+                            )}
+                          </div>
                         </Card>
                       ))}</div>
                     </div>
@@ -900,6 +1021,45 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     </div>
                   </div>
                 </div>
+
+                {selectedManageItem?.traineeDetails && (
+                  <div className="space-y-4 pt-4 border-t border-dashed">
+                    <h4 className="text-[10px] font-black uppercase text-primary flex items-center gap-2 tracking-widest">
+                      <Users className="h-3 w-3" /> Dati Anagrafici Corsista
+                    </h4>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-6 rounded-[2rem] border border-slate-100 shadow-inner">
+                      <div className="space-y-1">
+                        <Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Nominativo</Label>
+                        <p className="text-sm font-black uppercase text-slate-800">{selectedManageItem.traineeDetails.name}</p>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Mansione</Label>
+                        <p className="text-xs font-bold uppercase text-slate-600">{selectedManageItem.traineeDetails.jobRole || 'N/D'}</p>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Luogo e Data Nascita</Label>
+                        <p className="text-xs font-medium uppercase text-slate-600">
+                          {selectedManageItem.traineeDetails.birthPlace || 'N/D'} • {selectedManageItem.traineeDetails.birthDate ? format(parseISO(selectedManageItem.traineeDetails.birthDate), 'dd-MM-yyyy') : 'N/D'}
+                        </p>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Contatti</Label>
+                        <div className="flex flex-col gap-1 mt-1">
+                          {selectedManageItem.traineeDetails.email && (
+                            <span className="text-[10px] font-medium flex items-center gap-1.5 text-primary lowercase">
+                              <Mail className="h-3 w-3" /> {selectedManageItem.traineeDetails.email}
+                            </span>
+                          )}
+                          {selectedManageItem.traineeDetails.phone && (
+                            <span className="text-[10px] font-medium flex items-center gap-1.5 text-slate-600">
+                              <Phone className="h-3 w-3" /> {selectedManageItem.traineeDetails.phone}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             </ScrollArea>
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-between shrink-0"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsManageModalOpen(false)}>Chiudi</Button>{isAdminOrOffice && <Button onClick={handleSaveManagement} className="font-black px-12 rounded-xl h-14 bg-primary text-white shadow-lg shadow-primary/20">Salva Modifiche</Button>}</DialogFooter>
@@ -1504,6 +1664,88 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </DialogContent>
         </Dialog>
 
+        {/* Modal Richiesta Rettifica Scadenza */}
+        <Dialog open={isRectifyModalOpen} onOpenChange={setIsRectifyModalOpen}>
+          <DialogContent className="sm:max-w-[500px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-amber-50/50 shrink-0">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-amber-100 text-amber-600 rounded-2xl shadow-sm"><FileEdit className="h-8 w-8" /></div>
+                <div>
+                  <DialogTitle className="text-2xl font-black uppercase tracking-tight">Richiesta Rettifica</DialogTitle>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="p-8 space-y-6 bg-white">
+              <div className="space-y-3">
+                <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Motivazione della Variazione *</Label>
+                <Textarea 
+                  placeholder="Descrivi qui il motivo dello spostamento data o della modifica prezzo..." 
+                  className="min-h-[150px] border-none bg-slate-50 shadow-inner rounded-xl p-4 font-medium" 
+                  value={rectifyReason} 
+                  onChange={e=>setRectifyReason(e.target.value)} 
+                />
+              </div>
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0">
+              <Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsRectifyModalOpen(false)}>Annulla</Button>
+              <Button 
+                onClick={handleSendRectification} 
+                disabled={!rectifyReason.trim() || isSendingRectify} 
+                className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl h-12 shadow-lg"
+              >
+                {isSendingRectify ? <Loader2 className="h-4 w-4 animate-spin" /> : "Invia Richiesta"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Selezione Piano di Lavoro per Inserimento */}
+        <Dialog open={!!itemToPlan} onOpenChange={(open) => !open && setItemToPlan(null)}>
+          <DialogContent className="sm:max-w-[450px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-purple-50/50">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-purple-600 text-white rounded-2xl shadow-lg">
+                  <CalendarPlus className="h-8 w-8" />
+                </div>
+                <div>
+                  <DialogTitle className="text-xl font-black">Pianifica Intervento</DialogTitle>
+                  <p className="text-[10px] font-bold uppercase text-purple-600 mt-1">Seleziona il piano di destinazione</p>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="p-8 space-y-4 bg-white max-h-[60vh] overflow-y-auto">
+              {activePlans.length > 0 ? (
+                <div className="grid gap-3">
+                  {activePlans.map(plan => (
+                    <Button 
+                      key={plan.id} 
+                      variant="outline" 
+                      className="justify-between h-auto py-4 rounded-2xl px-5 border-slate-100 hover:border-purple-600 hover:bg-purple-50 group text-left"
+                      onClick={() => handleAddToPlan(plan.id)}
+                    >
+                      <div className="flex flex-col min-w-0 pr-4">
+                        <span className="font-black text-xs uppercase text-slate-800 group-hover:text-purple-700 truncate">{plan.title}</span>
+                        <span className="text-[9px] font-bold text-muted-foreground uppercase mt-1">{plan.startDate} — {plan.endDate}</span>
+                      </div>
+                      <ChevronRight className="h-4 w-4 text-slate-300 group-hover:text-purple-600 transition-all shrink-0" />
+                    </Button>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-10 space-y-4">
+                  <div className="p-4 bg-slate-50 rounded-full w-fit mx-auto">
+                    <CalendarRange className="h-8 w-8 text-slate-200" />
+                  </div>
+                  <p className="text-xs font-bold text-slate-400 uppercase px-6 leading-relaxed">Nessun piano di lavoro attivo trovato.</p>
+                </div>
+              )}
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-center shrink-0">
+              <Button variant="ghost" onClick={() => setItemToPlan(null)} className="font-black text-xs uppercase rounded-xl h-10 px-8">Annulla</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
         <input type="file" className="hidden" ref={traineeFileInputRef} accept="image/*,.pdf" onChange={handleTraineeAiScan} />
         <input type="file" className="hidden" ref={traineeExcelInputRef} accept=".xlsx,.xls" onChange={(e) => targetTraineeItemId !== null && handleTraineeExcelImport(e, parseInt(targetTraineeItemId.split('-')[1]))} />
         <input type="file" className="hidden" ref={attachmentInputRef} onChange={handleUploadAttachment} />
@@ -1577,4 +1819,3 @@ function DocumentSection({ section, formData, selectedClient, isUploading, setIs
     </div>
   );
 }
-
