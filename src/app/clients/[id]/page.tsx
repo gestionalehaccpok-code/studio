@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -599,7 +598,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
         title: "Richiesta Rettifica Scadenza",
         message: msgText,
         type: 'rectification',
-        message_v2: msgText,
         metadata: {
           contractId: targetRectifyItem.jobId,
           clientId: targetRectifyItem.clientId,
@@ -882,7 +880,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                       <div className="grid grid-cols-1 gap-3">{items.map((m:any) => (
                         <Card key={m.uniqueId} className="p-5 border-none shadow-sm bg-white hover:ring-2 ring-primary/5 transition-all rounded-2xl flex items-center justify-between group">
                           <div className="flex items-center gap-6 flex-1">
-                            <Checkbox checked={selectedMovementIds.includes(m.uniqueId)} onCheckedChange={(v) => setSelectedMovementIds(v ? [...selectedMovementIds, m.uniqueId] : selectedMovementIds.filter(id => id !== m.uniqueId))} className="h-6 w-6 rounded-lg border-2" />
+                            <Checkbox checked={m.uniqueId && selectedMovementIds.includes(m.uniqueId)} onCheckedChange={(v) => setSelectedMovementIds(v ? [...selectedMovementIds, m.uniqueId] : selectedMovementIds.filter(id => id !== m.uniqueId))} className="h-6 w-6 rounded-lg border-2" />
                             <div className="flex-1">
                               <p className="font-black text-xs text-slate-800 uppercase leading-tight">{m.name}</p>
                               {m.traineeName && (
@@ -930,7 +928,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
                       <div className="flex items-center gap-3"><div className="p-2 bg-emerald-100 text-emerald-600 rounded-lg"><History className="h-5 w-5" /></div><h3 className="text-sm font-black uppercase text-slate-800">Archivio Lavorazioni Completate</h3></div>
                       <div className="flex flex-wrap items-end gap-4">
-                        <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Area</Label><Select value={historyCategory} onValueChange={setHistoryCategory}><SelectTrigger className="h-10 rounded-xl bg-white w-44 text-xs font-bold uppercase"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Tutte</SelectItem>{catalogCategories.map(c => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}<SelectItem value="sampling">Campionamenti</SelectItem></SelectContent></Select></div>
+                        <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Area</Label><Select value={historyCategory} onValueChange={setHistoryCategory}><SelectTrigger className="h-10 rounded-xl bg-white w-44 text-xs font-bold uppercase"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Tutte le aree</SelectItem>{catalogCategories.map(c => <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>)}<SelectItem value="sampling">Campionamenti</SelectItem></SelectContent></Select></div>
                         <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Dal</Label><Input type="date" value={historyFrom} onChange={e=>setHistoryFrom(e.target.value)} className="h-10 rounded-xl bg-white w-40" /></div>
                         <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Al</Label><Input type="date" value={historyTo} onChange={e=>setHistoryTo(e.target.value)} className="h-10 rounded-xl bg-white w-40" /></div>
                       </div>
@@ -999,7 +997,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </div>
         </Tabs>
 
-        {/* Wizard Nuovo Contratto da Scadenzario */}
+        {/* Wizard Nuovo Contratto da Scadenzario - Allineato al design della sezione Contratti */}
         <Dialog open={isContractWizardOpen} onOpenChange={(open) => { setIsContractWizardOpen(open); if(!open) resetWizardState(); }}>
           <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
@@ -1209,61 +1207,257 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </DialogContent>
         </Dialog>
 
-        {/* Wizard Nuovo Verbale da Scadenzario */}
+        {/* Wizard Nuovo Verbale da Scadenzario - Allineato al design del Wizard Contratti */}
         <Dialog open={isReportWizardOpen} onOpenChange={(open) => { setIsReportWizardOpen(open); if(!open) resetReportWizardState(); }}>
           <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
-            <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0"><div className="flex items-center gap-4"><div className="p-3 bg-orange-500 text-white rounded-2xl shadow-lg"><ClipboardCheck className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">Emissione Verbale Ispezione</DialogTitle><p className="text-xs text-orange-600 font-bold uppercase">Step {reportStep} di 5</p></div></div></DialogHeader>
+            <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <div className="p-3 bg-orange-500 text-white rounded-2xl shadow-lg">
+                    <ClipboardCheck className="h-8 w-8" />
+                  </div>
+                  <div>
+                    <DialogTitle className="text-2xl font-black tracking-tight">Emissione Verbale Ispezione</DialogTitle>
+                    <p className="text-xs text-orange-600 font-bold uppercase">Step {reportStep} di 5</p>
+                  </div>
+                </div>
+                <div className="flex gap-1.5">
+                  {[1,2,3,4,5].map(s => (
+                    <div key={s} className={cn("h-2 w-10 rounded-full transition-all duration-500", s <= reportStep ? "bg-orange-500" : "bg-slate-200")} />
+                  ))}
+                </div>
+              </div>
+            </DialogHeader>
+
             <div className="flex-1 overflow-hidden bg-slate-50/30">
               {reportStep === 1 && (
                 <ScrollArea className="h-full p-10">
                   <div className="max-w-4xl mx-auto space-y-10 pb-12">
-                    <Card className="p-8 rounded-[2rem] bg-white border-none shadow-sm space-y-6">
+                    <Card className="p-8 rounded-[2.5rem] bg-white border-none shadow-xl space-y-8">
                       <div className="space-y-4">
-                        <Label className="text-[11px] font-black uppercase text-primary tracking-widest">Data del Sopralluogo</Label>
-                        <Input type="date" value={reportDate} onChange={e=>setReportDate(e.target.value)} className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-black text-primary text-lg" />
+                        <Label className="text-[11px] font-black uppercase text-primary tracking-widest flex items-center gap-2">
+                          <Calendar className="h-4 w-4" /> Data del Sopralluogo
+                        </Label>
+                        <Input type="date" value={reportDate} onChange={e=>setReportDate(e.target.value)} className="h-14 rounded-2xl bg-slate-50 border-none shadow-inner font-black text-primary text-xl px-6" />
                       </div>
-                      <Separator />
-                      <div className="space-y-2">
-                        <p className="text-sm font-bold text-slate-600 uppercase">Committente</p>
-                        <div className="p-4 bg-slate-50 rounded-2xl border flex items-center gap-4">
-                          <div className="p-2 bg-white rounded-xl shadow-sm text-primary"><Building2 className="h-5 w-5" /></div>
-                          <div><p className="font-black text-sm uppercase text-slate-800">{selectedClient.name}</p><p className="text-[10px] font-bold text-muted-foreground uppercase">{selectedClient.address}, {selectedClient.city} ({selectedClient.province})</p></div>
+                      
+                      <Separator className="bg-slate-100" />
+                      
+                      <div className="space-y-4">
+                        <p className="text-sm font-black text-slate-500 uppercase tracking-widest px-1">Committente</p>
+                        <div className="p-6 bg-slate-50 rounded-[2rem] border flex items-center gap-6 shadow-inner">
+                          <div className="p-3 bg-white rounded-2xl shadow-sm text-primary border"><Building2 className="h-8 w-8" /></div>
+                          <div>
+                            <p className="font-black text-xl uppercase text-slate-800">{selectedClient.name}</p>
+                            <p className="text-xs font-bold text-muted-foreground uppercase flex items-center gap-1.5 mt-1">
+                              <MapPin className="h-3.5 w-3.5" /> {selectedClient.address}, {selectedClient.city} ({selectedClient.province})
+                            </p>
+                          </div>
                         </div>
                       </div>
                     </Card>
                   </div>
                 </ScrollArea>
               )}
+
               {reportStep === 2 && (
-                <ScrollArea className="h-full p-10"><div className="space-y-6 max-w-4xl mx-auto">{inspectionData.checklist.map((item, idx) => (<Card key={idx} className="rounded-2xl bg-white p-6 flex items-center justify-between gap-6 group hover:ring-2 ring-primary/5 transition-all"><div><p className="text-sm font-black uppercase text-slate-700">{item.label}</p><Input placeholder="Note..." className="h-8 text-[10px] mt-2 bg-slate-50" value={item.notes} onChange={e=>{const nl=[...inspectionData.checklist]; nl[idx].notes=e.target.value; setInspectionData({...inspectionData, checklist:nl});}} /></div><RadioGroup value={item.status} onValueChange={v=>{const nl=[...inspectionData.checklist]; nl[idx].status=v as any; setInspectionData({...inspectionData, checklist:nl});}} className="flex gap-2"><div className={cn("px-4 py-2 rounded-xl border-2 transition-all cursor-pointer", item.status==='conforme'?"bg-green-600 border-green-600 text-white":"bg-white text-slate-400")} onClick={()=>{const nl=[...inspectionData.checklist]; nl[idx].status='conforme'; setInspectionData({...inspectionData, checklist:nl});}}><Label className="text-[9px] font-black uppercase cursor-pointer">OK</Label></div><div className={cn("px-4 py-2 rounded-xl border-2 transition-all cursor-pointer", item.status==='non_conforme'?"bg-red-600 border-red-600 text-white":"bg-white text-slate-400")} onClick={()=>{const nl=[...inspectionData.checklist]; nl[idx].status='non_conforme'; setInspectionData({...inspectionData, checklist:nl});}}><Label className="text-[9px] font-black uppercase cursor-pointer">NO</Label></div></RadioGroup></Card>))}</div></ScrollArea>
+                <ScrollArea className="h-full p-10">
+                  <div className="space-y-6 max-w-4xl mx-auto">
+                    <h3 className="text-xl font-black uppercase tracking-tight px-2 flex items-center gap-2 mb-4">
+                      <ListChecks className="h-5 w-5 text-primary" /> Checklist di Conformità
+                    </h3>
+                    {inspectionData.checklist.map((item, idx) => (
+                      <Card key={idx} className="rounded-[2.5rem] border-none shadow-lg bg-white overflow-hidden group hover:ring-2 ring-primary/5 transition-all">
+                        <CardContent className="p-8 flex flex-col md:flex-row items-center justify-between gap-8">
+                          <div className="flex-1 space-y-3 w-full">
+                            <p className="text-base font-black uppercase text-slate-800 leading-tight">{item.label}</p>
+                            <Input placeholder="Osservazioni..." className="h-10 text-[11px] font-medium bg-slate-50 border-none shadow-inner rounded-xl px-4" value={item.notes} onChange={e=>{const nl=[...inspectionData.checklist]; nl[idx].notes=e.target.value; setInspectionData({...inspectionData, checklist:nl});}} />
+                          </div>
+                          <RadioGroup value={item.status} onValueChange={v=>{const nl=[...inspectionData.checklist]; nl[idx].status=v as any; setInspectionData({...inspectionData, checklist:nl});}} className="flex gap-3 shrink-0">
+                            <div className={cn("px-6 py-3 rounded-2xl cursor-pointer border-2 transition-all text-center min-w-[120px]", item.status==='conforme'?"bg-green-600 border-green-600 text-white shadow-lg":"bg-white border-slate-100 text-slate-400")} onClick={()=>{const nl=[...inspectionData.checklist]; nl[idx].status='conforme'; setInspectionData({...inspectionData, checklist:nl});}}>
+                              <Label className="text-[10px] font-black uppercase cursor-pointer tracking-widest">OK</Label>
+                            </div>
+                            <div className={cn("px-6 py-3 rounded-2xl cursor-pointer border-2 transition-all text-center min-w-[120px]", item.status==='non_conforme'?"bg-red-600 border-red-600 text-white shadow-lg":"bg-white border-slate-100 text-slate-400")} onClick={()=>{const nl=[...inspectionData.checklist]; nl[idx].status='non_conforme'; setInspectionData({...inspectionData, checklist:nl});}}>
+                              <Label className="text-[10px] font-black uppercase cursor-pointer tracking-widest">NO</Label>
+                            </div>
+                          </RadioGroup>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                </ScrollArea>
               )}
+
               {reportStep === 3 && (
-                <ScrollArea className="h-full p-10"><div className="max-w-5xl mx-auto space-y-12">
-                  <div className="space-y-6"><div className="flex items-center justify-between"><h4 className="text-[10px] font-black uppercase text-primary tracking-widest flex items-center gap-2"><FlaskConical className="h-4 w-4" /> Tamponi</h4><Button variant="outline" size="sm" className="rounded-xl" onClick={()=>setInspectionData({...inspectionData, tamponi:[...inspectionData.tamponi, {id:`T-${Date.now()}`, analysisId:"", analysisName:"", time:"09:00", description:"", pointDescription:""}]})}><Plus className="h-3 w-3 mr-1" /> Aggiungi</Button></div><div className="grid gap-4">{inspectionData.tamponi.map((t, i) => (
-                    <Card key={t.id} className="p-6 bg-white rounded-2xl shadow-sm border-none relative group">
-                      <Button variant="ghost" size="icon" className="absolute top-2 right-2 h-7 w-7 text-destructive opacity-0 group-hover:opacity-100" onClick={() => setInspectionData({ ...inspectionData, tamponi: inspectionData.tamponi.filter(item => item.id !== t.id) })}><Trash2 className="h-3.5 w-3.5" /></Button>
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4"><div className="space-y-1.5"><Label className="text-[9px] uppercase font-black">Analisi</Label><Select value={t.analysisId} onValueChange={v=>{const n=inspectionSettings.tamponi.find(x=>x.id===v)?.name||""; const nl=[...inspectionData.tamponi]; nl[i]={...nl[i], analysisId:v, analysisName:n}; setInspectionData({...inspectionData, tamponi:nl});}}><SelectTrigger className="bg-slate-50"><SelectValue /></SelectTrigger><SelectContent><ScrollArea className="h-48">{inspectionSettings.tamponi.map(a=>(<SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>))}</ScrollArea></SelectContent></Select></div><div className="space-y-1.5"><Label className="text-[9px] uppercase font-black">Punto</Label><Input value={t.pointDescription} onChange={e=>{const nl=[...inspectionData.tamponi]; nl[i].pointDescription=e.target.value; setInspectionData({...inspectionData, tamponi:nl});}} /></div><div className="space-y-1.5"><Label className="text-[9px] uppercase font-black">Ora</Label><Input type="time" value={t.time} onChange={e=>{const nl=[...inspectionData.tamponi]; nl[i].time=e.target.value; setInspectionData({...inspectionData, tamponi:nl});}} /></div></div>
-                    </Card>))}</div></div>
-                  <div className="space-y-6"><div className="flex items-center justify-between"><h4 className="text-[10px] font-black uppercase text-blue-600 tracking-widest flex items-center gap-2"><Droplets className="h-4 w-4" /> Prelievi Acqua</h4><Button variant="outline" size="sm" className="rounded-xl" onClick={()=>setInspectionData({...inspectionData, prelieviAcqua:[...inspectionData.prelieviAcqua, {id:`W-${Date.now()}`, analysisId:"", analysisName:"", time:"09:00", temperature: "", description:"", pointDescription:""}]})}><Plus className="h-3 w-3 mr-1" /> Aggiungi</Button></div><div className="grid gap-4">{inspectionData.prelieviAcqua.map((w, i) => (
-                    <Card key={w.id} className="p-6 bg-white rounded-2xl shadow-sm border-none relative group">
-                      <Button variant="ghost" size="icon" className="absolute top-2 right-2 h-7 w-7 text-destructive opacity-0 group-hover:opacity-100" onClick={() => setInspectionData({ ...inspectionData, prelieviAcqua: inspectionData.prelieviAcqua.filter(item => item.id !== w.id) })}><Trash2 className="h-3.5 w-3.5" /></Button>
-                      <div className="grid grid-cols-1 md:grid-cols-4 gap-4"><div className="space-y-1.5"><Label className="text-[9px] uppercase font-black">Analisi</Label><Select value={w.analysisId} onValueChange={v=>{const n=inspectionSettings.acqua.find(x=>x.id===v)?.name||""; const nl=[...inspectionData.prelieviAcqua]; nl[i]={...nl[i], analysisId:v, analysisName:n}; setInspectionData({...inspectionData, prelieviAcqua:nl});}}><SelectTrigger className="bg-slate-50"><SelectValue /></SelectTrigger><SelectContent><ScrollArea className="h-48">{inspectionSettings.acqua.map(a=>(<SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>))}</ScrollArea></SelectContent></Select></div><div className="space-y-1.5"><Label className="text-[9px] uppercase font-black">Punto</Label><Input value={w.pointDescription} onChange={e=>{const nl=[...inspectionData.prelieviAcqua]; nl[i].pointDescription=e.target.value; setInspectionData({...inspectionData, prelieviAcqua:nl});}} /></div><div className="space-y-1.5"><Label className="text-[9px] uppercase font-black">Temp (&deg;C)</Label><Input type="number" step="0.1" value={w.temperature} onChange={e=>{const nl=[...inspectionData.prelieviAcqua]; nl[i].temperature=e.target.value; setInspectionData({...inspectionData, prelieviAcqua:nl});}} /></div><div className="space-y-1.5"><Label className="text-[9px] uppercase font-black">Ora</Label><Input type="time" value={w.time} onChange={e=>{const nl=[...inspectionData.prelieviAcqua]; nl[i].time=e.target.value; setInspectionData({...inspectionData, prelieviAcqua:nl});}} /></div></div>
-                    </Card>))}</div></div>
-                  <div className="space-y-6"><div className="flex items-center justify-between"><h4 className="text-[10px] font-black uppercase text-orange-600 tracking-widest flex items-center gap-2"><Pizza className="h-4 w-4" /> Prelievi Alimenti</h4><Button variant="outline" size="sm" className="rounded-xl" onClick={()=>setInspectionData({...inspectionData, prelieviAlimenti:[...inspectionData.prelieviAlimenti, {id:`A-${Date.now()}`, analysisId:"", analysisName:"", time:"09:00", description:"", pointDescription:""}]})}><Plus className="h-3 w-3 mr-1" /> Aggiungi</Button></div><div className="grid gap-4">{inspectionData.prelieviAlimenti.map((a, i) => (
-                    <Card key={a.id} className="p-6 bg-white rounded-2xl shadow-sm border-none relative group">
-                      <Button variant="ghost" size="icon" className="absolute top-2 right-2 h-7 w-7 text-destructive opacity-0 group-hover:opacity-100" onClick={() => setInspectionData({ ...inspectionData, prelieviAlimenti: inspectionData.prelieviAlimenti.filter(item => item.id !== a.id) })}><Trash2 className="h-3.5 w-3.5" /></Button>
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4"><div className="space-y-1.5"><Label className="text-[9px] uppercase font-black">Analisi</Label><Select value={a.analysisId} onValueChange={v=>{const n=inspectionSettings.alimenti.find(x=>x.id===v)?.name||""; const nl=[...inspectionData.prelieviAlimenti]; nl[i]={...nl[i], analysisId:v, analysisName:n}; setInspectionData({...inspectionData, prelieviAlimenti:nl});}}><SelectTrigger className="bg-slate-50"><SelectValue /></SelectTrigger><SelectContent><ScrollArea className="h-48">{inspectionSettings.alimenti.map(al=>(<SelectItem key={al.id} value={al.id}>{al.name}</SelectItem>))}</ScrollArea></SelectContent></Select></div><div className="space-y-1.5"><Label className="text-[9px] uppercase font-black">Punto</Label><Input value={a.pointDescription} onChange={e=>{const nl=[...inspectionData.prelieviAlimenti]; nl[i].pointDescription=e.target.value; setInspectionData({...inspectionData, prelieviAlimenti:nl});}} /></div><div className="space-y-1.5"><Label className="text-[9px] uppercase font-black">Ora</Label><Input type="time" value={a.time} onChange={e=>{const nl=[...inspectionData.prelieviAlimenti]; nl[i].time=e.target.value; setInspectionData({...inspectionData, prelieviAlimenti:nl});}} /></div></div>
-                    </Card>))}</div></div>
-                </div></ScrollArea>
+                <ScrollArea className="h-full p-10">
+                  <div className="max-w-5xl mx-auto space-y-12 pb-20">
+                    <div className="space-y-6">
+                      <div className="flex items-center justify-between border-b pb-3">
+                        <h4 className="text-sm font-black uppercase text-primary tracking-widest flex items-center gap-2">
+                          <FlaskConical className="h-5 w-5" /> Tamponi ({inspectionData.tamponi.length})
+                        </h4>
+                        <Button variant="outline" size="sm" className="rounded-xl h-10 px-6 font-black uppercase text-[10px] border-primary text-primary" onClick={()=>setInspectionData({...inspectionData, tamponi:[...inspectionData.tamponi, {id:`T-${Date.now()}`, analysisId:"", analysisName:"", time:"09:00", description:"", pointDescription:""}]})}>
+                          <Plus className="h-4 w-4 mr-1.5" /> Aggiungi
+                        </Button>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        {inspectionData.tamponi.map((t, i) => (
+                          <Card key={t.id} className="p-8 rounded-[2.5rem] bg-white shadow-xl border-none relative group animate-in zoom-in-95">
+                            <Button variant="ghost" size="icon" className="absolute top-4 right-4 h-10 w-10 text-destructive bg-red-50 hover:bg-red-100 rounded-xl opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => setInspectionData({ ...inspectionData, tamponi: inspectionData.tamponi.filter(item => item.id !== t.id) })}>
+                              <Trash2 className="h-5 w-5" />
+                            </Button>
+                            <div className="space-y-6">
+                              <div className="space-y-2">
+                                <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Analisi</Label>
+                                <Select value={t.analysisId} onValueChange={v=>{const n=inspectionSettings.tamponi.find(x=>x.id===v)?.name||""; const nl=[...inspectionData.tamponi]; nl[i]={...nl[i], analysisId:v, analysisName:n}; setInspectionData({...inspectionData, tamponi:nl});}}>
+                                  <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold text-xs"><SelectValue /></SelectTrigger>
+                                  <SelectContent><ScrollArea className="h-48">{inspectionSettings.tamponi.map(a=>(<SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>))}</ScrollArea></SelectContent>
+                                </Select>
+                              </div>
+                              <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                  <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Punto</Label>
+                                  <Input value={t.pointDescription} onChange={e=>{const nl=[...inspectionData.tamponi]; nl[i].pointDescription=e.target.value; setInspectionData({...inspectionData, tamponi:nl});}} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
+                                </div>
+                                <div className="space-y-2">
+                                  <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Ora</Label>
+                                  <Input type="time" value={t.time} onChange={e=>{const nl=[...inspectionData.tamponi]; nl[i].time=e.target.value; setInspectionData({...inspectionData, tamponi:nl});}} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold" />
+                                </div>
+                              </div>
+                            </div>
+                          </Card>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-6">
+                      <div className="flex items-center justify-between border-b pb-3">
+                        <h4 className="text-sm font-black uppercase text-blue-600 tracking-widest flex items-center gap-2">
+                          <Droplets className="h-5 w-5" /> Prelievi Acqua ({inspectionData.prelieviAcqua.length})
+                        </h4>
+                        <Button variant="outline" size="sm" className="rounded-xl h-10 px-6 font-black uppercase text-[10px] border-blue-200 text-blue-600" onClick={()=>setInspectionData({...inspectionData, prelieviAcqua:[...inspectionData.prelieviAcqua, {id:`W-${Date.now()}`, analysisId:"", analysisName:"", time:"09:00", temperature: "", description:"", pointDescription:""}]})}>
+                          <Plus className="h-4 w-4 mr-1.5" /> Aggiungi
+                        </Button>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        {inspectionData.prelieviAcqua.map((w, i) => (
+                          <Card key={w.id} className="p-8 rounded-[2.5rem] bg-white shadow-xl border-none relative group animate-in zoom-in-95">
+                            <Button variant="ghost" size="icon" className="absolute top-4 right-4 h-10 w-10 text-destructive bg-red-50 hover:bg-red-100 rounded-xl opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => setInspectionData({ ...inspectionData, prelieviAcqua: inspectionData.prelieviAcqua.filter(item => item.id !== w.id) })}>
+                              <Trash2 className="h-5 w-5" />
+                            </Button>
+                            <div className="space-y-6">
+                              <div className="space-y-2">
+                                <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Analisi</Label>
+                                <Select value={w.analysisId} onValueChange={v=>{const n=inspectionSettings.acqua.find(x=>x.id===v)?.name||""; const nl=[...inspectionData.prelieviAcqua]; nl[i]={...nl[i], analysisId:v, analysisName:n}; setInspectionData({...inspectionData, prelieviAcqua:nl});}}>
+                                  <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold text-xs"><SelectValue /></SelectTrigger>
+                                  <SelectContent><ScrollArea className="h-48">{inspectionSettings.acqua.map(a=>(<SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>))}</ScrollArea></SelectContent>
+                                </Select>
+                              </div>
+                              <div className="grid grid-cols-3 gap-4">
+                                <div className="space-y-2">
+                                  <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Punto</Label>
+                                  <Input value={w.pointDescription} onChange={e=>{const nl=[...inspectionData.prelieviAcqua]; nl[i].pointDescription=e.target.value; setInspectionData({...inspectionData, prelieviAcqua:nl});}} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
+                                </div>
+                                <div className="space-y-2">
+                                  <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Temp (&deg;C)</Label>
+                                  <Input type="number" step="0.1" value={w.temperature} onChange={e=>{const nl=[...inspectionData.prelieviAcqua]; nl[i].temperature=e.target.value; setInspectionData({...inspectionData, prelieviAcqua:nl});}} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-black text-blue-600" />
+                                </div>
+                                <div className="space-y-2">
+                                  <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Ora</Label>
+                                  <Input type="time" value={w.time} onChange={e=>{const nl=[...inspectionData.prelieviAcqua]; nl[i].time=e.target.value; setInspectionData({...inspectionData, prelieviAcqua:nl});}} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold" />
+                                </div>
+                              </div>
+                            </div>
+                          </Card>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-6">
+                      <div className="flex items-center justify-between border-b pb-3">
+                        <h4 className="text-sm font-black uppercase text-orange-600 tracking-widest flex items-center gap-2">
+                          <Pizza className="h-5 w-5" /> Prelievi Alimenti ({inspectionData.prelieviAlimenti.length})
+                        </h4>
+                        <Button variant="outline" size="sm" className="rounded-xl h-10 px-6 font-black uppercase text-[10px] border-orange-200 text-orange-600" onClick={()=>setInspectionData({...inspectionData, prelieviAlimenti:[...inspectionData.prelieviAlimenti, {id:`A-${Date.now()}`, analysisId:"", analysisName:"", time:"09:00", description:"", pointDescription:""}]})}>
+                          <Plus className="h-4 w-4 mr-1.5" /> Aggiungi
+                        </Button>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        {inspectionData.prelieviAlimenti.map((a, i) => (
+                          <Card key={a.id} className="p-8 rounded-[2.5rem] bg-white shadow-xl border-none relative group animate-in zoom-in-95">
+                            <Button variant="ghost" size="icon" className="absolute top-4 right-4 h-10 w-10 text-destructive bg-red-50 hover:bg-red-100 rounded-xl opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => setInspectionData({ ...inspectionData, prelieviAlimenti: inspectionData.prelieviAlimenti.filter(item => item.id !== a.id) })}>
+                              <Trash2 className="h-5 w-5" />
+                            </Button>
+                            <div className="space-y-6">
+                              <div className="space-y-2">
+                                <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Analisi</Label>
+                                <Select value={a.analysisId} onValueChange={v=>{const n=inspectionSettings.alimenti.find(x=>x.id===v)?.name||""; const nl=[...inspectionData.prelieviAlimenti]; nl[i]={...nl[i], analysisId:v, analysisName:n}; setInspectionData({...inspectionData, prelieviAlimenti:nl});}}>
+                                  <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold text-xs"><SelectValue /></SelectTrigger>
+                                  <SelectContent><ScrollArea className="h-48">{inspectionSettings.alimenti.map(al=>(<SelectItem key={al.id} value={al.id}>{al.name}</SelectItem>))}</ScrollArea></SelectContent>
+                                </Select>
+                              </div>
+                              <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                  <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Punto</Label>
+                                  <Input value={a.pointDescription} onChange={e=>{const nl=[...inspectionData.prelieviAlimenti]; nl[i].pointDescription=e.target.value; setInspectionData({...inspectionData, prelieviAlimenti:nl});}} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
+                                </div>
+                                <div className="space-y-2">
+                                  <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Ora</Label>
+                                  <Input type="time" value={a.time} onChange={e=>{const nl=[...inspectionData.prelieviAlimenti]; nl[i].time=e.target.value; setInspectionData({...inspectionData, prelieviAlimenti:nl});}} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-xs font-bold" />
+                                </div>
+                              </div>
+                            </div>
+                          </Card>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </ScrollArea>
               )}
+
               {reportStep === 4 && (
-                <div className="h-full p-10 flex flex-col gap-6"><div className="flex items-center justify-between"><div><h3 className="text-xl font-black uppercase">Relazione Tecnica</h3></div><Button variant="outline" className="bg-white gap-2" onClick={()=>handleAiPopulate(reportNotes)} disabled={isSuggesting}>{isSuggesting?<Loader2 className="h-4 w-4 animate-spin"/>:<Wand2 className="h-4 w-4" />} AI Optimize</Button></div><Textarea placeholder="Appunti..." className="flex-1 bg-white rounded-3xl p-8 shadow-inner border-none" value={reportNotes} onChange={e=>setReportNotes(e.target.value)} /></div>
+                <div className="h-full p-10 flex flex-col gap-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="text-xl font-black uppercase tracking-tight">Relazione Tecnica e Note</h3>
+                      <p className="text-xs text-muted-foreground uppercase font-bold mt-1">Ottimizza gli appunti con l'assistente AI</p>
+                    </div>
+                    <Button variant="outline" className="rounded-2xl h-12 px-8 font-black uppercase text-[11px] bg-white gap-2 shadow-lg" onClick={()=>handleAiPopulate(reportNotes)} disabled={isSuggesting}>
+                      {isSuggesting?<Loader2 className="h-4 w-4 animate-spin text-primary"/>:<Wand2 className="h-4 w-4 text-primary" />} Ottimizza con AI
+                    </Button>
+                  </div>
+                  <Textarea placeholder="Scrivi qui i tuoi appunti, prescirzioni e note tecniche raccolte durante il sopralluogo..." className="flex-1 bg-white rounded-[3rem] p-10 shadow-2xl border-none text-lg font-medium leading-relaxed italic" value={reportNotes} onChange={e=>setReportNotes(e.target.value)} />
+                </div>
               )}
+
               {reportStep === 5 && (
-                <div className="h-full p-10 flex flex-col items-center justify-center space-y-8"><div className="p-4 bg-primary/10 rounded-full text-primary"><PenTool className="h-16 w-16" /></div><h3 className="text-2xl font-black">Sottoscrizione Digitale</h3><Card className="w-full max-w-lg p-8 rounded-3xl shadow-xl border-none"><div className="space-y-4"><div className="bg-slate-50 border-2 border-dashed rounded-2xl h-[250px] overflow-hidden"><canvas ref={canvasRef} width={500} height={250} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={stopDrawing} className="w-full h-full cursor-crosshair touch-none" /></div><Button variant="ghost" onClick={()=>{const ctx=canvasRef.current?.getContext('2d');ctx?.clearRect(0,0,500,250);setHasSignature(false);}} className="w-full text-[10px] uppercase font-black text-destructive">Pulisci Firma</Button></div></Card></div>
+                <div className="h-full p-10 flex flex-col items-center justify-center space-y-10 animate-in fade-in duration-500">
+                  <div className="p-5 bg-primary/10 rounded-[2rem] text-primary shadow-inner">
+                    <PenTool className="h-16 w-16" />
+                  </div>
+                  <div className="text-center">
+                    <h3 className="text-3xl font-black text-slate-900">Sottoscrizione Digitale</h3>
+                    <p className="text-muted-foreground font-medium mt-2">Acquisisci la firma del committente per finalizzare il verbale.</p>
+                  </div>
+                  <Card className="w-full max-w-lg p-10 rounded-[3rem] shadow-2xl border-none bg-white">
+                    <div className="space-y-6">
+                      <div className="bg-slate-50 border-2 border-dashed border-slate-200 rounded-[2.5rem] h-[280px] overflow-hidden shadow-inner relative">
+                        <canvas ref={canvasRef} width={500} height={280} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={stopDrawing} className="w-full h-full cursor-crosshair touch-none" />
+                        {!hasSignature && <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-20"><span className="text-[10px] font-black uppercase tracking-[0.2em]">Firma qui</span></div>}
+                      </div>
+                      <Button variant="ghost" onClick={()=>{const ctx=canvasRef.current?.getContext('2d');ctx?.clearRect(0,0,500,280);setHasSignature(false);}} className="w-full text-[10px] uppercase font-black text-destructive tracking-widest hover:bg-red-50">Pulisci Area Firma</Button>
+                    </div>
+                  </Card>
+                </div>
               )}
             </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => reportStep > 1 ? setReportStep(reportStep - 1) : setIsReportWizardOpen(false)}>Indietro</Button><Button onClick={() => reportStep < 5 ? setReportStep(reportStep + 1) : handleFinalizeReport()} disabled={reportStep === 5 && !hasSignature} className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-lg gap-2">{reportStep < 5 ? "Prosegui" : "Finalizza Verbale"} <ChevronRight className="h-5 w-5" /></Button></DialogFooter>
+
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0">
+              <Button variant="ghost" className="font-bold rounded-[1.5rem] h-12 px-10" onClick={() => reportStep > 1 ? setReportStep(reportStep - 1) : setIsReportWizardOpen(false)}>Indietro</Button>
+              <Button onClick={() => reportStep < 5 ? setReportStep(reportStep + 1) : handleFinalizeReport()} disabled={reportStep === 5 && !hasSignature} className="font-black px-14 rounded-[1.5rem] h-14 bg-primary text-white shadow-xl shadow-primary/20 gap-2 hover:scale-105 transition-all text-lg">
+                {reportStep < 5 ? "Prosegui" : "Finalizza Verbale"} <ChevronRight className="h-6 w-6" />
+              </Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
 
