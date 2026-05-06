@@ -1224,7 +1224,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                                     <tr key={idx} style={{ borderBottom: '1px solid #e2e8f0' }}>
                                       <td style={{ padding: '12px', fontSize: '11px', fontWeight: 'bold' }}>{item.name}</td>
                                       <td style={{ padding: '12px', fontSize: '11px', textAlign: 'center' }}>{item.qty}</td>
-                                      <td style={{ padding: '12px', fontSize: '11px', textAlign: 'right' }}>{item.taxRate || 22}%</td>
+                                      <td style={{ padding: '12px', fontSize: '11px', textAlign: 'right' }}>{item.taxRate ?? 22}%</td>
                                       <td style={{ padding: '12px', fontSize: '11px', textAlign: 'right' }}>€{item.price.toLocaleString('it-IT')}</td>
                                       <td style={{ padding: '12px', fontSize: '11px', textAlign: 'right', fontWeight: 'bold', color: '#456BB8' }}>€{itemTaxable.toLocaleString('it-IT')}</td>
                                     </tr>
@@ -1263,7 +1263,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                                   const vats = (selectedViewContract?.items || []).reduce((acc, it) => {
                                     const billableCount = (it.trainees && it.trainees.length > 0) ? it.trainees.filter(t => !t.isFree).length : it.qty;
                                     const itemTaxable = (it.price * billableCount) * adjFactor;
-                                    return acc + (itemTaxable * (it.taxRate || 0) / 100);
+                                    return acc + (itemTaxable * (it.taxRate ?? 22) / 100);
                                   }, 0);
                                   return `€${vats.toLocaleString('it-IT')}`;
                                 })()}
@@ -1281,7 +1281,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                                   const vats = (selectedViewContract?.items || []).reduce((acc, it) => {
                                     const billableCount = (it.trainees && it.trainees.length > 0) ? it.trainees.filter(t => !t.isFree).length : it.qty;
                                     const itemTaxable = (it.price * billableCount) * adjFactor;
-                                    return acc + (itemTaxable * (it.taxRate || 0) / 100);
+                                    return acc + (itemTaxable * (it.taxRate ?? 22) / 100);
                                   }, 0);
                                   return `€${(taxable + vats).toLocaleString('it-IT')}`;
                                 })()}
