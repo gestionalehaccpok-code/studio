@@ -212,7 +212,7 @@ export default function InspectionsPage() {
     const fullTeamIds = Array.from(new Set([...myIds, ...teamAliases]));
     
     return allClients.filter(c => !c.isArchived && (c.assignedUserIds || []).some(uid => fullTeamIds.includes(uid)));
-  }, [allClients, currentUserProfile, isAdminOrOffice, myIdentityAliases, users, isClientsLoading, useUsers]);
+  }, [allClients, currentUserProfile, isAdminOrOffice, myIdentityAliases, users, isClientsLoading]);
 
   const formatDisplayDate = (dateStr?: string) => {
     if (!dateStr) return '—';
@@ -579,7 +579,7 @@ export default function InspectionsPage() {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           {accessibleClients.filter(c => !clientSearch || c.name.toLowerCase().includes(clientSearch.toLowerCase())).slice(0, 6).map(c => (
                             <div key={c.id} className={cn("p-5 rounded-2xl border-2 transition-all flex items-center justify-between bg-white cursor-pointer", selectedClientId === c.id ? "border-primary ring-2 ring-primary/10" : "border-transparent shadow-sm")} onClick={() => !editingReportId && setSelectedClientId(c.id)}>
-                              <div><p className="font-black text-xs uppercase text-slate-800">{c.name}</p><p className="text-[9px] font-bold text-muted-foreground uppercase">{c.city}</p></div>
+                              <div><p className="font-black text-xs uppercase text-slate-800">{c.name}</p><p className="text-[9px] font-bold text-muted-foreground uppercase">{c.address}, {c.city} ({c.province})</p></div>
                               {selectedClientId === c.id && <Check className="h-5 w-5 text-primary" />}
                             </div>
                           ))}
