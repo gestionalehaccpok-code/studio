@@ -1,4 +1,3 @@
-
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -395,7 +394,11 @@ export default function DashboardPage() {
           <Card className="p-4 shadow-sm border-none bg-white flex flex-col md:flex-row items-end gap-4">
             <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase text-muted-foreground flex items-center gap-1.5"><Calendar className="h-3 w-3" /> Periodo Dal</Label><Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="h-9 font-bold bg-slate-50 border-none shadow-inner" /></div>
             <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase text-muted-foreground flex items-center gap-1.5"><Calendar className="h-3 w-3" /> Al</Label><Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="h-9 font-bold bg-slate-50 border-none shadow-inner" /></div>
-            <Button variant="ghost" size="sm" onClick={() => { const now = new Date(); setStartDate(format(startOfMonth(now), 'yyyy-MM-dd')); setEndDate(format(endOfMonth(now), 'yyyy-MM-dd')); }} className="text-[10px] uppercase font-bold h-9">Reset</Button>
+            <Button variant="ghost" size="sm" onClick={() => { 
+              const now = new Date(); 
+              setStartDate(format(startOfMonth(now), 'yyyy-MM-dd')); 
+              setEndDate(format(endOfMonth(now), 'yyyy-MM-dd')); 
+            }} className="text-[10px] uppercase font-bold h-9">Reset</Button>
           </Card>
         </div>
 
@@ -503,7 +506,7 @@ export default function DashboardPage() {
 
         {/* MODALE NUOVI CLIENTI */}
         <Dialog open={isClientsModalOpen} onOpenChange={setIsClientsModalOpen}>
-          <DialogContent className="sm:max-w-[800px] h-[70vh] rounded-[2.5rem] p-0 border-none shadow-2xl overflow-hidden flex flex-col">
+          <DialogContent className="sm:max-w-[950px] h-[70vh] rounded-[2.5rem] p-0 border-none shadow-2xl overflow-hidden flex flex-col">
             <DialogHeader className="p-8 border-b bg-indigo-50/50 shrink-0">
               <div className="flex items-center gap-4">
                 <div className="p-3 bg-indigo-600 text-white rounded-2xl shadow-lg"><UserPlus className="h-8 w-8" /></div>
@@ -516,17 +519,36 @@ export default function DashboardPage() {
             <ScrollArea className="flex-1 bg-white">
               <div className="p-0">
                 <Table>
-                  <TableHeader><TableRow className="bg-slate-50/50 h-12"><TableHead className="pl-8 font-black uppercase text-[10px]">Data Ins.</TableHead><TableHead className="font-black uppercase text-[10px]">Ragione Sociale</TableHead><TableHead className="font-black uppercase text-[10px]">Città</TableHead><TableHead className="text-right pr-8 font-black uppercase text-[10px]">Azioni</TableHead></TableRow></TableHeader>
+                  <TableHeader>
+                    <TableRow className="bg-slate-50/50 h-12">
+                      <TableHead className="pl-8 font-black uppercase text-[10px]">Data Ins.</TableHead>
+                      <TableHead className="font-black uppercase text-[10px]">Ragione Sociale</TableHead>
+                      <TableHead className="font-black uppercase text-[10px]">Città</TableHead>
+                      <TableHead className="font-black uppercase text-[10px]">Consulente</TableHead>
+                      <TableHead className="text-right pr-8 font-black uppercase text-[10px]">Azioni</TableHead>
+                    </TableRow>
+                  </TableHeader>
                   <TableBody>
                     {newClientsInPeriod.map(c => (
                       <TableRow key={c.id} className="hover:bg-slate-50/50 transition-colors h-16 group">
                         <TableCell className="pl-8 text-xs font-bold text-slate-500">{c.createdAt ? format(parseISO(c.createdAt), 'dd-MM-yyyy') : '—'}</TableCell>
                         <TableCell className="font-black text-slate-800 uppercase text-xs">{c.name}</TableCell>
                         <TableCell className="text-xs font-medium text-slate-500 uppercase">{c.city} ({c.province})</TableCell>
+                        <TableCell>
+                          <div className="flex flex-col gap-0.5">
+                            {(c.assignedUserIds || []).map(uid => {
+                              const u = users.find(x => x.id === uid);
+                              if (u && (u.role === 'consulente' || u.role === 'capo area')) {
+                                return <span key={uid} className="text-[10px] font-black text-slate-600 uppercase tracking-tight">{u.name}</span>;
+                              }
+                              return null;
+                            })}
+                          </div>
+                        </TableCell>
                         <TableCell className="text-right pr-8"><Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={()=>router.push(`/clients/${c.id}`)}><ChevronRight className="h-5 w-5" /></Button></TableCell>
                       </TableRow>
                     ))}
-                    {newClientsInPeriod.length === 0 && <TableRow><TableCell colSpan={4} className="h-48 text-center text-slate-400 italic">Nessun cliente inserito nel periodo.</TableCell></TableRow>}
+                    {newClientsInPeriod.length === 0 && <TableRow><TableCell colSpan={5} className="h-48 text-center text-slate-400 italic">Nessun cliente inserito nel periodo.</TableCell></TableRow>}
                   </TableBody>
                 </Table>
               </div>
