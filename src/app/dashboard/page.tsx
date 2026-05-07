@@ -101,6 +101,7 @@ export default function DashboardPage() {
   const [isDeadlinesModalOpen, setIsDeadlinesModalOpen] = useState(false);
   const [isClientsModalOpen, setIsClientsModalOpen] = useState(false);
   const [isMyTasksModalOpen, setIsMyTasksModalOpen] = useState(false);
+  const [isCompletedPracticesModalOpen, setIsCompletedPracticesModalOpen] = useState(false);
   
   const [deadlineModalType, setDeadlineModalType] = useState<'pending' | 'completed'>('pending');
   const [resolutionContractId, setResolutionContractId] = useState<string | null>(null);
@@ -187,6 +188,13 @@ export default function DashboardPage() {
       !j.items?.some(it => it.status === 'suspended')
     );
   }, [accessibleData.jobs, currentUserProfile, myIdentityAliases]);
+
+  const completedPracticesList = useMemo(() => {
+    return accessibleData.jobs.filter(j => 
+      (j.status === 'active' || j.status === 'archived') && 
+      j.globalStatus === 'completed'
+    );
+  }, [accessibleData.jobs]);
 
   const newClientsInPeriod = useMemo(() => {
     if (!isMounted || !startDate || !endDate) return [];
@@ -300,7 +308,6 @@ export default function DashboardPage() {
 
     const baseStats = [
       { id: 'anagrafica', name: "Anagrafica Clienti", value: totalActiveClients.toString(), icon: Users, color: "text-slate-600", bg: "bg-slate-100", description: "Database attivo globale", onClick: () => router.push('/clients') },
-      { id: 'in_corso_personali', name: "In Corso (Personali)", value: myInProgressJobs.length.toString(), icon: Briefcase, color: "text-primary", bg: "bg-primary/10", description: "Mie lavorazioni attive", onClick: () => setIsMyTasksModalOpen(true) },
       { id: 'fatturato', name: "Fatturato Periodo", value: `€${totalRevenue.toLocaleString('it-IT')}`, icon: Euro, color: "text-green-600", bg: "bg-green-100", description: "Contratti stipulati" },
       { id: 'incassi', name: "Incassi Ricevuti", value: `€${totalCollectedInPeriod.toLocaleString('it-IT')}`, icon: Banknote, color: "text-emerald-600", bg: "bg-emerald-100", description: "Somme incassate" },
       { id: 'nuovi_clienti', name: "Nuovi Clienti", value: newClientsInPeriod.length.toString(), icon: UserPlus, color: "text-indigo-600", bg: "bg-indigo-100", description: "Periodo selezionato", onClick: () => setIsClientsModalOpen(true) },
@@ -309,7 +316,7 @@ export default function DashboardPage() {
       { id: 'insoluti', name: "Totale Insoluti", value: `€${totaleInsoluti.toLocaleString('it-IT')}`, icon: AlertTriangle, color: "text-red-600", bg: "bg-red-100", description: "Oltre 60gg" },
       { id: 'sospese', name: "Lavorazioni Sospese", value: suspendedContractsList.length.toString(), icon: PauseCircle, color: "text-orange-600", bg: "bg-orange-100", description: "Blocchi tecnici", onClick: () => setIsSuspendedModalOpen(true) },
       { id: 'scadenze', name: "Scadenze in Attesa", value: deadlinesInPeriod.pending.length.toString(), icon: Clock, color: "text-orange-600", bg: "bg-orange-100", description: "Periodo selezionato", onClick: () => { setDeadlineModalType('pending'); setIsDeadlinesModalOpen(true); } },
-      { id: 'completate', name: "Lavorazioni Completate", value: deadlinesInPeriod.completed.length.toString(), icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-100", description: "Periodo selezionato", onClick: () => { setDeadlineModalType('completed'); setIsDeadlinesModalOpen(true); } }
+      { id: 'scadenze_completate', name: "Scadenze Completate", value: deadlinesInPeriod.completed.length.toString(), icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-100", description: "Periodo selezionato", onClick: () => { setDeadlineModalType('completed'); setIsDeadlinesModalOpen(true); } }
     ];
 
     return baseStats;
@@ -322,10 +329,12 @@ export default function DashboardPage() {
     const myTasks = activeOrScheduled.filter(j => (j.globalAssignedToIds || []).some(id => myIdentityAliases.includes(id))).length;
     
     return [
-      { name: "Carico Totale Ufficio", value: totalOfficeTasks.toString(), icon: ClipboardList, color: "text-blue-600", bg: "bg-blue-100", description: "Commesse attive ufficio" },
-      { name: "Le mie Lavorazioni", value: myTasks.toString(), icon: Briefcase, color: "text-primary", bg: "bg-primary/10", description: "Commesse assegnate a te" },
+      { id: 'office_total', name: "Carico Totale Ufficio", value: totalOfficeTasks.toString(), icon: ClipboardList, color: "text-blue-600", bg: "bg-blue-100", description: "Commesse attive ufficio", onClick: () => router.push('/office-tasks') },
+      { id: 'office_mine', name: "Le mie Lavorazioni", value: myTasks.toString(), icon: Briefcase, color: "text-primary", bg: "bg-primary/10", description: "Commesse assegnate a te", onClick: () => setIsMyTasksModalOpen(true) },
+      { id: 'in_corso_personali', name: "In Corso (Personali)", value: myInProgressJobs.length.toString(), icon: PlayCircle, color: "text-indigo-600", bg: "bg-indigo-100", description: "Mie lavorazioni attive", onClick: () => setIsMyTasksModalOpen(true) },
+      { id: 'completate_totale', name: "Completate (Pratiche)", value: completedPracticesList.length.toString(), icon: Trophy, color: "text-emerald-600", bg: "bg-emerald-100", description: "Storico totale (incl. archivio)", onClick: () => setIsCompletedPracticesModalOpen(true) },
     ];
-  }, [jobs, currentUserProfile, myIdentityAliases, isMounted, isAdminOrOffice]);
+  }, [jobs, currentUserProfile, myIdentityAliases, isMounted, isAdminOrOffice, myInProgressJobs, completedPracticesList, router]);
 
   const analyticalData = useMemo(() => {
     if (!isMounted) return null;
@@ -421,14 +430,14 @@ export default function DashboardPage() {
         </div>
 
         {isAdminOrOffice && officeStats && (
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-2">
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 animate-in fade-in slide-in-from-top-4">
             {officeStats.map((stat) => (
-              <Card key={stat.name} className="shadow-sm border-none bg-white overflow-hidden">
+              <Card key={stat.id} className={cn("shadow-sm border-none bg-white overflow-hidden transition-all hover:ring-2 ring-primary/5", stat.onClick && "cursor-pointer active:scale-95")} onClick={stat.onClick}>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-[9px] uppercase tracking-widest font-black text-muted-foreground">{stat.name}</CardTitle>
                   <div className={`${stat.bg} ${stat.color} p-2 rounded-lg`}><stat.icon className="h-4 w-4" /></div>
                 </CardHeader>
-                <CardContent><div className="text-2xl font-black tracking-tight">{stat.value}</div><p className="text-[9px] font-bold text-muted-foreground uppercase mt-1">{stat.description}</p></CardContent>
+                <CardContent><div className="text-2xl font-black tracking-tight">{stat.value}</div><p className="text-[9px] font-bold text-muted-foreground uppercase mt-1 flex items-center gap-1">{stat.description} {stat.onClick && <ArrowUpRight className="h-2 w-2 opacity-30" />}</p></CardContent>
               </Card>
             ))}
           </div>
@@ -617,6 +626,47 @@ export default function DashboardPage() {
           </DialogContent>
         </Dialog>
 
+        {/* MODALE PRATICHE COMPLETATE (TOTALI) */}
+        <Dialog open={isCompletedPracticesModalOpen} onOpenChange={setIsCompletedPracticesModalOpen}>
+          <DialogContent className="sm:max-w-[950px] h-[70vh] rounded-[2.5rem] p-0 border-none shadow-2xl overflow-hidden flex flex-col">
+            <DialogHeader className="p-8 border-b bg-emerald-50/50 shrink-0">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-emerald-600 text-white rounded-2xl shadow-lg"><Trophy className="h-8 w-8" /></div>
+                <div>
+                  <DialogTitle className="text-2xl font-black">Pratiche Evase (Storico Totale)</DialogTitle>
+                  <p className="text-[10px] font-black uppercase text-emerald-600 mt-1">Elenco contratti completati con successo</p>
+                </div>
+              </div>
+            </DialogHeader>
+            <ScrollArea className="flex-1 bg-white">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-slate-50/50 h-12">
+                    <TableHead className="pl-8 font-black uppercase text-[10px]">Protocollo</TableHead>
+                    <TableHead className="font-black uppercase text-[10px]">Cliente</TableHead>
+                    <TableHead className="font-black uppercase text-[10px]">Data Stipula</TableHead>
+                    <TableHead className="font-black uppercase text-[10px]">Valore Lordo</TableHead>
+                    <TableHead className="text-right pr-8 font-black uppercase text-[10px]">Azioni</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {completedPracticesList.map(j => (
+                    <TableRow key={j.id} className="hover:bg-slate-50/50 h-16 group">
+                      <TableCell className="pl-8 font-black text-primary text-xs uppercase">{j.id}</TableCell>
+                      <TableCell className="font-bold text-slate-800 uppercase text-xs">{clients.find(c=>c.id===j.clientId)?.name}</TableCell>
+                      <TableCell className="text-xs font-medium text-slate-500">{format(parseISO(j.startDate), 'dd-MM-yyyy')}</TableCell>
+                      <TableCell className="font-black text-slate-700 text-xs">€{calculateTotalLordoForContract(j).toLocaleString('it-IT')}</TableCell>
+                      <TableCell className="text-right pr-8"><Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={()=>router.push('/contracts')}><ChevronRight className="h-5 w-5" /></Button></TableCell>
+                    </TableRow>
+                  ))}
+                  {completedPracticesList.length === 0 && <TableRow><TableCell colSpan={5} className="h-48 text-center text-slate-400 italic uppercase font-bold text-[10px]">Nessuna pratica completata presente.</TableCell></TableRow>}
+                </TableBody>
+              </Table>
+            </ScrollArea>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0"><Button variant="outline" onClick={() => setIsCompletedPracticesModalOpen(false)} className="rounded-xl font-bold">Chiudi</Button></DialogFooter>
+          </DialogContent>
+        </Dialog>
+
         {/* MODALE SCADENZE */}
         <Dialog open={isDeadlinesModalOpen} onOpenChange={setIsDeadlinesModalOpen}>
           <DialogContent className="sm:max-w-[950px] h-[80vh] rounded-[2.5rem] p-0 border-none shadow-2xl overflow-hidden flex flex-col">
@@ -716,4 +766,28 @@ export default function DashboardPage() {
       </div>
     </DashboardLayout>
   );
+}
+
+function Trophy(props: any) {
+  return (
+    <svg
+      {...props}
+      xmlns="http://www.w3.org/2000/svg"
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+      <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+      <path d="M4 22h16" />
+      <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+      <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+      <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+    </svg>
+  )
 }
