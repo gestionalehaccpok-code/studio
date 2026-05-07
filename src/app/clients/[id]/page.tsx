@@ -760,7 +760,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     else if (method === 'email_otp' && selectedClient.email) {
       if (mailSettings?.enabled) {
         setIsSendingMail(true);
-        try { await sendOtpEmail(mailSettings, selectedClient.email, code, 'contratto'); toast({ title: "Email inviata" }); }
+        try { await sendOtpEmail(mailSettings, selectedClient.email, code, 'verbale'); toast({ title: "Email inviata" }); }
         catch (err) { window.location.href = `mailto:${selectedClient.email}?subject=Codice Validazione&body=${encodeURIComponent(msg)}`; }
         finally { setIsSendingMail(false); }
       } else window.location.href = `mailto:${selectedClient.email}?subject=Codice Validazione&body=${encodeURIComponent(msg)}`;
@@ -774,10 +774,10 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     const ctx = canvasRef.current.getContext('2d');
     if (!ctx) return;
     const rect = canvasRef.current.getBoundingClientRect();
-    const x = (e.clientX || (e.touches && e.touches[0].clientX)) - rect.left;
-    const y = (e.clientY || (e.touches && e.touches[0].clientY)) - rect.top;
+    const clientX = e.clientX || (e.touches && e.touches[0] ? e.touches[0].clientX : 0);
+    const clientY = e.clientY || (e.touches && e.touches[0] ? e.touches[0].clientY : 0);
     ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.strokeStyle = '#000';
-    ctx.lineTo(x, y); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x, y); setHasSignature(true);
+    ctx.lineTo(clientX - rect.left, clientY - rect.top); ctx.stroke(); ctx.beginPath(); ctx.moveTo(clientX - rect.left, clientY - rect.top); setHasSignature(true);
   };
 
   const resetWizardState = () => {
@@ -1228,7 +1228,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </DialogContent>
         </Dialog>
 
-        {/* Wizard Nuovo Verbale da Scadenzario */}
+        {/* Wizard Nuovo Verbale da Scadenzario - Allineato con inspections/page.tsx */}
         <Dialog open={isReportWizardOpen} onOpenChange={(open) => { setIsReportWizardOpen(open); if(!open) resetReportWizardState(); }}>
           <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
@@ -1315,9 +1315,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     <div className="space-y-6">
                       <div className="flex items-center justify-between border-b pb-3">
                         <h4 className="text-sm font-black uppercase text-primary tracking-widest flex items-center gap-2">
-                          <FlaskConical className="h-5 w-5" /> Tamponi ({inspectionData.tamponi.length})
+                          <FlaskConical className="h-5 w-5" /> Tamponi Ambientali ({inspectionData.tamponi.length})
                         </h4>
-                        <Button variant="outline" size="sm" className="rounded-xl h-10 px-6 font-black uppercase text-[10px] border-primary text-primary" onClick={()=>setInspectionData({...inspectionData, tamponi:[...inspectionData.tamponi, {id:`T-${Date.now()}`, analysisId:"", analysisName:"", time:"09:00", description:"", pointDescription:""}]})}>
+                        <Button variant="outline" size="sm" className="rounded-xl h-10 px-6 font-black uppercase text-[10px] border-primary text-primary" onClick={()=>setInspectionData({...inspectionData, tamponi:[...inspectionData.tamponi, {id:`T-${Date.now()}`, analysisId:"", analysisName:"", time:format(new Date(), 'HH:mm'), description:"", pointDescription:""}]})}>
                           <Plus className="h-4 w-4 mr-1.5" /> Aggiungi
                         </Button>
                       </div>
@@ -1329,15 +1329,15 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                             </Button>
                             <div className="space-y-6">
                               <div className="space-y-2">
-                                <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Analisi</Label>
+                                <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Tipologia Analisi</Label>
                                 <Select value={t.analysisId} onValueChange={v=>{const n=inspectionSettings.tamponi.find(x=>x.id===v)?.name||""; const nl=[...inspectionData.tamponi]; nl[i]={...nl[i], analysisId:v, analysisName:n}; setInspectionData({...inspectionData, tamponi:nl});}}>
-                                  <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold text-xs"><SelectValue /></SelectTrigger>
+                                  <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold text-xs"><SelectValue placeholder="Seleziona analisi..." /></SelectTrigger>
                                   <SelectContent><ScrollArea className="h-48">{inspectionSettings.tamponi.map(a=>(<SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>))}</ScrollArea></SelectContent>
                                 </Select>
                               </div>
                               <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-2">
-                                  <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Punto</Label>
+                                  <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Punto di Prelievo</Label>
                                   <Input value={t.pointDescription} onChange={e=>{const nl=[...inspectionData.tamponi]; nl[i].pointDescription=e.target.value; setInspectionData({...inspectionData, tamponi:nl});}} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
                                 </div>
                                 <div className="space-y-2">
@@ -1356,7 +1356,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                         <h4 className="text-sm font-black uppercase text-blue-600 tracking-widest flex items-center gap-2">
                           <Droplets className="h-5 w-5" /> Prelievi Acqua ({inspectionData.prelieviAcqua.length})
                         </h4>
-                        <Button variant="outline" size="sm" className="rounded-xl h-10 px-6 font-black uppercase text-[10px] border-blue-200 text-blue-600" onClick={()=>setInspectionData({...inspectionData, prelieviAcqua:[...inspectionData.prelieviAcqua, {id:`W-${Date.now()}`, analysisId:"", analysisName:"", time:"09:00", temperature: "", description:"", pointDescription:""}]})}>
+                        <Button variant="outline" size="sm" className="rounded-xl h-10 px-6 font-black uppercase text-[10px] border-blue-200 text-blue-600" onClick={()=>setInspectionData({...inspectionData, prelieviAcqua:[...inspectionData.prelieviAcqua, {id:`W-${Date.now()}`, analysisId:"", analysisName:"", time:format(new Date(), 'HH:mm'), temperature: "", description:"", pointDescription:""}]})}>
                           <Plus className="h-4 w-4 mr-1.5" /> Aggiungi
                         </Button>
                       </div>
@@ -1368,9 +1368,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                             </Button>
                             <div className="space-y-6">
                               <div className="space-y-2">
-                                <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Analisi</Label>
+                                <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Tipologia Analisi</Label>
                                 <Select value={w.analysisId} onValueChange={v=>{const n=inspectionSettings.acqua.find(x=>x.id===v)?.name||""; const nl=[...inspectionData.prelieviAcqua]; nl[i]={...nl[i], analysisId:v, analysisName:n}; setInspectionData({...inspectionData, prelieviAcqua:nl});}}>
-                                  <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold text-xs"><SelectValue /></SelectTrigger>
+                                  <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold text-xs"><SelectValue placeholder="Seleziona analisi..." /></SelectTrigger>
                                   <SelectContent><ScrollArea className="h-48">{inspectionSettings.acqua.map(a=>(<SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>))}</ScrollArea></SelectContent>
                                 </Select>
                               </div>
@@ -1399,7 +1399,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                         <h4 className="text-sm font-black uppercase text-orange-600 tracking-widest flex items-center gap-2">
                           <Pizza className="h-5 w-5" /> Prelievi Alimenti ({inspectionData.prelieviAlimenti.length})
                         </h4>
-                        <Button variant="outline" size="sm" className="rounded-xl h-10 px-6 font-black uppercase text-[10px] border-orange-200 text-orange-600" onClick={()=>setInspectionData({...inspectionData, prelieviAlimenti:[...inspectionData.prelieviAlimenti, {id:`A-${Date.now()}`, analysisId:"", analysisName:"", time:"09:00", description:"", pointDescription:""}]})}>
+                        <Button variant="outline" size="sm" className="rounded-xl h-10 px-6 font-black uppercase text-[10px] border-orange-200 text-orange-600" onClick={()=>setInspectionData({...inspectionData, prelieviAlimenti:[...inspectionData.prelieviAlimenti, {id:`A-${Date.now()}`, analysisId:"", analysisName:"", time:format(new Date(), 'HH:mm'), description:"", pointDescription:""}]})}>
                           <Plus className="h-4 w-4 mr-1.5" /> Aggiungi
                         </Button>
                       </div>
@@ -1411,15 +1411,15 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                             </Button>
                             <div className="space-y-6">
                               <div className="space-y-2">
-                                <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Analisi</Label>
+                                <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Tipologia Analisi</Label>
                                 <Select value={a.analysisId} onValueChange={v=>{const n=inspectionSettings.alimenti.find(x=>x.id===v)?.name||""; const nl=[...inspectionData.prelieviAlimenti]; nl[i]={...nl[i], analysisId:v, analysisName:n}; setInspectionData({...inspectionData, prelieviAlimenti:nl});}}>
-                                  <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold text-xs"><SelectValue /></SelectTrigger>
+                                  <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold text-xs"><SelectValue placeholder="Seleziona analisi..." /></SelectTrigger>
                                   <SelectContent><ScrollArea className="h-48">{inspectionSettings.alimenti.map(al=>(<SelectItem key={al.id} value={al.id}>{al.name}</SelectItem>))}</ScrollArea></SelectContent>
                                 </Select>
                               </div>
                               <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-2">
-                                  <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Punto</Label>
+                                  <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Punto di Prelievo</Label>
                                   <Input value={a.pointDescription} onChange={e=>{const nl=[...inspectionData.prelieviAlimenti]; nl[i].pointDescription=e.target.value; setInspectionData({...inspectionData, prelieviAlimenti:nl});}} className="h-11 rounded-xl bg-slate-50 border-none shadow-inner text-xs" />
                                 </div>
                                 <div className="space-y-2">
@@ -1438,36 +1438,68 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
               {reportStep === 4 && (
                 <div className="h-full p-10 flex flex-col gap-6">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div>
-                      <h3 className="text-xl font-black uppercase tracking-tight">Relazione Tecnica e Note</h3>
-                      <p className="text-xs text-muted-foreground uppercase font-bold mt-1">Ottimizza gli appunti con l'assistente AI</p>
+                      <h3 className="text-2xl font-black uppercase tracking-tight text-slate-800">Relazione Tecnica e Note</h3>
+                      <p className="text-xs text-muted-foreground font-medium uppercase mt-1">Usa l'IA per trasformare i tuoi appunti in un verbale professionale.</p>
                     </div>
-                    <Button variant="outline" className="rounded-2xl h-12 px-8 font-black uppercase text-[11px] bg-white gap-2 shadow-lg" onClick={()=>handleAiPopulate(reportNotes)} disabled={isSuggesting}>
+                    <Button variant="outline" className="rounded-2xl font-black uppercase text-[11px] gap-2 h-12 px-6 bg-white shadow-lg hover:bg-primary/5 transition-all" onClick={()=>handleAiPopulate(reportNotes)} disabled={isSuggesting}>
                       {isSuggesting?<Loader2 className="h-4 w-4 animate-spin text-primary"/>:<Wand2 className="h-4 w-4 text-primary" />} Ottimizza con AI
                     </Button>
                   </div>
-                  <Textarea placeholder="Scrivi qui i tuoi appunti, prescirzioni e note tecniche raccolte durante il sopralluogo..." className="flex-1 bg-white rounded-[3rem] p-10 shadow-2xl border-none text-lg font-medium leading-relaxed italic" value={reportNotes} onChange={e=>setReportNotes(e.target.value)} />
+                  <Textarea placeholder="Scrivi qui i tuoi appunti, le prescrizioni tecniche o i chiarimenti forniti al cliente..." className="flex-1 text-lg p-10 border-none bg-white rounded-[3rem] shadow-2xl resize-none font-medium italic leading-relaxed" value={reportNotes} onChange={e=>setReportNotes(e.target.value)} />
                 </div>
               )}
 
               {reportStep === 5 && (
-                <div className="h-full p-10 flex flex-col items-center justify-center space-y-10 animate-in fade-in duration-500">
+                <div className="h-full p-10 flex flex-col items-center justify-center space-y-10 animate-in fade-in duration-500 text-center">
                   <div className="p-5 bg-primary/10 rounded-[2rem] text-primary shadow-inner">
-                    <PenTool className="h-16 w-16" />
+                    <PenTool className="h-14 w-14" />
                   </div>
-                  <div className="text-center">
-                    <h3 className="text-3xl font-black text-slate-900">Sottoscrizione Digitale</h3>
-                    <p className="text-muted-foreground font-medium mt-2">Acquisisci la firma del committente per finalizzare il verbale.</p>
+                  <div>
+                    <h3 className="text-3xl font-black tracking-tight text-slate-900">Sottoscrizione Digitale</h3>
+                    <p className="text-muted-foreground font-medium mt-2">Scegli la modalità di firma per validare il sopralluogo tecnico.</p>
                   </div>
-                  <Card className="w-full max-w-lg p-10 rounded-[3rem] shadow-2xl border-none bg-white">
-                    <div className="space-y-6">
-                      <div className="bg-slate-50 border-2 border-dashed border-slate-200 rounded-[2.5rem] h-[280px] overflow-hidden shadow-inner relative">
-                        <canvas ref={canvasRef} width={500} height={280} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={stopDrawing} className="w-full h-full cursor-crosshair touch-none" />
-                        {!hasSignature && <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-20"><span className="text-[10px] font-black uppercase tracking-[0.2em]">Firma qui</span></div>}
+                  
+                  <Card className="w-full max-w-lg p-10 rounded-[3rem] shadow-2xl border-none bg-white space-y-10">
+                    <Tabs value={signatureMethod} onValueChange={(v:any)=>setSignatureMethod(v)}>
+                      <TabsList className="bg-slate-100 p-1.5 rounded-2xl w-full h-14">
+                        <TabsTrigger value="grafica" className="flex-1 font-black text-xs uppercase rounded-xl">Firma Grafica</TabsTrigger>
+                        <TabsTrigger value="otp" className="flex-1 font-black text-xs uppercase rounded-xl">OTP WhatsApp</TabsTrigger>
+                        <TabsTrigger value="email_otp" className="flex-1 font-black text-xs uppercase rounded-xl">OTP Email</TabsTrigger>
+                      </TabsList>
+                    </Tabs>
+
+                    {signatureMethod === 'grafica' ? (
+                      <div className="space-y-6 flex flex-col items-center">
+                        <div className="bg-slate-50 border-2 border-dashed border-slate-200 rounded-[2.5rem] w-full h-[280px] overflow-hidden shadow-inner relative">
+                          <canvas ref={canvasRef} width={500} height={280} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={stopDrawing} onTouchStart={startDrawing} onTouchMove={draw} onTouchEnd={stopDrawing} className="w-full h-full cursor-crosshair touch-none" />
+                          {!hasSignature && <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-20 flex-col gap-2"><PenTool className="h-10 w-10" /><span className="text-[10px] font-black uppercase tracking-widest">Firma qui</span></div>}
+                        </div>
+                        <Button variant="ghost" onClick={()=>{const ctx=canvasRef.current?.getContext('2d');ctx?.clearRect(0,0,500,280);setHasSignature(false);}} className="text-[10px] uppercase font-black text-destructive tracking-widest hover:bg-red-50">Pulisci Firma</Button>
                       </div>
-                      <Button variant="ghost" onClick={()=>{const ctx=canvasRef.current?.getContext('2d');ctx?.clearRect(0,0,500,280);setHasSignature(false);}} className="w-full text-[10px] uppercase font-black text-destructive tracking-widest hover:bg-red-50">Pulisci Area Firma</Button>
-                    </div>
+                    ) : (
+                      <div className="space-y-8">
+                        {!otpSent ? (
+                          <div className="space-y-6 text-left">
+                            <div className="p-6 bg-slate-50 rounded-2xl border border-slate-100 flex items-start gap-4">
+                              <Info className="h-5 w-5 text-primary mt-0.5" />
+                              <p className="text-xs font-medium text-slate-600 leading-relaxed">Verrà inviato un codice di 6 cifre per confermare la presa visione digitale del verbale.</p>
+                            </div>
+                            <Button className="w-full h-16 bg-primary text-white font-black rounded-2xl shadow-xl shadow-primary/20 text-lg uppercase tracking-tight" onClick={()=>handleSendOtp(signatureMethod)} disabled={isSendingMail}>
+                              {isSendingMail && <Loader2 className="h-6 w-6 animate-spin mr-3" />} Invia Codice
+                            </Button>
+                          </div>
+                        ) : (
+                          <div className="space-y-6">
+                            <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest">Inserisci Codice Ricevuto</Label>
+                            <Input placeholder="••••••" className="h-20 text-center text-5xl font-black rounded-[2rem] tracking-[0.5em] shadow-inner bg-slate-50 border-none text-primary" value={enteredOtp} onChange={e=>setEnteredOtp(e.target.value)} maxLength={6} />
+                            {enteredOtp === randomOtp && <div className="text-green-600 font-black text-sm uppercase flex items-center justify-center gap-2"><CheckCircle2 className="h-5 w-5" /> Validato</div>}
+                            <Button variant="link" size="sm" className="text-[11px] uppercase font-black text-slate-400" onClick={()=>setOtpSent(false)}><RotateCcw className="h-3 w-3 mr-1.5" /> Invia nuovo codice</Button>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </Card>
                 </div>
               )}
@@ -1475,7 +1507,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0">
               <Button variant="ghost" className="font-bold rounded-[1.5rem] h-12 px-10" onClick={() => reportStep > 1 ? setReportStep(reportStep - 1) : setIsReportWizardOpen(false)}>Indietro</Button>
-              <Button onClick={() => reportStep < 5 ? setReportStep(reportStep + 1) : handleFinalizeReport()} disabled={reportStep === 5 && !hasSignature} className="font-black px-14 rounded-[1.5rem] h-14 bg-primary text-white shadow-xl shadow-primary/20 gap-2 hover:scale-105 transition-all text-lg">
+              <Button onClick={() => reportStep < 5 ? setReportStep(reportStep + 1) : handleFinalizeReport()} disabled={reportStep === 5 && (signatureMethod === 'grafica' ? !hasSignature : enteredOtp !== randomOtp)} className="font-black px-14 rounded-[1.5rem] h-14 bg-primary text-white shadow-xl shadow-primary/20 gap-2 hover:scale-105 transition-all text-lg">
                 {reportStep < 5 ? "Prosegui" : "Finalizza Verbale"} <ChevronRight className="h-6 w-6" />
               </Button>
             </DialogFooter>
@@ -1576,45 +1608,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </DialogContent>
         </Dialog>
 
-        {/* Modal Richiesta Rettifica Scadenza */}
-        <Dialog open={isRectifyModalOpen} onOpenChange={setIsRectifyModalOpen}>
-          <DialogContent className="sm:max-w-[500px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
-            <DialogHeader className="p-8 border-b bg-amber-50/50 shrink-0">
-              <div className="flex items-center gap-4">
-                <div className="p-3 bg-amber-100 text-amber-600 rounded-2xl shadow-sm"><FileEdit className="h-8 w-8" /></div>
-                <div><DialogTitle className="text-2xl font-black uppercase tracking-tight">Richiesta Rettifica</DialogTitle></div>
-              </div>
-            </DialogHeader>
-            <div className="p-8 space-y-6 bg-white"><div className="space-y-3"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Motivazione della Variazione *</Label><Textarea placeholder="Descrivi qui il motivo dello spostamento data o della modifica prezzo..." className="min-h-[150px] border-none bg-slate-50 shadow-inner rounded-xl p-4 font-medium" value={rectifyReason} onChange={e=>setRectifyReason(e.target.value)} /></div></div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsRectifyModalOpen(false)}>Annulla</Button><Button onClick={handleSendRectification} disabled={!rectifyReason.trim() || isSendingRectify} className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl h-12 shadow-lg">{isSendingRectify ? <Loader2 className="h-4 w-4 animate-spin" /> : "Invia Richiesta"}</Button></DialogFooter>
-          </DialogContent>
-        </Dialog>
-
-        {/* Modal Selezione Piano di Lavoro */}
-        <Dialog open={!!itemToPlan} onOpenChange={(open) => !open && setItemToPlan(null)}>
-          <DialogContent className="sm:max-w-[450px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
-            <DialogHeader className="p-8 border-b bg-purple-50/50">
-              <div className="flex items-center gap-4"><div className="p-3 bg-purple-600 text-white rounded-2xl shadow-lg"><CalendarPlus className="h-8 w-8" /></div><div><DialogTitle className="text-xl font-black">Pianifica Intervento</DialogTitle><p className="text-[10px] font-bold uppercase text-purple-600 mt-1">Seleziona il piano di destinazione</p></div></div>
-            </DialogHeader>
-            <div className="p-8 space-y-4 bg-white max-h-[60vh] overflow-y-auto">
-              {activePlans.length > 0 ? (
-                <div className="grid gap-3">
-                  {activePlans.map(plan => (
-                    <Button key={plan.id} variant="outline" className="justify-between h-auto py-4 rounded-2xl px-5 border-slate-100 hover:border-purple-600 hover:bg-purple-50 group text-left" onClick={() => handleAddToPlan(plan.id)}>
-                      <div className="flex flex-col min-w-0 pr-4"><span className="font-black text-xs uppercase text-slate-800 group-hover:text-purple-700 truncate">{plan.title}</span><span className="text-[9px] font-bold text-muted-foreground uppercase mt-1">{plan.startDate} — {plan.endDate}</span></div>
-                      <ChevronRight className="h-4 w-4 text-slate-300 group-hover:text-purple-600 transition-all shrink-0" />
-                    </Button>
-                  ))}
-                </div>
-              ) : <div className="text-center py-10 space-y-4"><div className="p-4 bg-slate-50 rounded-full w-fit mx-auto"><CalendarRange className="h-8 w-8 text-slate-200" /></div><p className="text-xs font-bold text-slate-400 uppercase px-6 leading-relaxed">Nessun piano di lavoro attivo trovato.</p></div>}
-            </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-center shrink-0"><Button variant="ghost" onClick={() => setItemToPlan(null)} className="font-black text-xs uppercase rounded-xl h-10 px-8">Annulla</Button></DialogFooter>
-          </DialogContent>
-        </Dialog>
-
         {/* Modal Preview Verbale */}
         <Dialog open={!!viewingReport} onOpenChange={(open) => !open && setViewingReport(null)}>
-          <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
+          <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50 flex flex-row items-center justify-between shrink-0">
               <div className="flex items-center gap-4">
                 <div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><ClipboardCheck className="h-8 w-8" /></div>
@@ -1806,6 +1802,42 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0 flex justify-end">
               <Button variant="outline" className="font-black rounded-2xl px-12 h-12 uppercase text-[10px] tracking-widest shadow-sm bg-white" onClick={() => setViewingReport(null)}>Chiudi Anteprima</Button>
             </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Richiesta Rettifica Scadenza */}
+        <Dialog open={isRectifyModalOpen} onOpenChange={setIsRectifyModalOpen}>
+          <DialogContent className="sm:max-w-[500px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-amber-50/50 shrink-0">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-amber-100 text-amber-600 rounded-2xl shadow-sm"><FileEdit className="h-8 w-8" /></div>
+                <div><DialogTitle className="text-2xl font-black uppercase tracking-tight">Richiesta Rettifica</DialogTitle></div>
+              </div>
+            </DialogHeader>
+            <div className="p-8 space-y-6 bg-white"><div className="space-y-3"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Motivazione della Variazione *</Label><Textarea placeholder="Descrivi qui il motivo dello spostamento data o della modifica prezzo..." className="min-h-[150px] border-none bg-slate-50 shadow-inner rounded-xl p-4 font-medium" value={rectifyReason} onChange={e=>setRectifyReason(e.target.value)} /></div></div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={()=>setIsRectifyModalOpen(false)}>Annulla</Button><Button onClick={handleSendRectification} disabled={!rectifyReason.trim() || isSendingRectify} className="bg-amber-600 hover:bg-amber-700 text-white font-black px-10 rounded-xl h-12 shadow-lg">{isSendingRectify ? <Loader2 className="h-4 w-4 animate-spin" /> : "Invia Richiesta"}</Button></DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Selezione Piano di Lavoro */}
+        <Dialog open={!!itemToPlan} onOpenChange={(open) => !open && setItemToPlan(null)}>
+          <DialogContent className="sm:max-w-[450px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-purple-50/50">
+              <div className="flex items-center gap-4"><div className="p-3 bg-purple-600 text-white rounded-2xl shadow-lg"><CalendarPlus className="h-8 w-8" /></div><div><DialogTitle className="text-xl font-black">Pianifica Intervento</DialogTitle><p className="text-[10px] font-bold uppercase text-purple-600 mt-1">Seleziona il piano di destinazione</p></div></div>
+            </DialogHeader>
+            <div className="p-8 space-y-4 bg-white max-h-[60vh] overflow-y-auto">
+              {activePlans.length > 0 ? (
+                <div className="grid gap-3">
+                  {activePlans.map(plan => (
+                    <Button key={plan.id} variant="outline" className="justify-between h-auto py-4 rounded-2xl px-5 border-slate-100 hover:border-purple-600 hover:bg-purple-50 group text-left" onClick={() => handleAddToPlan(plan.id)}>
+                      <div className="flex flex-col min-w-0 pr-4"><span className="font-black text-xs uppercase text-slate-800 group-hover:text-purple-700 truncate">{plan.title}</span><span className="text-[9px] font-bold text-muted-foreground uppercase mt-1">{plan.startDate} — {plan.endDate}</span></div>
+                      <ChevronRight className="h-4 w-4 text-slate-300 group-hover:text-purple-600 transition-all shrink-0" />
+                    </Button>
+                  ))}
+                </div>
+              ) : <div className="text-center py-10 space-y-4"><div className="p-4 bg-slate-50 rounded-full w-fit mx-auto"><CalendarRange className="h-8 w-8 text-slate-200" /></div><p className="text-xs font-bold text-slate-400 uppercase px-6 leading-relaxed">Nessun piano di lavoro attivo trovato.</p></div>}
+            </div>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-center shrink-0"><Button variant="ghost" onClick={() => setItemToPlan(null)} className="font-black text-xs uppercase rounded-xl h-10 px-8">Annulla</Button></DialogFooter>
           </DialogContent>
         </Dialog>
 
