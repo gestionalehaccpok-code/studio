@@ -307,7 +307,7 @@ export default function DashboardPage() {
     const totalActiveClients = accessibleData.clients.filter(c => !c.isArchived).length;
 
     const baseStats = [
-      { id: 'anagrafica', name: "Anagrafica Clienti", value: totalActiveClients.toString(), icon: Users, color: "text-slate-600", bg: "bg-slate-100", description: "Database attivo globale", onClick: () => router.push('/clients') },
+      { id: 'anagrafica', name: "Anagrafica Clienti", value: totalActiveClients.toString(), icon: Users, color: "text-slate-600", bg: "bg-slate-100", description: isAdminOrOffice ? "Database attivo globale" : "Mio Portafoglio / Area", onClick: () => router.push('/clients') },
       { id: 'fatturato', name: "Fatturato Periodo", value: `€${totalRevenue.toLocaleString('it-IT')}`, icon: Euro, color: "text-green-600", bg: "bg-green-100", description: "Contratti stipulati" },
       { id: 'incassi', name: "Incassi Ricevuti", value: `€${totalCollectedInPeriod.toLocaleString('it-IT')}`, icon: Banknote, color: "text-emerald-600", bg: "bg-emerald-100", description: "Somme incassate" },
       { id: 'nuovi_clienti', name: "Nuovi Clienti", value: newClientsInPeriod.length.toString(), icon: UserPlus, color: "text-indigo-600", bg: "bg-indigo-100", description: "Periodo selezionato", onClick: () => setIsClientsModalOpen(true) },
