@@ -125,7 +125,7 @@ export default function DashboardPage() {
     items.forEach(item => {
       const billableCount = (item.trainees && item.trainees.length > 0) 
         ? item.trainees.filter(t => !t.isFree).length 
-        : item.qty;
+        : (item.qty || 1);
       const itemAdjustedTaxable = (item.price * billableCount) * adjFactor;
       totalVat += itemAdjustedTaxable * ((item.taxRate ?? 22) / 100);
     });
@@ -158,7 +158,6 @@ export default function DashboardPage() {
       return { jobs, clients };
     }
 
-    const role = currentUserProfile.role;
     const myIds = myIdentityAliases;
     const managedConsultantIds = currentUserProfile.managedConsultantIds || [];
     const teamEmails = users.filter(u => managedConsultantIds.includes(u.id)).map(u => u.email.toLowerCase());
@@ -210,7 +209,8 @@ export default function DashboardPage() {
             clientName: client?.name || "N/D",
             clientCity: client?.city || "",
             clientProvince: client?.province || "",
-            clientId: job.clientId
+            clientId: job.clientId,
+            jobId: job.id
           };
           if (item.status === 'completed') completed.push(entry);
           else if (item.status === 'pending' || item.status === 'in_progress') pending.push(entry);
@@ -269,7 +269,7 @@ export default function DashboardPage() {
         const totalLordo = calculateTotalLordoForContract(job);
         const initial = job.initialPayment || 0;
         const extraPayments = (job.payments || []).reduce((acc, p) => acc + p.amount, 0);
-        const paidInstallments = (job.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
+        const paidInstallments = (job.installments || []).filter(i => i.paid).reduce((iAcc, i) => iAcc + i.amount, 0);
         const residual = Math.max(0, totalLordo - (initial + extraPayments + paidInstallments));
 
         if (residual > 0.01) {
@@ -284,28 +284,17 @@ export default function DashboardPage() {
       }
     });
 
-    const baseStats = [
+    return [
       { id: 'fatturato', name: "Fatturato Periodo", value: `€${totalRevenue.toLocaleString('it-IT')}`, icon: Euro, color: "text-green-600", bg: "bg-green-100", description: "Contratti stipulati" },
       { id: 'incassi', name: "Incassi Ricevuti", value: `€${totalCollectedInPeriod.toLocaleString('it-IT')}`, icon: Banknote, color: "text-emerald-600", bg: "bg-emerald-100", description: "Somme incassate" },
-    ];
-
-    baseStats.push(
       { id: 'nuovi_clienti', name: "Nuovi Clienti", value: newClientsInPeriod.length.toString(), icon: UserPlus, color: "text-indigo-600", bg: "bg-indigo-100", description: "Periodo selezionato", onClick: () => setIsClientsModalOpen(true) },
       { id: 'residui', name: "Residui Diretti", value: `€${residuiDiretti.toLocaleString('it-IT')}`, icon: Wallet, color: "text-blue-600", bg: "bg-blue-100", description: "Entro 60gg" },
       { id: 'rateale', name: "Residuo Rateale", value: `€${residuoRateale.toLocaleString('it-IT')}`, icon: Receipt, color: "text-purple-600", bg: "bg-purple-100", description: "Piani ammortamento" },
-      { id: 'insoluti', name: "Totale Insoluti", value: `€${totaleInsoluti.toLocaleString('it-IT')}`, icon: AlertTriangle, color: "text-red-600", bg: "bg-red-100", description: "Oltre 60gg" }
-    );
-
-    baseStats.push({ 
-      id: 'sospese', name: "Lavorazioni Sospese", value: suspendedContractsList.length.toString(), icon: PauseCircle, color: "text-orange-600", bg: "bg-orange-100", description: "Blocchi tecnici", onClick: () => setIsSuspendedModalOpen(true)
-    });
-
-    baseStats.push(
+      { id: 'insoluti', name: "Totale Insoluti", value: `€${totaleInsoluti.toLocaleString('it-IT')}`, icon: AlertTriangle, color: "text-red-600", bg: "bg-red-100", description: "Oltre 60gg" },
+      { id: 'sospese', name: "Lavorazioni Sospese", value: suspendedContractsList.length.toString(), icon: PauseCircle, color: "text-orange-600", bg: "bg-orange-100", description: "Blocchi tecnici", onClick: () => setIsSuspendedModalOpen(true) },
       { id: 'scadenze', name: "Scadenze in Attesa", value: deadlinesInPeriod.pending.length.toString(), icon: Clock, color: "text-orange-600", bg: "bg-orange-100", description: "Periodo selezionato", onClick: () => { setDeadlineModalType('pending'); setIsDeadlinesModalOpen(true); } },
       { id: 'completate', name: "Scadenze Completate", value: deadlinesInPeriod.completed.length.toString(), icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-100", description: "Periodo selezionato", onClick: () => { setDeadlineModalType('completed'); setIsDeadlinesModalOpen(true); } }
-    );
-
-    return baseStats;
+    ];
   }, [accessibleData, startDate, endDate, isMounted, currentUserProfile, isAdminOrOffice, suspendedContractsList, newClientsInPeriod, deadlinesInPeriod]);
 
   const officeStats = useMemo(() => {
@@ -395,6 +384,8 @@ export default function DashboardPage() {
     finally { setIsResolving(false); }
   };
 
+  if (!isMounted) return null;
+
   return (
     <DashboardLayout>
       <div className="space-y-8">
@@ -471,126 +462,173 @@ export default function DashboardPage() {
             </Card>
           </div>
         )}
-      </div>
 
-      {/* MODALE SOSPESE */}
-      <Dialog open={isSuspendedModalOpen} onOpenChange={setIsSuspendedModalOpen}>
-        <DialogContent className="sm:max-w-[800px] h-[70vh] rounded-[2.5rem] p-0 border-none shadow-2xl overflow-hidden flex flex-col">
-          <DialogHeader className="p-8 border-b bg-orange-50/50 shrink-0"><div className="flex items-center gap-4"><div className="p-3 bg-orange-600 text-white rounded-2xl shadow-lg"><AlertTriangle className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">Lavorazioni Sospese</DialogTitle><p className="text-[10px] font-black uppercase text-orange-600 mt-1">Blocchi tecnici portafoglio</p></div></div></DialogHeader>
-          <ScrollArea className="flex-1 bg-white">
-            <div className="p-8 space-y-4">
-              {suspendedContractsList.length > 0 ? (
-                suspendedContractsList.map(j => (
-                  <Card key={j.id} className="p-5 border-none shadow-sm bg-slate-50/50 hover:bg-slate-50 transition-all flex items-center justify-between group rounded-3xl">
-                    <div className="flex-1 min-w-0 pr-4">
-                      <div className="flex items-center gap-2 mb-1"><span className="font-black text-orange-600 uppercase text-[10px]">{j.id}</span><Badge className="bg-orange-100 text-orange-700 text-[8px] h-4">BLOCCATO</Badge></div>
-                      <p className="font-black text-sm uppercase text-slate-800 truncate">{clients.find(c=>c.id===j.clientId)?.name}</p>
-                    </div>
-                    <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white font-black text-[10px] uppercase h-10 px-6 rounded-xl gap-2 shadow-md opacity-0 group-hover:opacity-100" onClick={() => { setResolutionContractId(j.id); setIsResolveModalOpen(true); }}><PlayCircle className="h-4 w-4" /> Risolvi</Button>
-                  </Card>
-                ))
-              ) : (
-                <div className="py-20 text-center text-slate-400 italic font-medium uppercase text-xs">Nessuna sospensione attiva.</div>
-              )}
-            </div>
-          </ScrollArea>
-          <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0"><Button variant="outline" onClick={() => setIsSuspendedModalOpen(false)} className="rounded-xl font-bold">Chiudi</Button></DialogFooter>
+        {/* MODALE SOSPESE */}
+        <Dialog open={isSuspendedModalOpen} onOpenChange={setIsSuspendedModalOpen}>
+          <DialogContent className="sm:max-w-[800px] h-[70vh] rounded-[2.5rem] p-0 border-none shadow-2xl overflow-hidden flex flex-col">
+            <DialogHeader className="p-8 border-b bg-orange-50/50 shrink-0">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-orange-600 text-white rounded-2xl shadow-lg">
+                  <AlertTriangle className="h-8 w-8" />
+                </div>
+                <div>
+                  <DialogTitle className="text-2xl font-black">Lavorazioni Sospese</DialogTitle>
+                  <p className="text-[10px] font-black uppercase text-orange-600 mt-1">Blocchi tecnici portafoglio</p>
+                </div>
+              </div>
+            </DialogHeader>
+            <ScrollArea className="flex-1 bg-white">
+              <div className="p-8 space-y-4">
+                {suspendedContractsList.length > 0 ? (
+                  suspendedContractsList.map(j => (
+                    <Card key={j.id} className="p-5 border-none shadow-sm bg-slate-50/50 hover:bg-slate-50 transition-all flex items-center justify-between group rounded-3xl">
+                      <div className="flex-1 min-w-0 pr-4">
+                        <div className="flex items-center gap-2 mb-1"><span className="font-black text-orange-600 uppercase text-[10px]">{j.id}</span><Badge className="bg-orange-100 text-orange-700 text-[8px] h-4">BLOCCATO</Badge></div>
+                        <p className="font-black text-sm uppercase text-slate-800 truncate">{clients.find(c=>c.id===j.clientId)?.name}</p>
+                      </div>
+                      <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white font-black text-[10px] uppercase h-10 px-6 rounded-xl gap-2 shadow-md opacity-0 group-hover:opacity-100" onClick={() => { setResolutionContractId(j.id); setIsResolveModalOpen(true); }}><PlayCircle className="h-4 w-4" /> Risolvi</Button>
+                    </Card>
+                  ))
+                ) : (
+                  <div className="py-20 text-center text-slate-400 italic font-medium uppercase text-xs">Nessuna sospensione attiva.</div>
+                )}
+              </div>
+            </ScrollArea>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0">
+              <Button variant="outline" onClick={() => setIsSuspendedModalOpen(false)} className="rounded-xl font-bold">Chiudi</Button>
+            </DialogFooter>
+          </DialogContent>
         </Dialog>
-      </Dialog>
 
-      {/* MODALE NUOVI CLIENTI */}
-      <Dialog open={isClientsModalOpen} onOpenChange={setIsClientsModalOpen}>
-        <DialogContent className="sm:max-w-[800px] h-[70vh] rounded-[2.5rem] p-0 border-none shadow-2xl overflow-hidden flex flex-col">
-          <DialogHeader className="p-8 border-b bg-indigo-50/50 shrink-0">
-            <div className="flex items-center gap-4">
-              <div className="p-3 bg-indigo-600 text-white rounded-2xl shadow-lg"><UserPlus className="h-8 w-8" /></div>
-              <div>
-                <DialogTitle className="text-2xl font-black">Nuovi Clienti Registrati</DialogTitle>
-                <p className="text-[10px] font-black uppercase text-indigo-600 mt-1">Periodo: {startDate} — {endDate}</p>
+        {/* MODALE NUOVI CLIENTI */}
+        <Dialog open={isClientsModalOpen} onOpenChange={setIsClientsModalOpen}>
+          <DialogContent className="sm:max-w-[800px] h-[70vh] rounded-[2.5rem] p-0 border-none shadow-2xl overflow-hidden flex flex-col">
+            <DialogHeader className="p-8 border-b bg-indigo-50/50 shrink-0">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-indigo-600 text-white rounded-2xl shadow-lg"><UserPlus className="h-8 w-8" /></div>
+                <div>
+                  <DialogTitle className="text-2xl font-black">Nuovi Clienti Registrati</DialogTitle>
+                  <p className="text-[10px] font-black uppercase text-indigo-600 mt-1">Periodo: {startDate} — {endDate}</p>
+                </div>
               </div>
-            </div>
-          </DialogHeader>
-          <ScrollArea className="flex-1 bg-white">
-            <div className="p-0">
-              <Table>
-                <TableHeader><TableRow className="bg-slate-50/50 h-12"><TableHead className="pl-8 font-black uppercase text-[10px]">Data Ins.</TableHead><TableHead className="font-black uppercase text-[10px]">Ragione Sociale</TableHead><TableHead className="font-black uppercase text-[10px]">Città</TableHead><TableHead className="text-right pr-8 font-black uppercase text-[10px]">Azioni</TableHead></TableRow></TableHeader>
-                <TableBody>
-                  {newClientsInPeriod.map(c => (
-                    <TableRow key={c.id} className="hover:bg-slate-50/50 transition-colors h-16 group">
-                      <TableCell className="pl-8 text-xs font-bold text-slate-500">{c.createdAt ? format(parseISO(c.createdAt), 'dd-MM-yyyy') : '—'}</TableCell>
-                      <TableCell className="font-black text-slate-800 uppercase text-xs">{c.name}</TableCell>
-                      <TableCell className="text-xs font-medium text-slate-500 uppercase">{c.city} ({c.province})</TableCell>
-                      <TableCell className="text-right pr-8"><Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={()=>router.push(`/clients/${c.id}`)}><ChevronRight className="h-5 w-5" /></Button></TableCell>
-                    </TableRow>
-                  ))}
-                  {newClientsInPeriod.length === 0 && <TableRow><TableCell colSpan={4} className="h-48 text-center text-slate-400 italic">Nessun cliente inserito nel periodo.</TableCell></TableRow>}
-                </TableBody>
-              </Table>
-            </div>
-          </ScrollArea>
-          <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0"><Button variant="outline" onClick={() => setIsClientsModalOpen(false)} className="rounded-xl font-bold">Chiudi</Button></DialogFooter>
+            </DialogHeader>
+            <ScrollArea className="flex-1 bg-white">
+              <div className="p-0">
+                <Table>
+                  <TableHeader><TableRow className="bg-slate-50/50 h-12"><TableHead className="pl-8 font-black uppercase text-[10px]">Data Ins.</TableHead><TableHead className="font-black uppercase text-[10px]">Ragione Sociale</TableHead><TableHead className="font-black uppercase text-[10px]">Città</TableHead><TableHead className="text-right pr-8 font-black uppercase text-[10px]">Azioni</TableHead></TableRow></TableHeader>
+                  <TableBody>
+                    {newClientsInPeriod.map(c => (
+                      <TableRow key={c.id} className="hover:bg-slate-50/50 transition-colors h-16 group">
+                        <TableCell className="pl-8 text-xs font-bold text-slate-500">{c.createdAt ? format(parseISO(c.createdAt), 'dd-MM-yyyy') : '—'}</TableCell>
+                        <TableCell className="font-black text-slate-800 uppercase text-xs">{c.name}</TableCell>
+                        <TableCell className="text-xs font-medium text-slate-500 uppercase">{c.city} ({c.province})</TableCell>
+                        <TableCell className="text-right pr-8"><Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={()=>router.push(`/clients/${c.id}`)}><ChevronRight className="h-5 w-5" /></Button></TableCell>
+                      </TableRow>
+                    ))}
+                    {newClientsInPeriod.length === 0 && <TableRow><TableCell colSpan={4} className="h-48 text-center text-slate-400 italic">Nessun cliente inserito nel periodo.</TableCell></TableRow>}
+                  </TableBody>
+                </Table>
+              </div>
+            </ScrollArea>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0"><Button variant="outline" onClick={() => setIsClientsModalOpen(false)} className="rounded-xl font-bold">Chiudi</Button></DialogFooter>
+          </DialogContent>
         </Dialog>
-      </Dialog>
 
-      {/* MODALE SCADENZE */}
-      <Dialog open={isDeadlinesModalOpen} onOpenChange={setIsDeadlinesModalOpen}>
-        <DialogContent className="sm:max-w-[950px] h-[80vh] rounded-[2.5rem] p-0 border-none shadow-2xl overflow-hidden flex flex-col">
-          <DialogHeader className={cn("p-8 border-b shrink-0", deadlineModalType === 'pending' ? "bg-orange-50/50" : "bg-emerald-50/50")}>
-            <div className="flex items-center gap-4">
-              <div className={cn("p-3 text-white rounded-2xl shadow-lg", deadlineModalType === 'pending' ? "bg-orange-500" : "bg-emerald-500")}>
-                {deadlineModalType === 'pending' ? <Clock className="h-8 w-8" /> : <CheckCircle2 className="h-8 w-8" />}
+        {/* MODALE SCADENZE */}
+        <Dialog open={isDeadlinesModalOpen} onOpenChange={setIsDeadlinesModalOpen}>
+          <DialogContent className="sm:max-w-[950px] h-[80vh] rounded-[2.5rem] p-0 border-none shadow-2xl overflow-hidden flex flex-col">
+            <DialogHeader className={cn("p-8 border-b shrink-0", deadlineModalType === 'pending' ? "bg-orange-50/50" : "bg-emerald-50/50")}>
+              <div className="flex items-center gap-4">
+                <div className={cn("p-3 text-white rounded-2xl shadow-lg", deadlineModalType === 'pending' ? "bg-orange-500" : "bg-emerald-500")}>
+                  {deadlineModalType === 'pending' ? <Clock className="h-8 w-8" /> : <CheckCircle2 className="h-8 w-8" />}
+                </div>
+                <div>
+                  <DialogTitle className="text-2xl font-black">Scadenze {deadlineModalType === 'pending' ? 'in Attesa' : 'Completate'}</DialogTitle>
+                  <p className={cn("text-[10px] font-black uppercase mt-1", deadlineModalType === 'pending' ? "text-orange-600" : "text-emerald-600")}>Periodo: {startDate} — {endDate}</p>
+                </div>
               </div>
-              <div>
-                <DialogTitle className="text-2xl font-black">Scadenze {deadlineModalType === 'pending' ? 'in Attesa' : 'Completate'}</DialogTitle>
-                <p className={cn("text-[10px] font-black uppercase mt-1", deadlineModalType === 'pending' ? "text-orange-600" : "text-emerald-600")}>Periodo: {startDate} — {endDate}</p>
+            </DialogHeader>
+            <ScrollArea className="flex-1 bg-white">
+              <div className="p-0">
+                <Table>
+                  <TableHeader><TableRow className="bg-slate-50/50 h-12"><TableHead className="pl-8 font-black uppercase text-[10px]">Scadenza</TableHead><TableHead className="font-black uppercase text-[10px]">Committente</TableHead><TableHead className="font-black uppercase text-[10px]">Prestazione</TableHead><TableHead className="font-black uppercase text-[10px]">Valore</TableHead><TableHead className="text-right pr-8 font-black uppercase text-[10px]">Azioni</TableHead></TableRow></TableHeader>
+                  <TableBody>
+                    {deadlinesInPeriod[deadlineModalType].map((item: any) => (
+                      <TableRow key={item.uniqueId} className="hover:bg-slate-50/50 transition-colors h-20">
+                        <TableCell className="pl-8 font-black text-primary text-xs">{format(parseISO(item.deadline), 'dd-MM-yyyy')}</TableCell>
+                        <TableCell><div className="flex flex-col"><span className="font-bold text-xs uppercase text-slate-800">{item.clientName}</span><span className="text-[9px] font-black text-slate-400 uppercase">{item.clientCity}</span></div></TableCell>
+                        <TableCell><span className="text-[10px] font-bold text-slate-600 uppercase">{item.name}</span></TableCell>
+                        <TableCell><span className="font-black text-xs text-slate-800">€{item.price.toLocaleString('it-IT')}</span></TableCell>
+                        <TableCell className="text-right pr-8">
+                          <div className="flex justify-end gap-2">
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={()=>router.push(`/clients/${item.clientId}?tab=scadenzario`)}><ArrowRight className="h-4 w-4" /></Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                    {deadlinesInPeriod[deadlineModalType].length === 0 && <TableRow><TableCell colSpan={5} className="h-48 text-center text-slate-400 italic uppercase font-bold text-[10px]">Nessuna scadenza trovata nel periodo.</TableCell></TableRow>}
+                  </TableBody>
+                </Table>
               </div>
-            </div>
-          </DialogHeader>
-          <ScrollArea className="flex-1 bg-white">
-            <div className="p-0">
-              <Table>
-                <TableHeader><TableRow className="bg-slate-50/50 h-12"><TableHead className="pl-8 font-black uppercase text-[10px]">Scadenza</TableHead><TableHead className="font-black uppercase text-[10px]">Committente</TableHead><TableHead className="font-black uppercase text-[10px]">Prestazione</TableHead><TableHead className="font-black uppercase text-[10px]">Valore</TableHead><TableHead className="text-right pr-8 font-black uppercase text-[10px]">Azioni</TableHead></TableRow></TableHeader>
-                <TableBody>
-                  {deadlinesInPeriod[deadlineModalType].map((item: any) => (
-                    <TableRow key={item.uniqueId} className="hover:bg-slate-50/50 transition-colors h-20">
-                      <TableCell className="pl-8 font-black text-primary text-xs">{format(parseISO(item.deadline), 'dd-MM-yyyy')}</TableCell>
-                      <TableCell><div className="flex flex-col"><span className="font-bold text-xs uppercase text-slate-800">{item.clientName}</span><span className="text-[9px] font-black text-slate-400 uppercase">{item.clientCity}</span></div></TableCell>
-                      <TableCell><span className="text-[10px] font-bold text-slate-600 uppercase">{item.name}</span></TableCell>
-                      <TableCell><span className="font-black text-xs text-slate-800">€{item.price.toLocaleString('it-IT')}</span></TableCell>
-                      <TableCell className="text-right pr-8">
-                        <div className="flex justify-end gap-2">
-                          <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={()=>router.push(`/clients/${item.clientId}?tab=scadenzario`)}><ArrowRight className="h-4 w-4" /></Button>
+            </ScrollArea>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0"><Button variant="outline" onClick={() => setIsDeadlinesModalOpen(false)} className="rounded-xl font-bold">Chiudi</Button></DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* MODALE RISOLUZIONE SOSPENSIONI */}
+        <Dialog open={isResolveModalOpen} onOpenChange={setIsResolveModalOpen}>
+          <DialogContent className="sm:max-w-[650px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+            <DialogHeader className="p-8 border-b bg-green-50/50 shrink-0">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-green-600 text-white rounded-2xl shadow-lg">
+                  <PlayCircle className="h-8 w-8" />
+                </div>
+                <div>
+                  <DialogTitle className="text-2xl font-black">Risolvi Sospensione</DialogTitle>
+                  <p className="text-[10px] font-black uppercase text-green-600 mt-1">Sblocco Pratica {resolutionContractId}</p>
+                </div>
+              </div>
+            </DialogHeader>
+            <div className="p-8 space-y-6 bg-white">
+              <div className="space-y-3">
+                <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Relazione di Sblocco *</Label>
+                <Textarea placeholder="Descrivi la risoluzione..." className="min-h-[150px] rounded-2xl border-none bg-slate-50 shadow-inner p-4 font-medium" value={resolutionMessage} onChange={e => setResolutionMessage(e.target.value)} />
+              </div>
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Allegati</Label>
+                  <Button variant="outline" size="sm" className="h-8 rounded-lg font-black text-[9px] uppercase border-primary text-primary gap-2" onClick={() => resolutionFileInputRef.current?.click()}>
+                    <Upload className="h-3 w-3" /> Aggiungi File
+                  </Button>
+                  <input type="file" multiple className="hidden" ref={resolutionFileInputRef} onChange={handleFileChange} />
+                </div>
+                <div className="grid grid-cols-1 gap-2">
+                  {resolutionFiles.map((f, i) => (
+                    <div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl border">
+                      <div className="flex items-center gap-3">
+                        <FileIcon className="h-4 w-4 text-primary" />
+                        <div className="flex flex-col">
+                          <span className="text-xs font-bold text-slate-700 truncate max-w-[200px]">{f.name}</span>
+                          <span className="text-[9px] font-black text-slate-400 uppercase">{f.size}</span>
                         </div>
-                      </TableCell>
-                    </TableRow>
+                      </div>
+                      <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => setResolutionFiles(prev => prev.filter((_, idx) => idx !== i))}>
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
                   ))}
-                  {deadlinesInPeriod[deadlineModalType].length === 0 && <TableRow><TableCell colSpan={5} className="h-48 text-center text-slate-400 italic uppercase font-bold text-[10px]">Nessuna scadenza trovata nel periodo.</TableCell></TableRow>}
-                </TableBody>
-              </Table>
-            </div>
-          </ScrollArea>
-          <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0"><Button variant="outline" onClick={() => setIsDeadlinesModalOpen(false)} className="rounded-xl font-bold">Chiudi</Button></DialogFooter>
-        </Dialog>
-      </Dialog>
-
-      {/* MODALE RISOLUZIONE */}
-      <Dialog open={isResolveModalOpen} onOpenChange={setIsResolveModalOpen}>
-        <DialogContent className="sm:max-w-[650px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
-          <DialogHeader className="p-8 border-b bg-green-50/50 shrink-0"><div className="flex items-center gap-4"><div className="p-3 bg-green-600 text-white rounded-2xl shadow-lg"><PlayCircle className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">Risolvi Sospensione</DialogTitle><p className="text-[10px] font-black uppercase text-green-600 mt-1">Sblocco Pratica {resolutionContractId}</p></div></div></DialogHeader>
-          <div className="p-8 space-y-6 bg-white">
-            <div className="space-y-3"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Relazione di Sblocco *</Label><Textarea placeholder="Descrivi la risoluzione..." className="min-h-[150px] rounded-2xl border-none bg-slate-50 shadow-inner p-4 font-medium" value={resolutionMessage} onChange={e => setResolutionMessage(e.target.value)} /></div>
-            <div className="space-y-4">
-              <div className="flex items-center justify-between"><Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Allegati</Label><Button variant="outline" size="sm" className="h-8 rounded-lg font-black text-[9px] uppercase border-primary text-primary gap-2" onClick={() => resolutionFileInputRef.current?.click()}><Upload className="h-3 w-3" /> Aggiungi File</Button><input type="file" multiple className="hidden" ref={resolutionFileInputRef} onChange={handleFileChange} /></div>
-              <div className="grid grid-cols-1 gap-2">
-                {resolutionFiles.map((f, i) => (
-                  <div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl border"><div className="flex items-center gap-3"><FileIcon className="h-4 w-4 text-primary" /><div className="flex flex-col"><span className="text-xs font-bold text-slate-700 truncate max-w-[200px]">{f.name}</span><span className="text-[9px] font-black text-slate-400 uppercase">{f.size}</span></div></div><Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => setResolutionFiles(prev => prev.filter((_, idx) => idx !== i))}><Trash2 className="h-3.5 w-3.5" /></Button></div>
-                ))}
+                </div>
               </div>
             </div>
-          </div>
-          <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => setIsResolveModalOpen(false)}>Annulla</Button><Button onClick={handleResolveSuspension} disabled={!resolutionMessage.trim() || isResolving} className="font-black px-12 rounded-xl h-14 bg-green-600 text-white shadow-lg gap-2">{isResolving ? <Loader2 className="h-5 w-5 animate-spin" /> : <PlayCircle className="h-5 w-5" />} Conferma Sblocco</Button></DialogFooter>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0">
+              <Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => setIsResolveModalOpen(false)}>Annulla</Button>
+              <Button onClick={handleResolveSuspension} disabled={!resolutionMessage.trim() || isResolving} className="font-black px-12 rounded-xl h-14 bg-green-600 text-white shadow-lg gap-2">
+                {isResolving ? <Loader2 className="h-5 w-5 animate-spin" /> : <PlayCircle className="h-5 w-5" />} Conferma Sblocco
+              </Button>
+            </DialogFooter>
+          </DialogContent>
         </Dialog>
-      </Dialog>
+      </div>
     </DashboardLayout>
   );
 }
