@@ -195,6 +195,18 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     if (selectedClient) setFormData({ ...selectedClient });
   }, [selectedClient]);
 
+  const formatDisplayDate = (dateStr?: string) => {
+    if (!dateStr) return '—';
+    try {
+      if (dateStr.includes('-')) {
+        const parts = dateStr.split('-');
+        if (parts[0].length === 4) return format(parseISO(dateStr), 'dd-MM-yyyy');
+        return dateStr;
+      }
+      return dateStr;
+    } catch (e) { return dateStr; }
+  };
+
   const handleSaveClient = () => {
     if (!formData.name || !selectedClient) return;
     updateClient(selectedClient.id, JSON.parse(JSON.stringify(formData)));
@@ -666,7 +678,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
     const initialInspectionData: InspectionData = { tamponi: [], prelieviAcqua: [], prelieviAlimenti: [], checklist: [...DEFAULT_CHECKLIST] };
     selectedMovements.forEach(m => {
-      // Usa l'ID analisi specifico se presente nella pianificazione
       const analysisId = (m as any).analysisId || "";
       const analysisName = (m as any).analysisName || m.name;
 
@@ -680,7 +691,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     });
 
     setInspectionData(initialInspectionData);
-    setReportStep(1); // Parte dallo step 1 per confermare la data
+    setReportStep(1);
     setIsReportWizardOpen(true);
   };
 
