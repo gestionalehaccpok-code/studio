@@ -55,6 +55,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
 import { 
   ChartContainer, 
   ChartTooltip, 
@@ -546,25 +547,21 @@ export default function DashboardPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {newClientsInPeriod.map(c => (
-                      <TableRow key={c.id} className="hover:bg-slate-50/50 transition-colors h-16 group">
-                        <TableCell className="pl-8 text-xs font-bold text-slate-500">{c.createdAt ? format(parseISO(c.createdAt), 'dd-MM-yyyy') : '—'}</TableCell>
-                        <TableCell className="font-black text-slate-800 uppercase text-xs">{c.name}</TableCell>
-                        <TableCell className="text-xs font-medium text-slate-500 uppercase">{c.city} ({c.province})</TableCell>
-                        <TableCell>
-                          <div className="flex flex-col gap-0.5">
-                            {(c.assignedUserIds || []).map(uid => {
-                              const u = users.find(x => x.id === uid);
-                              if (u && (u.role === 'consulente' || u.role === 'capo area')) {
-                                return <span key={uid} className="text-[10px] font-black text-slate-600 uppercase tracking-tight">{u.name}</span>;
-                              }
-                              return null;
-                            })}
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-right pr-8"><Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={()=>router.push(`/clients/${c.id}`)}><ChevronRight className="h-5 w-5" /></Button></TableCell>
-                      </TableRow>
-                    ))}
+                    {newClientsInPeriod.map(c => {
+                      const consultant = users.filter(u => (c.assignedUserIds || []).includes(u.id))
+                        .filter(u => u.role === 'consulente' || u.role === 'capo area')
+                        .map(u => u.name)
+                        .join(', ');
+                      return (
+                        <TableRow key={c.id} className="hover:bg-slate-50/50 transition-colors h-16 group">
+                          <TableCell className="pl-8 text-xs font-bold text-slate-500">{c.createdAt ? format(parseISO(c.createdAt), 'dd-MM-yyyy') : '—'}</TableCell>
+                          <TableCell className="font-black text-slate-800 uppercase text-xs">{c.name}</TableCell>
+                          <TableCell className="text-xs font-medium text-slate-500 uppercase">{c.city} ({c.province})</TableCell>
+                          <TableCell><span className="text-[10px] font-black text-slate-600 uppercase tracking-tight">{consultant || 'N/D'}</span></TableCell>
+                          <TableCell className="text-right pr-8"><Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={()=>router.push(`/clients/${c.id}`)}><ChevronRight className="h-5 w-5" /></Button></TableCell>
+                        </TableRow>
+                      );
+                    })}
                     {newClientsInPeriod.length === 0 && <TableRow><TableCell colSpan={5} className="h-48 text-center text-slate-400 italic">Nessun cliente inserito nel periodo.</TableCell></TableRow>}
                   </TableBody>
                 </Table>
