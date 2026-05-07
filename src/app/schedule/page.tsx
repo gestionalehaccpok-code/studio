@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -701,7 +702,8 @@ export default function ScadenzarioPage() {
           status: 'pending', 
           plannedDeadline: format(currentDeadline, 'yyyy-MM-dd'), 
           suggestedPoint: item.suggestedPoint || "",
-          duration: item.duration
+          duration: item.duration,
+          analysisId: item.analysisId
         };
         if (item.trainees && item.trainees.length > 0) {
           item.trainees.forEach(trainee => { 
@@ -1448,55 +1450,13 @@ export default function ScadenzarioPage() {
                       {newStatus === 'not_renewed' && (
                         <div className="space-y-4 animate-in slide-in-from-top-2">
                           <Label className="text-[10px] font-black uppercase text-red-600">Motivo Mancato Rinnovo *</Label>
-                          <Textarea value={nonRenewalReason} onChange={e => setNonRenewalReason(e.target.value)} placeholder="Motivazione obbligatoria..." className="min-h-[100px] border-red-100 bg-red-50/30 rounded-xl" />
-                          <Alert variant="destructive" className="bg-red-50 border-red-100 rounded-xl"><AlertTriangle className="h-4 w-4 text-red-600" /><AlertDescription className="text-[10px] font-bold text-red-800 uppercase">Eliminerà tutte le occorrenze future.</AlertDescription></Alert>
+                          <Textarea disabled={!isAdminOrOffice} value={nonRenewalReason} onChange={e => setNonRenewalReason(e.target.value)} placeholder="Motivazione obbligatoria..." className="min-h-[100px] border-red-100 bg-red-50/30 rounded-xl" />
                         </div>
                       )}
-
-                      <div className="space-y-2"><Label className="text-[10px] uppercase font-black text-slate-400">Note / Istruzioni Ufficio</Label><Textarea value={editNotes} onChange={e=>setEditNotes(e.target.value)} placeholder="Annotazioni aggiuntive..." className="min-h-[120px] bg-slate-50 border-none shadow-inner rounded-xl" /></div>
+                      <div className="space-y-2"><Label className="text-[10px] uppercase font-black text-slate-400">Note / Istruzioni</Label><Textarea disabled={!isAdminOrOffice} value={editNotes} onChange={e=>setEditNotes(e.target.value)} placeholder="Annotazioni aggiuntive..." className="min-h-[120px] bg-slate-50 border-none shadow-inner rounded-xl" /></div>
                     </div>
                   </div>
                 </div>
-
-                {selectedManageItem?.traineeDetails && (
-                  <div className="space-y-4 pt-4 border-t border-dashed">
-                    <h4 className="text-[10px] font-black uppercase text-primary flex items-center gap-2 tracking-widest">
-                      <Users className="h-3 w-3" /> Dati Anagrafici Corsista
-                    </h4>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-6 rounded-[2rem] border border-slate-100 shadow-inner">
-                      <div className="space-y-1">
-                        <Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Nominativo</Label>
-                        <p className="text-sm font-black uppercase text-slate-800">{selectedManageItem.traineeDetails.name}</p>
-                      </div>
-                      <div className="space-y-1">
-                        <Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Mansione</Label>
-                        <p className="text-xs font-bold uppercase text-slate-600">{selectedManageItem.traineeDetails.jobRole || 'N/D'}</p>
-                      </div>
-                      <div className="space-y-1">
-                        <Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Luogo e Data Nascita</Label>
-                        <p className="text-xs font-medium uppercase text-slate-600">
-                          {selectedManageItem.traineeDetails.birthPlace || 'N/D'} • {selectedManageItem.traineeDetails.birthDate ? format(parseISO(selectedManageItem.traineeDetails.birthDate), 'dd-MM-yyyy') : 'N/D'}
-                        </p>
-                      </div>
-                      <div className="space-y-1">
-                        <Label className="text-[9px] uppercase text-muted-foreground font-black tracking-widest">Contatti</Label>
-                        <div className="flex flex-col gap-1 mt-1">
-                          {selectedManageItem.traineeDetails.email && (
-                            <span className="text-[10px] font-medium flex items-center gap-3 text-primary lowercase">
-                              <Mail className="h-3 w-3" /> {selectedManageItem.traineeDetails.email}
-                            </span>
-                          )}
-                          {selectedManageItem.traineeDetails.phone && (
-                            <span className="text-[10px] font-medium flex items-center gap-3 text-slate-600">
-                              <Phone className="h-3 w-3" /> {selectedManageItem.traineeDetails.phone}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
                 {isAdminOrOffice && newStatus !== 'not_renewed' && (
                   <div className="p-6 bg-primary/5 rounded-[2rem] border border-primary/10 space-y-4">
                     <div className="flex items-center justify-between"><div className="flex items-center gap-2 text-primary font-black uppercase text-[10px] tracking-widest"><RefreshCw className="h-4 w-4" /> Auto-Rinnovo Ricorsivo</div><Switch checked={syncFuture} onCheckedChange={setSyncFuture} disabled={!isAdminOrOffice} /></div>

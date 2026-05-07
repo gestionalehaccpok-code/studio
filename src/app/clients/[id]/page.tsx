@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -677,16 +678,23 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
       .filter(m => selectedMovementIds.includes(m.uniqueId));
 
     const initialInspectionData: InspectionData = { tamponi: [], prelieviAcqua: [], prelieviAlimenti: [], checklist: [...DEFAULT_CHECKLIST] };
+    
     selectedMovements.forEach(m => {
-      const analysisId = (m as any).analysisId || "";
-      const analysisName = (m as any).analysisName || m.name;
+      const aId = (m as any).analysisId || "";
+      let aName = (m as any).analysisName || m.name;
 
       if (m.serviceId === 'TAMPONI') {
-        initialInspectionData.tamponi.push({ id: `T-${Date.now()}-${Math.random()}`, analysisId: analysisId, analysisName: analysisName, time: "09:00", description: "", pointDescription: m.suggestedPoint || "" });
+        const found = inspectionSettings.tamponi.find(opt => opt.id === aId);
+        if (found) aName = found.name;
+        initialInspectionData.tamponi.push({ id: `T-${Date.now()}-${Math.random()}`, analysisId: aId, analysisName: aName, time: "09:00", description: "", pointDescription: m.suggestedPoint || "" });
       } else if (m.serviceId === 'ACQUA') {
-        initialInspectionData.prelieviAcqua.push({ id: `W-${Date.now()}-${Math.random()}`, analysisId: analysisId, analysisName: analysisName, time: "09:00", temperature: "", description: "", pointDescription: m.suggestedPoint || "" });
+        const found = inspectionSettings.acqua.find(opt => opt.id === aId);
+        if (found) aName = found.name;
+        initialInspectionData.prelieviAcqua.push({ id: `W-${Date.now()}-${Math.random()}`, analysisId: aId, analysisName: aName, time: "09:00", temperature: "", description: "", pointDescription: m.suggestedPoint || "" });
       } else if (m.serviceId === 'ALIMENTI') {
-        initialInspectionData.prelieviAlimenti.push({ id: `A-${Date.now()}-${Math.random()}`, analysisId: analysisId, analysisName: analysisName, time: "09:00", description: "", pointDescription: m.suggestedPoint || "" });
+        const found = inspectionSettings.alimenti.find(opt => opt.id === aId);
+        if (found) aName = found.name;
+        initialInspectionData.prelieviAlimenti.push({ id: `A-${Date.now()}-${Math.random()}`, analysisId: aId, analysisName: aName, time: "09:00", description: "", pointDescription: m.suggestedPoint || "" });
       }
     });
 
@@ -982,7 +990,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             <TabsContent value="contratti" className="m-0 focus-visible:ring-0">
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">{clientContracts.map(c => (
                 <Card key={c.id} className="p-6 border-none shadow-sm bg-white hover:ring-2 ring-primary/5 transition-all rounded-[2rem] flex flex-col gap-6">
-                  <div className="flex items-center justify-between"><div className="p-3 bg-slate-50 text-primary rounded-2xl border"><FileBadge className="h-6 w-6" /></div><Badge variant="outline" className={cn("text-[8px] font-black uppercase", c.status === 'active' ? "bg-green-50 text-green-700 border-green-200" : "bg-slate-50 text-slate-500")}>{c.status}</Badge></div>
+                  <div className="flex items-center justify-between"><div className="p-3 bg-slate-50 text-primary rounded-2xl border"><FileBadge className="h-6 w-6" /></div><Badge variant="outline" className={cn("text-[8px] font-black uppercase", c.status === 'active' ? "bg-green-600" : "bg-slate-400")}>{c.status}</Badge></div>
                   <div className="space-y-2"><p className="font-black text-sm text-slate-800 uppercase tracking-tighter">{c.id}</p><div className="flex justify-between"><div><p className="text-[9px] font-black text-slate-400 uppercase">Valore</p><p className="text-sm font-black text-slate-700">€{calculateTotalLordoForContract(c).toLocaleString('it-IT')}</p></div><div className="text-right"><p className="text-[9px] font-black text-slate-400 uppercase">Stato</p><Badge className="bg-blue-600 text-[8px] h-4">{c.paymentStatus}</Badge></div></div></div>
                   <div className="grid grid-cols-2 gap-2 mt-2">
                     <Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10" onClick={() => router.push(`/contracts?client=${encodeURIComponent(selectedClient.name)}`)}><Settings2 className="h-4 w-4" /> Gestione</Button>
@@ -1554,7 +1562,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
         </Dialog>
 
         {/* Modal Selezione Corsisti */}
-        <Dialog open={isTraineeSelectionModalOpen} onOpenChange={setIsTraineeSelectionModalOpen}>
+        <Dialog open={isTraineeSelectionModalOpen} onOpenChange={isTraineeSelectionModalOpen ? () => setIsTraineeSelectionModalOpen(false) : () => {}}>
           <DialogContent className="sm:max-w-[600px] h-[80vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0"><div className="flex items-center gap-4"><div className="p-3 bg-blue-600 text-white rounded-2xl shadow-lg"><Import className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">Copia Corsisti</DialogTitle></div></div></DialogHeader>
             <div className="flex-1 overflow-y-auto p-8"><div className="space-y-4">

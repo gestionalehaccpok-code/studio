@@ -202,6 +202,8 @@ export interface ContractLineItem {
   assignmentNotes?: string;
   suggestedPoint?: string;
   operationalChecklist?: OperationalChecklistItem[];
+  analysisId?: string;
+  analysisName?: string;
 }
 
 export interface TaxDocument {
