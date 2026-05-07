@@ -99,6 +99,7 @@ export default function DashboardPage() {
   const [isResolveModalOpen, setIsResolveModalOpen] = useState(false);
   const [isDeadlinesModalOpen, setIsDeadlinesModalOpen] = useState(false);
   const [isClientsModalOpen, setIsClientsModalOpen] = useState(false);
+  const [isMyTasksModalOpen, setIsMyTasksModalOpen] = useState(false);
   
   const [deadlineModalType, setDeadlineModalType] = useState<'pending' | 'completed'>('pending');
   const [resolutionContractId, setResolutionContractId] = useState<string | null>(null);
@@ -175,6 +176,16 @@ export default function DashboardPage() {
   const suspendedContractsList = useMemo(() => {
     return accessibleData.jobs.filter(j => (j.status === 'active' || j.status === 'scheduled') && j.items?.some(it => it.status === 'suspended'));
   }, [accessibleData.jobs]);
+
+  const myInProgressJobs = useMemo(() => {
+    if (!currentUserProfile) return [];
+    return accessibleData.jobs.filter(j => 
+      (j.status === 'active' || j.status === 'scheduled') && 
+      (j.globalAssignedToIds || []).some(id => myIdentityAliases.includes(id)) &&
+      j.globalStatus !== 'completed' &&
+      !j.items?.some(it => it.status === 'suspended')
+    );
+  }, [accessibleData.jobs, currentUserProfile, myIdentityAliases]);
 
   const newClientsInPeriod = useMemo(() => {
     if (!isMounted || !startDate || !endDate) return [];
@@ -284,7 +295,11 @@ export default function DashboardPage() {
       }
     });
 
-    return [
+    const totalActiveClients = accessibleData.clients.filter(c => !c.isArchived).length;
+
+    const baseStats = [
+      { id: 'anagrafica', name: "Anagrafica Clienti", value: totalActiveClients.toString(), icon: Users, color: "text-slate-600", bg: "bg-slate-100", description: "Database attivo globale", onClick: () => router.push('/clients') },
+      { id: 'in_corso_personali', name: "In Corso (Personali)", value: myInProgressJobs.length.toString(), icon: Briefcase, color: "text-primary", bg: "bg-primary/10", description: "Mie lavorazioni attive", onClick: () => setIsMyTasksModalOpen(true) },
       { id: 'fatturato', name: "Fatturato Periodo", value: `€${totalRevenue.toLocaleString('it-IT')}`, icon: Euro, color: "text-green-600", bg: "bg-green-100", description: "Contratti stipulati" },
       { id: 'incassi', name: "Incassi Ricevuti", value: `€${totalCollectedInPeriod.toLocaleString('it-IT')}`, icon: Banknote, color: "text-emerald-600", bg: "bg-emerald-100", description: "Somme incassate" },
       { id: 'nuovi_clienti', name: "Nuovi Clienti", value: newClientsInPeriod.length.toString(), icon: UserPlus, color: "text-indigo-600", bg: "bg-indigo-100", description: "Periodo selezionato", onClick: () => setIsClientsModalOpen(true) },
@@ -293,9 +308,11 @@ export default function DashboardPage() {
       { id: 'insoluti', name: "Totale Insoluti", value: `€${totaleInsoluti.toLocaleString('it-IT')}`, icon: AlertTriangle, color: "text-red-600", bg: "bg-red-100", description: "Oltre 60gg" },
       { id: 'sospese', name: "Lavorazioni Sospese", value: suspendedContractsList.length.toString(), icon: PauseCircle, color: "text-orange-600", bg: "bg-orange-100", description: "Blocchi tecnici", onClick: () => setIsSuspendedModalOpen(true) },
       { id: 'scadenze', name: "Scadenze in Attesa", value: deadlinesInPeriod.pending.length.toString(), icon: Clock, color: "text-orange-600", bg: "bg-orange-100", description: "Periodo selezionato", onClick: () => { setDeadlineModalType('pending'); setIsDeadlinesModalOpen(true); } },
-      { id: 'completate', name: "Scadenze Completate", value: deadlinesInPeriod.completed.length.toString(), icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-100", description: "Periodo selezionato", onClick: () => { setDeadlineModalType('completed'); setIsDeadlinesModalOpen(true); } }
+      { id: 'completate', name: "Lavorazioni Completate", value: deadlinesInPeriod.completed.length.toString(), icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-100", description: "Periodo selezionato", onClick: () => { setDeadlineModalType('completed'); setIsDeadlinesModalOpen(true); } }
     ];
-  }, [accessibleData, startDate, endDate, isMounted, currentUserProfile, isAdminOrOffice, suspendedContractsList, newClientsInPeriod, deadlinesInPeriod]);
+
+    return baseStats;
+  }, [accessibleData, startDate, endDate, isMounted, currentUserProfile, isAdminOrOffice, suspendedContractsList, newClientsInPeriod, deadlinesInPeriod, myInProgressJobs, myIdentityAliases, router]);
 
   const officeStats = useMemo(() => {
     if (!isMounted || !currentUserProfile || !isAdminOrOffice) return null;
@@ -554,6 +571,52 @@ export default function DashboardPage() {
               </div>
             </ScrollArea>
             <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0"><Button variant="outline" onClick={() => setIsClientsModalOpen(false)} className="rounded-xl font-bold">Chiudi</Button></DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* MODALE LE MIE LAVORAZIONI IN CORSO */}
+        <Dialog open={isMyTasksModalOpen} onOpenChange={setIsMyTasksModalOpen}>
+          <DialogContent className="sm:max-w-[950px] h-[70vh] rounded-[2.5rem] p-0 border-none shadow-2xl overflow-hidden flex flex-col">
+            <DialogHeader className="p-8 border-b bg-blue-50/50 shrink-0">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-primary text-white rounded-2xl shadow-lg"><Briefcase className="h-8 w-8" /></div>
+                <div>
+                  <DialogTitle className="text-2xl font-black">Mie Lavorazioni in Corso</DialogTitle>
+                  <p className="text-[10px] font-black uppercase text-primary mt-1">Pratiche assegnate attualmente attive</p>
+                </div>
+              </div>
+            </DialogHeader>
+            <ScrollArea className="flex-1 bg-white">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-slate-50/50 h-12">
+                    <TableHead className="pl-8 font-black uppercase text-[10px]">Protocollo</TableHead>
+                    <TableHead className="font-black uppercase text-[10px]">Cliente</TableHead>
+                    <TableHead className="font-black uppercase text-[10px]">Inizio</TableHead>
+                    <TableHead className="font-black uppercase text-[10px]">Avanzamento</TableHead>
+                    <TableHead className="text-right pr-8 font-black uppercase text-[10px]">Azioni</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {myInProgressJobs.map(j => {
+                    const total = (j.globalChecklist?.length || 0) + (j.items?.flatMap(i => i.operationalChecklist || []).length || 0);
+                    const done = (j.globalChecklist?.filter(c => c.completed).length || 0) + (j.items?.flatMap(i => i.operationalChecklist || []).filter(c => c.completed).length || 0);
+                    const prog = total > 0 ? Math.round((done / total) * 100) : 0;
+                    return (
+                      <TableRow key={j.id} className="hover:bg-slate-50/50 h-16 group">
+                        <TableCell className="pl-8 font-black text-primary text-xs uppercase">{j.id}</TableCell>
+                        <TableCell className="font-bold text-slate-800 uppercase text-xs">{clients.find(c=>c.id===j.clientId)?.name}</TableCell>
+                        <TableCell className="text-xs font-medium text-slate-500">{format(parseISO(j.startDate), 'dd-MM-yyyy')}</TableCell>
+                        <TableCell><div className="flex items-center gap-2"><Progress value={prog} className="h-1.5 w-24" /><span className="text-[10px] font-black text-primary">{prog}%</span></div></TableCell>
+                        <TableCell className="text-right pr-8"><Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={()=>router.push('/office-tasks')}><ChevronRight className="h-5 w-5" /></Button></TableCell>
+                      </TableRow>
+                    );
+                  })}
+                  {myInProgressJobs.length === 0 && <TableRow><TableCell colSpan={5} className="h-48 text-center text-slate-400 italic uppercase font-bold text-[10px]">Nessuna lavorazione in carico.</TableCell></TableRow>}
+                </TableBody>
+              </Table>
+            </ScrollArea>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0"><Button variant="outline" onClick={() => setIsMyTasksModalOpen(false)} className="rounded-xl font-bold">Chiudi</Button></DialogFooter>
           </DialogContent>
         </Dialog>
 
