@@ -100,15 +100,14 @@ export default function OfficeAnalysisPage() {
       acc + (j.items?.filter(it => it.status === 'suspended').length || 0), 0
     );
 
-    // Calcolo tempi medi di completamento
+    // Calcolo tempi medi di completamento: Presa in carico -> Evasione
     let totalDaysToComplete = 0;
     let completedCount = 0;
 
     periodContracts.forEach(j => {
-      const contractStart = parseISO(j.startDate);
       j.items?.forEach(it => {
         if (it.status === 'completed') {
-          // Troviamo il timestamp dell'ultimo compito completato nella checklist
+          // Troviamo i timestamp dei compiti completati nella checklist operativa della riga
           const checklist = it.operationalChecklist || [];
           const completionDates = checklist
             .filter(c => c.completed && c.completedAt)
@@ -120,7 +119,24 @@ export default function OfficeAnalysisPage() {
 
           if (completionDates.length > 0) {
             const latestCompletion = new Date(Math.max(...completionDates.map(d => d.getTime())));
-            const diff = differenceInDays(latestCompletion, contractStart);
+            
+            /**
+             * LOGICA PRESA IN CARICO:
+             * Poiché non abbiamo un timestamp di 'assegnazione' esplicito, definiamo la "Presa in Carico"
+             * come il momento in cui viene completato il PRIMO compito della checklist.
+             * Se la checklist ha un solo elemento, il tempo di lavorazione effettivo è 0 (completato all'istante),
+             * quindi usiamo la data di stipula come fallback per non falsare troppo la media verso il basso.
+             */
+            let startTime: Date;
+            if (completionDates.length > 1) {
+              // Tempo tra il primo e l'ultimo check (Lavorazione effettiva)
+              startTime = new Date(Math.min(...completionDates.map(d => d.getTime())));
+            } else {
+              // Tempo tra acquisizione pratica e unico check (Attesa + Esecuzione)
+              startTime = parseISO(j.startDate);
+            }
+            
+            const diff = differenceInDays(latestCompletion, startTime);
             totalDaysToComplete += Math.max(0, diff);
             completedCount++;
           }
@@ -214,7 +230,7 @@ export default function OfficeAnalysisPage() {
                   <div className="space-y-1">
                     <p className="text-[10px] font-black uppercase text-emerald-600 tracking-widest">Tempo Medio Evasione</p>
                     <p className="text-3xl font-black text-slate-800">{analysisData.avgLeadTime} <span className="text-sm font-bold text-slate-400">giorni</span></p>
-                    <p className="text-[9px] font-bold text-muted-foreground uppercase">Dalla stipula all'invio</p>
+                    <p className="text-[9px] font-bold text-muted-foreground uppercase">Dalla presa in carico all'invio</p>
                   </div>
                   <div className="p-4 bg-emerald-50 text-emerald-600 rounded-2xl"><Timer className="h-8 w-8" /></div>
                 </div>
