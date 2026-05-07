@@ -332,7 +332,7 @@ export default function DashboardPage() {
       { id: 'office_total', name: "Carico Totale Ufficio", value: totalOfficeTasks.toString(), icon: ClipboardList, color: "text-blue-600", bg: "bg-blue-100", description: "Commesse attive ufficio", onClick: () => router.push('/office-tasks') },
       { id: 'office_mine', name: "Le mie Lavorazioni", value: myTasks.toString(), icon: Briefcase, color: "text-primary", bg: "bg-primary/10", description: "Commesse assegnate a te", onClick: () => setIsMyTasksModalOpen(true) },
       { id: 'in_corso_personali', name: "In Corso (Personali)", value: myInProgressJobs.length.toString(), icon: PlayCircle, color: "text-indigo-600", bg: "bg-indigo-100", description: "Mie lavorazioni attive", onClick: () => setIsMyTasksModalOpen(true) },
-      { id: 'completate_totale', name: "Completate (Pratiche)", value: completedPracticesList.length.toString(), icon: Trophy, color: "text-emerald-600", bg: "bg-emerald-100", description: "Storico totale (incl. archivio)", onClick: () => setIsCompletedPracticesModalOpen(true) },
+      { id: 'completate_totale', name: "Completate (Pratiche)", value: completedPracticesList.length.toString(), icon: TrophyIcon, color: "text-emerald-600", bg: "bg-emerald-100", description: "Storico totale (incl. archivio)", onClick: () => setIsCompletedPracticesModalOpen(true) },
     ];
   }, [jobs, currentUserProfile, myIdentityAliases, isMounted, isAdminOrOffice, myInProgressJobs, completedPracticesList, router]);
 
@@ -429,6 +429,7 @@ export default function DashboardPage() {
           </Card>
         </div>
 
+        {/* RIGA 1: KPI OPERATIVI UFFICIO (Per Superadmin e Ufficio) */}
         {isAdminOrOffice && officeStats && (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 animate-in fade-in slide-in-from-top-4">
             {officeStats.map((stat) => (
@@ -443,8 +444,25 @@ export default function DashboardPage() {
           </div>
         )}
 
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {stats.map((stat: any) => (
+        {/* RIGA 2: ANAGRAFICA CLIENTI E NUOVI CLIENTI (Full Width) */}
+        <div className="grid gap-4 md:grid-cols-2 animate-in fade-in slide-in-from-top-4">
+          {stats.filter(s => s.id === 'anagrafica' || s.id === 'nuovi_clienti').map((stat: any) => (
+            <Card key={stat.id} className={cn("shadow-sm border-none bg-card hover:ring-2 ring-primary/10 transition-all overflow-hidden", stat.onClick ? "cursor-pointer active:scale-95" : "cursor-default")} onClick={stat.onClick}>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-xs uppercase tracking-widest font-black text-muted-foreground">{stat.name}</CardTitle>
+                <div className={`${stat.bg} ${stat.color} p-2.5 rounded-xl shadow-sm`}><stat.icon className="h-5 w-5" /></div>
+              </CardHeader>
+              <CardContent>
+                <div className="text-3xl font-black tracking-tight mb-1">{stat.value}</div>
+                <p className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-1">{stat.description} {stat.onClick && <ArrowUpRight className="h-2 w-2 opacity-30" />}</p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+
+        {/* RIGA 3: KPI FINANZIARI E TECNICI DEL PERIODO */}
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          {stats.filter(s => s.id !== 'anagrafica' && s.id !== 'nuovi_clienti').map((stat: any) => (
             <Card key={stat.id} className={cn("shadow-sm border-none bg-card hover:ring-2 ring-primary/10 transition-all overflow-hidden", stat.onClick ? "cursor-pointer active:scale-95" : "cursor-default")} onClick={stat.onClick}>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-xs uppercase tracking-widest font-black text-muted-foreground">{stat.name}</CardTitle>
@@ -631,7 +649,7 @@ export default function DashboardPage() {
           <DialogContent className="sm:max-w-[950px] h-[70vh] rounded-[2.5rem] p-0 border-none shadow-2xl overflow-hidden flex flex-col">
             <DialogHeader className="p-8 border-b bg-emerald-50/50 shrink-0">
               <div className="flex items-center gap-4">
-                <div className="p-3 bg-emerald-600 text-white rounded-2xl shadow-lg"><Trophy className="h-8 w-8" /></div>
+                <div className="p-3 bg-emerald-600 text-white rounded-2xl shadow-lg"><TrophyIcon className="h-8 w-8" /></div>
                 <div>
                   <DialogTitle className="text-2xl font-black">Pratiche Evase (Storico Totale)</DialogTitle>
                   <p className="text-[10px] font-black uppercase text-emerald-600 mt-1">Elenco contratti completati con successo</p>
@@ -768,7 +786,7 @@ export default function DashboardPage() {
   );
 }
 
-function Trophy(props: any) {
+function TrophyIcon(props: any) {
   return (
     <svg
       {...props}
