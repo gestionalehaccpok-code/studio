@@ -1095,6 +1095,24 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                                 <Badge variant="outline" className="text-[8px] font-black uppercase bg-primary/5 text-primary border-primary/10">IVA {item.taxRate}%</Badge>
                                 <span className="text-[9px] font-bold text-muted-foreground uppercase opacity-50">• {serviceInfo?.category || 'Altro'}</span>
                               </div>
+                              <RadioGroup 
+                                value={item.trainingType || 'nuova'} 
+                                onValueChange={(v: 'nuova' | 'rinnovo') => {
+                                  const next = [...(wizardContractData.items || [])];
+                                  next[idx].trainingType = v;
+                                  setWizardContractData({ ...wizardContractData, items: next });
+                                }}
+                                className="flex gap-4 mt-3"
+                              >
+                                <div className="flex items-center space-x-2">
+                                  <RadioGroupItem value="nuova" id={`new-${idx}`} />
+                                  <Label htmlFor={`new-${idx}`} className="text-[10px] font-black uppercase cursor-pointer">Nuovo</Label>
+                                </div>
+                                <div className="flex items-center space-x-2">
+                                  <RadioGroupItem value="rinnovo" id={`renew-${idx}`} />
+                                  <Label htmlFor={`renew-${idx}`} className="text-[10px] font-black uppercase cursor-pointer">Aggiornamento</Label>
+                                </div>
+                              </RadioGroup>
                             </div>
                             <div className="flex items-center gap-8 shrink-0">
                               <div className="space-y-2 text-center"><Label className="text-[10px] font-black uppercase text-slate-400">Quantità</Label><input type="number" min={1} className="w-20 h-11 text-center font-black rounded-xl bg-slate-50 border-none shadow-inner" value={item.qty} onChange={e=>{const next=[...(wizardContractData.items||[])]; next[idx].qty=parseInt(e.target.value)||1; setWizardContractData({...wizardContractData, items:next});}} /></div>
