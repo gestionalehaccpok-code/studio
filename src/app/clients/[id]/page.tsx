@@ -524,7 +524,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
         toast({ title: "Importazione Completata", description: `Caricati ${imported.length} corsisti.` });
       }
     };
-    reader.readAsBinaryString(file);
+    reader.readAsDataURL(file);
   };
 
   const handleAddOrUpdateTrainee = (itemIdx: number) => {
@@ -759,18 +759,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     const y = (e.clientY || (e.touches && e.touches[0].clientY)) - rect.top;
     ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.strokeStyle = '#000';
     ctx.lineTo(x, y); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x, y); setHasSignature(true);
-  };
-
-  const formatDisplayDate = (dateStr?: string) => {
-    if (!dateStr) return '—';
-    try {
-      if (dateStr.includes('-')) {
-        const parts = dateStr.split('-');
-        if (parts[0].length === 4) return format(parseISO(dateStr), 'dd-MM-yyyy');
-        return dateStr;
-      }
-      return dateStr;
-    } catch (e) { return dateStr; }
   };
 
   const resetWizardState = () => {
@@ -1011,7 +999,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </div>
         </Tabs>
 
-        {/* Wizard Nuovo Contratto da Scadenzario - Allineato al design della sezione Contratti */}
+        {/* Wizard Nuovo Contratto da Scadenzario */}
         <Dialog open={isContractWizardOpen} onOpenChange={(open) => { setIsContractWizardOpen(open); if(!open) resetWizardState(); }}>
           <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
@@ -1221,7 +1209,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </DialogContent>
         </Dialog>
 
-        {/* Wizard Nuovo Verbale da Scadenzario - Allineato al design del Wizard Contratti */}
+        {/* Wizard Nuovo Verbale da Scadenzario */}
         <Dialog open={isReportWizardOpen} onOpenChange={(open) => { setIsReportWizardOpen(open); if(!open) resetReportWizardState(); }}>
           <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl">
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
@@ -1325,7 +1313,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                                 <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Analisi</Label>
                                 <Select value={t.analysisId} onValueChange={v=>{const n=inspectionSettings.tamponi.find(x=>x.id===v)?.name||""; const nl=[...inspectionData.tamponi]; nl[i]={...nl[i], analysisId:v, analysisName:n}; setInspectionData({...inspectionData, tamponi:nl});}}>
                                   <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold text-xs"><SelectValue /></SelectTrigger>
-                                  <SelectContent><ScrollArea className="h-48">{inspectionSettings.tamponi.map(a=>(<SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>))}</SelectContent>
+                                  <SelectContent><ScrollArea className="h-48">{inspectionSettings.tamponi.map(a=>(<SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>))}</ScrollArea></SelectContent>
                                 </Select>
                               </div>
                               <div className="grid grid-cols-2 gap-4">
