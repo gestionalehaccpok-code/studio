@@ -67,7 +67,8 @@ import {
   CalendarPlus,
   Save,
   MessageSquare,
-  ListChecks
+  ListChecks,
+  RotateCcw
 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef, use } from "react";
 import { useRouter } from "next/navigation";
@@ -760,6 +761,18 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     ctx.lineTo(x, y); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x, y); setHasSignature(true);
   };
 
+  const formatDisplayDate = (dateStr?: string) => {
+    if (!dateStr) return '—';
+    try {
+      if (dateStr.includes('-')) {
+        const parts = dateStr.split('-');
+        if (parts[0].length === 4) return format(parseISO(dateStr), 'dd-MM-yyyy');
+        return dateStr;
+      }
+      return dateStr;
+    } catch (e) { return dateStr; }
+  };
+
   const resetWizardState = () => {
     setWizardStep(1);
     setWizardContractData({ clientId: id, title: "Contratto da Scadenzario", type: "consulenza", startDate: format(new Date(), 'yyyy-MM-dd'), firstInstallmentDate: format(new Date(), 'yyyy-MM-dd'), items: [], clauses: [], value: 0, adjustmentType: 'none', adjustmentPercentage: 0, initialPayment: 0, paymentMethod: "bonifico", installmentsCount: 1, globalAssignedToIds: [], attachments: [], officeNotes: "" });
@@ -907,7 +920,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                               <Button variant="ghost" size="icon" className="h-10 w-10 text-purple-600 hover:bg-purple-50" onClick={() => setItemToPlan(m)} title="Pianifica Intervento"><CalendarPlus className="h-5 w-5" /></Button>
                             )}
                             <Button variant="ghost" size="icon" className="h-10 w-10 text-primary" onClick={() => openManageModal(m)}><Eye className="h-5 w-5" /></Button>
-                            <Button variant="ghost" size="icon" className="h-10 w-10 text-amber-600" onClick={() => { setTargetRectifyItem(m); setIsRectifyModalOpen(true); }} title="Richiedi Rettifica"><FileEdit className="h-5 w-5" /></Button>
+                            <Button variant="ghost" size="icon" className="h-10 w-10 text-amber-600" onClick={() => { setTargetRectifyItem(m); setIsRectifyModalOpen(true); }} title="Richiedi Rettifica"><FileEdit className="h-4 w-4" /></Button>
                           </div>
                         </Card>
                       ))}</div>
@@ -1106,7 +1119,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                                     <div className="min-w-0 pr-2">
                                       <div className="flex items-center gap-2">
                                         <p className="text-xs font-black uppercase truncate">{t.name}</p>
-                                        {t.isFree && <Badge className="bg-green-600 text-[7px] h-3.5 px-1">OMAGGIO</Badge>}
+                                        {t.isFree && <Badge className="bg-green-600 text-[8px] h-4">OMAGGIO</Badge>}
                                       </div>
                                       <p className="text-[9px] font-bold text-muted-foreground uppercase">{t.jobRole} • {t.birthPlace} ({t.birthDate || '—'})</p>
                                     </div>
@@ -1312,7 +1325,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                                 <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Analisi</Label>
                                 <Select value={t.analysisId} onValueChange={v=>{const n=inspectionSettings.tamponi.find(x=>x.id===v)?.name||""; const nl=[...inspectionData.tamponi]; nl[i]={...nl[i], analysisId:v, analysisName:n}; setInspectionData({...inspectionData, tamponi:nl});}}>
                                   <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold text-xs"><SelectValue /></SelectTrigger>
-                                  <SelectContent><ScrollArea className="h-48">{inspectionSettings.tamponi.map(a=>(<SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>))}</ScrollArea></SelectContent>
+                                  <SelectContent><ScrollArea className="h-48">{inspectionSettings.tamponi.map(a=>(<SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>))}</SelectContent>
                                 </Select>
                               </div>
                               <div className="grid grid-cols-2 gap-4">
@@ -1589,6 +1602,203 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
               ) : <div className="text-center py-10 space-y-4"><div className="p-4 bg-slate-50 rounded-full w-fit mx-auto"><CalendarRange className="h-8 w-8 text-slate-200" /></div><p className="text-xs font-bold text-slate-400 uppercase px-6 leading-relaxed">Nessun piano di lavoro attivo trovato.</p></div>}
             </div>
             <DialogFooter className="p-8 border-t bg-slate-50/50 flex justify-center shrink-0"><Button variant="ghost" onClick={() => setItemToPlan(null)} className="font-black text-xs uppercase rounded-xl h-10 px-8">Annulla</Button></DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal Preview Verbale */}
+        <Dialog open={!!viewingReport} onOpenChange={(open) => !open && setViewingReport(null)}>
+          <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
+            <DialogHeader className="p-8 border-b bg-slate-50/50 flex flex-row items-center justify-between shrink-0">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-primary/10 text-primary rounded-2xl shadow-sm"><ClipboardCheck className="h-8 w-8" /></div>
+                <div>
+                  <DialogTitle className="text-2xl font-black tracking-tight">{viewingReport?.id}</DialogTitle>
+                  <p className="font-bold text-[10px] uppercase text-primary tracking-widest mt-1">Verbale Ispezione Tecnica</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10 px-5 shadow-sm bg-white" onClick={() => viewingReport && downloadPdf('inspection-report-pdf', `Verbale_${viewingReport.id}.pdf`)} disabled={isExporting}>
+                  {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} Esporta PDF
+                </Button>
+                <Button variant="outline" className="rounded-xl font-black text-[10px] uppercase gap-2 h-10 px-5 shadow-sm bg-white" onClick={handlePrintReport}>
+                  <Printer className="h-4 w-4" /> Stampa
+                </Button>
+              </div>
+            </DialogHeader>
+            <ScrollArea className="flex-1 bg-slate-100/50">
+              <div className="p-10 flex flex-col items-center pb-20">
+                <div id="inspection-report-pdf" className="w-full max-w-[210mm] bg-white shadow-2xl p-[15mm] min-h-[297mm] border border-slate-200 relative rounded-lg text-slate-800 box-border font-serif">
+                  <div className="absolute top-0 left-0 w-full h-2 bg-primary" />
+                  <div className="flex justify-between items-start border-b-2 border-slate-100 pb-10 mb-12">
+                    <div className="space-y-2">
+                      {currentLogo && <img src={currentLogo} alt="Logo" width="140" className="mb-4 object-contain" />}
+                      <h2 className="text-2xl font-black text-primary uppercase leading-tight">{companySettings.name}</h2>
+                      <p className="text-[10px] font-bold leading-relaxed text-slate-500 max-w-[250px]">{companySettings.legalAddress} {companySettings.zip} {companySettings.city} ({companySettings.province})<br />P.IVA {companySettings.vatNumber} - Numero Verde {companySettings.phone}</p>
+                    </div>
+                    <div className="text-right space-y-1">
+                      <h1 className="text-4xl font-black tracking-tighter uppercase text-slate-900 leading-none">Verbale Ispezione</h1>
+                      <p className="text-sm font-black text-primary mt-4">Protocollo: {viewingReport?.id}</p>
+                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Data Sopralluogo: {formatDisplayDate(viewingReport?.date)}</p>
+                    </div>
+                  </div>
+                  
+                  <div className="grid grid-cols-2 gap-12 mb-12">
+                    <div className="space-y-3">
+                      <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Azienda Ispezionata</h3>
+                      <div>
+                        <p className="text-lg font-black text-slate-800 uppercase leading-tight">{selectedClient.name}</p>
+                        <p className="text-xs text-slate-500 font-medium uppercase mt-1">{selectedClient.address}, {selectedClient.city} ({selectedClient.province})</p>
+                      </div>
+                    </div>
+                    <div className="space-y-3 text-right">
+                      <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Incaricato Tecnico</h3>
+                      <p className="text-sm font-black text-slate-800 uppercase">{users.find(u => u.id === viewingReport?.inspectorId)?.name}</p>
+                      <p className="text-[10px] font-medium text-slate-400 uppercase">{companySettings.name}</p>
+                    </div>
+                  </div>
+                  
+                  <div className="space-y-8 mb-12">
+                    <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Esiti della Verifica Ispettiva</h3>
+                    <div className="grid gap-3">
+                      {viewingReport?.inspectionData?.checklist.map((item, idx) => (
+                        <div key={idx} className="flex items-center justify-between p-4 bg-slate-50 rounded-xl border border-slate-100" style={{pageBreakInside: 'avoid'}}>
+                          <div className="flex-1 pr-4">
+                            <span className="text-xs font-bold text-slate-700 uppercase leading-tight">{item.label}</span>
+                            {item.notes && <p className="text-[10px] text-slate-400 mt-1 italic">"{item.notes}"</p>}
+                          </div>
+                          <Badge variant={item.status === 'conforme' ? 'default' : 'destructive'} className="uppercase text-[8px] font-black h-5 px-2">
+                            {item.status === 'conforme' ? 'CONFORME' : 'NON CONFORME'}
+                          </Badge>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {viewingReport?.inspectionData && (
+                    <div className="space-y-8 mb-12">
+                      <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Campionamenti e Prelievi Effettuati</h3>
+                      <div className="grid gap-8">
+                        {viewingReport.inspectionData.tamponi?.length > 0 && (
+                          <div className="space-y-3" style={{pageBreakInside: 'avoid'}}>
+                            <p className="text-[9px] font-black uppercase text-slate-400 tracking-[0.1em] flex items-center gap-2">
+                              <FlaskConical className="h-3.5 w-3.5" /> Tamponi Ambientali
+                            </p>
+                            <Table className="border rounded-xl overflow-hidden">
+                              <TableHeader className="bg-slate-50">
+                                <TableRow>
+                                  <TableHead className="text-[9px] font-black uppercase py-4">Protocollo Analisi</TableHead>
+                                  <TableHead className="text-[9px] font-black uppercase">Punto di Prelievo</TableHead>
+                                  <TableHead className="text-[9px] font-black uppercase text-right pr-6">Ora</TableHead>
+                                </TableRow>
+                              </TableHeader>
+                              <TableBody>
+                                {viewingReport.inspectionData.tamponi.map((t, i) => (
+                                  <TableRow key={i} className="border-b border-slate-50">
+                                    <TableCell className="text-[10px] font-bold text-primary uppercase py-3">{t.analysisName}</TableCell>
+                                    <TableCell className="text-[10px] font-medium uppercase text-slate-600">{t.pointDescription}</TableCell>
+                                    <TableCell className="text-[10px] font-black text-right pr-6">{t.time}</TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          </div>
+                        )}
+
+                        {viewingReport.inspectionData.prelieviAcqua?.length > 0 && (
+                          <div className="space-y-3" style={{pageBreakInside: 'avoid'}}>
+                            <p className="text-[9px] font-black uppercase text-blue-500 tracking-[0.1em] flex items-center gap-2">
+                              <Droplets className="h-3.5 w-3.5" /> Prelievi Acqua
+                            </p>
+                            <Table className="border rounded-xl overflow-hidden">
+                              <TableHeader className="bg-blue-50/50">
+                                <TableRow>
+                                  <TableHead className="text-[9px] font-black uppercase py-4">Protocollo Analisi</TableHead>
+                                  <TableHead className="text-[9px] font-black uppercase">Punto di Prelievo</TableHead>
+                                  <TableHead className="text-[9px] font-black uppercase text-center">Temp.</TableHead>
+                                  <TableHead className="text-[9px] font-black uppercase text-right pr-6">Ora</TableHead>
+                                </TableRow>
+                              </TableHeader>
+                              <TableBody>
+                                {viewingReport.inspectionData.prelieviAcqua.map((w, i) => (
+                                  <TableRow key={i} className="border-b border-slate-50">
+                                    <TableCell className="text-[10px] font-bold text-blue-700 uppercase py-3">{w.analysisName}</TableCell>
+                                    <TableCell className="text-[10px] font-medium uppercase text-slate-600">{w.pointDescription}</TableCell>
+                                    <TableCell className="text-[10px] font-black text-center text-blue-600">{w.temperature}&deg;C</TableCell>
+                                    <TableCell className="text-[10px] font-black text-right pr-6">{w.time}</TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          </div>
+                        )}
+
+                        {viewingReport.inspectionData.prelieviAlimenti?.length > 0 && (
+                          <div className="space-y-3" style={{pageBreakInside: 'avoid'}}>
+                            <p className="text-[9px] font-black uppercase text-orange-500 tracking-[0.1em] flex items-center gap-2">
+                              <Pizza className="h-3.5 w-3.5" /> Prelievi Matrici Alimentari
+                            </p>
+                            <Table className="border rounded-xl overflow-hidden">
+                              <TableHeader className="bg-orange-50/50">
+                                <TableRow>
+                                  <TableHead className="text-[9px] font-black uppercase py-4">Protocollo Analisi</TableHead>
+                                  <TableHead className="text-[9px] font-black uppercase">Punto di Prelievo</TableHead>
+                                  <TableHead className="text-[9px] font-black uppercase text-right pr-6">Ora</TableHead>
+                                </TableRow>
+                              </TableHeader>
+                              <TableBody>
+                                {viewingReport.inspectionData.prelieviAlimenti.map((a, i) => (
+                                  <TableRow key={i} className="border-b border-slate-50">
+                                    <TableCell className="text-[10px] font-bold text-orange-700 uppercase py-3">{a.analysisName}</TableCell>
+                                    <TableCell className="text-[10px] font-medium uppercase text-slate-600">{a.pointDescription}</TableCell>
+                                    <TableCell className="text-[10px] font-black text-right pr-6">{a.time}</TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="space-y-4 mb-12" style={{pageBreakInside: 'avoid'}}>
+                    <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Relazione Tecnica e Prescrizioni</h3>
+                    <div className="text-xs font-medium leading-relaxed text-slate-600 whitespace-pre-wrap p-8 bg-slate-50 rounded-2xl border border-slate-100 italic shadow-inner">
+                      {viewingReport?.content || "Nessuna nota tecnica inserita nel verbale."}
+                    </div>
+                  </div>
+                  
+                  <div className="mt-auto pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-200" style={{pageBreakInside: 'avoid'}}>
+                    <div className="flex-1">
+                      <p className="text-[9px] font-black uppercase text-slate-400 mb-12 tracking-widest text-center">Firma per presa visione del Committente</p>
+                      <div className="flex flex-col items-center">
+                        {viewingReport?.signature?.data && <img src={viewingReport.signature.data} alt="Firma Grafica" className="h-20 object-contain" />}
+                        {viewingReport?.signature?.method === 'otp' && (
+                          <div className="text-[9px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100 shadow-sm flex items-center gap-2">
+                            <CheckCircle className="h-4 w-4 shrink-0" /> 
+                            Validato tramite OTP WhatsApp il {viewingReport.signature.otpDetails?.timestamp && format(parseISO(viewingReport.signature.otpDetails.timestamp), 'dd-MM-yyyy HH:mm')}
+                          </div>
+                        )}
+                        {viewingReport?.signature?.method === 'email_otp' && (
+                          <div className="text-[9px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100 shadow-sm flex items-center gap-2">
+                            <CheckCircle className="h-4 w-4 shrink-0" /> 
+                            Validato tramite OTP Email il {viewingReport.signature.otpDetails?.timestamp && format(parseISO(viewingReport.signature.otpDetails.timestamp), 'dd-MM-yyyy HH:mm')}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex-1 text-right">
+                      <p className="text-[9px] font-black uppercase text-slate-400 mb-12 tracking-widest">L'Incaricato Tecnico {companySettings.name}</p>
+                      <p className="text-sm font-black text-slate-800 uppercase">{users.find(u => u.id === viewingReport?.inspectorId)?.name}</p>
+                      <p className="text-[10px] font-bold text-slate-400 mt-1 italic">Generato digitalmente da Vinsystem 2.0 AI</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </ScrollArea>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0 flex justify-end">
+              <Button variant="outline" className="font-black rounded-2xl px-12 h-12 uppercase text-[10px] tracking-widest shadow-sm bg-white" onClick={() => setViewingReport(null)}>Chiudi Anteprima</Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
 
