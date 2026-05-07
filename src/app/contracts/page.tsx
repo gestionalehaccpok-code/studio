@@ -1491,7 +1491,19 @@ export default function ContrattiPage() {
                   </Select>
                 </div>
 
-                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground">Stato Incassi</Label><Select value={paymentStatusFilter} onValueChange={setPaymentStatusFilter}><SelectTrigger className="h-10 bg-slate-50 border-none shadow-inner rounded-xl"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Tutti</SelectItem><SelectItem value="saldato">Saldato</SelectItem><SelectItem value="da_incassare">Da Incassare</SelectItem><SelectItem value="insoluto">Insoluto</SelectItem></SelectContent></Select></div>
+                <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black tracking-widest text-muted-foreground">Stato Incassi</Label>
+                  <Select value={paymentStatusFilter} onValueChange={setPaymentStatusFilter}>
+                    <SelectTrigger className="h-10 bg-slate-50 border-none shadow-inner rounded-xl"><SelectValue placeholder="Tutti" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Tutti</SelectItem>
+                      <SelectItem value="saldato">Saldato</SelectItem>
+                      <SelectItem value="parziale">Parziale</SelectItem>
+                      <SelectItem value="pagamento_rateale">Rateale</SelectItem>
+                      <SelectItem value="da_incassare">Da Incassare</SelectItem>
+                      <SelectItem value="insoluto">Insoluto</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
                 
                 {isAdminOrOffice ? (
                   <div className="space-y-1.5">
@@ -2207,7 +2219,7 @@ export default function ContrattiPage() {
                         <div className="space-y-8">
                           <div className="flex justify-between items-end border-b border-white/20 pb-4">
                             <div><p className="text-[9px] font-bold uppercase opacity-60">Imponibile Rettificato</p><p className="text-3xl font-bold">€{adjustedTotal.toLocaleString('it-IT')}</p></div>
-                            <div className="text-right"><p className="text-[9px] font-bold uppercase opacity-60">IVA Totale</p><p className="text-3xl font-bold">€{totalVat.toLocaleString('it-IT')}</p></div>
+                            <div className="text-right"><p className="text-[9px] font-bold uppercase opacity-60">IVA Totale</p><p className="text-2xl font-bold">€{totalVat.toLocaleString('it-IT')}</p></div>
                           </div>
                           <div className="flex justify-between items-center py-4 border-b border-white/20">
                             <p className="text-xs font-black uppercase tracking-widest">Totale Lordo</p>
