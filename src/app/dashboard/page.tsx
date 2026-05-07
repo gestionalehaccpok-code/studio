@@ -41,7 +41,8 @@ import {
   FileText as FileIcon,
   Trash2,
   MapPin,
-  ArrowRight
+  ArrowRight,
+  RotateCcw
 } from "lucide-react";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -138,7 +139,7 @@ export default function DashboardPage() {
   }, [authUser, users]);
 
   const myIdentityAliases = useMemo(() => {
-    if (!authUser || !allUsers.length) return [];
+    if (!authUser || !users.length) return [];
     const email = authUser.email?.toLowerCase();
     return users
       .filter(u => u.email.toLowerCase() === email || u.id === authUser.uid)
@@ -177,7 +178,6 @@ export default function DashboardPage() {
     return accessibleData.jobs.filter(j => (j.status === 'active' || j.status === 'scheduled') && j.items?.some(it => it.status === 'suspended'));
   }, [accessibleData.jobs]);
 
-  // Nuovi Clienti nel periodo
   const newClientsInPeriod = useMemo(() => {
     if (!isMounted || !startDate || !endDate) return [];
     const start = startOfDay(parseISO(startDate));
@@ -190,7 +190,6 @@ export default function DashboardPage() {
     });
   }, [accessibleData.clients, startDate, endDate, isMounted]);
 
-  // Scadenze filtrate per modale
   const deadlinesInPeriod = useMemo(() => {
     if (!isMounted || !startDate || !endDate) return { pending: [], completed: [] };
     const start = startOfDay(parseISO(startDate));
@@ -590,8 +589,9 @@ export default function DashboardPage() {
             </div>
           </div>
           <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => setIsResolveModalOpen(false)}>Annulla</Button><Button onClick={handleResolveSuspension} disabled={!resolutionMessage.trim() || isResolving} className="font-black px-12 rounded-xl h-14 bg-green-600 text-white shadow-lg gap-2">{isResolving ? <Loader2 className="h-5 w-5 animate-spin" /> : <PlayCircle className="h-5 w-5" />} Conferma Sblocco</Button></DialogFooter>
-        </DialogContent>
+        </Dialog>
       </Dialog>
     </DashboardLayout>
   );
 }
+
