@@ -51,7 +51,7 @@ import { useServices } from "@/lib/contexts/ServicesContext";
 import { useNotifications } from "@/lib/contexts/NotificationsContext";
 import { useUser, useStorage } from "@/firebase";
 import { useMemo, useState, useEffect, useRef } from "react";
-import { format, isWithinInterval, parseISO, startOfMonth, endOfMonth, differenceInDays, endOfDay, startOfDay, parse } from "date-fns";
+import { format, isWithinInterval, parseISO, startOfMonth, endOfMonth, differenceInDays, endOfDay, startOfDay, parse, isValid } from "date-fns";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -210,7 +210,8 @@ export default function DashboardPage() {
             clientCity: client?.city || "",
             clientProvince: client?.province || "",
             clientId: job.clientId,
-            jobId: job.id
+            jobId: job.id,
+            deadline: item.plannedDeadline
           };
           if (item.status === 'completed') completed.push(entry);
           else if (item.status === 'pending' || item.status === 'in_progress') pending.push(entry);
@@ -555,7 +556,9 @@ export default function DashboardPage() {
                   <TableBody>
                     {deadlinesInPeriod[deadlineModalType].map((item: any) => (
                       <TableRow key={item.uniqueId} className="hover:bg-slate-50/50 transition-colors h-20">
-                        <TableCell className="pl-8 font-black text-primary text-xs">{format(parseISO(item.deadline), 'dd-MM-yyyy')}</TableCell>
+                        <TableCell className="pl-8 font-black text-primary text-xs">
+                          {item.deadline ? format(parseISO(item.deadline), 'dd-MM-yyyy') : '—'}
+                        </TableCell>
                         <TableCell><div className="flex flex-col"><span className="font-bold text-xs uppercase text-slate-800">{item.clientName}</span><span className="text-[9px] font-black text-slate-400 uppercase">{item.clientCity}</span></div></TableCell>
                         <TableCell><span className="text-[10px] font-bold text-slate-600 uppercase">{item.name}</span></TableCell>
                         <TableCell><span className="font-black text-xs text-slate-800">€{item.price.toLocaleString('it-IT')}</span></TableCell>
@@ -632,4 +635,3 @@ export default function DashboardPage() {
     </DashboardLayout>
   );
 }
-
