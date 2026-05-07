@@ -138,7 +138,7 @@ export default function DashboardPage() {
   }, [authUser, users]);
 
   const myIdentityAliases = useMemo(() => {
-    if (!authUser || !users.length) return [];
+    if (!authUser || !allUsers.length) return [];
     const email = authUser.email?.toLowerCase();
     return users
       .filter(u => u.email.toLowerCase() === email || u.id === authUser.uid)
@@ -360,6 +360,20 @@ export default function DashboardPage() {
     return { topSpenders: sortedClients.slice(0, 5), topServices };
   }, [accessibleData, clients, catalogServices, isMounted, startDate, endDate]);
 
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files) return;
+    const newList = [...resolutionFiles];
+    for (let i = 0; i < files.length; i++) {
+      newList.push({
+        name: files[i].name,
+        size: (files[i].size / 1024).toFixed(1) + " KB",
+        file: files[i]
+      });
+    }
+    setResolutionFiles(newList);
+  };
+
   const handleResolveSuspension = async () => {
     if (!resolutionContractId || !resolutionMessage.trim() || !currentUserProfile) return;
     setIsResolving(true);
@@ -482,7 +496,7 @@ export default function DashboardPage() {
             </div>
           </ScrollArea>
           <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0"><Button variant="outline" onClick={() => setIsSuspendedModalOpen(false)} className="rounded-xl font-bold">Chiudi</Button></DialogFooter>
-        </DialogContent>
+        </Dialog>
       </Dialog>
 
       {/* MODALE NUOVI CLIENTI */}
@@ -516,7 +530,7 @@ export default function DashboardPage() {
             </div>
           </ScrollArea>
           <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0"><Button variant="outline" onClick={() => setIsClientsModalOpen(false)} className="rounded-xl font-bold">Chiudi</Button></DialogFooter>
-        </DialogContent>
+        </Dialog>
       </Dialog>
 
       {/* MODALE SCADENZE */}
@@ -557,10 +571,10 @@ export default function DashboardPage() {
             </div>
           </ScrollArea>
           <DialogFooter className="p-8 border-t bg-slate-50/50 shrink-0"><Button variant="outline" onClick={() => setIsDeadlinesModalOpen(false)} className="rounded-xl font-bold">Chiudi</Button></DialogFooter>
-        </DialogContent>
+        </Dialog>
       </Dialog>
 
-      {/* MODALE RISOLUZIONE (Già esistente) */}
+      {/* MODALE RISOLUZIONE */}
       <Dialog open={isResolveModalOpen} onOpenChange={setIsResolveModalOpen}>
         <DialogContent className="sm:max-w-[650px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
           <DialogHeader className="p-8 border-b bg-green-50/50 shrink-0"><div className="flex items-center gap-4"><div className="p-3 bg-green-600 text-white rounded-2xl shadow-lg"><PlayCircle className="h-8 w-8" /></div><div><DialogTitle className="text-2xl font-black">Risolvi Sospensione</DialogTitle><p className="text-[10px] font-black uppercase text-green-600 mt-1">Sblocco Pratica {resolutionContractId}</p></div></div></DialogHeader>
