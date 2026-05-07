@@ -117,8 +117,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-const DEFAULT_GLOBAL_CHECKLIST: OperationalChecklistItem[] = [];
-
 function addWorkingDays(date: Date, days: number): Date {
   let result = new Date(date);
   let added = 0;
@@ -177,6 +175,7 @@ export default function ContrattiPage() {
 
   // Detail View State
   const [detailOfficeNotes, setDetailOfficeNotes] = useState("");
+  const [detailTechnicalDeadline, setDetailTechnicalDeadline] = useState("");
   const [isSavingNotes, setIsSavingNotes] = useState(false);
 
   // Template Import States
@@ -357,6 +356,7 @@ export default function ContrattiPage() {
   useEffect(() => {
     if (selectedViewContract) {
       setDetailOfficeNotes(selectedViewContract.officeNotes || "");
+      setDetailTechnicalDeadline(selectedViewContract.technicalDeadline || "");
     }
   }, [selectedViewContract]);
 
@@ -852,7 +852,7 @@ export default function ContrattiPage() {
       installments: wizardInstallments, 
       signature: finalSignature || newContractData.signature || null, 
       globalStatus: newContractData.globalStatus || 'pending', 
-      globalChecklist: newContractData.globalChecklist || DEFAULT_GLOBAL_CHECKLIST, 
+      globalChecklist: newContractData.globalChecklist || [], 
       globalAssignedToIds: newContractData.globalAssignedToIds || [] 
     } as Contract;
     
@@ -1066,10 +1066,13 @@ export default function ContrattiPage() {
   const handleSaveDetailNotes = () => {
     if (!selectedViewContract) return;
     setIsSavingNotes(true);
-    updateJob(selectedViewContract.id, { officeNotes: detailOfficeNotes });
+    updateJob(selectedViewContract.id, { 
+      officeNotes: detailOfficeNotes,
+      technicalDeadline: detailTechnicalDeadline
+    });
     setTimeout(() => {
       setIsSavingNotes(false);
-      toast({ title: "Note aggiornate", description: "Le comunicazioni ufficio sono state salvate." });
+      toast({ title: "Dati pratica aggiornati", description: "Le comunicazioni e le scadenze sono state salvate." });
     }, 500);
   };
 
@@ -2010,7 +2013,7 @@ export default function ContrattiPage() {
                           {isFormazione && (
                             <div className="pt-6 border-t border-dashed space-y-6">
                               <div className="flex items-center justify-between">
-                                <h5 className="text-[10px] font-black uppercase text-primary flex items-center gap-2 tracking-widest"><Users className="h-4 w-4" /> Gestione Partecipanti ({item.trainees?.length || 0})</h5>
+                                <h5 className="text-[10px] font-black uppercase text-primary flex items-center gap-2"><Users className="h-4 w-4" /> Gestione Partecipanti ({item.trainees?.length || 0})</h5>
                                 <div className="flex gap-2">
                                   <Button variant="outline" size="sm" className="h-8 rounded-lg font-bold text-[10px] uppercase gap-2 border-green-600 text-green-600" onClick={() => { setTargetTraineeItemIdx(idx); traineeExcelInputRef.current?.click(); }}>
                                     <FileSpreadsheet className="h-3 w-3" /> Importa Excel
@@ -2631,7 +2634,22 @@ export default function ContrattiPage() {
                         <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
                           <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><History className="h-3 w-3" /> Timeline Pratica</h4>
                           <div className="grid grid-cols-1 gap-4">
-                            <div><p className="text-[9px] font-black text-slate-400 uppercase">Data di Stipula</p><p className="font-bold text-xs">{selectedViewContract?.startDate ? format(parseISO(selectedViewContract.startDate), 'dd-MM-yyyy') : 'N/D'}</p></div>
+                            <div className="grid grid-cols-2 gap-4">
+                              <div><p className="text-[9px] font-black text-slate-400 uppercase">Data di Stipula</p><p className="font-bold text-xs">{selectedViewContract?.startDate ? format(parseISO(selectedViewContract.startDate), 'dd-MM-yyyy') : 'N/D'}</p></div>
+                              <div>
+                                <p className="text-[9px] font-black text-primary uppercase">Scadenza Tecnica</p>
+                                {isAdminOrOffice ? (
+                                  <Input 
+                                    type="date" 
+                                    className="h-7 text-[10px] font-black border-primary/20 bg-primary/5 rounded px-1"
+                                    value={detailTechnicalDeadline}
+                                    onChange={(e) => setDetailTechnicalDeadline(e.target.value)}
+                                  />
+                                ) : (
+                                  <p className="font-black text-xs text-primary">{detailTechnicalDeadline ? format(parseISO(detailTechnicalDeadline), 'dd-MM-yyyy') : 'N/D'}</p>
+                                )}
+                              </div>
+                            </div>
                             <div><p className="text-[9px] font-black text-slate-400 uppercase">Creato Da</p><p className="font-bold text-xs uppercase text-primary">{allUsers.find(u=>u.id===selectedViewContract?.createdBy)?.name}</p></div>
                           </div>
                         </Card>
@@ -2650,7 +2668,7 @@ export default function ContrattiPage() {
                                 disabled={isSavingNotes}
                               >
                                 {isSavingNotes ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
-                                Salva Note
+                                Salva Dati
                               </Button>
                             )}
                           </div>

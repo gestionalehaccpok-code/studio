@@ -56,7 +56,8 @@ import {
   MoveHorizontal,
   User,
   MoveUp,
-  MoveDown
+  MoveDown,
+  ArrowUpRight
 } from "lucide-react";
 import { 
   Table, 
@@ -73,7 +74,7 @@ import { useServices } from "@/lib/contexts/ServicesContext";
 import { useNotifications } from "@/lib/contexts/NotificationsContext";
 import { useUser, useStorage } from "@/firebase";
 import React, { useState, useMemo, useEffect, useRef } from "react";
-import { format, parseISO } from "date-fns";
+import { format, parseISO, isWithinInterval, startOfWeek, endOfWeek, addDays, isPast, startOfDay, endOfDay } from "date-fns";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { Input } from "@/components/ui/input";
@@ -117,6 +118,7 @@ export default function OfficeTasksPage() {
   const [isMounted, setIsMounted] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [consultantFilter, setConsultantFilter] = useState("all");
+  const [deadlineFilter, setDeadlineFilter] = useState<'all' | 'this_week' | 'overdue'>('all');
   const [showAllOfficeTasks, setShowAllOfficeTasks] = useState(false);
   
   const [viewingContractId, setViewingContractId] = useState<string | null>(null);
@@ -136,6 +138,7 @@ export default function OfficeTasksPage() {
 
   // States for detailed practice view (info tab)
   const [detailOfficeNotes, setDetailOfficeNotes] = useState("");
+  const [detailTechnicalDeadline, setDetailTechnicalDeadline] = useState("");
   const [isSavingNotes, setIsSavingNotes] = useState(false);
   const [editingIntegrationId, setEditingIntegrationId] = useState<string | null>(null);
   const [editIntegrationMessage, setEditIntegrationMessage] = useState("");
@@ -215,13 +218,50 @@ export default function OfficeTasksPage() {
       .sort((a, b) => a.deadline.localeCompare(b.deadline));
   }, [jobs, currentUserProfile, clients, isMounted, users, isAdminOrOffice, showAllOfficeTasks]);
 
+  const deadlineStats = useMemo(() => {
+    const now = startOfDay(new Date());
+    const weekEnd = endOfWeek(now, { weekStartsOn: 1 });
+    
+    let thisWeekCount = 0;
+    let overdueCount = 0;
+
+    globalTasks.forEach(task => {
+      if (task.status === 'completed') return;
+      if (!task.deadline) return;
+
+      const dDate = parseISO(task.deadline);
+      if (isValidDate(dDate)) {
+        if (isPast(endOfDay(dDate)) && task.status !== 'completed') {
+          overdueCount++;
+        } else if (isWithinInterval(dDate, { start: now, end: weekEnd })) {
+          thisWeekCount++;
+        }
+      }
+    });
+
+    return { thisWeekCount, overdueCount };
+  }, [globalTasks]);
+
   const filteredTasks = useMemo(() => {
+    const now = startOfDay(new Date());
+    const weekEnd = endOfWeek(now, { weekStartsOn: 1 });
+
     return globalTasks.filter(t => {
       const matchesSearch = t.clientName.toLowerCase().includes(searchQuery.toLowerCase()) || t.id.toLowerCase().includes(searchQuery.toLowerCase());
       const matchesConsultant = consultantFilter === "all" || t.createdBy === consultantFilter;
-      return matchesSearch && matchesConsultant;
+      
+      let matchesDeadline = true;
+      if (deadlineFilter === 'this_week') {
+        const dDate = parseISO(t.deadline);
+        matchesDeadline = t.status !== 'completed' && isValidDate(dDate) && isWithinInterval(dDate, { start: now, end: weekEnd });
+      } else if (deadlineFilter === 'overdue') {
+        const dDate = parseISO(t.deadline);
+        matchesDeadline = t.status !== 'completed' && isValidDate(dDate) && isPast(endOfDay(dDate));
+      }
+
+      return matchesSearch && matchesConsultant && matchesDeadline;
     });
-  }, [globalTasks, searchQuery, consultantFilter]);
+  }, [globalTasks, searchQuery, consultantFilter, deadlineFilter]);
 
   const selectedViewContract = useMemo(() => jobs.find(j => j.id === viewingContractId), [jobs, viewingContractId]);
   const selectedViewClient = useMemo(() => clients.find(c => c.id === selectedViewContract?.clientId), [clients, selectedViewContract]);
@@ -229,6 +269,7 @@ export default function OfficeTasksPage() {
   useEffect(() => {
     if (selectedViewContract) {
       setDetailOfficeNotes(selectedViewContract.officeNotes || "");
+      setDetailTechnicalDeadline(selectedViewContract.technicalDeadline || "");
     }
   }, [selectedViewContract]);
 
@@ -375,24 +416,6 @@ export default function OfficeTasksPage() {
     }
   };
 
-  const moveCheckItem = (contractId: string, itemIdx: number | 'global', checkIdx: number, direction: 'up' | 'down') => {
-    const job = jobs.find(j => j.id === contractId);
-    if (!job) return;
-
-    if (itemIdx === 'global') {
-      const list = [...(job.globalChecklist || [])];
-      if (direction === 'up' && checkIdx > 0) [list[checkIdx], list[checkIdx-1]] = [list[checkIdx-1], list[checkIdx]];
-      else if (direction === 'down' && checkIdx < list.length - 1) [list[checkIdx], list[checkIdx+1]] = [list[checkIdx+1], list[checkIdx]];
-      updateJob(contractId, { globalChecklist: list });
-    } else {
-      const nextItems = JSON.parse(JSON.stringify(job.items));
-      const list = nextItems[itemIdx].operationalChecklist || [];
-      if (direction === 'up' && checkIdx > 0) [list[checkIdx], list[checkIdx-1]] = [list[checkIdx-1], list[checkIdx]];
-      else if (direction === 'down' && checkIdx < list.length - 1) [list[checkIdx], list[checkIdx+1]] = [list[checkIdx+1], list[checkIdx]];
-      updateJob(contractId, { items: nextItems });
-    }
-  };
-
   const handleConfirmSuspension = () => {
     if (targetContractId === null || targetItemIdx === null || !suspensionData.trim() || !currentUserProfile) return;
     const job = jobs.find(j => j.id === targetContractId);
@@ -437,10 +460,13 @@ export default function OfficeTasksPage() {
   const handleSaveDetailNotes = () => {
     if (!selectedViewContract) return;
     setIsSavingNotes(true);
-    updateJob(selectedViewContract.id, { officeNotes: detailOfficeNotes });
+    updateJob(selectedViewContract.id, { 
+      officeNotes: detailOfficeNotes,
+      technicalDeadline: detailTechnicalDeadline
+    });
     setTimeout(() => {
       setIsSavingNotes(false);
-      toast({ title: "Note aggiornate", description: "Le comunicazioni ufficio sono state salvate." });
+      toast({ title: "Dati pratica aggiornati", description: "Le comunicazioni e le scadenze sono state salvate." });
     }, 500);
   };
 
@@ -683,6 +709,59 @@ export default function OfficeTasksPage() {
           </div>
         </div>
 
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-in slide-in-from-top-4 duration-500">
+          <Card 
+            className={cn(
+              "p-6 cursor-pointer border-none shadow-sm transition-all hover:shadow-md rounded-[2rem]",
+              deadlineFilter === 'this_week' ? "ring-2 ring-orange-500 bg-orange-50/50" : "bg-white"
+            )}
+            onClick={() => setDeadlineFilter(deadlineFilter === 'this_week' ? 'all' : 'this_week')}
+          >
+            <div className="flex items-center justify-between">
+              <div className="space-y-1">
+                <p className="text-[10px] font-black uppercase text-orange-600 tracking-widest">In scadenza questa settimana</p>
+                <p className="text-3xl font-black text-slate-800">{deadlineStats.thisWeekCount}</p>
+              </div>
+              <div className="p-4 bg-orange-100 text-orange-600 rounded-2xl shadow-inner">
+                <Clock className="h-8 w-8" />
+              </div>
+            </div>
+            {deadlineFilter === 'this_week' && <p className="text-[9px] font-bold text-orange-500 uppercase mt-4 flex items-center gap-1"><X className="h-3 w-3" /> Clicca per rimuovere filtro</p>}
+          </Card>
+
+          <Card 
+            className={cn(
+              "p-6 cursor-pointer border-none shadow-sm transition-all hover:shadow-md rounded-[2rem]",
+              deadlineFilter === 'overdue' ? "ring-2 ring-red-600 bg-red-50/50" : "bg-white"
+            )}
+            onClick={() => setDeadlineFilter(deadlineFilter === 'overdue' ? 'all' : 'overdue')}
+          >
+            <div className="flex items-center justify-between">
+              <div className="space-y-1">
+                <p className="text-[10px] font-black uppercase text-red-600 tracking-widest">Lavorazioni Scadute</p>
+                <p className="text-3xl font-black text-slate-800">{deadlineStats.overdueCount}</p>
+              </div>
+              <div className="p-4 bg-red-100 text-red-600 rounded-2xl shadow-inner">
+                <AlertTriangle className="h-8 w-8" />
+              </div>
+            </div>
+            {deadlineFilter === 'overdue' && <p className="text-[9px] font-bold text-red-500 uppercase mt-4 flex items-center gap-1"><X className="h-3 w-3" /> Clicca per rimuovere filtro</p>}
+          </Card>
+
+          {deadlineFilter !== 'all' && (
+            <Card 
+              className="p-6 cursor-pointer border-2 border-dashed border-primary/20 bg-primary/5 shadow-sm transition-all hover:bg-primary/10 rounded-[2rem] flex items-center justify-center gap-3"
+              onClick={() => setDeadlineFilter('all')}
+            >
+              <RefreshCw className="h-6 w-6 text-primary" />
+              <div className="text-center">
+                <p className="text-sm font-black uppercase text-primary">Resetta Filtri Scadenza</p>
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter">Torna alla visualizzazione completa</p>
+              </div>
+            </Card>
+          )}
+        </div>
+
         <Card className="shadow-sm border-none bg-white overflow-hidden rounded-[2.5rem]">
           <CardHeader className="pb-4 border-b bg-slate-50/30">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -695,7 +774,9 @@ export default function OfficeTasksPage() {
                   <SelectTrigger className="h-11 rounded-xl bg-white border-none shadow-inner text-sm font-bold"><SelectValue placeholder="Filtra Consulente" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">Tutti i consulenti</SelectItem>
-                    {users.filter(u => u.role !== 'ufficio').map(u => (<SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>))}
+                    {users.filter(u => u.role !== 'ufficio').map(u => (
+                      <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -762,8 +843,13 @@ export default function OfficeTasksPage() {
                             </div>
 
                             <div className="flex items-center justify-between pt-2 border-t border-slate-50">
-                              <div className="flex items-center gap-1.5 text-[9px] font-bold text-slate-500 uppercase bg-slate-50 px-2 py-1 rounded-lg">
-                                <Calendar className="h-3 w-3 text-slate-400" />
+                              <div className={cn(
+                                "flex items-center gap-1.5 text-[9px] font-black uppercase px-2 py-1 rounded-lg",
+                                (task.status !== 'completed' && task.deadline && isPast(endOfDay(parseISO(task.deadline)))) 
+                                  ? "bg-red-50 text-red-600" 
+                                  : "bg-slate-50 text-slate-500"
+                              )}>
+                                <Calendar className="h-3 w-3" />
                                 {task.deadline ? format(parseISO(task.deadline), 'dd-MM-yy') : '—'}
                               </div>
                               <div className="flex -space-x-2">
@@ -1024,7 +1110,25 @@ export default function OfficeTasksPage() {
                         <Card className="p-6 rounded-3xl border-none shadow-sm bg-white space-y-4">
                           <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b pb-2 flex items-center gap-2"><History className="h-3 w-3" /> Timeline Pratica</h4>
                           <div className="grid grid-cols-1 gap-4">
-                            <div><p className="text-[9px] font-black text-slate-400 uppercase">Data di Stipula</p><p className="font-bold text-xs">{selectedViewContract?.startDate ? format(parseISO(selectedViewContract.startDate), 'dd-MM-yyyy') : 'N/D'}</p></div>
+                            <div className="grid grid-cols-2 gap-4">
+                              <div><p className="text-[9px] font-black text-slate-400 uppercase">Data di Stipula</p><p className="font-bold text-xs">{selectedViewContract?.startDate ? format(parseISO(selectedViewContract.startDate), 'dd-MM-yyyy') : 'N/D'}</p></div>
+                              <div className="space-y-1">
+                                <p className="text-[9px] font-black text-primary uppercase">Scadenza Tecnica</p>
+                                {isAdminOrOffice ? (
+                                  <div className="flex gap-2">
+                                    <Input 
+                                      type="date" 
+                                      className="h-7 text-[10px] font-black border-primary/20 bg-primary/5 rounded px-1 w-28"
+                                      value={detailTechnicalDeadline}
+                                      onChange={(e) => setDetailTechnicalDeadline(e.target.value)}
+                                    />
+                                    <Button size="icon" variant="ghost" className="h-7 w-7 text-primary" onClick={handleSaveDetailNotes}><Save className="h-3.5 w-3.5" /></Button>
+                                  </div>
+                                ) : (
+                                  <p className="font-black text-xs text-primary">{detailTechnicalDeadline ? format(parseISO(detailTechnicalDeadline), 'dd-MM-yyyy') : 'N/D'}</p>
+                                )}
+                              </div>
+                            </div>
                             <div><p className="text-[9px] font-black text-slate-400 uppercase">Creato Da</p><p className="font-bold text-xs uppercase text-primary">{users.find(u=>u.id===selectedViewContract?.createdBy)?.name}</p></div>
                           </div>
                         </Card>
@@ -1192,7 +1296,7 @@ export default function OfficeTasksPage() {
                                         </div>
                                         <div className="flex flex-col">
                                           <span className="text-xs font-bold text-slate-700 truncate max-w-[150px]">{file.name}</span>
-                                          <span className="text-[9px] font-black text-slate-400 uppercase">Aggiunto il {file.createdAt}</span>
+                                          <span className="text-[9px] font-black text-slate-400">Aggiunto il {file.createdAt}</span>
                                         </div>
                                       </div>
                                       <div className="flex gap-1">
@@ -1221,7 +1325,7 @@ export default function OfficeTasksPage() {
                                         </div>
                                         <div className="flex flex-col">
                                           <span className="text-xs font-bold text-slate-700 truncate max-w-[150px]">{file.name}</span>
-                                          <span className="text-[9px] font-black text-slate-400 uppercase">{file.size}</span>
+                                          <span className="text-[9px] font-black text-slate-400">{file.size}</span>
                                         </div>
                                       </div>
                                       <Download className="h-4 w-4 text-slate-400 group-hover:text-green-700" />
@@ -1443,4 +1547,8 @@ export default function OfficeTasksPage() {
       </div>
     </DashboardLayout>
   );
+}
+
+function isValidDate(d: any) {
+  return d instanceof Date && !isNaN(d.getTime());
 }
