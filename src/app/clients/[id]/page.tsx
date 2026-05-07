@@ -1204,7 +1204,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 </ScrollArea>
               )}
             </div>
-            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0"><div className="flex gap-2"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => wizardStep > 2 ? setWizardStep(wizardStep - 1) : setIsContractWizardOpen(false)}>Indietro</Button>{wizardStep < 6 && <Button variant="outline" onClick={()=>handleFinalizeContract('draft')} className="font-bold h-12 px-8 rounded-2xl bg-white shadow-sm gap-2"><Save className="h-4 w-4" /> Bozza</Button>}</div><Button onClick={() => wizardStep < 6 ? setWizardStep(wizardStep + 1) : handleFinalizeContract('active')} disabled={(wizardStep === 6 && (signatureMethod === 'grafica' ? !hasSignature : enteredOtp !== randomOtp))} className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-lg gap-2">{wizardStep < 6 ? "Prosegui" : "Acquisisci Contratto"} <ChevronRight className="h-5 w-5" /></Button></DialogFooter>
+            <DialogFooter className="p-8 border-t bg-slate-50/50 flex flex-row items-center justify-between shrink-0"><div className="flex gap-2"><Button variant="ghost" className="font-bold rounded-2xl h-12 px-8" onClick={() => wizardStep > 2 ? setWizardStep(wizardStep - 1) : setIsContractWizardOpen(false)}>Indietro</Button>{wizardStep < 6 && <Button variant="outline" onClick={()=>handleFinalizeContract('draft')} className="font-bold h-12 px-8 rounded-2xl bg-white shadow-sm gap-2"><Save className="h-4 w-4" /> Bozza</Button>}</div><Button onClick={() => wizardStep < 6 ? setWizardStep(wizardStep + 1) : handleFinalizeContract('active')} disabled={(wizardStep === 6 && (signatureMethod === 'grafica' ? !hasSignature : enteredOtp !== randomOtp))} className="font-black px-12 rounded-2xl h-14 bg-primary text-white shadow-lg shadow-primary/20 gap-2">{wizardStep < 6 ? "Prosegui" : "Acquisisci Contratto"} <ChevronRight className="h-5 w-5" /></Button></DialogFooter>
           </DialogContent>
         </Dialog>
 
@@ -1394,7 +1394,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                                 <Label className="text-[10px] uppercase font-black text-slate-400 ml-1">Analisi</Label>
                                 <Select value={a.analysisId} onValueChange={v=>{const n=inspectionSettings.alimenti.find(x=>x.id===v)?.name||""; const nl=[...inspectionData.prelieviAlimenti]; nl[i]={...nl[i], analysisId:v, analysisName:n}; setInspectionData({...inspectionData, prelieviAlimenti:nl});}}>
                                   <SelectTrigger className="h-12 rounded-xl bg-slate-50 border-none shadow-inner font-bold text-xs"><SelectValue /></SelectTrigger>
-                                  <SelectContent><ScrollArea className="h-48">{inspectionSettings.alimenti.map(al=>(<SelectItem key={al} value={al.id}>{al.name}</SelectItem>))}</ScrollArea></SelectContent>
+                                  <SelectContent><ScrollArea className="h-48">{inspectionSettings.alimenti.map(al=>(<SelectItem key={al.id} value={al.id}>{al.name}</SelectItem>))}</ScrollArea></SelectContent>
                                 </Select>
                               </div>
                               <div className="grid grid-cols-2 gap-4">
