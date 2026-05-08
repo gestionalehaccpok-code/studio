@@ -1144,9 +1144,14 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                                     <div className="min-w-0 pr-2">
                                       <div className="flex items-center gap-2">
                                         <p className="text-xs font-black uppercase truncate">{t.name}</p>
+                                        <Badge variant="outline" className="text-[7px] h-3.5 px-1 uppercase bg-white">{t.trainingType === 'rinnovo' ? 'AGGIORNAMENTO' : 'NUOVO'}</Badge>
                                         {t.isFree && <Badge className="bg-green-600 text-[8px] h-4">OMAGGIO</Badge>}
                                       </div>
                                       <p className="text-[9px] font-bold text-muted-foreground uppercase">{t.jobRole} • {t.birthPlace} ({t.birthDate || '—'})</p>
+                                      <div className="flex gap-3 mt-1">
+                                        {t.email && <span className="text-[8px] font-medium text-primary lowercase flex items-center gap-1"><Mail className="h-2 w-2" /> {t.email}</span>}
+                                        {t.phone && <span className="text-[8px] font-medium text-slate-500 flex items-center gap-1"><Phone className="h-2 w-2" /> {t.phone}</span>}
+                                      </div>
                                     </div>
                                     <div className="flex gap-1 opacity-0 group-hover/t:opacity-100 transition-opacity">
                                       <Button variant="ghost" size="icon" className="h-7 w-7 text-primary" onClick={() => { setTraineeForm({...t}); setEditingTraineeId({ itemIdx: idx, traineeId: t.id! }); }}><Edit2 className="h-3 w-3" /></Button>
@@ -1165,7 +1170,16 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                   <div className="space-y-1"><Label className="text-[9px] font-black uppercase">Nominativo</Label><Input className="h-9 text-xs" value={traineeForm.name} onChange={e=>setTraineeForm({...traineeForm, name:e.target.value})} /></div>
                                   <div className="space-y-1"><Label className="text-[9px] font-black uppercase">Mansione</Label><Input className="h-9 text-xs" value={traineeForm.jobRole} onChange={e=>setTraineeForm({...traineeForm, jobRole:e.target.value})} /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase">Tipo Corso</Label>
+                                    <RadioGroup value={traineeForm.trainingType || 'nuova'} onValueChange={(v: any) => setTraineeForm({...traineeForm, trainingType: v})} className="flex gap-3 h-9 items-center">
+                                      <div className="flex items-center space-x-1.5"><RadioGroupItem value="nuova" id={`trn-new-${idx}`} /><Label htmlFor={`trn-new-${idx}`} className="text-[9px] font-black uppercase cursor-pointer">Nuovo</Label></div>
+                                      <div className="flex items-center space-x-1.5"><RadioGroupItem value="rinnovo" id={`trn-renew-${idx}`} /><Label htmlFor={`trn-renew-${idx}`} className="text-[9px] font-black uppercase cursor-pointer">Aggiornamento</Label></div>
+                                    </RadioGroup>
+                                  </div>
+                                  <div className="space-y-1"><Label className="text-[9px] font-black uppercase">Luogo Nascita</Label><Input className="h-9 text-xs" value={traineeForm.birthPlace} onChange={e=>setTraineeForm({...traineeForm, birthPlace:e.target.value})} /></div>
                                   <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Data Nascita</Label><Input type="date" className="h-9 text-xs" value={traineeForm.birthDate} onChange={e=>setTraineeForm({...traineeForm, birthDate:e.target.value})} /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Email</Label><Input type="email" className="h-9 text-xs" value={traineeForm.email} onChange={e=>setTraineeForm({...traineeForm, email:e.target.value})} /></div>
+                                  <div className="space-y-1"><Label className="text-[9px] uppercase font-black">Telefono</Label><Input className="h-9 text-xs" value={traineeForm.phone} onChange={e=>setTraineeForm({...traineeForm, phone:e.target.value})} /></div>
                                 </div>
                                 <div className="flex items-center justify-between mt-4">
                                   <div className="flex items-center space-x-2">
