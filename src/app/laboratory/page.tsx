@@ -601,7 +601,7 @@ export default function LaboratoryPage() {
                 </Card>
               </div>
 
-              {/* DETTAGLIO TIPOLOGIE SELEZIONATA */}
+              {/* DETTAGLIO TIPOLOGIE SELEZIONATA - VISTA VERTICALE */}
               {selectedStatsCategory && (
                 <div className="mt-12 space-y-6 animate-in slide-in-from-top-4 duration-500">
                   <div className="flex items-center gap-3 px-2">
@@ -612,26 +612,32 @@ export default function LaboratoryPage() {
                       <h3 className="text-lg font-black uppercase tracking-tight text-slate-800">
                         Dettaglio Tipologie: {selectedStatsCategory.toUpperCase()}
                       </h3>
-                      <p className="text-[10px] font-bold text-muted-foreground uppercase">Distribuzione qualitativa per nome analisi</p>
+                      <p className="text-[10px] font-bold text-muted-foreground uppercase">Distribuzione quantitativa analitica nel periodo</p>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  <div className="flex flex-col gap-4">
                     {Object.entries(statsData.breakdowns[selectedStatsCategory]).sort((a,b) => b[1] - a[1]).map(([name, count]) => {
                       const totalInCat = statsData[selectedStatsCategory];
                       const perc = totalInCat > 0 ? Math.round((count / totalInCat) * 100) : 0;
                       return (
-                        <Card key={name} className="p-6 rounded-[2rem] border-none bg-slate-50/80 shadow-inner flex items-center justify-between group hover:bg-white hover:shadow-md transition-all border-l-4 border-l-primary/20">
-                          <div className="flex flex-col gap-1 min-w-0 pr-4">
-                            <span className="font-black text-xs uppercase text-slate-700 truncate">{name}</span>
-                            <div className="flex items-center gap-2 mt-1">
-                              <Progress value={perc} className="h-1 w-20" />
-                              <span className="text-[9px] font-black text-slate-400">{perc}%</span>
+                        <Card key={name} className="p-6 rounded-2xl border-none bg-white shadow-sm flex flex-col md:flex-row items-center justify-between group hover:shadow-md transition-all border-l-4 border-l-primary/40">
+                          <div className="flex flex-col gap-1 flex-1 min-w-0 w-full md:w-auto">
+                            <span className="font-black text-xs uppercase text-slate-700">{name}</span>
+                            <div className="flex items-center gap-3 mt-2 w-full max-w-md">
+                              <Progress value={perc} className="h-1.5 flex-1" />
+                              <span className="text-[10px] font-black text-primary w-10 text-right">{perc}%</span>
                             </div>
                           </div>
-                          <div className="flex flex-col items-center">
-                            <span className="text-xl font-black text-primary">{count}</span>
-                            <span className="text-[8px] font-black uppercase text-slate-400">Pezzi</span>
+                          <div className="flex items-center gap-6 mt-4 md:mt-0 shrink-0">
+                            <div className="flex flex-col items-end">
+                              <span className="text-2xl font-black text-slate-800">{count}</span>
+                              <span className="text-[8px] font-black uppercase text-slate-400 tracking-widest">Campionamenti</span>
+                            </div>
+                            <div className="h-10 w-px bg-slate-100 hidden md:block" />
+                            <Button variant="ghost" size="icon" className="h-10 w-10 text-slate-300 group-hover:text-primary transition-colors">
+                              <ChevronRight className="h-5 w-5" />
+                            </Button>
                           </div>
                         </Card>
                       );
@@ -821,7 +827,7 @@ export default function LaboratoryPage() {
                 <TabsContent value="preview" className="flex-1 bg-slate-200/50 overflow-hidden data-[state=active]:flex data-[state=active]:flex-col">
                   <ScrollArea className="flex-1">
                     <div className="p-10 flex flex-col items-center">
-                      <div id="shipment-list-a4-preview" className="w-full max-w-[210mm] bg-white shadow-2xl p-[15mm] min-h-[297mm] text-slate-800 flex flex-col font-serif relative box-border">
+                      <div id="shipment-list-a4-preview" className="w-full max-w-[210mm] bg-white shadow-2xl p-[15mm] min-h-[297mm] text-slate-800 flex flex-col font-serif relative box-border rounded-lg">
                         <div className="flex justify-between items-start border-b-2 border-primary pb-8 mb-10">
                           <div className="space-y-2">
                             {currentLogo && <img src={currentLogo} alt="Logo" width="160" className="mb-4 object-contain" />}
