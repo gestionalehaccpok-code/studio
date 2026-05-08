@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -41,7 +42,7 @@ import {
   Truck,
   Copy
 } from "lucide-react";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuotes } from "@/lib/contexts/QuotesContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -84,7 +85,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-export default function QuotesPage() {
+function QuotesContent() {
   const { quotes, addQuote, updateQuote, deleteQuote } = useQuotes();
   const { clients, addClient } = useClients();
   const { services: catalogServices, categories, companySettings, mailSettings } = useServices();
@@ -496,13 +497,6 @@ export default function QuotesPage() {
           <div class="flex flex-col items-center">
             ${content.outerHTML}
           </div>
-          <script>
-            window.onload = () => {
-              setTimeout(() => {
-                // window.print();
-              }, 500);
-            };
-          </script>
         </body>
       </html>
     `);
@@ -681,16 +675,6 @@ export default function QuotesPage() {
                     </TableRow>
                   );
                 })}
-                {filteredQuotes.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={7} className="h-48 text-center">
-                      <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground opacity-50">
-                        <FileText className="h-10 w-10" />
-                        <p className="text-sm font-bold uppercase">Nessun preventivo trovato</p>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                )}
               </TableBody>
             </Table>
           </CardContent>
@@ -773,7 +757,7 @@ export default function QuotesPage() {
                       <div className="bg-white p-10 rounded-[2.5rem] shadow-xl space-y-8">
                         <div className="flex items-center gap-3 border-b pb-4">
                           <div className="p-2 bg-primary/10 text-primary rounded-lg"><UserPlus className="h-5 w-5" /></div>
-                          <h4 className="text-sm font-black uppercase text-slate-800">Dati Potenziale Cliente</h4>
+                          <h4 className="text-sm font-black uppercase text-slate-800">Anagrafica Nuovo Cliente</h4>
                         </div>
                         <ClientForm formData={newClientData} setFormData={setNewClientData} hideAssignment />
                       </div>
@@ -1271,5 +1255,13 @@ export default function QuotesPage() {
         </Dialog>
       </div>
     </DashboardLayout>
+  );
+}
+
+export default function QuotesPage() {
+  return (
+    <Suspense fallback={<div className="flex items-center justify-center h-screen"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>}>
+      <QuotesContent />
+    </Suspense>
   );
 }

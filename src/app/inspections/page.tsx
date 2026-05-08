@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -51,7 +52,7 @@ import {
   Pencil
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect, useRef, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { useJobs } from "@/lib/contexts/JobsContext";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -87,7 +88,7 @@ const DEFAULT_CHECKLIST: ChecklistItem[] = [
   { label: "Verifica azioni di monitoraggio contro agenti infestanti", status: 'conforme', notes: "" },
 ];
 
-export default function InspectionsPage() {
+function InspectionsContent() {
   const { clients: allClients, isLoading: isClientsLoading } = useClients();
   const { users, isLoading: isUsersLoading } = useUsers();
   const { user: authUser } = useUser();
@@ -569,7 +570,7 @@ export default function InspectionsPage() {
           </Card>
         </Tabs>
 
-        {/* Modal Wizard Verbale Ispezione - Allineato al design del Wizard Contratti */}
+        {/* Modal Wizard Verbale Ispezione */}
         <Dialog open={isNewReportOpen} onOpenChange={(open) => { setIsNewReportOpen(open); if(!open) resetForm(); }}>
           <DialogContent className="sm:max-w-[1100px] h-[95vh] flex flex-col p-0 overflow-hidden rounded-[2.5rem] border-none shadow-2xl" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
             <DialogHeader className="p-8 border-b bg-slate-50/50 shrink-0">
@@ -619,18 +620,13 @@ export default function InspectionsPage() {
                               <div className="min-w-0 pr-4">
                                 <p className="font-black text-sm uppercase text-slate-800 truncate">{c.name}</p>
                                 <p className="text-[10px] font-bold text-muted-foreground uppercase flex items-center gap-1.5 mt-1">
-                                  <MapPin className="h-3 w-3" /> {c.address}, {c.city} ({c.province})
+                                  <MapPin className="h-3.5 w-3.5" /> {c.address}, {c.city} ({c.province})
                                 </p>
                               </div>
                               {selectedClientId === c.id && <CheckCircle2 className="h-6 w-6 text-primary" />}
                             </div>
                           ))}
                         </div>
-                        {!editingReportId && clientSearch.length < 2 && accessibleClients.length > 0 && (
-                          <div className="text-center py-10 opacity-30 italic text-xs font-bold uppercase">
-                            Inserisci almeno 2 caratteri per filtrare i clienti
-                          </div>
-                        )}
                       </div>
                     </Card>
                   </div>
@@ -931,18 +927,21 @@ export default function InspectionsPage() {
             </DialogHeader>
             <ScrollArea className="flex-1 bg-slate-100/50">
               <div className="p-10 flex flex-col items-center pb-20">
-                <div id="inspection-report-pdf" className="w-full max-w-[210mm] bg-white shadow-2xl p-[15mm] min-h-[297mm] border border-slate-200 relative rounded-lg text-slate-800 box-border font-serif">
-                  <div className="absolute top-0 left-0 w-full h-2 bg-primary" />
+                <div id="inspection-report-pdf" className="w-full max-w-[210mm] bg-white shadow-2xl p-[15mm] min-h-[297mm] border border-slate-200 relative rounded-lg text-slate-800 box-border font-serif mx-auto">
+                  <div className="absolute top-0 left-0 w-full h-2 bg-primary rounded-t-lg" />
                   <div className="flex justify-between items-start border-b-2 border-slate-100 pb-10 mb-12">
                     <div className="space-y-2">
                       {currentLogo && <img src={currentLogo} alt="Logo" width="140" className="mb-4 object-contain" />}
                       <h2 className="text-2xl font-black text-primary uppercase leading-tight">{companySettings.name}</h2>
-                      <p className="text-[10px] font-bold leading-relaxed text-slate-500 max-w-[250px]">{companySettings.legalAddress} {companySettings.zip} {companySettings.city} ({companySettings.province})<br />P.IVA {companySettings.vatNumber} - Numero Verde {companySettings.phone}</p>
+                      <p className="text-[10px] font-bold leading-relaxed text-slate-500 max-w-[250px]">
+                        {companySettings.legalAddress} {companySettings.zip} {companySettings.city} ({companySettings.province})<br />
+                        P.IVA {companySettings.vatNumber} - Numero Verde {companySettings.phone}
+                      </p>
                     </div>
                     <div className="text-right space-y-1">
                       <h1 className="text-4xl font-black tracking-tighter uppercase text-slate-900 leading-none">Verbale Ispezione</h1>
                       <p className="text-sm font-black text-primary mt-4">Protocollo: {viewingReport?.id}</p>
-                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Data Sopralluogo: {formatDisplayDate(viewingReport?.date)}</p>
+                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Data Sopralluogo: {viewingReport?.date}</p>
                     </div>
                   </div>
                   
@@ -980,17 +979,17 @@ export default function InspectionsPage() {
 
                   {viewingReport?.inspectionData && (
                     <div className="space-y-8 mb-12">
-                      <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Campionamenti e Prelievi Effettuati</h3>
+                      <h3 className="text-[10px] font-black uppercase text-primary border-b pb-1 tracking-widest">Campionamenti Effettuati</h3>
                       <div className="grid gap-8">
                         {viewingReport.inspectionData.tamponi?.length > 0 && (
                           <div className="space-y-3" style={{pageBreakInside: 'avoid'}}>
-                            <p className="text-[9px] font-black uppercase text-slate-400 tracking-[0.1em] flex items-center gap-2">
+                            <p className="text-[9px] font-black uppercase text-slate-400 flex items-center gap-2">
                               <FlaskConical className="h-3.5 w-3.5" /> Tamponi Ambientali
                             </p>
-                            <Table className="border rounded-xl overflow-hidden">
+                            <Table className="border rounded-xl">
                               <TableHeader className="bg-slate-50">
                                 <TableRow>
-                                  <TableHead className="text-[9px] font-black uppercase py-4">Protocollo Analisi</TableHead>
+                                  <TableHead className="text-[9px] font-black uppercase py-3">Protocollo Analisi</TableHead>
                                   <TableHead className="text-[9px] font-black uppercase">Punto di Prelievo</TableHead>
                                   <TableHead className="text-[9px] font-black uppercase text-right pr-6">Ora</TableHead>
                                 </TableRow>
@@ -1010,13 +1009,13 @@ export default function InspectionsPage() {
 
                         {viewingReport.inspectionData.prelieviAcqua?.length > 0 && (
                           <div className="space-y-3" style={{pageBreakInside: 'avoid'}}>
-                            <p className="text-[9px] font-black uppercase text-blue-500 tracking-[0.1em] flex items-center gap-2">
+                            <p className="text-[9px] font-black uppercase text-blue-500 flex items-center gap-2">
                               <Droplets className="h-3.5 w-3.5" /> Prelievi Acqua
                             </p>
-                            <Table className="border rounded-xl overflow-hidden">
+                            <Table className="border rounded-xl">
                               <TableHeader className="bg-blue-50/50">
                                 <TableRow>
-                                  <TableHead className="text-[9px] font-black uppercase py-4">Protocollo Analisi</TableHead>
+                                  <TableHead className="text-[9px] font-black uppercase py-3">Protocollo Analisi</TableHead>
                                   <TableHead className="text-[9px] font-black uppercase">Punto di Prelievo</TableHead>
                                   <TableHead className="text-[9px] font-black uppercase text-center">Temp.</TableHead>
                                   <TableHead className="text-[9px] font-black uppercase text-right pr-6">Ora</TableHead>
@@ -1035,32 +1034,6 @@ export default function InspectionsPage() {
                             </Table>
                           </div>
                         )}
-
-                        {viewingReport.inspectionData.prelieviAlimenti?.length > 0 && (
-                          <div className="space-y-3" style={{pageBreakInside: 'avoid'}}>
-                            <p className="text-[9px] font-black uppercase text-orange-500 tracking-[0.1em] flex items-center gap-2">
-                              <Pizza className="h-3.5 w-3.5" /> Prelievi Matrici Alimentari
-                            </p>
-                            <Table className="border rounded-xl overflow-hidden">
-                              <TableHeader className="bg-orange-50/50">
-                                <TableRow>
-                                  <TableHead className="text-[9px] font-black uppercase py-4">Protocollo Analisi</TableHead>
-                                  <TableHead className="text-[9px] font-black uppercase">Punto di Prelievo</TableHead>
-                                  <TableHead className="text-[9px] font-black uppercase text-right pr-6">Ora</TableHead>
-                                </TableRow>
-                              </TableHeader>
-                              <TableBody>
-                                {viewingReport.inspectionData.prelieviAlimenti.map((a, i) => (
-                                  <TableRow key={i} className="border-b border-slate-50">
-                                    <TableCell className="text-[10px] font-bold text-orange-700 uppercase py-3">{a.analysisName}</TableCell>
-                                    <TableCell className="text-[10px] font-medium uppercase text-slate-600">{a.pointDescription}</TableCell>
-                                    <TableCell className="text-[10px] font-black text-right pr-6">{a.time}</TableCell>
-                                  </TableRow>
-                                ))}
-                              </TableBody>
-                            </Table>
-                          </div>
-                        )}
                       </div>
                     </div>
                   )}
@@ -1073,28 +1046,15 @@ export default function InspectionsPage() {
                   </div>
                   
                   <div className="mt-auto pt-12 flex justify-between gap-12 border-t-2 border-dashed border-slate-200" style={{pageBreakInside: 'avoid'}}>
-                    <div className="flex-1">
-                      <p className="text-[9px] font-black uppercase text-slate-400 mb-12 tracking-widest text-center">Firma per presa visione del Committente</p>
-                      <div className="flex flex-col items-center">
-                        {viewingReport?.signature?.data && <img src={viewingReport.signature.data} alt="Firma Grafica" className="h-20 object-contain" />}
-                        {viewingReport?.signature?.method === 'otp' && (
-                          <div className="text-[9px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100 shadow-sm flex items-center gap-2">
-                            <CheckCircle className="h-4 w-4 shrink-0" /> 
-                            Validato tramite OTP WhatsApp il {viewingReport.signature.otpDetails?.timestamp && format(parseISO(viewingReport.signature.otpDetails.timestamp), 'dd-MM-yyyy HH:mm')}
-                          </div>
-                        )}
-                        {viewingReport?.signature?.method === 'email_otp' && (
-                          <div className="text-[9px] font-black text-green-600 italic p-4 bg-green-50 rounded-2xl border border-green-100 shadow-sm flex items-center gap-2">
-                            <CheckCircle className="h-4 w-4 shrink-0" /> 
-                            Validato tramite OTP Email il {viewingReport.signature.otpDetails?.timestamp && format(parseISO(viewingReport.signature.otpDetails.timestamp), 'dd-MM-yyyy HH:mm')}
-                          </div>
-                        )}
-                      </div>
+                    <div className="flex-1 text-center">
+                      <p className="text-[9px] font-black uppercase text-slate-400 mb-12 tracking-widest">Firma del Committente</p>
+                      {viewingReport?.signature?.data && <img src={viewingReport.signature.data} alt="Firma" className="h-20 mx-auto object-contain" />}
+                      {viewingReport?.signature?.method === 'otp' && <p className="text-[9px] font-black text-green-600 uppercase">Validato tramite OTP WhatsApp</p>}
+                      {viewingReport?.signature?.method === 'email_otp' && <p className="text-[9px] font-black text-green-600 uppercase">Validato tramite OTP Email</p>}
                     </div>
                     <div className="flex-1 text-right">
                       <p className="text-[9px] font-black uppercase text-slate-400 mb-12 tracking-widest">L'Incaricato Tecnico {companySettings.name}</p>
                       <p className="text-sm font-black text-slate-800 uppercase">{users.find(u => u.id === viewingReport?.inspectorId)?.name}</p>
-                      <p className="text-[10px] font-bold text-slate-400 mt-1 italic">Generato digitalmente da Vinsystem 2.0 AI</p>
                     </div>
                   </div>
                 </div>
@@ -1107,5 +1067,13 @@ export default function InspectionsPage() {
         </Dialog>
       </div>
     </DashboardLayout>
+  );
+}
+
+export default function InspectionsPage() {
+  return (
+    <Suspense fallback={<div className="flex items-center justify-center h-screen"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>}>
+      <InspectionsContent />
+    </Suspense>
   );
 }

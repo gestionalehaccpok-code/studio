@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -76,9 +77,9 @@ import {
   StickyNote,
   CopyPlus,
   PlayCircle,
-  Receipt
+  RotateCcw
 } from "lucide-react";
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -129,7 +130,7 @@ function addWorkingDays(date: Date, days: number): Date {
   return result;
 }
 
-export default function ContrattiPage() {
+function ContrattiContent() {
   const { jobs: allJobs, isLoading: isJobsLoading, addJob, updateJob, deleteJob } = useJobs();
   const { clients: allClients, isLoading: isClientsLoading, addClient } = useClients();
   const { users: allUsers, isLoading: isUsersLoading } = useUsers();
@@ -385,7 +386,7 @@ export default function ContrattiPage() {
     const total = calculateTotalLordoForContract(selectedPaymentContract);
     const initial = selectedPaymentContract.initialPayment || 0;
     const directPayments = (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0);
-    const installmentsPaid = (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
+    const installmentsPaid = (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
     const paid = initial + directPayments + installmentsPaid;
     const residual = Math.max(0, total - paid);
     return { total, paid, residual };
@@ -1148,7 +1149,7 @@ export default function ContrattiPage() {
     const nextPayments = [...(selectedPaymentContract.payments || []), newEntry];
     const totalPaid = (selectedPaymentContract.initialPayment || 0) + 
                       nextPayments.reduce((acc, p) => acc + p.amount, 0) + 
-                      (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
+                      (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
     
     const currentGrandTotal = calculateTotalLordoForContract(selectedPaymentContract);
     const newStatus = totalPaid >= currentGrandTotal - 0.01 ? 'saldato' : 'parziale';
@@ -1177,7 +1178,7 @@ export default function ContrattiPage() {
 
     const totalPaid = (selectedPaymentContract.initialPayment || 0) + 
                       (selectedPaymentContract.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
-                      nextInst.filter(i => i.paid).reduce((iAcc, i) => iAcc + i.amount, 0);
+                      nextInst.filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
     
     const currentGrandTotal = calculateTotalLordoForContract(selectedPaymentContract);
     const newStatus = totalPaid >= currentGrandTotal - 0.01 ? 'saldato' : 'parziale';
@@ -1195,7 +1196,7 @@ export default function ContrattiPage() {
     
     const totalPaid = (selectedPaymentContract.initialPayment || 0) + 
                       nextPayments.reduce((acc, p) => acc + p.amount, 0) + 
-                      (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
+                      (selectedPaymentContract.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
     
     const currentGrandTotal = calculateTotalLordoForContract(selectedPaymentContract);
     const newStatus = totalPaid >= currentGrandTotal - 0.01 ? 'saldato' : totalPaid > 0 ? 'parziale' : 'da_incassare';
@@ -1581,7 +1582,7 @@ export default function ContrattiPage() {
                         const lordo = calculateTotalLordoForContract(job);
                         const collected = (job.initialPayment || 0) + 
                                           (job.payments || []).reduce((acc, p) => acc + p.amount, 0) + 
-                                          (job.installments || []).filter(i => i.paid).reduce((acc, i) => iAcc + i.amount, 0);
+                                          (job.installments || []).filter(i => i.paid).reduce((acc, i) => acc + i.amount, 0);
 
                         return (
                           <TableRow 
@@ -2250,21 +2251,6 @@ export default function ContrattiPage() {
                         </div>
                       </div>
                     </div>
-
-                    {wizardInstallments.length > 0 && (
-                      <Card className="p-8 rounded-[2.5rem] bg-white border-none shadow-xl space-y-6 animate-in fade-in slide-in-from-bottom-4">
-                        <div className="flex items-center gap-3 border-b pb-4"><div className="p-2 bg-slate-50 text-slate-400 rounded-lg"><CalendarDays className="h-5 w-5" /></div><h4 className="text-sm font-black uppercase tracking-tight">Piano di Ammortamento Generato</h4></div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                          {wizardInstallments.map((inst, i) => (
-                            <div key={i} className="p-4 bg-slate-50 rounded-2xl border border-slate-100 flex flex-col gap-1">
-                              <span className="text-[10px] font-black uppercase text-slate-400">Rata {i+1}</span>
-                              <span className="text-xs font-bold text-slate-700">{inst.date}</span>
-                              <span className="text-lg font-black text-primary">€{inst.amount.toLocaleString('it-IT')}</span>
-                            </div>
-                          ))}
-                        </div>
-                      </Card>
-                    )}
                   </div>
                 </ScrollArea>
               )}
@@ -3164,5 +3150,13 @@ export default function ContrattiPage() {
         <input type="file" className="hidden" ref={integrationFileInputRef} multiple onChange={handleIntegrationFileChange} />
       </div>
     </DashboardLayout>
+  );
+}
+
+export default function ContrattiPage() {
+  return (
+    <Suspense fallback={<div className="flex items-center justify-center h-screen"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>}>
+      <ContrattiContent />
+    </Suspense>
   );
 }
