@@ -33,7 +33,9 @@ import {
   BarChart3,
   CalendarDays,
   RefreshCw,
-  LayoutGrid
+  LayoutGrid,
+  TrendingUp,
+  ListIcon
 } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { useClients } from "@/lib/contexts/ClientsContext";
@@ -100,9 +102,10 @@ export default function LaboratoryPage() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [listTypeFilter, setListTypeFilter] = useState("all");
 
-  // Stats Filters
+  // Stats Filters & State
   const [statsDateFrom, setStatsDateFrom] = useState(format(startOfMonth(new Date()), 'yyyy-MM-dd'));
   const [statsDateTo, setStatsDateTo] = useState(format(endOfMonth(new Date()), 'yyyy-MM-dd'));
+  const [selectedStatsCategory, setSelectedStatsCategory] = useState<AnalysisType | null>(null);
 
   // New List Form / Append logic
   const [listCreationMode, setListCreationMode] = useState<"new" | "append">("new");
@@ -186,7 +189,7 @@ export default function LaboratoryPage() {
   }, [shipmentLists, activeListTab, statusFilter, listTypeFilter, dateFrom, dateTo]);
 
   const statsData = useMemo(() => {
-    if (!statsDateFrom || !statsDateTo) return { tampone: 0, acqua: 0, alimento: 0, total: 0 };
+    if (!statsDateFrom || !statsDateTo) return { tampone: 0, acqua: 0, alimento: 0, total: 0, breakdowns: { tampone: {}, acqua: {}, alimento: {} } };
     
     const start = startOfDay(parseISO(statsDateFrom));
     const end = endOfDay(parseISO(statsDateTo));
@@ -203,8 +206,19 @@ export default function LaboratoryPage() {
       tampone: filtered.filter(s => s.type === 'tampone').length,
       acqua: filtered.filter(s => s.type === 'acqua').length,
       alimento: filtered.filter(s => s.type === 'alimento').length,
-      total: filtered.length
+      total: filtered.length,
+      breakdowns: {
+        tampone: {} as Record<string, number>,
+        acqua: {} as Record<string, number>,
+        alimento: {} as Record<string, number>
+      }
     };
+
+    filtered.forEach(s => {
+      const type = s.type as AnalysisType;
+      const analysisName = s.analysis || "N/D";
+      counts.breakdowns[type][analysisName] = (counts.breakdowns[type][analysisName] || 0) + 1;
+    });
 
     return counts;
   }, [allSamples, statsDateFrom, statsDateTo]);
@@ -435,10 +449,10 @@ export default function LaboratoryPage() {
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end mb-6">
                 <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase">Cliente</Label><Input placeholder="Cerca..." className="h-9 text-xs bg-slate-50" value={searchClient} onChange={e=>setSearchClient(e.target.value)} /></div>
                 <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase">Analisi</Label><Input placeholder="Filtra analisi..." className="h-9 text-xs bg-slate-50" value={searchAnalysis} onChange={e=>setSearchAnalysis(e.target.value)} /></div>
-                <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase">Ispettore</Label><Select value={inspectorFilter} onValueChange={setInspectorFilter}><SelectTrigger className="h-9 text-xs bg-slate-50"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Tutti</SelectItem>{users.map(u=>(<SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>))}</SelectContent></Select></div>
+                <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase">Ispettore</Label><Select value={inspectorFilter} onValueChange={setInspectorFilter}><SelectTrigger className="h-9 text-xs bg-slate-50"><SelectValue placeholder="Tutti" /></SelectTrigger><SelectContent><SelectItem value="all">Tutti</SelectItem>{users.map(u=>(<SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>))}</SelectContent></Select></div>
                 <Button variant="ghost" size="sm" onClick={()=>{setSearchClient("");setSearchAnalysis("");setInspectorFilter("all");}} className="text-[10px] font-black uppercase gap-2 h-9"><X className="h-3 w-3" /> Reset</Button>
               </div>
-              <div className="border rounded-xl overflow-hidden"><Table><TableHeader><TableRow className="bg-slate-50/50"><TableHead className="w-12 text-center"><Checkbox checked={selectedSamples.length === filteredPendingSamples.length && filteredPendingSamples.length > 0} onCheckedChange={(v) => setSelectedSamples(v ? filteredPendingSamples.map(s=>s.id) : [])} /></TableHead><TableHead className="font-bold uppercase text-[10px]">Data/Ora</TableHead><TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead><TableHead className="font-bold uppercase text-[10px]">Analisi</TableHead><TableHead className="font-bold uppercase text-[10px]">Rif. Verbale</TableHead><TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead></TableRow></TableHeader><TableBody>{filteredPendingSamples.map(s => (<TableRow key={s.id} className="hover:bg-slate-50/30 transition-colors"><TableCell className="text-center"><Checkbox checked={selectedSamples.includes(s.id)} onCheckedChange={(v) => setSelectedSamples(v ? [...selectedSamples, s.id] : selectedSamples.filter(id=>id!==s.id))} /></TableCell><TableCell className="text-xs font-bold">{s.date} <span className="text-slate-400 ml-1">{s.time}</span></TableCell><TableCell><div className="flex flex-col"><span className="font-bold text-sm uppercase">{s.clientName}</span><span className="text-[9px] text-muted-foreground uppercase">{s.clientAddress}</span></div></TableCell><TableCell><Badge variant="outline" className="bg-white font-black text-primary border-primary/20 text-[9px] uppercase">{s.analysis}</Badge></TableCell><TableCell className="font-mono text-[10px] font-black uppercase text-slate-400">{s.contractId}</TableCell><TableCell className="text-right pr-6"><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => {
+              <div className="border rounded-2xl overflow-hidden"><Table><TableHeader><TableRow className="bg-slate-50/50"><TableHead className="w-12 text-center"><Checkbox checked={selectedSamples.length === filteredPendingSamples.length && filteredPendingSamples.length > 0} onCheckedChange={(v) => setSelectedSamples(v ? filteredPendingSamples.map(s=>s.id) : [])} /></TableHead><TableHead className="font-bold uppercase text-[10px]">Data/Ora</TableHead><TableHead className="font-bold uppercase text-[10px]">Cliente</TableHead><TableHead className="font-bold uppercase text-[10px]">Analisi</TableHead><TableHead className="font-bold uppercase text-[10px]">Rif. Verbale</TableHead><TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead></TableRow></TableHeader><TableBody>{filteredPendingSamples.map(s => (<TableRow key={s.id} className="hover:bg-slate-50/30 transition-colors"><TableCell className="text-center"><Checkbox checked={selectedSamples.includes(s.id)} onCheckedChange={(v) => setSelectedSamples(v ? [...selectedSamples, s.id] : selectedSamples.filter(id=>id!==s.id))} /></TableCell><TableCell className="text-xs font-bold">{s.date} <span className="text-slate-400 ml-1">{s.time}</span></TableCell><TableCell><div className="flex flex-col"><span className="font-bold text-sm uppercase">{s.clientName}</span><span className="text-[9px] text-muted-foreground uppercase">{s.clientAddress}</span></div></TableCell><TableCell><Badge variant="outline" className="bg-white font-black text-primary border-primary/20 text-[9px] uppercase">{s.analysis}</Badge></TableCell><TableCell className="font-mono text-[10px] font-black uppercase text-slate-400">{s.contractId}</TableCell><TableCell className="text-right pr-6"><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => {
                 const report = reports.find(r => r.id === s.contractId);
                 if (report?.inspectionData) {
                   const next = { ...report.inspectionData };
@@ -462,7 +476,7 @@ export default function LaboratoryPage() {
                 <Button variant="ghost" onClick={()=>{setStatusFilter("all");setListTypeFilter("all");setDateFrom("");setDateTo("");}} className="h-10 uppercase font-black text-[10px] gap-2"><X className="h-3 w-3" /> Reset</Button>
               </div>
             </Card>
-            <Card className="border-none shadow-sm overflow-hidden"><CardContent className="p-0"><Table><TableHeader className="bg-slate-50/50"><TableRow><TableHead className="font-bold uppercase text-[10px] pl-6">ID Lista</TableHead><TableHead className="font-bold uppercase text-[10px]">Data</TableHead><TableHead className="font-bold uppercase text-[10px]">Tipo</TableHead><TableHead className="font-bold uppercase text-[10px]">N. Pezzi</TableHead><TableHead className="font-bold uppercase text-[10px]">Stato</TableHead><TableHead className="font-bold uppercase text-[10px] w-[180px]">Avanzamento</TableHead><TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead></TableRow></TableHeader><TableBody>{filteredLists.map(list => {
+            <Card className="border-none shadow-sm overflow-hidden rounded-[2rem]"><CardContent className="p-0"><Table><TableHeader className="bg-slate-50/50"><TableRow><TableHead className="font-bold uppercase text-[10px] pl-6">ID Lista</TableHead><TableHead className="font-bold uppercase text-[10px]">Data</TableHead><TableHead className="font-bold uppercase text-[10px]">Tipo</TableHead><TableHead className="font-bold uppercase text-[10px]">N. Pezzi</TableHead><TableHead className="font-bold uppercase text-[10px]">Stato</TableHead><TableHead className="font-bold uppercase text-[10px] w-[180px]">Avanzamento</TableHead><TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead></TableRow></TableHeader><TableBody>{filteredLists.map(list => {
               const progress = calculateListProgress(list);
               return (
                 <TableRow key={list.id} className="hover:bg-slate-50/30 h-16 group"><TableCell className="font-mono text-xs font-black text-primary pl-6 uppercase">{list.id}</TableCell><TableCell className="text-sm font-medium">{list.date}</TableCell><TableCell className="text-[10px] font-black uppercase text-slate-500">{list.type}</TableCell><TableCell className="font-black text-sm">{list.samples.length}</TableCell><TableCell>{getStatusBadge(list.status)}</TableCell><TableCell><div className="flex flex-col gap-1.5"><div className="flex justify-between items-center text-[9px] font-black uppercase text-slate-400"><span>Status</span><span className="text-primary">{progress}%</span></div><Progress value={progress} className="h-1.5" /></div></TableCell><TableCell className="text-right pr-6"><div className="flex justify-end gap-1"><Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={()=>{setSelectedList(list); setEditListId(list.id); setEditListDate(list.date); setIsDetailsOpen(true);}}><Eye className="h-4 w-4" /></Button></div></TableCell></TableRow>
@@ -479,7 +493,7 @@ export default function LaboratoryPage() {
                  <Button variant="ghost" onClick={()=>{setListTypeFilter("all");setDateFrom("");setDateTo("");}} className="h-10 uppercase font-black text-[10px] gap-2"><X className="h-3 w-3" /> Reset</Button>
                </div>
              </Card>
-             <Card className="border-none shadow-sm overflow-hidden"><CardContent className="p-0"><Table><TableHeader className="bg-slate-50/50"><TableRow><TableHead className="font-bold uppercase text-[10px] pl-6">ID Lista</TableHead><TableHead className="font-bold uppercase text-[10px]">Data</TableHead><TableHead className="font-bold uppercase text-[10px]">Tipo</TableHead><TableHead className="font-bold uppercase text-[10px]">Stato</TableHead><TableHead className="font-bold uppercase text-[10px] w-[180px]">Avanzamento</TableHead><TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead></TableRow></TableHeader><TableBody>{filteredLists.map(list => {
+             <Card className="border-none shadow-sm overflow-hidden rounded-[2rem]"><CardContent className="p-0"><Table><TableHeader className="bg-slate-50/50"><TableRow><TableHead className="font-bold uppercase text-[10px] pl-6">ID Lista</TableHead><TableHead className="font-bold uppercase text-[10px]">Data</TableHead><TableHead className="font-bold uppercase text-[10px]">Tipo</TableHead><TableHead className="font-bold uppercase text-[10px]">Stato</TableHead><TableHead className="font-bold uppercase text-[10px] w-[180px]">Avanzamento</TableHead><TableHead className="text-right font-bold uppercase text-[10px] pr-6">Azioni</TableHead></TableRow></TableHeader><TableBody>{filteredLists.map(list => {
                const progress = calculateListProgress(list);
                return (
                  <TableRow key={list.id} className="hover:bg-slate-50/30 h-16"><TableCell className="font-mono text-xs font-black text-slate-400 pl-6 uppercase">{list.id}</TableCell><TableCell className="text-sm font-medium">{list.date}</TableCell><TableCell className="text-[10px] font-black uppercase text-slate-500">{list.type}</TableCell><TableCell>{getStatusBadge(list.status)}</TableCell><TableCell><div className="flex flex-col gap-1.5"><div className="flex justify-between items-center text-[9px] font-black uppercase text-slate-400"><span>Status</span><span className="text-slate-400">{progress}%</span></div><Progress value={progress} className="h-1.5 opacity-50" /></div></TableCell><TableCell className="text-right pr-6"><Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={()=>{setSelectedList(list); setEditListId(list.id); setEditListDate(list.date); setIsDetailsOpen(true);}}><Eye className="h-4 w-4" /></Button></TableCell></TableRow>
@@ -487,35 +501,35 @@ export default function LaboratoryPage() {
              })}</TableBody></Table></CardContent></Card>
           </TabsContent>
 
-          <TabsContent value="stats" className="space-y-8 animate-in fade-in duration-500">
-            <Card className="shadow-sm border-none bg-white p-8">
+          <TabsContent value="stats" className="space-y-10 animate-in fade-in duration-500">
+            <Card className="shadow-sm border-none bg-white p-8 rounded-[2.5rem]">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-                <div className="flex items-center gap-3">
-                  <div className="p-3 bg-primary/10 text-primary rounded-2xl">
-                    <BarChart3 className="h-6 w-6" />
+                <div className="flex items-center gap-4">
+                  <div className="p-4 bg-primary/10 text-primary rounded-[1.5rem] shadow-sm">
+                    <BarChart3 className="h-8 w-8" />
                   </div>
                   <div>
-                    <h2 className="text-xl font-black uppercase tracking-tight">Analisi Volumi Campionamento</h2>
-                    <p className="text-xs text-muted-foreground font-medium uppercase">Monitoraggio quantitativo dei prelievi nel periodo.</p>
+                    <h2 className="text-2xl font-black uppercase tracking-tight">Analisi Volumi Campionamento</h2>
+                    <p className="text-xs text-muted-foreground font-medium uppercase tracking-widest">Monitoraggio quantitativo dei prelievi nel periodo.</p>
                   </div>
                 </div>
                 
-                <div className="flex flex-col md:flex-row items-end gap-4 bg-slate-50 p-4 rounded-2xl shadow-inner border border-slate-100">
+                <div className="flex flex-col md:flex-row items-end gap-4 bg-slate-50 p-5 rounded-[1.5rem] shadow-inner border border-slate-100">
                   <div className="space-y-1.5">
                     <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Periodo Dal</Label>
                     <div className="relative">
                       <CalendarDays className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-primary" />
-                      <Input type="date" value={statsDateFrom} onChange={e=>setStatsDateFrom(e.target.value)} className="h-10 pl-9 rounded-xl border-none bg-white font-bold" />
+                      <Input type="date" value={statsDateFrom} onChange={e=>setStatsDateFrom(e.target.value)} className="h-11 pl-10 rounded-xl border-none bg-white font-black shadow-sm" />
                     </div>
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-[10px] font-black uppercase text-slate-400 ml-1">Al</Label>
                     <div className="relative">
                       <CalendarDays className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-primary" />
-                      <Input type="date" value={statsDateTo} onChange={e=>setStatsDateTo(e.target.value)} className="h-10 pl-9 rounded-xl border-none bg-white font-bold" />
+                      <Input type="date" value={statsDateTo} onChange={e=>setStatsDateTo(e.target.value)} className="h-11 pl-10 rounded-xl border-none bg-white font-black shadow-sm" />
                     </div>
                   </div>
-                  <Button variant="ghost" size="icon" className="h-10 w-10 text-primary bg-white shadow-sm" onClick={() => {
+                  <Button variant="ghost" size="icon" className="h-11 w-11 text-primary bg-white shadow-sm border border-slate-200 rounded-xl" onClick={() => {
                     const now = new Date();
                     setStatsDateFrom(format(startOfMonth(now), 'yyyy-MM-dd'));
                     setStatsDateTo(format(endOfMonth(now), 'yyyy-MM-dd'));
@@ -525,40 +539,121 @@ export default function LaboratoryPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mt-10">
-                <Card className="p-6 rounded-3xl border-none shadow-sm bg-slate-50/50 flex items-center justify-between">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mt-12">
+                <Card className="p-6 rounded-[2rem] border-none shadow-sm bg-slate-100/50 flex items-center justify-between group transition-all">
                   <div className="space-y-1">
                     <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Volume Totale</p>
                     <p className="text-4xl font-black text-slate-800">{statsData.total}</p>
-                    <p className="text-[9px] font-bold text-primary uppercase">Campioni analizzati</p>
+                    <p className="text-[9px] font-bold text-primary uppercase">Campionamenti registrati</p>
                   </div>
                   <div className="p-4 bg-white rounded-2xl shadow-sm text-primary border"><LayoutGrid className="h-8 w-8" /></div>
                 </Card>
-                <Card className="p-6 rounded-3xl border-none shadow-sm bg-white flex items-center justify-between ring-1 ring-slate-100">
+
+                <Card 
+                  className={cn(
+                    "p-6 rounded-[2rem] border-2 cursor-pointer transition-all shadow-sm flex items-center justify-between",
+                    selectedStatsCategory === 'tampone' ? "border-primary bg-primary/5 ring-4 ring-primary/5 shadow-xl scale-105" : "border-transparent bg-white hover:bg-slate-50"
+                  )}
+                  onClick={() => setSelectedStatsCategory(selectedStatsCategory === 'tampone' ? null : 'tampone')}
+                >
                   <div className="space-y-1">
                     <p className="text-[10px] font-black uppercase text-primary tracking-widest">Tamponi Ambientali</p>
                     <p className="text-4xl font-black text-primary">{statsData.tampone}</p>
                     <p className="text-[9px] font-bold text-slate-400 uppercase">Incidenza: {statsData.total > 0 ? Math.round((statsData.tampone / statsData.total) * 100) : 0}%</p>
                   </div>
-                  <div className="p-4 bg-primary/10 text-primary rounded-2xl shadow-inner"><FlaskConical className="h-8 w-8" /></div>
+                  <div className={cn("p-4 rounded-2xl shadow-inner transition-colors", selectedStatsCategory === 'tampone' ? "bg-primary text-white" : "bg-primary/10 text-primary")}>
+                    <FlaskConical className="h-8 w-8" />
+                  </div>
                 </Card>
-                <Card className="p-6 rounded-3xl border-none shadow-sm bg-white flex items-center justify-between ring-1 ring-slate-100">
+
+                <Card 
+                  className={cn(
+                    "p-6 rounded-[2rem] border-2 cursor-pointer transition-all shadow-sm flex items-center justify-between",
+                    selectedStatsCategory === 'acqua' ? "border-blue-600 bg-blue-50 ring-4 ring-blue-100 shadow-xl scale-105" : "border-transparent bg-white hover:bg-slate-50"
+                  )}
+                  onClick={() => setSelectedStatsCategory(selectedStatsCategory === 'acqua' ? null : 'acqua')}
+                >
                   <div className="space-y-1">
                     <p className="text-[10px] font-black uppercase text-blue-600 tracking-widest">Prelievi Acqua</p>
                     <p className="text-4xl font-black text-blue-600">{statsData.acqua}</p>
                     <p className="text-[9px] font-bold text-slate-400 uppercase">Incidenza: {statsData.total > 0 ? Math.round((statsData.acqua / statsData.total) * 100) : 0}%</p>
                   </div>
-                  <div className="p-4 bg-blue-50 text-blue-600 rounded-2xl shadow-inner"><Droplets className="h-8 w-8" /></div>
+                  <div className={cn("p-4 rounded-2xl shadow-inner transition-colors", selectedStatsCategory === 'acqua' ? "bg-blue-600 text-white" : "bg-blue-50 text-blue-600")}>
+                    <Droplets className="h-8 w-8" />
+                  </div>
                 </Card>
-                <Card className="p-6 rounded-3xl border-none shadow-sm bg-white flex items-center justify-between ring-1 ring-slate-100">
+
+                <Card 
+                  className={cn(
+                    "p-6 rounded-[2rem] border-2 cursor-pointer transition-all shadow-sm flex items-center justify-between",
+                    selectedStatsCategory === 'alimento' ? "border-orange-600 bg-orange-50 ring-4 ring-orange-100 shadow-xl scale-105" : "border-transparent bg-white hover:bg-slate-50"
+                  )}
+                  onClick={() => setSelectedStatsCategory(selectedStatsCategory === 'alimento' ? null : 'alimento')}
+                >
                   <div className="space-y-1">
                     <p className="text-[10px] font-black uppercase text-orange-600 tracking-widest">Matrici Alimentari</p>
                     <p className="text-4xl font-black text-orange-600">{statsData.alimento}</p>
                     <p className="text-[9px] font-bold text-slate-400 uppercase">Incidenza: {statsData.total > 0 ? Math.round((statsData.alimento / statsData.total) * 100) : 0}%</p>
                   </div>
-                  <div className="p-4 bg-orange-50 text-orange-600 rounded-2xl shadow-inner"><Pizza className="h-8 w-8" /></div>
+                  <div className={cn("p-4 rounded-2xl shadow-inner transition-colors", selectedStatsCategory === 'alimento' ? "bg-orange-600 text-white" : "bg-orange-50 text-orange-600")}>
+                    <Pizza className="h-8 w-8" />
+                  </div>
                 </Card>
               </div>
+
+              {/* DETTAGLIO TIPOLOGIE SELEZIONATA */}
+              {selectedStatsCategory && (
+                <div className="mt-12 space-y-6 animate-in slide-in-from-top-4 duration-500">
+                  <div className="flex items-center gap-3 px-2">
+                    <div className="p-2 bg-slate-900 text-white rounded-xl shadow-lg">
+                      <ListIcon className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <h3 className="text-lg font-black uppercase tracking-tight text-slate-800">
+                        Dettaglio Tipologie: {selectedStatsCategory.toUpperCase()}
+                      </h3>
+                      <p className="text-[10px] font-bold text-muted-foreground uppercase">Distribuzione qualitativa per nome analisi</p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {Object.entries(statsData.breakdowns[selectedStatsCategory]).sort((a,b) => b[1] - a[1]).map(([name, count]) => {
+                      const totalInCat = statsData[selectedStatsCategory];
+                      const perc = totalInCat > 0 ? Math.round((count / totalInCat) * 100) : 0;
+                      return (
+                        <Card key={name} className="p-6 rounded-[2rem] border-none bg-slate-50/80 shadow-inner flex items-center justify-between group hover:bg-white hover:shadow-md transition-all border-l-4 border-l-primary/20">
+                          <div className="flex flex-col gap-1 min-w-0 pr-4">
+                            <span className="font-black text-xs uppercase text-slate-700 truncate">{name}</span>
+                            <div className="flex items-center gap-2 mt-1">
+                              <Progress value={perc} className="h-1 w-20" />
+                              <span className="text-[9px] font-black text-slate-400">{perc}%</span>
+                            </div>
+                          </div>
+                          <div className="flex flex-col items-center">
+                            <span className="text-xl font-black text-primary">{count}</span>
+                            <span className="text-[8px] font-black uppercase text-slate-400">Pezzi</span>
+                          </div>
+                        </Card>
+                      );
+                    })}
+                  </div>
+                  
+                  {Object.keys(statsData.breakdowns[selectedStatsCategory]).length === 0 && (
+                    <div className="py-20 text-center bg-slate-50 rounded-[3rem] border-2 border-dashed">
+                      <p className="text-sm font-black uppercase text-slate-300">Nessun dato dettagliato disponibile per questa categoria nel periodo.</p>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {!selectedStatsCategory && (
+                <div className="mt-16 flex flex-col items-center justify-center p-12 bg-slate-50/50 rounded-[3rem] border-2 border-dashed border-slate-200">
+                  <div className="p-4 bg-white rounded-full shadow-sm text-slate-300 mb-4 animate-bounce">
+                    <TrendingUp className="h-8 w-8" />
+                  </div>
+                  <p className="text-sm font-black uppercase text-slate-400 tracking-widest text-center">Seleziona una categoria sopra per visualizzare il dettaglio delle tipologie.</p>
+                </div>
+              )}
             </Card>
           </TabsContent>
         </Tabs>
