@@ -57,7 +57,8 @@ import {
   User,
   MoveUp,
   MoveDown,
-  ArrowUpRight
+  ArrowUpRight,
+  ArrowRightLeft
 } from "lucide-react";
 import { 
   Table, 
@@ -590,13 +591,12 @@ export default function OfficeTasksPage() {
     e.dataTransfer.setData("taskId", taskId);
   };
 
-  const handleOnDrop = (e: React.DragEvent, column: KanbanColumn) => {
+  const handleMoveTask = (taskId: string, column: KanbanColumn) => {
     if (!isAdminOrOffice) {
       toast({ title: "Accesso Negato", description: "Solo il personale d'ufficio può spostare le lavorazioni.", variant: "destructive" });
       return;
     }
 
-    const taskId = e.dataTransfer.getData("taskId");
     const job = jobs.find(j => j.id === taskId);
     if (!job) return;
 
@@ -613,6 +613,11 @@ export default function OfficeTasksPage() {
       updateJob(taskId, { globalStatus: column.status, kanbanColumnId: column.id });
       toast({ title: "Workflow Aggiornato", description: `Pratica spostata in "${column.title}"` });
     }
+  };
+
+  const handleOnDrop = (e: React.DragEvent, column: KanbanColumn) => {
+    const taskId = e.dataTransfer.getData("taskId");
+    handleMoveTask(taskId, column);
     setDraggedTaskId(null);
   };
 
@@ -831,7 +836,44 @@ export default function OfficeTasksPage() {
                                 <span className="font-black text-[10px] text-primary uppercase tracking-tighter truncate">{task.id}</span>
                                 <span className="font-black text-xs text-slate-800 uppercase leading-tight line-clamp-2 mt-1">{task.clientName}</span>
                               </div>
-                              <GripVertical className="h-4 w-4 text-slate-200 group-hover:text-slate-400 transition-colors shrink-0" />
+                              <div className="flex items-center gap-1 shrink-0">
+                                {isAdminOrOffice && (
+                                  <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                      <Button 
+                                        variant="ghost" 
+                                        size="icon" 
+                                        className="h-8 w-8 rounded-lg text-slate-300 hover:text-primary hover:bg-slate-50"
+                                        onClick={(e) => e.stopPropagation()}
+                                      >
+                                        <ArrowRightLeft className="h-4 w-4" />
+                                      </Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end" className="w-56 rounded-xl border-none shadow-xl">
+                                      <div className="p-2 border-b bg-slate-50/50">
+                                        <p className="text-[9px] font-black uppercase text-slate-400 px-2">Sposta in fase:</p>
+                                      </div>
+                                      {kanbanColumns.map(col => (
+                                        <DropdownMenuItem 
+                                          key={col.id} 
+                                          className={cn(
+                                            "text-xs font-bold uppercase py-3 cursor-pointer",
+                                            task.kanbanColumnId === col.id && "bg-primary/5 text-primary"
+                                          )}
+                                          disabled={task.kanbanColumnId === col.id}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleMoveTask(task.id, col);
+                                          }}
+                                        >
+                                          {col.title}
+                                        </DropdownMenuItem>
+                                      ))}
+                                    </DropdownMenuContent>
+                                  </DropdownMenu>
+                                )}
+                                <GripVertical className="h-4 w-4 text-slate-200 group-hover:text-slate-400 transition-colors" />
+                              </div>
                             </div>
 
                             <div className="space-y-1.5">
@@ -1528,7 +1570,7 @@ export default function OfficeTasksPage() {
         </Dialog>
 
         <Dialog open={isSuspensionModalOpen} onOpenChange={setIsSuspensionModalOpen}>
-          <DialogContent className="sm:max-w-[450px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden">
+          <DialogContent className="sm:max-w-[450px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
             <DialogHeader className="p-8 bg-amber-50 border-b border-amber-100">
               <div className="flex items-center gap-4"><div className="p-3 bg-amber-100 text-amber-600 rounded-2xl shadow-sm"><AlertTriangle className="h-8 w-8" /></div><div><DialogTitle className="text-xl font-black text-amber-900">Blocco Lavorazione</DialogTitle></div></div>
             </DialogHeader>
