@@ -28,6 +28,7 @@ import {
   FolderPlus,
   ChevronUp,
   ChevronDown,
+  ChevronRight,
   ShieldCheck,
   Briefcase,
   BarChart3,
