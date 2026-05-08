@@ -243,6 +243,7 @@ export interface Contract {
   paymentStatus?: PaymentStatus;
   inspectionData?: InspectionData;
   createdBy?: string;
+  isUrgent?: boolean;
   signature?: {
     method: 'grafica' | 'otp' | 'email_otp';
     data?: string;

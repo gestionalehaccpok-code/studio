@@ -1,3 +1,4 @@
+
 "use client";
 
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -58,7 +59,9 @@ import {
   MoveUp,
   MoveDown,
   ArrowUpRight,
-  ArrowRightLeft
+  ArrowRightLeft,
+  AlertCircle,
+  Flame
 } from "lucide-react";
 import { 
   Table, 
@@ -120,6 +123,7 @@ export default function OfficeTasksPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [consultantFilter, setConsultantFilter] = useState("all");
   const [deadlineFilter, setDeadlineFilter] = useState<'all' | 'this_week' | 'overdue'>('all');
+  const [isUrgentFilter, setIsUrgentFilter] = useState(false);
   const [showAllOfficeTasks, setShowAllOfficeTasks] = useState(false);
   
   const [viewingContractId, setViewingContractId] = useState<string | null>(null);
@@ -201,6 +205,7 @@ export default function OfficeTasksPage() {
           status: job.globalStatus || 'pending',
           kanbanColumnId: job.kanbanColumnId,
           isSuspended,
+          isUrgent: job.isUrgent || false,
           globalChecklist: job.globalChecklist || [],
           items: job.items || [],
           createdBy: job.createdBy,
@@ -260,9 +265,11 @@ export default function OfficeTasksPage() {
         matchesDeadline = t.status !== 'completed' && isValidDate(dDate) && isPast(endOfDay(dDate));
       }
 
-      return matchesSearch && matchesConsultant && matchesDeadline;
+      const matchesUrgent = !isUrgentFilter || t.isUrgent;
+
+      return matchesSearch && matchesConsultant && matchesDeadline && matchesUrgent;
     });
-  }, [globalTasks, searchQuery, consultantFilter, deadlineFilter]);
+  }, [globalTasks, searchQuery, consultantFilter, deadlineFilter, isUrgentFilter]);
 
   const selectedViewContract = useMemo(() => jobs.find(j => j.id === viewingContractId), [jobs, viewingContractId]);
   const selectedViewClient = useMemo(() => clients.find(c => c.id === selectedViewContract?.clientId), [clients, selectedViewContract]);
@@ -714,7 +721,7 @@ export default function OfficeTasksPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-in slide-in-from-top-4 duration-500">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 animate-in slide-in-from-top-4 duration-500">
           <Card 
             className={cn(
               "p-6 cursor-pointer border-none shadow-sm transition-all hover:shadow-md rounded-[2rem]",
@@ -731,7 +738,6 @@ export default function OfficeTasksPage() {
                 <Clock className="h-8 w-8" />
               </div>
             </div>
-            {deadlineFilter === 'this_week' && <p className="text-[9px] font-bold text-orange-500 uppercase mt-4 flex items-center gap-1"><X className="h-3 w-3" /> Clicca per rimuovere filtro</p>}
           </Card>
 
           <Card 
@@ -750,17 +756,34 @@ export default function OfficeTasksPage() {
                 <AlertTriangle className="h-8 w-8" />
               </div>
             </div>
-            {deadlineFilter === 'overdue' && <p className="text-[9px] font-bold text-red-500 uppercase mt-4 flex items-center gap-1"><X className="h-3 w-3" /> Clicca per rimuovere filtro</p>}
           </Card>
 
-          {deadlineFilter !== 'all' && (
+          <Card 
+            className={cn(
+              "p-6 cursor-pointer border-none shadow-sm transition-all hover:shadow-md rounded-[2rem]",
+              isUrgentFilter ? "ring-2 ring-red-600 bg-red-50" : "bg-white"
+            )}
+            onClick={() => setIsUrgentFilter(!isUrgentFilter)}
+          >
+            <div className="flex items-center justify-between">
+              <div className="space-y-1">
+                <p className="text-[10px] font-black uppercase text-red-600 tracking-widest">Lavorazioni Urgenti</p>
+                <p className="text-3xl font-black text-slate-800">{globalTasks.filter(t => t.isUrgent).length}</p>
+              </div>
+              <div className="p-4 bg-red-600 text-white rounded-2xl shadow-lg">
+                <Flame className="h-8 w-8 animate-pulse" />
+              </div>
+            </div>
+          </Card>
+
+          { (deadlineFilter !== 'all' || isUrgentFilter) && (
             <Card 
               className="p-6 cursor-pointer border-2 border-dashed border-primary/20 bg-primary/5 shadow-sm transition-all hover:bg-primary/10 rounded-[2rem] flex items-center justify-center gap-3"
-              onClick={() => setDeadlineFilter('all')}
+              onClick={() => { setDeadlineFilter('all'); setIsUrgentFilter(false); }}
             >
               <RefreshCw className="h-6 w-6 text-primary" />
               <div className="text-center">
-                <p className="text-sm font-black uppercase text-primary">Resetta Filtri Scadenza</p>
+                <p className="text-sm font-black uppercase text-primary">Resetta Filtri</p>
                 <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter">Torna alla visualizzazione completa</p>
               </div>
             </Card>
@@ -825,12 +848,18 @@ export default function OfficeTasksPage() {
                           draggable
                           onDragStart={(e) => handleOnDragStart(e, task.id)}
                           className={cn(
-                            "group cursor-grab active:cursor-grabbing border-none shadow-sm hover:shadow-xl transition-all rounded-[1.5rem] bg-white",
-                            task.isSuspended && "ring-1 ring-orange-200 bg-orange-50/30"
+                            "group cursor-grab active:cursor-grabbing border-none shadow-sm hover:shadow-xl transition-all rounded-[1.5rem] bg-white relative",
+                            task.isSuspended && "ring-1 ring-orange-200 bg-orange-50/30",
+                            task.isUrgent && "ring-2 ring-red-500 shadow-lg shadow-red-100"
                           )}
                           onClick={() => setViewingContractId(task.id)}
                         >
                           <CardContent className="p-5 space-y-4">
+                            {task.isUrgent && (
+                              <Badge className="absolute -top-3 left-4 bg-red-600 text-white font-black uppercase text-[8px] animate-pulse shadow-md border-none px-2 h-5">
+                                <Flame className="h-2 w-2 mr-1" /> URGENTE
+                              </Badge>
+                            )}
                             <div className="flex items-start justify-between">
                               <div className="flex flex-col min-w-0 pr-2">
                                 <span className="font-black text-[10px] text-primary uppercase tracking-tighter truncate">{task.id}</span>
@@ -850,6 +879,24 @@ export default function OfficeTasksPage() {
                                       </Button>
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent align="end" className="w-56 rounded-xl border-none shadow-xl">
+                                      <div className="p-2 border-b bg-slate-50/50">
+                                        <p className="text-[9px] font-black uppercase text-slate-400 px-2">Azioni Pratica:</p>
+                                      </div>
+                                      <DropdownMenuItem 
+                                        className={cn(
+                                          "text-xs font-bold uppercase py-3 cursor-pointer",
+                                          task.isUrgent ? "text-slate-600" : "text-red-600"
+                                        )}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          updateJob(task.id, { isUrgent: !task.isUrgent });
+                                          toast({ title: task.isUrgent ? "Urgenza Rimossa" : "Pratica Segnata come Urgente" });
+                                        }}
+                                      >
+                                        <AlertCircle className="h-3 w-3 mr-2" />
+                                        {task.isUrgent ? 'Rimuovi Urgenza' : 'Segna come Urgente'}
+                                      </DropdownMenuItem>
+                                      <Separator />
                                       <div className="p-2 border-b bg-slate-50/50">
                                         <p className="text-[9px] font-black uppercase text-slate-400 px-2">Sposta in fase:</p>
                                       </div>
